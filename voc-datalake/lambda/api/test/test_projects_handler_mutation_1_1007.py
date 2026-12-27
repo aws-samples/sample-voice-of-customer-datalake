@@ -259,7 +259,7 @@ class TestThePersonaJobs:
     @pytest.mark.parametrize(('body', 'kept'), [({}, True), ({'keep_existing_personas': None}, True),
                                                 ({'keep_existing_personas': False}, False)])
     def test_only_an_explicit_false_replaces_the_existing_personas(self, world, body, kept):
-        """8.01.00 (G186, D5): an API or script caller that names no mode adds, never silently replaces."""
+        """8.00.00 (G186, D5): an API or script caller that names no mode adds, never silently replaces."""
         world.call('POST', '/projects/p1/personas/generate', body=body)
         assert world.create_job.call_args.args[3]['keep_existing_personas'] is kept
 
@@ -362,7 +362,7 @@ class TestTheResearchJob:
         assert world.create_job.call_args.args[3]['use_web_search'] is False
 
     def test_without_a_state_machine_research_is_a_500_and_starts_nothing(self, world):
-        """8.01.00 (G181): the synchronous fallback is gone; the route refuses before any job row."""
+        """8.00.00 (G181): the synchronous fallback is gone; the route refuses before any job row."""
         status, body, _ = world.call('POST', '/projects/p1/research', body={'question': 'Q'})
         assert (status, body) == (500, {'success': False, 'error': 'Research workflow not configured'})
         world.create_job.assert_not_called()

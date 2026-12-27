@@ -651,7 +651,7 @@ describe('Restart run on an ended run', () => {
   })
 })
 
-/** (8.01.00, G174) A live AI-assisted run waiting at its committing step for a person's go (the overview's
+/** (8.00.00, G174) A live AI-assisted run waiting at its committing step for a person's go (the overview's
  * `awaiting_go`): Give the go for an administrator, in the token go's place; for anyone else, nothing. */
 describe('a run waiting for a person\'s go on a committing step', () => {
   const waiting = { ...fixture.overview.answer,

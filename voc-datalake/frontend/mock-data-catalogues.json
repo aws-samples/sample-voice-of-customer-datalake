@@ -344,7 +344,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "`human`: a hand-written PR/FAQ or PRD (since 8.01.00 it may cite reviews, its `input_feedback_ids`)",
+        "meaning": "`human`: a hand-written PR/FAQ or PRD (since 8.00.00 it may cite reviews, its `input_feedback_ids`)",
         "name": "origin",
         "pii": "none",
         "set_by": [
@@ -360,7 +360,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "The way of working an AI-made one was asked in (8.01.00; absent: made before then, or not recorded): the leadership view's With AI split",
+        "meaning": "The way of working an AI-made one was asked in (8.00.00; absent: made before then, or not recorded): the leadership view's With AI split",
         "name": "ai_mode",
         "pii": "none",
         "set_by": [

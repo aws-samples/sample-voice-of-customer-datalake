@@ -436,7 +436,7 @@ def _waiting_at(engineering: EngineeringRun, point: str) -> None:
 def test_a_go_on_a_committing_step_resumes_the_run_waiting_at_it(lambda_context: Any, run: tuple[Any, EngineeringRun],
                                                                  actions: Actions, monkeypatch: pytest.MonkeyPatch,
                                                                  waiting: str, resumed: bool) -> None:
-    # (8.01.00, G173) One go goes on: the go, then the run's Resume from that step's decision point, as a person's.
+    # (8.00.00, G173) One go goes on: the go, then the run's Resume from that step's decision point, as a person's.
     _, engineering = run
     _step_go_answered(monkeypatch)
     if waiting:

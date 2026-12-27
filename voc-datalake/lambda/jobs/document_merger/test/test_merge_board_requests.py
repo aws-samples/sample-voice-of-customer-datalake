@@ -1,4 +1,4 @@
-"""8.01.00 (G180): a merge reads the feedback boards' requests as it names them, or, naming none, when a document or
+"""8.00.00 (G180): a merge reads the feedback boards' requests as it names them, or, naming none, when a document or
 persona it merges was made from them; the ids that reached its prompt are its ``derivation``'s
 (shared/feature_request_context.py, docs/project-workspace.md → Feature requests from the feedback boards)."""
 from __future__ import annotations

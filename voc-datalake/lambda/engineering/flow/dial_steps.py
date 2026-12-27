@@ -1,6 +1,6 @@
-"""(8.01.00, G173) The way of working in a run's flow: what the dial makes of the steps that commit. Pure (no AWS).
+"""(8.00.00, G173) The way of working in a run's flow: what the dial makes of the steps that commit. Pure (no AWS).
 
-TENETS.md tenet 3: engineering flows follow the dial of the person who started the run. Until 8.01.00 only the broker
+TENETS.md tenet 3: engineering flows follow the dial of the person who started the run. Until 8.00.00 only the broker
 read it, at push time (``connectors/broker.py``), so a Human-driven run went on to its commit and failed there, and
 an AI-assisted run took one go for the whole run. Now the conductor reads it too, for every step that commits (an
 agent step of a committing role, or a board one of them claims: ``shared/workflow_engineering.py`` ``PUSHING_ROLES``,
@@ -15,7 +15,7 @@ the committer and the PR author):
 
 The mode is the one the run started with: its ``META``'s ``dial``, which the start reads with ``connectors/dial.py``
 (failing closed: no stored mode, a mode it does not know or a starter who is not a person reads Human-driven). A run
-started before 8.01.00 has no ``dial`` and runs as it did (``LEGACY``). The broker still reads the starter's mode
+started before 8.00.00 has no ``dial`` and runs as it did (``LEGACY``). The broker still reads the starter's mode
 again, live, before every push and pull request: defence in depth, so a mode lowered during a run holds at once.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ from typing import Any, Final
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES
 from shared.workflow_engineering import PUSHING_ROLES
 
-#: A run started before 8.01.00: no ``dial`` on its ``META``, so the conductor holds no step for it.
+#: A run started before 8.00.00: no ``dial`` on its ``META``, so the conductor holds no step for it.
 LEGACY: Final = ''
 #: What the dial makes of a committing step whose turn has come: a stop before it, or a wait for its go.
 STOP, GO = 'stop', 'go'
@@ -50,7 +50,7 @@ def commits(kind: str, params: Mapping[str, Any]) -> bool:
 
 def hold(kind: str, params: Mapping[str, Any], step: str, dial: str, gos: Collection[str]) -> tuple[str, str] | None:
     """What the run's ``dial`` makes of ``step`` (``STOP`` or ``GO``, with why), or None: it runs as the flow says (a
-    step that does not commit, a run started before 8.01.00, AI-driven, or AI-assisted once its go is recorded:
+    step that does not commit, a run started before 8.00.00, AI-driven, or AI-assisted once its go is recorded:
     ``gos``). A dial the conductor does not know reads Human-driven (fail closed, as ``connectors/dial.py``)."""
     if dial in (LEGACY, MODE_AI_DRIVEN) or not commits(kind, params):
         return None
@@ -61,7 +61,7 @@ def hold(kind: str, params: Mapping[str, Any], step: str, dial: str, gos: Collec
 
 def run_dial(meta: Mapping[str, Any] | None) -> str:
     """The way of working a run started with, from its ``META`` as a low-level item (``{'dial': {'S': ...}}``):
-    ``LEGACY`` for a run started before 8.01.00 (no ``dial``), and Human-driven for a value it does not know (fail
+    ``LEGACY`` for a run started before 8.00.00 (no ``dial``), and Human-driven for a value it does not know (fail
     closed)."""
     raw = (meta or {}).get('dial')
     if raw is None:

@@ -14,7 +14,7 @@ describe('leadershipCsv', () => {
     expect(total?.startsWith('"total","8",')).toBe(true)
   })
 
-  it('carries the With AI split of every type together, by way of working (8.01.00)', () => {
+  it('carries the With AI split of every type together, by way of working (8.00.00)', () => {
     const [, october] = lines()
     const at = (column: string) => CSV_COLUMNS.findIndex((name) => name === column)
     const cells = october?.split(',') ?? []

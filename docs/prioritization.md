@@ -21,7 +21,7 @@ product-discovery tools use).
   a vote is open, opening another for the same row returns the open one.
 - **Lineage labels.** A row shows whether its documents form one coherent chain, have missing lineage, or cross
   generations ([Keep both versions](#keep-both-versions-lineage-acknowledgement)). A locked row may be marked stale
-  when a newer combination of the same document types exists; it stays scorable, and (since 8.01.00) its
+  when a newer combination of the same document types exists; it stays scorable, and (since 8.00.00) its
   **Add a row with the newer documents** opens Add row with that combination ticked (the project's newest document of
   each type the row holds), so the newer documents get a row of their own while the locked row keeps its ballots.
 - **Scoring setup.** **Scoring setup** edits the metrics, offered to whoever may save them: the board's own answer

@@ -1,7 +1,7 @@
 """`shared/ai_writing.py`: who may have the AI write a PR/FAQ or PRD (docs/ways-of-working.md).
 
 The rules matrix below is written out by hand from the doc's tables, not derived from
-the code, so a change to the rules has to change this table too. Since 8.01.00 a custom
+the code, so a change to the rules has to change this table too. Since 8.00.00 a custom
 document is gated for an autonomous caller (AI-driven only), never for a person's own write.
 """
 from __future__ import annotations
@@ -121,7 +121,7 @@ class TestTheRules:
 
     @pytest.mark.parametrize('kind', [AUTONOMOUS, '', 'agent'])
     def test_a_custom_document_is_also_gated_for_an_autonomous_caller(self, kind: str):
-        """8.01.00 (G171): MCP documents_create, the agent custom_llm step and a merge into custom."""
+        """8.00.00 (G171): MCP documents_create, the agent custom_llm step and a merge into custom."""
         assert ai_writing.AUTONOMOUS_GATED_DOC_TYPES == ('custom',)
         assert [t for t in ('prfaq', 'prd', 'custom', 'prototype', 'research', 'focus_group', 'persona_interview',
                             'validation_plan', 'validation_report', 'validation_run', None, 'CUSTOM')

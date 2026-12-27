@@ -1993,10 +1993,10 @@ voc-aggregates and one UpdateItem per row it sets:
 A deployment's own `METRIC#…` rows and every other row are left as they are. Every write is conditional and
 idempotent, so the script is safe to re-run or interrupt.
 
-### Upgrading to 8.01.00: the legacy methodology backfill
+### Upgrading to 8.00.00: the legacy methodology backfill
 
 A research report, PR/FAQ, PRD or prototype made before 6.04.00 stores no methodology block, so the project page shows
-no gap for it. Run the one-off backfill once after deploying 8.01.00 (from `voc-datalake/`, with credentials for the
+no gap for it. Run the one-off backfill once after deploying 8.00.00 (from `voc-datalake/`, with credentials for the
 target account): it gives each such document the legacy block (`legacy: true`, nothing skipped, evidence unknown, a
 `legacy_document` warning; [project-workspace.md](project-workspace.md#methodology)). It costs one Scan of voc-projects
 (keys and whether a block is there) and one conditional UpdateItem per document it marks:
@@ -2790,7 +2790,7 @@ several times the cost per item, logged once per container with its from and to,
 (`ModelCheckFall`). On the web search surface, whose walk is a price order, a wrong verdict on Luna alone moves every
 web reviews call to Terra, about ten times its price per token.
 
-Read off the data path too (8.01.00): the product doc extractor (its own Lambda, which cannot import the shared code)
+Read off the data path too (8.00.00): the product doc extractor (its own Lambda, which cannot import the shared code)
 reads the check's row itself (`SETTINGS#model_check`, its release stamp and verdicts only) before an image description,
 with the same rules (`shared/model_pick.py`, which its bundle ships): the resolved `documents` model while the check
 lets it run, else that surface's default, else the document fails in the check's words (counted `ModelRefused`, a fall

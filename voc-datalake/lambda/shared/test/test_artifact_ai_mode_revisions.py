@@ -1,4 +1,4 @@
-"""8.01.00 (G179): a version the AI revised records the way of working its own request was made in, never the one
+"""8.00.00 (G179): a version the AI revised records the way of working its own request was made in, never the one
 of the version it revised; an edit keeps its predecessor's (shared/document_history.py, shared/artifact_ai_mode.py).
 Versions land in a moto projects table."""
 from __future__ import annotations

@@ -8,7 +8,7 @@
  *   conditional UpdateItem, held to the attributes it names; a project id's claim, its key and workspace id only.
  * - voc-workspaces: a workspace's `META` status, and the migration's freeze row and the cut-over's mark (7.585.00: a
  *   deployment upload is refused once the deployment moved). voc-aggregates: the two model rows, a workspace's picks,
- *   and (8.01.00) the model check's row, its release stamp and verdicts only.
+ *   and (8.00.00) the model check's row, its release stamp and verdicts only.
  *
  * core-product-doc-extractor.test.ts pins all of it; voc-datalake/schemas/project-keys-cases.json holds the lists the
  * handler's tests hold the handler to.
@@ -54,7 +54,7 @@ export const PRODUCT_DOC_ROW_ATTRIBUTES = ['error', 'extracted_chars', 'pk', 's3
 export const PRODUCT_DOC_MODEL_PARTITIONS = [MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] as const;
 /** A workspace's model picks, one workspace id (8.00.00: a workspace upload is described with its own picks). */
 export const PRODUCT_DOC_WORKSPACE_MODEL_PARTITION = WORKSPACE_MODEL_SETTINGS_PARTITION;
-/** What the extractor reads of the model check's row (`SETTINGS#model_check` / `current`, 8.01.00): its release
+/** What the extractor reads of the model check's row (`SETTINGS#model_check` / `current`, 8.00.00): its release
  *  stamp and its verdicts (handler.py `_CHECK_READ_ATTRIBUTES`, its projection), and the row's key. */
 export const PRODUCT_DOC_CHECK_ATTRIBUTES = ['models', 'pk', 'release', 'sk'] as const;
 
@@ -103,7 +103,7 @@ export function grantProductDocExtractor(fn: lambda.Function, resources: Product
     actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [...PRODUCT_DOC_MODEL_PARTITIONS] } },
   }));
-  // The model check's row (8.01.00, G178: handler.py `_check_verdicts`, before the image call), its release stamp and
+  // The model check's row (8.00.00, G178: handler.py `_check_verdicts`, before the image call), its release stamp and
   // verdicts only (a projection required); never written (the settings API is its one writer,
   // lib/utils/one-writer-rows.ts).
   fn.addToRolePolicy(workspaceAttributeReadStatement(

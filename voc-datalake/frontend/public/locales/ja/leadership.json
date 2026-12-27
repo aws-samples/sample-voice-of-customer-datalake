@@ -58,7 +58,7 @@
         "human_driven": "人が主導",
         "ai_assisted": "AI アシスト",
         "ai_driven": "AI ドリブン",
-        "unknown": "記録なし（8.01.00 より前に作成）"
+        "unknown": "記録なし（8.00.00 より前に作成）"
       }
     }
   },

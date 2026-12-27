@@ -2149,7 +2149,7 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'erasure_jobs': lambda ctx: [erasure_job_pk(ctx.scope)],
     # A workspace's category reprocess jobs and their LOCK (7.13.00, shared/reprocess_jobs.py).
     'reprocess_jobs': lambda ctx: [reprocess_job_pk(ctx.scope)],
-    # (8.01.00, G177) The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING,
+    # (8.00.00, G177) The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING,
     # shared/enrichment_pending.py): each row a review's key, source, date and outage cause, no content. After the
     # feedback sweep took the reviews it names.
     'enrichment_pending': lambda ctx: [pending_registry_partition(ctx.scope)],

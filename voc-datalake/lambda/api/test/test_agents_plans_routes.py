@@ -173,7 +173,7 @@ def test_a_malformed_conversation_id_is_400(lambda_context):
 
 
 def test_approve_keeps_the_page_context_its_steps_run_in(env, lambda_context):
-    """8.01.00 (G183): the approving page's window, language and date basis, for every step's write."""
+    """8.00.00 (G183): the approving page's window, language and date basis, for every step's write."""
     page = {'days': 90, 'response_language': 'es', 'date_basis': 'review'}
     meta = ps.get_meta(env.agents, _approved(lambda_context, env=page)) or {}
     assert meta.get('env') == page

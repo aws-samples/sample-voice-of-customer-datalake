@@ -531,7 +531,7 @@ function importPersona(ctx) {
   if (inputType === 'image' && !CONVERSE_IMAGE_TYPES.includes(mediaType)) {
     return bad(`That image could not be read. Accepted: ${CONVERSE_IMAGE_TYPES.join(', ')}.`);
   }
-  // (8.01.00, G187) the API reads a PDF's text before the job; the mock takes any PDF as read.
+  // (8.00.00, G187) the API reads a PDF's text before the job; the mock takes any PDF as read.
   if (inputType === 'pdf' && mediaType !== 'application/pdf') return bad('That file is not a PDF. Accepted: application/pdf.');
   const names = { text: content.trim().split('\n')[0].slice(0, 40) || 'Imported Persona', image: 'Screenshot Persona', pdf: 'Document Persona' };
   const name = names[inputType];

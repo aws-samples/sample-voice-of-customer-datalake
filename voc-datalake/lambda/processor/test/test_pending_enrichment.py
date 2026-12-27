@@ -1,4 +1,4 @@
-"""Feedback stored unenriched on an enrichment outage's last receive (8.01.00, G177; shared/enrichment_pending.py).
+"""Feedback stored unenriched on an enrichment outage's last receive (8.00.00, G177; shared/enrichment_pending.py).
 
 Through ``handler.lambda_handler``, with the model call (``converse_detailed``, the module's seam) standing in for
 Bedrock and the aggregates table under moto: on the record's last SQS receive (``ApproximateReceiveCount`` at
@@ -170,7 +170,7 @@ def test_a_served_record_is_enriched_as_before(world):
 
 
 def test_a_summary_only_record_with_no_raw_copy_raises_on_the_last_receive(world):
-    """(8.01.00) Its stored text would be a placeholder: pending, the re-enrich pass could never enrich it and its words
+    """(8.00.00) Its stored text would be a placeholder: pending, the re-enrich pass could never enrich it and its words
     would be lost; it goes to the DLQ as before, which keeps the message for a redrive."""
     response = world.run(_after_retries('ThrottlingException'), receive=MAX, pii_policy_applied='summary_only')
     assert response != {'batchItemFailures': []}

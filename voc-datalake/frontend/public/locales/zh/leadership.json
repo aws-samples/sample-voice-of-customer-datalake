@@ -58,7 +58,7 @@
         "human_driven": "人工主导",
         "ai_assisted": "AI 辅助",
         "ai_driven": "AI 驱动",
-        "unknown": "未记录（8.01.00 之前完成）"
+        "unknown": "未记录（8.00.00 之前完成）"
       }
     }
   },

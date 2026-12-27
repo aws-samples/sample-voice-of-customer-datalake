@@ -1,7 +1,7 @@
-"""The Validate step's card carries forward to every new prototype version (8.01.00, G185; docs/project-workspace.md
+"""The Validate step's card carries forward to every new prototype version (8.00.00, G185; docs/project-workspace.md
 → Validate).
 
-The card ("Tell us how it went", shared/prototype_validation.py) lives on one version's own pin form. Before 8.01.00 a
+The card ("Tell us how it went", shared/prototype_validation.py) lives on one version's own pin form. Before 8.00.00 a
 version built after the card was saved had a pin form with no card, so its testers saw none until someone saved the
 card again. Now every new version takes it with it, wherever the version is made: a build or a feedback revision
 (the document generator), Back to vN, a walkthrough save and an applied draft (shared/prototype_versions.py

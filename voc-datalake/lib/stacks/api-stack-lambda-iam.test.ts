@@ -909,7 +909,7 @@ describe('document generator: prototype pin forms (§6.2)', () => {
   // Each built prototype gets ONE prototype_pin feedback form, written by a
   // conditional put. The generator otherwise only READS aggregates (model picker,
   // company context), so it can create a form and never delete one (feedback forms share that table). Its one
-  // update (G185, 8.01.00) closes the Validate card on the version a build left: in the forms partitions, naming
+  // update (G185, 8.00.00) closes the Validate card on the version a build left: in the forms partitions, naming
   // only that update's attributes (lambda/shared/prototype_validation.py CLOSE_CARD_ATTRIBUTES), no values returned.
   it('writes aggregates with PutItem, and one UpdateItem held to closing a moved card', () => {
     const actions = allowedActions(apiTemplate(), 'DocumentGeneratorRole', 'dynamodb:', 'Aggregates');

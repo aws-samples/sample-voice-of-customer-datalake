@@ -666,7 +666,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // workspace's watermark directory, where an erasure by email deletes each of its sender rows' directory rows
   // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only);
   // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
-  // rows of before the upgrade until they expire. (8.01.00, G177) And a deleted pending review's registry row
+  // rows of before the upgrade until they expire. (8.00.00, G177) And a deleted pending review's registry row
   // (`ENRICH_PENDING_PARTITIONS`: its key, source, date and outage cause; lambda/jobs/retention/copies.py).
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
     ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...ENRICH_PENDING_PARTITIONS]);

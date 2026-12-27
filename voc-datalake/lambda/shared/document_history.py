@@ -298,7 +298,7 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
                       'revise_job_id': str(revise['revise_job_id'])}
         if isinstance(revise.get('llm_metadata'), Mapping):
             provenance['llm_metadata'] = dict(revise['llm_metadata'])
-        # Its starter's way of working, never the revised version's (8.01.00, shared/artifact_ai_mode.py).
+        # Its starter's way of working, never the revised version's (8.00.00, shared/artifact_ai_mode.py).
         provenance.update(artifact_ai_mode.revision_fields(revise.get(artifact_ai_mode.FIELD)))
         document = artifact_ai_mode.without_mode(document)
     document_type = managed_document_type(document)

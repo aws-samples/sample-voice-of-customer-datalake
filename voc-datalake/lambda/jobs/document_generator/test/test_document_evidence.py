@@ -156,7 +156,7 @@ def test_a_document_reads_the_board_requests_of_its_own_scope(workspace):
     ({}, {'derivation': {'input_feature_request_ids': ['fr_1']}}, {'selected_document_ids': ['other']}, False),
 ])
 def test_a_request_naming_no_flag_inherits_it_from_what_reached_its_prompt(persona, reference, named, inherited):
-    """8.01.00 (G180): the personas and reference documents that reached the prompt decide (an agent's, a Pursue's)."""
+    """8.00.00 (G180): the personas and reference documents that reached the prompt decide (an agent's, a Pursue's)."""
     table = table_of([{**PERSONA, **persona}, {**REFERENCE, **reference}, *OTHERS])
     doc_config = {**GROUNDED, **named}
     with patch.object(handler, 'document_context', return_value=NO_FEATURE_REQUESTS) as read:

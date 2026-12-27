@@ -66,7 +66,7 @@ class TestDocumentRoute:
         assert body['methodology']['skipped'] == []
 
     def test_an_imported_persona_it_reads_is_a_warning_on_the_answer_and_the_job(self, api_gateway_event, lambda_context):
-        """8.01.00 (G176): the persona's no-evidence mark is said on what reads it, never refused."""
+        """8.00.00 (G176): the persona's no-evidence mark is said on what reads it, never refused."""
         imported = {'sk': 'PERSONA#p2', 'persona_id': 'p2', 'evidence': {'source': 'import', 'count': 0}}
         status, body, config = _call(api_gateway_event, lambda_context, '/projects/p1/document', {
             'doc_type': 'prd', 'data_sources': {'personas': True, 'documents': True},
@@ -122,7 +122,7 @@ class TestResearchRoute:
         client.assert_not_called()
 
     def test_a_missing_research_workflow_is_a_500_before_any_read_or_job(self, api_gateway_event, lambda_context):
-        """8.01.00 (G181): the synchronous fallback is gone; without the state machine nothing starts."""
+        """8.00.00 (G181): the synchronous fallback is gone; without the state machine nothing starts."""
         from projects_handler import lambda_handler
         event = api_gateway_event(method='POST', path='/projects/p1/research', path_params={'project_id': 'p1'}, body={})
         with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \

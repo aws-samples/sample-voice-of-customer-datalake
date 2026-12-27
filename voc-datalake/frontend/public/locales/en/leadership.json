@@ -58,7 +58,7 @@
         "human_driven": "Human-driven",
         "ai_assisted": "AI-assisted",
         "ai_driven": "AI-driven",
-        "unknown": "Not recorded (made before 8.01.00)"
+        "unknown": "Not recorded (made before 8.00.00)"
       }
     }
   },

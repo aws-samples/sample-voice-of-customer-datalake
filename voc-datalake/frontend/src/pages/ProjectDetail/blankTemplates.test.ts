@@ -1,5 +1,5 @@
 /**
- * The blank PR/FAQ and PRD outlines in the reader's language (G188): before 8.01.00 the SPA sent no `content`, so every
+ * The blank PR/FAQ and PRD outlines in the reader's language (G188): before 8.00.00 the SPA sent no `content`, so every
  * hand-written document started from the server's English outline whatever the reader's language.
  */
 import { describe, expect, it } from 'vitest'

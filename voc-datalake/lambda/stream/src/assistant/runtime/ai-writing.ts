@@ -5,7 +5,7 @@
  * (`lambda/shared/ai_mode.py`): `{mode, ai_writing_prfaq, ai_writing_prd}`. No row =
  * `ai_driven` (today's behaviour). The run uses it to:
  *   - drop `generate_document` when the AI may write neither a PR/FAQ nor a PRD;
- *   - refuse, before any card, a PR/FAQ / PRD write the policy forbids, and (8.01.00) for a person with a
+ *   - refuse, before any card, a PR/FAQ / PRD write the policy forbids, and (8.00.00) for a person with a
  *     locked type any custom document the AI would write (tools/ai-writing-guard.ts), and a plan that would
  *     have one of the three written autonomously;
  *   - add the coaching section to the system prompt.
@@ -86,7 +86,7 @@ export async function aiWritingForRun(
 }
 
 /**
- * (8.01.00) The free-text type the AI could file a locked PR/FAQ or PRD under (TENETS.md tenet 3): a custom document.
+ * (8.00.00) The free-text type the AI could file a locked PR/FAQ or PRD under (TENETS.md tenet 3): a custom document.
  * The AI writes one with a person only when it may write both PR/FAQs and PRDs with them.
  */
 export const FREE_TEXT_DOC_TYPE = 'custom';

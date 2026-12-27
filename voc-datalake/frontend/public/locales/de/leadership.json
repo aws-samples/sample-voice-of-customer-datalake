@@ -58,7 +58,7 @@
         "human_driven": "Von Menschen gesteuert",
         "ai_assisted": "KI-gestützt",
         "ai_driven": "KI-gesteuert",
-        "unknown": "Nicht erfasst (vor 8.01.00 erstellt)"
+        "unknown": "Nicht erfasst (vor 8.00.00 erstellt)"
       }
     }
   },

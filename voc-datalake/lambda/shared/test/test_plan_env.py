@@ -1,4 +1,4 @@
-"""`shared/plan_env.py`: the approving page's context a plan's steps run in (8.01.00, G183)."""
+"""`shared/plan_env.py`: the approving page's context a plan's steps run in (8.00.00, G183)."""
 from __future__ import annotations
 
 import pytest

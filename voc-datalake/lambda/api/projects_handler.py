@@ -229,7 +229,7 @@ app = create_api_resolver()
 
 _CALLER_CONTEXT_KEY = document_review_routes.CALLER_CONTEXT_KEY
 #: The document types ``POST /projects/{id}/documents`` files with the reviews they cite, checked against the caller's
-#: categories: a saved focus group and (8.01.00) a hand-written PR/FAQ / PRD.
+#: categories: a saved focus group and (8.00.00) a hand-written PR/FAQ / PRD.
 CITING_DOC_TYPES: Final = (FOCUS_GROUP_TYPE, *HUMAN_DOC_TYPES)
 _ACCESS_CONTEXT_KEY = document_review_routes.ACCESS_CONTEXT_KEY
 
@@ -668,7 +668,7 @@ def _require_ai_writing(project_id: str, doc_type: object, workspace: WorkspaceS
     """403 with a coaching message unless the AI may write ``doc_type`` here (shared/ai_writing.py), the project's
     owner read in ``workspace`` (the request's scope).
 
-    Only prfaq / prd are gated, and (8.01.00) a custom document for an autonomous caller. An autonomous call (agent,
+    Only prfaq / prd are gated, and (8.00.00) a custom document for an autonomous caller. An autonomous call (agent,
     plan step, MCP token) writes for the person it acts as AND for the project's owner when that is someone else (an
     agent hands its project to a category owner): both must work AI-driven. Answers the caller's mode it read (None
     for an ungated type).
@@ -686,7 +686,7 @@ def _require_ai_writing(project_id: str, doc_type: object, workspace: WorkspaceS
 
 
 def _require_autonomous_edit_allowed(project_id: str, document_id: str, workspace: WorkspaceScope | None) -> None:
-    """An agent, plan step or MCP token editing a PR/FAQ / PRD, or (8.01.00) a custom document, is AI writing for its
+    """An agent, plan step or MCP token editing a PR/FAQ / PRD, or (8.00.00) a custom document, is AI writing for its
     person (the document read in ``workspace``, the request's scope).
 
     A person's own PUT (the editor, or an assistant card they approved) is their text and
@@ -876,7 +876,7 @@ def _methodology_items(project_id: str, *, workspace: WorkspaceScope | None) -> 
         return query_all(table, {
             'KeyConditionExpression': pk & Key('sk').begins_with(prefix),
             'ConsistentRead': True,
-            # A persona's evidence marker too (8.01.00): the methodology warns of personas with none behind them.
+            # A persona's evidence marker too (8.00.00): the methodology warns of personas with none behind them.
             'ProjectionExpression': 'sk, document_id, persona_id, #evidence',
             'ExpressionAttributeNames': {'#evidence': 'evidence'},
         })
@@ -941,7 +941,7 @@ def _job_event(fields: dict[str, Any]) -> dict[str, Any]:
 
 
 def _stamp_requester_mode(config: dict) -> None:
-    """(8.01.00, G179) The caller's way of working on a job's config (shared/artifact_ai_mode.py): what the job makes
+    """(8.00.00, G179) The caller's way of working on a job's config (shared/artifact_ai_mode.py): what the job makes
     with AI records it, for the leadership view's With AI split. A client-sent value is dropped."""
     artifact_ai_mode.stamp_config(config, artifact_ai_mode.requester_mode(
         get_aggregates_table(), _request_caller().subject, ai_writing.writing_kind(app.current_event.raw_event)))
@@ -959,7 +959,7 @@ def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
     """
     scope = _request_scope()
     _require_project_exists(project_id, scope.workspace)
-    # A revision the pass applies, or a proposal its starter saves, records the starter's way of working (8.01.00).
+    # A revision the pass applies, or a proposal its starter saves, records the starter's way of working (8.00.00).
     _stamp_requester_mode(config)
     started = assist_jobs.start(
         project_pk(project_id, workspace=scope.workspace), job_type, config,
@@ -1288,7 +1288,7 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         'generate_avatars': validate_bool(
             body.get('generate_avatars'), default=True, field='generate_avatars'
         ),
-        # Append instead of replace; validated like the avatar flag. Absent means keep (8.01.00, D5): a replace
+        # Append instead of replace; validated like the avatar flag. Absent means keep (8.00.00, D5): a replace
         # deletes personas someone may have reviewed, so only an explicit false asks for it. The job always gets the
         # bool, so its own reading (projects._is_additive) never meets an absent key from this route.
         'keep_existing_personas': validate_bool(
@@ -1362,13 +1362,13 @@ def api_run_research(project_id: str):
         # an explicit false, null or the string "false" keeps it off.
         'use_web_search': body.get('use_web_search', True) is True,
         **_web_query_cap(body),
-        # (8.01.00) An agent's, plan step's or MCP client's run that names no flag inherits it from the personas and
+        # (8.00.00) An agent's, plan step's or MCP client's run that names no flag inherits it from the personas and
         # documents it reads (shared/feature_request_context.py).
         **feature_request_context.evidence_options(body, inherit=_inherits_board_requests()),
         # No copy of the whole body (7.618.00): nothing reads one, and a job's export carried it.
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
-    # The research workflow is the only path (8.01.00): the stack always sets its ARN
+    # The research workflow is the only path (8.00.00): the stack always sets its ARN
     # (lib/stacks/api-projects-lambda.ts), and the synchronous fallback, which could not read the feedback boards, is
     # gone. Without it nothing starts: a 500 before any read, job row or paid run.
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
@@ -1522,7 +1522,7 @@ def api_generate_document(project_id: str):
     # `doc_config.get('doc_type', 'prd')` reads an explicit null as null rather
     # than as the default, and a null crashes it on `.upper()` after the job row
     # already exists.
-    # (8.01.00) An agent's, plan step's or MCP client's request that names no board-requests flag inherits it from the
+    # (8.00.00) An agent's, plan step's or MCP client's request that names no board-requests flag inherits it from the
     # documents and personas it reads; a person's keeps the explicit default, off (shared/feature_request_context.py).
     options = feature_request_context.document_options(body, inherit=_inherits_board_requests())
     # Feedback ON unless the body says false (M1): a headless POST that names no
@@ -1544,7 +1544,7 @@ def api_generate_document(project_id: str):
 
 
 def _inherits_board_requests() -> bool:
-    """Whether a request that names no board-requests flag inherits it (8.01.00): an agent's, a plan step's or an MCP
+    """Whether a request that names no board-requests flag inherits it (8.00.00): an agent's, a plan step's or an MCP
     client's, which build on the project's work without choosing; a person chooses in the wizard."""
     return ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS
 
@@ -1642,7 +1642,7 @@ def api_create_document(project_id: str):
     """A custom document, or a hand-written PR/FAQ / PRD (blank template, ``origin: human``).
 
     Writing one by hand is allowed in every way of working; an autonomous caller that
-    files PR/FAQ / PRD text, or (8.01.00) a custom document (MCP ``documents_create``, an agent's
+    files PR/FAQ / PRD text, or (8.00.00) a custom document (MCP ``documents_create``, an agent's
     ``custom_llm`` step), is AI writing and is gated like any other. A body that names no type is a
     custom document (``create_document``'s default), so the gate reads it as one."""
     body = json_object_body(app)
@@ -1650,7 +1650,7 @@ def api_create_document(project_id: str):
     workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
         _require_ai_writing(project_id, body.get('document_type', ai_writing.CUSTOM_DOC_TYPE), workspace)
-    # A saved focus group, and (8.01.00) a hand-written PR/FAQ / PRD, keep only the cited reviews their saver may see
+    # A saved focus group, and (8.00.00) a hand-written PR/FAQ / PRD, keep only the cited reviews their saver may see
     # (shared/focus_group_documents.py, shared/human_documents.py): in a workspace, its categories and its reviews.
     categories = _caller_category_scope() if body.get('document_type') in CITING_DOC_TYPES else None
     return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
@@ -1674,7 +1674,7 @@ def api_merge_documents(project_id: str):
     # bool, a negative or no whole number a 400, as a document's generation (7.621.00).
     merge_config = {**body, 'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
                     **validated_feedback_lists(body), category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
-                    # (8.01.00) The board requests: as named (validated), else inherited from the documents it merges
+                    # (8.00.00) The board requests: as named (validated), else inherited from the documents it merges
                     # (the merger decides, jobs/document_merger/handler.py).
                     **{key: value for key, value in feature_request_context.evidence_options(body, inherit=True).items()
                        if value is not None}}

@@ -8,7 +8,7 @@ write ``doc_type`` for them in that ``kind`` of call:
 - ``ai_assisted``: interactive yes; autonomous (agents, plans, MCP) never;
 - ``ai_driven``: both.
 
-``prfaq`` and ``prd`` are gated in every kind of call. Since 8.01.00 a ``custom`` document is gated for an
+``prfaq`` and ``prd`` are gated in every kind of call. Since 8.00.00 a ``custom`` document is gated for an
 autonomous caller only (``AUTONOMOUS_GATED_DOC_TYPES``): an MCP client's ``documents_create``, an agent's
 ``custom_llm`` step and a merge into ``custom`` are free text the AI writes for its people, so it lands only for
 people working AI-driven; a person's own custom document (the editor, an assistant card they approve, a merge they
@@ -54,7 +54,7 @@ from shared.project_access import SYNTHETIC_SUBJECT_PREFIXES, claim_text, claims
 KIND_INTERACTIVE: Final = 'interactive'
 KIND_AUTONOMOUS: Final = 'autonomous'
 GATED_DOC_TYPES: Final = ('prfaq', 'prd')
-#: (8.01.00) The free-text documents an autonomous caller (agent, plan step, MCP token) writes only for people working
+#: (8.00.00) The free-text documents an autonomous caller (agent, plan step, MCP token) writes only for people working
 #: AI-driven; a person's own write of one is allowed in every mode.
 CUSTOM_DOC_TYPE: Final = 'custom'
 AUTONOMOUS_GATED_DOC_TYPES: Final = (CUSTOM_DOC_TYPE,)

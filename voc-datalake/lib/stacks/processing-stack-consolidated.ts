@@ -190,7 +190,7 @@ export class VocProcessingStack extends VocStack {
         WORKSPACES_TABLE: workspacesTable.tableName,
         PRIMARY_LANGUAGE: config.primaryLanguage,
         ENRICHMENT_CONCURRENCY: String(PROCESSOR_ENRICHMENT_CONCURRENCY),
-        // (8.01.00, G177) The queue's dead-letter maxReceiveCount: on a record's last receive an enrichment outage
+        // (8.00.00, G177) The queue's dead-letter maxReceiveCount: on a record's last receive an enrichment outage
         // stores the item pending, never the DLQ (lambda/shared/enrichment_pending.py). The queue's own value; a
         // queue built without a DLQ (a test fixture) reads the one the processing queue is built with.
         MAX_RECEIVE_COUNT: String(processingQueue.deadLetterQueue?.maxReceiveCount ?? PROCESSING_QUEUE_MAX_RECEIVE_COUNT),

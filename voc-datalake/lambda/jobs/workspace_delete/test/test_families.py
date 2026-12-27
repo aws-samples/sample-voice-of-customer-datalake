@@ -352,7 +352,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'erasure_job_pk': lambda w: _aggregate(w, erasure_job_pk(SCOPE), 'er_fam', status='completed'),
     'reprocess_job_pk': lambda w: _aggregate(w, reprocess_job_pk(SCOPE), 'rp_fam', status='completed'),
     'WEB_REVIEWS': lambda w: _aggregate(w, methods_partition(SCOPE), 'g2.com', best_method='browser'),
-    # A review stored pending on a Bedrock outage, its registry row (8.01.00, G177, shared/enrichment_pending.py).
+    # A review stored pending on a Bedrock outage, its registry row (8.00.00, G177, shared/enrichment_pending.py).
     ENRICH_PENDING: lambda w: _aggregate(w, pending_registry_partition(SCOPE), 'FEEDBACK#fp1', feedback_id='fp1',
                                          item_pk=SCOPE.key('SOURCE', 'web'), item_sk='FEEDBACK#fp1',
                                          cause='ThrottlingException'),

@@ -115,7 +115,7 @@ class PersonGo:
     at: str
     created: bool
     reason: str = ''
-    #: (8.01.00, G173) The committing step it is for ('' for the whole run's go: ``board/step_go.py``).
+    #: (8.00.00, G173) The committing step it is for ('' for the whole run's go: ``board/step_go.py``).
     step: str = ''
 
     def view(self) -> dict[str, Any]:

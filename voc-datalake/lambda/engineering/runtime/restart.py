@@ -122,7 +122,7 @@ def inherited_steps(plan: Plan | None) -> list[str]:
     takes it as passed: the plan it approved is the parent's). A plan check the child does not inherit (one that did
     not pass, or one after where the list stopped) cuts the list at its planner's first step (an agent step of its
     planner's role), so the list stays a prefix of the flow: the child's reviewer reads only the child's own plans, so its planner
-    writes one again. (8.01.00) Never a committing step a person went past without it (``dial_steps.commits``). None
+    writes one again. (8.00.00) Never a committing step a person went past without it (``dial_steps.commits``). None
     for a run without a flow."""
     if plan is None:
         return []
@@ -133,7 +133,7 @@ def inherited_steps(plan: Plan | None) -> list[str]:
             continue
         role = str(step.params.get('role', ''))
         passed = step.type != 'plan_check' or (state.status == STEP_DONE and state.verdict == GO)
-        # (8.01.00, G173) a committing step a person went past was never run (a Human-driven run stops before it): the
+        # (8.00.00, G173) a committing step a person went past was never run (a Human-driven run stops before it): the
         # child runs it under its own way of working
         unrun_commit = state.status == PASSED and commits(step.type, step.params)
         taken = state.status in (STEP_DONE, PASSED) and step.type != 'quality_gate' and role not in PATCH_MAKERS

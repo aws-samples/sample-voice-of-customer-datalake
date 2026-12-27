@@ -1,5 +1,5 @@
 /**
- * @fileoverview (8.01.00, G174) **Give the go** on a run waiting for one, in the run's header beside its control bar,
+ * @fileoverview (8.00.00, G174) **Give the go** on a run waiting for one, in the run's header beside its control bar,
  * for administrators: an AI-assisted run stops before each step that commits (its committer's, its PR author's) until
  * a person's go on that step (TENETS.md tenet 3, lambda/engineering/flow/dial_steps.py), on every kind of connection,
  * a GitHub App's and a fine-grained token's alike. The overview names the step (`awaiting_go`); the button gives that

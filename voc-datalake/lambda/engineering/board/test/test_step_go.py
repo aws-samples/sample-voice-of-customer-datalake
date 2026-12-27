@@ -1,4 +1,4 @@
-"""(8.01.00, G173) A person's go on a committing step of an AI-assisted run (board/step_go.py), through the board's
+"""(8.00.00, G173) A person's go on a committing step of an AI-assisted run (board/step_go.py), through the board's
 person request: taken only while the step waits for it, written once beside the run's own go, and the step then runs."""
 from __future__ import annotations
 

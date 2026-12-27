@@ -13,7 +13,7 @@ customer's or an employee's, so it is fenced (``shared.prompt_safety``) like eve
 block. The ids that reached the prompt are stored on the artefact as ``input_feature_request_ids``
 (≤ 200, ids only).
 
-(8.01.00) A job whose config names no flag reads the boards when what it builds on did
+(8.00.00) A job whose config names no flag reads the boards when what it builds on did
 (``inherited``): a reference document or persona that reached its prompt holds board requests
 (``sources_used_feature_requests``). The routes leave the flag out for the callers that build on
 others' work without choosing (an agent, a plan step or an MCP client that names none; "Pursue" on a
@@ -74,7 +74,7 @@ def validate_board_ids(value: object) -> list[str] | None:
 
 def evidence_options(body: Mapping[str, Any], *, inherit: bool = False) -> dict[str, Any]:
     """The two job-config fields of a persona / research / merge body (400 on a non-boolean flag or bad ids).
-    ``inherit`` (8.01.00): a body that names no flag leaves it out, so the job inherits it (the module docstring)."""
+    ``inherit`` (8.00.00): a body that names no flag leaves it out, so the job inherits it (the module docstring)."""
     board_ids = {BOARD_IDS_FIELD: validate_board_ids(body.get(BOARD_IDS_FIELD))}
     if inherit and body.get(INCLUDE_FIELD) is None:
         return board_ids
@@ -84,7 +84,7 @@ def evidence_options(body: Mapping[str, Any], *, inherit: bool = False) -> dict[
 def document_options(body: Mapping[str, Any], *, inherit: bool = False) -> dict[str, Any]:
     """A document body's ``data_sources`` (with ``feature_requests`` a real bool) and board ids.
 
-    ``data_sources`` keeps every other key as sent: the generator reads those itself. ``inherit`` (8.01.00): a body
+    ``data_sources`` keeps every other key as sent: the generator reads those itself. ``inherit`` (8.00.00): a body
     whose ``data_sources`` names no flag leaves it out, so the job inherits it (the module docstring)."""
     raw = body.get('data_sources')
     if raw is not None and not isinstance(raw, Mapping):
@@ -106,7 +106,7 @@ def received_board_ids(value: object) -> list[str] | None:
 
 
 def sources_used_feature_requests(rows: Iterable[Mapping[str, Any]]) -> bool:
-    """(8.01.00) Whether any of ``rows`` (the reference documents and personas that reached a job's prompt) was made
+    """(8.00.00) Whether any of ``rows`` (the reference documents and personas that reached a job's prompt) was made
     from board requests: a persona's own ``input_feature_request_ids``, a document's in its ``derivation``."""
     for row in rows:
         derivation = row.get('derivation')
@@ -124,7 +124,7 @@ def _asked(flag: object, inherited: bool) -> bool:
 
 def wants_feature_requests(config: Mapping[str, Any], *, inherited: bool = False) -> bool:
     """A persona / research / merge job config asked for them (strictly ``True``), or names no flag while what it
-    builds on read them (``inherited``, 8.01.00)."""
+    builds on read them (``inherited``, 8.00.00)."""
     return _asked(config.get(INCLUDE_FIELD), inherited)
 
 
@@ -195,7 +195,7 @@ def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | Non
                    inherited: bool = False) -> FeatureRequestContext:
     """``feature_request_context`` for a persona / research / merge job config, run in ``workspace`` (None: the
     deployment's): that scope's boards' requests (8.00.00: a workspace's boards are its own). ``inherited``: what the
-    job builds on read them (8.01.00)."""
+    job builds on read them (8.00.00)."""
     return feature_request_context(asked=wants_feature_requests(config, inherited=inherited),
                                    board_ids=config.get(BOARD_IDS_FIELD), days=config.get('days'), workspace=workspace)
 

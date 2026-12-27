@@ -123,7 +123,7 @@ describe('the logs API peeks the failure queues', () => {
   }, SYNTH_TIMEOUT_MS);
 });
 
-describe('System → Environment counts the reviews waiting for their enrichment (8.01.00)', () => {
+describe('System → Environment counts the reviews waiting for their enrichment (8.00.00)', () => {
   it('reads the workspaces\' listing partition alone, to count each active workspace\'s', () => {
     const listing = policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
       .filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'));

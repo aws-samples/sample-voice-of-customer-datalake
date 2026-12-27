@@ -240,7 +240,7 @@ export const projectsApi = {
   },
 
   importPersona: (projectId: string, data: {
-    // A PDF's text is read by the API before the job (8.01.00, G187).
+    // A PDF's text is read by the API before the job (8.00.00, G187).
     input_type: PersonaImportType;
     content: string;
     media_type?: string

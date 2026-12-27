@@ -661,7 +661,7 @@ compatibility rule, `pr_pages_review` (`shared/review_flows.py`), bridges the tw
   it, and stops at its map as before. The rule changes no flow that ran before: a `pr_pages` map followed only by PR
   reviewers always stopped at a person, since the PR reviewer reads no page of the repository's pull requests.
 
-**The way of working in a flow** (8.01.00, `flow/dial_steps.py`). The conductor reads the dial too, not only the
+**The way of working in a flow** (8.00.00, `flow/dial_steps.py`). The conductor reads the dial too, not only the
 broker. A run's start reads the starter's way of working (`connectors/dial.py`, failing closed: no stored mode, a mode
 it does not know or a starter who is not a person reads Human-driven) and records it on META as `dial`. The conductor
 then holds every step that commits (an agent step of the committer or the PR author, or a board one of them claims):
@@ -673,7 +673,7 @@ then holds every step that commits (an agent step of the committer or the PR aut
   alone never passes the step. The run workspace's **Give the go** gives it (the overview's `awaiting_go`).
 - **AI-driven**: unchanged.
 
-A run started before 8.01.00 has no `dial` and runs as it did. The broker still reads the starter's mode again, live,
+A run started before 8.00.00 has no `dial` and runs as it did. The broker still reads the starter's mode again, live,
 before every push and pull request (defence in depth): a mode lowered during a run holds at once, and a mode raised
 during a run applies to its next run (a Restart's child run reads the restarter's mode). A Restart never takes a
 committing step a person went past as done.
@@ -1511,7 +1511,7 @@ a higher read raises the default, a `-c engineeringModelPrices` row wins, a fail
 
 - The agents write to the host only through the broker, to their own branches and pull requests; people merge.
 - **A person approves and merges in every mode** ([TENETS.md](../TENETS.md) tenet 3): Human-driven proposes and pushes
-  nothing, and since 8.01.00 its run stops before any committing step; AI-assisted commits and opens a pull request
+  nothing, and since 8.00.00 its run stops before any committing step; AI-assisted commits and opens a pull request
   only after a person's go on each committing step; AI-driven runs to a pull request ready for review. An agent never
   merges, approves or changes the dial; the conductor follows the dial the run started with, and the broker reads the
   starter's dial again before every write.

@@ -137,7 +137,7 @@ describe('the product-doc extractor and a workspace\'s uploads', () => {
   it('voc-aggregates: GetItem of the two model rows, one workspace\'s picks and the model check\'s row only', () => {
     expect([...PRODUCT_DOC_MODEL_PARTITIONS]).toStrictEqual(CASES.model_rows);
     expect(PRODUCT_DOC_WORKSPACE_MODEL_PARTITION).toBe(`WS#${ONE}#${CASES.workspace_model_row}`);
-    // 8.01.00 (G178): the model check's row, read before the image call, for its release stamp and verdicts only (a
+    // 8.00.00 (G178): the model check's row, read before the image call, for its release stamp and verdicts only (a
     // projection required, handler.py `_CHECK_READ_ATTRIBUTES`); no write of it, no other row.
     expect([...PRODUCT_DOC_CHECK_ATTRIBUTES]).toStrictEqual(['models', 'pk', 'release', 'sk']);
     expect(onTable('AggregatesTable')).toStrictEqual([

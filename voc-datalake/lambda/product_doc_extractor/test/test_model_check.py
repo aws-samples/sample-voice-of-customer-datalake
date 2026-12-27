@@ -1,4 +1,4 @@
-"""The extractor reads the model check before the image call (8.01.00, G178).
+"""The extractor reads the model check before the image call (8.00.00, G178).
 
 Its bundle cannot import shared/model_config.py (powertools), so it reads the check's one row itself
 (``SETTINGS#model_check`` / ``current``) and judges it with shared/model_pick.py's own rules: the resolved model
@@ -19,7 +19,7 @@ from shared import model_pick
 from .conftest import DOCUMENTS_DEFAULT_MODEL, OTHER_ALLOWED_MODEL, TEST_AGGREGATES_TABLE, png_header, written_attributes
 
 RAW_KEY = 'projects/proj_1/product_docs/raw/abc123'
-RELEASE = '8.1.0'
+RELEASE = '8.0.0'
 CHECK_PK = model_pick.CHECK_KEY['pk']
 GRANTS = Path(__file__).resolve().parents[3] / 'lib' / 'stacks' / 'core-product-doc-extractor.ts'
 

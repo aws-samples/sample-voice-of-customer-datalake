@@ -1,4 +1,4 @@
-"""``scripts/projects/backfill_legacy_methodology.py`` (8.01.00, G175): every research report, PR/FAQ, PRD and prototype
+"""``scripts/projects/backfill_legacy_methodology.py`` (8.00.00, G175): every research report, PR/FAQ, PRD and prototype
 made before 6.04.00 (no methodology block) gets the legacy block, dry by default, idempotent, never over a block and
 never on any other row. Against moto; the script is loaded by path (``scripts/`` is not a package)."""
 import sys

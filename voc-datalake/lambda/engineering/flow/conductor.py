@@ -15,7 +15,7 @@ it did, a map's shards, a person's decisions) and says, for every step, where it
 - ``blocked``: one of its tasks ended without being done (failed, or needing a person) and nobody decided since;
   ``stopped``: the runtime cannot do it and the flow cannot go on without it; ``human``: a human decision point the
   flow reached. Each of these three puts the run at a person, the step named;
-- ``awaiting_go`` (8.01.00, G173): a committing step of an AI-assisted run, at a person until a person's go on it
+- ``awaiting_go`` (8.00.00, G173): a committing step of an AI-assisted run, at a person until a person's go on it
   (``dial_steps.py``); a Human-driven run's committing step is ``stopped`` before it. Both put the run at a person;
 - ``skipped``: on a way the flow did not take (a quality gate's other arrow).
 
@@ -63,7 +63,7 @@ What each step type means here:
   flow's work, so it stops at a person.
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
-  repeated for one ready for review); the broker's dial still decides whether one is opened (and since 8.01.00
+  repeated for one ready for review); the broker's dial still decides whether one is opened (and since 8.00.00
   the run's own, before each committing step: ``dial_steps.py``);
   ``end``: the flow ends, at a person when its status is ``needs_human``.
 
@@ -117,7 +117,7 @@ NO_RECORD: Final = 'no_record'
 WAITING, READY, RUNNING, COLLECTING = 'waiting', 'ready', 'running', 'collecting'
 DONE, NOT_YET_RUN, PASSED = 'done', 'not_yet_run', 'passed'
 BLOCKED, STOPPED, HUMAN = 'blocked', 'stopped', 'human'
-#: (8.01.00, G173) A committing step of an AI-assisted run whose turn has come: it waits for a person's go on it
+#: (8.00.00, G173) A committing step of an AI-assisted run whose turn has come: it waits for a person's go on it
 #: (``dial_steps.py``), which only that go passes (a Resume alone does not).
 AWAITING_GO: Final = 'awaiting_go'
 SKIPPED = 'skipped'
@@ -337,10 +337,10 @@ class BoardState:
     not_yet_run: frozenset[str] = frozenset()
     #: (8.00.00) The run was started on a pull request it reviews (its ``META``'s ``review``): ``map_source``.
     review: bool = False
-    #: (8.01.00, G173) The way of working the run started with (its META's ``dial``, ``dial_steps.run_dial``;
-    #: ``dial_steps.LEGACY`` for a run started before 8.01.00): what the dial makes of its committing steps.
+    #: (8.00.00, G173) The way of working the run started with (its META's ``dial``, ``dial_steps.run_dial``;
+    #: ``dial_steps.LEGACY`` for a run started before 8.00.00): what the dial makes of its committing steps.
     dial: str = LEGACY
-    #: (8.01.00) The committing steps a person gave their go on (``STEP#<step>#go``).
+    #: (8.00.00) The committing steps a person gave their go on (``STEP#<step>#go``).
     gos: frozenset[str] = frozenset()
 
 
@@ -643,7 +643,7 @@ class _Conductor:
         if not taken:
             return self._state(step, SKIPPED)
         if held is not None:
-            # (8.01.00, G173) Human-driven: stopped before it, a person's decision going on without it; AI-assisted:
+            # (8.00.00, G173) Human-driven: stopped before it, a person's decision going on without it; AI-assisted:
             # at a person until its go, which a decision never stands in for
             kind, reason = held
             return self._passed_or(step, reason) if kind == STOP else self._state(step, AWAITING_GO, reason=reason)

@@ -58,7 +58,7 @@
         "human_driven": "Dirigido por personas",
         "ai_assisted": "Asistido por IA",
         "ai_driven": "Dirigido por IA",
-        "unknown": "No registrado (hecho antes de 8.01.00)"
+        "unknown": "No registrado (hecho antes de 8.00.00)"
       }
     }
   },

@@ -334,7 +334,7 @@ class TestCapture:
         assert stored['error'] == 'The page could not be processed; try Fetch again later'
 
     def test_the_model_checks_refusal_is_recorded_in_its_words(self, table):
-        # (8.01.00, G178: the vision call was refused by the model check before any model call)
+        # (8.00.00, G178: the vision call was refused by the model check before any model call)
         deps = cw.CaptureDeps(table=table, kit=_kit(FakeCdp(_styles()), []),
                               summarise_images=MagicMock(side_effect=NoModelAvailable()), sleep=lambda _s: None,
                               clock=iter(range(1000)).__next__, now=lambda: '2026-10-21T00:00:00+00:00',

@@ -1,4 +1,4 @@
-"""How many reviews wait for their enrichment (8.01.00, G177; shared/enrichment_pending.py), for the System
+"""How many reviews wait for their enrichment (8.00.00, G177; shared/enrichment_pending.py), for the System
 environment (``GET /logs/system/environment``, shared/system_environment.py ``pending_enrichment``).
 
 Counts only: one ``Select: COUNT`` Query of the deployment's registry partition (``ENRICH_PENDING``) and of each active

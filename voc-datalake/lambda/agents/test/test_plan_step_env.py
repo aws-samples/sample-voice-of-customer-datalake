@@ -1,6 +1,6 @@
-"""The approving page's context in every voc-plan-step event (8.01.00, G183, shared/plan_env.py).
+"""The approving page's context in every voc-plan-step event (8.00.00, G183, shared/plan_env.py).
 
-Before 8.01.00 the conductor sent no ``env``, so every plan write ran on the runner's defaults (a 30-day window, the
+Before 8.00.00 the conductor sent no ``env``, so every plan write ran on the runner's defaults (a 30-day window, the
 route's language, the imported-date basis) whatever page the plan was approved on. The approval now stores the page's
 window, reply language and date basis on the plan's META (``env``), and the conductor hands them to each step
 (plan_execution ``_event``); a plan approved without them, or a stored value outside the event's bounds, falls back

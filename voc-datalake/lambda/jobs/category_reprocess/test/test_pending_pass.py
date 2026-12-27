@@ -1,9 +1,9 @@
-"""The re-enrich pass (8.01.00, G177; jobs/category_reprocess/pending.py).
+"""The re-enrich pass (8.00.00, G177; jobs/category_reprocess/pending.py).
 
 A review the processor stored pending on a Bedrock outage (``enrichment: 'pending'``, no category, sentiment or
 persona, its ``ENRICH_PENDING`` registry row) is enriched in place by the hourly pass: its fields and its gsi2 / gsi3
 keys set, the mark removed, conditional on it, the version kept first, stamped ``enrichment_retry``; then its row
-goes. Before 8.01.00 nothing enriched such a review: every case here fails on the old code (no pass, no mode).
+goes. Before 8.00.00 nothing enriched such a review: every case here fails on the old code (no pass, no mode).
 """
 from __future__ import annotations
 

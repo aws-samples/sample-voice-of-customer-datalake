@@ -1,4 +1,4 @@
-"""Which enrichment failures are an outage, and a record's last SQS receive (8.01.00, G177): the processor's side of
+"""Which enrichment failures are an outage, and a record's last SQS receive (8.00.00, G177): the processor's side of
 shared/enrichment_pending.py (kept apart so the aggregator, which reads only the marker, imports no Bedrock code)."""
 from __future__ import annotations
 

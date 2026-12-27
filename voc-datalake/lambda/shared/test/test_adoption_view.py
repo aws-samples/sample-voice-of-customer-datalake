@@ -74,7 +74,7 @@ def test_periods_carry_counts_rates_medians_and_the_estimate():
 
 
 def test_the_with_ai_split_counts_what_records_no_way_of_working_as_unknown():
-    """8.01.00 (G179): a rollup written before 8.01.00 holds no split, so all its AI-made artifacts are unknown; the
+    """8.00.00 (G179): a rollup written before 8.00.00 holds no split, so all its AI-made artifacts are unknown; the
     four buckets always add up to ``ai``."""
     item = {'months': {
         '2026-10': {'artifacts': {'prd': {'ai': 2}}},

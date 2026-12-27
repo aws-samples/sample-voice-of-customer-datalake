@@ -4,7 +4,7 @@ Searches the public web by default (``agents.nodes.web``: per-step switch, per-r
 cap). The searches are planned from the step's instructions and the feedback
 statistics — never from the company context or memory blocks beside them.
 
-The document is the AI's text, so since 8.01.00 the route files it only when the agent's person
+The document is the AI's text, so since 8.00.00 the route files it only when the agent's person
 (and the project's owner) work AI-driven (shared/ai_writing.py); that 403 fails the step in its own
 words, as a PR/FAQ's or a PRD's does (``agents.nodes.documents``).
 """

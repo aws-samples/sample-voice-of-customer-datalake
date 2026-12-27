@@ -78,7 +78,7 @@ class TestChooseLogo:
 
     @pytest.mark.parametrize(('error', 'name'), [
         (TimeoutError('read timed out'), 'TimeoutError'),
-        # (8.01.00, G178: converse_blocks refuses the call before any model call; the rules decide)
+        # (8.00.00, G178: converse_blocks refuses the call before any model call; the rules decide)
         (NoModelAvailable(), 'NoModelAvailable'),
     ])
     def test_falls_back_to_the_rules_when_the_model_raises(self, error, name):

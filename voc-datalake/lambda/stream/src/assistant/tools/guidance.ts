@@ -30,7 +30,7 @@ const MEMORY_GUIDANCE = [
     + 'supporters; on no or unsure, keep the company memory and offer to remember the user\u2019s view as personal.',
 ].join('\n');
 
-/** The generation jobs after the imports (personas, a PR/FAQ, a PRD, a prototype: 8.01.00), each with one wait. */
+/** The generation jobs after the imports (personas, a PR/FAQ, a PRD, a prototype: 8.00.00), each with one wait. */
 export const ONE_PLAN_JOBS = 4;
 /** The project and the choosing step, beside the generation jobs and their waits. */
 const ONE_PLAN_OTHER_STEPS = 2;

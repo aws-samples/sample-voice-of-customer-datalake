@@ -54,7 +54,7 @@ def test_the_report_header_counts_the_requests():
     assert _feature_requests_line({}) == ''
 
 
-#: A selected persona made from board requests (8.01.00).
+#: A selected persona made from board requests (8.00.00).
 BOARD_PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Ada',
                  'input_feature_request_ids': ['fr_00000000000000bb']}
 
@@ -62,7 +62,7 @@ BOARD_PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', '
 @pytest.mark.parametrize(('named', 'reads'), [({}, True), ({'include_feature_requests': False}, False)])
 def test_a_config_naming_no_flag_inherits_it_from_a_persona_it_read(scratch_s3, mock_tables, mock_job_status,
                                                                      named, reads):
-    """8.01.00 (G180): an agent's run that names no flag reads the boards when a persona it read did; an explicit
+    """8.00.00 (G180): an agent's run that names no flag reads the boards when a persona it read did; an explicit
     false is honoured."""
     mock_tables['projects'].query.return_value = {'Items': [BOARD_PERSONA]}
     load = MagicMock(return_value=FeatureRequestEvidence([REQUEST], 1, False))

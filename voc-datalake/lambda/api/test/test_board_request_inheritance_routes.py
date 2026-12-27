@@ -1,4 +1,4 @@
-"""8.01.00 (G180): the routes leave the feedback-board flag out, so the job inherits it from what it builds on, for an
+"""8.00.00 (G180): the routes leave the feedback-board flag out, so the job inherits it from what it builds on, for an
 autonomous caller that names none, "Pursue" and a merge that names none; a person's request keeps its default, off
 (shared/feature_request_context.py, docs/project-workspace.md → Feature requests from the feedback boards)."""
 import json

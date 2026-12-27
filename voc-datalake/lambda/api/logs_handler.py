@@ -646,7 +646,7 @@ def get_system_environment():
     """Region, models, alerting, open circuits… nothing secret (shared/system_environment.py)."""
     require_admin(app.current_event.raw_event)
     function_arn = getattr(app.lambda_context, 'invoked_function_arn', '') or ''
-    # (8.01.00, G177) voc-workspaces' listing: each active workspace's pending reviews counted (no workspace named)
+    # (8.00.00, G177) voc-workspaces' listing: each active workspace's pending reviews counted (no workspace named)
     return system_environment(aggregates_table, _alert_clients()[0], str(function_arn), get_workspaces_table())
 
 

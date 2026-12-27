@@ -19,7 +19,7 @@ later — goes through ``version_from_html`` here, so each new version gets:
   key is a pure function of the allocation id, so a retry after the row write failed
   finds its own object and finishes the row (``put_prototype_html``);
 * one row through ``persist_versioned_document``, idempotent on the allocation id;
-* the project's Validate card, carried with it (8.01.00, G185: shared/validation_card_carry.py): the new form is born
+* the project's Validate card, carried with it (8.00.00, G185: shared/validation_card_carry.py): the new form is born
   with it, and once the row is written the card moves there and the version it left stops offering it.
 """
 from __future__ import annotations

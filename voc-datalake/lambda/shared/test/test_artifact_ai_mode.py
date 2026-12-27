@@ -1,4 +1,4 @@
-"""shared/artifact_ai_mode.py (8.01.00, G179): the way of working an AI-made artifact was asked in, for the leadership
+"""shared/artifact_ai_mode.py (8.00.00, G179): the way of working an AI-made artifact was asked in, for the leadership
 view's With AI split."""
 from __future__ import annotations
 

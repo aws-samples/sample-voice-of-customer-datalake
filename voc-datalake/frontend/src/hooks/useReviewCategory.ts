@@ -1,6 +1,6 @@
 /**
  * @fileoverview A review's category as every review view shows it: the configured label (`useDisplayLabels`), or,
- * for a review stored while the AI service was out (`enrichment: 'pending'`, 8.01.00), "Not analysed yet" and why,
+ * for a review stored while the AI service was out (`enrichment: 'pending'`, 8.00.00), "Not analysed yet" and why,
  * never "Other": it has no category until the re-enrich pass fills it (docs/processing-pipeline.md).
  *
  * @module hooks/useReviewCategory

@@ -1,4 +1,4 @@
-"""The pending-enrichment registry's keys and the outage rules (8.01.00, G177; shared/enrichment_pending.py,
+"""The pending-enrichment registry's keys and the outage rules (8.00.00, G177; shared/enrichment_pending.py,
 shared/enrichment_outage.py)."""
 from __future__ import annotations
 

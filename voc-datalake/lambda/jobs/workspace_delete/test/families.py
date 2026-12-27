@@ -28,7 +28,7 @@ FAMILIES: Final = {
     'erasure_job_pk': 'erasure_jobs', 'reprocess_job_pk': 'reprocess_jobs', 'export_job_pk': 'exports',
     # What the workspace's web_reviews runs learned of each site (WS#{ws}#WEB_REVIEWS#METHODS, 7.44.00).
     'WEB_REVIEWS': 'web_review_methods',
-    # The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING, 8.01.00 G177,
+    # The registry of its reviews stored pending on a Bedrock outage (WS#{ws}#ENRICH_PENDING, 8.00.00 G177,
     # shared/enrichment_pending.py): keys, sources, dates and causes, no content.
     ENRICH_PENDING: 'enrichment_pending',
     # The workspace's prioritization board (3h-S3c, WS#{ws}#PRIORITIZATION): its partition's builder in the projects API

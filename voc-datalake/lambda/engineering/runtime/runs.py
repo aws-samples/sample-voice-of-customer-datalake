@@ -564,10 +564,10 @@ class RunStore:
         of the run, and each role's choice the Registry held, on META as given (none: nothing written). ``gitlab_host``
         (8.00.00, G256): the connection's self-managed GitLab instance, as its stored row names it ('' for gitlab.com
         and GitHub), on META: the run's issue and review links and its dependency step's egress (``Run.gitlab_host``)
-        are there. ``dial`` (8.01.00, G173): the way of working of the person who started it, as the start read it
+        are there. ``dial`` (8.00.00, G173): the way of working of the person who started it, as the start read it
         (``connectors/dial.py``, failing closed: one of ``shared.ai_mode.MODES``), on META: what the conductor makes of
         its committing steps (``flow/dial_steps.py``); '' writes none (the run is held by the broker alone, as a run
-        started before 8.01.00)."""
+        started before 8.00.00)."""
         if dial and dial not in MODES:
             raise RuntimeRefused(f'a run\'s way of working is one of {", ".join(MODES)}')
         if connection:

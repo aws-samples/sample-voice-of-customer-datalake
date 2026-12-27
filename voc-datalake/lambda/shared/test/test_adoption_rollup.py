@@ -86,8 +86,8 @@ def test_artifacts_tell_ai_made_from_hand_written_and_skip_edits_and_copies():
 
 
 def test_ai_made_artifacts_count_the_way_of_working_they_were_asked_in():
-    """8.01.00 (G179): an AI-made artifact's ``ai_mode`` is counted beside ``ai``; one with none (made before
-    8.01.00) adds nothing there, and the view counts it unknown. A hand-written one is never split."""
+    """8.00.00 (G179): an AI-made artifact's ``ai_mode`` is counted beside ``ai``; one with none (made before
+    8.00.00) adds nothing there, and the view counts it unknown. A hand-written one is never split."""
     months = folded([
         meta('2026-11-01T00:00:00+00:00'),
         doc('PRD#a', 'prd', '2026-11-02T00:00:00+00:00', ai_mode='ai_assisted'),

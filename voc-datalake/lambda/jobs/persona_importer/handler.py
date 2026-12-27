@@ -3,7 +3,7 @@ Persona Importer Job Lambda Handler
 
 Imports personas from an image, a PDF or pasted text using LLM extraction.
 
-A PDF arrives as its text (8.01.00, G187): the API boundary read it (shared/persona_import_pdf.py, the Documents
+A PDF arrives as its text (8.00.00, G187): the API boundary read it (shared/persona_import_pdf.py, the Documents
 Library's extraction) and marked the config ``pdf_text``; a PDF config without that mark is refused, so a file's bytes
 never reach the model as if they were text. The rules both layers enforce live in shared/persona_import.py.
 """

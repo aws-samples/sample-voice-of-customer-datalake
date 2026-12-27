@@ -254,7 +254,7 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     one; not ``workspace_id``, a keyword test_ws_raw_access.py keeps out of the request-facing modules).
     ``test_run``: the approval request's e2e run id (shared/e2e_tag.py ``e2e_run_id``), kept only when it is one.
     ``env``: the page context the approval sent (shared/plan_env.py ``validated_env``: window, language, date basis),
-    kept as ``env`` for the conductor to hand each step (8.01.00)."""
+    kept as ``env`` for the conductor to hand each step (8.00.00)."""
     plan_id, stamp = new_plan_id(), iso(now)
     meta: dict[str, Any] = {
         **plan_key(plan_id), 'plan_id': plan_id, 'status': PLAN_APPROVED, 'goal': plan['goal'],

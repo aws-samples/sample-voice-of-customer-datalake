@@ -185,7 +185,7 @@ def no_boot_wait(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def start_dial_unread(monkeypatch: pytest.MonkeyPatch) -> None:
-    """(8.01.00, G173) A start here writes no ``dial`` (the run as one started before 8.01.00: the broker alone reads
+    """(8.00.00, G173) A start here writes no ``dial`` (the run as one started before 8.00.00: the broker alone reads
     the way of working), so the tests that drive a flow to its pull request need no aggregates table; the dial's own
     tests (test_engineering_start_dial.py) put the real reader back."""
     from engineering.runtime import handler

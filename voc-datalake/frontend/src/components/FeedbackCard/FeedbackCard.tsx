@@ -175,7 +175,7 @@ function CardTags({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
   const category = useReviewCategory()(feedback)
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3">
-      {/* (8.01.00) a review stored on a Bedrock outage reads "Not analysed yet", never "Other" */}
+      {/* (8.00.00) a review stored on a Bedrock outage reads "Not analysed yet", never "Other" */}
       <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'} title={category.hint}>
         {category.label}
       </span>

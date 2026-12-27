@@ -1,4 +1,4 @@
-"""How many reviews wait for their enrichment (8.01.00, G177; shared/enrichment_pending_counts.py), the System
+"""How many reviews wait for their enrichment (8.00.00, G177; shared/enrichment_pending_counts.py), the System
 environment's ``pending_enrichment``: the deployment's registry rows and each active workspace's, counted, never the
 re-enrich pass's lease, a deleting workspace's or a workspace's name."""
 from __future__ import annotations

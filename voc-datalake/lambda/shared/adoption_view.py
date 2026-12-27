@@ -9,9 +9,9 @@ per-person figure anywhere (owner decision 11). A median merges the months' day 
 range's median is exact. ``time_saved_hours`` is an estimate and the answer says so beside it, with the baselines and
 the assumptions it rests on (``time_saved``).
 
-Each artifact type's ``with_ai`` (8.01.00) splits its ``ai`` count by the way of working each was asked for in
+Each artifact type's ``with_ai`` (8.00.00) splits its ``ai`` count by the way of working each was asked for in
 (shared/artifact_ai_mode.py): ``human_driven``, ``ai_assisted``, ``ai_driven``, and ``unknown`` for the rest, the
-artifacts made before 8.01.00 (and a rollup written before then) included, so the four always add up to ``ai``.
+artifacts made before 8.00.00 (and a rollup written before then) included, so the four always add up to ``ai``.
 """
 from __future__ import annotations
 

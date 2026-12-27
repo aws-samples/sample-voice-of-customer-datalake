@@ -262,7 +262,7 @@ Bedrock is still throttling, the record fails (`BedrockThrottleRetry`), is logge
 `LOGS#processing#<source>` and returns to the queue; SQS retries it after the visibility timeout. On the record's
 last delivery the review is stored pending instead (below), so an outage never sends new feedback to the DLQ.
 
-### Reviews stored pending on a Bedrock outage (8.01.00)
+### Reviews stored pending on a Bedrock outage (8.00.00)
 
 An enrichment outage is Bedrock throttled after its retries (`ThrottlingException`), unavailable
 (`ServiceUnavailableException`), a model not ready (`ModelNotReadyException`), a read timeout, or the model check
@@ -651,7 +651,7 @@ Processor metrics (CloudWatch namespace `VoC`):
 | `IdempotencySkipped` | Records skipped because the same record was already in progress |
 | `IdempotencyReplayed` | Redelivered records answered from the idempotency store, nothing written |
 | `BedrockThrottleRetry` | Records returned to the queue after Bedrock throttling |
-| `FeedbackStoredUnenriched` | Reviews stored pending on an enrichment outage's last delivery (8.01.00) |
+| `FeedbackStoredUnenriched` | Reviews stored pending on an enrichment outage's last delivery (8.00.00) |
 | `SourceUpdatesApplied` | Stored issue-tracker items refreshed in place |
 | `CsvUpdatesApplied`, `CsvUpdatesReenriched`, `CsvUpdatesFieldsOnly` | Confirmed CSV corrections applied (fields only when the re-enrichment failed) |
 | `UploadFileLinked`, `UploadFilesPastTheCap` | Upload files linked to a stored item, and links past the 20-file cap |

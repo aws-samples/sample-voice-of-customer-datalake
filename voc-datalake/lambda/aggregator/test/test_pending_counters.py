@@ -1,4 +1,4 @@
-"""An item stored before its enrichment (``enrichment: 'pending'``, 8.01.00, G177; shared/enrichment_pending.py)
+"""An item stored before its enrichment (``enrichment: 'pending'``, 8.00.00, G177; shared/enrichment_pending.py)
 counts in its day's total and its source only: no category, sentiment, persona, urgency or dimension row, and no score
 in the average. Its re-enrichment's MODIFY adds those rows and moves neither of the two it already counted."""
 from __future__ import annotations

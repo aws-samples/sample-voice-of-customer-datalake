@@ -272,7 +272,7 @@ class TestTheResponseIsUnfenced:
     def test_the_model_checks_refusal_fails_the_job_in_its_words(
         self, run, mock_jobs_table, mock_dynamodb, mock_bedrock, text_import_event,
     ):
-        # (8.01.00, G178: converse_blocks refuses the call before any model call when no model of the walk passes)
+        # (8.00.00, G178: converse_blocks refuses the call before any model call when no model of the walk passes)
         with patch('shared.converse.fallback_chain', side_effect=NoModelAvailable), \
                 pytest.raises(ServiceError):
             run(text_import_event)

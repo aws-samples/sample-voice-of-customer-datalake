@@ -241,7 +241,7 @@ class TestOtherGatedRoutes:
 
     @pytest.mark.parametrize('claims', [AGENT_FOR_ADA, MCP_FOR_ADA, PLAN_FOR_ADA], ids=['agent', 'mcp', 'plan'])
     def test_an_autonomous_merge_into_a_custom_document_is_refused_unless_ai_driven(self, world, call, claims):
-        """8.01.00 (G171): the merged text is the AI's, written for its person."""
+        """8.00.00 (G171): the merged text is the AI's, written for its person."""
         world.set_mode('sub-ada', 'ai_assisted')
 
         status, body = call(claims, 'POST', f'/projects/{PROJECT}/documents/merge',
@@ -332,7 +332,7 @@ class TestWritingByHand:
     @pytest.mark.parametrize('claims', [AGENT_FOR_ADA, MCP_FOR_ADA], ids=['custom_llm', 'documents_create'])
     @pytest.mark.parametrize('mode', ['human_driven', 'ai_assisted'])
     def test_an_autonomous_custom_document_is_refused_unless_ai_driven(self, world, call, claims, mode):
-        """8.01.00 (G171): the agent custom_llm step and MCP documents_create both file a custom document here."""
+        """8.00.00 (G171): the agent custom_llm step and MCP documents_create both file a custom document here."""
         world.set_mode('sub-ada', mode)
 
         status, body = call(claims, 'POST', f'/projects/{PROJECT}/documents',
@@ -411,7 +411,7 @@ class TestEditingADocument:
         assert any(d.get('content') == 'Agent edit' for d in world.documents())
 
     def test_an_agent_editing_a_custom_document_for_a_human_driven_person_is_refused(self, world, call):
-        """8.01.00 (G171): MCP documents_update and an agent's PUT are AI writing of a custom document too."""
+        """8.00.00 (G171): MCP documents_update and an agent's PUT are AI writing of a custom document too."""
         _, created = call(ADA, 'POST', f'/projects/{PROJECT}/documents',
                           {'document_type': 'custom', 'title': 'Notes', 'content': 'v1'})
         world.set_mode('sub-ada', 'human_driven')

@@ -161,7 +161,7 @@ def get_step_inference_config(filename: str, step_name: str) -> dict:
     For callers that assemble their own user prompt but must still share the
     chain config — specifically the async Step Functions research path, whose
     prompt carries extra context (personas, documents, web search) that the
-    templated sync path (removed in 8.01.00) did not. Before this existed, that path hardcoded its
+    templated sync path (removed in 8.00.00) did not. Before this existed, that path hardcoded its
     own budgets and duplicated the system prompts, so editing the JSON silently
     did nothing for it (the config looked authoritative but was never read).
 
@@ -398,7 +398,7 @@ def get_prfaq_generation_steps(
 def get_research_step_config(step_name: str) -> dict:
     """Inference config for one research step.
 
-    Used by the Step Functions research handler, the only research path since 8.01.00 (the
+    Used by the Step Functions research handler, the only research path since 8.00.00 (the
     synchronous fallback that chained these steps was removed). See get_step_inference_config
     for why it can't use the chain builder directly.
     """

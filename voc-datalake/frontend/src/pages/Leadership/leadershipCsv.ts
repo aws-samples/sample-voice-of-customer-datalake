@@ -17,7 +17,7 @@ export const CSV_COLUMNS = [
   ...VERDICTS.map((verdict) => `decisions_${verdict}`), 'validated_decisions',
   ...CYCLES.flatMap((cycle) => [`${cycle}_median_days`, `${cycle}_n`]),
   ...ARTIFACT_TYPES.flatMap((type) => [`${type}_with_ai`, `${type}_by_hand`]),
-  // (8.01.00) The artifacts made with AI, every type together, by the way of working they were asked in.
+  // (8.00.00) The artifacts made with AI, every type together, by the way of working they were asked in.
   ...WITH_AI_SPLIT.map((bucket) => `with_ai_${bucket}`),
   'assistant_conversations', 'agent_runs', 'time_saved_hours_estimate',
 ] as const

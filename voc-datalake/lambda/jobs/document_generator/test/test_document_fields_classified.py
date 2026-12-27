@@ -19,7 +19,7 @@ def test_every_field_a_generated_document_gets_is_exported_or_excluded():
 
 
 def test_both_save_paths_record_the_requester_s_way_of_working():
-    """8.01.00 (G179): the single-shot path's fields and the Step Functions path's stash are this one function's, so
+    """8.00.00 (G179): the single-shot path's fields and the Step Functions path's stash are this one function's, so
     both carry a known ``ai_mode`` from the job's config, and never an unknown one."""
     assert H._date_basis_fields({'date_basis': 'review', 'ai_mode': 'ai_assisted'}) == {
         'date_basis': 'review', 'ai_mode': 'ai_assisted'}

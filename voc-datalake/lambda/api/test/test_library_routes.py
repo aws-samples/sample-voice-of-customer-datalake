@@ -261,7 +261,7 @@ def test_a_transcription_cut_at_the_models_cap_is_marked_truncated(library):
 
 
 def test_the_model_checks_refusal_fails_the_item_in_its_words(library):
-    """8.01.00 (G178): with no model of the walk passing, the reading is refused before any model call, and the item
+    """8.00.00 (G178): with no model of the walk passing, the reading is refused before any model call, and the item
     says why (the check's words), not a generic failure; a retry can extract it once a model passes."""
     with patch.object(library_worker, 'converse_blocks', side_effect=NoModelAvailable()):
         item = library.upload(pdf(''), content_type='application/pdf', filename='scan.pdf')

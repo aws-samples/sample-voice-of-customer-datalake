@@ -1,4 +1,4 @@
-"""Feedback stored unenriched when Bedrock is out (8.01.00, G177; TENETS.md tenet 1, D1).
+"""Feedback stored unenriched when Bedrock is out (8.00.00, G177; TENETS.md tenet 1, D1).
 
 A review whose enrichment meets an outage (Bedrock throttled or unavailable, a model not ready, a read timeout, the
 model check's ``NoModelAvailable``) is retried by SQS as before. On its LAST receive (``ApproximateReceiveCount`` at

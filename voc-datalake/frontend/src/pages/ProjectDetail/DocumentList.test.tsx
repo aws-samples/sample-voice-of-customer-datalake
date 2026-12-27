@@ -61,7 +61,7 @@ const sectionBlock = (button: HTMLElement) => button.closest('h2')?.parentElemen
 describe('DocumentList sections', () => {
   it('shows the four sections in order with their counts, as a screen reader names them', () => {
     renderList()
-    // PR/FAQ before PRD: tenet 2's methodology order (8.01.00, G184).
+    // PR/FAQ before PRD: tenet 2's methodology order (8.00.00, G184).
     expect(disclosures().at(0)).toHaveAccessibleName('PR/FAQ, 3 documents')
     expect(disclosures().map((button) => [spoken(button), button.getAttribute('aria-expanded')])).toStrictEqual([
       ['PR/FAQ, 3 documents', 'true'],

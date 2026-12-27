@@ -1,7 +1,7 @@
 /**
  * ImportPersonaModal - Modal for importing personas from an image, a PDF or pasted text
  *
- * A PDF is offered again since 8.01.00 (G187): the API reads its text with the Documents Library's extraction before
+ * A PDF is offered again since 8.00.00 (G187): the API reads its text with the Documents Library's extraction before
  * any job starts (lambda/shared/persona_import_pdf.py), and refuses one with nothing to read in words this modal
  * shows. (It was once offered while nothing read the file, and the model invented a persona from a placeholder.)
  */

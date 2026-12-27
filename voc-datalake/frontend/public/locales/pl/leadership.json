@@ -58,7 +58,7 @@
         "human_driven": "Kierowane przez człowieka",
         "ai_assisted": "Wspierane przez AI",
         "ai_driven": "Prowadzone przez AI",
-        "unknown": "Nie zapisano (utworzone przed 8.01.00)"
+        "unknown": "Nie zapisano (utworzone przed 8.00.00)"
       }
     }
   },

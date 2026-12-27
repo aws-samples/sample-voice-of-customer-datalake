@@ -514,7 +514,7 @@ class RunMonitor:
             return {'flow_revision': None, 'flow_copied_at': None, 'flow_definition': None, 'flow_steps': None,
                     'flow_outcome': None, 'expansion': [], 'awaiting_go': None}, {}
         plan = found.plan
-        # (8.01.00, G173/G174) The committing step an AI-assisted run waits at for a person's go (None for none, and
+        # (8.00.00, G173/G174) The committing step an AI-assisted run waits at for a person's go (None for none, and
         # for an ended run): the run workspace's Give the go
         waiting_go = None if string_attr(meta, 'status') in ENDED else run_overview.awaiting_go(plan)
         return {'flow_revision': found.revision or None, 'flow_copied_at': found.copied_at or None,
@@ -528,7 +528,7 @@ class RunMonitor:
         return self._get(run_id, 'META') is not None
 
     def waiting_at(self, run_id: str) -> str:
-        """(8.01.00) The decision point the run waits at ('' for none: not at a person, or no such run)."""
+        """(8.00.00) The decision point the run waits at ('' for none: not at a person, or no such run)."""
         meta = self._get(run_id, 'META') or {}
         return string_attr(meta, 'needs_human') if string_attr(meta, 'status') == 'needs_human' else ''
 

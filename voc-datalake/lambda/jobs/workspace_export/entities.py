@@ -175,7 +175,7 @@ NOT_EXPORTED: Final = {
                  'projects by voc-adoption-rollup; its time-saved baselines are a settings row (settings).'),
     'runs': 'Operational: the source, scraper and scheduled run records (SOURCE_RUN#, SCRAPER_RUN#, SCHEDULED_RUN#).',
     'enrichment_pending': ("Operational: the registry of the reviews stored while Bedrock was out (ENRICH_PENDING, "
-                           "8.01.00: each row a review's key, its source and the outage's cause, no customer text), "
+                           "8.00.00: each row a review's key, its source and the outage's cause, no customer text), "
                            "which the hourly re-enrich pass reads; the reviews are in feedback, each marked "
                            "enrichment: pending."),
     'circuit_breaker': "Operational: the plugins' failure counts and breaker rows (FAILURES#, CIRCUIT#).",

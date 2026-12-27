@@ -58,7 +58,7 @@ describe('a run\'s go', () => {
     expect(sentFetchApiBody(`/agents/engineering/${RUN}/go`, 'POST')).toStrictEqual({})
   })
 
-  it('names a committing step and reads whether the run was resumed from it (8.01.00)', async () => {
+  it('names a committing step and reads whether the run was resumed from it (8.00.00)', async () => {
     routeFetchApi({ [`POST /agents/engineering/${RUN}/go`]: () => ({
       go: { by: 'person:sub', at: '2026-11-20T10:00:00Z', created: true, step: 'commit' }, resumed: true,
     }) })

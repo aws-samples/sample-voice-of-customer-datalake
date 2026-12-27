@@ -1,4 +1,4 @@
-"""The re-enrich pass's lease (8.01.00, G177; pending.py): one pass at a time.
+"""The re-enrich pass's lease (8.00.00, G177; pending.py): one pass at a time.
 
 One row in the deployment's registry partition, ``ENRICH_PENDING`` / ``LEASE`` (``token``, ``until``), never a
 registry row (those are ``FEEDBACK#…``). The schedule's invocation claims it when none holds it or it lapsed, each

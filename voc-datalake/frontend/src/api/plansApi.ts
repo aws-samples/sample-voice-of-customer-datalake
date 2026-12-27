@@ -22,7 +22,7 @@ import type { DateBasis } from './types'
 
 export type PlanStatus = (typeof PLAN_STATUSES)[number]
 
-/** What `POST /agents/plans` accepts as `env` (8.01.00, `lambda/shared/plan_env.py`): each field optional. */
+/** What `POST /agents/plans` accepts as `env` (8.00.00, `lambda/shared/plan_env.py`): each field optional. */
 export interface PlanEnvironment {
   days?: number
   response_language?: string
@@ -136,7 +136,7 @@ const stepPath = (planId: string, stepId: string, action: 'approve' | 'decline')
 
 export const plansApi = {
   /**
-   * Approve and start a plan; the caller is the approver. 400 lists the plan's errors. `env` (8.01.00): the page's
+   * Approve and start a plan; the caller is the approver. 400 lists the plan's errors. `env` (8.00.00): the page's
    * window, reply language and date basis, which every step's write reads (absent: the runner's defaults).
    */
   create: async (plan: VocPlan, conversationId?: string, env?: PlanEnvironment) => requireCreated(await fetchApi<unknown>(

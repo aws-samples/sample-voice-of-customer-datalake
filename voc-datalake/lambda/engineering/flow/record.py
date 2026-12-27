@@ -16,7 +16,7 @@
   (``#<task>``: a quality gate's verdict as the board read it in the deciding final-go task's gate record, for the
   readers that read no gate record), ``inherited`` (7.51.00: a child run's step its parent had done, written by
   the child's start, ``runtime/restart.py``: done without a task here) and ``plan_round`` (7.608.00, ``#<task>``: a
-  plan check round's verdict as read from its reviewer's own review, for the readers that read no review) and (8.01.00,
+  plan check round's verdict as read from its reviewer's own review, for the readers that read no review) and (8.00.00,
   G173) ``go`` (a person's go on a committing step of an AI-assisted run, ``board/step_go.py``: the step runs once it
   is there, ``dial_steps.py``).
 
@@ -76,7 +76,7 @@ PLAN_ROUND: Final = 'plan_round'
 #: those the connection already had a pack for (board/flow_guard.py ``_with_packaged``).
 ADDED: Final = 'added'
 INHERITED: Final = 'inherited'
-#: (8.01.00, G173) A person's go on a committing step of an AI-assisted run (``STEP#<step>#go``: by, at, reason),
+#: (8.00.00, G173) A person's go on a committing step of an AI-assisted run (``STEP#<step>#go``: by, at, reason),
 #: written by the board (``board/step_go.py``), create-only: the step runs once it is there (``dial_steps.py``).
 GO_KIND: Final = 'go'
 KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED, PLAN_ROUND, GO_KIND})

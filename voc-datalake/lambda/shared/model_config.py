@@ -1036,7 +1036,7 @@ def get_active_model_id(surface: str = DEFAULT_SURFACE, *, call: bool = False) -
     fall is logged once per container. Never raises: with nothing usable it answers the resolved model, and the call is
     refused where it is sent: a converse() call by its walk (``fallback_chain``), a ``converse_blocks`` call off the
     data path (its own resolution, the persona importer, the logo pick, the library reading, a design reference's
-    image) by ``_checked_model`` before any model call (8.01.00, G178), both ``NoModelAvailable`` in the check's words;
+    image) by ``_checked_model`` before any model call (8.00.00, G178), both ``NoModelAvailable`` in the check's words;
     the product extract walks its own ``fallback_chain``, and the product-doc extractor (a stdlib bundle) reads the
     check's row itself. A data-path call resolves its model here, uncounted, and its walk, shared/converse.py
     ``run_on_data_path``, counts it once, in ``data_path_chain``.

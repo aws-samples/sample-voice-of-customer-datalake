@@ -1008,7 +1008,7 @@ class _Kept:
 
 def person_request(store: BoardStore, request: Mapping[str, Any], flows: FlowGuard | None = None) -> dict[str, Any]:
     """A person's board action (``{op: post|act|go, run_id, subject, body, task_id?, action?}``; ``go`` is a person's
-    go on the run, ``BoardStore.person_go``, the one the Agents API asks since 7.58.00: ``PersonBoard``; since 8.01.00
+    go on the run, ``BoardStore.person_go``, the one the Agents API asks since 7.58.00: ``PersonBoard``; since 8.00.00
     a body naming a ``step`` is that committing step's go, ``step_go.py``)
     through a direct invoke of this function, never its URL: the agent roles may invoke it only through the URL, so a
     direct invoke is the API's role, which has checked the person is an administrator acting for themselves and the
@@ -1030,7 +1030,7 @@ def person_request(store: BoardStore, request: Mapping[str, Any], flows: FlowGua
             answer = people.act(run_id, task_id, action, body, subject)
         elif op == 'go':
             # A person's go on the run (the row is the record: no board event, nothing for the API to publish), or
-            # (8.01.00, G173) on one committing step of an AI-assisted run, which writes the run's too (step_go.py).
+            # (8.00.00, G173) on one committing step of an AI-assisted run, which writes the run's too (step_go.py).
             reason, step = _text(body, 'reason', required=False), _text(body, 'step', required=False)
             given = (step_go(store, flows, current_ws(), run_id, step, actor=PERSON_PREFIX + subject, reason=reason)
                      if step else store.person_go(current_ws(), run_id, actor=PERSON_PREFIX + subject, reason=reason))

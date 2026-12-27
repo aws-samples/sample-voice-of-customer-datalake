@@ -239,7 +239,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         feedback_text, used_reviews = _feedback_context(feedback_table, merge_config, workspace=workspace)
     if feedback_text:
         context_parts.append(feedback_text)
-    # Board requests (8.01.00): as the merge names them, else read when a document or persona it merges was made from
+    # Board requests (8.00.00): as the merge names them, else read when a document or persona it merges was made from
     # them; their own fenced section, cited [FR:<id>], of the job's own scope (shared/feature_request_context.py).
     used_personas = [i for i in all_items
                      if _text(i, 'sk').startswith('PERSONA#') and i.get('persona_id') in used_persona_ids]
@@ -281,7 +281,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         'created_at': now,
         # The reviews the merge prompt held (#236); ids only, no review text.
         **input_feedback_fields(input_feedback_ids(used_reviews)),
-        # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+        # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
         **artifact_ai_mode.artifact_fields(merge_config),
     }
     item = _save_merged_document(projects_table, project_id, document_type, title, job_id, item_fields,

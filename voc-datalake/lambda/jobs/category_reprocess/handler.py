@@ -13,7 +13,7 @@ Modes:
   * ``dimensions`` — re-infer the AI-sourced dimensions only (one small model
     call); values set by the source, its profile or a person are kept.
 
-Not a job: the hourly re-enrich pass (8.01.00, G177; event ``{mode: 'pending'}``, pending.py) enriches the reviews
+Not a job: the hourly re-enrich pass (8.00.00, G177; event ``{mode: 'pending'}``, pending.py) enriches the reviews
 the processor stored pending on a Bedrock outage. A job leaves a pending review as it is (counted ``unchanged``).
 
 Invariants:
@@ -607,7 +607,7 @@ def reprocess_item(
     job 'partial' where it stopped, or 'failed' at its first review).
     """
     if is_pending(item):
-        # (8.01.00, G177) Stored on an enrichment outage, it was never enriched: its enrichment is the re-enrich pass's
+        # (8.00.00, G177) Stored on an enrichment outage, it was never enriched: its enrichment is the re-enrich pass's
         # (pending.py), which fills every field a reprocess would re-derive. Left as it is, counted unchanged.
         _record(counters, 'unchanged')
         return
@@ -960,7 +960,7 @@ def _checkpoint_and_hand_over(
     return {'status': 'continued', **_result_counters(counters)}
 
 
-#: (8.01.00, G177) The schedule's event, and the pass's hand-overs: the re-enrich pass (pending.py), not a job.
+#: (8.00.00, G177) The schedule's event, and the pass's hand-overs: the re-enrich pass (pending.py), not a job.
 PENDING_MODE = 'pending'
 
 

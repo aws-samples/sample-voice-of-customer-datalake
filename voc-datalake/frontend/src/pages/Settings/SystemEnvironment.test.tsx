@@ -75,7 +75,7 @@ describe('SystemEnvironment', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The environment could not be loaded.')
   })
 
-  it('shows the reviews not analysed yet under their label, counts only (8.01.00)', async () => {
+  it('shows the reviews not analysed yet under their label, counts only (8.00.00)', async () => {
     mockGetEnvironment.mockResolvedValue({ ...ENVIRONMENT, pending_enrichment: { total: 3, deployment: 1,
       workspaces_with_pending: 1, workspaces_truncated: false } })
     await openBlock()

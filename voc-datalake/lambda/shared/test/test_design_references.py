@@ -122,7 +122,7 @@ class TestProcessReference:
         assert 'secret' not in stored['error']
 
     def test_the_model_checks_refusal_is_recorded_in_its_words(self, table):
-        # (8.01.00, G178: converse_blocks refused the image read before any model call; the person reads why)
+        # (8.00.00, G178: converse_blocks refused the image read before any model call; the person reads why)
         item = _ref(table, kind='screenshot', s3_key='company-context/design/ref_0123456789ab.png')
         s3 = MagicMock()
         s3.get_object.return_value = {'ContentType': 'image/png', 'ContentLength': 3, 'Body': io.BytesIO(b'img')}

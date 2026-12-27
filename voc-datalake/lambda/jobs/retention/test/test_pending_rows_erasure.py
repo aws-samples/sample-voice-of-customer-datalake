@@ -1,9 +1,9 @@
-"""voc-retention deletes a pending review's registry row with the review (8.01.00, G177; shared/enrichment_pending.py).
+"""voc-retention deletes a pending review's registry row with the review (8.00.00, G177; shared/enrichment_pending.py).
 
 A review the processor stored pending on a Bedrock outage has one row in ``ENRICH_PENDING`` (a workspace's
 ``WS#{ws}#ENRICH_PENDING``) / ``FEEDBACK#{feedback_id}``. An erasure or a retention window that deletes the review
 deletes that row after it (jobs/retention/copies.py), the review's own scope's only; an enriched review has no row, and
-a row of a review the run keeps stays. Before 8.01.00 the row was left behind.
+a row of a review the run keeps stays. Before 8.00.00 the row was left behind.
 """
 from __future__ import annotations
 

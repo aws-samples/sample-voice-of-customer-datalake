@@ -592,7 +592,7 @@ def verify_saved_proposal(save: ProposalSave, *, project_id: str, document: Mapp
     if not holds_a_change(content, str(document.get('content') or ''), result.get('changes')):
         raise _refused(SAVE_WITHOUT_CHANGE)
     revise: dict[str, Any] = {'edited_by': dict(save.actor), 'revise_job_id': save.job_id,
-                              # The way of working its starter asked in, as its start recorded it (8.01.00).
+                              # The way of working its starter asked in, as its start recorded it (8.00.00).
                               **artifact_ai_mode.artifact_fields(job.get('config'))}
     model_id, prompt_version = result.get('model_id'), result.get('prompt_version')
     if not isinstance(model_id, str) or not model_id or not isinstance(prompt_version, str) or not prompt_version:

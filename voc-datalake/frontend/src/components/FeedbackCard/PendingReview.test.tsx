@@ -1,8 +1,8 @@
 /**
- * @fileoverview A review stored while the AI service was out (`enrichment: 'pending'`, 8.01.00, G177) reads "Not
+ * @fileoverview A review stored while the AI service was out (`enrichment: 'pending'`, 8.00.00, G177) reads "Not
  * analysed yet" in the feedback list (FeedbackCard), the detail page and the review modal (both render
  * FeedbackDetailContent's sections), never "Other"; its category is a label, not a filter, until the re-enrich pass
- * fills it. Before 8.01.00 the schema dropped the mark and every view showed "Other".
+ * fills it. Before 8.00.00 the schema dropped the mark and every view showed "Other".
  */
 import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'

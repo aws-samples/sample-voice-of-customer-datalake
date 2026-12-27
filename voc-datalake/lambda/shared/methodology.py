@@ -84,10 +84,10 @@ W_NOT_SELECTED: Final = 'upstream_not_selected'
 W_NO_EVIDENCE: Final = 'no_evidence'
 W_DOCUMENTS_SKIPPED: Final = 'reference_documents_skipped'
 W_NO_SOURCE: Final = 'no_source_document'
-#: (8.01.00) The personas a step reads include some not based on customer feedback (imported, or copied from one):
+#: (8.00.00) The personas a step reads include some not based on customer feedback (imported, or copied from one):
 #: kept and marked, never refused (shared/persona_evidence_marker.py), and said on what reads them.
 W_PERSONAS_WITHOUT_EVIDENCE: Final = 'personas_without_evidence'
-#: (8.01.00) A document made before 6.04.00, which recorded no block: the one-off backfill's (legacy_block).
+#: (8.00.00) A document made before 6.04.00, which recorded no block: the one-off backfill's (legacy_block).
 W_LEGACY: Final = 'legacy_document'
 #: At most this many persona ids a warning names.
 MAX_WARNING_IDS: Final = 20
@@ -134,7 +134,7 @@ def _unbacked_personas(items: Iterable[Mapping[str, Any]], read_ids: Collection[
 
 
 def unbacked_personas_warning(persona_ids: list[str]) -> dict[str, Any]:
-    """The warning for a step that reads personas some of which carry no customer evidence (8.01.00, G176)."""
+    """The warning for a step that reads personas some of which carry no customer evidence (8.00.00, G176)."""
     return {
         'code': W_PERSONAS_WITHOUT_EVIDENCE, 'step': 'personas',
         'message': f'{len(persona_ids)} of the personas it reads are not based on customer feedback (imported, or '
@@ -173,7 +173,7 @@ def assess(step: str, project_items: Iterable[Mapping[str, Any]], *,
     has but the request does not read is ``not_selected``. ``feedback`` is never
     ``missing`` here (whether feedback matches is only known once the job read it):
     its gap is reported through ``evidence == 0``. ``read_persona_ids`` names the personas the request reads (None:
-    every one the project holds); the ones among them with no evidence behind them are a warning (8.01.00).
+    every one the project holds); the ones among them with no evidence behind them are a warning (8.00.00).
     """
     if step not in UPSTREAM:
         raise ValueError(f'unknown methodology step: {step}')
@@ -196,7 +196,7 @@ def assess(step: str, project_items: Iterable[Mapping[str, Any]], *,
 
 
 def legacy_block(step: str) -> dict[str, Any]:
-    """The block the one-off backfill stores on a document made before 6.04.00 (8.01.00, G175): marked ``legacy``,
+    """The block the one-off backfill stores on a document made before 6.04.00 (8.00.00, G175): marked ``legacy``,
     nothing skipped or counted, since nothing was recorded (``evidence`` None: unknown, never 0)."""
     return {
         'step': step, 'skipped': [], 'evidence': None, 'legacy': True,
@@ -206,7 +206,7 @@ def legacy_block(step: str) -> dict[str, Any]:
 
 
 def human_document(step: str, evidence: int = 0) -> dict[str, Any]:
-    """A hand-written PR/FAQ / PRD: ``evidence`` is the reviews its writer cited (8.01.00, ``cited_feedback_ids``);
+    """A hand-written PR/FAQ / PRD: ``evidence`` is the reviews its writer cited (8.00.00, ``cited_feedback_ids``);
     none is ``evidence: 0`` with the no-evidence warning, said on the artifact."""
     warnings = [] if evidence > 0 else [{'code': W_NO_EVIDENCE,
                                          'message': 'Written by hand: this document cites no customer feedback yet.'}]

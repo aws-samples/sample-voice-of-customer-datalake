@@ -59,7 +59,7 @@ export default function TagsSection({ feedback, onOpen }: TagsSectionProps) {
         {t('tagsAndFilters')}
       </h2>
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
-        {/* (8.01.00) a review not analysed yet is in no category: a label, not a filter */}
+        {/* (8.00.00) a review not analysed yet is in no category: a label, not a filter */}
         {category.pending
           ? <span className={LABEL_CHIP} title={category.hint}>{category.label}</span>
           : <FilterChip emphasised onClick={() => onOpen(categoriesLinkFor({ category: feedback.category }))}>{category.label}</FilterChip>}

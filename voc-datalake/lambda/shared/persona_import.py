@@ -22,7 +22,7 @@ from shared.exceptions import ValidationError
 from shared.image_limits import CONVERSE_IMAGE_FORMATS, converse_image_format
 
 # The three things the importer can turn into prompt content: text the user pasted, an image sent as a Converse
-# image block, and (8.01.00, G187) a PDF's text, read at the boundary with the Documents Library's extraction
+# image block, and (8.00.00, G187) a PDF's text, read at the boundary with the Documents Library's extraction
 # (shared/persona_import_pdf.py: pypdf, never a model on the request path) and handed to the job as text.
 SUPPORTED_INPUT_TYPES = ('text', 'image', 'pdf')
 

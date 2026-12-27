@@ -8,7 +8,7 @@ covers how a prototype is built, stored, shown and given feedback, and the four 
 3. **Feedback into the prototype**: see all of a prototype's tester feedback, select what to incorporate, and
    have the prototype revised.
 4. **Documents in sections**: the project's documents listed as PR/FAQ, PRD, Prototypes and Documents (tenet 2's
-   order since 8.01.00; PRD first before it).
+   order since 8.00.00; PRD first before it).
 
 The methodology this serves is the one in [TENETS.md](../TENETS.md) (tenet 2): customer evidence → personas →
 PR/FAQ → PRD → prototype → review. Parts 1 to 3 make prototype and review a loop people run on the prototype's
@@ -689,7 +689,7 @@ Against [TENETS.md](../TENETS.md).
 | 1 Walkthrough | 2 (the prototype explains the flow the PRD describes, so a review starts from the intended path) | None with data: steps are part of a version, saved as a new one (D1), in one copy. |
 | 2 Chat edit | 2 (the prototype step gets a fast loop), 4 (the same draft over REST, MCP and the assistant; apply and discard over REST and MCP, and on the page) | Speed versus review: every edit is a preview until an editor applies it. |
 | 3 Feedback in | 2 (the review step feeds the prototype, and every change cites the pins it came from), 1 (feedback is read, never edited) | Telling testers versus their privacy: pins stay anonymous, so an author cannot be told; the marks show in the app instead. |
-| 4 Sections | 2 (each document shown under its methodology step, in its order: PR/FAQ before PRD since 8.01.00) | None. |
+| 4 Sections | 2 (each document shown under its methodology step, in its order: PR/FAQ before PRD since 8.00.00) | None. |
 
 - **D1, versions.** Every change to a prototype (a walkthrough save, an applied draft, an incorporation, a restore)
   is a new document row and a new write-once S3 object; no route overwrites a prototype. Pins only move through

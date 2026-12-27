@@ -408,7 +408,7 @@ def _selected_personas_context(
 
 def _inherited_board_requests(config: Mapping[str, Any], proj_table: Any, project_id: str, persona_ids: list[str],
                               sources: list[dict], *, workspace: WorkspaceScope | None) -> bool:
-    """Whether the personas and documents that reached the prompt were made from board requests (8.01.00), read only
+    """Whether the personas and documents that reached the prompt were made from board requests (8.00.00), read only
     for a config that names no flag and read something: one more read of the project's partition, else none."""
     if INCLUDE_FIELD in config or not proj_table or not (persona_ids or sources):
         return False
@@ -567,7 +567,7 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
 
     # Board requests (opt-in, a separate source): their own fenced section after the reviews, cited
     # [FR:<id>]. They ride the feedback block's claim-check, so the state machine carries only ids. In the job's own
-    # scope (``config_context``). Since 8.01.00 a config that names no flag (an agent's, plan step's or MCP client's)
+    # scope (``config_context``). Since 8.00.00 a config that names no flag (an agent's, plan step's or MCP client's)
     # reads them when a persona or document it read did.
     feature_requests = config_context(config, workspace=workspace, inherited=_inherited_board_requests(
         config, proj_table, project_id, used_persona_ids, used_sources, workspace=workspace))
@@ -862,7 +862,7 @@ Public-web grounding for this report came from the following searches:
                 **_document_usage_fields(feedback_usage),
                 'date_basis': date_basis,
                 'job_id': job_id,
-                # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+                # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
                 **artifact_ai_mode.artifact_fields(config),
                 # Built by step_initialize and threaded through the state machine.
                 # The .get() default covers the rollout skew where an in-flight

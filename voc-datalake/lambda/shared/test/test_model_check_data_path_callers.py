@@ -2,7 +2,7 @@
 its one walk is never cut and Bedrock is the judge there. Jobs and runs that call a model stay refused by the check
 (every ``converse_blocks`` call off the data path, the persona importer, the logo pick, the design references' and
 design vision's image reads and the library worker, is refused in the check's words before any model call when nothing
-passes, 8.01.00; the persona importer's and the logo pick's refusal counted at their resolution). So each way onto the
+passes, 8.00.00; the persona importer's and the logo pick's refusal counted at their resolution). So each way onto the
 data path is held to the
 callers allowed:
 
@@ -70,7 +70,7 @@ ALLOWED: Final = frozenset({
     ('lambda/shared/model_config.py', 'fallback_chain', PICK_WALK),               # (the call path's one walk)
     # (an engineering run's start: the stored check's verdicts, a failing model within its own line)
     ('lambda/engineering/runtime/model_check_start.py', '_passing_in_line', PICK_WALK),
-    # (8.01.00, G178: the product-doc extractor, a stdlib bundle, judges its image call by the stored check's verdicts
+    # (8.00.00, G178: the product-doc extractor, a stdlib bundle, judges its image call by the stored check's verdicts
     # and refuses when nothing passes: off the data path, never a way past the check)
     ('lambda/product_doc_extractor/handler.py', '_checked_model_id', PICK_WALK),
     ('lambda/api/settings_handler.py', '_fallback_of', GIVEN_VERDICTS),           # (the page's read of a row)

@@ -240,7 +240,7 @@ def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
 PERSONA_PREFIXES: Final = ('PERSONA#',)
 #: What the prompt and the derivation read of a reference document (``_reference_documents``,
 #: ``_capped_reference_ids``).
-#: (8.01.00) ``derivation`` too: whether a document that reaches the prompt was made from board requests.
+#: (8.00.00) ``derivation`` too: whether a document that reaches the prompt was made from board requests.
 REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content', 'derivation')
 
 
@@ -315,7 +315,7 @@ def _gather_context(
         doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
 
-    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.01.00 a request
+    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.00.00 a request
     # that names no flag reads them when a persona or reference document that reached the prompt did).
     read = [*(p for p in personas if p.get('persona_id') in used_persona_ids),
             *_selected_reference_docs(documents, doc_config)[:REFERENCE_DOCUMENT_CAP]]
@@ -340,7 +340,7 @@ def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None,
     """The feedback boards' requests for the prompts (``document_context``), of the job's scope: a workspace's
     document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own.
     ``read``: the personas and reference documents that reached the prompt; a config that names no flag reads the
-    boards when one of them did (8.01.00, ``sources_used_feature_requests``)."""
+    boards when one of them did (8.00.00, ``sources_used_feature_requests``)."""
     return document_context(doc_config, workspace=workspace, inherited=sources_used_feature_requests(read))
 
 
@@ -349,12 +349,12 @@ def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:
 
     The route's forecast names the upstream steps skipped; the job adds what only it
     knows: the evidence that reached the prompts and the reference documents the cap
-    left out; of the forecast's warnings it keeps the personas-without-evidence one (8.01.00). A job config from
+    left out; of the forecast's warnings it keeps the personas-without-evidence one (8.00.00). A job config from
     before the forecast existed starts from no skipped steps.
     """
     forecast = doc_config.get('methodology')
     skipped = forecast.get('skipped', []) if isinstance(forecast, dict) else []
-    # The forecast's personas-without-evidence warning stays on the document (8.01.00): only the route read the markers.
+    # The forecast's personas-without-evidence warning stays on the document (8.00.00): only the route read the markers.
     extra = [warning for warning in (forecast.get('warnings') or [] if isinstance(forecast, dict) else [])
              if isinstance(warning, dict) and warning.get('code') == methodology.W_PERSONAS_WITHOUT_EVIDENCE]
     if gathered.skipped_document_ids:
@@ -915,7 +915,7 @@ def _without_corpus_ids(feedback_fields: dict) -> dict:
 
 
 def _date_basis_fields(doc_config: dict) -> dict:
-    """Which dates the feedback window applied to, stored on the document (#258), and (8.01.00) the way of working
+    """Which dates the feedback window applied to, stored on the document (#258), and (8.00.00) the way of working
     its requester asked in (shared/artifact_ai_mode.py: the leadership view's With AI split).
 
     Validated like the query's own argument, so the stored value is always the

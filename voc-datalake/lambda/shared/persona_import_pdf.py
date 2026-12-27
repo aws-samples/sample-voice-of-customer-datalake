@@ -1,4 +1,4 @@
-"""A persona import's PDF, read at the boundary (8.01.00, G187; docs/project-workspace.md → Import a persona).
+"""A persona import's PDF, read at the boundary (8.00.00, G187; docs/project-workspace.md → Import a persona).
 
 ``POST /projects/{id}/personas/import`` (and the company library's ``POST /company-personas/import``) with
 ``input_type: 'pdf'`` sends the file base64-encoded, as an image import does. The projects API reads its text here

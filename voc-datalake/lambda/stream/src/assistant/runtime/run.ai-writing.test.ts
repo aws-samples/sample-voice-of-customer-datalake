@@ -3,7 +3,7 @@
  * catalogue over a fake Projects API:
  * - Human-driven with nothing unlocked: Bedrock is never offered `generate_document`, the system
  *   prompt carries the coaching section, and a PR/FAQ / PRD write the model attempts anyway is
- *   refused before any approval card (an update reads the target's stored type first), and so (8.01.00) is the
+ *   refused before any approval card (an update reads the target's stored type first), and so (8.00.00) is the
  *   same text as a custom document (create, merge into, update);
  * - an unlock brings `generate_document` back; AI-driven adds no section;
  * - an unreadable mode reads as locked (fails closed).
@@ -88,7 +88,7 @@ describe('runAssistant — Human-driven, nothing unlocked', () => {
     expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
   });
 
-  // 8.01.00 (G172): the same text filed as a custom document is refused on the server too, not only by the prompt.
+  // 8.00.00 (G172): the same text filed as a custom document is refused on the server too, not only by the prompt.
   it.each([
     ['an update of a custom document', 'update_document', { document_id: 'd_custom', content: '# Notes', change_summary: 'Tidied' }],
     ['a new custom document', 'create_document', { title: 'Press release', content: '# Press release' }],

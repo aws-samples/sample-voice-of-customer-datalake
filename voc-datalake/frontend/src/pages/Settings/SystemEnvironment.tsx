@@ -92,7 +92,7 @@ function fieldLabel(key: KnownKey, t: TFunction<'settings'>): string {
     models: t('logs.system.environment.fields.model_overrides'),
     alerting: t('logs.system.environment.fields.alerting'),
     open_circuits: t('logs.system.environment.fields.open_circuits'),
-    // (8.01.00) the reviews stored on a Bedrock outage, waiting for the hourly re-enrich pass: counts only
+    // (8.00.00) the reviews stored on a Bedrock outage, waiting for the hourly re-enrich pass: counts only
     pending_enrichment: t('logs.system.environment.fields.pending_enrichment'),
     log_coverage: t('logs.system.environment.fields.log_coverage'),
   }

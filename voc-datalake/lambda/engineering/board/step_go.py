@@ -1,4 +1,4 @@
-"""(8.01.00, G173) A person's go on a committing step of an AI-assisted run, written by the board's own role.
+"""(8.00.00, G173) A person's go on a committing step of an AI-assisted run, written by the board's own role.
 
 ``POST /agents/engineering/<run_id>/go`` with ``{step, reason?}`` (the Agents API checked the person is an
 administrator acting for themselves and, on a fine-grained token connection, the token's owner): one go per committing

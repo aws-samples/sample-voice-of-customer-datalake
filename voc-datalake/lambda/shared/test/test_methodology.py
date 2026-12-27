@@ -38,7 +38,7 @@ class TestAssess:
 
     @pytest.mark.parametrize('step', ['research', 'prfaq', 'prd'])
     def test_personas_with_no_evidence_behind_them_are_a_warning_naming_them(self, step):
-        """8.01.00 (G176): imported or copied personas are kept and marked, and said on what reads them."""
+        """8.00.00 (G176): imported or copied personas are kept and marked, and said on what reads them."""
         items = [{'sk': 'PERSONA#pe_gen', 'persona_id': 'pe_gen'},
                  {'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'source': 'import', 'count': 0}},
                  {'sk': 'PERSONA#pe_copy', 'persona_id': 'pe_copy', 'evidence': {'source': 'copy', 'count': 4}},
@@ -99,7 +99,7 @@ class TestDocumentRequest:
 
     @pytest.mark.parametrize(('selected', 'warned'), [([], ['pe_imp']), (['pe_gen'], None), (['pe_imp'], ['pe_imp'])])
     def test_only_the_personas_the_request_reads_are_warned_of(self, selected, warned):
-        """8.01.00 (G176): the generator reads the selected personas, or all when none is selected."""
+        """8.00.00 (G176): the generator reads the selected personas, or all when none is selected."""
         items = [{'sk': 'PERSONA#pe_gen', 'persona_id': 'pe_gen'},
                  {'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'source': 'import', 'count': 0}}]
         out = m.for_document_request('prd', items, {'data_sources': {'personas': True},

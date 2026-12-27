@@ -1,4 +1,4 @@
-"""Mark each methodology document made before 6.04.00 as legacy (8.01.00, G175; TENETS.md tenet 2).
+"""Mark each methodology document made before 6.04.00 as legacy (8.00.00, G175; TENETS.md tenet 2).
 
 Since 6.04.00 every research report, PR/FAQ, PRD and prototype stores the methodology block its start reported
 (lambda/shared/methodology.py: the upstream steps it skipped, its warnings, the evidence it read), and the project page

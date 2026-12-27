@@ -41,7 +41,7 @@ function methodologyWarningText(t: TFunction<'projectDetail'>, warning: Methodol
       return t('documents.methodology.documentsSkipped', {
         count: warning.document_ids?.length ?? 0, cap: warning.cap ?? 0,
       })
-    // 8.01.00: imported or copied personas read (kept and marked, never refused), and a document made before 6.04.00.
+    // 8.00.00: imported or copied personas read (kept and marked, never refused), and a document made before 6.04.00.
     case 'personas_without_evidence':
       return t('documents.methodology.personasWithoutEvidence', { count: warning.count ?? warning.persona_ids?.length ?? 0 })
     case 'legacy_document': return t('documents.methodology.legacy')

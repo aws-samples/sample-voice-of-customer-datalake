@@ -1,7 +1,7 @@
-"""(8.01.00, G173) A run's start records the starter's way of working (handler.py ``_start_dial``, through
+"""(8.00.00, G173) A run's start records the starter's way of working (handler.py ``_start_dial``, through
 connectors/dial.py, failing closed) on its META as ``dial``, which its conductor follows (flow/dial_steps.py): a
 first start and a restart's child run each the person's who asked; a read that fails refuses the start before anything
-is written; the runtime's own ``start_run`` writes none (the run as one started before 8.01.00)."""
+is written; the runtime's own ``start_run`` writes none (the run as one started before 8.00.00)."""
 from __future__ import annotations
 
 from typing import Any

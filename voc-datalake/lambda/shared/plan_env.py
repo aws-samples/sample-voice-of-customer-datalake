@@ -1,4 +1,4 @@
-"""The page context an approved plan's writes run in (8.01.00, docs/assistant-plan-mode.md → Runtime).
+"""The page context an approved plan's writes run in (8.00.00, docs/assistant-plan-mode.md → Runtime).
 
 A plan is approved from the assistant's card, on a page that has a feedback window, a reply language and a date basis
 (the SPA's time range, its UI language and its date-basis picker, as every interactive card's job reads them). The
@@ -6,7 +6,7 @@ approval sends them as ``env`` (``POST /agents/plans``), the plans store keeps t
 conductor passes them to each step (the ``voc-plan-step`` event's ``env``, lambda/stream/src/plan-step/event.ts), so a
 plan's persona, research and document jobs read the window, language and basis the person saw. A field the approval
 did not send falls back to the runner's default (a 30-day window, the route's language, the imported-date basis), as
-before 8.01.00.
+before 8.00.00.
 
 ``validated_env`` is the API's check (400 on anything else); ``step_env`` reads the stored copy for the step event and
 keeps only the values the event's schema accepts, so a malformed stored row never fails a step (it falls back).

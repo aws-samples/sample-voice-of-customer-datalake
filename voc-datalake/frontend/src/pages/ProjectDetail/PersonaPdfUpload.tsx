@@ -1,5 +1,5 @@
 /**
- * @fileoverview The persona import's PDF step (8.01.00, G187): one PDF, picked or dropped on the zone.
+ * @fileoverview The persona import's PDF step (8.00.00, G187): one PDF, picked or dropped on the zone.
  *
  * The file goes base64 to `POST …/personas/import` as `input_type: 'pdf'` (useModalState `handleFileChange`). The API
  * reads its text with the Documents Library's extraction before any job starts, and refuses a PDF with nothing to read

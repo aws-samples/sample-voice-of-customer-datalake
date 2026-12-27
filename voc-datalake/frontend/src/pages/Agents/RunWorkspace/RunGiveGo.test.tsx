@@ -1,5 +1,5 @@
 /**
- * @fileoverview (8.01.00, G174) Give the go on a run waiting at a committing step (RunGiveGo.tsx): the step's go posted
+ * @fileoverview (8.00.00, G174) Give the go on a run waiting at a committing step (RunGiveGo.tsx): the step's go posted
  * once with its step, said as resumed, given (resume it yourself) or given already; the server's refusals in plain
  * words (not the token's owner, a step no longer waiting, anything else). Where the run workspace shows it:
  * RunWorkspace.test.tsx.

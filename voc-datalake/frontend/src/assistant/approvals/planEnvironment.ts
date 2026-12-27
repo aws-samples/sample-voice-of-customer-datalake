@@ -1,5 +1,5 @@
 /**
- * @fileoverview The page context an approved plan's writes run in (8.01.00, docs/assistant-plan-mode.md → Runtime):
+ * @fileoverview The page context an approved plan's writes run in (8.00.00, docs/assistant-plan-mode.md → Runtime):
  * the window and reply language the plan card was shown with (as every interactive card's job reads them) and the
  * page's date basis, sent as `env` with `POST /agents/plans` and handed by the conductor to each step
  * (`lambda/shared/plan_env.py`). A value the server would refuse is left out, so the step falls back to the

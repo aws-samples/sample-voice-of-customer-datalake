@@ -192,7 +192,7 @@ UNSCOPED_KEY_PREFIXES: Final = ('SOURCE#', 'METRIC#', 'DATE#', 'CATEGORY#', 'URG
                                 'STATUS#', 'LIST#', 'PERSON#', 'EMAIL#', 'LISTS', 'PEOPLE', 'DCOMMENTS#', 'DCRATE#',
                                 'DOCSHARE#', 'LIBRARY', 'library/', 'VOICE#', 'VOICEUSE#', 'VOICEDAY#', 'VOICERATE#',
                                 'AGENT_REGISTRY', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#', 'RDATE#',
-                                # (8.01.00, G177) the registry of the reviews stored pending on a Bedrock outage
+                                # (8.00.00, G177) the registry of the reviews stored pending on a Bedrock outage
                                 'ENRICH_PENDING')
 #: The layer's claim writer (``claim_project_id``) and the one module that may call it: the project create.
 CLAIM_WRITER: Final = ('claim_project_id', frozenset({'lambda/shared/project_writes.py'}))
@@ -590,7 +590,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # refreshes and the gsi4/gsi5 readers (consolidated: the processor's DATE#, CATEGORY#, URGENCY# and SOURCE#,
     # source_updates' CATEGORY# and URGENCY#; CHANNEL# is gsi5pk's, new with the re-key; RDATE# gsi6pk's, the
     # review-date index of 8.00.00).
-    # (8.01.00, G177) The pending registry's partition, spelled once (``REGISTRY_PARTITION``): the deployment's; a
+    # (8.00.00, G177) The pending registry's partition, spelled once (``REGISTRY_PARTITION``): the deployment's; a
     # workspace's is ``scope.key`` of it, read and written through ``table_view`` by the processor, the re-enrich pass
     # and voc-retention.
     'lambda/shared/enrichment_pending.py': (0, {'ENRICH_PENDING': 1}),
@@ -726,7 +726,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/delivery.py': (3, {'meta.client': 1, 'transact': 1}),
     # The readiness probe's create-only put of its one object (7.50.00, ws/default/_readiness/probe.json).
     'lambda/engineering/readiness_aws.py': (3, {'put_object': 2}),
-    # (7.51.00: the fifth, a child run's Learn budget on voc-engineering; 8.01.00, G173: the aggregates getter, the
+    # (7.51.00: the fifth, a child run's Learn budget on voc-engineering; 8.00.00, G173: the aggregates getter, the
     # starter's way of working read at a run's start, a deployment-wide USERFLAGS row, never a workspace's data)
     'lambda/engineering/runtime/handler.py': (3, {'Table': 5, 'get_aggregates_table': 1}),
     # 8.00.00 (P-TOOLS): +1, a long command output's whole file, create-only, under the agent's own keys.

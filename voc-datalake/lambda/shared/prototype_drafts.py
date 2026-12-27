@@ -378,7 +378,7 @@ def _write_applied_version(store: PrototypeStore, project_id: str, draft: Mappin
         # drafts can share their "Incorporated N pins (k done)" line).
         'revised_from_draft_id': draft_id,
         'revision_feedback': feedback, 'edited_by': dict(actor),
-        # The draft's starter's way of working, never its base's (8.01.00, shared/artifact_ai_mode.py).
+        # The draft's starter's way of working, never its base's (8.00.00, shared/artifact_ai_mode.py).
         **requester_mode,
     }
     llm_metadata = _llm_metadata(draft)

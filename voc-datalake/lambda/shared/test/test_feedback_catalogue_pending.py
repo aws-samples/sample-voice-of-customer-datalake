@@ -1,4 +1,4 @@
-"""The feedback catalogue names the pending mark (8.01.00, G177; GET /feedback/catalogue, docs/data-catalogue.md): what
+"""The feedback catalogue names the pending mark (8.00.00, G177; GET /feedback/catalogue, docs/data-catalogue.md): what
 ``enrichment`` means, its one value read from the code that writes it, and the re-enrich pass's change reason."""
 from __future__ import annotations
 

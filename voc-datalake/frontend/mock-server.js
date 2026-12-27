@@ -208,7 +208,7 @@ seedDimensionFixtures(mockFeedback);
 seedUsefulness(mockFeedback);
 stampBands(mockFeedback);
 
-// (8.01.00, G177) A review stored while Bedrock was out (`enrichment: 'pending'`, lambda/shared/enrichment_pending.py):
+// (8.00.00, G177) A review stored while Bedrock was out (`enrichment: 'pending'`, lambda/shared/enrichment_pending.py):
 // no category, sentiment, urgency or persona yet, so it counts in the summary's total and its source only (the
 // aggregator's rule), never in a category. The list, detail and review modal show "Not analysed yet".
 const MOCK_PENDING_FEEDBACK = [{
@@ -1023,7 +1023,7 @@ const handlers = {
   },
   'GET /metrics/summary': (_body, searchParams, req) => metricOf('summary', searchParams, req) ?? ({
     period_days: 7,
-    // (a pending review counts in the day's total, not in a category: 8.01.00)
+    // (a pending review counts in the day's total, not in a category: 8.00.00)
     total_feedback: MOCK_TOTAL_FEEDBACK + MOCK_PENDING_FEEDBACK.length,
     avg_sentiment: 0.12,
     urgent_count: MOCK_URGENT_COUNT,

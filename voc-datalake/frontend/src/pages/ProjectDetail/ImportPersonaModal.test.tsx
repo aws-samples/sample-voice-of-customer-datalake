@@ -1,8 +1,8 @@
 /**
- * ImportPersonaModal — what it offers, and the PDF step (8.01.00, G187).
+ * ImportPersonaModal — what it offers, and the PDF step (8.00.00, G187).
  *
  * PDF import was once offered here while nothing read the file: the job handed the model a placeholder sentence and
- * the model invented a persona. Since 8.01.00 the API reads the PDF's text first (lambda/shared/persona_import_pdf.py),
+ * the model invented a persona. Since 8.00.00 the API reads the PDF's text first (lambda/shared/persona_import_pdf.py),
  * so the option is back, with a step that takes a PDF and nothing else.
  *
  * Presence is asserted beside every absence: "X is not rendered" is satisfied by a component that renders nothing.

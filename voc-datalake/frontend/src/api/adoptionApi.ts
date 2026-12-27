@@ -31,7 +31,7 @@ function lenient<T extends z.ZodRawShape>(shape: T) {
   const base = z.object(shape)
   return base.catch(() => base.parse({}))
 }
-/** The ways of working an AI-made artifact may have been asked in (`SPLIT` in lambda/shared/artifact_ai_mode.py, 8.01.00):
+/** The ways of working an AI-made artifact may have been asked in (`SPLIT` in lambda/shared/artifact_ai_mode.py, 8.00.00):
  *  the dial's three, then `unknown` (made before the way of working was recorded). */
 export const WITH_AI_SPLIT = ['human_driven', 'ai_assisted', 'ai_driven', 'unknown'] as const
 export type WithAiBucket = typeof WITH_AI_SPLIT[number]
@@ -59,7 +59,7 @@ const PeriodSchema = z.object({
 })
 export type AdoptionPeriod = z.output<typeof PeriodSchema>
 
-/** A period's AI-made artifacts of every type that were asked for in `bucket`'s way of working (8.01.00). */
+/** A period's AI-made artifacts of every type that were asked for in `bucket`'s way of working (8.00.00). */
 export function withAiTotal(period: AdoptionPeriod, bucket: WithAiBucket): number {
   return ARTIFACT_TYPES.reduce((sum, type) => sum + period.artifacts[type].with_ai[bucket], 0)
 }

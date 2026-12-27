@@ -190,7 +190,7 @@ DEFAULT_ENRICHMENT_CONCURRENCY = 5
 ENRICHMENT_CONCURRENCY = int(os.environ.get('ENRICHMENT_CONCURRENCY', DEFAULT_ENRICHMENT_CONCURRENCY))
 # The enrichment model resolves through the per-surface AI-model picker
 # ('enrichment' surface, default Haiku) inside shared/categorization.py.
-# (8.01.00, G177) The processing queue's dead-letter maxReceiveCount (lib/stacks/processing-stack-consolidated.ts): on
+# (8.00.00, G177) The processing queue's dead-letter maxReceiveCount (lib/stacks/processing-stack-consolidated.ts): on
 # a record's last receive an enrichment outage stores the item pending instead of raising (shared/enrichment_pending.py).
 # 0 (unset): never the last receive, every outage raises as before.
 MAX_RECEIVE_COUNT = int(os.environ.get('MAX_RECEIVE_COUNT', '0'))
@@ -572,7 +572,7 @@ def invoke_bedrock_llm(raw_record: dict, raise_on_throttle: bool = True,
     return invoke_enrichment_llm(
         raw_record, build_categories_instruction(scope),
         # (looked up at call time: this module's converse_detailed stays the seam)
-        # (8.01.00) a model not ready and a read timeout raised as outages, retried like a throttle (enrichment_outage)
+        # (8.00.00) a model not ready and a read timeout raised as outages, retried like a throttle (enrichment_outage)
         converse_fn=outages_raised(functools.partial(converse_detailed, never_refused=True)),
         raise_on_throttle=raise_on_throttle,
         dimensions_config=get_dimensions_config(scope),
@@ -964,7 +964,7 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
             'gsi3pk': urgency_partition(scope, urgency),
             'gsi3sk': now_iso,
         }),
-        # (8.01.00) Stored on an outage's last receive, waiting for its enrichment (shared/enrichment_pending.py)
+        # (8.00.00) Stored on an outage's last receive, waiting for its enrichment (shared/enrichment_pending.py)
         ENRICHMENT_FIELD: PENDING if pending else None,
 
         # GSI4: by feedback id; GSI5: by channel (sort key gsi1sk). Their own partition attributes, so a
@@ -1040,7 +1040,7 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
 
 def _enrichment_or_pending(raw_record: dict, scope: WorkspaceScope | None,
                            categories_config: list) -> tuple[Enrichment, bool]:
-    """The record's enrichment, and False; or, when an outage stops it on the record's last receive (8.01.00, G177),
+    """The record's enrichment, and False; or, when an outage stops it on the record's last receive (8.00.00, G177),
     an enrichment holding nothing the enrichment decides, and True: the item is stored pending, never sent to the
     DLQ. Any other failure, and an outage on an earlier receive, raises as before (SQS retries the record)."""
     try:
@@ -1064,7 +1064,7 @@ def _enrichable_later(raw_record: dict, scope: WorkspaceScope | None) -> bool:
     """Whether the re-enrich pass (jobs/category_reprocess/pending.py) will have the record's text to enrich it from:
     always, but for a ``summary_only`` source with no raw copy linked, whose stored text would only be a placeholder.
     That record raises as before (SQS, then the DLQ, which keeps the message for a redrive): stored pending, its words
-    would be lost for good (8.01.00, G177)."""
+    would be lost for good (8.00.00, G177)."""
     return bool(raw_record.get('s3_raw_uri')) or pii_policy_for(raw_record, scope) != PII_SUMMARY_ONLY
 
 
@@ -1598,7 +1598,7 @@ def _write_processed(raw_record: dict, processed_item: dict | None, scope: Works
 
 #: (7.604.00) The SQS SentTimestamp of the record this thread processes (``record_handler`` sets it).
 _SQS_SENT: ContextVar[str | None] = ContextVar('sqs_sent', default=None)
-#: (8.01.00) The ApproximateReceiveCount of the record this thread processes (``record_handler`` sets it).
+#: (8.00.00) The ApproximateReceiveCount of the record this thread processes (``record_handler`` sets it).
 _RECEIVE_COUNT: ContextVar[int] = ContextVar('receive_count', default=0)
 
 

@@ -6,7 +6,7 @@ the no-feedback pre-check reads the workspace's own feedback, the job row is the
 (or the research state machine's input) names the workspace (api/projects_handler.py ``_job_event``), which the
 workers read (jobs/persona_generator/test/test_persona_generation_workspace.py, research/test/
 test_research_workspace.py). (Research's synchronous fallback, which read and saved in the workspace too, was removed in
-8.01.00.) In a workspace a start may ask for the feedback boards' requests (``include_feature_requests``, 8.00.00): the flag
+8.00.00.) In a workspace a start may ask for the feedback boards' requests (``include_feature_requests``, 8.00.00): the flag
 reaches the worker, which reads that workspace's own boards (shared/feature_request_context.py ``config_context``). Until the flip (3h-S12) ``RESOLVE`` is off, so every job is the
 deployment's, exactly as before (pinned below).
 

@@ -7,12 +7,12 @@ It is marked ``origin: 'human'`` with the creator's ``created_by_sub``; nothing
 here calls a model. Allowed in every way of working: the person writes.
 
 ``content`` is optional: without it (an API or MCP caller) the document starts from the English ``TEMPLATES``. The
-SPA sends the outline in the reader's language (frontend/src/pages/ProjectDetail/blankTemplates.ts, since 8.01.00),
+SPA sends the outline in the reader's language (frontend/src/pages/ProjectDetail/blankTemplates.ts, since 8.00.00),
 whose English build is pinned equal to ``TEMPLATES`` (both sides: blankTemplates.test.ts and
 shared/test/test_human_documents.py). ``create_id`` is the
 caller's idempotency key for one click, so a retried request is one document.
 
-``cited_feedback_ids`` (8.01.00, optional, at most ``MAX_CITED_FEEDBACK_IDS``) are the reviews the writer cites: the
+``cited_feedback_ids`` (8.00.00, optional, at most ``MAX_CITED_FEEDBACK_IDS``) are the reviews the writer cites: the
 ones the caller may see in the request's scope (``visible``, as a saved focus group's) are stored as the document's
 ``input_feedback_ids``, its lineage, which an erasure reaches as a generated document's, and counted as its
 methodology ``evidence``; an id the caller may not see, or that is not there, is dropped, never stored.
@@ -125,7 +125,7 @@ def create_human_document(table: Any, project_id: str, doc_type: str, body: dict
         **document_listing(project_id, now, workspace=workspace),
         'content': content,
         'origin': ORIGIN_HUMAN,
-        # The reviews it cites, or that it cites none, said on the artifact (tenet 2, M4; 8.01.00).
+        # The reviews it cites, or that it cites none, said on the artifact (tenet 2, M4; 8.00.00).
         'methodology': methodology.human_document(doc_type, len(cited)),
         **input_feedback_fields(cited),
         'created_at': now,

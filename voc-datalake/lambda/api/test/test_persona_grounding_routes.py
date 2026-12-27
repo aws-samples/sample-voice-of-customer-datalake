@@ -196,7 +196,7 @@ class TestFocusGroupDocument:
 
 
 def test_the_route_passes_the_saver_s_scope_for_the_types_that_cite_reviews_only(api_gateway_event, lambda_context):
-    """A saved focus group, and since 8.01.00 a hand-written PR/FAQ / PRD (its ``cited_feedback_ids``)."""
+    """A saved focus group, and since 8.00.00 a hand-written PR/FAQ / PRD (its ``cited_feedback_ids``)."""
     import projects_handler
     with patch.object(projects_handler, 'create_document', return_value={'success': True}) as create, \
             patch.object(projects_handler, '_caller_category_scope', return_value={'all': True}) as scope:

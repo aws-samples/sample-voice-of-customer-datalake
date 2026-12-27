@@ -90,7 +90,7 @@ describe('aiWritingForRun (fails closed)', () => {
 });
 
 describe('mayWriteInteractively', () => {
-  it('gates PR/FAQs and PRDs, and a custom document while either is locked (8.01.00, G172)', async () => {
+  it('gates PR/FAQs and PRDs, and a custom document while either is locked (8.00.00, G172)', async () => {
     const [prdOnly, both, assisted] = await Promise.all([
       policyOf({ mode: 'human_driven', ai_writing_prd: true }),
       policyOf({ mode: 'human_driven', ai_writing_prd: true, ai_writing_prfaq: true }),
@@ -120,7 +120,7 @@ describe('aiWritingRefusal (before any card)', () => {
     expect(refusals[0]).toContain('Human-driven on PRDs');
   });
 
-  it('refuses the same text as a custom document while a type is locked (8.01.00, G172)', async () => {
+  it('refuses the same text as a custom document while a type is locked (8.00.00, G172)', async () => {
     const create = { project_id: 'p1', title: 'Notes', content: '# Press release' };
     const [human, prfaqOnly, both, assisted] = await Promise.all([
       policyOf({ mode: 'human_driven' }), policyOf({ mode: 'human_driven', ai_writing_prfaq: true }),
@@ -145,7 +145,7 @@ describe('aiWritingRefusal (before any card)', () => {
       plan('create_document', { project_id: 'p1', title: 'Notes', content: 'Body' }),
       plan('create_project', { name: 'x' }),
     ];
-    // 8.01.00 (G171): a plan's custom document is AI writing too, refused unless AI-driven.
+    // 8.00.00 (G171): a plan's custom document is AI writing too, refused unless AI-driven.
     expect(plans.map((p) => aiWritingRefusal('propose_plan', p, assisted) === undefined)).toStrictEqual([false, false, false, false, true]);
     expect(plans.map((p) => aiWritingRefusal('propose_plan', p, driven))).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(aiWritingRefusal('propose_plan', plans[0] ?? {}, assisted)).toContain('agents and approved plans may not write a PR/FAQ, PRD or custom document');

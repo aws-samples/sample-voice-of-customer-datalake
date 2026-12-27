@@ -4,7 +4,7 @@
  * fine-grained token connection, in every way of working, which only the token's owner may give (anyone else: 403
  * with the code `token_owner_go`). Written once: a go already given is answered as it stands (`created: false`).
  *
- * (8.01.00) With a `step`: the go on that committing step of an AI-assisted run, which waits for it (the overview's
+ * (8.00.00) With a `step`: the go on that committing step of an AI-assisted run, which waits for it (the overview's
  * `awaiting_go`), one go per committing step; the server then resumes the run from that step (`resumed`; false when
  * it did not wait there any more, or the Resume could not be handed on: the person resumes the run). A step that does
  * not wait for a go is refused (409).
@@ -18,9 +18,9 @@ import { isRecord } from '../lib/typeGuards'
 export interface RunGo {
   /** Given now; false when a go was given already (who gave it and when stay on the server's record). */
   created: boolean
-  /** (8.01.00) The committing step it is for; null for the whole run's go. */
+  /** (8.00.00) The committing step it is for; null for the whole run's go. */
   step: string | null
-  /** (8.01.00) A step's go resumed the run waiting at it; false for the whole run's go. */
+  /** (8.00.00) A step's go resumed the run waiting at it; false for the whole run's go. */
   resumed: boolean
 }
 

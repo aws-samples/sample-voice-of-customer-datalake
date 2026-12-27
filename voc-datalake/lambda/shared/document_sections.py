@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from typing import Final
 
 #: The sections, in the one order every listing uses: tenet 2's methodology (PR/FAQ, then PRD, then the prototype;
-#: 8.01.00, G184).
+#: 8.00.00, G184).
 SECTION_ORDER: Final[tuple[str, ...]] = ('prfaq', 'prd', 'prototypes', 'documents')
 #: Everything not named in :data:`SECTION_BY_TYPE`, including a type added later.
 FALLBACK_SECTION: Final[str] = 'documents'

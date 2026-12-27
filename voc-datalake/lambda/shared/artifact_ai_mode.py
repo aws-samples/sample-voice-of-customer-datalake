@@ -1,4 +1,4 @@
-"""The way of working an AI-made artifact was asked for in (8.01.00, G179; docs/leadership-view.md).
+"""The way of working an AI-made artifact was asked for in (8.00.00, G179; docs/leadership-view.md).
 
 The leadership view counts the artifacts made **with AI** and splits them by the way of working of the person who
 asked (shared/ai_mode.py): Human-driven, AI-assisted or AI-driven. A generated persona, research report, PR/FAQ, PRD,
@@ -13,7 +13,7 @@ prototype or merged document, and a version the AI revised, store it as ``ai_mod
   person's step, and the AI-writing gate lets it write a PR/FAQ or a PRD only for people working AI-driven
   (shared/ai_writing.py).
 
-An artifact made before 8.01.00, or one whose requester's way of working could not be read, stores none and counts
+An artifact made before 8.00.00, or one whose requester's way of working could not be read, stores none and counts
 ``unknown`` (``split_of``): recording it never refuses a generation, and nothing is backfilled or guessed.
 """
 from __future__ import annotations

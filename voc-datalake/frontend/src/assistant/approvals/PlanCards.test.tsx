@@ -78,7 +78,7 @@ describe('propose_plan card', () => {
   it('Approve and run posts the plan with the conversation and the page context, and resumes with the plan id', async () => {
     routeFetchApi({ 'POST /agents/plans': () => ({ plan_id: 'pl_a1b2c3d4e5f6', status: 'approved' }) })
     useConfigStore.setState({ dateBasis: 'review' })
-    // 8.01.00 (G183): the window and language the card was shown with, and the page's date basis.
+    // 8.00.00 (G183): the window and language the card was shown with, and the page's date basis.
     const env = planEnvironment(currentJobEnvironment(), 'review')
     const { user, onResolve } = renderPlan()
     await user.click(screen.getByRole('button', { name: 'Approve and run' }))

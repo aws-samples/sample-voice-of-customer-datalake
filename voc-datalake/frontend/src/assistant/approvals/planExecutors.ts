@@ -142,7 +142,7 @@ export async function proposePlan(args: ProposePlanArgs, ctx: WriteToolExecution
   const isAdmin = ctx.isAdmin === true
   const checked = validatePlan(args, { isAdmin, packsAllowed: packsAllowedFor(isAdmin) })
   if (!checked.ok) throw new StaleApprovalError(problemsSentence(checked.errors))
-  // The page's window, language and date basis the card was shown with: every step's write reads them (8.01.00).
+  // The page's window, language and date basis the card was shown with: every step's write reads them (8.00.00).
   const env = planEnvironment(shownOf(ctx)?.job ?? currentJobEnvironment(), useConfigStore.getState().dateBasis)
   const created = await plansApi.create(checked.plan, ctx.conversationId, env)
   refreshAfterWrite(ctx, keysFor.plans())

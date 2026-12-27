@@ -58,7 +58,7 @@
         "human_driven": "Piloté par l’humain",
         "ai_assisted": "Assisté par l’IA",
         "ai_driven": "Piloté par l’IA",
-        "unknown": "Non enregistré (fait avant 8.01.00)"
+        "unknown": "Non enregistré (fait avant 8.00.00)"
       }
     }
   },

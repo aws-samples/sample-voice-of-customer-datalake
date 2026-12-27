@@ -646,7 +646,7 @@ class TestModelCalls:
         monkeypatch.setattr('shared.converse.fallback_chain', walk)
         assert dr.summarise_image(b'img', 'png', '</reference> facts') == 'ab'
         model.assert_called_once_with('utility')
-        walk.assert_called_once_with('model-id', 'utility', counted=True)  # (converse_blocks' walk, 8.01.00: G178)
+        walk.assert_called_once_with('model-id', 'utility', counted=True)  # (converse_blocks' walk, 8.00.00: G178)
         client.converse.assert_called_once_with(
             modelId='model-id', system=[{'text': dr.DESIGN_SYSTEM_PROMPT}],
             messages=[{'role': 'user', 'content': [

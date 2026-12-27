@@ -189,7 +189,7 @@ class ItemDeleter:
             objects += copied
             run['deleted_items'] += 1
             if is_pending(item):
-                # (8.01.00, G177) A review stored pending on a Bedrock outage: its registry row (no content) goes after
+                # (8.00.00, G177) A review stored pending on a Bedrock outage: its registry row (no content) goes after
                 # it, so the re-enrich pass never reads it again (a crash between finds the review gone, and deletes it).
                 delete_registry_row(table_view(scope, self._tables['aggregates']), scope, _feedback_id(item))
             if scope is not None:

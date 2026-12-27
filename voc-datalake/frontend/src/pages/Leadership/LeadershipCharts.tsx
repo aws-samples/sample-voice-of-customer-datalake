@@ -6,8 +6,8 @@
  * - Artifacts by way of working: per artifact type, the part made with AI (`--chart-2`) and by hand (`--chart-4`),
  *   a stacked horizontal bar: two series, so a legend, and a tooltip with both. The pair was run through the
  *   skill's validator on the light and the dark chart surfaces (`--card`, #ffffff and #211d25): every check passes.
- *   Under it (8.01.00) the With AI split: how many of the AI-made artifacts were asked for in each way of working,
- *   and how many record none (made before 8.01.00), as a list of figures (a part-to-whole of four short counts).
+ *   Under it (8.00.00) the With AI split: how many of the AI-made artifacts were asked for in each way of working,
+ *   and how many record none (made before 8.00.00), as a list of figures (a part-to-whole of four short counts).
  *
  * Marks: bars at most 24 px thick with 4 px rounded data ends, square at the baseline; a 2 px surface gap between
  * stacked segments (their stroke in `--card`); recessive grid and axes (chartTheme.ts). Both tables of figures are
@@ -73,7 +73,7 @@ function Swatch({ color, label }: Readonly<{ color: string; label: string }>) {
   )
 }
 
-/** The With AI split of the range's AI-made artifacts, every type together (8.01.00). */
+/** The With AI split of the range's AI-made artifacts, every type together (8.00.00). */
 function WithAiSplit({ totals }: Readonly<{ totals: AdoptionPeriod }>) {
   const { t, i18n } = useTranslation('leadership')
   const shown = (bucket: WithAiBucket) => formatCount(withAiTotal(totals, bucket), i18n.language)

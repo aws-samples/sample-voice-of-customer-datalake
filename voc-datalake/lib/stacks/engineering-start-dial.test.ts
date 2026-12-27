@@ -1,5 +1,5 @@
 /**
- * (8.01.00, G173) voc-engineering-start and the way of working: a run's start reads the starter's way of working
+ * (8.00.00, G173) voc-engineering-start and the way of working: a run's start reads the starter's way of working
  * (lambda/engineering/runtime/handler.py `_start_dial`, through connectors/dial.py) for the run's META, which its
  * conductor follows (flow/dial_steps.py). One GetItem on voc-aggregates, in the people's flag partitions alone and of
  * the row's `mode` alone, as the broker's own statement; the supervisor reads none.

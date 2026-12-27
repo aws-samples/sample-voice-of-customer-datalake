@@ -40,7 +40,7 @@ WHY NO aws_lambda_powertools, AND ONLY STDLIB-ONLY `lambda/shared/` MODULES
     LayerVersion. So the bundle is self-contained (no layer): this file plus the
     standard-library-only shared modules it imports, `shared/dynamodb_errors.py`,
     `shared/invocation_cost_line.py`, `shared/model_pick.py` (the model check's
-    pure rules, 8.01.00) and `shared/exceptions.py` (its refusal's base class)
+    pure rules, 8.00.00) and `shared/exceptions.py` (its refusal's base class)
     (lib/stacks/core-stack.ts
     PRODUCT_DOC_EXTRACTOR_FILES; test/test_bundle.py imports the handler with
     only those files on the path), the way CoreStack's Cognito triggers ship.
@@ -49,7 +49,7 @@ WHY NO aws_lambda_powertools, AND ONLY STDLIB-ONLY `lambda/shared/` MODULES
     exist in powertools-dependent `shared/` modules: model resolution (see
     _resolve_model_id, which mirrors `shared/model_config.py::resolved_model_id`
     exactly, and _checked_model_id, which reads the model check's row with
-    shared/model_pick.py's own rules, 8.01.00), the reserved-word aliasing in the status
+    shared/model_pick.py's own rules, 8.00.00), the reserved-word aliasing in the status
     writes (pattern from `shared/jobs.py`), structured JSON logging with
     per-record context (see JsonFormatter — powertools' output shape and
     `append_keys` behaviour, in a stdlib Formatter subclass, on a named logger
@@ -714,7 +714,7 @@ def _resolve_model_id(*, workspace: str | None) -> str:
     return DEFAULT_MODEL_ID
 
 
-# ── The model check (8.01.00, G178: shared/model_pick.py's pure rules, read from its one row) ──
+# ── The model check (8.00.00, G178: shared/model_pick.py's pure rules, read from its one row) ──
 
 #: The env `-c modelCheckEnforce=false` sets (lib/utils/model-check-enforce.ts; shared/model_config.py's name).
 MODEL_CHECK_ENFORCE_ENV = 'MODEL_CHECK_ENFORCE'
@@ -762,7 +762,7 @@ def _count_model_check(metric: str) -> None:
 
 
 def _checked_model_id(model_id: str) -> str:
-    """The model the image description sends, judged by the model check before the call (8.01.00, G178):
+    """The model the image description sends, judged by the model check before the call (8.00.00, G178):
     ``model_id`` while the check lets it run, else the `documents` default (``DEFAULT_MODEL_ID``) when that one
     passes (a fall, counted and logged); neither: ``_ExtractionError`` in the check's words (``NO_MODEL``), counted,
     and no model call. No line walk: this bundle has the allowlist's ids, not its lines (shared/model_config.py

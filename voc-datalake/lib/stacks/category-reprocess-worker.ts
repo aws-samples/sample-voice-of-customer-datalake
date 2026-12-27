@@ -32,7 +32,7 @@ import { grantWorkspaceDaysQuery } from './workspace-export-worker';
  */
 export const CATEGORY_REPROCESS_FUNCTION_BASE_NAME = 'voc-category-reprocess';
 
-/** (8.01.00, G177) The re-enrich pass's schedule (lambda/jobs/category_reprocess/pending.py): its rule's base name,
+/** (8.00.00, G177) The re-enrich pass's schedule (lambda/jobs/category_reprocess/pending.py): its rule's base name,
  * how often it runs and the event it sends. A scheduled rule is free; each tick is one invocation of the worker, one
  * Query per registry partition, and a model call per review stored pending (pay per use, no fixed cost). */
 export const PENDING_ENRICHMENT_SCHEDULE_BASE_NAME = 'voc-pending-enrichment-schedule';
@@ -99,7 +99,7 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
     resources: [stack.formatArn({ service: 'lambda', resource: 'function', resourceName: functionName, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME })],
   }));
 
-  // The job's package (its handler, the re-enrich pass beside it: 8.01.00), `jobs/__init__.py` and `shared/`.
+  // The job's package (its handler, the re-enrich pass beside it: 8.00.00), `jobs/__init__.py` and `shared/`.
   const code = jobLambdaCode('category_reprocess');
 
   const fn = new lambda.Function(stack, 'CategoryReprocessWorker', {
@@ -132,14 +132,14 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
-  // (8.01.00, G177) The re-enrich pass, every hour: the event `{mode: 'pending'}` (handler.py `lambda_handler`).
+  // (8.00.00, G177) The re-enrich pass, every hour: the event `{mode: 'pending'}` (handler.py `lambda_handler`).
   scheduleWorker(stack, 'PendingEnrichmentSchedule', fn, deps.uniqueName(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME),
     events.Schedule.rate(PENDING_ENRICHMENT_RATE), events.RuleTargetInput.fromObject(PENDING_ENRICHMENT_EVENT));
   return fn;
 }
 
 /**
- * (8.01.00, G177) The re-enrich pass's own grants (lambda/jobs/category_reprocess/pending.py): a Query of the
+ * (8.00.00, G177) The re-enrich pass's own grants (lambda/jobs/category_reprocess/pending.py): a Query of the
  * pending registry's partitions in voc-aggregates (the deployment's and one workspace id's) and the DeleteItem of a
  * row once its review is enriched or gone, both held there by `dynamodb:LeadingKeys` (its lease row, `ENRICH_PENDING` /
  * `LEASE`: claimed and renewed by the table's UpdateItem, deleted at the pass's end by this DeleteItem); and the workspaces' listing in voc-workspaces, that one partition

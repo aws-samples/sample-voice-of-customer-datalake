@@ -37,7 +37,7 @@ class TestFinalMethodology:
 
 
 class TestPersonasWithoutEvidence:
-    """8.01.00 (G176): the route's warning that some personas read carry no evidence stays on the document."""
+    """8.00.00 (G176): the route's warning that some personas read carry no evidence stays on the document."""
 
     def test_the_forecasts_warning_is_kept_and_no_other_forecast_warning_is(self):
         unbacked = m.unbacked_personas_warning(['pe_imported'])

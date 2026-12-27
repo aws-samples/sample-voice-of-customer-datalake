@@ -4,7 +4,7 @@ Region, the last four digits of the account, the deployment prefix, the enabled 
 web search is on, the inference scope, the persona-avatar image model (and whether avatars run
 at all), the model in force per AI surface (and which ones an admin overrode), alerting (on or
 off, every alarm and its state), the sources whose circuit breaker is open, how many reviews wait for their
-enrichment after a Bedrock outage (8.01.00, shared/enrichment_pending_counts.py: counts only, no workspace named), and
+enrichment after a Bedrock outage (8.00.00, shared/enrichment_pending_counts.py: counts only, no workspace named), and
 which log groups the System errors search can read. Nothing secret: no full account id, no ARN, no address.
 
 Every section is read on its own: one that cannot be read answers `{"unavailable": true}`

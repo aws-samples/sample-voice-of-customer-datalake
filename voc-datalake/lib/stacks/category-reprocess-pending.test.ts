@@ -1,5 +1,5 @@
 /**
- * The re-enrich pass (8.01.00, G177; lambda/jobs/category_reprocess/pending.py): the category reprocess worker runs it
+ * The re-enrich pass (8.00.00, G177; lambda/jobs/category_reprocess/pending.py): the category reprocess worker runs it
  * on an hourly EventBridge schedule (`{mode: 'pending'}`, pay per use), its bundle ships the pass beside the job, and
  * its role reads and deletes the pending registry's rows only there, and the workspaces' listing ids and status only.
  */

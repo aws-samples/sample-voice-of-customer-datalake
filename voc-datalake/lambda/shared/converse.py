@@ -439,7 +439,7 @@ def _resolved_model(model_id: str | None, surface: str) -> str:
 
 def _checked_model(model_id: str | None, surface: str) -> str:
     """The model an off-data-path ``converse_blocks`` call sends, judged by the model check before any model call
-    (8.01.00, G178), as a ``converse()`` call's walk judges its own: with no model of the walk passing it raises
+    (8.00.00, G178), as a ``converse()`` call's walk judges its own: with no model of the walk passing it raises
     ``NoModelAvailable``, in the check's words (a 503), instead of meeting Bedrock's own refusal.
 
     Without ``model_id``: the first model of the surface's walk from its resolved model, the walk counting the call's

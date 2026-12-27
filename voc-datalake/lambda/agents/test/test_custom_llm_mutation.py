@@ -162,7 +162,7 @@ class TestWithAProjectTheAnswerBecomesACustomDocument:
 
 
 class TestTheWayOfWorkingDecidesTheSave:
-    """8.01.00 (G171): the route files the AI's custom document only for people working AI-driven."""
+    """8.00.00 (G171): the route files the AI's custom document only for people working AI-driven."""
 
     REFUSAL = (f'{AUTONOMOUS_REFUSAL_PREFIX} custom document only for people working AI-driven. '
                'Write it in the editor, or ask an administrator to change your way of working.')

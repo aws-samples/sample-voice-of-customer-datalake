@@ -11,9 +11,9 @@ and a validation report's outcomes: never a text, a name or a person), and folds
   revised by the AI, built by the prototype builder) or ``human`` (written by hand from a blank template, imported
   personas); an edit or a restore that made a new version of a versioned series (a PR/FAQ, a PRD, a prototype), and a
   copied persona, are no new artifact, while a persona or research document edited or restored in place is still the
-  one artifact it was; (8.01.00) of the ``ai`` ones, how many were asked for in each way of working, by the
+  one artifact it was; (8.00.00) of the ``ai`` ones, how many were asked for in each way of working, by the
   artifact's ``ai_mode`` (``human_driven``, ``ai_assisted``, ``ai_driven``; shared/artifact_ai_mode.py), the rest
-  (made before 8.01.00, or none recorded) being the view's ``unknown``;
+  (made before 8.00.00, or none recorded) being the view's ``unknown``;
 * ``decisions`` by verdict (by ``decided_at``), ``validated_decisions``: those citing a validation report of the
   project with at least one criterion met by real results (shared/adoption_validation.py);
 * ``validation_reports`` and ``validation_runs`` (``synthetic`` apart: a run with the personas never counts as met);
@@ -219,7 +219,7 @@ class MonthBuckets:
         for at, kind, made_with_ai, mode in project.artifacts:
             if (bucket := self._at(at)) is not None:
                 bucket['artifacts'][kind]['ai' if made_with_ai else 'human'] += 1
-                # The With AI split (8.01.00): the known ways of working; the view counts the rest as unknown.
+                # The With AI split (8.00.00): the known ways of working; the view counts the rest as unknown.
                 if made_with_ai and mode != artifact_ai_mode.UNKNOWN:
                     bucket['artifacts'][kind][mode] += 1
         validated_reports = {report for report, (_, met) in project.reports.items() if met > 0}

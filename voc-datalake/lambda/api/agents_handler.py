@@ -1523,7 +1523,7 @@ def _plan_response(plan_id: str) -> dict:
 def approve_plan():
     """Approve and start a ``voc-plan/1`` plan: ``{plan, conversation_id?, env?}`` → 202 ``{plan_id, status}``.
 
-    ``env`` (8.01.00): the approving page's window, reply language and date basis, which every step's write reads
+    ``env`` (8.00.00): the approving page's window, reply language and date basis, which every step's write reads
     (shared/plan_env.py; absent: the runner's defaults, as before)."""
     # First: the workspace it is approved in (the one 404 for a non-member), before any answer or write.
     workspace = _approval_workspace(app.current_event.raw_event)
@@ -3254,7 +3254,7 @@ def give_engineering_go(run_id: str):
     """``{reason?, step?}`` → ``{go: {by, at, created, reason, step}, resumed?}``: an administrator's go on the run,
     which an AI-assisted run's push and pull request wait for (TENETS.md tenet 3; engineering/connectors/broker.py).
     Written once, create-only, by the board function (``GO#person``, board/store.py person_go); a go already given is
-    answered as it is. No bus needed: the row is the record (who and when, D4). (8.01.00, G173) With ``step``: the go
+    answered as it is. No bus needed: the row is the record (who and when, D4). (8.00.00, G173) With ``step``: the go
     on that committing step of an AI-assisted run, which waits for it (``STEP#<step>#go``, board/step_go.py: 409 when
     the step does not wait for one), then the run's Resume from that step's decision point, so one go goes on
     (``resumed``: false when the run did not wait there, or the Resume could not be handed on; the person resumes)."""
@@ -3270,7 +3270,7 @@ def give_engineering_go(run_id: str):
 
 
 def _resume_after_go(run_id: str, step: str) -> bool:
-    """(8.01.00, G173) After a go on a committing step, the run's Resume from that step's decision point, as a person's
+    """(8.00.00, G173) After a go on a committing step, the run's Resume from that step's decision point, as a person's
     Resume (voc-engineering-start checks, records and hands it on): False when the run does not wait there, or the
     Resume could not be handed on (logged: the go is recorded either way, and the person resumes the run)."""
     monitor, caller = _acting_monitor(run_id)

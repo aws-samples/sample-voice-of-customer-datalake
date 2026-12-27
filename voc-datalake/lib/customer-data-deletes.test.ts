@@ -105,10 +105,10 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
         + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
         + 'rows (lambda/jobs/retention/email_senders.py); and (8.00.00, W7b) an erased review\'s rows of the morning '
-        + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py); and (8.01.00, G177) a '
+        + 'brief\'s citation index (keys and ids, no content: lambda/jobs/retention/briefs.py); and (8.00.00, G177) a '
         + 'deleted pending review\'s registry row (lambda/jobs/retention/copies.py)',
     },
-    // (8.01.00, G177) The re-enrich pass (lambda/jobs/category_reprocess/pending.py): a pending review's registry row
+    // (8.00.00, G177) The re-enrich pass (lambda/jobs/category_reprocess/pending.py): a pending review's registry row
     // (its key, source, date and outage cause, no content) once the review is enriched or gone; the review itself is
     // only ever updated in place.
     'VocProcessingStack/CategoryReprocessRole': {

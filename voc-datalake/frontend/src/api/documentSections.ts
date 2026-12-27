@@ -11,7 +11,7 @@
  */
 import type { KnownProjectDocumentType } from './types'
 
-/** The sections, in the order every list shows them: tenet 2's methodology, PR/FAQ before PRD (8.01.00, G184). */
+/** The sections, in the order every list shows them: tenet 2's methodology, PR/FAQ before PRD (8.00.00, G184). */
 export const DOCUMENT_SECTIONS = ['prfaq', 'prd', 'prototypes', 'documents'] as const
 
 export type DocumentSectionId = (typeof DOCUMENT_SECTIONS)[number]

@@ -393,7 +393,7 @@ def test_a_call_that_sends_its_own_request_counts_the_fall_the_check_forced_once
 
 def test_a_job_that_sends_its_own_request_counts_its_refusal_at_its_resolution(monkeypatch, capsys):
     # (the persona importer, the logo pick: nothing usable, the resolution answers the resolved model and counts the
-    # refusal once; converse_blocks then refuses the call in the check's words before any model call (8.01.00, G178);
+    # refusal once; converse_blocks then refuses the call in the check's words before any model call (8.00.00, G178);
     # a resolution for no call counts nothing)
     with stored_model_config(monkeypatch, {}, check=EVERY_FAILING):
         sent = get_active_model_id('enrichment', call=True)
@@ -427,7 +427,7 @@ def test_each_caller_that_sends_its_own_request_counts_its_fall():
     assert own_model <= counted, own_model - counted
     # (the product extract walks its own chain, counted there; the manual import and the attachment summaries walk
     # the data path's order, run_on_data_path: never refused by the check, counted by its walk; converse_blocks'
-    # own resolution walks fallback_chain since 8.01.00, G178, so it counts there and is not listed)
+    # own resolution walks fallback_chain since 8.00.00, G178, so it counts there and is not listed)
     assert counted == {'jobs/persona_importer/handler.py', 'design_capture/logo_pick.py'}
 
 
@@ -440,7 +440,7 @@ def _blocks_client(sent: list[str]) -> Any:
 
 
 def test_converse_blocks_refuses_in_the_checks_words_before_any_model_call(monkeypatch, capsys):
-    # (8.01.00, G178: the library worker's reading, the design vision, a design reference's image: no model of the
+    # (8.00.00, G178: the library worker's reading, the design vision, a design reference's image: no model of the
     # walk passes, so the call is refused, NoModelAvailable, a 503, and counted once; Bedrock is never asked)
     sent: list[str] = []
     with stored_model_config(monkeypatch, {}, check=EVERY_FAILING), pytest.raises(NoModelAvailable) as refused:

@@ -35,7 +35,7 @@ const JOB_PROJECT_READS: readonly TableRead[] = ['GetItem', 'Query', 'ConditionC
 const JOB_PROJECT_WRITES: readonly TableWrite[] = ['PutItem', 'UpdateItem'];
 /** The persona generator's replace mode also deletes the personas it replaces. */
 const JOB_PROJECT_WRITES_WITH_DELETE: readonly TableWrite[] = [...JOB_PROJECT_WRITES, 'DeleteItem'];
-/** (8.01.00, G185) The forms partitions a build closes a moved Validate card in, and every attribute that update names
+/** (8.00.00, G185) The forms partitions a build closes a moved Validate card in, and every attribute that update names
  *  (lambda/shared/prototype_validation.py CLOSE_CARD_ATTRIBUTES: its key, its condition, the open flag and its stamps):
  *  no other attribute of any form can change. */
 const CLOSE_CARD_PARTITIONS = ['FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`];
@@ -328,7 +328,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
       ...projectTablesEnvironment,
     },
   });
-  // Board requests (8.01.00): as the merge names them, or when what it merges was made from them (read-only).
+  // Board requests (8.00.00): as the merge names them, or when what it merges was made from them (read-only).
   wireFeatureRequestEvidence(featureRequestsTable, documentMergerRole, [documentMergerLambda]);
 
   // Persona Importer Job Lambda

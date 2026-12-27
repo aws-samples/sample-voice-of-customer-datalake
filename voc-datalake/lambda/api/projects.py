@@ -3181,7 +3181,7 @@ def generate_personas(
         for _pid, _persona, persona_item in persona_items:
             persona_item.update(persona_knowledge_fields(knowledge, feedback_items_used))
             persona_item.update(input_feature_request_fields(feature_requests.ids))
-            # The way of working its requester asked in (8.01.00, the leadership view's With AI split).
+            # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
             persona_item.update(artifact_ai_mode.artifact_fields(filters))
 
         if generate_avatars and persona_items:
@@ -3545,7 +3545,7 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
     """Create a custom document, or a hand-written PR/FAQ / PRD from a blank template.
 
     ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py), with the reviews it cites
-    that the caller may see (``cited_feedback_ids``, 8.01.00); the route gates an autonomous caller first
+    that the caller may see (``cited_feedback_ids``, 8.00.00); the route gates an autonomous caller first
     (shared/ai_writing.py). A custom document may
     start blank (``content`` absent or ``''``: the page's "New" opens an empty canvas, written
     and saved there); it records its creator's ``created_by_sub`` like a hand-written one. A
@@ -3676,7 +3676,7 @@ def get_document_versions(project_id: str, document_id: str, *, workspace: Works
 
 def stored_document_type(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> str | None:
     """The type the AI-writing gate reads of a stored document (404 when absent): its managed type (prd / prfaq /
-    prototype), else ``custom`` for a custom document (8.01.00: an autonomous edit of one is gated too; a ``DOC#`` row
+    prototype), else ``custom`` for a custom document (8.00.00: an autonomous edit of one is gated too; a ``DOC#`` row
     that names no type is the oldest custom documents' shape, read as one so the gate fails closed), else None."""
     item = _source_document_item(project_id, document_id, workspace)
     managed = managed_document_type(item)

@@ -88,7 +88,7 @@ def length_budget(ctx: NodeContext, instructions: str) -> int | None:
 def post_writing(ctx: NodeContext, project_id: str, path: str, body: dict) -> Any:
     """``POST`` ``path`` of the project as the agent; a way-of-working refusal is a plain node failure.
 
-    The route refuses a PR/FAQ / PRD, and (8.01.00) a custom document, unless the agent's owner (and the
+    The route refuses a PR/FAQ / PRD, and (8.00.00) a custom document, unless the agent's owner (and the
     project's owner) work AI-driven (docs/ways-of-working.md); that 403 says why in its own words.
     """
     try:

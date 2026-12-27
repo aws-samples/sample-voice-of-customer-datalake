@@ -4,7 +4,7 @@
 decisions a run makes. A mutation run found what those end-to-end runs cannot see:
 
 * the exact CAP BOUNDARIES and their wording: 59 model calls run, 60 refuse with
-  "The plan has spent its 60 model calls."; 6 started jobs run, 7 refuse with "... 7 background jobs." (6 before 8.01.00);
+  "The plan has spent its 60 model calls."; 6 started jobs run, 7 refuse with "... 7 background jobs." (6 before 8.00.00);
   a missing ``model_calls`` counts as zero; every job tool (and only a job tool) meets the jobs cap.
 * how a job is COUNTED: one per row whose outputs hold ``job_id`` or ``execution_id``, never twice.
 * which OUTPUTS a later step gets: only done steps, think text apart from ids, every row walked

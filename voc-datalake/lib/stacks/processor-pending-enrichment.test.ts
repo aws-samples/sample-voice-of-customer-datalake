@@ -1,5 +1,5 @@
 /**
- * Feedback stored unenriched on an enrichment outage's last receive (8.01.00, G177; lambda/shared/enrichment_pending.py):
+ * Feedback stored unenriched on an enrichment outage's last receive (8.00.00, G177; lambda/shared/enrichment_pending.py):
  * the processor learns which receive is the last from `MAX_RECEIVE_COUNT`, the processing queue's dead-letter
  * `maxReceiveCount`, and puts each pending item's registry row with a PutItem held to the registry's partitions.
  */

@@ -1204,7 +1204,7 @@ def tag_buckets(item: dict) -> list[str]:
 
 
 def _pending_counters(item: dict) -> list[tuple[str, str]]:
-    """An item stored before its enrichment (``enrichment: 'pending'``, 8.01.00, G177; shared/enrichment_pending.py):
+    """An item stored before its enrichment (``enrichment: 'pending'``, 8.00.00, G177; shared/enrichment_pending.py):
     its day's total and its source count it, so it is visible and never lost, and no category, sentiment, persona,
     urgency or dimension row does (it holds none of them; its score is absent, so the average takes nothing:
     `_image_score`). The re-enrichment's MODIFY then adds those rows (the symmetric difference of the two images)."""

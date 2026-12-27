@@ -109,7 +109,7 @@ def test_artefact_fields_and_received_ids():
     assert frc.received_feature_request_ids(['fr_1']) == ['fr_1']
 
 
-# ── 8.01.00 (G180): a request that names no flag inherits it from what it builds on ───────────────────────────────
+# ── 8.00.00 (G180): a request that names no flag inherits it from what it builds on ───────────────────────────────
 
 def test_a_body_that_names_no_flag_leaves_it_out_only_when_it_inherits():
     assert frc.evidence_options({}, inherit=True) == {'feature_request_board_ids': None}

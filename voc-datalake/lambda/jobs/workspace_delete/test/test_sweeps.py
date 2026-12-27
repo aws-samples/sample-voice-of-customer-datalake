@@ -359,7 +359,7 @@ class TestCounters:
     ('manual_import_jobs', ['MANUAL_IMPORT']),
     ('erasure_jobs', ['JOB#erasure']),
     ('web_review_methods', ['WEB_REVIEWS#METHODS']),
-    # (8.01.00, G177) the registry of its reviews stored pending on a Bedrock outage
+    # (8.00.00, G177) the registry of its reviews stored pending on a Bedrock outage
     ('enrichment_pending', ['ENRICH_PENDING']),
 ])
 def test_each_aggregates_family_goes_for_the_workspace_only(seeded, name, partitions):

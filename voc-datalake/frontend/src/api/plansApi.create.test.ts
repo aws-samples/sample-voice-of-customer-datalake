@@ -1,5 +1,5 @@
 /**
- * Approving a plan (8.01.00, G183): `POST /agents/plans` carries the page context its steps run in (`env`: the
+ * Approving a plan (8.00.00, G183): `POST /agents/plans` carries the page context its steps run in (`env`: the
  * window, reply language and date basis) beside the plan and the conversation, and leaves out what it was not given.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'

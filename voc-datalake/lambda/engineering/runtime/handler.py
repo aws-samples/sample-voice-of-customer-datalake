@@ -1063,7 +1063,7 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True, dial: str = '') 
     whose coordinator then fails to launch (its session did not start, or the runtime refused it) sends the run to a
     person (``needs_human`` ``coordinator``), whose Resume launches it, and raises the failure; so does a rule that
     could not be switched on. ``launch=False`` (voc-engineering-start) writes the run and switches the rule only: its
-    coordinator is launched by the ``launch_coordinator`` action that start hands on. ``dial`` (8.01.00, G173): the
+    coordinator is launched by the ``launch_coordinator`` action that start hands on. ``dial`` (8.00.00, G173): the
     way of working of the person starting it, as voc-engineering-start read it (``_start_dial``), on META for the
     conductor ('' writes none: the runtime's own ``start_run``, whose function reads no way of working)."""
     caps = RunCaps(max_tasks=_optional_number(event, 'max_tasks', int) or 0,
@@ -1117,7 +1117,7 @@ def start_run(event: Mapping[str, Any], *, launch: bool = True, dial: str = '') 
 
 
 def _start_dial(actor: str) -> str:
-    """(8.01.00, G173) The way of working of the person starting a run, read now with ``connectors/dial.py`` (failing
+    """(8.00.00, G173) The way of working of the person starting a run, read now with ``connectors/dial.py`` (failing
     closed: no stored mode, a mode it does not know or a starter who is not a person reads Human-driven), for the
     run's META: what its conductor makes of its committing steps (``flow/dial_steps.py``). One GetItem of the person's
     ``USERFLAGS#<sub>`` / ``ai_mode`` row, its ``mode`` alone (engineering-start.ts ``StartReadsTheWayOfWorking``).
@@ -2404,7 +2404,7 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     issue: Mapping[str, Any] = recorded_issue if isinstance(recorded_issue, Mapping) else {}
     origin = {'run_id': parent_id, 'mode': mode, 'by': actor, 'at': at, 'base': base, **({'agents': list(agents)}
                                                                                        if agents else {})}
-    dial = _start_dial(actor)   # (8.01.00, G173: the restarter's way of working, as a first start's)
+    dial = _start_dial(actor)   # (8.00.00, G173: the restarter's way of working, as a first start's)
     runs.start(child_id, caps=parent.caps, now=now, goal=str(meta.get('goal', '')), repo=parent.repo, flow=parent.flow,
                connection=parent.connection, commit=commit, language=parent.language, actor=actor,
                budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),

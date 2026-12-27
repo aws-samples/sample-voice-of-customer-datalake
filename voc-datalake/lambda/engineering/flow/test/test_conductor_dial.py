@@ -1,4 +1,4 @@
-"""(8.01.00, G173) The way of working in the conductor: every mode driven through the Bug hunt and fix flow, the rule's
+"""(8.00.00, G173) The way of working in the conductor: every mode driven through the Bug hunt and fix flow, the rule's
 edges (a board a committer claims, a decision at a go, a dial it does not know) and META's ``dial`` read."""
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def _to_the_first_person(run: DialRun) -> Plan:
 
 
 @pytest.mark.parametrize('dial', [MODE_AI_DRIVEN, LEGACY])
-def test_ai_driven_and_a_run_started_before_8_01_run_the_flow_to_its_pull_request_unchanged(dial: str):
+def test_ai_driven_and_a_run_started_before_8_00_run_the_flow_to_its_pull_request_unchanged(dial: str):
     run = DialRun(TEMPLATES['bug-hunt-and-fix'], dial=dial)
     assert run.drive() == [('task', 'hunt', 'hunter'), ('task', 'check', 'plan-reviewer'), ('task', 'board', 'fixer'),
                            *BOARD_DONE_TO_PR]
@@ -199,7 +199,7 @@ def test_metas_dial_reads_failing_closed_and_a_run_without_one_as_before(meta: d
 
 
 def test_the_overview_names_the_step_a_run_waits_at_for_its_go_and_no_other():
-    # (8.01.00, G174) the run workspace's Give the go reads it: only an AI-assisted step's go, never a decision point
+    # (8.00.00, G174) the run workspace's Give the go reads it: only an AI-assisted step's go, never a decision point
     waiting = DialRun(TEMPLATES['bug-hunt-and-fix'], dial=MODE_AI_ASSISTED, gives_go=False)
     waiting.drive()
     stopped = _to_the_first_person(DialRun(TEMPLATES['bug-hunt-and-fix'], dial=MODE_HUMAN_DRIVEN))

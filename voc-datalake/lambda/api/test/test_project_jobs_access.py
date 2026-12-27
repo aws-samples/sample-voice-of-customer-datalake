@@ -85,7 +85,7 @@ def call(tables, api_gateway_event, lambda_context, monkeypatch, feedback_read):
 
     projects_table, jobs_table, aggregates_table = tables
     # Both async executors are configured, so the routes take their job path (a document without its state machine
-    # takes the single-shot Lambda; research has no other path since 8.01.00).
+    # takes the single-shot Lambda; research has no other path since 8.00.00).
     monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:aws:states:us-east-1:1:stateMachine:r')
     monkeypatch.setenv('DOCUMENT_STATE_MACHINE_ARN', 'arn:aws:states:us-east-1:1:stateMachine:d')
 
@@ -226,7 +226,7 @@ class TestAWindowThatIsNoNumberIsA400BeforeAnyRead:
 
 @pytest.mark.usefixtures('existing_project')
 class TestResearchRecordsTheRoutesWindow:
-    """7.618.00: the job holds the window the route checked and bounded; since 8.01.00 the research workflow is the
+    """7.618.00: the job holds the window the route checked and bounded; since 8.00.00 the research workflow is the
     only path (the synchronous fallback is gone), and without its state machine nothing is recorded or started."""
 
     @pytest.mark.parametrize(('days', 'stored'), [(None, RESEARCH_FEEDBACK_DAYS), ('45', 45), (99999, 9999)],

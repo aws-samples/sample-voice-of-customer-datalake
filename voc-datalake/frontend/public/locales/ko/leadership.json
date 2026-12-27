@@ -58,7 +58,7 @@
         "human_driven": "사람 주도",
         "ai_assisted": "AI 지원",
         "ai_driven": "AI 주도",
-        "unknown": "기록 없음(8.01.00 이전에 작성)"
+        "unknown": "기록 없음(8.00.00 이전에 작성)"
       }
     }
   },

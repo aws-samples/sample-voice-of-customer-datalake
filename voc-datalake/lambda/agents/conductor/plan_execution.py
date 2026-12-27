@@ -89,7 +89,7 @@ def _event(state: PlanState, step_id: str, claims: dict[str, str]) -> dict:
     approved = _approved_pending(state.rows[step_id])
     if approved is not None:
         event['approved_pending'] = approved
-    # The approving page's window, language and date basis (8.01.00, shared/plan_env.py); none: the runner's defaults.
+    # The approving page's window, language and date basis (8.00.00, shared/plan_env.py); none: the runner's defaults.
     env = plan_env.step_env(state.meta)
     if env is not None:
         event['env'] = env

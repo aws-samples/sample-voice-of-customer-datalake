@@ -3,9 +3,9 @@
  * forbids (runtime/ai-writing.ts, docs/ways-of-working.md):
  *
  *   - `generate_document` / `merge_documents` into a type the AI may not write with them, and
- *     (8.01.00) `create_document` or a merge into `custom` for a person with a locked type: the
+ *     (8.00.00) `create_document` or a merge into `custom` for a person with a locked type: the
  *     same text filed as a custom document (TENETS.md tenet 3);
- *   - `propose_plan` with a step that would have a PR/FAQ, PRD or (8.01.00) custom document
+ *   - `propose_plan` with a step that would have a PR/FAQ, PRD or (8.00.00) custom document
  *     written autonomously (generate_document, create_document, any merge_documents) when the
  *     person is not AI-driven. A plan's `update_document` step is refused by the Projects API at
  *     run time when its target is a PR/FAQ, PRD or custom document (the target's type is not in
@@ -56,7 +56,7 @@ function planRefusal(args: Record<string, unknown>, policy: AiWritingPolicy): st
 
 /** The argument naming the written document's type, per interactive write tool. */
 const DOC_TYPE_ARG: Readonly<Record<string, string>> = { generate_document: 'doc_type', merge_documents: 'output_type' };
-/** The type a write tool always writes (8.01.00: `create_document` files a custom document). */
+/** The type a write tool always writes (8.00.00: `create_document` files a custom document). */
 const FIXED_DOC_TYPE: Readonly<Record<string, string>> = { create_document: FREE_TEXT_DOC_TYPE };
 
 /** The refusal text for a client tool call, or undefined when the policy allows it. */

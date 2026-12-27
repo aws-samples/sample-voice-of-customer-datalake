@@ -1,4 +1,4 @@
-"""8.01.00 (G179): a job's start records its caller's way of working on the job's config, and its writer on the
+"""8.00.00 (G179): a job's start records its caller's way of working on the job's config, and its writer on the
 artifact (shared/artifact_ai_mode.py), for the leadership view's With AI split (docs/leadership-view.md)."""
 import json
 from typing import Any

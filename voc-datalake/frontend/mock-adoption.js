@@ -86,7 +86,7 @@ function median(histogram) {
   return values.length % 2 ? values[Math.floor(middle)] : (values[middle - 1] + values[middle]) / 2;
 }
 
-/** The With AI split of `ai` AI-made artifacts (8.01.00, lambda/shared/adoption_view.py): a steady share per way of
+/** The With AI split of `ai` AI-made artifacts (8.00.00, lambda/shared/adoption_view.py): a steady share per way of
  *  working, the rest unknown (made before the way of working was recorded). */
 function withAiSplit(ai) {
   const driven = Math.floor(ai / 2);

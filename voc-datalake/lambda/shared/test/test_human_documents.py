@@ -91,7 +91,7 @@ class TestFilingTheDocument:
 
 
 class TestCitedReviews:
-    """8.01.00 (G175): a hand-written PR/FAQ / PRD may cite reviews; only those the caller may see are kept."""
+    """8.00.00 (G175): a hand-written PR/FAQ / PRD may cite reviews; only those the caller may see are kept."""
 
     @staticmethod
     def _cite(body: dict, visible: Callable[[Sequence[str]], list[str]]) -> None:

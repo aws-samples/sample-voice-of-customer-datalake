@@ -3,7 +3,7 @@
  * prototype for it) is ONE plan with one approval: the guidance says how it is built (a connector per app or page,
  * one import per kind of source, since run_source imports every configured app or page of its kind), how much fits the
  * plan's caps, that a connector's run inside a plan needs no approval of its own, that the plan writes the PRD between the
- * PR/FAQ and the prototype (the methodology; 8.01.00, the jobs cap 7), and that the plan's choosing step reads the new sources with list_feedback (which reads exactly
+ * PR/FAQ and the prototype (the methodology; 8.00.00, the jobs cap 7), and that the plan's choosing step reads the new sources with list_feedback (which reads exactly
  * one source). The plan it describes is the shared fixture valid-one-plan-three-imports.json, which every validator
  * accepts at the caps.
  */
@@ -43,7 +43,7 @@ describe('the one-plan guidance', () => {
     expect(ONE_PLAN_RUNS + ONE_PLAN_JOBS).toBe(Math.min(PLAN_LIMITS.jobs, PLAN_LIMITS.waits));
   });
 
-  it('writes the PRD between the PR/FAQ and the prototype, leaving no methodology step out (8.01.00, G182)', () => {
+  it('writes the PRD between the PR/FAQ and the prototype, leaving no methodology step out (8.00.00, G182)', () => {
     expect([PLAN_LIMITS.jobs, PLAN_LIMITS.waits]).toStrictEqual([7, 7]);
     expect(onePlan).toContain('generate_document prd (the same feature_idea and sources');
     expect(onePlan).not.toContain('The plan has no PRD');

@@ -29,7 +29,7 @@ function writtenType(document: ChatContextDocument): string | undefined {
 
 /**
  * update_document on a PR/FAQ / PRD the AI may not rewrite with this person (Human-driven,
- * not unlocked), or (8.01.00) on a custom document while either type is locked, is refused
+ * not unlocked), or (8.00.00) on a custom document while either type is locked, is refused
  * before its card. Reads the target only when a type is locked.
  */
 async function updateRefusal(

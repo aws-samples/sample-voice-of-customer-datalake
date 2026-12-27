@@ -4,7 +4,7 @@ refusal must NOT leave behind.
 
 WHY THIS FILE EXISTS: persona import once accepted `input_type='pdf'` while nothing
 read the file — the job handed the model a placeholder sentence and the model invented a persona from it. Since
-8.01.00 (G187) a PDF is read HERE, with the Documents Library's extraction, before `create_job`, and the job is
+8.00.00 (G187) a PDF is read HERE, with the Documents Library's extraction, before `create_job`, and the job is
 handed its text; a PDF with nothing to read is refused here. A refusal is a stronger claim than "the request
 400s": a rejection that still wrote a job row and still invoked the importer Lambda would show the user a failing
 background job and spend Bedrock tokens per attempt. Every refusal test below therefore asserts the absence of

@@ -114,7 +114,7 @@ def last_exit(inspect: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def awaiting_go(plan: Plan) -> str | None:
-    """(8.01.00, G173/G174) The committing step the run's flow waits at for a person's go (``conductor.AWAITING_GO``,
+    """(8.00.00, G173/G174) The committing step the run's flow waits at for a person's go (``conductor.AWAITING_GO``,
     an AI-assisted run: ``flow/dial_steps.py``), None when it waits for none."""
     state = plan.steps.get(plan.at) if plan.outcome == AT_A_PERSON else None
     return plan.at if state is not None and state.status == AWAITING_GO else None

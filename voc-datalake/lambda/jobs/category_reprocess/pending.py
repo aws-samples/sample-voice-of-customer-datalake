@@ -1,4 +1,4 @@
-"""The re-enrich pass (8.01.00, G177; TENETS.md tenet 1, D1): the category reprocess worker's ``pending`` mode.
+"""The re-enrich pass (8.00.00, G177; TENETS.md tenet 1, D1): the category reprocess worker's ``pending`` mode.
 
 The processor stores a review unenriched on an enrichment outage's last SQS receive (``enrichment: 'pending'``, its
 registry row in voc-aggregates: shared/enrichment_pending.py). This pass enriches it later, on the worker's hourly
