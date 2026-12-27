@@ -67,9 +67,6 @@ export type GateStep = z.output<typeof GateStepSchema>
 const GatePackSchema = PackSchema.extend({ steps: eachOf(GateStepSchema) })
 export type GatePack = z.output<typeof GatePackSchema>
 
-/** An owner's brief, without its text (read on its own: engineeringRegistryApi.brief). */
-export type { GateBrief } from './engineeringRegistryApi'
-
 const GatesSchema = z.object({
   packs: eachOf(GatePackSchema),
   /** The two-language packs before 7.50.00, each standing for its two. */

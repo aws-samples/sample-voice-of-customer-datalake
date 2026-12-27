@@ -59,10 +59,10 @@ const ResolvedSchema = z.object({
 })
 export type ResolvedReview = z.output<typeof ResolvedSchema>
 
-const UNAVAILABLE: 'unavailable' = 'unavailable'
+const UNAVAILABLE = 'unavailable' as const
 
 const UnavailableSchema = z.object({ feedback_id: z.string().min(1) })
-  .transform(({ feedback_id }) => ({ feedback_id, status: UNAVAILABLE }))
+  .transform((review) => ({ feedback_id: review.feedback_id, status: UNAVAILABLE }))
 type UnavailableReview = z.output<typeof UnavailableSchema>
 
 export type LineageReview = ResolvedReview | UnavailableReview

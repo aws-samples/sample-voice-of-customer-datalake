@@ -15,7 +15,8 @@ import { Facts, SectionLoading } from './InspectorShell'
 import { useGatePacks } from './useFlowSetup'
 import { gatePacksOf, whenWords } from './gateText'
 import type { TFunction } from 'i18next'
-import type { GateBrief, GatePack, GatesView } from '../../../api/flowSetupApi'
+import type { GateBrief } from '../../../api/engineeringRegistryApi'
+import type { GatePack, GatesView } from '../../../api/flowSetupApi'
 import type { UsingAutomation } from '../../../api/workflowsApi'
 
 

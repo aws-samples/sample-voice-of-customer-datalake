@@ -7,7 +7,7 @@
  * @module components/WorkflowEditor/inspector/GateBriefDocument
  */
 import { BriefSurface } from '../../../pages/Agents/Registry/GateBrief'
-import type { GateBrief } from '../../../api/flowSetupApi'
+import type { GateBrief } from '../../../api/engineeringRegistryApi'
 
 export default function GateBriefDocument({ brief }: Readonly<{ brief: GateBrief }>) {
   return <BriefSurface brief={brief} variant="panel" headingLevel={3} open />
