@@ -7,19 +7,29 @@
  */
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
 import { serverReason } from '../../lib/errors'
 import { startOutcomeOf } from './startRunRules'
 import { engineeringRunPagePath } from './workflowPaths'
 
-export function EngineeringStartError({ error }: Readonly<{ error: unknown }>) {
+interface EngineeringStartErrorProps {
+  error: unknown
+  /** The refusal's words (default: the server's reason, else "the run did not start"). */
+  message?: string
+  /** What follows the way to a written run (the start dialog's way to the flow's runs). */
+  children?: ReactNode
+}
+
+export function EngineeringStartError({ error, message, children }: Readonly<EngineeringStartErrorProps>) {
   const { t } = useTranslation('agents')
   const outcome = startOutcomeOf(error)
   return (
     <div role="alert" className="space-y-1 text-[12px] text-danger">
-      <p>{outcome?.kind === 'unknown' ? t('startRun.mayHaveStarted') : serverReason(error) ?? t('run.startFailed')}</p>
+      <p>{outcome?.kind === 'unknown' ? t('startRun.mayHaveStarted') : message ?? serverReason(error) ?? t('run.startFailed')}</p>
       {outcome?.kind === 'named' && (
         <Link className="link font-medium" to={engineeringRunPagePath(outcome.runId)}>{t('startRun.openRun')}</Link>
       )}
+      {children}
     </div>
   )
 }

@@ -56,6 +56,12 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
     return onConfirm
   }
 
+  /** The dialog over the flow, the Registry read answered with `listing` (a value, or a promise still held): its confirm spy. */
+  function renderWithListing(listing: unknown) {
+    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => listing })
+    return renderEngineering()
+  }
+
   beforeEach(() => {
     resetFetchApi()
     routeFetchApi({ 'GET /workflows/wf_1': () => FLOW })
@@ -82,9 +88,8 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
   }
 
   it('offers Fable but no GPT 5.6 where every role runs natively and Fable is enabled (7.607.00)', async () => {
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
-      { cards: [card('fixer', 'native'), card('hunter', 'native')], bedrock_enabled: [FABLE] }) })
-    renderEngineering()
+    renderWithListing(
+      { cards: [card('fixer', 'native'), card('hunter', 'native')], bedrock_enabled: [FABLE] })
     // (before the offer is read the field is for any harness, which lists the GPT choices: wait for them to go)
     await vi.waitFor(async () => {
       expect((await options()).filter((text) => text.includes('GPT 5.6') || text.startsWith('Auto'))).toStrictEqual([])
@@ -94,16 +99,13 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
 
   it.each(FABLE_CASES)('shows Fable as the listing says ($listing): greyed with the note only while held (7.616.00)',
     async (want) => {
-      routeFetchApi({ 'GET /workflows/wf_1': () => FLOW,
-        'GET /agents/engineering/registry': () => fableListing(want.state, want.kiro) })
-      renderEngineering()
+      renderWithListing(fableListing(want.state, want.kiro))
       await expectFableShown(screen.getByLabelText('Model for this run'), document.body, want)
     })
 
   it('offers neither Fable nor GPT 5.6 where the roles run on both harnesses and the Kiro key lists no Fable (7.607.00, 8.00.00)', async () => {
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
-      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: [FABLE] }) })
-    renderEngineering()
+    renderWithListing(
+      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: [FABLE] })
     await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2') })
     expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([])
     expect(await options()).toContain('Auto (Kiro only)')
@@ -112,9 +114,8 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
   it('offers Fable where the roles run on both harnesses once it is enabled and the Kiro key lists one (8.00.00)', async () => {
     const kiro = { defaults: { main: 'claude-sonnet-5.5', backup: 'claude-opus-5.5' }, main: 'claude-sonnet-5.5', backup: null,
       not_listed: ['claude-opus-5.5'], on_kiro: true, listed_at: '2026-12-26T05:00:00+00:00', key_set: true, fable: 'claude-fable-5.2' }
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
-      { cards: [card('fixer', 'native'), { ...card('builder', 'kiro'), kiro }], bedrock_enabled: [FABLE] }) })
-    renderEngineering()
+    renderWithListing(
+      { cards: [card('fixer', 'native'), { ...card('builder', 'kiro'), kiro }], bedrock_enabled: [FABLE] })
     await vi.waitFor(async () => { expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([]) })
     await userEvent.setup().selectOptions(screen.getByLabelText('Model for this run'), 'fable')
     expect(screen.getByText(/and on Kiro as the Fable model the Kiro key lists\. A Fable call through Kiro runs under Kiro's terms/))
@@ -126,8 +127,7 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
   async function pickedBeforeTheListing(pick: string, listing: unknown) {
     const held: { answer?: (value: unknown) => void } = {}
     const later = new Promise((resolve) => { held.answer = resolve })
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => later })
-    const onConfirm = renderEngineering()
+    const onConfirm = renderWithListing(later)
     await userEvent.setup().selectOptions(screen.getByLabelText('Model for this run'), pick)
     held.answer?.(listing)
     return onConfirm
@@ -212,9 +212,8 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
 
   it('makes Other model… a list of the enabled models where every role runs natively, never an id typed (7.607.00)', async () => {
     const user = userEvent.setup()
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
-      { cards: [card('fixer', 'native')], bedrock_enabled: [FABLE, 'global.anthropic.claude-opus-5'] }) })
-    renderEngineering()
+    renderWithListing(
+      { cards: [card('fixer', 'native')], bedrock_enabled: [FABLE, 'global.anthropic.claude-opus-5'] })
     await vi.waitFor(async () => { expect((await options()).filter((text) => text.includes('GPT 5.6'))).toStrictEqual([]) })
     await user.selectOptions(screen.getByLabelText('Model for this run'), 'other')
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()
@@ -224,9 +223,8 @@ describe('RunNowConfirm: the model for this run (7.58.00)', () => {
 
   it('makes Other model… the enabled-models list where the roles run on both harnesses too (7.607.00)', async () => {
     const user = userEvent.setup()
-    routeFetchApi({ 'GET /workflows/wf_1': () => FLOW, 'GET /agents/engineering/registry': () => (
-      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: ['global.anthropic.claude-opus-5'] }) })
-    renderEngineering()
+    renderWithListing(
+      { cards: [card('fixer', 'native'), card('builder', 'kiro')], bedrock_enabled: ['global.anthropic.claude-opus-5'] })
     await vi.waitFor(async () => { expect(await options()).not.toContain('Fable 5.2') })
     await user.selectOptions(screen.getByLabelText('Model for this run'), 'other')
     expect(screen.queryByLabelText('Model ID')).not.toBeInTheDocument()

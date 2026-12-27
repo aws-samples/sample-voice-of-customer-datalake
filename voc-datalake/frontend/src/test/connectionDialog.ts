@@ -5,6 +5,21 @@
  */
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { routeFetchApi } from './fetchApiRoutes'
+import type { RouteHandler } from './fetchApiRoutes'
+
+/** The connections list route and the save route of the connection `docs`. */
+export const CONNECTIONS_LIST = 'GET /agents/engineering/connections'
+export const DOCS_CONNECTION_PUT = 'PUT /agents/engineering/connections/docs'
+
+/** Agents → Connections' reads over `listed` (no GitHub App), the save of `docs` answered by `put` when given; any
+ *  other call a 500. */
+export function routeConnections(listed: readonly unknown[], put?: RouteHandler): void {
+  routeFetchApi({
+    [CONNECTIONS_LIST]: () => ({ connections: listed, limit: 20 }), 'GET /agents/engineering/github-apps': () => ({ apps: [], limit: 5 }),
+    ...(put === undefined ? {} : { [DOCS_CONNECTION_PUT]: put }),
+  }, { missStatus: 500 })
+}
 
 const WAYS = {
   github: { way: /^Connect manually \(advanced\)/, add: 'Add a GitHub connection' },

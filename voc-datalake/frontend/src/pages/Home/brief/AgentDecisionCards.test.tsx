@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
+import { WAITING_RUN } from '@test/waitingRun'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -20,10 +21,6 @@ vi.mock('../../../store/authStore', async (importOriginal) =>
 const { default: AgentDecisionCards } = await import('./AgentDecisionCards')
 
 const ACME = { id: 'ws_01JCACME0000000000000000A1', slug: 'acme', name: 'Acme', role: 'admin' } as const
-const WAITING_RUN = {
-  run_id: 'run_1', agent_id: 'ag_1', status: 'needs_human', finished_at: '2026-10-06T09:30:00Z', actions: ['accept'],
-  needs_human: { reason: 'loop_exhausted', node_id: 'review', node_title: 'Persona review', max_rounds: 3, verdicts: [] },
-}
 
 /** The waiting agent, as the sidebar badge's `/agents` query reads it (the server's shape, parsed). */
 function waitingAgent(): Agent {

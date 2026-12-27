@@ -38,22 +38,14 @@ export const SetupSchema = z.object({
 })
 
 /** What the platform does for a plugin (lib/plugin-capabilities.ts, generated with the manifest): the web app finds a
- *  plugin by these, never by its id (TENETS.md tenet 5). Absent in a manifest generated before 8.00.00. */
+ *  plugin by these, never by its id (TENETS.md tenet 5). Absent in a manifest generated before 8.00.00. Only the
+ *  flags the web app's own pages read (plugins/capabilities.ts); the connectors and the run and schedule lists are
+ *  the assistant's (`@stream/plugin-capabilities`, which validates the whole table), and Zod drops the rest here. */
 const PluginCapabilitiesSchema = z.object({
-  ingestor: z.boolean(),
-  scheduled: z.boolean(),
   s3Trigger: z.boolean(),
-  updatesItems: z.boolean(),
   issueAnalytics: z.boolean(),
   scraperConfigs: z.boolean(),
   githubAppSignIn: z.boolean(),
-  browser: z.boolean(),
-  webSearch: z.boolean(),
-  connectors: z.object({
-    identityField: z.string(),
-    kind: z.enum(['app_store', 'google_play', 'review_page']),
-    sourceSuffix: z.string().optional(),
-  }).optional(),
 })
 
 export const PluginManifestSchema = z.object({

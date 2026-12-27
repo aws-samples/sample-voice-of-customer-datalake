@@ -8,7 +8,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
-import type { ActionFailure } from './useSkillAction'
+import type { ActionFailure } from './useCurationWrite'
 import type { SkillRole, SkillVersionDetail } from '../../api/engineeringSkillsApi'
 
 export interface ActionTarget {

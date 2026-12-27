@@ -9,15 +9,13 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
-import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { resetFetchApi } from '@test/fetchApiRoutes'
 import { said } from '@test/describedField'
-import { chooseInRowMenu, openAddConnection, saveConnection } from '@test/connectionDialog'
+import { chooseInRowMenu, openAddConnection, routeConnections, saveConnection } from '@test/connectionDialog'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
 // A fake token: the shape GitLab's tokens have, nothing more.
 const TOKEN = `glpat-${'y'.repeat(24)}`
-const LIST = 'GET /agents/engineering/connections'
-const PUT = 'PUT /agents/engineering/connections/docs'
 const REPOSITORY = 'example-group/web/docs'
 const INSTANCE = 'gitlab.example.com'
 const FIELD = 'GitLab instance'
@@ -34,10 +32,7 @@ const stored = (fields: Record<string, unknown> = {}) => ({
 })
 
 function renderConnections(listed: readonly unknown[], put?: RouteHandler) {
-  routeFetchApi({
-    [LIST]: () => ({ connections: listed, limit: 20 }), 'GET /agents/engineering/github-apps': () => ({ apps: [], limit: 5 }),
-    ...(put === undefined ? {} : { [PUT]: put }),
-  }, { missStatus: 500 })
+  routeConnections(listed, put)
   renderWithQueryClient(<TestRouter><EngineeringConnections /></TestRouter>, createTestQueryClient())
 }
 
@@ -52,6 +47,13 @@ async function addGitlab(put: RouteHandler) {
   return dialog
 }
 
+/** Save the dialog and wait for the page to say the connection is added (it throws otherwise): the saves sent. */
+async function savedAndSent(dialog: HTMLElement, put: { mock: { calls: unknown[] } }): Promise<unknown[]> {
+  await saveConnection(dialog)
+  await screen.findByText(`${REPOSITORY} is added.`)
+  return put.mock.calls
+}
+
 beforeEach(() => { resetFetchApi() })
 
 describe('a new GitLab connection\'s instance', () => {
@@ -60,9 +62,7 @@ describe('a new GitLab connection\'s instance', () => {
     const dialog = await addGitlab(put)
     expect(within(dialog).getByLabelText(FIELD)).toHaveValue('')
     expect(said(dialog, FIELD)).toStrictEqual(['false', expect.stringContaining('Leave empty for gitlab.com')])
-    await saveConnection(dialog)
-    expect(await screen.findByText(`${REPOSITORY} is added.`)).toBeInTheDocument()
-    expect(put.mock.calls).toStrictEqual([[{ host: 'gitlab', repository: REPOSITORY, default_branch: 'main',
+    expect(await savedAndSent(dialog, put)).toStrictEqual([[{ host: 'gitlab', repository: REPOSITORY, default_branch: 'main',
       credential: { token: TOKEN } }]])
   })
 
@@ -70,9 +70,7 @@ describe('a new GitLab connection\'s instance', () => {
     const put = vi.fn((_body: unknown) => ({ connection: stored(), created: true }))
     const dialog = await addGitlab(put)
     await userEvent.type(within(dialog).getByLabelText(FIELD), 'https://GitLab.Example.com/')
-    await saveConnection(dialog)
-    expect(await screen.findByText(`${REPOSITORY} is added.`)).toBeInTheDocument()
-    expect(put.mock.calls).toStrictEqual([[{ host: 'gitlab', repository: REPOSITORY, default_branch: 'main',
+    expect(await savedAndSent(dialog, put)).toStrictEqual([[{ host: 'gitlab', repository: REPOSITORY, default_branch: 'main',
       gitlab_host: INSTANCE, credential: { token: TOKEN } }]])
   })
 

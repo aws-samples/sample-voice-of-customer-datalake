@@ -4,6 +4,7 @@
  *
  * @module components/RowActionsMenu/rowMenuEntries
  */
+import { Trash2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 /** One item of the menu. */
@@ -39,6 +40,14 @@ interface RowMenuSeparator {
 }
 
 export type RowMenuEntry = RowMenuAction | RowMenuLink | RowMenuSeparator
+
+/** The menu's last group: a line, then the destructive action `label` (Delete). */
+export function deleteGroup(label: string, onSelect: () => void): RowMenuEntry[] {
+  return [
+    { kind: 'separator', id: 'delete-group' },
+    { kind: 'action', id: 'delete', label, icon: Trash2, onSelect, danger: true },
+  ]
+}
 
 /** An item (an action or a link), not a separator; an absent neighbour is no item. */
 function isItem(entry: RowMenuEntry | undefined): entry is RowMenuAction | RowMenuLink {

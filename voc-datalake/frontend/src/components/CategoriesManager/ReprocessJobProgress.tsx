@@ -12,7 +12,8 @@ import { MAX_REPROCESS_ITEMS, isTerminalJob } from '../../api/reprocessApi'
 import type { ReprocessJob, ReprocessRequest } from '../../api/reprocessApi'
 import { formatCount } from '../../utils/numberFormat'
 import ReprocessChanges from './ReprocessChanges'
-import { COUNTERS, STATUS, jobWindowLabel, modeTitleKey } from './reprocessCopy'
+import JobStatusBadge from './JobStatusBadge'
+import { COUNTERS, jobWindowLabel, modeTitleKey } from './reprocessCopy'
 
 interface JobProgressProps {
   job: ReprocessJob
@@ -101,14 +102,10 @@ function ResumeRow({ job, onResume, resuming }: Readonly<Pick<JobProgressProps, 
 function JobProgress({ job, onCancel, cancelling, onResume, resuming }: Readonly<JobProgressProps>) {
   const { t, i18n } = useTranslation('components')
   const running = !isTerminalJob(job)
-  const status = STATUS[job.status]
   return (
     <div className="rounded-md border border-border bg-bg-accent p-3 space-y-2" aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`badge badge-${status.tone}`}>
-          {running && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
-          {t(status.labelKey)}
-        </span>
+        <JobStatusBadge status={job.status} running={running} />
         <span className="text-xs text-muted">{t(modeTitleKey(job.mode))} · {jobWindowLabel(job, t)}</span>
         {running && (
           <button type="button" onClick={onCancel} disabled={cancelling} className="btn btn-danger btn-sm ml-auto">

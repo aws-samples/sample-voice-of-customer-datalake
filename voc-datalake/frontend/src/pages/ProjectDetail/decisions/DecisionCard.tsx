@@ -5,7 +5,7 @@
  * (docs/kiro-design-system.md rule 10); and, once launched, its release watch (a disclosure).
  * @module pages/ProjectDetail/decisions/DecisionCard
  */
-import { Activity, FilePlus2, FileText, Loader2, Newspaper, Pencil, Trash2 } from 'lucide-react'
+import { Activity, FilePlus2, FileText, Loader2, Newspaper, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -18,6 +18,7 @@ import { decisionDeepLink } from './decisionDraft'
 import VerdictBadge from './VerdictBadge'
 import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import { RowActionsMenu } from '../../../components/RowActionsMenu/RowActionsMenu'
+import { deleteGroup } from '../../../components/RowActionsMenu/rowMenuEntries'
 import type { SeededJob } from './useSeededPrfaqs'
 
 interface DecisionCardProps {
@@ -87,8 +88,7 @@ function DecisionActions({ decision, revisit, isPursuing, onEdit, onPursue, onDe
       <RowActionsMenu label={t('common:actions.moreFor', { name: decision.title })} className="p-1.5" entries={[
         ...(pursue ? [{ kind: 'action' as const, id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit }] : []),
         { kind: 'link', id: 'revisit', label: t('actions.revisit'), icon: FilePlus2, to: revisit },
-        { kind: 'separator', id: 'delete-group' },
-        { kind: 'action', id: 'delete', label: t('actions.delete'), icon: Trash2, onSelect: onDelete, danger: true },
+        ...deleteGroup(t('actions.delete'), onDelete),
       ]} />
     </>
   )

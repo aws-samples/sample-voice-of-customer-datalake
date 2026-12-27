@@ -22,6 +22,7 @@ import ModalShell from '../../components/ModalShell/ModalShell'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
 import { engineeringRunsApi } from '../../api/engineeringRunsApi'
+import { EngineeringStartError } from './EngineeringStartError'
 import { useActionError } from './engineeringRunText'
 import { RunModelField } from './RunModelField'
 import { blocksStart, useRunModelOffer } from './useRunModelOffer'
@@ -70,15 +71,11 @@ function StartFailure({ error, outcome, workflowId }: Readonly<{ error: unknown;
   const { t } = useTranslation('agents')
   const errorText = useActionError()
   return (
-    <div role="alert" className="space-y-1 text-[12px] text-danger">
-      <p>{outcome?.kind === 'unknown' ? t('startRun.mayHaveStarted') : errorText(error)}</p>
-      {outcome?.kind === 'named' && (
-        <Link className="link font-medium" to={engineeringRunPagePath(outcome.runId)}>{t('startRun.openRun')}</Link>
-      )}
+    <EngineeringStartError error={error} message={errorText(error)}>
       {outcome?.kind === 'unknown' && (
         <Link className="link font-medium" to={flowRunsPath(workflowId)}>{t('startRun.openRuns')}</Link>
       )}
-    </div>
+    </EngineeringStartError>
   )
 }
 

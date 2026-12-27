@@ -11,16 +11,14 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
-import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { resetFetchApi } from '@test/fetchApiRoutes'
 import { said } from '@test/describedField'
-import { chooseInRowMenu, openAddConnection, saveConnection } from '@test/connectionDialog'
+import { chooseInRowMenu, openAddConnection, routeConnections, saveConnection } from '@test/connectionDialog'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
 // A fake token: the shape GitLab's tokens have, nothing more.
 const FILLER = 'x'.repeat(24)
 const TOKEN = `glpat-${FILLER}`
-const LIST = 'GET /agents/engineering/connections'
-const PUT = 'PUT /agents/engineering/connections/docs'
 const REPOSITORY = 'example-group/web/docs'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
@@ -38,10 +36,7 @@ const gitlab = (expiresAt: string | null, fields: Record<string, unknown> = {}) 
 /** The page over `listed` (the GitLab save's PUT answered by `put` when given): its query client. */
 function renderConnections(listed: readonly unknown[], put?: RouteHandler) {
   const client = createTestQueryClient()
-  routeFetchApi({
-    [LIST]: () => ({ connections: listed, limit: 20 }), 'GET /agents/engineering/github-apps': () => ({ apps: [], limit: 5 }),
-    ...(put === undefined ? {} : { [PUT]: put }),
-  }, { missStatus: 500 })
+  routeConnections(listed, put)
   renderWithQueryClient(<TestRouter><EngineeringConnections /></TestRouter>, client)
   return client
 }

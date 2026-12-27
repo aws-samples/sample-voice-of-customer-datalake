@@ -58,8 +58,8 @@ vi.mock('../../runtimeConfig', async (importOriginal) => ({
 
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
+import { leaveAndSignOut, signInAda } from '@test/signedInAda'
 import { ApiError } from '../../lib/errors'
-import { useAuthStore } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -103,18 +103,18 @@ function renderPage(workspace: CurrentWorkspace | null, routes: Record<string, R
 
 const brandName = () => screen.findByLabelText('Brand Name')
 
+/** The cards only a workspace's admins see on the page itself: its logs and its Kiro key (null where absent). */
+const adminOnlyCards = () => [screen.queryByRole('region', { name: 'Logs' }), screen.queryByRole('region', { name: 'Kiro CLI' })]
+
 beforeEach(() => {
   resetFetchApi()
   deployment.workspaceDelete = false
   deployment.engineering = true
   groups.deploymentAdmin = false
   // Not in the deployment's `admins`: inside a workspace only the workspace's role counts.
-  useAuthStore.setState({ user: { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' } })
+  signInAda()
 })
-afterEach(() => {
-  setCurrentWorkspace(null)
-  useAuthStore.setState({ user: null })
-})
+afterEach(leaveAndSignOut)
 
 describe('WorkspaceSettings outside a workspace', () => {
   it('is not a page and reads nothing', async () => {
@@ -353,8 +353,7 @@ describe("WorkspaceSettings: the workspace's logs and Kiro API key (8.00.00)", (
   it('shows neither to a member who is not an admin', async () => {
     renderPage(JUNIPER)
     await screen.findByRole('region', { name: 'Workspace name' })
-    expect([screen.queryByRole('region', { name: 'Logs' }), screen.queryByRole('region', { name: 'Kiro CLI' })])
-      .toStrictEqual([null, null])
+    expect(adminOnlyCards()).toStrictEqual([null, null])
   })
 })
 
@@ -375,7 +374,6 @@ describe('the cards as a section of Administration (Workspaces → This workspac
     expect(await screen.findByLabelText('Brand Name')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
     // (Administration shows the logs and the Kiro key itself: This workspace does not repeat them)
-    expect([screen.queryByRole('region', { name: 'Logs' }), screen.queryByRole('region', { name: 'Kiro CLI' })])
-      .toStrictEqual([null, null])
+    expect(adminOnlyCards()).toStrictEqual([null, null])
   })
 })

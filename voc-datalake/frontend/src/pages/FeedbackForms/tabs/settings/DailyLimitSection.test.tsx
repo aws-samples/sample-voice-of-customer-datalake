@@ -68,19 +68,24 @@ describe('DailyLimitSection', () => {
     return { user, input }
   }
 
+  /** The field marked invalid, Save off, nothing sent. */
+  const UNSENT = { invalid: 'true', saveOff: true, sent: [] }
+  /** What the section shows of a typed cap: the field's invalid mark, whether Save is off, the saves sent. */
+  const refusal = (input: HTMLElement) => ({
+    invalid: input.getAttribute('aria-invalid'),
+    saveOff: screen.getByRole('button', { name: 'Save cap' }).hasAttribute('disabled'),
+    sent: setFormDailyLimit.mock.calls,
+  })
+
   it.each(['9999', '100001', '20000.5', 'many'])('never sends %j: Save stays off', async (typed) => {
     const { user, input } = await clearedField()
     await user.type(input, typed)
-    expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: 'Save cap' })).toBeDisabled()
-    expect(setFormDailyLimit).not.toHaveBeenCalled()
+    expect(refusal(input)).toStrictEqual(UNSENT)
   })
 
   it('never sends an empty field: Save stays off', async () => {
     const { input } = await clearedField()
-    expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: 'Save cap' })).toBeDisabled()
-    expect(setFormDailyLimit).not.toHaveBeenCalled()
+    expect(refusal(input)).toStrictEqual(UNSENT)
   })
 
   it('says so when the server refuses, and keeps the cap it showed', async () => {

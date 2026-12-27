@@ -9,6 +9,7 @@ import {
   EMPTY_CONNECTION_FORM, connectionIssues, connectionRequest, isBranchName, isGitlabProject, isGitlabToken, isRepository,
   todayUtc, tokenExpiry,
 } from './connectionRules'
+import { GITLAB_TOKEN, gitlabForm } from '@test/gitlabConnectionForm'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
 import type { ConnectionForm } from './connectionRules'
 
@@ -26,11 +27,7 @@ const stored: EngineeringConnection = {
   created_at: null, created_by: null, updated_at: null, updated_by: null, version: 1, ci_attestation: null,
   repository_private: null, kind: 'repository', public: null, fork: null,
 }
-// A fake GitLab project access token: its shape only.
-const TOKEN = `glpat-${'x'.repeat(20)}`
-const gitlabForm = (fields: Partial<ConnectionForm>): ConnectionForm => ({
-  ...EMPTY_CONNECTION_FORM, host: 'gitlab', connectionId: 'docs', repository: 'example-group/web/docs', token: TOKEN, ...fields,
-})
+const TOKEN = GITLAB_TOKEN
 const storedGitlab: EngineeringConnection = {
   ...stored, connection_id: 'docs', host: 'gitlab', repository: 'example-group/web/docs',
   credential: { kind: 'project_token', set: true, app_id: null, installation_id: null, expires_at: '2027-01-31',

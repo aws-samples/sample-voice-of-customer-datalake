@@ -6,16 +6,12 @@
  */
 import { describe, it, expect } from 'vitest'
 import { DEFAULT_GITLAB_HOST, connectionInstance, parseConnection } from '../../api/engineeringConnectionsApi'
-import { EMPTY_CONNECTION_FORM, connectionIssues, connectionRequest, gitlabInstance, instanceEditable } from './connectionRules'
+import { connectionIssues, connectionRequest, gitlabInstance, instanceEditable } from './connectionRules'
+import { GITLAB_TOKEN, gitlabForm } from '@test/gitlabConnectionForm'
 import type { EngineeringConnection } from '../../api/engineeringConnectionsApi'
-import type { ConnectionForm } from './connectionRules'
 
 const INSTANCE = 'gitlab.example.com'
-// A fake GitLab project access token: its shape only.
-const TOKEN = `glpat-${'z'.repeat(20)}`
-const gitlabForm = (fields: Partial<ConnectionForm>): ConnectionForm => ({
-  ...EMPTY_CONNECTION_FORM, host: 'gitlab', connectionId: 'docs', repository: 'example-group/web/docs', token: TOKEN, ...fields,
-})
+const TOKEN = GITLAB_TOKEN
 
 function connection(fields: Record<string, unknown>): EngineeringConnection {
   const parsed = parseConnection({

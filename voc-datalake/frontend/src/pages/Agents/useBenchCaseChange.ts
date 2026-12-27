@@ -5,32 +5,21 @@
  *
  * @module pages/Agents/useBenchCaseChange
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { engineeringBenchCasesApi, engineeringBenchCasesKeys } from '../../api/engineeringBenchCasesApi'
 import { ApiError } from '../../lib/errors'
+import { useCurationWrite } from './useCurationWrite'
 import type { BenchCaseChange } from '../../api/engineeringBenchCasesApi'
-import type { ActionFailure } from './useSkillAction'
 
 const isChanged = (error: unknown): boolean => error instanceof ApiError && error.status === 409
 
 export function useBenchCaseChange(connection: string, onDone: () => void) {
   const queryClient = useQueryClient()
-  const reload = () => queryClient.invalidateQueries({ queryKey: engineeringBenchCasesKeys.list(connection) })
-  const mutation = useMutation({
-    mutationFn: ({ caseId, change }: { caseId: string; change: BenchCaseChange }) =>
+  return useCurationWrite({
+    write: ({ caseId, change }: { caseId: string; change: BenchCaseChange }) =>
       engineeringBenchCasesApi.save(connection, caseId, change),
-    onSuccess: async () => {
-      await reload()
-      onDone()
-    },
-    onError: async (error) => {
-      if (isChanged(error)) await reload()
-    },
+    reload: () => queryClient.invalidateQueries({ queryKey: engineeringBenchCasesKeys.list(connection) }),
+    isChanged,
+    onDone,
   })
-  return { run: mutation.mutate, pending: mutation.isPending, failure: failureOf(mutation.error) }
-}
-
-function failureOf(error: Error | null): ActionFailure {
-  if (error === null) return null
-  return isChanged(error) ? { kind: 'changed' } : { kind: 'refused', message: error.message }
 }

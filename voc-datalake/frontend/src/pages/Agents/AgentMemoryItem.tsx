@@ -6,12 +6,13 @@
  *
  * @module pages/Agents/AgentMemoryItem
  */
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { engineeringMemoryApi, engineeringMemoryKeys, isDueReason, MAX_STATEMENT } from '../../api/engineeringMemoryApi'
+import { engineeringMemoryApi, engineeringMemoryKeys, isDueReason } from '../../api/engineeringMemoryApi'
 import { serverReason } from '../../lib/errors'
 import { formatCalendarDay } from '../../utils/dateUtils'
+import { MemoryStatementField } from './MemoryStatementField'
 import type { AgentMemory, MemoryChange, MemoryPlace, MemoryVersion } from '../../api/engineeringMemoryApi'
 
 const STATUSES = new Set(['proposed', 'active', 'archived'])
@@ -27,14 +28,11 @@ function Editor({ memory, busy, onSave, onCancel }: Readonly<{
   memory: AgentMemory; busy: boolean; onSave: (statement: string) => void; onCancel: () => void
 }>) {
   const { t } = useTranslation('agents')
-  const id = useId()
   const [statement, setStatement] = useState(memory.latest_statement)
   const empty = statement.trim() === ''
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="block text-[12px] font-semibold text-muted">{t('curation.memory.statement')}</label>
-      <textarea id={id} className="input w-full" rows={2} maxLength={MAX_STATEMENT} value={statement}
-        onChange={(event) => { setStatement(event.target.value) }} />
+      <MemoryStatementField value={statement} onChange={setStatement} />
       <p className="text-[12px] text-muted">{t('curation.memory.editHint')}</p>
       <div className="flex gap-2">
         <button type="button" className="btn btn-primary btn-sm" disabled={busy || empty} onClick={() => { onSave(statement.trim()) }}>

@@ -19,6 +19,14 @@ const draft = (extra: Partial<AgentDraft> = {}): AgentDraft => ({
   output: { visibility: 'private' }, workflow_id: 'wf_1', budget: { max_scheduled_runs_per_day: 1 }, ...extra,
 })
 
+/** An engineering agent's editable triggers holding the GitHub issue trigger, with the user and the change spy. */
+function renderIssueTrigger() {
+  const user = userEvent.setup()
+  const onChange = vi.fn()
+  renderWithQueryClient(<TriggersSection draft={draft({ triggers: [ISSUE] })} readOnly={false} onChange={onChange} engineering />)
+  return { user, onChange }
+}
+
 describe('the triggers an agent may add', () => {
   it('offers a GitHub issue trigger to an engineering agent only, and once', () => {
     expect(addableKinds(draft(), false)).toStrictEqual(['new_reviews', 'schedule', 'threshold'])
@@ -58,9 +66,7 @@ describe('TriggersSection for an engineering agent', () => {
   })
 
   it('adds a trigger from one "Add a trigger" menu, with no second GitHub issue (one at most; rule 10: no button per kind)', async () => {
-    const user = userEvent.setup()
-    const onChange = vi.fn()
-    renderWithQueryClient(<TriggersSection draft={draft({ triggers: [ISSUE] })} readOnly={false} onChange={onChange} engineering />)
+    const { user, onChange } = renderIssueTrigger()
     await user.click(screen.getByRole('button', { name: 'Add a trigger' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['New reviews', 'Schedule', 'Threshold'])
     await user.click(screen.getByRole('menuitem', { name: 'Schedule' }))
@@ -70,9 +76,7 @@ describe('TriggersSection for an engineering agent', () => {
   })
 
   it('edits who may start a run without the label', async () => {
-    const user = userEvent.setup()
-    const onChange = vi.fn()
-    renderWithQueryClient(<TriggersSection draft={draft({ triggers: [ISSUE] })} readOnly={false} onChange={onChange} engineering />)
+    const { user, onChange } = renderIssueTrigger()
     await user.click(screen.getByRole('checkbox', { name: "Also issues opened by the repository's owners, members and collaborators" }))
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ triggers: [{ ...ISSUE, trusted_authors: true }] }))
   })

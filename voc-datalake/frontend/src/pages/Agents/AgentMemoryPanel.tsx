@@ -7,18 +7,19 @@
  *
  * @module pages/Agents/AgentMemoryPanel
  */
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import {
-  engineeringMemoryApi, engineeringMemoryKeys, isDueReason, MAX_STATEMENT, MAX_SUBJECT, MEMORY_KINDS, MEMORY_ROLES,
+  engineeringMemoryApi, engineeringMemoryKeys, isDueReason, MAX_SUBJECT, MEMORY_KINDS, MEMORY_ROLES,
   MEMORY_SCOPES,
 } from '../../api/engineeringMemoryApi'
 import { serverReason } from '../../lib/errors'
 import { useConfigStore } from '../../store/configStore'
 import { AgentMemoryItem } from './AgentMemoryItem'
+import { MemoryStatementField } from './MemoryStatementField'
 import type { MemoryScope, MemoryScopeView, NewMemory, RetentionPass } from '../../api/engineeringMemoryApi'
 
 /** Waiting drafts first, then the live ones, the forgotten last. */
@@ -46,7 +47,6 @@ function ScopeSection({ connection, view }: Readonly<{ connection: string; view:
 function AddMemory({ connection }: Readonly<{ connection: string }>) {
   const { t } = useTranslation('agents')
   const queryClient = useQueryClient()
-  const id = useId()
   const [scope, setScope] = useState<MemoryScope>('repository')
   const [role, setRole] = useState<string>('fixer')
   const [kind, setKind] = useState<string>(MEMORY_KINDS.repository[0] ?? 'convention')
@@ -85,9 +85,7 @@ function AddMemory({ connection }: Readonly<{ connection: string }>) {
         <input className="input min-w-0 flex-1" aria-label={t('curation.memory.subject')} placeholder={t('curation.memory.subjectHint')}
           maxLength={MAX_SUBJECT} value={subject} onChange={(event) => { setSubject(event.target.value.toLowerCase()) }} />
       </div>
-      <label htmlFor={id} className="block text-[12px] font-semibold text-muted">{t('curation.memory.statement')}</label>
-      <textarea id={id} className="input w-full" rows={2} maxLength={MAX_STATEMENT} value={statement}
-        onChange={(event) => { setStatement(event.target.value) }} />
+      <MemoryStatementField value={statement} onChange={setStatement} />
       <button type="submit" className="btn btn-secondary btn-sm" disabled={!ready || write.isPending}>{t('curation.memory.addButton')}</button>
       {write.isError && (
         <p role="alert" className="text-sm text-danger">{t('curation.memory.failed', { reason: serverReason(write.error) ?? t('curation.retry') })}</p>

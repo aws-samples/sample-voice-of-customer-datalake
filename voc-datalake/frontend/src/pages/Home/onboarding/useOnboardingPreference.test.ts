@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { createQueryWrapper } from '@test/query-client'
 import { withMemoryLocalStorage } from '@test/memoryLocalStorage'
+import { leaveAndSignOut, signInAda } from '@test/signedInAda'
 import { ACME } from '@test/workspaceFixtures'
 import { DEFAULT_ONBOARDING } from '../../../api/onboardingApi'
-import { useAuthStore } from '../../../store/authStore'
 import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import { useOnboardingPreference } from './useOnboardingPreference'
 
@@ -23,13 +23,8 @@ function cachedState(): string {
   return result.current.preference.state
 }
 
-beforeEach(() => {
-  useAuthStore.setState({ user: { username: 'ada', email: 'ada@example.com', groups: ['users'], sub: 'sub-ada' } })
-})
-afterEach(() => {
-  setCurrentWorkspace(null)
-  useAuthStore.setState({ user: null })
-})
+beforeEach(signInAda)
+afterEach(leaveAndSignOut)
 
 describe('the onboarding cache', () => {
   it('outside a workspace: the per-user key, as before', () => {

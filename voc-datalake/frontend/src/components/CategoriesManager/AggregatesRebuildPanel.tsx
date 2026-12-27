@@ -10,7 +10,7 @@
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Calculator, Loader2 } from 'lucide-react'
+import { AlertCircle, Calculator } from 'lucide-react'
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { isTerminalRebuild, MAX_REBUILD_DAYS } from '../../api/aggregatesRebuildApi'
 import type { AggregatesCheck, RebuildJob, RebuildRange } from '../../api/aggregatesRebuildApi'
@@ -18,7 +18,7 @@ import { formatCount } from '../../utils/numberFormat'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
 import { CHECK_STATUS, PROGRESS } from './rebuildCopy'
 import { buildRange, utcToday } from './rebuildForm'
-import { STATUS } from './reprocessCopy'
+import JobStatusBadge from './JobStatusBadge'
 import { useAggregatesRebuild, useStartRebuild } from './useAggregatesRebuild'
 
 function LastCheck({ check }: Readonly<{ check: AggregatesCheck | null }>) {
@@ -47,14 +47,10 @@ function LastCheck({ check }: Readonly<{ check: AggregatesCheck | null }>) {
 function JobProgress({ job }: Readonly<{ job: RebuildJob }>) {
   const { t, i18n } = useTranslation('components')
   const running = !isTerminalRebuild(job)
-  const status = STATUS[job.status]
   return (
     <div className="rounded-md border border-border bg-bg-accent p-3 space-y-2" aria-live="polite">
       <p className="flex flex-wrap items-center gap-2 text-xs">
-        <span className={`badge badge-${status.tone}`}>
-          {running && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
-          {t(status.labelKey)}
-        </span>
+        <JobStatusBadge status={job.status} running={running} />
         <span className="text-muted">
           {t('categoriesManager.rebuild.progress', { from: job.date_from, to: job.date_to,
             done: formatCount(job.days_done, i18n.language), total: formatCount(job.days_total, i18n.language) })}

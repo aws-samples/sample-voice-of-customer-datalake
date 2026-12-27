@@ -9,6 +9,7 @@
  */
 import { GitBranch } from 'lucide-react'
 import { useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import LoadFailed from '../../LoadFailed/LoadFailed'
 import SideSheet from '../../SideSheet/SideSheet'
@@ -31,29 +32,37 @@ function Sentence({ sentence, view }: Readonly<{ sentence: CitedSentence; view: 
   )
 }
 
+/** One of the sheet's sections under its heading. */
+function SheetSection({ heading, children }: Readonly<{ heading: string; children: ReactNode }>) {
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-semibold text-text-strong">{heading}</h3>
+      {children}
+    </section>
+  )
+}
+
 function Citations({ view }: Readonly<{ view: LineageView }>) {
   const { t } = useTranslation('projectDetail')
   return (
-    <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-strong">{t('documents:lineage.sentencesHeading')}</h3>
+    <SheetSection heading={t('documents:lineage.sentencesHeading')}>
       <ol className="space-y-5">
         {view.first.sentences.map((sentence) => <Sentence key={sentence.index} sentence={sentence} view={view} />)}
       </ol>
       {view.first.sentences_truncated ? <p className="text-[12px] text-muted">{t('documents:lineage.sentencesTruncated')}</p> : null}
-    </section>
+    </SheetSection>
   )
 }
 
 function Evidence({ view }: Readonly<{ view: LineageView }>) {
   const { t } = useTranslation('projectDetail')
   return (
-    <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-text-strong">{t('documents:lineage.evidenceHeading')}</h3>
+    <SheetSection heading={t('documents:lineage.evidenceHeading')}>
       <p className="text-[12px] text-muted">{t('documents:lineage.evidenceNote', { n: view.first.evidence_count })}</p>
       <ul className="space-y-2" aria-label={t('documents:lineage.evidenceHeading')}>
         {view.ordered.map((review) => <li key={review.feedback_id}><LineageReviewItem review={review} /></li>)}
       </ul>
-    </section>
+    </SheetSection>
   )
 }
 

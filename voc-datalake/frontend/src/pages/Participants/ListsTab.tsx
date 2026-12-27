@@ -7,9 +7,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ListPlus, Pencil, Trash2, Users } from 'lucide-react'
+import { ListPlus, Pencil, Users } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import { deleteGroup } from '../../components/RowActionsMenu/rowMenuEntries'
 import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList } from '../../api/participantsSchema'
@@ -48,8 +49,7 @@ function ListCard({ list, isAdmin, onOpen, onEdit, onDelete }: Readonly<{
         {isAdmin ? (
           <RowActionsMenu label={t('common:actions.moreFor', { name: list.name })} entries={[
             { kind: 'action', id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit },
-            { kind: 'separator', id: 'delete-group' },
-            { kind: 'action', id: 'delete', label: t('actions.delete'), icon: Trash2, onSelect: onDelete, danger: true },
+            ...deleteGroup(t('actions.delete'), onDelete),
           ]} />
         ) : (
           <button type="button" onClick={onEdit} className="btn btn-secondary btn-sm" aria-label={t('lists.editNamed', { name: list.name })}>
