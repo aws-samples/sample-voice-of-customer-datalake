@@ -59,7 +59,7 @@ from shared.ws_repo import (
     memory_import_pk,
 )
 
-__all__ = ['COUNTED', 'DETAIL_FIELDS', 'ENTITIES', 'MemorySource', 'event_shown']
+__all__ = ['COUNTED', 'ENTITIES', 'MemorySource']
 
 #: The memory entities, in the export's order (after plugin_config_history; a checkpoint names its phase).
 ENTITIES: Final = ('memory_company', 'memory_imports', 'memory_events')

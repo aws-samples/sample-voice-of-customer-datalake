@@ -36,7 +36,7 @@ from shared.exceptions import ConflictError, NotFoundError, ServiceUnavailableEr
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
 
-__all__ = ['MAX_REASON', 'app', 'parse_raise']
+__all__ = ['app']
 
 MAX_REASON: Final = 500
 RUN_NOT_FOUND: Final = 'No such engineering run'

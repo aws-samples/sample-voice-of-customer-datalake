@@ -12,7 +12,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final
 
-__all__ = ['LOCALE_FIELDS', 'with_review_locale']
+__all__ = ['with_review_locale']
 
 LANG_PATTERN: Final = re.compile(r'[a-z]{2,3}(-[a-z0-9]{2,4})?')
 COUNTRY_PATTERN: Final = re.compile(r'[a-z]{2}')

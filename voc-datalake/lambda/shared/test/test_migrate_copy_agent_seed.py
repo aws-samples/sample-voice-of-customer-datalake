@@ -122,7 +122,8 @@ def test_a_rerun_copies_each_marker_once(script, deployment):
 def test_an_archived_engineering_agent_is_not_seeded_again_in_default_after_the_move(script, deployment):
     """Default's admin listing seeds the engineering agents in default's own keys (shared/agent_seed.py
     ``ensure_engineering_agents``, ``workspace=``): the copied markers say each was decided, so nothing is created,
-    the archived Bug fixer stays the only one, and the categories are never read."""
+    the archived Bug fixer stays the only one, and the categories are never read. The one write: the Bug fixer, seeded
+    before agents named their seed, gets its ``seed`` from its marker (8.00.00, G198 ``_stamp_seed``)."""
     _run(script, deployment.store)
     before = rows_by_key(deployment.tables[TABLE])
 
@@ -132,7 +133,12 @@ def test_an_archived_engineering_agent_is_not_seeded_again_in_default_after_the_
     created = agent_seed.ensure_engineering_agents(deployment.tables[TABLE], ADMIN, categories,
                                                    workspace=WorkspaceScope(deployment.ws))
     assert created == []
-    assert rows_by_key(deployment.tables[TABLE]) == before
+    after = rows_by_key(deployment.tables[TABLE])
+    changed = {key: {field: value for field, value in row.items() if before[key].get(field) != value}
+               for key, row in after.items() if row != before.get(key)}
+    assert set(after) == set(before)
+    assert [(key[0].rsplit('#', 1)[-1], fields) for key, fields in changed.items()] == [
+        ('ag_0123456789ac', {'seed': 'bug-fixer'})]
 
 
 @pytest.mark.parametrize('row', [{'pk': 'AGENTSEED', 'sk': 'v1'}, {'pk': 'AGENTSEED#nightly-digest', 'sk': 'META'},

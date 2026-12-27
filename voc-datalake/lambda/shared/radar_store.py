@@ -57,27 +57,8 @@ from shared.scoped_keys import scoped_pk
 from shared.ws_repo import WorkspaceScope, ws_table
 
 __all__ = [
-    'DAILY_TOTAL_METRIC',
-    'ITEMS_METRIC_PREFIX',
-    'NOT_COUNTED_FIELD',
-    'SENTIMENT_LABELS',
-    'THEME_POLARITIES',
-    'content_key',
-    'counter_day',
-    'counter_metrics',
-    'counter_pk',
-    'counter_score',
-    'daily_rows',
-    'is_stored',
-    'item_partitions',
-    'marker_key',
-    'query_all',
-    'radar_day',
-    'radar_item',
-    'recent_items',
-    'review_text',
-    'store_item',
-    'sum_counter',
+    'SENTIMENT_LABELS', 'THEME_POLARITIES', 'content_key', 'counter_pk', 'daily_rows', 'is_stored', 'item_partitions',
+    'marker_key', 'query_all', 'radar_day', 'radar_item', 'recent_items', 'review_text', 'store_item', 'sum_counter',
 ]
 
 SENTIMENT_LABELS: Final = ('positive', 'negative', 'neutral', 'mixed')

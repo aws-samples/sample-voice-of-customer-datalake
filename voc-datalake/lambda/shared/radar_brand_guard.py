@@ -46,7 +46,7 @@ from shared.radar_brands import named_brand_keys, sources_naming
 from shared.timestamps import now_iso
 from shared.ws_repo import MAX_TRANSACT_ITEMS, WorkspaceTable, plugin_config_pk
 
-__all__ = ['GuardedConfigs', 'guard_brand_list', 'read_guarded_configs']
+__all__ = ['guard_brand_list']
 
 #: The 409 of a brand-list save that lost to a source save, or to another brand-list save, made since its read.
 BRANDS_CHANGED: Final = ('A source or the brand list of this workspace was saved while you were editing. '

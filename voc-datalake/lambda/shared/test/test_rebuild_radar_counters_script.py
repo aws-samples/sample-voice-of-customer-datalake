@@ -98,7 +98,7 @@ def table():
 
 
 def test_counters_the_store_kept_right_are_left_as_they_are(rebuild, table):
-    plan = rebuild.run(table, True)
+    plan = rebuild.run(table, True, scope=None)
 
     assert sum(plan.written.values()) == 0
     assert plan.reviews == len(REVIEWS)
@@ -113,7 +113,7 @@ def test_a_second_stored_copy_of_a_review_is_counted_once_as_the_store_did(rebui
     rows = [row for row in table.scan()['Items'] if '#ITEMS#' in str(row['pk'])]
     assert [row['feedback_id'] for row in rows if row.get(rebuild.NOT_COUNTED_FIELD) is True] == ['f1-again']
 
-    plan = rebuild.run(table, True)
+    plan = rebuild.run(table, True, scope=None)
 
     assert (plan.reviews, plan.copies, sum(plan.written.values())) == (len(REVIEWS) + 1, 1, 0)
     assert _counters(table) == _fresh(REVIEWS)
@@ -123,7 +123,7 @@ def test_an_erased_review_no_longer_counts(rebuild, table):
     _erase(table, REVIEWS[1])
     assert _counters(table) != _fresh([REVIEWS[0], REVIEWS[2], REVIEWS[3]])  # the erasure left its counts
 
-    plan = rebuild.run(table, True)
+    plan = rebuild.run(table, True, scope=None)
 
     assert _counters(table) == _fresh([REVIEWS[0], REVIEWS[2], REVIEWS[3]])
     total = table.get_item(Key={'pk': 'RADAR#acme#daily_total', 'sk': '2026-04-01'})['Item']
@@ -136,7 +136,7 @@ def test_an_erased_review_no_longer_counts(rebuild, table):
 def test_a_day_whose_every_review_was_erased_is_zeroed_not_deleted(rebuild, table):
     _erase(table, REVIEWS[3])
 
-    rebuild.run(table, True)
+    rebuild.run(table, True, scope=None)
 
     total = table.get_item(Key={'pk': 'RADAR#acme#daily_total', 'sk': '2026-05-03'})['Item']
     category = table.get_item(Key={'pk': 'RADAR#acme#daily_category#app', 'sk': '2026-05-03'})['Item']
@@ -147,7 +147,7 @@ def test_a_dry_run_writes_nothing(rebuild, table):
     _erase(table, REVIEWS[1])
     before = table.scan()['Items']
 
-    plan = rebuild.run(table, False)
+    plan = rebuild.run(table, False, scope=None)
 
     assert sum(plan.written.values()) > 0
     assert sorted(table.scan()['Items'], key=lambda row: (row['pk'], row['sk'])) == sorted(
@@ -174,7 +174,7 @@ def test_one_brand_only_with_brand(rebuild, table):
     _erase(table, other, brand='globex')
     _erase(table, REVIEWS[0])
 
-    rebuild.run(table, True, brand='globex')
+    rebuild.run(table, True, scope=None, brand='globex')
 
     assert table.get_item(Key={'pk': 'RADAR#globex#daily_total', 'sk': '2026-04-01'})['Item']['count'] == 0
     assert table.get_item(Key={'pk': 'RADAR#acme#daily_total', 'sk': '2026-04-01'})['Item']['count'] == 2
@@ -200,7 +200,7 @@ def test_the_deployments_run_leaves_a_workspaces_counters_alone(rebuild, table):
     _store(table, REVIEWS[0], A)
     _erase(table, REVIEWS[0], A)
 
-    rebuild.run(table, True)
+    rebuild.run(table, True, scope=None)
 
     total = table.get_item(Key={'pk': f'WS#{A.ws}#RADAR#acme#daily_total', 'sk': '2026-04-01'})['Item']
     assert total['count'] == 1

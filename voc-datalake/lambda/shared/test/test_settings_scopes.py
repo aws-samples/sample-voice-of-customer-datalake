@@ -99,7 +99,10 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
                         'lib/stacks/design-capture.ts'}),
     # The board pool's PreSignUp role reads only the settings partitions, the deployment's and a workspace's
     # (core-board-auth.ts BOARD_TRIGGER_SETTINGS_KEYS, 7.513.00): an IAM pattern, which no Python module can give it.
-    PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py', 'lib/stacks/core-board-auth.ts'}),
+    # (8.00.00) a workspace export's field table for that partition (jobs/workspace_export/participants.py, its rows
+    # read through participants_settings.py ``settings_partition``)
+    PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py', 'lib/stacks/core-board-auth.ts',
+                             'lambda/jobs/workspace_export/participants.py'}),
     # The engineering agents' hard cap (voc-agents; voc-autonomous, merged in 7.35.00), per workspace since 3g3-c (c1,
     # behind the projects seam: shared/engineering_settings_rows.py); the roles' models in its partition follow in c6,
     # and the runtime reads the deployment's until the runs move (c4).
@@ -122,8 +125,10 @@ DEPLOYMENT_KINDS: dict[str, frozenset[str]] = {
     'image_model_quota': frozenset({'lambda/shared/image_model_quota.py'}),
     # Which models the deployment's account can call (7.618.00): its agreements and quotas, every workspace's; the
     # streaming assistant reads the same row (model-pick.ts), and an engineering run's start its one grant on it.
+    # (8.00.00, S5a) and the one-writer rows' IAM guard, whose row it is (lib/utils/one-writer-rows.ts).
     'model_check': frozenset({'lambda/shared/model_pick.py', 'lambda/stream/src/bedrock/model-pick.ts',
-                              'lib/stacks/engineering-start.ts', 'lib/utils/model-allowlist.ts'}),
+                              'lib/stacks/engineering-start.ts', 'lib/utils/model-allowlist.ts',
+                              'lib/utils/one-writer-rows.ts'}),
     'alerts': frozenset({'lambda/shared/ops_alerts.py'}),
 }
 

@@ -224,7 +224,7 @@ def write_rows(radar_table, plan: RadarPlan, apply: bool) -> None:
             plan.conflicted.append((pk, day))
 
 
-def run(radar_table, apply: bool, *, scope: WorkspaceScope | None = None, brand: str | None = None) -> RadarPlan:
+def run(radar_table, apply: bool, *, scope: WorkspaceScope | None, brand: str | None = None) -> RadarPlan:
     """Recompute, then (with ``apply``) write, the Radar counters of ``scope`` (None: the deployment's)."""
     plan = RadarPlan(scope=scope, brand=brand)
     recompute(radar_table, plan)

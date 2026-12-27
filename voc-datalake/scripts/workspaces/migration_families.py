@@ -207,6 +207,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # a manual import's job: short-lived (its ttl); a workspace's is in its own WS#{ws}#MANUAL_IMPORT since 8.00.00
     # (shared/manual_import_jobs.py), and one written before the upgrade names itself and expires within its hour
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
+    # (8.00.00) a form's responses of a UTC day against its daily cap (shared/form_submission_cap.py): a count, kept
+    # two days (ttl); a form's id is the deployment's, whichever workspace holds the form, so the row stays as it is
+    *_forms(_AGG, TTL, 'form_submission_counts', 'FORMSUBMITS#'),
     *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
     # (8.00.00, G134) the daily aggregates reconciliation's result rows (shared/aggregates_check.py): counts only, each
     # kept 90 days (ttl); default's own check writes its own after the move

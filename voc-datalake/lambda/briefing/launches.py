@@ -28,7 +28,7 @@ from shared.project_keys import project_pk
 from shared.project_walk import query_page, registry_page
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['MAX_PROJECTS', 'scope_launches']
+__all__ = ['scope_launches']
 
 #: The most projects one brief reads for launches (one or two Queries each).
 MAX_PROJECTS: Final = 200

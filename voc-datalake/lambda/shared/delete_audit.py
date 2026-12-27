@@ -72,8 +72,10 @@ from shared.workspace import audit_key
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
-__all__ = ['TARGET_WORKSPACE', 'actor_from_event', 'delete_target', 'record_delete', 'record_delete_first',
-           'record_delete_once', 'scoped_record_id', 'workspace_of', 'workspace_twin']
+__all__ = [
+    'actor_from_event', 'delete_target', 'record_delete', 'record_delete_first', 'record_delete_once',
+    'scoped_record_id',
+]
 
 AUDIT_PK: Final = 'AUDIT#delete'
 #: The target field a workspace's delete names its workspace in (``delete_target``): its record is copied into that

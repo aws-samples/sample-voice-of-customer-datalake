@@ -47,7 +47,7 @@ from shared.migration_mark import branch_closed_because, deployment_branch_close
 from shared.platform_workspaces import LISTING_PK
 from shared.scheduled_runs import recorded_run
 from shared.workspace_ids import ACTIVE, is_workspace_id
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, scope_from_message
 
 JOB: Final = 'aggregates_check'
 SERVICE: Final = 'voc-aggregates-check'
@@ -86,7 +86,8 @@ def _active_workspaces(table: Any) -> list[WorkspaceScope]:
     rows = iter_query(table, {'KeyConditionExpression': Key('pk').eq(LISTING_PK),
                               'ProjectionExpression': '#ws, #status', 'Select': 'SPECIFIC_ATTRIBUTES',
                               'ExpressionAttributeNames': {'#ws': 'workspace_id', '#status': 'status'}})
-    return [WorkspaceScope(str(row['workspace_id'])) for row in rows
+    # (the scope built by the workspace layer from the row's own id, shared/ws_repo.py ``scope_from_message``)
+    return [scope_from_message(row) for row in rows
             if row.get('status') == ACTIVE and is_workspace_id(row.get('workspace_id'))]
 
 

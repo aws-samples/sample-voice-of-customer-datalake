@@ -75,11 +75,7 @@ from shared.workspace_plugin_settings import require_plugin_enabled
 from shared.workspace_plugin_store import CredentialsStore, StoreClients, credentials_store
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = [
-    'PLUGIN_SETTINGS_IN_WORKSPACES',
-    'RequestWorkspace',
-    'ResolvedRoutes',
-]
+__all__ = ['RequestWorkspace', 'ResolvedRoutes']
 
 #: The 409 ``workspace_required`` of a plugin-settings request naming no workspace on a deployment on workspaces
 #: (8.00.00): there is no shared secret to read or write.

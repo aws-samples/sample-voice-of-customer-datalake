@@ -30,7 +30,7 @@ from typing import Any, Final
 from shared.ingest_schemas import MAX_METADATA_BYTES, MAX_METADATA_VALUE_LENGTH, IngestMessage, MessageMetadata
 from shared.logging import logger
 
-__all__ = ['MAX_FOLDED_BYTES', 'MAX_FOLDED_FIELDS', 'MAX_FOLDED_KEY_LENGTH', 'fold_unknown_fields']
+__all__ = ['fold_unknown_fields']
 
 #: The most fields one message has folded into its metadata.
 MAX_FOLDED_FIELDS: Final = 20

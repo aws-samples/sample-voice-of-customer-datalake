@@ -79,8 +79,7 @@ from shared.timestamps import now_iso
 from shared.workspace import audit_key, audit_sort_key
 from shared.workspace_ids import is_workspace_id
 
-__all__ = ['CAPABILITY_ARGS', 'DEPLOYMENT_AUDIT_PREFIX', 'DEPLOYMENT_SCOPE', 'UNATTRIBUTED_SCOPE', 'WRITE_KIND',
-           'WRITE_METHODS', 'deployment_partition', 'middleware', 'record_scoped_write', 'record_write', 'write_row']
+__all__ = ['middleware', 'record_scoped_write']
 
 #: The kind of every row this module writes.
 WRITE_KIND: Final = 'write'

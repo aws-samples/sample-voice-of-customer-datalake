@@ -51,7 +51,7 @@ from engineering.runtime.interface import (
 from engineering.skills.model import BenchmarkRun
 from shared.logging import logger
 
-__all__ = ['ACTION', 'Ports', 'Prepared', 'State', 'step']
+__all__ = ['Ports', 'Prepared', 'State', 'step']
 
 ACTION: Final = 'benchmark'
 STEP_SECONDS: Final = 240

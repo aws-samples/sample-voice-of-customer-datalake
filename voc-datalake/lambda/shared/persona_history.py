@@ -31,7 +31,7 @@ from shared.project_writes import NEW_ROW_CONDITION, projects_table_name, transa
 from shared.workspace_config import get_scoped_item
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['STALE_PERSONA_MESSAGE', 'delete_revisions', 'replace_persona', 'revision_of', 'snapshot_of']
+__all__ = ['delete_revisions', 'replace_persona']
 
 STALE_PERSONA_MESSAGE: Final = 'This persona was changed by someone else. Reload it and save again.'
 #: Attributes of a stored persona that are its row's, never its content.

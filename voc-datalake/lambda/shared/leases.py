@@ -27,7 +27,7 @@ from shared.aws import is_conditional_check_failure
 from shared.exceptions import ConflictError
 from shared.logging import logger
 
-__all__ = ['LEASE_PK_PREFIX', 'LEASE_SECONDS', 'lease_key', 'release', 'take']
+__all__ = ['release', 'take']
 
 #: The partition of a lease: ``LEASE#<name>`` (scripts/workspaces/migration_families.py places it: kept, never moved).
 LEASE_PK_PREFIX: Final = 'LEASE#'

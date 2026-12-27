@@ -27,8 +27,10 @@ from shared.ingest_tables import table_view
 from shared.scoped_query import iter_partition, query_partition
 from shared.ws_repo import WorkspaceScope, scheduled_run_pk, scraper_run_pk, source_run_pk
 
-__all__ = ['SCHEDULED_RUN_PREFIX', 'run_app_id_error', 'run_execution_id_error', 'run_status',
-           'scheduled_run_partition', 'scraper_run_partition', 'source_run_partition']
+__all__ = [
+    'run_app_id_error', 'run_execution_id_error', 'run_status', 'scheduled_run_partition', 'scraper_run_partition',
+    'source_run_partition',
+]
 
 #: A scheduled ingestor run's own rows (plugins/_shared/base_ingestor.py ``_record_scheduled_run``): one row per run,
 #: ``{started_at}#{run id}`` newest last, ``running`` from before its fetch to its end. The deployment's,

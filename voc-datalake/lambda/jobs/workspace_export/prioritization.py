@@ -43,7 +43,7 @@ from shared.prioritization_keys import (
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
 from shared.ws_repo import WorkspaceScope, WorkspaceTable
 
-__all__ = ['ANON_REVIEWER', 'ENTITIES', 'LEFT_OUT', 'SKIPPED', 'PrioritizationSource', 'ballot_shown', 'board_pk']
+__all__ = ['ENTITIES', 'SKIPPED', 'PrioritizationSource']
 
 ENTITIES: Final = ('prioritization',)
 #: The board's rows of a kind this release does not list: skipped, counted.

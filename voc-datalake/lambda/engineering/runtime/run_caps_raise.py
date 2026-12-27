@@ -34,7 +34,7 @@ from engineering.runtime.runs import RunStore, meta_key, run_pk, utc
 from engineering.spend import flow_month_usd, month_of
 from shared.engineering_people import ENDED
 
-__all__ = ['ACTION', 'Raise', 'parse', 'raise_caps']
+__all__ = ['ACTION', 'parse', 'raise_caps']
 
 ACTION: Final = 'raise_caps'
 MAX_REASON: Final = 500

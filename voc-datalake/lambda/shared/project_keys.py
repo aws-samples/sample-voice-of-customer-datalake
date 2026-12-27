@@ -47,24 +47,19 @@ from shared.scoped_keys import scoped_object_key, scoped_pk
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
-__all__ = ['ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREFIX',
-           'DEPLOYMENT_LINK_REGISTRY_PK', 'DEPLOYMENT_PROJECT_REGISTRY_PK', 'DEPLOYMENT_SERIES_REGISTRY_PK',
-           'PRODUCT_CONTEXT_SK',
-           'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX',
-           'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
-           'PROJECT_TYPE_PK', 'PROTOTYPE_SK_PREFIX',
-           'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'NotPerWorkspaceError',
-           'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
-           'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
-           'document_keys', 'document_listing', 'document_revision_key',
-           'document_revisions_prefix', 'job_status_pk',
-           'legacy_assignment_key', 'legacy_assignment_prefix', 'persona_keys', 'persona_revision_key',
-           'persona_revisions_prefix', 'personas_index_pk', 'product_docs_prefix',
-           'project_id_of',
-           'project_partitions', 'project_pk', 'project_registry_key', 'project_registry_pk', 'project_type_pk',
-           'require_deployment', 'review_link_key', 'review_link_registry_key', 'review_link_registry_pk',
-           'reviewer_rate_pk', 'series_registry_ids',
-           'version_allocation_key', 'version_counter_key', 'version_partition_key']
+__all__ = [
+    'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREFIX', 'DEPLOYMENT_LINK_REGISTRY_PK',
+    'DEPLOYMENT_PROJECT_REGISTRY_PK', 'DEPLOYMENT_SERIES_REGISTRY_PK', 'PRODUCT_CONTEXT_SK', 'PRODUCT_DOC_SK_PREFIX',
+    'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX', 'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
+    'PROJECT_TYPE_PK', 'PROTOTYPE_SK_PREFIX', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'NotPerWorkspaceError',
+    'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk', 'deployment_link_registry_key',
+    'deployment_project_item', 'deployment_series_item', 'document_keys', 'document_listing', 'document_revision_key',
+    'document_revisions_prefix', 'job_status_pk', 'legacy_assignment_key', 'legacy_assignment_prefix', 'persona_keys',
+    'persona_revision_key', 'persona_revisions_prefix', 'personas_index_pk', 'product_docs_prefix', 'project_id_of',
+    'project_partitions', 'project_pk', 'project_registry_key', 'project_registry_pk', 'project_type_pk',
+    'require_deployment', 'review_link_key', 'review_link_registry_key', 'review_link_registry_pk', 'reviewer_rate_pk',
+    'series_registry_ids', 'version_allocation_key', 'version_counter_key', 'version_partition_key',
+]
 
 #: The start of every project partition of the deployment (a reader that tells a project's partition from another's).
 PROJECT_PREFIX: Final = 'PROJECT#'

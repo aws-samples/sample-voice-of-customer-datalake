@@ -19,13 +19,7 @@ from pathlib import Path
 from typing import Final, Literal
 
 __all__ = [
-    'Connectors',
-    'PluginCapabilitiesUnreadable',
-    'connector_of',
-    'connector_plugins',
-    'github_app_sign_in_plugin',
-    'issue_analytics_plugin',
-    's3_trigger_plugins',
+    'connector_of', 'connector_plugins', 'github_app_sign_in_plugin', 'issue_analytics_plugin', 's3_trigger_plugins',
     'scraper_configs_plugin',
 ]
 

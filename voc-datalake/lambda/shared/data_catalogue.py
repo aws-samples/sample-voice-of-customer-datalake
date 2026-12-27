@@ -31,7 +31,7 @@ from shared import catalogue_aggregates, catalogue_documents, catalogue_projects
 from shared.catalogue_kit import NOT_APPLICABLE, Dataset, DatasetField
 from shared.exceptions import ValidationError
 
-__all__ = ['DATASETS', 'catalogue', 'catalogue_for']
+__all__ = ['catalogue_for']
 
 #: The feedback item's catalogue, served when no ``dataset`` is named.
 FEEDBACK_DATASET: Final = 'feedback'

@@ -81,28 +81,11 @@ from shared.workspace_config import get_config_item
 from shared.ws_repo import WorkspaceScope
 
 __all__ = [
-    'ID_FORMAT_MESSAGE',
-    'NO_SOURCE_SETTINGS',
-    'PII_ALLOW',
-    'PII_POLICIES',
-    'PII_REDACT',
-    'PII_SUMMARY_ONLY',
-    'SOURCES_SETTINGS_KEY',
-    'SOURCE_ID_RE',
-    'SourceProfilesUnavailable',
-    'SourceSettings',
-    'cached_source_profile_strict',
-    'clear_source_profiles_cache',
-    'default_pii_of',
-    'load_source_profiles',
-    'load_source_settings',
-    'profile_for',
-    'reserved_source_use',
-    'stored_default_pii',
-    'stored_profiles',
-    'validate_source_profiles',
-    'window_fields_problem',
-    'workspace_profiles_problem',
+    'NO_SOURCE_SETTINGS', 'PII_ALLOW', 'PII_POLICIES', 'PII_REDACT', 'PII_SUMMARY_ONLY', 'SOURCES_SETTINGS_KEY',
+    'SOURCE_ID_RE', 'SourceProfilesUnavailable', 'SourceSettings', 'cached_source_profile_strict',
+    'clear_source_profiles_cache', 'default_pii_of', 'load_source_profiles', 'load_source_settings', 'profile_for',
+    'reserved_source_use', 'stored_default_pii', 'stored_profiles', 'validate_source_profiles',
+    'window_fields_problem', 'workspace_profiles_problem',
 ]
 
 SOURCES_SETTINGS_KEY: Final = {'pk': 'SETTINGS#sources', 'sk': 'config'}

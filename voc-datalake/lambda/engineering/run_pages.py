@@ -33,7 +33,7 @@ from shared.tables import get_workspaces_table
 from shared.workspace_ids import is_workspace_id, is_workspace_slug
 from shared.ws_repo import WORKSPACE_FIELD, scope_from_message, workspace_slug
 
-__all__ = ['APP_NAMED', 'FRONTEND_URL_ENV', 'REPORT_QUERY', 'RunPages', 'pr_body', 'report_line']
+__all__ = ['FRONTEND_URL_ENV', 'RunPages', 'pr_body']
 
 #: The web app's origin, ``https://<frontend domain>`` (lib/stacks/engineering-broker.ts).
 FRONTEND_URL_ENV: Final = 'FRONTEND_URL'

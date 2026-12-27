@@ -26,7 +26,7 @@ from shared.radar_counts import side_view
 from shared.radar_store import SENTIMENT_LABELS, sum_counter
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['own_sources', 'sourced_category_sides', 'sourced_overall', 'visible_own_sources']
+__all__ = ['sourced_category_sides', 'sourced_overall', 'visible_own_sources']
 
 
 def own_sources(aggregates_table: Any, start: date, end: date, *, workspace: WorkspaceScope | None) -> list[str]:

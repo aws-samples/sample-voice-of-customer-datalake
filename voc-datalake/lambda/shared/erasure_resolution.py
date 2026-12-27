@@ -37,7 +37,7 @@ from shared.retention import ERASURE_ID_RE, GUARD_MALFORMED_COUNTER, INDEX_KEPT_
 from shared.workspace import put_workspace_audit_row
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['AUDIT_KIND', 'AUDIT_PK', 'RESOLUTION_FIELD', 'resolve_participants']
+__all__ = ['AUDIT_PK', 'resolve_participants']
 
 #: The job row's field an admin's resolution is kept in.
 RESOLUTION_FIELD: Final = 'participants_resolution'

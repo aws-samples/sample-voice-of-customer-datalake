@@ -27,8 +27,7 @@ from engineering.agent_memory.model import DEFAULT_REVIEW_DAYS, Scope
 from engineering.agent_memory.store import ACTIVE, PROPOSED, AgentMemory, AgentMemoryStore
 from engineering.knowledge.store import Actor
 
-__all__ = ['DRAFT_DAYS', 'GRACE_DAYS', 'MAX_HIDDEN', 'PAST_REVIEW', 'UNAPPROVED_DRAFT', 'Due', 'Pass', 'due_reason',
-           'retention_pass']
+__all__ = ['due_reason', 'retention_pass']
 
 #: Days past its review date an approved memory is kept live (the memory layer's decay period).
 GRACE_DAYS: Final = DEFAULT_REVIEW_DAYS

@@ -283,7 +283,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/api/mcp_tokens_handler.py': (3, {'get_jobs_table': 3, 'get_projects_table': 3, 'meta.client': 1, 'transact': 1}),
     # (8.00.00, W7b item 6) and a merge's citation index rows, in voc-aggregates (shared/review_citations.py: each
     # written in the merged memory's own scope, read from its key).
-    'lambda/api/memory_handler.py': (3, {'Table': 1, 'get_aggregates_table': 12, 'put_object': 1}),
+    # 8.00.00 (the owner's decision of 2026-12-26): +1, an engineering run's note reads its person's way of working
+    # (USERFLAGS#{sub}, a person's, every workspace's: shared/ai_writing.py autonomous_write_is_live).
+    'lambda/api/memory_handler.py': (3, {'Table': 1, 'get_aggregates_table': 13, 'put_object': 1}),
     # Both paths since the read APIs' slice: every query through shared/scoped_query.py (`ws_table` in a
     # workspace), its partitions from shared/feedback_partitions.py and shared/metric_keys.py. Table: the
     # module-level voc-feedback and voc-aggregates the views are taken of. batch: a page's full items, its keys
@@ -318,7 +320,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S7's drafts part 1 (7.357.00): -3 accessor calls, a draft's read, Apply and discard read their job row in the
     # request's scope.
     # Merge of main 7.09.04: -1 accessor call.
-    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 11, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'transact': 2}),
+    # 8.00.00 (G232): +1 transaction, a composed row and its project's row count in one (the board's partition, the
+    # request's scope: _board_pk).
+    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 11, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 4, 'transact': 3}),
     'lambda/api/radar_handler.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # Both paths since the S3 import learned workspaces: its object calls name `ws/{ws}/…` keys built from the
     # resolved scope (`_bucket_key`, ws_repo.s3_prefix); its run rows go through shared/s3_import_runs.py's views.
@@ -330,7 +334,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (lambda/api/test/cross_workspace_worlds.py CASES), and every use of `_aggregates()` passes the request's
     # scope on (table_view, run_status and normalise_label_fields with the scope); no raw call on it.
     # (3h-S1b's 3 accessor calls, the URL analysis assist's start and poll: the request's scope since 8.00.00.)
-    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 1}),
+    # 8.00.00 (G157): +1, the shared secret's lease table handed to the request's store clients (StoreClients).
+    'lambda/api/scrapers_handler.py': (0, {'get_aggregates_table': 2}),
     # (3h-S1b's 3 accessor calls, the categories assist's start and poll: the request's scope since 8.00.00.)
     'lambda/api/settings_handler.py': (3, {'Table': 1, 'generate_presigned_url': 3, 'put_object': 1}),
     'lambda/api/users_handler.py': (3, {'Table': 2}),
@@ -489,7 +494,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # a workspace project's delete too, through the same batch (its keys the workspace's).
     'lambda/shared/comment_series_delete.py': (3, {'batch': 1}),
     # (3h-S4, part 2: shared/document_comments.py's accessor call left: a thread's transaction takes its scope.)
-    'lambda/shared/document_history.py': (3, {'batch': 1}),
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # (lambda/shared/engineering_agent_runs.py: no raw access since 7.590.00, its revision read the agents' scope's.)
@@ -498,7 +502,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/feature_requests_enrich.py': (3, {'get_aggregates_table': 1}),
     # 7.508.00 (B4c): +1 transaction, a new +1 with its request's ConditionCheck (keys from the +1's own pk, in its
     # place), beside create_request's: the deployment's calls take the raw table, so not through the layer's view.
-    'lambda/shared/feature_requests_store.py': (3, {'batch': 1, 'meta.client': 2, 'transact': 2}),
+    # 8.00.00: +1 transaction, a kept enrichment with its request's META check (the board's scope).
+    'lambda/shared/feature_requests_store.py': (3, {'batch': 1, 'meta.client': 3, 'transact': 3}),
     # 3h-S8 part 2: its window's date and category partitions come from shared/feedback_partitions.py.
     'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
@@ -508,7 +513,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/memory_store.py': (3, {'Table': 1, 'batch': 1, 'meta.client': 1}),
     # The counter partitions' one declaration (writer and readers), consolidated: METRIC#urgent from the aggregator
     # and the metrics API (URGENT_PK), and the prefix `metric_partition` names a workspace's counters from.
-    'lambda/shared/metric_keys.py': (2, {'METRIC#': 16}),
+    # 8.00.00 (G226): +1, the per-source category and sentiment counters' prefix.
+    'lambda/shared/metric_keys.py': (2, {'METRIC#': 17}),
     'lambda/shared/model_config.py': (3, {'Table': 1}),
     'lambda/shared/model_quota_store.py': (3, {'get_aggregates_table': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
@@ -606,7 +612,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/memory/retention/handler.py': (0, {'Table': 1}),
     'lambda/api/mcp_global_handler.py': (3, {'get_jobs_table': 2, 'get_projects_table': 3}),
     'lambda/shared/assist_jobs.py': (3, {'get_jobs_table': 1}),
-    'lambda/shared/company_personas_routes.py': (3, {'get_projects_table': 1}),
+    # 8.00.00 (focus groups on the library): the grounding reader's feedback table and the category gate's
+    # aggregates, both read in the request's scope (persona_grounding.Reader).
+    'lambda/shared/company_personas_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_projects_table': 1}),
     'lambda/shared/document_review_routes.py': (3, {'get_projects_table': 1}),
     # (8.00.00: the gate and `project_stands` share one table read, `_projects_table`, -1.)
     'lambda/shared/engagement_identity.py': (3, {'get_projects_table': 1}),
@@ -672,8 +680,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # rows, the feedback for the evidence pack, the caller's category access row and the counters). Since 3h-S3c every
     # project row and the transcript job take the request's or the job's scope (the voice_transcripts.py entry and
     # the routes' accessor call left).
+    # 8.00.00 (G27): the relay's GET of one session's evidence, presigned for the activate window.
     'lambda/shared/voice_sessions.py': (3, {'VOICE#': 1, 'VOICEDAY#': 1, 'VOICERATE#': 1, 'VOICEUSE#': 2,
-                                            'put_object': 1}),
+                                         'generate_presigned_url': 1, 'put_object': 1}),
     'lambda/shared/voice_session_routes.py': (3, {'get_aggregates_table': 2, 'get_feedback_table': 1,
                                                   'get_projects_table': 1}),
     'lambda/shared/library_index.py': (3, {'batch': 2}),
@@ -713,7 +722,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/readiness_aws.py': (3, {'put_object': 2}),
     # (7.51.00: the fifth, a child run's Learn budget on voc-engineering)
     'lambda/engineering/runtime/handler.py': (3, {'Table': 5}),
-    'lambda/engineering/runtime/harness/main.py': (3, {'put_object': 1}),
+    # 8.00.00 (P-TOOLS): +1, a long command output's whole file, create-only, under the agent's own keys.
+    'lambda/engineering/runtime/harness/main.py': (3, {'put_object': 2}),
     # 7.51.00: a child run's seeds, create-only, under the child's own ws/default/runs/<child>/_seed/.
     'lambda/engineering/runtime/restart.py': (3, {'put_object': 1}),
     # 8.00.00 (W3a): +1 transaction, a workspace's run's start writes its routing rows (RUN_SCOPE#, RUN_SCOPES;
@@ -723,6 +733,34 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/sessions.py': (3, {'meta.client': 2, 'transact': 2}),
     'lambda/engineering/skills/store.py': (3, {'transact': 1}),
     'lambda/engineering/workspace/store.py': (3, {'put_object': 1}),
+    # 8.00.00 (G156): a flow month's budget hold, taken and given back in one transaction each (the engineering
+    # agents' own table, in the current engineering scope).
+    'lambda/engineering/budget_holds.py': (3, {'meta.client': 2, 'transact': 2}),
+    # 8.00.00 (G250, Y10): the dependency cache's content-addressed objects, create-only, in the run cache bucket.
+    'lambda/engineering/connectors/deps_store.py': (3, {'put_object': 2}),
+    # 8.00.00 (G249, Y9): a benchmark's scorecard, create-only, under the agent's own _bench keys.
+    'lambda/engineering/runtime/harness/benchmark_cmd.py': (3, {'put_object': 1}),
+    # 8.00.00 (G261): a run's raised caps and their audit row in one transaction (voc-engineering, the run's scope).
+    'lambda/engineering/runtime/run_caps_raise.py': (3, {'meta.client': 1, 'transact': 1}),
+    # 8.00.00 (G134, S4d): the daily check's tables by name, its scope the event's (deployment or one workspace).
+    'lambda/jobs/aggregates_check/handler.py': (2, {'Table': 1}),
+    # 8.00.00 (S4d): the admin rebuild's two tables by name, in the request's scope.
+    'lambda/jobs/aggregates_check/rebuild.py': (2, {'Table': 2}),
+    # 8.00.00: the prefix the export never reads (_NEVER_READ: a person's address hash), named to skip it.
+    'lambda/jobs/workspace_export/participants.py': (3, {'EMAIL#': 1}),
+    # 8.00.00 (G132, S4a): the rebuild's counter prefix, the deployment's or one workspace's (metric_partition).
+    'lambda/shared/aggregate_rebuild.py': (2, {'METRIC#': 1}),
+    # 8.00.00 (S4d): a recount's batched counter writes, in the scope it recounts.
+    'lambda/shared/aggregates_recount.py': (2, {'batch': 2}),
+    # 8.00.00 (S4f): the data catalogue's counter family prefix, a description (no read or write).
+    'lambda/shared/catalogue_aggregates.py': (2, {'METRIC#': 1}),
+    # 8.00.00 (G138, S4f): a document's lineage reads the projects, the cited reviews and the category gate, in
+    # the request's scope (persona_grounding.Reader).
+    'lambda/shared/document_lineage_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_projects_table': 1}),
+    # 8.00.00: the deployment's batch delete of a project's rows (a workspace's through WorkspaceTable.batch_delete).
+    'lambda/shared/project_tables.py': (3, {'batch': 1}),
+    # 8.00.00 (G136, G139): the write audit's table by its env name, its rows the scope's audit partition.
+    'lambda/shared/write_audit.py': (3, {'cached_table': 1}),
 }
 
 

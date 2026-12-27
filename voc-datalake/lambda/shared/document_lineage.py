@@ -48,7 +48,7 @@ from shared.text_clip import collapse_whitespace
 from shared.time_budget import WalkBudget
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['Lake', 'cited_sentences', 'lineage', 'requested_ids']
+__all__ = ['Lake', 'lineage']
 
 #: Reviews resolved in one request (the stream's and API Gateway's 29 s bound the read, not the document).
 MAX_RESOLVED: Final = 25

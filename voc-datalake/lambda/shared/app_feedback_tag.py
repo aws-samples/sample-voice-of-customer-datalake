@@ -20,8 +20,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-__all__ = ['APP_FEEDBACK_TAG', 'APP_FEEDBACK_TEMPLATE_ID', 'FEEDBACK_FORM_SOURCE', 'FORM_CHANNEL_PREFIX',
-           'RESERVED_MESSAGE', 'has_tag', 'is_app_feedback', 'names_app_feedback', 'readable_by_id', 'refuses_tag_edit']
+__all__ = [
+    'APP_FEEDBACK_TAG', 'APP_FEEDBACK_TEMPLATE_ID', 'FEEDBACK_FORM_SOURCE', 'RESERVED_MESSAGE', 'has_tag',
+    'is_app_feedback', 'names_app_feedback', 'readable_by_id', 'refuses_tag_edit',
+]
 
 #: The tag (lower case; tags match ignoring case, as the ``tag`` filter does).
 APP_FEEDBACK_TAG: Final = 'voc_app'

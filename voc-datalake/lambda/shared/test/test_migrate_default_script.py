@@ -765,6 +765,8 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
 
 #: Each recorded job's handler (shared/scheduled_runs.py RECORDED_JOBS), whose source wraps its deployment branch.
 _RECORDING_HANDLERS = {
+    # (8.00.00, G134) the daily aggregates reconciliation records its run too
+    'aggregates_check': 'lambda/jobs/aggregates_check/handler.py',
     'memory_scanner': 'lambda/memory/scanner/handler.py', 'memory_retention': 'lambda/memory/retention/handler.py',
     'briefing_dispatch': 'lambda/briefing/handler.py', 'agent_heartbeat': 'lambda/agents/heartbeat/handler.py',
     'cost_rollup': 'lambda/jobs/cost_rollup/handler.py', 'adoption_rollup': 'lambda/jobs/adoption_rollup/handler.py',
@@ -791,8 +793,10 @@ def test_each_declared_blocker_is_still_unbuilt(script):
         source = (repo_root() / handler).read_text('utf-8')
         # The call that opens the record around the branch (a `with`, or the retention window's ExitStack, its row kept
         # since 7.612.00 for the lock's waits), never a comment or a docstring naming it.
-        assert re.search(rf"^\s*(\w+ = )?(with recorded_run|recorded\.enter_context\(deployment_run)\(.*'{job}'",
-                         source, re.MULTILINE), (job, handler)
+        # (or through the module's own constant naming the job, ``JOB: Final = '<job>'``)
+        named = re.search(rf"^JOB: Final = '{job}'$", source, re.MULTILINE) is not None
+        assert re.search(rf"^\s*(\w+ = )?(with recorded_run|recorded\.enter_context\(deployment_run)\(.*"
+                         rf"('{job}'{'|, JOB,' if named else ''})", source, re.MULTILINE), (job, handler)
     assert set(_RECORDING_HANDLERS) == set(RECORDED_JOBS)
     # 2: the agents' runs have their form since 3g3-r2b: a run may be in default's workspace (the engineering
     # scope's: shared/agent_runs_scope.py), started by a person (r2a) and by the heartbeat, whose tick walks that
@@ -2037,6 +2041,8 @@ WORKSPACE_ONLY: Mapping[str, str] = {
     'erasure_jobs': "the deployment's are kept records (JOB#erasure): jobs_records",
     'reprocess_jobs': "the deployment's are kept records (JOB#category_reprocess): jobs_records",
     'plugin_configs': "the deployment's plugin configuration lives in its shared secret, not a table: M1b-2",
+    'manual_import_jobs': ("a workspace's paste parse jobs (WS#{ws}#MANUAL_IMPORT, 8.00.00 G7): the deployment's "
+                           "MANUAL_IMPORT# jobs expire within their hour (ttl: manual_imports), none moves"),
 }
 #: A family M1 places by its own name that the workspace delete registers under another: the company persona
 #: library's partition in a workspace (``WS#{ws}#PROJECT#company_personas``) is built by shared/project_keys.py

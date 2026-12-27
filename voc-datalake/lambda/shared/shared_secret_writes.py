@@ -27,7 +27,7 @@ from typing import Any, Final
 from shared.aws import secret_object, secret_version
 from shared.exceptions import ConflictError
 
-__all__ = ['BUSY', 'LEASE_NAME', 'SecretRead', 'merged', 'write']
+__all__ = ['BUSY', 'LEASE_NAME', 'SecretRead', 'write']
 
 #: The shared secret's lease (shared/leases.py): one save of it at a time, across the integrations and scrapers APIs.
 LEASE_NAME: Final = 'shared_secret'

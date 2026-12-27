@@ -91,14 +91,13 @@ if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
 __all__ = [
-    'MAX_DOCS_PER_PROJECT', 'MAX_SOURCE_FILE_BYTES', 'SOURCE_CONTENT_TYPES',
-    'TOO_MANY_SOURCES_CODE', 'TWIN_STALL_SECONDS', 'UNTRUSTED_DOC_NOTICE',
-    'InterviewAnswers', 'checksum_header', 'doc_view', 'file_read_counters', 'get_source', 'heading_name',
-    'injection_flag', 'is_full', 'link_read_counters', 'list_sources', 'new_doc_id', 'person_counter_key',
-    'product_doc_extracted_key',
-    'product_doc_raw_key', 'product_doc_source_key', 'projects_table', 'put_source', 'put_text', 'read_on_twin',
-    'ready_sources', 'require_room', 'save_interview_source', 'settle', 'source_block', 'source_fence',
-    'source_row_key', 'take_back_text', 'upload_head',
+    'MAX_DOCS_PER_PROJECT', 'MAX_SOURCE_FILE_BYTES', 'SOURCE_CONTENT_TYPES', 'TOO_MANY_SOURCES_CODE',
+    'TWIN_STALL_SECONDS', 'UNTRUSTED_DOC_NOTICE', 'InterviewAnswers', 'checksum_header', 'doc_view',
+    'file_read_counters', 'get_source', 'heading_name', 'injection_flag', 'is_full', 'link_read_counters',
+    'list_sources', 'new_doc_id', 'product_doc_extracted_key', 'product_doc_raw_key', 'product_doc_source_key',
+    'projects_table', 'put_source', 'put_text', 'read_on_twin', 'ready_sources', 'require_room',
+    'save_interview_source', 'settle', 'source_block', 'source_fence', 'source_row_key', 'take_back_text',
+    'upload_head',
 ]
 
 #: A project holds at most this many sources, every kind together (files, links and answers: the owner's decision of

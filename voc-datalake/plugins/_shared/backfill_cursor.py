@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ['BackfillCursor', 'clear_cursor', 'cursor_key', 'load_cursor', 'save_cursor']
+__all__ = ['BackfillCursor', 'clear_cursor', 'load_cursor', 'save_cursor']
 
 
 @dataclass(frozen=True)

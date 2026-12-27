@@ -25,7 +25,7 @@ from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_view import settings_view
 from shared.logging import logger
 
-__all__ = ['AUDITED_IDS', 'audited']
+__all__ = ['audited']
 
 #: The ids a row may name, each a short text (a number is written as its digits): nothing else reaches it.
 AUDITED_IDS: Final = frozenset({'connection', 'scope', 'role', 'memory_id', 'version', 'package', 'run_id', 'flow',

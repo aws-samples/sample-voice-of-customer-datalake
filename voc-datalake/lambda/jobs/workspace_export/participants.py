@@ -46,8 +46,7 @@ from shared.participants_keys import (
 from shared.participants_settings import BOARD_AUDIENCE_KEY, SETTINGS_KEY, settings_partition
 from shared.ws_repo import WorkspaceScope, WorkspaceTable
 
-__all__ = ['ENTITIES', 'FIELDS', 'INDEX_PAGE', 'LEFT_OUT', 'NOT_LISTED', 'SKIPPED', 'ParticipantsSource',
-           'check_cursor']
+__all__ = ['ENTITIES', 'NOT_LISTED', 'SKIPPED', 'ParticipantsSource', 'check_cursor']
 
 ENTITIES: Final = ('participants',)
 #: The stages of the entity, in order.

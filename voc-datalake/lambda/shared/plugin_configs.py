@@ -55,9 +55,10 @@ from shared.ws_repo import (
     plugin_config_pk,
 )
 
-__all__ = ['BRAND_GUARD_BRANDS', 'BRAND_GUARD_REV', 'BRAND_GUARD_SK', 'BRAND_REMOVED', 'CONFIGS_KEY', 'ConfigRow',
-           'brand_guard_check', 'brand_guard_key', 'delete_configs', 'read_all_configs', 'read_configs',
-           'read_plugin_values', 'save_configs']
+__all__ = [
+    'BRAND_GUARD_BRANDS', 'BRAND_GUARD_REV', 'BRAND_GUARD_SK', 'CONFIGS_KEY', 'ConfigRow', 'brand_guard_key',
+    'delete_configs', 'read_all_configs', 'read_configs', 'read_plugin_values', 'save_configs',
+]
 
 #: The bare key a plugin's list goes under (``<plugin>_configs`` in the shared secret), and the row's attribute.
 CONFIGS_KEY: Final = 'configs'

@@ -28,7 +28,7 @@ from shared.exceptions import ServiceError
 from shared.prioritization_keys import ROW_COUNT_FIELD, ROW_COUNT_SK_PREFIX
 from shared.timestamps import now_iso
 
-__all__ = ['decrement_entry', 'ensure_row_count', 'increment_entry', 'read_row_count', 'row_count_key']
+__all__ = ['decrement_entry', 'ensure_row_count', 'increment_entry']
 
 _COUNT_NAMES: Final = {'#rows': ROW_COUNT_FIELD, '#updated_at': 'updated_at'}
 

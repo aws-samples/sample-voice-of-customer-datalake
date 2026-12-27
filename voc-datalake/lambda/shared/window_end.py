@@ -18,7 +18,7 @@ from typing import Any, Final
 from shared.api import MAX_FEEDBACK_WINDOW_DAYS
 from shared.exceptions import ValidationError
 
-__all__ = ['ENDING_PATHS', 'Day', 'as_until', 'before_end', 'end_moment', 'parse_until']
+__all__ = ['Day', 'as_until', 'before_end', 'end_moment', 'parse_until']
 
 #: A calendar day (``datetime.date``), named so a module whose day walks bind ``date`` as a loop variable can type
 #: one without shadowing an import.

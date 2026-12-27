@@ -25,7 +25,14 @@ INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 
 ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition',
                              # (8.00.00, W7b) a brief citation index row's naming of its brief row's partition,
                              # and (item 6) a conversation's or memory's index row's of its artifact's
-                             'brief_pk', 'artifact_pk'})
+                             'brief_pk', 'artifact_pk',
+                             # (8.00.00, R3) the review-date index's partition attribute (shared/feedback_partitions.py)
+                             'gsi6pk'})
+#: The part after ``WS#{ws}#`` of a workspace's own partition, a constant its builder joins to the workspace: no
+#: deployment row has it (8.00.00: a workspace's paste parse jobs, shared/manual_import_jobs.py, the deployment's being
+#: ``MANUAL_IMPORT#{job}``; a workspace's tokens of the day, the product-document extractor's stdlib mirror of
+#: shared/ws_repo.py ``token_day_pk``).
+WORKSPACE_PARTS = frozenset({'MANUAL_IMPORT', 'TOKENS'})
 #: Forms the design does not place yet, each refusing as unplaced, with the table its writer uses.
 #: (8.00.00 placed the morning brief's rows: migration_briefs.py.)
 KNOWN_UNPLACED = {'SETTINGS#engineering_setup': 'voc-agents'}
@@ -99,7 +106,7 @@ def test_the_partitions_placed_only_at_a_named_sort_key_are_pinned(families):
 
 
 def test_every_form_the_code_writes_is_placed_or_named(families):
-    named = INDEX_ONLY | ATTRIBUTE_NAMES | set(KNOWN_UNPLACED)
+    named = INDEX_ONLY | ATTRIBUTE_NAMES | WORKSPACE_PARTS | set(KNOWN_UNPLACED)
     unaccounted = {text: sorted(paths) for text, paths in written().items()
                    if text not in named and not text.startswith('WS#') and text != _STAND_IN
                    and not any(text.startswith(prefix) for prefix in KNOWN_UNPLACED if prefix.endswith('#'))
