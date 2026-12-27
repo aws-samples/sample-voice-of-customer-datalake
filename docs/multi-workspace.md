@@ -167,7 +167,14 @@ checks `ws_repo.workspace_is_active` before it writes.
 - **The assistant** calls the domain Lambdas as the person (`lambda/stream/src/assistant/tools/internal-api.ts`) with
   their `X-Workspace-Id` as a header, never a claim. `search_feedback` and `get_source_run` read tables directly:
   a workspace's partitions (`lambda/stream/src/lib/workspace-keys.ts`, held to shared/'s builders by
-  `schemas/stream-read-keys-cases.json`) only for a verified member (`assistant/tools/read-scope.ts`).
+  `schemas/stream-read-keys-cases.json`) only for a verified member (`assistant/tools/read-scope.ts`). Its admin-only
+  packs (`settings`, `participants`) and tools follow the admin where the request acts (8.00.00): inside a workspace
+  the person's own `admin` role there, read with the membership at the run's start
+  (`assistant/session/workspace-member.ts` `resolveRunMember`), never the deployment's `admins` group; outside one,
+  that group. The user directory's tools (`list_users`, `create_user`, `create_users`, `update_user`) stay the
+  `admins` group's in every scope, as `/users` is, and `set_user_access` needs both (`assistant/contract.ts`
+  `holdsAdminFor`; the approval card holds Approve by the same rule). A platform admin's entry makes no one an admin
+  here: they use the pages. Plans keep the deployment's rule, as `POST /agents/plans` validates them.
 - **Conversations** are at `WS#{ws}#USER#{sub}` inside a workspace, `USER#{sub}` outside (`CONV#{id}`,
   `RUNCANCEL#{id}`; `lambda/shared/conversations.py` `conversation_partition` and the stream's
   `assistant/session/record.ts` `callerPartition`, in lockstep). The chat routes (`elevate=False`) and the stream
@@ -337,8 +344,9 @@ the code).
   (`category_access`); the export does not carry them.
 - The web app sets it on the workspace's Members page (by sub); Administration → Users stays on the deployment's
   rows. The assistant's user-access tools (`get_user_access`, `set_user_access`, 8.00.00) act in the caller's
-  workspace (its `X-Workspace-Id`, the stream's read and the approval card's write alike), for its admins; outside
-  one, on the deployment's rows.
+  workspace (its `X-Workspace-Id`, the stream's read and the approval card's write alike), for its admins (and
+  `set_user_access` only for one also in the deployment's `admins` group: its precheck reads the user directory);
+  outside one, on the deployment's rows.
 
 ### Email intake per workspace
 

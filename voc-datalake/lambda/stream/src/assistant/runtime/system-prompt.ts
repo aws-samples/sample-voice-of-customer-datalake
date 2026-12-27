@@ -95,7 +95,10 @@ function pageLines(page: PageContext, props: ForwardedProps): string[] {
 export interface DynamicPromptInput {
   page: PageContext;
   props: ForwardedProps;
+  /** An administrator of the scope the request acts in (types.ts `AssistantRunContext.isAdmin`). */
   isAdmin: boolean;
+  /** In the deployment's `admins` group; absent = `isAdmin`. Only read when the caller is no admin of the scope. */
+  deploymentAdmin?: boolean;
   now: Date;
   /** The default project's preload status (its content goes to the <context> block, not here). */
   projectPreload?: ProjectPreload;
@@ -127,8 +130,20 @@ function preloadLines(preload: ProjectPreload | undefined): string[] {
   return [];
 }
 
+/** Whether the caller administers what this conversation acts on: the scope's, or (a deployment admin who is no admin
+ *  of the workspace) only the deployment's user directory (contract.ts `holdsAdminFor`). */
+function adminLine(isAdmin: boolean, deploymentAdmin: boolean | undefined): string {
+  if (isAdmin) return 'The user is an administrator.';
+  if (deploymentAdmin === true) {
+    return 'The user is not an administrator of this workspace: of the admin-only actions, only the deployment\u2019s user '
+      + 'directory (list_users, create_user, create_users, update_user) is available to them.';
+  }
+  return 'The user is not an administrator; admin-only actions are not available to them.';
+}
+
 /** Request-specific block, placed after the cache checkpoint. */
-export function buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, categoryRestricted, aiWriting }: DynamicPromptInput): string {
+export function buildDynamicPrompt(input: DynamicPromptInput): string {
+  const { page, props, isAdmin, deploymentAdmin, now, projectPreload, categoryRestricted, aiWriting } = input;
   const days = props.days ?? DEFAULT_WINDOW_DAYS;
   const windowText = days === ALL_TIME_DAYS ? 'all time' : `the last ${days} days`;
   const basis = props.dateBasis === 'review' ? 'review date (when the customer wrote it)' : 'import date';
@@ -139,9 +154,7 @@ export function buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, 
     ...preloadLines(projectPreload),
     `Feedback time window: ${windowText}, by ${basis}. Tools apply this window automatically.`,
     `Today is ${now.toISOString().slice(0, 10)} (UTC).`,
-    isAdmin
-      ? 'The user is an administrator.'
-      : 'The user is not an administrator; admin-only actions are not available to them.',
+    adminLine(isAdmin, deploymentAdmin),
     ...(categoryRestricted === true ? [RESTRICTED_SCOPE_RULE] : []),
     ...aiWritingPromptLines(aiWriting),
   ];

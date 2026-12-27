@@ -63,7 +63,13 @@ export interface LibrarySourceRef {
 /** Everything a tool needs about the current run. */
 export interface AssistantRunContext {
   claims: CallerClaims;
+  /** An administrator of the scope the request acts in (contract.ts `AdminRights.scope`): outside a workspace the
+   *  deployment's `admins` group, inside one the caller's own `admin` role there (session/workspace-member.ts
+   *  `resolveRunMember`). */
   isAdmin: boolean;
+  /** In the deployment's `admins` group (contract.ts `AdminRights.deployment`: the user directory's tools, in every
+   *  scope). Absent: the same as `isAdmin` (a context outside any workspace, where the two are one). */
+  deploymentAdmin?: boolean;
   page: PageContext;
   props: ForwardedProps;
   /** Resolved model id for the 'chat' surface (consult_personas reuses it). */
@@ -160,7 +166,10 @@ export interface AssistantToolset {
 
 export interface ToolsetOptions {
   page: PageContext;
+  /** As `AssistantRunContext.isAdmin`: the scope's administrator. */
   isAdmin: boolean;
+  /** As `AssistantRunContext.deploymentAdmin`; absent: `isAdmin`. */
+  deploymentAdmin?: boolean;
   /** use_web_search requested AND gateway configured. */
   webSearch: boolean;
   /** Tool names referenced by the structured tail of the thread; always included. */

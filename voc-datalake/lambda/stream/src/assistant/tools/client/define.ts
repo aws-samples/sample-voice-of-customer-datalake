@@ -4,13 +4,15 @@
  * The server never executes these. `validate()` checks and normalises the
  * model's arguments (strict: unknown keys are refused), fills `project_id` from
  * the page when the tool is project-scoped and the model omitted it, and
- * refuses admin-only tools for non-admins. The normalised args are what the
+ * refuses an admin-only tool to a caller without the admin it needs (contract.ts `holdsAdminFor`). The normalised args are what the
  * approval card shows and what the SPA executes.
  */
 import { z } from 'zod';
 import {
   ADMIN_ONLY_CLIENT_TOOLS,
   DESTRUCTIVE_CLIENT_TOOLS,
+  adminRightsOf,
+  holdsAdminFor,
   type ClientToolName,
   type PageContext,
   type ToolPack,
@@ -96,7 +98,7 @@ export function defineClientTool<T extends Record<string, unknown>>(config: Clie
     risk: DESTRUCTIVE_CLIENT_TOOLS.includes(config.name) ? 'destructive' : 'write',
     spec: toolSpec(config.name, config.description + APPROVAL_NOTE, config.properties, config.required),
     validate(input, ctx): ClientToolValidation {
-      if (adminOnly && !ctx.isAdmin) {
+      if (adminOnly && !holdsAdminFor(config.name, adminRightsOf(ctx))) {
         return { ok: false, error: `${config.name} is only available to administrators.` };
       }
       if (!isRecord(input)) return { ok: false, error: 'Arguments must be a JSON object.' };

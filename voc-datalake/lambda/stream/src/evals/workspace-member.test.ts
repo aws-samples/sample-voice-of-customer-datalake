@@ -1,6 +1,6 @@
 /**
  * A case set in a workspace runs as a member of it (voc-lead, 2026-12-03 19:58: find the context the eval's lookups
- * lack). The runner gave the runtime no session store, so resolveSessionOwner had no membership and every named
+ * lack). The runner gave the runtime no session store, so resolveRunMember had no membership and every named
  * workspace's reads were refused ("You are not a member of this workspace"), though the case's person is in it.
  */
 import { describe, expect, it } from 'vitest';

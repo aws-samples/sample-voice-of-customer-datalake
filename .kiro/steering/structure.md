@@ -519,8 +519,11 @@ by design, or pending (`cross_workspace_pending.py`). A route anywhere in `lambd
 | GET | `/users/me/ai-mode` | The caller's own way of working `{mode, ai_writing_prfaq, ai_writing_prd}` (any signed-in user, no-store; no row = `ai_driven`) |
 | PUT | `/users/me/ai-mode` | `{ai_mode}`: an administrator sets their own way of working (admin acting as themselves; the unlocks kept as stored) |
 
-AI assistant on `/settings` (page kind `settings`, pack `settings` — an ADMIN-ONLY pack, dropped for
-non-admins; every tool below is also on the per-tool admin lists and refused before any card): reads
+AI assistant on `/settings` (page kind `settings`, pack `settings` — an ADMIN-ONLY pack, dropped for a caller who
+administers neither the request's scope nor the user directory; every tool below is also on the per-tool admin lists
+and refused before any card, the user directory's (`list_users`, `create_user(s)`, `update_user`) by the `admins`
+group in every scope, `get_user_access` by the scope's admin, `set_user_access` by both: `holdsAdminFor` in
+`lambda/stream/src/assistant/contract.ts`): reads
 `list_users` (→ `GET /users`; no `sub`, no flags reach the model) and `get_user_access`
 (→ `GET /users/{username}/category-access`), client writes `create_user` (→ `POST /users`; Cognito emails
 the temporary password), `update_user` (name → `PUT /users/{u}`, role → `PUT /users/{u}/group`, enabled →

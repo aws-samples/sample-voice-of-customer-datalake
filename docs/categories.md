@@ -42,8 +42,9 @@ configuration does not touch stored feedback: use [reprocessing](#reprocessing-e
 
 When you ask the AI assistant for a new data source and no categories are configured, it asks what you review and
 proposes a category set first ([scrapers.md](scrapers.md), "Categories first"). Once you agree on the set it proposes
-`save_categories`, an approval card. The tool is offered to administrators only (the `admins` group), like the data
-source tools the rule comes before, and the route checks the person again at Approve.
+`save_categories`, an approval card. The tool is offered to the administrators of the scope you are in, like the data
+source tools the rule comes before: inside a workspace its admins (your own `admin` role there; the deployment's
+`admins` group grants nothing there), outside one the `admins` group. The route checks the person again at Approve.
 
 - **The card is the editor.** It shows each proposed category (at most 10 a card) with its label, the product or area
   it belongs to and its subcategories, all editable. You can rename any of them, add or remove subcategories (at most 5 each) and leave a

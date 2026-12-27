@@ -14,6 +14,7 @@
 import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useIsAdmin } from '../../store/authStore'
+import { useBrandEditRight } from '../../pages/Settings/useBrandEditRight'
 import { safeErrorMessage } from './safeError'
 import type { ShownRecord } from './shown'
 import { beginExecution, isExecuting, settleExecution, useExecutionEntry } from './executionStore'
@@ -33,16 +34,17 @@ interface FlowOptions {
 }
 
 /**
- * What an approved write runs with: the user's own query client and admin rights,
- * what the card showed (`shown`), and the conversation. One builder for every
- * place an approval is answered (the card, the document canvas).
+ * What an approved write runs with: the user's own query client and admin rights (the `admins` group, and the
+ * scope's admin as the server applies it: `require_settings_admin`), what the card showed (`shown`), and the
+ * conversation. One builder for every place an approval is answered (the card, the document canvas).
  */
 export function useExecutionContext(
   shown: ShownRecord, conversationId: string | undefined,
-): WriteToolExecutionContext & { readonly isAdmin: boolean } {
+): WriteToolExecutionContext & { readonly isAdmin: boolean; readonly scopeAdmin: boolean } {
   const queryClient = useQueryClient()
   const isAdmin = useIsAdmin()
-  return { queryClient, shown, isAdmin, ...(conversationId === undefined ? {} : { conversationId }) }
+  const scopeAdmin = useBrandEditRight(isAdmin)
+  return { queryClient, shown, isAdmin, scopeAdmin, ...(conversationId === undefined ? {} : { conversationId }) }
 }
 
 export function useApprovalFlow({ interruptId, toolCallId, onResolve }: FlowOptions) {

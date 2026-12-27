@@ -85,7 +85,8 @@ async function start(args: ProposeKnowledgeRefreshArgs, workflowId: string, comm
 
 export async function proposeKnowledgeRefresh(args: ProposeKnowledgeRefreshArgs, ctx: WriteToolExecutionContext) {
   // (the server is the judge, at the click; these only spare a request that cannot succeed)
-  if (ctx.isAdmin !== true) throw new StaleApprovalError(NOT_ADMIN)
+  // (the scope's admin, as POST /agents/engineering/runs decides it: a workspace's own admin inside one)
+  if ((ctx.scopeAdmin ?? ctx.isAdmin) !== true) throw new StaleApprovalError(NOT_ADMIN)
   if (!isEngineeringAvailable()) throw new StaleApprovalError(MODULE_OFF)
   const shown = ctx.shown?.knowledgeRefresh
   if (shown === undefined) throw new StaleApprovalError(NOT_SHOWN)

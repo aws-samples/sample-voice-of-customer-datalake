@@ -26,7 +26,7 @@ import { useApprovalFlow, useExecutionContext } from './useApprovalFlow'
 import { useExpiry } from './useExpiry'
 import { ApprovalDeclineContext, ApprovalHoldContext, ShownContext, createShownRecord } from './shown'
 import type { ShownRecord } from './shown'
-import { checkArgs, isApprovable, isDestructive } from './approvalGate'
+import { checkArgs, isAdminBlocked, isApprovable, isDestructive } from './approvalGate'
 import type { ArgsCheck } from './approvalGate'
 import { PLAN_PROPOSAL_TOOL } from './planSchemas'
 import type { Expiry } from './useExpiry'
@@ -119,7 +119,7 @@ function PendingBody({ props, shown, titleId, title, definition, check, expiry, 
   const [held, setHeld] = useState(false)
   const { interrupt, page, disabled = false } = props
   const destructive = isDestructive(interrupt, definition)
-  const adminBlocked = definition?.adminOnly === true && !ctx.isAdmin
+  const adminBlocked = isAdminBlocked(definition, { scope: ctx.scopeAdmin, deployment: ctx.isAdmin })
   const canApprove = isApprovable({ definition, check, expiry, adminBlocked, destructive, confirmed, disabled, phase, held })
   const showConfirm = destructive && check.ok && !expiry.expired && phase !== 'declining'
 

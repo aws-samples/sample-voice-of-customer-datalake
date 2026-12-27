@@ -24,7 +24,7 @@ import { PLAN_FIELD_LIMITS, PLAN_LIMITS, PLAN_SCHEMA, planSchema } from '../../p
 import { validatePlan } from '../../plan/validate.js';
 import { clip } from '../format.js';
 import { toolSpec } from '../spec.js';
-import { planIdSchema, planPacksFor, type CatalogueSource } from '../server/plan.js';
+import { planAdmin, planIdSchema, planPacksFor, type CatalogueSource } from '../server/plan.js';
 import { defineClientTool, q } from './define.js';
 
 const MAX_ERROR_TEXT = 4000;
@@ -83,9 +83,10 @@ function proposePlan(catalogue: CatalogueSource, deps: ToolDeps): ClientToolDefi
       steps: { type: 'array', maxItems: PLAN_LIMITS.steps, items: STEP_PROPERTY, description: 'The steps, in order.' },
     }, ['schema', 'goal', 'steps']),
     validate(input, ctx) {
+      const isAdmin = planAdmin(ctx);
       const result = validatePlan(input, {
-        isAdmin: ctx.isAdmin,
-        packsAllowed: planPacksFor(ctx.isAdmin),
+        isAdmin,
+        packsAllowed: planPacksFor(isAdmin),
         argsSchemaFor: catalogueArgsSchemaFor(catalogue()),
       });
       if (!result.ok) return { ok: false, error: errorText(result.errors) };

@@ -59,7 +59,7 @@ function requestWorkspace(event: LambdaEvent): string | undefined {
 
 /** The workspace id the request names: its `X-Workspace-Id` trimmed, or undefined for none or a blank one, as
  *  lambda/shared/deployment_freeze.py `named_workspace` reads it. A blank one names none: the freeze is read for the
- *  deployment's scope, and its run is refused either way (session/workspace-member.ts `resolveSessionOwner`, the
+ *  deployment's scope, and its run is refused either way (session/workspace-member.ts `resolveRunMember`, the
  *  APIs' 400). One difference from the Python copy: this reads `headers` only, while shared/http_cache.py
  *  `request_header` falls back to `multiValueHeaders`. A run whose header only `multiValueHeaders` carried would be
  *  read here as the deployment's, so it is refused under the freeze, never let through (fail closed). */
@@ -103,6 +103,9 @@ export function parseGroups(groups: string | undefined): string[] {
     .filter((group) => group.length > 0);
 }
 
-export function isAdminCaller(claims: CallerClaims): boolean {
+/** In the deployment's `admins` group: the scope's admin outside a workspace, and the user directory's in every scope
+ *  (contract.ts `AdminRights`); inside a workspace its admin is the caller's own role there
+ *  (session/workspace-member.ts `resolveRunMember`). */
+export function isAdminCaller(claims: Pick<CallerClaims, 'cognito:groups'>): boolean {
   return parseGroups(claims['cognito:groups']).includes('admins');
 }

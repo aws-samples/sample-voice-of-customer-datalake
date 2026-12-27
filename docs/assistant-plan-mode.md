@@ -40,7 +40,9 @@ its results stay in your projects. To run a plan again, ask again and approve th
 ### What a plan can and cannot do
 
 - **Admin-only work needs an admin approver.** Creating a connector, running a source and the other `scrapers`
-  writes are admin-only, as they are in chat. The `settings` pack is offered to administrators only.
+  writes are admin-only, as they are in chat. The `settings` and `participants` packs are offered to administrators
+  only. In a plan, an administrator is the deployment's `admins` group in every scope, as `POST /agents/plans`
+  validates it (a chat's own tools follow a workspace's admin role inside one).
 - **Some writes always ask again.** `delete_document`, `forget_memory` and `merge_memories` can appear in a plan,
   but they always show an approval card when they run. The plan card marks them "will ask again".
 - **Some writes are never part of a plan** (`CARD_ONLY_WRITE_TOOLS`): `save_brand_settings`, `create_user`,
