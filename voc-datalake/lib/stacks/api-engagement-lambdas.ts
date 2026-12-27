@@ -23,6 +23,7 @@ import type { ApiStackContext } from './api-context';
 import { OPS_ALERTS_NAG_REASON, opsAlertsWiring } from './dlq-alarms';
 import { grantLogsDiagnostics } from './api-logs-diagnostics';
 import { readsCustomModelRegistry } from '../utils/custom-models';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 
 export interface EngagementLambdas {
   logsLambda: lambda.Function;
@@ -128,6 +129,9 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // The logs routes resolve X-Workspace-Id (the stack's one resolution policy: its AUDIT#WS#* put also takes the
   // audit row of a workspace's clear, written before it); the live platform-admin check's Cognito reads below.
   const logsWorkspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, logsRole, userPool);
+  // (8.01.00, G177) System → Environment counts each active workspace's reviews waiting for their enrichment
+  // (lambda/shared/enrichment_pending_counts.py): the workspaces' listing, that one partition.
+  logsRole.addToPolicy(workspaceListingQueryStatement(ctx.props.workspacesTable, 'QueryWorkspaceListing'));
   kmsKey.grantDecrypt(logsRole);
   const opsAlerts = opsAlertsWiring({
     stack,

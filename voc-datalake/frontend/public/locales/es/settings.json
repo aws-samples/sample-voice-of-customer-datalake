@@ -409,6 +409,7 @@
           "model_overrides": "Modelos elegidos",
           "alerting": "Alertas",
           "open_circuits": "Fuentes en pausa (disyuntor)",
+          "pending_enrichment": "Reseñas aún sin analizar",
           "log_coverage": "Registros consultados"
         }
       }

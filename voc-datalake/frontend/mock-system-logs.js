@@ -178,6 +178,8 @@ function systemEnvironment() {
     },
     alerting: { configured: true, enabled: false, alarms: [], in_alarm: 0 },
     open_circuits: [{ source: 'web_reviews', tripped_at: isoAgo(5 * HOUR_MS), failure_count: 5, last_error: 'blocked by HTTP 403' }],
+    // (8.01.00, G177) the reviews stored on a Bedrock outage, counted (lambda/shared/enrichment_pending_counts.py)
+    pending_enrichment: { total: 1, deployment: 1, workspaces_with_pending: 0, workspaces_truncated: false },
     log_coverage: {
       lambda_log_group_pattern: '/aws/lambda/voc-*-<account>-us-west-2',
       extra_lambda_functions: ['product-doc-extractor', 'cognito-custom-message', 'admin-bootstrap', 'cdn-signing-keys'],

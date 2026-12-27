@@ -57,11 +57,11 @@ from shared.enrichment_outage import outage_cause, outages_raised
 from shared.enrichment_pending import (
     ENRICHMENT_FIELD,
     PENDING,
-    REGISTRY_SORT_PREFIX,
     UNENRICHED_FIELDS,
     delete_registry_row,
     is_pending,
     registry_partition,
+    registry_query,
 )
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL
 from shared.feedback_dimensions import category_product, reinfer_dimensions
@@ -272,14 +272,9 @@ def _rows(aggregates: Any, scope: WorkspaceScope | None, start: Mapping[str, Any
     """The partition's registry rows from ``start`` (exclusive), a page at a time (the lease row is no registry row:
     ``FEEDBACK#`` sort keys only)."""
     view = table_view(scope, aggregates)
-    cursor = dict(start) if start else None
+    cursor = start
     while True:
-        options: dict[str, Any] = {'Limit': PAGE, 'ConsistentRead': True,
-                                   'ExpressionAttributeNames': {'#sk': 'sk'},
-                                   'ExpressionAttributeValues': {':prefix': REGISTRY_SORT_PREFIX}}
-        if cursor:
-            options['ExclusiveStartKey'] = cursor
-        page = view.query('pk', registry_partition(scope), sort_condition='begins_with(#sk, :prefix)', **options)
+        page = view.query('pk', registry_partition(scope), **registry_query(cursor, Limit=PAGE, ConsistentRead=True))
         yield from page.get('Items') or []
         cursor = page.get('LastEvaluatedKey')
         if not cursor:

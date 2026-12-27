@@ -986,7 +986,8 @@
         "VocCoreStack/WatermarksTable48C36C42": [],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
-          "dynamodb:PutItem"
+          "dynamodb:PutItem",
+          "dynamodb:Query"
         ]
       },
       "any_table": []

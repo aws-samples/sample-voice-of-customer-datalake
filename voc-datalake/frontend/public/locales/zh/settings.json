@@ -389,6 +389,7 @@
           "model_overrides": "模型选择",
           "alerting": "告警",
           "open_circuits": "已暂停的来源（断路器）",
+          "pending_enrichment": "尚未分析的评论",
           "log_coverage": "已搜索的日志"
         }
       }

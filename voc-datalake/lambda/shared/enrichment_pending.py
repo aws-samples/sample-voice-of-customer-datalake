@@ -85,6 +85,21 @@ def registry_row(scope: WorkspaceScope | None, item: Mapping[str, Any], cause: s
     }
 
 
+#: A registry partition's rows, never the lease: the sort condition of every Query of them (``registry_query``).
+REGISTRY_ROWS_CONDITION: Final = 'begins_with(#sk, :prefix)'
+
+
+def registry_query(start: Mapping[str, Any] | None = None, **options: Any) -> dict[str, Any]:
+    """The keyword arguments of a Query of a registry partition's rows (``WorkspaceTable.query`` /
+    ``DeploymentTable.query``, with ``'pk'`` and ``registry_partition``): its sort condition's names and values,
+    ``options`` (``Limit``, ``Select``…), and ``start`` as the page's ``ExclusiveStartKey``."""
+    query: dict[str, Any] = {'sort_condition': REGISTRY_ROWS_CONDITION, 'ExpressionAttributeNames': {'#sk': 'sk'},
+                             'ExpressionAttributeValues': {':prefix': REGISTRY_SORT_PREFIX}, **options}
+    if start:
+        query['ExclusiveStartKey'] = dict(start)
+    return query
+
+
 def delete_registry_row(view: Any, scope: WorkspaceScope | None, feedback_id: str) -> None:
     """Delete one pending item's registry row through ``view`` (voc-aggregates in ``scope``: shared/ingest_tables.py
     ``table_view``): the re-enrich pass once the item is enriched or gone, voc-retention once it deleted the item.

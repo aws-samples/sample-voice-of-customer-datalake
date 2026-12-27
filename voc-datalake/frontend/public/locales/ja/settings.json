@@ -389,6 +389,7 @@
           "model_overrides": "モデルの選択",
           "alerting": "アラート",
           "open_circuits": "一時停止中のソース（サーキットブレーカー）",
+          "pending_enrichment": "未分析のレビュー",
           "log_coverage": "検索したログ"
         }
       }
