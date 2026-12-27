@@ -57,10 +57,12 @@ import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
 import './prioritization-mock-fixtures'
 import {
-  prioritizationMocks, authStoreModule, project, ROW_ID,
+  prioritizationMocks, authStoreModule, prioritizationRowsApiModule, project, ROW_ID,
 } from './prioritization-fixtures'
 import { renderPrioritization } from './prioritization-render-fixtures'
 
+// The Add-row case submits a compose, which goes through the rows API (G190).
+vi.mock('../../api/prioritizationRowsApi', () => prioritizationRowsApiModule())
 vi.mock('../../store/authStore', () => authStoreModule())
 
 /** A derivation recording feedback and no source — lineage present, nothing crossed. */

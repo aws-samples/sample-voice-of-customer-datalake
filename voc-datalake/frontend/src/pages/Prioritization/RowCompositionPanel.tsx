@@ -253,7 +253,10 @@ function DocumentPicker({
                     PR/FAQ with the same name and the choice is between them. */}
                 <span className="min-w-0">
                   <span className="font-medium">{doc.title}</span>
-                  <span className="text-muted"> · {typeMeta ? t(typeMeta.i18nKey) : doc.document_type}</span>
+                  {/* The space between the spans, not inside one: an element's own text is
+                      trimmed in its accessible name, which then read "Title· PRD". */}
+                  {' '}
+                  <span className="text-muted">· {typeMeta ? t(typeMeta.i18nKey) : doc.document_type}</span>
                 </span>
               </label>
             )
