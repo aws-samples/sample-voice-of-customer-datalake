@@ -38,7 +38,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import ClientError
 
-from shared import deployment_freeze, document_series, document_share
+from shared import deployment_freeze, document_series, document_share, usage_meter
 from shared import document_comments as comments
 from shared.ai_writing import KIND_AUTONOMOUS, writing_kind
 from shared.aws import is_conditional_check_failure
@@ -277,10 +277,12 @@ def _workspace_active(workspace: WorkspaceScope) -> bool:
 
 def _reviewer(share_id: str) -> tuple[BoardViewer, dict[str, Any], WorkspaceScope | None]:
     """The signed-in reviewer, the link that admits them and the workspace it is kept in (the routing row's), read
-    there only while that workspace is active (the module docstring)."""
+    there only while that workspace is active (the module docstring). From here on the request's lines and calls are
+    that workspace's, or the deployment's (shared/usage_meter.py ``attribute``, TENETS.md D8)."""
     viewer = board_viewer(app.current_event.raw_event)
     share, workspace = document_share.require_share_for(_table(), share_id, viewer.email,
                                                         workspace_active=_workspace_active)
+    usage_meter.attribute(None if workspace is None else workspace.ws)
     return viewer, share, workspace
 
 

@@ -24,8 +24,9 @@ APPROVER = ps.Approver(sub='sub-ada', username='ada')
 
 
 def _approve(world: World, workspace: str | None) -> str:
+    # Approved by an e2e request, so its META holds every field a create writes (``test_run`` among them).
     return ps.create_plan(world.agents, fixture_plan(), approver=APPROVER, conversation_id='c_0123456789abcdef0123',
-                          now=NOW, approval_workspace=workspace)['plan_id']
+                          now=NOW, approval_workspace=workspace, test_run='e2e-20261226T090000Z')['plan_id']
 
 
 def _walk_every_writer(world: World, plan_id: str, seen=lambda: None) -> None:
@@ -110,7 +111,7 @@ def test_every_field_the_plans_writers_set_is_exported_or_left_out_by_a_decision
     for kind, fields in written.items():
         assert fields - listed[kind] == set(plans.LEFT_OUT[kind]), kind
         assert listed[kind] - fields == set(), kind
-    assert {'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot'} <= plans.LEFT_OUT['META']
+    assert {'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot', 'test_run'} <= plans.LEFT_OUT['META']
 
 
 def test_a_registry_row_naming_another_workspaces_plan_or_none_leaves_that_plan_unread(world):

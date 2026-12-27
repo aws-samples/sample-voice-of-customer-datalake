@@ -205,11 +205,12 @@ checks `ws_repo.workspace_is_active` before it writes.
   `log_partition`) and `WS#{ws}#SCRAPER_RUN#{id}`, for every member. `DELETE /logs/validation/{source}` is its
   admins', audited first in `AUDIT#WS#{ws}` (`validation_logs_cleared`); without a workspace in `AUDIT#delete`
   (`validation_logs`, `lambda/shared/delete_audit.py` `record_delete_first`). Alerts and system diagnostics stay the
-  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`). The workspace's
+  deployment's and leave out every line naming a workspace (`lambda/shared/system_log_scope.py`); since 8.00.00
+  every line about a workspace's work names that workspace: each scope's pass of a scheduled fan-out, the public
+  form, room vote and review routes, an accepted webhook delivery, the MCP handler (its credential's workspace) and
+  the stream Lambdas (`lambda/stream/src/lib/log-tags.ts`). The workspace's
   admins read its trail on its Workspace settings page (8.00.00: Administration's Logs views without the deployment's
-  system errors and alerts), whether or not they are in the deployment's `admins`. Open (D8): jobs, public routes,
-  the MCP handler and the stream do not yet attribute the workspace they run in, so their errors show only their
-  type.
+  system errors and alerts), whether or not they are in the deployment's `admins`.
 
 ## Roles
 
@@ -472,7 +473,13 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `resolve_workspace`, `request_workspace` (`DEPLOYMENT` when no workspace is named), `ws_repo.message_scope`,
   `design_references.attributed_event_scope`, `request_workspace.board_page_workspace` and
   `email_intake.intake._model_scope` (a workspace's email: the relevance gate and the attachment summaries); a plan
-  step counts to its plan's workspace. The manual import processor attributes a paste parse by the workspace its invoke names, whose
+  step counts to its plan's workspace. Since 8.00.00 also each scope's pass of a scheduled fan-out, for that pass only
+  (`usage_meter.attributed`, `None` the deployment's): the memory scanner's and memory retention's, the brief
+  dispatch's, the agent heartbeat's, the trial expiry's and the plugin tick's; and the entry points that find their
+  workspace from a stored row: a global MCP credential (`mcp_global_handler._attributed_to_token`), a public form's
+  lookup row (`feedback_form_handler._public_form`), a room vote's routing row (`ballots_handler._routed_workspace`), a
+  review link's (`document_review_routes._reviewer`) and an accepted webhook delivery (`base_webhook._enabled_delivery`).
+  The manual import processor attributes a paste parse by the workspace its invoke names, whose
   own partition holds the job row (`ws_repo.message_scope`), and the product-doc extractor's usage line names an admitted upload's
   workspace. Every invocation starts `UNATTRIBUTED` (`measure_invocation_cost`). A thread pool's workers run in a copy
   of the caller's context (`shared/concurrency.py` `ordered_map`, or `contextvars.copy_context().run`), so a

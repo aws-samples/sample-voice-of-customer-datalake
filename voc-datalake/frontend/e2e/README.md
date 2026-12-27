@@ -78,7 +78,7 @@ filter not ispresent(test_run)
 filter test_run = 'e2e-20261010T080000Z'
 ```
 
-The access log also carries `resourcePath` (the route template, never the real path: that carries bearer ids), `integrationStatus` and `errorMessage`. The TypeScript `voc-chat-stream` Lambda does not add `test_run` (filter its requests by the access log's `userAgent`).
+The access log also carries `resourcePath` (the route template, never the real path: that carries bearer ids), `integrationStatus` and `errorMessage`. The TypeScript `voc-chat-stream` and `voc-plan-step` Lambdas add `test_run` too (`lambda/stream/src/lib/log-tags.ts`). A plan the suite approves carries its run tag: `POST /agents/plans` stores it on the plan (from the User-Agent, never the body), and the plan conductor's lines and every `voc-plan-step` line of that plan carry it.
 
 **Expected refusals.** A call the suite MEANS to be refused declares the status it expects, as a second User-Agent
 token `voc-e2e-expect/<status>[,<status>]` (4xx only): `apiCall(role, method, path, body, { expect: [403] })`,

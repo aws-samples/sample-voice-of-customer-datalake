@@ -13,6 +13,8 @@ from typing import Any, Final
 from agents import notices
 from shared import agents_store, plan_schema
 from shared import plans_store as ps
+from shared.e2e_tag import TEST_RUN_KEY, carried_run_id, tag_carried_run
+from shared.logging import logger
 from shared.plan_schema import ADMIN_ONLY_PACKS, ADMIN_ONLY_WRITE_TOOLS, ADMIN_READ_PACKS, FREE_PLACEHOLDER, PLAN_LIMITS
 
 # Writes that start a background job (their output is a job or execution id): the per-plan jobs cap.
@@ -75,8 +77,21 @@ class PlanState:
         return sum(1 for step_id, row in self.rows.items() if _started_a_job(row, self.definitions.get(step_id, {})))
 
 
+def e2e_run(meta: Mapping[str, Any] | None) -> str | None:
+    """The e2e run id the plan's approval stored on its META (shared/plans_store.py ``create_plan``), when it still is
+    one by the token's rule (shared/e2e_tag.py ``carried_run_id``); None for a plan approved by anyone else."""
+    return carried_run_id((meta or {}).get(TEST_RUN_KEY))
+
+
+def tag_lines(meta: Mapping[str, Any] | None) -> None:
+    """The conductor's lines from here on carry the plan's ``test_run`` (its handler's ``with_test_run_tag`` reset it
+    for the invocation, which has no User-Agent), so a log sweep drops an e2e plan's lines as it drops its requests'."""
+    tag_carried_run(logger, e2e_run(meta))
+
+
 def load(plan_id: str, now: datetime | None = None) -> PlanState | None:
     meta = ps.get_meta(table(), plan_id)
+    tag_lines(meta)
     if meta is None:
         return None
     rows = ps.get_steps(table(), plan_id)

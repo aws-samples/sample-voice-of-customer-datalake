@@ -1288,9 +1288,14 @@ or failed agreement shows there as a warning.
   parses as JSON, names no workspace and holds no long encoded run; the others are counted in `withheld`. The page,
   and the JSON download, say how many were not shown. The erasure by email and the retention window
   (voc-retention) tag each step inside one workspace with that workspace's id (`lambda/jobs/retention/workspaces.py`
-  `inside`), so those lines are held back here; a retention window's own lines read `DEPLOYMENT`. Known gap (TENETS.md
-  D8): a scheduled fan-out still runs as the deployment, so a line it writes while handling a workspace's item reads as
-  the deployment's unless it names the workspace's id. Anyone with CloudWatch access in the account still reads
+  `inside`), so those lines are held back here; a retention window's own lines read `DEPLOYMENT`. So does each
+  scope's pass of a scheduled fan-out (8.00.00): the memory scanner and memory retention, the brief dispatch, the
+  agent heartbeat, the trial expiry and the plugin tick tag each workspace's pass with its id and the deployment's
+  with `DEPLOYMENT` (`usage_meter.attributed`); and a public form, a room vote, a review link, an accepted webhook
+  delivery and a global MCP credential tag the rest of their request with the workspace their stored row names.
+  The stream Lambdas (`voc-chat-stream`, `voc-plan-step`) write every console line as JSON with its `workspace_id`
+  (`lambda/stream/src/lib/log-tags.ts`; UNATTRIBUTED until the run reads its claims). Still `UNATTRIBUTED`: a line
+  written before an entry point resolves its workspace, and one the erasure writes between two workspace steps. Anyone with CloudWatch access in the account still reads
   every line there: this holds the app's view, not the account's. A platform admin who needs a workspace's details
   enters that workspace (live-checked and audited); these routes are no way round that.
 - **Routes** (all admin-only, 403 otherwise, `Cache-Control: no-store`, every returned

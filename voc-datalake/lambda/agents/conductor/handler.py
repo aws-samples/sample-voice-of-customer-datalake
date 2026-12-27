@@ -37,6 +37,7 @@ from shared import agent_run_decisions as decisions
 from shared import plans_store as ps
 from shared.agent_runs_scope import run_scope
 from shared.aws import get_dynamodb_resource
+from shared.e2e_tag import with_test_run_tag
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.model_profile import model_profile_scope, profile_from_payload
@@ -420,9 +421,12 @@ def fail(event: dict) -> dict:
 
 
 def _plan_fail(event: dict) -> dict:
-    """The plan branch's catch-all. Records the error NAME only (a Cause may hold content)."""
+    """The plan branch's catch-all. Records the error NAME only (a Cause may hold content). The plan's META is read
+    first so the failure's lines carry an e2e plan's ``test_run`` (one GetItem, on this failure path only)."""
+    plan_id = str(event.get('plan_id') or '')
     name = str(dict_field(event, 'error').get('Error') or 'Error')[:100]
-    return plan_decide.stop(str(event.get('plan_id') or ''), f'The plan stopped on an internal error ({name}).')
+    plan_state.tag_lines(ps.get_meta(plan_state.table(), plan_id))
+    return plan_decide.stop(plan_id, f'The plan stopped on an internal error ({name}).')
 
 
 # Plan runs (``{run_kind: 'plan', plan_id}``, docs/assistant-plan-mode.md): the state machine's plan branch.
@@ -517,6 +521,9 @@ def handle(event: dict) -> dict:
 warm_at_init(get_dynamodb_resource)
 
 
+# Outermost: `test_run` reset for each invocation (it has no User-Agent); an e2e plan's lines get it from its META
+# (plan_state.tag_lines), as an API Lambda's from its request (shared/e2e_tag.py).
+@with_test_run_tag(logger)
 @instrumented_handler
 def lambda_handler(event: object, context: Any) -> dict:
     directive = handle(event if isinstance(event, dict) else {})

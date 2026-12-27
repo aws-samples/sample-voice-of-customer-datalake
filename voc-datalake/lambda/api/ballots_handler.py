@@ -126,7 +126,7 @@ from typing import TYPE_CHECKING, Any
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import ClientError
 
-from shared import deployment_freeze, project_access, project_gate, project_request_scope
+from shared import deployment_freeze, project_access, project_gate, project_request_scope, usage_meter
 from shared import prioritization_axes as axes_mod
 from shared.api import (
     api_handler,
@@ -1130,6 +1130,8 @@ def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
         raise ServiceError('Failed to read the voting session') from e
     if routed is None and deployment_freeze.deployment_moved():
         return False, None
+    # From here on the request's lines and calls are its board's workspace's, or the deployment's (TENETS.md D8).
+    usage_meter.attribute(None if routed is None else routed.ws)
     return True, routed.scope if routed is not None else None
 
 

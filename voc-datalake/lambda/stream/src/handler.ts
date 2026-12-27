@@ -11,6 +11,7 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 import { startHeartbeat, streamifyResponse, wrapStreamWithHeaders, writeJsonResponse } from './lib/streaming.js';
 import { measureInvocationCost } from './lib/invocation-cost.js';
+import { withLogTags } from './lib/log-tags.js';
 import { converseStream } from './bedrock/converse-stream.js';
 import { checkVerdicts, resolveModelOverride } from './bedrock/model-override.js';
 import { isWebSearchConfigured } from './tools/web-search.js';
@@ -128,5 +129,6 @@ async function streamRun(rawEvent: unknown, responseStream: NodeJS.WritableStrea
 }
 
 // One `invocation_cost` line per run, covering the final session write too
-// (lib/invocation-cost.ts; the sizing policy's CPU figure for this function).
-export const handler = streamifyResponse(measureInvocationCost(streamRun));
+// (lib/invocation-cost.ts; the sizing policy's CPU figure for this function); every console line of the run names
+// its workspace and, for e2e traffic, its test run (lib/log-tags.ts).
+export const handler = streamifyResponse(withLogTags(measureInvocationCost(streamRun)));

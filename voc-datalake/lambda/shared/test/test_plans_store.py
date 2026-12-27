@@ -37,6 +37,17 @@ def test_create_plan_stores_meta_with_fingerprint_and_one_row_per_step(table):
     assert ps.stored_plan(ps.get_meta(table, meta['plan_id']) or {}) == fixture_plan()
 
 
+@pytest.mark.parametrize(('given', 'stored'), [
+    ('e2e-20261226T090000Z', 'e2e-20261226T090000Z'), (None, None), ('', None), ('bad$id', None), ('a' * 65, None),
+])
+def test_create_plan_keeps_an_e2e_run_id_only_when_it_is_one_and_no_view_serves_it(table, given, stored):
+    meta = ps.create_plan(table, fixture_plan(), approver=APPROVER, conversation_id=None, now=NOW, test_run=given)
+    assert (ps.get_meta(table, meta['plan_id']) or {}).get('test_run') == stored
+    view = ps.plan_view(meta, ps.get_steps(table, meta['plan_id']))
+    assert 'test_run' not in view
+    assert 'test_run' not in ps.plan_summary_view(meta)
+
+
 def test_create_plan_indexes_the_plan_under_its_approver(table):
     first = _create(table)
     second = _create(table, now=NOW + timedelta(minutes=1))

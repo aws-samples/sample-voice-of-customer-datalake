@@ -154,6 +154,7 @@ from shared.api import api_handler, create_api_resolver, validate_int
 from shared.aws import get_dynamodb_resource
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.category_gate import read_categories_config, scope_in
+from shared.e2e_tag import e2e_run_id
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
@@ -1511,8 +1512,10 @@ def approve_plan():
     table, now = _agents_table(), store.utc_now()
     try:
         # Atomic: the create transaction takes one of plans_store.MAX_ACTIVE_PLANS slots or fails.
+        # An e2e approval's run id, from its User-Agent token as every API line's (never a body field): the
+        # conductor's and voc-plan-step's lines of the plan carry it (shared/e2e_tag.py).
         meta = plans_store.create_plan(table, plan, approver=approver, conversation_id=conversation_id, now=now,
-                                       approval_workspace=workspace)
+                                       approval_workspace=workspace, test_run=e2e_run_id(app.current_event.raw_event))
     except plans_store.PlanCapReached as full:
         raise ConflictError(str(full)) from full
     plans_store.launch_plan(table, meta, now=now)

@@ -43,7 +43,7 @@ from agents.graph import Node, WorkflowError, WorkflowGraph
 from agents.test.document_node_fixtures import AGENT
 from shared.logging import metrics as shared_metrics
 from shared.test.emf_fixtures import cold_start_metric_names
-from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
+from shared.test.instrumentation_fixtures import API_HANDLER_LAYERS, handler_layers
 
 AGENT_ID, RUN_ID = AGENT['agent_id'], 'ar_1'
 IDS = {'agent_id': AGENT_ID, 'run_id': RUN_ID}
@@ -799,8 +799,9 @@ class TestLambdaHandler:
         assert names == {'ColdStart'}
 
     def test_the_handler_wears_the_shared_instrumentation_stack_in_order(self):
-        """`@instrumented_handler`: logger, tracer, metrics, invocation cost, then the function itself."""
-        assert handler_layers(handler.lambda_handler) == INSTRUMENTED_HANDLER_LAYERS
+        """`@with_test_run_tag` outermost (an e2e plan's `test_run`, reset per invocation), then
+        `@instrumented_handler`: logger, tracer, metrics, invocation cost, then the function itself."""
+        assert handler_layers(handler.lambda_handler) == API_HANDLER_LAYERS
 
 
 class TestTheEventIdsReachEveryFinish:

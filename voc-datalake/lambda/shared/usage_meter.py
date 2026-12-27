@@ -24,7 +24,12 @@ shared/workspace.py ``resolve_workspace``, shared/ws_repo.py ``message_scope`` a
 event, 8.00.00) and shared/request_workspace.py ``request_workspace``, and for one ``with`` block (``attributed``) jobs/retention/workspaces.py ``inside``, each step a
 deployment-wide erasure or retention run takes inside one workspace (7.84.00), and a design worker's event
 (shared/design_references.py ``attributed_event_scope``, the settings worker's refresh and voc-design-capture's
-capture; design_capture/logo_job.py ``run_logo_render`` from its parsed request; 7.322.00). shared/test/
+capture; design_capture/logo_job.py ``run_logo_render`` from its parsed request; 7.322.00). Since 8.00.00 (G8) also
+each scope's pass of a scheduled fan-out, for that pass only (``attributed``, None the deployment's): the memory
+scanner's and memory retention's, the brief dispatch's, the agent heartbeat's (and its registry walk), the trial
+expiry's and the plugin tick's start of each workspace's run; and the entry points that find their workspace from a
+stored row: a global MCP credential's own (api/mcp_global_handler.py ``_attributed_to_token``), a public form's
+lookup row, a room vote's and a review link's routing row, an accepted webhook delivery's. shared/test/
 test_usage_meter.py pins those call sites. ``reset`` runs at each invocation
 (shared/invocation_cost.py ``measure_invocation_cost``), so a warm container never carries the last request's
 workspace into the next one, and shared/concurrency.py runs each task in a copy of its caller's context. A raw thread
@@ -104,21 +109,28 @@ class _AttributionTag(logging.Filter):
 logger.addFilter(_AttributionTag())
 
 
+def _attribution_of(workspace: str | None) -> str:
+    """``DEPLOYMENT`` for None, the id for a workspace id, UNATTRIBUTED for anything else (never a guessed workspace)."""
+    return DEPLOYMENT if workspace is None else workspace if is_workspace_id(workspace) else UNATTRIBUTED
+
+
 def attribute(workspace: str | None) -> None:
     """Count this context's Bedrock calls to ``workspace``; ``None`` is the deployment (``DEPLOYMENT``).
 
     ``UNATTRIBUTED``, or any other value that is not a workspace id, counts as UNATTRIBUTED, never as a guessed
     workspace.
     """
-    _attribution.set(DEPLOYMENT if workspace is None else workspace if is_workspace_id(workspace) else UNATTRIBUTED)
+    _attribution.set(_attribution_of(workspace))
 
 
 @contextlib.contextmanager
-def attributed(workspace: str) -> Generator[None]:
+def attributed(workspace: str | None) -> Generator[None]:
     """Count this context's calls (and tag its lines) to ``workspace`` inside the ``with`` block only, then to what was
     attributed before it, also when the block raises: a deployment-wide job's step inside one workspace
-    (jobs/retention/workspaces.py ``inside``, 7.84.00). A value that is not a workspace id is UNATTRIBUTED."""
-    token = _attribution.set(workspace if is_workspace_id(workspace) else UNATTRIBUTED)
+    (jobs/retention/workspaces.py ``inside``, 7.84.00), and each scope's pass of a scheduled fan-out (8.00.00). None
+    is the deployment (``DEPLOYMENT``), as for ``attribute``; any other value that is not a workspace id is
+    UNATTRIBUTED."""
+    token = _attribution.set(_attribution_of(workspace))
     try:
         yield
     finally:

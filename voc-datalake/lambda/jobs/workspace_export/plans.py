@@ -12,7 +12,8 @@ Each row with only the fields listed for its kind, an allow-list (test_plans.py 
 field the plan's writers set): what the plans API serves of it, its key, the approved plan itself (``plan_json``) and
 a step's writes the approver saw and accepted (``pending_json``, ``approved_pending_json``), the workspace's own
 record of what was approved. The approver is ``approver_sub``, a member's id, as an agent's ``owner_sub`` goes out;
-never ``approver_username``, the listing index's keys, the slot flag or the journal's counter (``LEFT_OUT``).
+never ``approver_username``, the listing index's keys, the slot flag, the journal's counter or an e2e approval's
+``test_run`` (``LEFT_OUT``).
 
 Plans approved before 7.617.00 have no registry row until the deployment's backfill has run
 (scripts/workspaces/plans_registry_backfill.py, its mark ``plans_store.BACKFILL_MARK``): until then each page of the
@@ -54,9 +55,10 @@ STEP_FIELDS: Final = (
 EVENT_FIELDS: Final = ('pk', 'sk', 'plan_id', 'seq', 'at', 'kind', 'summary', 'step_id', 'methodology')
 #: What the plan's writers set that the export leaves out, by row kind, each decided: the approver's name (the API
 #: never serves it), the listing index's keys and the hide that takes a plan off it, the slot flag, the journal's
-#: counter.
+#: counter, an e2e approval's run id (``test_run``: a log tag for the deployment's sweeps, 8.00.00).
 LEFT_OUT: Final[Mapping[str, frozenset[str]]] = {
-    'META': frozenset({'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot', 'event_seq', 'hidden_at', 'hidden_by'}),
+    'META': frozenset({'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot', 'event_seq', 'hidden_at', 'hidden_by',
+                       'test_run'}),
     'STEP': frozenset(),
     'EVT': frozenset(),
 }

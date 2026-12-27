@@ -72,7 +72,8 @@ HAND_WRITTEN_HANDLER_LAYERS = (*_POWERTOOLS_WRAPPERS, 'lambda_handler')
 # scope innermost (shared/model_profile.py, an e2e user's models).
 _MODEL_PROFILE_WRAPPER = os.path.join('shared', 'model_profile.py')
 INSTRUMENTED_HANDLER_LAYERS = (*_POWERTOOLS_WRAPPERS, _MODEL_PROFILE_WRAPPER, 'lambda_handler')
-# An API entry point adds `shared.e2e_tag.with_test_run_tag` outermost (`test_run` on e2e traffic).
+# An API entry point adds `shared.e2e_tag.with_test_run_tag` outermost (`test_run` on e2e traffic); so does the plan
+# conductor (agents/conductor/handler.py: reset per invocation, then set from an e2e plan's META).
 _E2E_TAG_WRAPPER = os.path.join('shared', 'e2e_tag.py')
 API_HANDLER_LAYERS = (_E2E_TAG_WRAPPER, *INSTRUMENTED_HANDLER_LAYERS)
 HAND_WRITTEN_API_HANDLER_LAYERS = (_E2E_TAG_WRAPPER, *HAND_WRITTEN_HANDLER_LAYERS)

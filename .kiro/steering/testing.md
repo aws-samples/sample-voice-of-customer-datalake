@@ -715,8 +715,13 @@ log events, so never try to "clean" logs: filter by the tag.
   `frontend/e2e/scripts/run-sharded.sh` sets one `E2E_TAG_RUN_ID` for all shards.
 - **Where it shows:** the API Gateway access log has `userAgent` (plus `resourcePath`, `integrationStatus`,
   `errorMessage`; `lib/stacks/api-access-log.ts`), and every log line of a tagged API Lambda invocation has
-  `test_run` (`lambda/shared/e2e_tag.py`, applied by `api_handler`). The TypeScript `voc-chat-stream` Lambda has no
-  `test_run`: filter its requests by the access log's `userAgent`.
+  `test_run` (`lambda/shared/e2e_tag.py`, applied by `api_handler`). The TypeScript `voc-chat-stream` and
+  `voc-plan-step` Lambdas tag every console line the same way (`lambda/stream/src/lib/log-tags.ts` `withLogTags`,
+  with the line's `workspace_id`). An assistant plan carries its approval's tag: `POST /agents/plans` stores the
+  request's run id on the plan's META (`test_run`, read from the User-Agent like every API line's, never from the
+  body), the plan conductor (`voc-agent-conductor`) puts it on its own lines for that plan and in each step's event,
+  and `voc-plan-step` tags its lines from that event (`carriedRunId`, the same token rule; an invalid value is
+  dropped). So `filter not ispresent(test_run)` drops an e2e plan's conductor and step lines too.
 - **Sweep queries (Logs Insights):**
 
 ```
@@ -734,7 +739,7 @@ filter not ispresent(test_run)
 - **Hand-made probes** against production (curl, scratch scripts) should send the token too
   (`curl -A "node voc-e2e/<label>"`), so they are excluded like the suite.
 - **A new API Lambda entry point** that does not use `api_handler` must apply `with_test_run_tag(logger)`
-  outermost, or its lines cannot be filtered.
+  outermost (a TypeScript one `withLogTags`), or its lines cannot be filtered.
 - Anyone can send the token, so it hides traffic only from the DEFAULT sweep; when investigating abuse, include it
   (`filter userAgent like /voc-e2e\//` shows every tagged request by IP).
 

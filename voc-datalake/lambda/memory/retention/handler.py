@@ -29,6 +29,7 @@ from aws_lambda_powertools.metrics import MetricUnit
 
 from shared import memory_policy as policy
 from shared import memory_store as store
+from shared import usage_meter
 from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
@@ -122,19 +123,22 @@ def _rotated(workspaces: list[WorkspaceScope], now: datetime) -> list[WorkspaceS
 
 def _sweep_one(table, now: datetime, time_left_ms, workspace: WorkspaceScope | None,
                archived: dict[str, int]) -> tuple[int, bool]:
-    """One partition set's sweep (the deployment's, or a workspace's): ``(checked, stopped on the time budget)``."""
-    checked = 0
-    for scope in policy.SCOPES:
-        for status in SWEPT_STATUSES:
-            for item in store.query_status(table, scope, status, attributes=DECISION_ATTRIBUTES, workspace=workspace):
-                if time_left_ms() < SAFETY_MARGIN_MS:
-                    logger.warning('Memory retention stopped on its time budget')
-                    return checked, True
-                checked += 1
-                reason = policy.should_archive(item, now)
-                if reason is not None and archive(table, item, reason, now):
-                    archived[reason] += 1
-    return checked, False
+    """One partition set's sweep (the deployment's, or a workspace's): ``(checked, stopped on the time budget)``. Its
+    lines are that scope's (shared/usage_meter.py ``attributed``, TENETS.md D8)."""
+    with usage_meter.attributed(None if workspace is None else workspace.ws):
+        checked = 0
+        for scope in policy.SCOPES:
+            for status in SWEPT_STATUSES:
+                for item in store.query_status(table, scope, status, attributes=DECISION_ATTRIBUTES,
+                                               workspace=workspace):
+                    if time_left_ms() < SAFETY_MARGIN_MS:
+                        logger.warning('Memory retention stopped on its time budget')
+                        return checked, True
+                    checked += 1
+                    reason = policy.should_archive(item, now)
+                    if reason is not None and archive(table, item, reason, now):
+                        archived[reason] += 1
+        return checked, False
 
 
 def _deployment_frozen(workspaces_name: str) -> BranchClosed | None:

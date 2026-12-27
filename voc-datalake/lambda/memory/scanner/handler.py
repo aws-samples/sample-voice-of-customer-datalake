@@ -40,6 +40,7 @@ from boto3.dynamodb.conditions import Key
 
 from shared import memory_policy as policy
 from shared import memory_store as store
+from shared import usage_meter
 from shared.aws import get_dynamodb_resource, get_sqs_client
 from shared.conversations import ASSISTANT_KIND, CONVERSATION_SK_PREFIX, USER_PARTITION_PREFIX
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
@@ -192,8 +193,9 @@ def _cursors(memory_table, sessions: list[dict]) -> dict[tuple[str | None, str],
         by_workspace.setdefault(key, (workspace, []))[1].append(str(session['session_id']))
     found: dict[tuple[str | None, str], dict] = {}
     for key, (workspace, ids) in by_workspace.items():
-        for session_id, cursor in store.get_cursors(memory_table, ids, workspace=workspace).items():
-            found[(key, session_id)] = cursor
+        with usage_meter.attributed(key):  # TENETS.md D8: a workspace's read logs as that workspace's
+            for session_id, cursor in store.get_cursors(memory_table, ids, workspace=workspace).items():
+                found[(key, session_id)] = cursor
     return found
 
 
@@ -256,11 +258,13 @@ def _deployment_frozen() -> BranchClosed | None:
 
 
 def _active(table, ws: str) -> bool:
-    try:
-        return is_active(table, ws)
-    except Exception:  # noqa: BLE001 - one workspace's read fault waits for the next run, see _in_active_workspaces
-        logger.warning('A workspace could not be read; its sessions are left for the next run', extra={'workspace_id': ws})
-        return False
+    with usage_meter.attributed(ws):  # its read's lines are that workspace's (TENETS.md D8)
+        try:
+            return is_active(table, ws)
+        except Exception:  # noqa: BLE001 - one workspace's read fault waits for the next run, see _in_active_workspaces
+            logger.warning('A workspace could not be read; its sessions are left for the next run',
+                           extra={'workspace_id': ws})
+            return False
 
 
 def _send_batch(messages: list[dict]) -> set[int]:
@@ -291,9 +295,11 @@ def scan_and_enqueue(now: datetime, time_left_ms) -> dict[str, int]:
             [store.session_message(s['session_id'], s['owner_sub'], workspace=s.get('workspace')) for s in batch])
         for index in sorted(accepted):
             session = batch[index]
-            store.save_cursor(memory_table, session['session_id'],
-                              {'owner_sub': session['owner_sub'], 'enqueued_at': now_iso(now)}, now=now,
-                              workspace=session.get('workspace'))
+            workspace = session.get('workspace')
+            with usage_meter.attributed(None if workspace is None else workspace.ws):
+                store.save_cursor(memory_table, session['session_id'],
+                                  {'owner_sub': session['owner_sub'], 'enqueued_at': now_iso(now)}, now=now,
+                                  workspace=workspace)
             enqueued += 1
     if enqueued:
         metrics.add_metric(name='MemorySessionsEnqueued', unit=MetricUnit.Count, value=enqueued)

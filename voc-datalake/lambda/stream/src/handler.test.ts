@@ -178,6 +178,18 @@ describe('handler', () => {
     expect(JSON.parse(costLines[0] ?? '')).toMatchObject({ message: 'invocation_cost', function_memory_size: 1024 });
     expect(costLines[0]).not.toContain('hello');
   });
+
+  it('tags the run\'s console lines with its workspace and an e2e request\'s test run (lib/log-tags.ts)', async () => {
+    const userAgent = 'node voc-e2e/e2e-20261226T090000Z';
+    await handler({ ...signedInEvent, headers: { 'User-Agent': userAgent } }, mockStream());
+    const lines = vi.mocked(console.log).mock.calls.map(([line]) => String(line));
+    const cost = lines.find((line) => line.includes('"invocation_cost"'));
+    // A run that names no workspace is the deployment's; the run id is the token's, the User-Agent never logged.
+    expect(JSON.parse(cost ?? '')).toMatchObject({
+      message: 'invocation_cost', workspace_id: 'DEPLOYMENT', test_run: 'e2e-20261226T090000Z',
+    });
+    expect(lines.join('\n')).not.toContain(userAgent);
+  });
 });
 
 /** The JSON body of the handler's one answer (writeJsonResponse's fourth argument). */
