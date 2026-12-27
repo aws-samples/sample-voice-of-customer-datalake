@@ -105,7 +105,7 @@ from boto3.dynamodb.conditions import Attr, ConditionBase
 
 from shared.archive_keys import archive_key_stem
 from shared.logging import logger
-from shared.radar_store import marker_key
+from shared.radar_store import content_key, marker_key
 from shared.raw_versions import RAW_PREFIX, ItemArchive, parse_item_key, raw_root
 from shared.silver_provenance import SILVER_PREFIX, silver_item_prefix
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope, partition_scope, s3_prefix, ws_table
@@ -747,7 +747,9 @@ def delete_silver_versions(s3: Any, bucket: str, item: Mapping[str, Any]) -> int
 
 
 def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str, Any]) -> tuple[int, int]:
-    """Delete one Radar review, its dedupe marker and its own raw objects; ``(reviews, raw files)``.
+    """Delete one Radar review, its dedupe marker, its content marker (G227: a hash of its text, so an erasure reaches
+    it; a second copy of the same text, if kept, is then counted again by its next import) and its own raw objects;
+    ``(reviews, raw files)``.
 
     Same order as ``delete_item``: raw first, then the marker, then the review row, so
     a crash leaves the review findable by the next scan (a marker left without its row
@@ -758,14 +760,19 @@ def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str,
     objects = _delete_own_raw_objects(s3, bucket, item)
     marker = marker_key(str(item['radar_brand']), str(item['feedback_id']))
     scope = item_scope(item)
+    content = content_key(str(item['radar_brand']), item, workspace=scope)
     if scope is None:
         radar_table.delete_item(Key=marker)
+        if content is not None:
+            radar_table.delete_item(Key=content)
         radar_table.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
     else:
-        # A workspace's review (7.336.00's R1): its own marker (never the deployment's of the same review), and the
+        # A workspace's review (7.336.00's R1): its own markers (never the deployment's of the same review), and the
         # row, through the workspace's view; its raw copy was under ``ws/{ws}/raw/`` (``_delete_own_raw_objects``).
         view = ws_table(scope, radar_table)
         view.delete_item({**marker, 'pk': scope.key(marker['pk'])})
+        if content is not None:
+            view.delete_item(content)
         view.delete_item({'pk': item['pk'], 'sk': item['sk']})
     logger.debug('Deleted one Radar review under its retention / erasure rule')
     return 1, objects

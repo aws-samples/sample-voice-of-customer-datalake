@@ -80,6 +80,7 @@ Table layout (`lambda/shared/radar_store.py`, `lambda/shared/radar_releases.py`)
 |---|---|---|
 | `RADAR#{brand}#ITEMS#{YYYY-MM}` | `{day}#{feedback_id}` | enriched review |
 | `RADARID#{brand}` | `{feedback_id}` | dedupe marker |
+| `RADARTEXT#{brand}` | `{day}#{sha256 of the text}` | content marker (8.00.00): the first stored copy of a review's written day and text counts, a later copy does not; `feedback_id` of the copy that counted |
 | `RADAR#{brand}#{metric}` | `{day}` | daily counter (`daily_total` with `sentiment_sum`, `daily_sentiment#…`, `daily_category#…`, `category_sentiment#…#…`) |
 | `RELEASE#{brand}` | `{first_date}#{id}` | news record (`kind`, `found_via`) |
 | `RADARSCAN` | `LOCK` / `LAST` | scan lock / latest scan outcome |
@@ -269,7 +270,7 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
   - Never `author` or an email.
   - `day` is the day the review was written (`radar_day`; for a row stored before `radar_day` existed, computed the same way from `source_created_at`), the date the review modal shows too. The modal adds a labelled "Source date" only when the source's own timestamp names another day.
   - The same review stored twice (same text and written day, e.g. a file imported twice) is listed once per page. Both stored copies are kept; nothing is deleted.
-  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count every stored copy. A review with no text is never merged with another one.
+  - The counts on the page come from that same reading: the brand total and per-sentiment counts (`GET /radar`, `GET /radar/brands/{brand}`), the daily trend, and each love / hate theme's count. So a second stored copy counts once, the counts follow the caller's category access like the list does, and "Read the 2 reviews" opens 2 (`shared/radar_counts.py`). A window holding more than 2,000 stored reviews falls back to the daily counters, which count each review once too: a second stored copy (same written day and text) fails the review's content marker (`RADARTEXT#{brand}` / `{day}#{sha256 of the text}`, `shared/radar_store.py`) and moves no counter (a copy stored before 8.00.00 has no marker, so a later copy of it counts once more; a review with no text is counted each time). An erasure of the review deletes its content marker with it. A review with no text is never merged with another one.
 - Paging: `next_cursor` is opaque base64url JSON of the last review's key. Pass it back as `cursor`; it is `null` at the end.
   - A request reads at most 1,000 stored reviews. A sparse filter can therefore answer fewer reviews (even none) with a cursor to go on.
   - A cursor that does not decode, names another brand or partition, or falls outside the window is a 400. So are an unknown sentiment and a malformed or out-of-window day.
