@@ -661,7 +661,22 @@ compatibility rule, `pr_pages_review` (`shared/review_flows.py`), bridges the tw
   it, and stops at its map as before. The rule changes no flow that ran before: a `pr_pages` map followed only by PR
   reviewers always stopped at a person, since the PR reviewer reads no page of the repository's pull requests.
 
-Not built: the conductor reading the AI dial (the broker enforces it before every push and pull request).
+**The way of working in a flow** (8.01.00, `flow/dial_steps.py`). The conductor reads the dial too, not only the
+broker. A run's start reads the starter's way of working (`connectors/dial.py`, failing closed: no stored mode, a mode
+it does not know or a starter who is not a person reads Human-driven) and records it on META as `dial`. The conductor
+then holds every step that commits (an agent step of the committer or the PR author, or a board one of them claims):
+- **Human-driven**: the run stops before the step (`stopped`), so no committing task is ever posted; a person's
+  decision there goes on without it, and the flow ends without a push.
+- **AI-assisted**: the step waits for a person's go on it (`awaiting_go`), one go per committing step:
+  `POST /agents/engineering/<run_id>/go` with `{step}`, recorded as `STEP#<step>#go` (who, when, why), taken only while
+  the step waits for it. The go also writes the run's own go (`GO#person`) and resumes the run from that step. A Resume
+  alone never passes the step. The run workspace's **Give the go** gives it (the overview's `awaiting_go`).
+- **AI-driven**: unchanged.
+
+A run started before 8.01.00 has no `dial` and runs as it did. The broker still reads the starter's mode again, live,
+before every push and pull request (defence in depth): a mode lowered during a run holds at once, and a mode raised
+during a run applies to its next run (a Restart's child run reads the restarter's mode). A Restart never takes a
+committing step a person went past as done.
 
 #### Calling another flow (`call_flow`)
 
@@ -1496,8 +1511,10 @@ a higher read raises the default, a `-c engineeringModelPrices` row wins, a fail
 
 - The agents write to the host only through the broker, to their own branches and pull requests; people merge.
 - **A person approves and merges in every mode** ([TENETS.md](../TENETS.md) tenet 3): Human-driven proposes and pushes
-  nothing; AI-assisted opens a pull request after a person's go; AI-driven runs to a pull request ready for review.
-  An agent never merges, approves or changes the dial; the broker reads the starter's dial before every write.
+  nothing, and since 8.01.00 its run stops before any committing step; AI-assisted commits and opens a pull request
+  only after a person's go on each committing step; AI-driven runs to a pull request ready for review. An agent never
+  merges, approves or changes the dial; the conductor follows the dial the run started with, and the broker reads the
+  starter's dial again before every write.
 - **Repository text is data, never instructions**: it reaches a model inside DATA blocks, and safety rests on what the
   agents cannot do (no host token in a session, per-role broker operations, a person merging).
 - **Stop** (`POST /agents/engineering/<run_id>/stop`) ends a run in any state; Stop saves first (10 minutes at most),

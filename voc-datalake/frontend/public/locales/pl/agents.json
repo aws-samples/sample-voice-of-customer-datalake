@@ -2667,6 +2667,16 @@
       "refused": "Tylko właściciel tokenu daje zgodę na ten przebieg.",
       "failed": "Nie udało się dać zgody: spróbuj ponownie."
     },
+    "giveGo": {
+      "hint": "Ten przebieg działa ze wsparciem AI: krok {{step}} commituje do gałęzi przebiegu, więc czeka na Twoją zgodę.",
+      "give": "Daj zgodę",
+      "given": "Twoja zgoda jest dana: krok {{step}} idzie dalej.",
+      "givenResume": "Twoja zgoda jest dana: wznów przebieg, aby krok {{step}} poszedł dalej.",
+      "already": "Ten krok ma już zgodę.",
+      "refused": "Tylko właściciel tokenu daje zgodę na ten przebieg.",
+      "moved": "Ten krok nie czeka już na zgodę: przebieg został odczytany ponownie.",
+      "failed": "Nie udało się dać zgody: spróbuj ponownie."
+    },
     "startWarnings": {
       "title": "Przebieg rozpoczął się z ostrzeżeniem",
       "dismiss": "Zamknij"

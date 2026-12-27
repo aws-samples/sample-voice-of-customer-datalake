@@ -2524,6 +2524,16 @@
       "refused": "Only the token's owner gives this run its go.",
       "failed": "The go could not be given: try again."
     },
+    "giveGo": {
+      "hint": "This run works AI-assisted: step {{step}} commits to the run's branch, so it waits for your go.",
+      "give": "Give the go",
+      "given": "Your go is given: step {{step}} goes on.",
+      "givenResume": "Your go is given: resume the run to go on with step {{step}}.",
+      "already": "A go was given on this step already.",
+      "refused": "Only the token's owner gives this run its go.",
+      "moved": "This step no longer waits for a go: the run was read again.",
+      "failed": "The go could not be given: try again."
+    },
     "startWarnings": {
       "title": "The run started with a warning",
       "dismiss": "Dismiss"

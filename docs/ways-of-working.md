@@ -13,6 +13,11 @@ mode.
 | **AI-assisted** | Also drafts, suggests and rewrites with the person, in the editor and in the chat. |
 | **AI-driven** (default) | Also lets autonomous agents and approved assistant plans write documents for the person. |
 
+For the engineering agents (8.01.00, [autonomous-engineering.md](autonomous-engineering.md) "The way of working in a
+flow"): a Human-driven person's run stops before any step that commits; an AI-assisted person's run waits at each
+committing step for a person's go (**Give the go** on the run); an AI-driven person's runs to its pull request. A run
+follows the mode its starter had when it started.
+
 The modes are cumulative: each one adds to the one before it. **AI-driven is the default for
 everyone, admins included**, so nothing changes on upgrade until an administrator moves someone.
 There is no deploy flag.

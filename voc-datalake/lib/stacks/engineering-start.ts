@@ -65,8 +65,9 @@ interface StartProps {
   engineeringTable: dynamodb.ITable;
   /** voc-agents: the administrators' hard cap row, read at a budgeted start. */
   agentsTable: dynamodb.ITable;
-  /** voc-aggregates: the model check's row, read at a first start and a restart naming a model (its one GetItem:
-   *  `StartReadsTheModelCheck`). */
+  /** voc-aggregates: the model check's row, read at a first start and a restart naming a model (its GetItem:
+   *  `StartReadsTheModelCheck`), and (8.01.00) the starter's way of working, its `mode` alone
+   *  (`StartReadsTheWayOfWorking`). */
   aggregatesTable: dynamodb.ITable;
   /** voc-workspaces (8.00.00, W7d): a workspace's status, which the start and the runtime read before they write. */
   workspacesTable: dynamodb.ITable;
@@ -95,6 +96,10 @@ const RUN_PARTITIONS = 'WS#*#RUN#*';
 
 /** The model check's row's partition (lambda/shared/model_pick.py CHECK_KEY's pk). */
 const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';
+/** (8.01.00) The people's flag partitions (lambda/shared/user_flags.py USERFLAGS_PREFIX; the way of working's row). */
+const START_PEOPLE_PARTITIONS = 'USERFLAGS#*';
+/** The way-of-working row's attributes a start may read: its key, and `mode` (connectors/dial.py MODE_ATTRIBUTE). */
+const START_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'mode'];
 
 /** One read `action` on `table`, held by `dynamodb:LeadingKeys` (`StringLike`) to the partition patterns `partitions`. */
 function keyedRead(sid: string, action: string, table: dynamodb.ITable,
@@ -154,6 +159,18 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'StartReadsTheModelCheck', actions: ['dynamodb:GetItem'], resources: [props.aggregatesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [MODEL_CHECK_PARTITION] } },
+  }));
+  // (8.01.00, G173) The way of working of the person starting a run (lambda/engineering/connectors/dial.py, read by
+  // handler.py `_start_dial`), written on its META for the conductor: a GetItem in the people's flag partitions alone,
+  // of the row's `mode` alone (a projection: any other attribute, or the whole item, is denied), as the broker's own
+  // `WaysOfWorking` statement (engineering-broker.ts).
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'StartReadsTheWayOfWorking', actions: ['dynamodb:GetItem'], resources: [props.aggregatesTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [START_PEOPLE_PARTITIONS] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': START_PEOPLE_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
   }));
   role.addToPrincipalPolicy(viaServices(props.kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['dynamodb']));
   role.addToPrincipalPolicy(new iam.PolicyStatement({

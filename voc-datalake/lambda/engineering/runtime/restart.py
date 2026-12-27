@@ -38,6 +38,7 @@ from engineering.coach.model import CutReply
 from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DONE as STEP_DONE
 from engineering.flow.conductor import GO, PASSED, Plan
+from engineering.flow.dial_steps import commits
 from engineering.flow.record import FAN_OUT, INHERITED, step_sk
 from engineering.learning.transcripts import MAX_CHUNK_BYTES, render
 from engineering.quality_gate.text import data_block, nonce
@@ -121,7 +122,8 @@ def inherited_steps(plan: Plan | None) -> list[str]:
     takes it as passed: the plan it approved is the parent's). A plan check the child does not inherit (one that did
     not pass, or one after where the list stopped) cuts the list at its planner's first step (an agent step of its
     planner's role), so the list stays a prefix of the flow: the child's reviewer reads only the child's own plans, so its planner
-    writes one again. None for a run without a flow."""
+    writes one again. (8.01.00) Never a committing step a person went past without it (``dial_steps.commits``). None
+    for a run without a flow."""
     if plan is None:
         return []
     found: list[str] = []
@@ -131,7 +133,11 @@ def inherited_steps(plan: Plan | None) -> list[str]:
             continue
         role = str(step.params.get('role', ''))
         passed = step.type != 'plan_check' or (state.status == STEP_DONE and state.verdict == GO)
-        if state.status not in (STEP_DONE, PASSED) or step.type == 'quality_gate' or role in PATCH_MAKERS or not passed:
+        # (8.01.00, G173) a committing step a person went past was never run (a Human-driven run stops before it): the
+        # child runs it under its own way of working
+        unrun_commit = state.status == PASSED and commits(step.type, step.params)
+        taken = state.status in (STEP_DONE, PASSED) and step.type != 'quality_gate' and role not in PATCH_MAKERS
+        if not taken or not passed or unrun_commit:
             break
         found.append(step_id)
     planners = {str(check.params.get('planner') or 'coordinator') for check_id, check in plan.flow.steps.items()

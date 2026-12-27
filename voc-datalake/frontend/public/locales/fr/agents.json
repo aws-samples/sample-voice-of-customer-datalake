@@ -2598,6 +2598,16 @@
       "refused": "Seul le propriétaire du jeton donne son feu vert à cette exécution.",
       "failed": "Le feu vert n’a pas pu être donné : réessayez."
     },
+    "giveGo": {
+      "hint": "Cette exécution fonctionne assistée par l'IA : l'étape {{step}} fait un commit sur la branche de l'exécution, elle attend donc votre feu vert.",
+      "give": "Donner le feu vert",
+      "given": "Votre feu vert est donné : l'étape {{step}} continue.",
+      "givenResume": "Votre feu vert est donné : reprenez l'exécution pour continuer l'étape {{step}}.",
+      "already": "Un feu vert a déjà été donné pour cette étape.",
+      "refused": "Seul le propriétaire du jeton donne son feu vert à cette exécution.",
+      "moved": "Cette étape n'attend plus de feu vert : l'exécution a été relue.",
+      "failed": "Le feu vert n'a pas pu être donné : réessayez."
+    },
     "startWarnings": {
       "title": "L’exécution a démarré avec un avertissement",
       "dismiss": "Masquer"

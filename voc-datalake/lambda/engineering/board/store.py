@@ -115,9 +115,12 @@ class PersonGo:
     at: str
     created: bool
     reason: str = ''
+    #: (8.01.00, G173) The committing step it is for ('' for the whole run's go: ``board/step_go.py``).
+    step: str = ''
 
     def view(self) -> dict[str, Any]:
-        return {'by': self.by, 'at': self.at, 'created': self.created, 'reason': self.reason or None}
+        return {'by': self.by, 'at': self.at, 'created': self.created, 'reason': self.reason or None,
+                'step': self.step or None}
 
 
 @dataclass(frozen=True)

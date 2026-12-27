@@ -206,6 +206,9 @@ const OverviewSchema = z.object({
     /** (7.52.00, gap I) The calls its start expanded (`<call>.<child>` steps of the flat copy): each call step, the
      *  flow it ran and that flow's revision; [] when the flow calls nothing. */
     expansion: expansionRecords,
+    /** (8.01.00) The committing step an AI-assisted run waits at for a person's go (`POST …/go` with that step); null
+     *  for none, and for an ended run. */
+    awaiting_go: maybeText.optional().transform((step) => step ?? null),
     models: RunModelsSchema.optional().transform((models) => models ?? { choice: null, roles: {} }),
   }),
   agents: eachOf(AgentSchema),
