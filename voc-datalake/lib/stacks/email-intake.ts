@@ -369,8 +369,9 @@ function intakeTopic(scope: Construct, props: EmailIntakeProps, queue: sqs.Queue
 /**
  * E3, the cut-over (removed the release after 8.00.00; a 7.09.05 inbox upgrades to 8.00.00 directly): S3 may
  * still send its event to the queue, from this bucket only, while a deploy replaces the S3 notification with the
- * topic. CloudFormation deletes the notification only in its cleanup, after the rule names the topic, so no email goes unqueued; one queued both ways is decided once (the
- * second finds its object gone, lambda/email_intake/handler.py).
+ * topic. CloudFormation deletes the notification only in its cleanup, after the rule names the topic, so no email
+ * goes unqueued; one queued both ways is decided once (the second finds its object gone,
+ * lambda/email_intake/handler.py).
  */
 function cutOverStatement(queue: sqs.Queue, bucket: s3.Bucket): void {
   queue.addToResourcePolicy(new iam.PolicyStatement({
