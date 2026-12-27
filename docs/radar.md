@@ -93,6 +93,26 @@ Inside a workspace every key above carries the workspace's prefix, `WS#{ws}#` (`
 
 The `voc-radar` table is in VocCoreStack: on demand, KMS, point-in-time recovery, retained on replacement, and protected by `-c protectData` (on by default) like the other data tables.
 
+### Rebuilding the counters
+
+The counters only ever go up with a stored review: an erasure that deletes a review (`voc-retention`'s `radar` phase)
+leaves its counts behind. `voc-datalake/scripts/retention/rebuild_radar_counters.py` (8.00.00) rebuilds them from the
+reviews that are stored, with the store's own bucketing (`radar_store.py` `counter_day`, `counter_metrics`,
+`counter_score`), as absolute values:
+
+```bash
+python scripts/retention/rebuild_radar_counters.py                    # dry run: what it would write
+python scripts/retention/rebuild_radar_counters.py --apply            # the deployment's Radar
+python scripts/retention/rebuild_radar_counters.py --apply --workspace ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8 --brand example-air
+```
+
+A counter no stored review produces is set to 0, never deleted, including a day whose every review was erased (a
+review and its counters land in one transaction, so none can still be on its way). The Scans are strongly consistent
+and each put is conditional on the row as it was read, so a review stored during the run makes that put refuse
+(`changed during rebuild`; run it again). A workspace's rows are written through its workspace layer, each partition
+named in its owner list first, and the run bumps the scope's Radar `version` so cached reads move on. It reads the
+table name from the core stack's `RadarTableName` output (`--radar-table` to name it).
+
 ## News: web search, Exa and the brand's feeds
 
 `voc-radar-scan` (VocProcessingStack) files the NEWS of each brand: product releases and new features, product announcements and launches, promotions, partnerships, and company news, also when they are published outside the brand's own domains. Competitor sites are never crawled: the scan reads search results, the brand's feeds, and at most a few article pages (for a missing date).

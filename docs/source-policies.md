@@ -357,7 +357,8 @@ How it works:
   [radar.md](radar.md)): each matching review row goes with its dedupe marker (`RADARID#<brand>`) and
   its own raw archive (`deleted_radar_items`). A workspace's own job reaches only that workspace's Radar reviews, by
   its owner list, never a Scan (`lambda/jobs/retention/radar_walk.py`). The brand's daily counters are kept: they hold
-  counts only, no content.
+  counts only, no content, and still count the erased reviews until an operator rebuilds them from the reviews left
+  (`scripts/retention/rebuild_radar_counters.py`, [radar.md](radar.md#rebuilding-the-counters)).
 - **Workspace artifacts that cited an erased item.** When a run deleted anything, its lineage passes read the
   projects of each scope it deleted from (through the project registry and the persona library, by Query, never a
   Scan; `lambda/jobs/retention/lineage.py`) for rows with `input_feedback_ids` or `evidence_feedback_ids`, and look
@@ -1096,7 +1097,7 @@ What it keeps:
 | An uploaded CSV / JSON file of the source that no remaining item points at | The worker finds an upload through the items that came from it. A file whose items were all deleted earlier (or point at a newer upload) is not reached; find it by its `source_id` S3 metadata under `raw/csv_upload/` / `raw/json_upload/` and delete it by hand |
 | The source profile, plugin settings, schedule and credentials | Deleting data is not removing the source. New reviews keep arriving until you disable the source (Data sources page) or remove its profile |
 | The source's watermark (`voc-watermarks`) | Kept on purpose: the next scheduled run continues from where it stopped and does not import the deleted history again. To re-import it, delete the source's `voc-watermarks` row by hand (admin role) |
-| Radar daily counters of the source's brand | Counts only, no content; Radar reads its love / hate themes from the reviews, which are gone |
+| Radar daily counters of the source's brand | Counts only, no content; Radar reads its love / hate themes from the reviews, which are gone. `scripts/retention/rebuild_radar_counters.py` brings the counts down to the reviews left |
 | Logs, run records and circuit-breaker rows of the source | Operational rows, not customer feedback |
 | The tombstones and the audit row | The record of the deletion (no content) |
 
