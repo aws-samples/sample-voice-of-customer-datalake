@@ -370,8 +370,10 @@ def test_a_typed_fable_id_not_granted_and_priced_here_is_said_not_enabled_never_
 
 
 def refused_here(mode: str) -> str:
-    """The advice check's pass where the mode is an owner's choice, or the deployment is switched off."""
-    return f'Fable 5.2 is refused here while the data retention is {mode}; nothing to do unless a role should run Fable.'
+    """The advice check's pass where the mode is an owner's choice, or the deployment is switched off (8.00.00: native
+    Bedrock Fable's alone, never Fable on Kiro)."""
+    return (f'Fable 5.2 on the native harness (Amazon Bedrock) is refused here while the data retention is {mode}; '
+            'nothing to do unless a native role should run Fable.')
 
 
 def _settings(env: dict[str, str], choices: dict[str, str]) -> Any:
@@ -605,9 +607,9 @@ UNREADABLE = 'unreadable;code=AccessDeniedException'
 #: What readiness says of it, and what a person checks (never "set the mode and redeploy", which cannot fix it).
 #: (7.616.00 round 2, F1: what refuses, and what does not) What readiness says of it.
 UNREADABLE_SAID = ("the Agents API could not read the data retention record (AccessDeniedException), so it refuses Fable "
-                   "choices (a role's model, a run's model, Enable of a flow whose role picks Fable) until it can; flows "
-                   'already enabled run on the record the runtime got at its last deploy. It reads the record again '
-                   'within a minute.')
+                   "choices on the native harness (a role's model, a run's model, Enable of a flow whose role picks "
+                   'Fable) until it can; flows already enabled run on the record the runtime got at its last deploy. '
+                   'It reads the record again within a minute.')
 #: The record's parameter as the Agents API is told it.
 RECORD_NAME = '/b-voc/engineering-fable/retention-mode'
 

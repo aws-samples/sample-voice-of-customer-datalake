@@ -158,3 +158,42 @@ def test_a_native_launch_reads_no_listing(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(handler, '_kiro_listed', _unread)
     argv, labels = handler._launch_model(ARGV, {}, 'fixer', _run(role_models={'fixer': 'fable'}))
     assert (argv[-1], labels) == (FABLE, {'model': FABLE, 'model_choice': 'fable'})
+
+
+#: (8.00.00, the owner's "kiro has the model listed so we should allow it to work") The account's Bedrock data
+#: retention as a reader may find it, never aws_review: switched off (-c engineeringFableRetention=false, the resource
+#: only reads), an owner's mode, none recorded, and a record the Agents API could not read.
+NOT_RETAINED = [{'ENGINEERING_FABLE_RETENTION': 'inherit', 'ENGINEERING_FABLE_RETENTION_SWITCH': 'off'},
+                {'ENGINEERING_FABLE_RETENTION': 'none'}, {},
+                {'ENGINEERING_FABLE_RETENTION': model_choice.unreadable('AccessDeniedException')}]
+NOT_RETAINED_IDS = ['switched-off', 'owners-none', 'no-record', 'unreadable']
+RETENTION_REFUSAL = "Fable needs this account's Bedrock data retention"
+
+
+@pytest.mark.parametrize('retention', NOT_RETAINED, ids=NOT_RETAINED_IDS)
+def test_fable_on_kiro_never_waits_on_the_bedrock_retention(monkeypatch: pytest.MonkeyPatch,
+                                                            retention: dict[str, str]):
+    """The save, the start, the launch and the judgement seats: Fable on Kiro follows the Kiro key's listing alone."""
+    env = {**KIRO, **retention}
+    assert model_choices.check('fable', ['fixer'], env, lambda: LISTED) == 'fable'
+    argv, model = harness_switch.with_model(ARGV, 'fixer', env, 'fable', LISTED)
+    assert (model, argv[argv.index('--kiro-model') + 1]) == ('claude-fable-5.2', 'claude-fable-5.2')
+    assert applied(Setting(on=True), env, LISTED).choices['hunter'] == f'{model_choice.KIRO_FABLE}claude-fable-5.2'
+    _set(monkeypatch, env)
+    monkeypatch.setattr(handler, '_kiro_listed', lambda: LISTED)
+    handler._refuse_native('fable', {}, '')
+
+
+@pytest.mark.parametrize('retention', NOT_RETAINED, ids=NOT_RETAINED_IDS)
+def test_native_fable_is_still_refused_by_the_same_retention(monkeypatch: pytest.MonkeyPatch,
+                                                             retention: dict[str, str]):
+    """The same deployment with the hunter alone on Kiro: the fixer's native Fable waits on aws_review, as before."""
+    env = {**KIRO, 'ENGINEERING_HARNESS': 'kiro:hunter', **retention}
+    with pytest.raises(model_choice.ModelChoiceError, match=RETENTION_REFUSAL):
+        model_choices.check('fable', ['fixer'], env, _unread)
+    with pytest.raises(RuntimeRefused, match=RETENTION_REFUSAL):
+        harness_switch.with_model(ARGV, 'fixer', env, 'fable')
+    _set(monkeypatch, env)
+    monkeypatch.setattr(handler, '_kiro_listed', _unread)
+    with pytest.raises(RuntimeRefused, match='the fixer runs on the native harness'):
+        handler._refuse_native('', {'fixer': 'fable'}, '')

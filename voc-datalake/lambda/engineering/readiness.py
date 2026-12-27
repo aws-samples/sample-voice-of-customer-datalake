@@ -953,9 +953,10 @@ def _unreadable_fix(settings: Settings) -> str:
 def _unreadable_said(code: str) -> str:
     """(7.616.00) What an unreadable record means, with the failed read's ``code``: the Agents API refuses Fable
     choices until it can read it; flows already enabled run on the runtime's own record (its last deploy's)."""
-    return (f'the Agents API could not read the data retention record ({code}), so it refuses Fable choices (a '
-            "role's model, a run's model, Enable of a flow whose role picks Fable) until it can; flows already enabled "
-            'run on the record the runtime got at its last deploy. It reads the record again within a minute.')
+    return (f'the Agents API could not read the data retention record ({code}), so it refuses Fable choices on the '
+            "native harness (a role's model, a run's model, Enable of a flow whose role picks Fable) until it can; "
+            'flows already enabled run on the record the runtime got at its last deploy. It reads the record again '
+            'within a minute.')
 
 
 def _retention(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> str | None:
@@ -1025,17 +1026,38 @@ def _refused(ctx: _Context, models: Mapping[str, tuple[str, ...]]) -> Check | No
 #: (7.614.00) What the check says where the deployment has no retention resource (no native role runs Fable).
 NO_FABLE_ROLE: Final = ('No role here runs Fable 5.2 on the native harness, so this deployment reads no data '
                         'retention mode.')
+#: (8.00.00, the owner's 2026-12-26 "allow it") What the check adds where a role of the flow runs Fable on Kiro (a
+#: person's choice, or the judgement seats' listed Fable): the mode and ``-c engineeringFableRetention`` hold native
+#: Bedrock Fable only, never Fable on Kiro (``model_choices.check``, ``harness_switch.with_model``).
+KIRO_FABLE_NOT_HELD: Final = ("Fable on Kiro (for {roles}) does not depend on this mode or on -c "
+                              "engineeringFableRetention: it runs the Fable model the Kiro key's listing names, under "
+                              "Kiro's terms (the kiro check names it).")
+
+
+def _kiro_fable_said(ctx: _Context) -> str:
+    """(8.00.00) ``KIRO_FABLE_NOT_HELD`` after a detail, for the flow's roles on Kiro whose own choice, else the
+    judgement seats' listed Fable (``Settings.judgement_kiro``), names Fable (``native_only``); '' for none."""
+    settings = ctx.settings
+    roles = [role for role in sorted(flow_roles(ctx.subject.definition) & settings.kiro_roles)
+             if native_only(settings.model_choices.get(role, '') or settings.judgement_kiro.get(role, ''))]
+    return f' {KIRO_FABLE_NOT_HELD.format(roles=", ".join(roles))}' if roles else ''
 
 
 def _fable_retention(ctx: _Context) -> Check:
     """(7.614.00) The account's data retention mode as the deployment recorded it, whatever the flow picks: advice,
     never required (Enable is never held by it; ``bedrock_models`` fails a flow that picks Fable). A warning while it is
     ``inherit``, ``default``, ``unknown`` or a mode the resource does not know (left as found); it passes, saying
-    Fable is refused
-    and how to change that, at an owner's mode (``OWNERS_MODES``) or with the deployment switched off; under the eu
-    scope, or with no mode recorded (no native role runs Fable), it passes saying so. (7.616.00) A record the Agents
-    API could not read (``model_choice.unreadable``) warns with the cause and what to check (``_unreadable_fix``),
-    switched on or off."""
+    Fable on the native harness is refused and how to change that, at an owner's mode (``OWNERS_MODES``) or with the
+    deployment switched off; under the eu scope, or with no mode recorded (no native role runs Fable), it passes saying
+    so. (7.616.00) A record the Agents API could not read (``model_choice.unreadable``) warns with the cause and what
+    to check (``_unreadable_fix``), switched on or off. (8.00.00) Each detail ends saying that Fable on Kiro, where the
+    flow has it, does not depend on the mode (``_kiro_fable_said``)."""
+    found = _fable_retention_found(ctx)
+    return replace(found, detail=f'{found.detail}{_kiro_fable_said(ctx)}')
+
+
+def _fable_retention_found(ctx: _Context) -> Check:
+    """``_fable_retention``'s check of the recorded mode alone (native Bedrock Fable's)."""
     record = ctx.settings.fable_retention
     mode = recorded_mode(record)
     if ctx.settings.inference_scope == 'eu':
@@ -1051,9 +1073,9 @@ def _fable_retention(ctx: _Context) -> Check:
         return Check('fable_retention', 'pass', f'Fable 5.2: data retention recorded as {mode} at the last deploy. '
                      f'{RETENTION_REREAD}', '', MODELS_DOCS)
     if record in OWNERS_MODES or ctx.settings.fable_retention_off:
-        return Check('fable_retention', 'pass', f'Fable 5.2 is refused here while the data retention is {mode}; '
-                     f'nothing to do unless a role should run Fable.{_why(record)} {RETENTION_ADVICE_FIX}', '',
-                     MODELS_DOCS)
+        return Check('fable_retention', 'pass', f'Fable 5.2 on the native harness (Amazon Bedrock) is refused here '
+                     f'while the data retention is {mode}; nothing to do unless a native role should run Fable.'
+                     f'{_why(record)} {RETENTION_ADVICE_FIX}', '', MODELS_DOCS)
     fix = f'{_put_refused_fix(record)} {RETENTION_REREAD}' if put_refused(record) else RETENTION_ADVICE_FIX
     return Check('fable_retention', 'warn', f'Fable 5.2: data retention is {mode}, needs {RETENTION_MODE}.'
                  f'{_why(record)}', fix, MODELS_DOCS)
