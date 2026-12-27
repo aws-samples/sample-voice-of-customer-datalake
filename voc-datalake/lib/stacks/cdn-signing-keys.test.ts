@@ -35,7 +35,7 @@ function fakeParameters(initial: Record<string, string> = {}) {
   return {
     store,
     get: vi.fn(async (name: string) => store.get(name)),
-    create: vi.fn(async (name: string, value: string, _keyId: string) => {
+    create: vi.fn(async (name: string, value: string) => {
       if (store.has(name)) throw Object.assign(new Error('exists'), { name: 'ParameterAlreadyExists' });
       store.set(name, value);
     }),
@@ -159,19 +159,34 @@ describe('handler: the key pair', () => {
     expect(result.Data?.PublicKeyPem).toBe(existing.publicKeyPem);
   });
 
-  it('copies the old secret\'s keypair once (the upgrade step): the same public key, no new one minted', async () => {
+  /** The upgrade step run twice over an old secret holding `old`. */
+  async function upgradeTwice() {
     const old = generateKeyPair();
     const parameters = fakeParameters();
     const secrets = fakeSecrets({ [LEGACY_SECRET]: JSON.stringify(old) });
     const generate = vi.fn(generateKeyPair);
-
     const first = await onEvent(createEvent('Update'), { parameters, secrets, generateKeyPair: generate });
     const second = await onEvent(createEvent('Update'), { parameters, secrets, generateKeyPair: generate });
+    return { old, parameters, generate, first, second };
+  }
+
+  it('copies the old secret\'s keypair (the upgrade step): no new one minted', async () => {
+    const { old, parameters, generate } = await upgradeTwice();
 
     expect(generate).not.toHaveBeenCalled();
     expect(JSON.parse(parameters.store.get(PARAMETER) ?? '{}')).toStrictEqual(old);
+  });
+
+  it('answers the old secret\'s public key on every upgrade update', async () => {
+    const { old, first, second } = await upgradeTwice();
+
     expect(first.Data?.PublicKeyPem).toBe(old.publicKeyPem);
     expect(second.Data?.PublicKeyPem).toBe(old.publicKeyPem);
+  });
+
+  it('copies the old secret\'s keypair once', async () => {
+    const { parameters } = await upgradeTwice();
+
     expect(parameters.create.mock.calls.filter(([name]) => name === PARAMETER)).toHaveLength(1);
   });
 

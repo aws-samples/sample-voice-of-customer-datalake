@@ -97,7 +97,7 @@ describe('an alarmed function without AGGREGATES_TABLE is named after its servic
       }
     }
     // Not vacuous: the chat API, the MCP endpoint and the engineering board are among them.
-    expect(found).toEqual(expect.arrayContaining(['voc-chat-api', 'voc-mcp-global-api', 'voc-engineering-board']));
+    expect(found).toStrictEqual(expect.arrayContaining(['voc-chat-api', 'voc-mcp-global-api', 'voc-engineering-board']));
     expect(misnamed).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 });

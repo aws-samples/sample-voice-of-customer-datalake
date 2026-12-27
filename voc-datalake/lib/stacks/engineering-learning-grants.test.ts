@@ -41,15 +41,26 @@ describe('the learning loop\'s and the flows\' memory steps\' grants', () => {
       .toStrictEqual({ Effect: 'Allow', actions, Condition: keys(partitions) });
   });
 
-  it('writes no skill, lesson, scorecard or memory row, and deletes nothing (8.00.00, G155)', () => {
+  const learningWrites = () => all.filter((statement) => statementActions(statement)
+    .some((action) => ['dynamodb:PutItem', 'dynamodb:UpdateItem'].includes(action)));
+
+  it('holds exactly its four statements (8.00.00, G155)', () => {
     expect(all.map((statement) => statement.Sid)).toStrictEqual(
       ['LearningCoachSkills', 'LearningRoleLessons', 'FlowMemoryReads', 'LearningLateReactions']);
-    const writes = all.filter((statement) => statementActions(statement)
-      .some((action) => ['dynamodb:PutItem', 'dynamodb:UpdateItem'].includes(action)));
+  });
+
+  it('writes no skill, lesson, scorecard or memory row (8.00.00, G155)', () => {
+    const writes = learningWrites();
     // (the late reaction failures' create-only rows alone: a repository's memory is the writer's op `repo_memory`)
     expect(writes.map((statement) => statement.Sid)).toStrictEqual(['LearningLateReactions']);
     expect(JSON.stringify(writes)).not.toMatch(/#SKILL#|#AMEM#|#SCORE#/);
+  });
+
+  it('deletes nothing (8.00.00, G155)', () => {
     expect(all.flatMap(statementActions).filter((action) => action.includes('Delete'))).toStrictEqual([]);
+  });
+
+  it('recalls the repository\'s memory and a person\'s (8.00.00, G155)', () => {
     expect(RECALL_MEMORY_PARTITIONS).toStrictEqual([REPOSITORY_MEMORY_PARTITIONS, 'WS#*#AMEM#PERSON#*']);
   });
 });

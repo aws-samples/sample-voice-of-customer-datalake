@@ -76,12 +76,18 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(Object.keys(PLAN_STEP_DELEGATES)).not.toContain('MANUAL_IMPORT_FUNCTION');
   });
 
+  const planStepInvokes = () => policyOf(template, 'AgentRuntimePlanStepRole')
+    .filter((s) => s.actions.includes('lambda:InvokeFunction'));
+
   it('invokes the Radar and engagement APIs by their exact names, in the one invoke statement (8.00.00)', () => {
-    const invoke = policyOf(template, 'AgentRuntimePlanStepRole').filter((s) => s.actions.includes('lambda:InvokeFunction'));
+    const invoke = planStepInvokes();
     const resources = invoke.map((s) => s.resource).join(' ');
     expect(resources).toContain(`:function:${RADAR_API_FUNCTION_BASE_NAME}-`);
     expect(resources).toContain(`:function:${ENGAGEMENT_API_FUNCTION_BASE_NAME}-`);
     for (const statement of invoke) expect(statement.actions).toStrictEqual(['lambda:InvokeFunction']);
+  });
+
+  it('names the Radar and engagement APIs to the plan step by their exact names (8.00.00)', () => {
     const variables = lambdaNamed(template, 'voc-plan-step').Environment.Variables;
     expect(JSON.stringify(variables.RADAR_FUNCTION)).toContain(`${RADAR_API_FUNCTION_BASE_NAME}-`);
     expect(JSON.stringify(variables.ENGAGEMENT_FUNCTION)).toContain(`${ENGAGEMENT_API_FUNCTION_BASE_NAME}-`);

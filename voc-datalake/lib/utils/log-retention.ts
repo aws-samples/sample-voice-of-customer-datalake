@@ -77,7 +77,7 @@ function watchLateFunctions(stack: cdk.Stack): void {
     validate: () => {
       for (const node of stack.node.findAll()) {
         const fn = withoutLogGroup(node);
-        if (fn !== undefined && fn.stack === stack) giveLogGroup(fn);
+        if (fn?.stack === stack) giveLogGroup(fn);
       }
       return [];
     },

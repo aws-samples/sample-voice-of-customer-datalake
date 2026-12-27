@@ -145,18 +145,26 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     expect(JSON.stringify(reads)).not.toMatch(/BatchGet|Scan/);
   });
 
-  it('write the skills\' and the Registry cards\' partitions with exactly the stores\' actions, keyed by dynamodb:LeadingKeys', () => {
+  const engineeringWrites = () => agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
+    && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
+
+  it('write the engineering table with exactly the stores\' actions, in five statements', () => {
     // (7.08.00: an administrator's accept, reject, rollback and benchmark, the skills store's transactions; 7.52.00: a
     // card made from a skill, its HEAD, create-only version and log rows and its listing row, nothing else; 7.53.00:
     // and the run requests' partition, below, in a statement of its own)
-    const writes = agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
-      && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
+    const writes = engineeringWrites();
     // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00: a connection's own
     // benchmark cases, PutItem alone, below; 8.00.00, G204: and the agent memory's, a person's curation: below)
     expect(writes.map((statement) => [...statement.actions].sort(byCodeUnit))).toStrictEqual(
       [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
+    expect(writes.map((statement) => statement.resource)).toStrictEqual(
+      Array.from({ length: 5 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+  });
+
+  it('write the skills\' and the Registry cards\' partitions and the benchmark cases\' keyed by dynamodb:LeadingKeys', () => {
+    const writes = engineeringWrites();
     expect(writes[1]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#BENCH#*'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
@@ -165,8 +173,9 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AGENTCARD#*'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
-    expect(writes.map((statement) => statement.resource)).toStrictEqual(
-      Array.from({ length: 5 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+  });
+
+  it('reach no AWS Agent Registry', () => {
     // (the Registry is in-app only, owner decision 7.52.00: no AWS Agent Registry client, so no grant of it)
     expect(JSON.stringify(agentsGrants(on()))).not.toMatch(/agent-registry|bedrock-agentcore:.*Registry/);
   });

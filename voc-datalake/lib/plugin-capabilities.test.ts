@@ -102,15 +102,21 @@ describe('the generated capability tables (8.00.00)', () => {
     expect(readFileSync(path.join(__dirname, '..', file), 'utf8')).toBe(generated);
   });
 
-  it('names each capability where the plugins declare it', () => {
+  const declaring = (flag: 'issueAnalytics' | 'scraperConfigs' | 'githubAppSignIn' | 's3Trigger' | 'browser') =>
+    Object.entries(pluginCapabilityTable(PLUGINS).plugins).filter(([, entry]) => entry[flag]).map(([id]) => id);
+
+  it.each([
+    ['issueAnalytics', ['github_issues']],
+    ['githubAppSignIn', ['github_issues']],
+    ['scraperConfigs', ['webscraper']],
+    ['s3Trigger', ['s3_import']],
+    ['browser', ['web_reviews']],
+  ] as const)('names %s where the plugins declare it', (flag, ids) => {
+    expect(declaring(flag)).toStrictEqual(ids);
+  });
+
+  it('names the connectors where the plugins declare them', () => {
     const { plugins } = pluginCapabilityTable(PLUGINS);
-    const declaring = (flag: 'issueAnalytics' | 'scraperConfigs' | 'githubAppSignIn' | 's3Trigger' | 'browser') =>
-      Object.entries(plugins).filter(([, entry]) => entry[flag]).map(([id]) => id);
-    expect(declaring('issueAnalytics')).toStrictEqual(['github_issues']);
-    expect(declaring('githubAppSignIn')).toStrictEqual(['github_issues']);
-    expect(declaring('scraperConfigs')).toStrictEqual(['webscraper']);
-    expect(declaring('s3Trigger')).toStrictEqual(['s3_import']);
-    expect(declaring('browser')).toStrictEqual(['web_reviews']);
     const connectors = Object.entries(plugins)
       .flatMap(([id, entry]): Array<[string, unknown]> => (entry.connectors ? [[id, entry.connectors]] : []));
     expect(Object.fromEntries(connectors))

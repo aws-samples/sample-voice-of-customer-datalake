@@ -150,7 +150,8 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
   });
   const wafLogGroups = (result: SynthResult, stack: string) => Object.values(templateOf(result, stack)
     .findResources('AWS::Logs::LogGroup'))
-    .filter((group) => JSON.stringify(group.Properties?.LogGroupName).includes('aws-waf-logs-'));
+    // (a log group CDK names itself carries no LogGroupName, and JSON.stringify(undefined) is no string: read it as null)
+    .filter((group) => JSON.stringify(group.Properties?.LogGroupName ?? null).includes('aws-waf-logs-'));
 
   it('is absent from the default synth: no logging configuration and no aws-waf-logs- group in any stack', () => {
     for (const stack of SHAPES.default.stackNames) {
@@ -159,20 +160,30 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
     }
   });
 
-  it.each([
+  const WAF_ACLS = [
     ['VocWebSearchStack', 'FrontendWebAcl', 'voc-frontend-waf'],
     ['VocApiStack', 'ApiWebAcl', 'voc-api-waf'],
-  ] as const)('%s logs %s to its own aws-waf-logs- group, Authorization and Cookie redacted', (stack, acl, baseName) => {
-    const template = templateOf(SHAPES.performanceTier, stack);
-    const configs = template.findResources('AWS::WAFv2::LoggingConfiguration');
-    expect(Object.keys(configs)).toStrictEqual([`${acl}Logging`]);
-    const logging = LoggingSchema.parse(configs[`${acl}Logging`]?.Properties);
+  ] as const;
+  const wafLogging = (stack: string, acl: string) => {
+    const configs = templateOf(SHAPES.performanceTier, stack).findResources('AWS::WAFv2::LoggingConfiguration');
+    return { names: Object.keys(configs), logging: LoggingSchema.parse(configs[`${acl}Logging`]?.Properties) };
+  };
+
+  it.each(WAF_ACLS)('%s logs %s alone, Authorization and Cookie redacted', (stack, acl) => {
+    const { names, logging } = wafLogging(stack, acl);
+    expect(names).toStrictEqual([`${acl}Logging`]);
     expect(logging.ResourceArn).toStrictEqual({ 'Fn::GetAtt': [acl, 'Arn'] });
     expect(logging.RedactedFields.map((field) => field.SingleHeader.Name)).toStrictEqual(['authorization', 'cookie']);
+  });
+
+  it.each(WAF_ACLS)('%s sends %s to its aws-waf-logs- group by the ARN WAF takes', (stack, acl, baseName) => {
     // The group's ARN without `:*` (WAF refuses the CloudFormation `Arn` form) and in the ACL's own region.
-    const destination = JSON.stringify(logging.LogDestinationConfigs[0]);
+    const destination = JSON.stringify(wafLogging(stack, acl).logging.LogDestinationConfigs[0]);
     expect(destination).toContain(`:log-group:aws-waf-logs-${baseName}-`);
     expect(destination).not.toContain(':*');
+  });
+
+  it.each(WAF_ACLS)('%s keeps one aws-waf-logs- group (for %s) for a month', (stack, _acl, baseName) => {
     const groups = wafLogGroups(SHAPES.performanceTier, stack);
     expect(groups).toHaveLength(1);
     // The operational retention (lib/utils/log-retention.ts LOG_RETENTION, one month), never kept forever.

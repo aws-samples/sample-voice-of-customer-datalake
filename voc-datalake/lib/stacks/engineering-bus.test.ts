@@ -244,8 +244,8 @@ describe('the engineering bus', () => {
     // Its grant's detail types (api-engineering-voice.ts) are the router's for that source (bus/senders.py API_TYPES).
     const senders = fs.readFileSync(path.join(__dirname, '../../lambda/engineering/bus/senders.py'), 'utf8');
     const apiTypes = /^API_TYPES = frozenset\(\{([^}]*)\}\)$/m.exec(senders)?.[1] ?? '';
-    expect([...apiTypes.matchAll(/'([a-z_.]+)'/g)].map((found) => found[1]).sort())
-      .toStrictEqual([...ENGINEERING_API_DETAIL_TYPES].sort());
+    expect([...apiTypes.matchAll(/'([a-z_.]+)'/g)].map((found) => found[1] ?? '').sort(byCodeUnit))
+      .toStrictEqual([...ENGINEERING_API_DETAIL_TYPES].sort(byCodeUnit));
   });
 
   it('keeps the bus\'s policy under EventBridge\'s 10,240 characters, every generated name at its longest (7.51.02)', () => {
@@ -605,7 +605,7 @@ describe('the engineering bus', () => {
     expect(JSON.stringify(env.ENGINEERING_WORKSPACE_BUCKET)).toMatch(WORKSPACE_IMPORT);
   });
 
-  it('lets the runtime\'s supervisor alone invoke the report builder, by name, and keeps its failed builds in the DLQ', () => {
+  it('lets the runtime\'s supervisor alone invoke the report builder, by an identity grant', () => {
     const on = template('on');
     const reports = functionId(on, ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
     // (8.00.00) Its caller is the runtime's supervisor role (an identity grant: no resource-based permission).
@@ -619,10 +619,18 @@ describe('the engineering bus', () => {
     const [text = ''] = asking;
     expect([/EngineeringSupervisorRole/.test(text), text.includes('"lambda:InvokeFunction"'),
       text.includes(':function:voc-engineering-reports-')]).toStrictEqual([true, true, true]);
-    const supervisor = Object.values(on.findResources('AWS::Lambda::Function'))
+  });
+
+  it('tells the runtime\'s supervisor the report builder\'s name', () => {
+    const supervisor = Object.values(template('on').findResources('AWS::Lambda::Function'))
       .find((fn) => JSON.stringify(fn.Properties?.FunctionName ?? '').includes('"voc-engineering-runtime-"'));
     expect(JSON.stringify(supervisor?.Properties?.Environment?.Variables?.ENGINEERING_REPORTS_FUNCTION))
       .toMatch(/voc-engineering-reports-/);
+  });
+
+  it('keeps the report builder\'s failed builds in the DLQ, never retried', () => {
+    const on = template('on');
+    const reports = functionId(on, ENGINEERING_REPORTS_FUNCTION_BASE_NAME);
     const configs = Object.values(on.findResources('AWS::Lambda::EventInvokeConfig'))
       .filter((config) => JSON.stringify(config.Properties?.FunctionName).includes(`"${reports}"`));
     expect(configs.map((config) => config.Properties)).toMatchObject([{

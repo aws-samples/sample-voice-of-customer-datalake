@@ -27,12 +27,14 @@ const leading = (partitions: string[]) => ({ 'ForAllValues:StringLike': { 'dynam
 const withAction = (roleId: string, action: string) => dynamodb(roleId).filter((s) => s.actions.includes(action));
 
 describe('the partitions, one workspace id per pattern', () => {
-  it('names each scope family the code writes and reads', () => {
-    expect(DAY_PARTITIONS).toStrictEqual(['DATE#*', `WS#${ONE}#DATE#*`]);
-    expect(COUNTER_PARTITIONS).toStrictEqual(['METRIC#*', `WS#${ONE}#METRIC#*`]);
-    expect(CHECK_PARTITIONS).toStrictEqual(['AGGREGATES_CHECK', `WS#${ONE}#AGGREGATES_CHECK`]);
-    expect(JOB_PARTITIONS).toStrictEqual(['JOB#category_reprocess', `WS#${ONE}#JOB#category_reprocess`]);
-    expect(META_PARTITIONS).toStrictEqual(['METRIC#meta', `WS#${ONE}#METRIC#meta`]);
+  it.each([
+    ['days', DAY_PARTITIONS, ['DATE#*', `WS#${ONE}#DATE#*`]],
+    ['counters', COUNTER_PARTITIONS, ['METRIC#*', `WS#${ONE}#METRIC#*`]],
+    ['check rows', CHECK_PARTITIONS, ['AGGREGATES_CHECK', `WS#${ONE}#AGGREGATES_CHECK`]],
+    ['reprocess jobs', JOB_PARTITIONS, ['JOB#category_reprocess', `WS#${ONE}#JOB#category_reprocess`]],
+    ['version meta', META_PARTITIONS, ['METRIC#meta', `WS#${ONE}#METRIC#meta`]],
+  ])('names the %s family the code writes and reads, the deployment\'s and one workspace\'s', (_family, partitions, expected) => {
+    expect(partitions).toStrictEqual(expected);
   });
 });
 
@@ -49,7 +51,7 @@ describe('the voc-aggregates-check job', () => {
   });
 
   it('is told the three tables it reads', () => {
-    expect(Object.keys(check().Environment.Variables)).toEqual(
+    expect(Object.keys(check().Environment.Variables)).toStrictEqual(
       expect.arrayContaining(['FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'WORKSPACES_TABLE']));
   });
 

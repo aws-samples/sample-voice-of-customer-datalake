@@ -572,10 +572,15 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
       .toStrictEqual(deletes.map(() => ['CIRCUIT#*', `WS#${ONE_WORKSPACE}#CIRCUIT#*`]));
   });
 
-  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/, and (8.00.00, G210) the quarantine (no read, no delete)', () => {
+  /** The ingestor roles' grants of `action` on the raw data bucket. */
+  const rawGrants = (action: string) => {
     const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
-    const rawGrants = (action: string) => grantsOf(template, action)
+    return grantsOf(template, action)
       .filter((grant) => grant.roles.some((role) => roleIds.has(role)) && JSON.stringify(grant.resource).includes('RawData'));
+  };
+
+  it('lets every ingestor role put raw objects only under raw/ and ws/{one id}/raw/, and (8.00.00, G210) the quarantine', () => {
+    const roleIds = new Set(ingestorFunctions().map((fn) => fn.Role['Fn::GetAtt'][0]));
     // One statement per role (the prefixes folded into one by CDK's policy minimization).
     const puts = rawGrants('s3:PutObject').map((grant) => JSON.stringify(grant.resource));
     expect(puts).toHaveLength(roleIds.size);
@@ -588,6 +593,9 @@ describe('VocIngestionStack ingestor secrets and raw writes', () => {
       const others = [workspaceRaw, '"/raw/*"', ...quarantine].reduce((left, place) => left.split(place).join(''), resource);
       expect(others, 'no other raw-bucket prefix').not.toMatch(/\/[a-z*?_]+\/?\*?"/);
     }
+  });
+
+  it('lets no ingestor role read or delete a raw object', () => {
     const readsOrDeletes = ['s3:GetObject*', 's3:DeleteObject*', 's3:DeleteObject'].flatMap((action) => rawGrants(action));
     expect(readsOrDeletes).toStrictEqual([]);
   });

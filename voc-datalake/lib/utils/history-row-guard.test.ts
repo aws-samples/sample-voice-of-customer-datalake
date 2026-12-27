@@ -104,8 +104,8 @@ function attachedHistoryPolicies(key: string): string[] {
   return arns.flatMap((arn) => {
     const imported = ImportSchema.safeParse(arn);
     const local = RefSchema.safeParse(arn);
-    const target = imported.success ? exported.get(imported.data['Fn::ImportValue'])
-      : local.success ? `${stack}/${local.data.Ref}` : undefined;
+    const localTarget = local.success ? `${stack}/${local.data.Ref}` : undefined;
+    const target = imported.success ? exported.get(imported.data['Fn::ImportValue']) : localTarget;
     const policyId = target?.split('/')[1] ?? '';
     return policyId.startsWith(HISTORY_POLICY_ID_PREFIX) ? [withoutHash(policyId).slice(HISTORY_POLICY_ID_PREFIX.length)] : [];
   });
@@ -121,19 +121,26 @@ describe('plugin config history rows across every stack', () => {
     expect(Object.keys(WRITERS).filter((key) => !writers.some((holder) => holder.key === key))).toStrictEqual([]);
   });
 
-  it('makes the three history policies once, in VocCoreStack, each one Deny on the history partition', () => {
-    const made = all.filter((holder) => holder.key.includes(`/${HISTORY_POLICY_ID_PREFIX}`));
-    expect(made.map((holder) => holder.key).sort(byCodeUnit)).toStrictEqual(['DeleteOnly', 'NoWrites', 'PutOnly']
+  const madePolicies = () => all.filter((holder) => holder.key.includes(`/${HISTORY_POLICY_ID_PREFIX}`));
+
+  it('makes the three history policies once, in VocCoreStack', () => {
+    expect(madePolicies().map((holder) => holder.key).sort(byCodeUnit)).toStrictEqual(['DeleteOnly', 'NoWrites', 'PutOnly']
       .map((variant) => `VocCoreStack/${HISTORY_POLICY_ID_PREFIX}${variant}`));
-    for (const policy of made) {
-      const variant = policy.key.split(HISTORY_POLICY_ID_PREFIX)[1] ?? '';
-      expect(policy.statements).toHaveLength(1);
-      const [deny] = policy.statements;
-      expect(deny?.Effect).toBe('Deny');
-      expect([deny?.Action ?? []].flat().sort(byCodeUnit)).toStrictEqual(DENIED[variant]);
-      expect(deny?.Condition).toStrictEqual(CONDITION);
-      expect(onAggregates(deny ?? { Action: [] })).toBe(true);
-    }
+  });
+
+  it.each(['DeleteOnly', 'NoWrites', 'PutOnly'])('makes %s one statement, a Deny of its actions', (variant) => {
+    const policy = madePolicies().find((holder) => holder.key === `VocCoreStack/${HISTORY_POLICY_ID_PREFIX}${variant}`);
+    expect(policy?.statements).toHaveLength(1);
+    const deny = policy?.statements[0];
+    expect(deny?.Effect).toBe('Deny');
+    expect([deny?.Action ?? []].flat().sort(byCodeUnit)).toStrictEqual(DENIED[variant]);
+  });
+
+  it.each(['DeleteOnly', 'NoWrites', 'PutOnly'])('holds %s\'s Deny to the history partition on voc-aggregates', (variant) => {
+    const policy = madePolicies().find((holder) => holder.key === `VocCoreStack/${HISTORY_POLICY_ID_PREFIX}${variant}`);
+    const deny = policy?.statements[0];
+    expect(deny?.Condition).toStrictEqual(CONDITION);
+    expect(onAggregates(deny ?? { Action: [] })).toBe(true);
   });
 
   it.each(writers.filter((holder) => holder.kind === 'role').map((holder) => [holder.key]))(

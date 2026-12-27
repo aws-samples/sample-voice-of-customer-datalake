@@ -781,25 +781,41 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
     expect(rendered).not.toContain('-----BEGIN RSA PRIVATE KEY-----');
   });
 
-  it('keeps the key pair and the design tokens in SSM SecureStrings; the old secrets are retired, exported (8.00.00)', () => {
-    const template = synthCoreTemplate();
+  /** The retired secrets' logical ids, in code-unit order (core-cdn-signing.ts keepRetiredSecrets). */
+  const retiredSecrets = () => Object.keys(synthCoreTemplate().findResources('AWS::SecretsManager::Secret')).sort(byCodeUnit);
+  /** The key pair custom resources' properties. */
+  const signingKeyProps = () => Object.values(synthCoreTemplate().findResources('Custom::CdnSigningKeys'))
+    .map((resource) => z.object({ Properties: z.record(z.string(), z.unknown()) }).parse(resource).Properties);
+
+  it('retires the two old secrets one release and keeps their exports (8.00.00)', () => {
     // Retired one release (core-cdn-signing.ts keepRetiredSecrets): their ARNs stay exported for the deployed
     // VocApiStack, which imported them, under the names it imported (the logical ids are unchanged).
-    const retired = Object.keys(template.findResources('AWS::SecretsManager::Secret')).sort(byCodeUnit);
+    const retired = retiredSecrets();
     expect(retired.map((id) => id.replace(/[0-9A-F]{8}$/, ''))).toStrictEqual(['CdnSigningKeySecret', 'DesignIntegrationsSecret']);
-    const exported = JSON.stringify(template.toJSON()['Outputs']);
+    const exported = JSON.stringify(synthCoreTemplate().toJSON()['Outputs']);
     for (const id of retired) expect(exported).toContain(`ExportsOutputRef${id}`);
+  });
+
+  it('keeps the key pair and the design tokens in SSM SecureStrings the one custom resource is named (8.00.00)', () => {
     // CloudFormation creates no SecureString: the custom resource is handed the names, the key and the old secrets'
     // ARNs to copy from once, never a value.
-    const keys = Object.values(template.findResources('Custom::CdnSigningKeys'))
-      .map((resource) => z.object({ Properties: z.record(z.string(), z.unknown()) }).parse(resource).Properties);
+    const keys = signingKeyProps();
     expect(keys).toHaveLength(1);
     const props = itemAt(keys, 0);
     expect([props['ParameterName'], props['DesignParameterName'], props['RemoveOnDelete']]).toStrictEqual(
       ['/voc/cdn/signing-key', '/voc/design/integrations', 'false']);
+  });
+
+  it('hands the custom resource the old secrets to copy from once, by reference (8.00.00)', () => {
+    const retired = retiredSecrets();
+    const props = itemAt(signingKeyProps(), 0);
     expect(props['LegacySecretName']).toStrictEqual({ Ref: retired.find((id) => id.startsWith('CdnSigningKeySecret')) });
     expect(props['LegacyDesignSecretName']).toStrictEqual(
       { Ref: retired.find((id) => id.startsWith('DesignIntegrationsSecret')) });
+  });
+
+  it('hands the custom resource no value: names, the key and the old secrets only (8.00.00)', () => {
+    const props = itemAt(signingKeyProps(), 0);
     expect(Object.keys(props).filter((name) => !['ServiceToken', 'ParameterName', 'KeyId', 'LegacySecretName',
       'DesignParameterName', 'LegacyDesignSecretName', 'RemoveOnDelete'].includes(name))).toStrictEqual([]);
   });

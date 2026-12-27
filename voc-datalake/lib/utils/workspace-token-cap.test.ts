@@ -79,18 +79,37 @@ describe('the daily token cap per workspace (G34)', () => {
     expect([capPolicies(template), envOf(template, 'Caller')[WORKSPACE_DAILY_TOKENS_ENV]]).toStrictEqual([[], undefined]);
   });
 
-  it('with it, the env on every model caller only, and one exact policy on their roles only, never a runtime\'s', () => {
-    const template = synth({ workspaceDailyTokens: '2000000' });
+  const capped: { template?: Template } = {};
+  /** The synth with the flag, made once for the tests below. */
+  const withCap = (): Template => {
+    capped.template ??= synth({ workspaceDailyTokens: '2000000' });
+    return capped.template;
+  };
+  /** The one cap policy of the synth with the flag, as `[logical id, resource]`. */
+  const capPolicy = () => {
+    const [entry] = capPolicies(withCap());
+    return entry ?? ['', undefined];
+  };
+
+  it('with it, the env on every model caller only, never a Lambda without a model', () => {
+    const template = withCap();
     expect([envOf(template, 'Caller')[WORKSPACE_DAILY_TOKENS_ENV], envOf(template, 'Other')[WORKSPACE_DAILY_TOKENS_ENV],
       envOf(template, 'NoModel')[WORKSPACE_DAILY_TOKENS_ENV]]).toStrictEqual(['2000000', '2000000', undefined]);
     expect(envOf(template, 'Caller')[WORKSPACE_TOKENS_TABLE_ENV]).toStrictEqual({ Ref: expect.stringMatching(/^Aggregates/) });
-    const [entry, ...others] = capPolicies(template);
+  });
+
+  it('with it, one policy, attached by its ARN to the model callers\' roles only, never a runtime\'s', () => {
+    const [, ...others] = capPolicies(withCap());
     expect(others).toStrictEqual([]);
-    const [policyId, policy] = entry ?? ['', undefined];
+    const [policyId, policy] = capPolicy();
     // Attached by its ARN on each role (a role of another stack imports it), never through the policy's own Roles.
     expect(policy?.Properties.Roles).toBeUndefined();
-    const roles = rolesAttaching(template, policyId);
+    const roles = rolesAttaching(withCap(), policyId);
     expect([roles.length, roles.every((id) => /^(Caller|Other)ServiceRole/.test(id))]).toStrictEqual([2, true]);
+  });
+
+  it('with it, the policy reads and counts one workspace id\'s TOKENS rows exactly, never another row', () => {
+    const [, policy] = capPolicy();
     expect(policy?.Properties.PolicyDocument.Statement).toStrictEqual([
       expect.objectContaining({
         Sid: 'WorkspaceDailyTokens', Action: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],

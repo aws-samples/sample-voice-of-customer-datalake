@@ -48,27 +48,47 @@ export function bundledPlugins(): PluginManifest[] {
   return bundled;
 }
 
-/** One plugin's capabilities (each line of the table, and the web app's manifest's `capabilities`). */
-export function capabilitiesOf(plugin: PluginManifest): PluginCapabilities {
-  const ingestor = plugin.infrastructure.ingestor;
-  const connectors = plugin.capabilities?.connectors;
+type IngestorManifest = PluginManifest['infrastructure']['ingestor'];
+type ConnectorsManifest = NonNullable<PluginManifest['capabilities']>['connectors'];
+
+/** The flags an ingestor's manifest block sets (all false without one). */
+function ingestorFlags(ingestor: IngestorManifest): Pick<PluginCapabilities,
+  'ingestor' | 'scheduled' | 'githubAppSignIn' | 'browser' | 'webSearch'> {
   return {
     ingestor: ingestor?.enabled === true,
     scheduled: ingestor?.enabled === true && ingestor.schedule !== undefined,
+    githubAppSignIn: ingestor?.githubAppSignIn === true,
+    browser: ingestor?.browser === true,
+    webSearch: ingestor?.webSearch === true,
+  };
+}
+
+/** The `connectors` entry of a plugin's line: present only when the manifest declares connectors. */
+function connectorsEntry(connectors: ConnectorsManifest): Pick<PluginCapabilities, 'connectors'> {
+  if (connectors === undefined) return {};
+  return {
+    connectors: {
+      identityField: connectors.identityField,
+      kind: connectors.kind,
+      ...(connectors.sourceSuffix === undefined ? {} : { sourceSuffix: connectors.sourceSuffix }),
+    },
+  };
+}
+
+/** One plugin's capabilities (each line of the table, and the web app's manifest's `capabilities`). */
+export function capabilitiesOf(plugin: PluginManifest): PluginCapabilities {
+  const { ingestor, scheduled, githubAppSignIn, browser, webSearch } = ingestorFlags(plugin.infrastructure.ingestor);
+  return {
+    ingestor,
+    scheduled,
     s3Trigger: plugin.infrastructure.s3Trigger?.enabled === true,
     updatesItems: plugin.capabilities?.updatesItems === true,
     issueAnalytics: plugin.capabilities?.issueAnalytics === true,
     scraperConfigs: plugin.capabilities?.scraperConfigs === true,
-    githubAppSignIn: ingestor?.githubAppSignIn === true,
-    browser: ingestor?.browser === true,
-    webSearch: ingestor?.webSearch === true,
-    ...(connectors === undefined ? {} : {
-      connectors: {
-        identityField: connectors.identityField,
-        kind: connectors.kind,
-        ...(connectors.sourceSuffix === undefined ? {} : { sourceSuffix: connectors.sourceSuffix }),
-      },
-    }),
+    githubAppSignIn,
+    browser,
+    webSearch,
+    ...connectorsEntry(plugin.capabilities?.connectors),
   };
 }
 

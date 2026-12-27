@@ -65,7 +65,7 @@ describe('voc-feedback indexes by id and by channel', () => {
       { AttributeName: 'gsi6pk', KeyType: 'HASH' }, { AttributeName: 'gsi6sk', KeyType: 'RANGE' },
     ]);
     expect(gsi6?.Projection).toStrictEqual({ ProjectionType: 'KEYS_ONLY' });
-    expect(definitions).toEqual(expect.arrayContaining([
+    expect(definitions).toStrictEqual(expect.arrayContaining([
       { AttributeName: 'gsi6pk', AttributeType: 'S' }, { AttributeName: 'gsi6sk', AttributeType: 'S' },
     ]));
   });

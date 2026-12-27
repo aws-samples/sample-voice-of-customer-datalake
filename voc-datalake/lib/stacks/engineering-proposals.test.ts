@@ -95,7 +95,7 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       const writes = writer().filter((statement) => actionsOf(statement).some((action) => WRITES.includes(action)));
       expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:DeleteItem');
       expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:BatchWriteItem');
-      for (const statement of writes) expect(LEARNING).toEqual(expect.arrayContaining(partitionsOf(statement)));
+      for (const statement of writes) expect(LEARNING).toStrictEqual(expect.arrayContaining(partitionsOf(statement)));
       expect(writes.every((statement) => partitionsOf(statement).length > 0)).toBe(true);
     });
 

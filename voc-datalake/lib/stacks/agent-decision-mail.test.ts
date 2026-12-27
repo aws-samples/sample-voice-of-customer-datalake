@@ -17,9 +17,11 @@ import { DECISION_MAIL_FUNCTION_ENV, DECISION_MAIL_PARTITIONS } from './agent-de
 const EMAIL_FROM = 'noreply@voc.example.com';
 const withEmail = () => synthProcessingTemplate({ withIndexes: true, context: { emailFrom: EMAIL_FROM } });
 const withoutEmail = () => synthProcessingTemplate({ withIndexes: true });
-let apiWithEmail: Template | undefined;
-const settingsWithEmail = () => serviceEnvironment((apiWithEmail ??= Template.fromStack(buildApiStack({ emailFrom: EMAIL_FROM }))),
-  'voc-settings-api');
+const apiWithEmail: { template?: Template } = {};
+const settingsWithEmail = () => {
+  apiWithEmail.template ??= Template.fromStack(buildApiStack({ emailFrom: EMAIL_FROM }));
+  return serviceEnvironment(apiWithEmail.template, 'voc-settings-api');
+};
 
 beforeAll(() => {
   withEmail();

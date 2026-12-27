@@ -23,17 +23,22 @@ describe("the agents' memory refusal lift", () => {
   const settings = roles.get('VocApiStack/SettingsLambdaRole') ?? [];
   const retention = roles.get('VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy') ?? [];
 
-  it('lets the settings API read the refusals by key and put a lift, nothing more, on voc-engineering', () => {
+  it('lets the settings API read the refusals by key on voc-engineering, in one statement', () => {
     const [reads, ...more] = allowing(settings, 'dynamodb:GetItem');
     expect(more).toStrictEqual([]);
     expect(JSON.stringify(reads?.Condition)).toContain(JSON.stringify({ 'dynamodb:LeadingKeys': [TOMBSTONES, LIFTS] }));
+  }, SYNTH_TIMEOUT_MS);
+
+  it('lets the settings API put a lift on voc-engineering, in one statement', () => {
     const [puts, ...otherPuts] = allowing(settings, 'dynamodb:PutItem');
     expect(otherPuts).toStrictEqual([]);
     expect(JSON.stringify(puts?.Condition)).toContain(JSON.stringify({ 'dynamodb:LeadingKeys': [LIFTS] }));
-    for (const action of ['dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem']) {
-      expect(allowing(settings, action), action).toStrictEqual([]);
-    }
-  }, SYNTH_TIMEOUT_MS);
+  });
+
+  it.each(['dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'])(
+    'gives the settings API no %s on voc-engineering', (action) => {
+      expect(allowing(settings, action)).toStrictEqual([]);
+    });
 
   it("lets voc-retention read the refusals by key, so an erasure after a lift refuses again", () => {
     const reads = allowing(retention, 'dynamodb:GetItem');
