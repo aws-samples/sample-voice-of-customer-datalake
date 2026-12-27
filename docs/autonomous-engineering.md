@@ -3,9 +3,10 @@
 > **Status: partly built.** Each section says what is not built yet. It is all deployed by default:
 > `-c engineeringAgents=false` leaves it out. Nothing here costs anything until an administrator connects a repository and
 > starts a run (TENETS.md tenet 7), but the deploy changes one account-wide setting: it sets Amazon Bedrock's data
-> retention in the region to `aws_review` for the whole AWS account, so that Claude Fable 5.2 can run, unless
-> `-c engineeringFableRetention=false` or `-c inferenceScope=eu` ([Fable 5.2 and the data
-> retention](#fable-52-and-the-data-retention-761400)).
+> retention in the region to `aws_review` for the whole AWS account, so that Claude Fable 5.2 can run on Amazon
+> Bedrock, unless `-c engineeringFableRetention=false` or `-c inferenceScope=eu` ([Fable 5.2 and the data
+> retention](#fable-52-and-the-data-retention-761400)). Fable on Kiro does not depend on that setting: it follows the
+> Kiro key's listing.
 
 Names in this doc are base names: the stack adds the deployment prefix and `-<account>-<region>`, so the agent role
 `voc-eng-fixer` is `[<prefix>-]voc-eng-fixer-<account>-<region>`. `<ws>` in a key is the engineering scope: the
@@ -1325,8 +1326,9 @@ token cap (a session row's `input_tokens`). Kiro is not changed.
 
 ### Fable 5.2 and the data retention (7.614.00)
 
-Fable 5.2 runs only where the account's Bedrock data retention mode, in the region, is `aws_review`. The deployment
-sets it, on by default (`-c engineeringFableRetention`). Under it AWS keeps Fable's inputs and outputs within AWS for
+Fable 5.2 on the native harness (Amazon Bedrock) runs only where the account's Bedrock data retention mode, in the
+region, is `aws_review`. The deployment sets it, on by default (`-c engineeringFableRetention`). The mode, the switch
+and the retention record concern native Bedrock Fable only; Fable on Kiro follows the Kiro key's listing (below). Under it AWS keeps Fable's inputs and outputs within AWS for
 up to 30 days and may review flagged traffic; nothing goes to the provider. It is account-wide in the region, and
 Bedrock then invokes only models that support the mode, for every application. A person's erasure here cannot reach
 AWS's copy of what the agents sent Fable.
@@ -1339,7 +1341,10 @@ matching for both; the listing read at the Registry save, the run's start and ea
 `-c engineeringKiroRegion`); while the listing names no Fable model, or the key has not been listed yet, the save and the
 start refuse it, saying to refresh the models on the Kiro CLI card. That call runs under Kiro's terms, outside this
 account's Bedrock data retention mode, and its retention and review are Kiro's (as for every model a session on Kiro
-calls); the Registry and the run's model field say so beside the choice. An erasure here reaches neither copy.
+calls); the Registry and the run's model field say so beside the choice. So `-c engineeringFableRetention=false`, a
+mode other than `aws_review` (`none`, `inherit`, `unknown`) or a record the Agents API cannot read never refuses Fable
+on Kiro: it runs wherever the listing names it (`model_choices.check`, `harness_switch.with_model`; readiness's
+`fable_retention` says so for a flow with such a role). An erasure here reaches neither copy.
 
 The Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web
 search surface's GPT models were checked in us-west-2 on 2026-12-23; Nova Sonic (the voice personas) was checked in
@@ -1352,7 +1357,8 @@ applications' models, and a model added to a feature's list before its own check
 of each such feature it deploys. The way out is the warning's: `pluginStatus.web_reviews` false in cdk.context.json
 (the web search surface), `-c voicePersonas=false`, or drop them from `-c customModels`.
 
-`-c engineeringFableRetention=false` only stops this deployment setting the mode: an account already at aws_review (by
+`-c engineeringFableRetention=false` only stops this deployment setting the mode (native Bedrock Fable is then refused
+unless the account is already set; Fable on Kiro does not depend on it): an account already at aws_review (by
 an earlier deploy, by hand, or by another deployment or application) keeps it, and its unchecked models may be refused
 there. Set it back only where this deployment set it (`FableRetentionPut` output `true`), never where the account's
 owner chose aws_review, after checking the region's other models: Fable then stops for every deployment there (one
@@ -1373,8 +1379,9 @@ nobody there) or when every role runs on Kiro. It records the mode in the output
 `/[<prefix>-]voc/engineering-fable/retention-mode`. The runtime gets the mode in its environment; the Agents API reads
 the parameter at request time, cached up to 60 seconds (the statement `FableRetentionRecordRead`, which also reads the
 price record, in `AgentsApiEngineeringPolicy`, the Agents API role's managed policy held by VocCoreStack;
-`lib/stacks/api-engineering-readiness.ts`). Every reader enables Fable only on exactly `aws_review`, else refuses it by
-name at the save, the start and each launch. Readiness's `fable_retention` warns until then.
+`lib/stacks/api-engineering-readiness.ts`). Every reader enables native Fable only on exactly `aws_review`, else
+refuses it by name at the save, the start and each launch; a role on Kiro never reads the record. Readiness's
+`fable_retention` warns until then.
 
 **Its price.** $8 in, $40 out, $0.20 cache read, $10 cache write per million tokens (the Price List's global standard
 tier), the dearest input, output and cache write the runtime lists (an unpriced model counts at the dearest figure of

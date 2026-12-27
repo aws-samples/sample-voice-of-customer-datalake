@@ -78,3 +78,24 @@ def test_a_native_roles_fable_save_is_unchanged(lambda_context: Any, monkeypatch
     """No role on Kiro: the Fable save is the retention's alone, as before (no listing asked for)."""
     _env(monkeypatch, RETAINED)
     assert _put(lambda_context, 'fable')[0] == 200
+
+
+#: (8.00.00) -c engineeringFableRetention=false on an account left at inherit: the record any reader finds.
+SWITCHED_OFF = {'ENGINEERING_FABLE_RETENTION': 'inherit', 'ENGINEERING_FABLE_RETENTION_SWITCH': 'off'}
+
+
+def test_the_registry_saves_a_kiro_roles_fable_with_the_retention_switched_off(lambda_context: Any,
+                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fable on Kiro runs under Kiro's terms, outside the account's Bedrock retention: the switch never holds it."""
+    _env(monkeypatch, {**KIRO, **SWITCHED_OFF})
+    _listed(LISTED)
+    status, body = _put(lambda_context, 'fable')
+    assert (status, body['model_choice']) == (200, 'fable')
+
+
+def test_a_native_roles_fable_save_is_refused_with_the_retention_switched_off(lambda_context: Any,
+                                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    _env(monkeypatch, {**KIRO, 'ENGINEERING_HARNESS': 'kiro:hunter', **SWITCHED_OFF})
+    _listed(LISTED)
+    status, body = _put(lambda_context, 'fable')
+    assert (status, "Fable needs this account's Bedrock data retention" in body.get('error', '')) == (400, True)
