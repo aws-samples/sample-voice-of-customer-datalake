@@ -171,7 +171,7 @@ import {
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
-import { engineeringObjectEnvironment, grantEngineeringObjects } from './retention-engineering-objects';
+import { engineeringObjectEnvironment, grantEngineeringObjects, scheduleEngineeringTranscripts } from './retention-engineering-objects';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
@@ -888,7 +888,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
       EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
-      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket),   // (7.582.00) its runs' objects
+      // (7.582.00) its runs' objects; (8.01.00, G124) the transcripts' lifetime (-c engineeringTranscriptDays)
+      ...engineeringObjectEnvironment(props.engineering?.workspaceBucket, worker),
       ...voiceScratchErasureEnvironment(worker),   // (12-13) the voice sessions' scratch, with the voice personas
       ...migrationDefaultEnvironment(worker, props.engineering !== undefined),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
@@ -912,5 +913,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.
     events.Schedule.cron({ hour: '4', minute: '15' }),
     events.RuleTargetInput.fromObject({ mode: 'retention' }));
+  // (8.01.00, G124) the engineering transcripts' daily expiry, its deletes recorded first (no fixed cost).
+  scheduleEngineeringTranscripts(worker, fn, uniqueName, props.engineering?.workspaceBucket);
   return fn;
 }

@@ -430,7 +430,10 @@ with the engineering agents, by default (`-c engineeringAgents=false` leaves the
 - **The workspace**: the `voc-eng-workspace` bucket (private, KMS, versioned, kept under `-c protectData`), keys
   `ws/<ws>/runs/<run>/<agent>/commits/<full sha>/<package | _kind>/attempt-<n>/<name>` and reports
   `ws/<ws>/reports/<run>/<level>/<subject>/v<nnnn>.json`, create-only. Denied reads count in
-  `EngineeringWorkspaceDeniedReads` (alarm `engineering-denied-reads`). Not built: a retention; nothing expires yet.
+  `EngineeringWorkspaceDeniedReads` (alarm `engineering-denied-reads`). Since 8.01.00 the agents' transcripts
+  (`…/_transcripts/…`) of an ended run expire after 365 days (`-c engineeringTranscriptDays=<n>` sets another lifetime):
+  once a day voc-retention deletes every version past it, each page's `AUDIT#delete` row in `voc-engineering` first
+  (`lambda/jobs/retention/engineering_transcripts.py`), never by S3's lifecycle. Nothing else of a run expires.
 - **The reads**: `GET /agents/engineering/<run_id>/board`, `…/conversation`, `…/reports`,
   `…/reports/<level>/<subject>`, administrators only (404 with `-c engineeringAgents=false`; no MCP tool).
 

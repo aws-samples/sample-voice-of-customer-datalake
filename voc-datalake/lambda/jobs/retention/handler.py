@@ -25,6 +25,9 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
   since 7.615.00); and frees
   the workspace's one-erasure lock when it ends.
 
+(8.01.00, G124) A third, ``{"mode": "engineering_transcripts"}``, once a day with the engineering agents: the
+engineering agents' transcripts past their lifetime (365 days, ``-c engineeringTranscriptDays``) deleted, each page's
+``AUDIT#delete`` row first (engineering_transcripts.py).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
@@ -186,6 +189,7 @@ from jobs.retention import (
     engineering_actors,
     engineering_lineage,
     engineering_objects,
+    engineering_transcripts,
     erasure_audit,
     exports,
     form_tests,
@@ -1608,6 +1612,11 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                           'workspaces': tables.get(members.STORE_MEMBERS)},
                                   get_s3_client(), RAW_DATA_BUCKET, _lambda_clock(context),
                                   lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == engineering_transcripts.MODE:   # (8.01.00, G124) the engineering transcripts' daily expiry
+        return engineering_transcripts.handle(
+            event, _tables(), get_s3_client(), ENGINEERING_WORKSPACE_BUCKET,
+            engineering_transcripts.lifetime_days(os.environ), _lambda_clock(context),
+            lambda payload: invoke_lambda_async(context.function_name, payload), workspaces.utc_now)
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
