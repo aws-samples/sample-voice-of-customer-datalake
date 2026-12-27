@@ -39,9 +39,12 @@ interface PersonaHeaderActionsProps {
   readonly isDeleting: boolean
 }
 
-/** An item that waits while its step is on its way: still listed, "Saving…" under it, doing nothing. */
-function waiting(entry: RowMenuAction, busy: boolean, t: TFunction<'projectDetail'>): RowMenuAction {
-  return busy ? { ...entry, reason: t('personas.actionWorking') } : entry
+/** A step an item starts, as its mutation says whether it is on its way. */
+interface ItemStep { readonly isPending: boolean }
+
+/** An item that waits while its `step` is on its way: still listed, "Saving…" under it, doing nothing. */
+function waiting(entry: RowMenuAction, step: ItemStep, t: TFunction<'projectDetail'>): RowMenuAction {
+  return step.isPending ? { ...entry, reason: t('personas.actionWorking') } : entry
 }
 
 /** The editor's items, in the menu's order, those not offered here left out. */
@@ -53,19 +56,19 @@ function editorEntries(props: PersonaHeaderActionsProps, open: { talk: () => voi
     entries.push({ kind: 'action', id: 'talk', label: t('voice.talkTo', { name: persona.name }), icon: Mic, onSelect: open.talk })
   }
   if (canPromote) {
-    entries.push(waiting({ kind: 'action', id: 'promote', label: t('personas.promote.button'), icon: Building2, onSelect: () => promote.mutate() }, promote.isPending, t))
+    entries.push(waiting({ kind: 'action', id: 'promote', label: t('personas.promote.button'), icon: Building2, onSelect: () => promote.mutate() }, promote, t))
   }
   if (protection !== undefined) {
     entries.push(waiting({
       kind: 'action', id: 'protect', label: isProtected ? t('personas.unprotect') : t('personas.protect'), icon: isProtected ? Lock : LockOpen,
       onSelect: () => protection.setProtected(persona.persona_id, !isProtected),
-    }, protection.isPendingFor(persona.persona_id), t))
+    }, { isPending: protection.isPendingFor(persona.persona_id) }, t))
   }
   entries.push(
-    waiting({ kind: 'action', id: 'avatar', label: t('personas.regenerateAvatar'), icon: RefreshCw, onSelect: open.avatar }, avatar.isPending, t),
+    waiting({ kind: 'action', id: 'avatar', label: t('personas.regenerateAvatar'), icon: RefreshCw, onSelect: open.avatar }, avatar, t),
     { kind: 'action', id: 'edit', label: t('personas.editPersona'), icon: Pencil, onSelect: props.onEdit },
     { kind: 'separator', id: 'delete-group' },
-    waiting({ kind: 'action', id: 'delete', label: t('personas.deletePersona'), icon: Trash2, onSelect: props.onDelete, danger: true }, props.isDeleting, t),
+    waiting({ kind: 'action', id: 'delete', label: t('personas.deletePersona'), icon: Trash2, onSelect: props.onDelete, danger: true }, { isPending: props.isDeleting }, t),
   )
   return entries
 }

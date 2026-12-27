@@ -46,15 +46,15 @@ function withoutVersionSuffix(title: string): string | null {
   return isVersioned ? title.slice(0, start) : null
 }
 
+/** `title` with every terminal ` (vN)` removed, the last first. */
+function withoutVersionSuffixes(title: string): string {
+  const shorter = withoutVersionSuffix(title)
+  return shorter === null ? title : withoutVersionSuffixes(shorter)
+}
+
 /** NFKC, collapsed whitespace, and every terminal ` (vN)` removed (split_versioned_title). */
 function unversionedTitle(title: string): string {
-  let clean = title.normalize('NFKC').split(/\s+/).filter(Boolean).join(' ')
-  let shorter = withoutVersionSuffix(clean)
-  while (shorter !== null) {
-    clean = shorter
-    shorter = withoutVersionSuffix(clean)
-  }
-  return clean
+  return withoutVersionSuffixes(title.normalize('NFKC').split(/\s+/).filter(Boolean).join(' '))
 }
 
 /** `title` without a trailing ` — <label>` (whitespace, separator, label), else null. */
