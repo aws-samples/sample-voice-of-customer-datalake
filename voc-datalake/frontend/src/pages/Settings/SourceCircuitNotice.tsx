@@ -2,9 +2,10 @@
  * @fileoverview "Paused after repeated failures" notice on a Settings source card.
  * @module pages/Settings/SourceCircuitNotice
  *
- * Shown while the plugin's circuit breaker is tripped (plugins/_shared/circuit_breaker.py):
- * every run is skipped and the schedule was turned off. Turning the source back on
- * resets it; an admin can also reset it without turning the schedule on.
+ * Shown while the plugin's circuit breaker is tripped (plugins/_shared/circuit_breaker.py): every run of that breaker
+ * is skipped until it is reset. Since 8.00.00 no trip turns the schedule off (the plugin's one rule fans the tick out
+ * to every workspace), so the notice points to Reset, an admin's; turning a schedule that was turned off by hand back
+ * on also closes the breaker (useSourceSchedule.ts).
  */
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react'
@@ -76,7 +77,7 @@ export default function SourceCircuitNotice({ circuit, isAdmin, resetting, reset
               </p>
             </Tooltip>
           )}
-          <p className="text-muted">{t('sourceCard.circuit.enableResets')}</p>
+          <p className="text-muted">{t('sourceCard.circuit.skippedUntilReset')}</p>
           {resetFailed && <p className="text-warn" role="alert">{t('sourceCard.circuit.resetFailed')}</p>}
         </div>
         <ResetButton isAdmin={isAdmin} resetting={resetting} onReset={onReset} />

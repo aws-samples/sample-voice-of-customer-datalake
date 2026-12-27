@@ -217,6 +217,9 @@ function filterByDateBasis(items, searchParams) {
   });
 }
 
+/** An ISO timestamp `n` minutes before now (the source-status fixtures' run times). */
+const minutesAgo = (n) => new Date(Date.now() - n * 60 * 1000).toISOString();
+
 // Mock EventBridge schedule state per source — the record GET /sources/status
 // answers (integrations_handler: {enabled, schedule, rule_name, exists, circuit}
 // keyed by source; a source with no rule is {enabled:false, exists:false}).
@@ -226,8 +229,22 @@ function filterByDateBasis(items, searchParams) {
 // so the lenient sourcesStatusSchema default stays exercised.
 const mockSourcesStatus = {
   sources: {
-    webscraper: { enabled: true, schedule: 'rate(30 minutes)', rule_name: 'voc-ingest-webscraper-schedule', exists: true },
-    app_reviews_ios: { enabled: true, schedule: 'rate(1 hour)', rule_name: 'voc-ingest-app_reviews_ios-schedule', exists: true },
+    // `scheduled_run` (8.00.00): what the API answers inside a workspace only, each plugin's newest scheduled run there
+    // (integrations_handler._scheduled_runs). The mock reads no header, so it answers it always; the source card shows
+    // it in the workspace's scope only (useSourceSchedule.ts).
+    webscraper: {
+      enabled: true, schedule: 'rate(30 minutes)', rule_name: 'voc-ingest-webscraper-schedule', exists: true,
+      scheduled_run: {
+        status: 'completed', started_at: minutesAgo(12), completed_at: minutesAgo(11), items_found: 6, errors: [],
+      },
+    },
+    app_reviews_ios: {
+      enabled: true, schedule: 'rate(1 hour)', rule_name: 'voc-ingest-app_reviews_ios-schedule', exists: true,
+      scheduled_run: {
+        status: 'completed', started_at: minutesAgo(35), completed_at: minutesAgo(34), items_found: 2,
+        errors: ['Example App: 3 storefronts failed (HTTP 403 x3)', 'Example App Lite: fetch failed (ConnectionError)'],
+      },
+    },
     app_reviews_android: {
       enabled: false, schedule: 'rate(3 hours)', rule_name: 'voc-ingest-app_reviews_android-schedule', exists: true,
       circuit: {
@@ -236,10 +253,16 @@ const mockSourcesStatus = {
         failure_count: 5,
         last_error: 'HTTPError: 429 Too Many Requests from the Play Store reviews endpoint',
       },
+      scheduled_run: {
+        status: 'error', started_at: minutesAgo(42), completed_at: minutesAgo(42), items_found: 0, errors: ['HTTPError'],
+      },
     },
     // web_reviews' rule is created disabled (docs/web-reviews.md); github_issues polls on its schedule too.
     web_reviews: { enabled: false, schedule: 'rate(15 minutes)', rule_name: 'voc-ingest-web_reviews-schedule', exists: true },
-    github_issues: { enabled: true, schedule: 'rate(30 minutes)', rule_name: 'voc-ingest-github_issues-schedule', exists: true },
+    github_issues: {
+      enabled: true, schedule: 'rate(30 minutes)', rule_name: 'voc-ingest-github_issues-schedule', exists: true,
+      scheduled_run: { status: 'never_run' },
+    },
     manual_import: { enabled: false, exists: false },
     // No schedule in their manifests, so no rule: Administration shows "Runs on upload" / "Runs on demand" and
     // enable/disable answer 400 (integrations_handler require_schedule).

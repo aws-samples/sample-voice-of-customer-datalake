@@ -74,6 +74,8 @@ function renderShell(entry = '/agents') {
 
 const tabNames = () => within(screen.getByRole('tablist', { name: 'Agent orchestration sections' })).getAllByRole('tab')
   .map((tab) => tab.textContent.trim())
+/** Every tab, the engineering agents' included: an administrator's while the engineering agents are on. */
+const ENGINEERING_TABS = ['Automations', 'Runs', 'Skills', 'Spend', 'Flows', 'Registry', 'Connections']
 const where = () => screen.getByTestId('where').textContent
 
 beforeEach(() => {
@@ -131,14 +133,27 @@ describe('the header', () => {
     })
 
     it.each(['editor', 'viewer'] as const)(
-      'shows a workspace %s the automations to read, with no tabs and no New automation, even in admins',
+      'shows a workspace %s the automations to read, no tabs, no New automation, no engineering read, even in admins',
       async (role) => {
+        engineeringModule.available = true
         inAcme(role)
         renderShell()
         expect(await screen.findByText('Existing')).toBeInTheDocument()
         expect([screen.queryByRole('tab'), screen.queryByRole('button', { name: 'New automation' })])
           .toStrictEqual([null, null])
+        expect(fetchApi.mock.calls.some(([path]) => path.startsWith('/agents/engineering/'))).toBe(false)
       })
+
+    // The engineering routes admit a workspace's admin there whatever the deployment's group
+    // (lambda/shared/engineering_gate.py), so the page offers them the engineering agents' tabs too.
+    it("offers the workspace's admin the engineering agents' tabs, outside the deployment's admins", async () => {
+      engineeringModule.available = true
+      adminFlag.isAdmin = false
+      inAcme('admin')
+      renderShell()
+      await screen.findByRole('tab', { name: 'Automations', selected: true })
+      expect(tabNames()).toStrictEqual(ENGINEERING_TABS)
+    })
   })
 })
 
@@ -148,7 +163,7 @@ describe('the tabs', () => {
     route({ 'GET /agents': () => ({ items: [] }) })
     renderShell()
     await screen.findByRole('tab', { name: 'Automations', selected: true })
-    expect(tabNames()).toStrictEqual(['Automations', 'Runs', 'Skills', 'Spend', 'Flows', 'Registry', 'Connections'])
+    expect(tabNames()).toStrictEqual(ENGINEERING_TABS)
   })
 
   it('are Automations and Flows without them, and an engineering path shows Automations without reading it', async () => {

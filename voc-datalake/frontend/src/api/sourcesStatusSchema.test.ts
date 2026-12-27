@@ -54,6 +54,40 @@ describe('normalizeSourcesStatus', () => {
   it('reads a non-object entry as a disabled source with a closed circuit', () => {
     expect(normalizeSourcesStatus({ sources: { a: 'x' } }).sources.a).toStrictEqual({ enabled: false, circuit: CLOSED_CIRCUIT })
   })
+
+  // 8.00.00 (G13): in a workspace each source carries its newest scheduled run there.
+  describe('the scheduled run', () => {
+    const RUN = {
+      status: 'completed', started_at: '2026-11-15T09:00:00+00:00', completed_at: '2026-11-15T09:01:00+00:00',
+      items_found: 2, errors: ['Example App: 3 storefronts failed (HTTP 403 x3)'],
+    }
+    const runOf = (scheduled: unknown) =>
+      normalizeSourcesStatus({ sources: { a: { enabled: true, circuit: CLOSED_CIRCUIT, scheduled_run: scheduled } } }).sources.a?.scheduled_run
+
+    it('keeps it as the server sent it', () => {
+      expect(runOf(RUN)).toStrictEqual(RUN)
+    })
+
+    it('reads never_run, which names nothing else, with no times, nothing found and no errors', () => {
+      expect(runOf({ status: 'never_run' })).toStrictEqual({
+        status: 'never_run', started_at: null, completed_at: null, items_found: 0, errors: [],
+      })
+    })
+
+    it('degrades each wrong-typed field instead of dropping the run', () => {
+      expect(runOf({ status: '', started_at: 9, completed_at: null, items_found: '4', errors: ['RuntimeError', 7, ' '] }))
+        .toStrictEqual({ status: 'unknown', started_at: null, completed_at: null, items_found: 4, errors: ['RuntimeError'] })
+    })
+
+    it.each([null, 'running', 3])('reads %j as no run', (scheduled) => {
+      expect(runOf(scheduled)).toBeUndefined()
+    })
+
+    it('is absent outside a workspace, where the server names none', () => {
+      const status = normalizeSourcesStatus({ sources: { a: { enabled: true, circuit: CLOSED_CIRCUIT } } })
+      expect(Object.hasOwn(status.sources.a ?? {}, 'scheduled_run')).toBe(false)
+    })
+  })
 })
 
 describe('normalizeResetSource', () => {

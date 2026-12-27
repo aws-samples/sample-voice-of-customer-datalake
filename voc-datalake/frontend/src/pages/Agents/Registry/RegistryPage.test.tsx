@@ -5,7 +5,7 @@
  * (gap N) on the panel variant with Open full page, a brief's own page, a card's page with its facts and its source
  * (gap S), and Create from a skill with its validation errors by field and the server's refusal in its words.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
@@ -13,6 +13,8 @@ import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
+import { ACME } from '../../../test/workspaceFixtures'
 import Where from '@test/LocationWhere'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
@@ -98,6 +100,31 @@ describe('Agents → Registry: the cards', () => {
     route()
     renderRegistry()
     expect(screen.getByText('The Registry is for administrators, where the engineering agents are on.')).toBeInTheDocument()
+  })
+
+  // 8.00.00: the engineering routes admit a workspace's admin there whatever the deployment's group
+  // (lambda/shared/engineering_gate.py), and its editors and viewers never.
+  describe("in a workspace, outside the deployment's admins", () => {
+    const inAcme = (role: 'admin' | 'editor') => {
+      setCurrentWorkspace({ ...ACME, role })
+      adminFlag.isAdmin = false
+      route({ 'GET /me/workspaces': () => ({ workspaces: [{ ...ACME, role }] }) })
+    }
+    afterEach(() => { setCurrentWorkspace(null) })
+
+    it('shows its admin the cards', async () => {
+      inAcme('admin')
+      renderRegistry()
+      expect(await screen.findByRole('region', { name: 'Roles' })).toBeInTheDocument()
+    })
+
+    it('tells its editor it is for administrators, reading no engineering route', async () => {
+      inAcme('editor')
+      renderRegistry()
+      await waitFor(() => { expect(fetchApi.mock.calls.some(([path]) => path === '/me/workspaces')).toBe(true) })
+      expect(screen.getByText('The Registry is for administrators, where the engineering agents are on.')).toBeInTheDocument()
+      expect(fetchApi.mock.calls.some(([path]) => path.startsWith('/agents/engineering/'))).toBe(false)
+    })
   })
 })
 

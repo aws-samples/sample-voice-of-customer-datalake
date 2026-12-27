@@ -5,7 +5,8 @@
  * Renders a data source configuration card based on plugin manifest. Its reads and writes are the current
  * workspace's, or in the deployment's scope (Administration → Sources → Source settings → Deployment, workspace/configScope.ts) the
  * deployment's, inside a workspace too: they then never send `X-Workspace-Id`. A card the address opens
- * (`/admin/sources/plugins/<source>`, `initiallyOpen`) starts expanded and is scrolled into view.
+ * (`/admin/sources/plugins/<source>`, `initiallyOpen`) starts expanded and is scrolled into view. In the workspace's
+ * scope it also shows the source's last scheduled run there, with its errors (SourceScheduledRun.tsx, 8.00.00).
  */
 
 import { useEffect, useRef, useState, useId, type ReactNode } from 'react'
@@ -24,6 +25,7 @@ import { SetupInstructionsSection, WebhooksSection } from './SourceCardSections'
 import SourceCredentials from './SourceCredentials'
 import { storedCredentialsKey } from './githubSignIn'
 import SourceCircuitNotice from './SourceCircuitNotice'
+import SourceScheduledRun from './SourceScheduledRun'
 import { useSourceSchedule } from './useSourceSchedule'
 import { useBrandEditRight } from './useBrandEditRight'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
@@ -148,6 +150,8 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
         resetFailed={serverStatus.resetFailed}
         onReset={() => void resetCircuit()}
       />
+
+      <SourceScheduledRun run={serverStatus.scheduledRun} />
 
       {isExpanded && (
         <div className="p-3 sm:p-4 border-t border-border space-y-4 sm:space-y-6">
