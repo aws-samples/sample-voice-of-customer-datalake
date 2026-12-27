@@ -1182,6 +1182,21 @@
       "pii": "none",
       "under_redact": "kept",
       "under_summary_only": "kept"
+    },
+    {
+      "name": "pii_pending_since",
+      "type": "string",
+      "meaning": "When the item was first marked `pii_check: pending` (ISO 8601 UTC), removed with the mark: once its recheck redacts more, the Silver versions kept since then are redacted too (8.00.00)",
+      "set_by": [
+        "processor",
+        "source_update",
+        "edit"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
     }
   ]
 }
