@@ -4,7 +4,7 @@ boundary and is mocked, except in the moto cases that check a retried click file
 document."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -86,6 +86,48 @@ class TestFilingTheDocument:
         assert first.startswith('human:')
         assert second.startswith('human:')
         assert first != second
+
+
+class TestCitedReviews:
+    """8.01.00 (G175): a hand-written PR/FAQ / PRD may cite reviews; only those the caller may see are kept."""
+
+    @staticmethod
+    def _cite(body: dict, visible: Callable[[Sequence[str]], list[str]]) -> None:
+        human_documents.create_human_document('TABLE', 'p1', 'prd', {'title': 'T', **body}, creator_sub='sub-ada',
+                                              workspace=None, visible=visible)
+
+    def test_the_visible_cited_reviews_are_its_lineage_and_its_evidence(self, persist: MagicMock):
+        asked: list[list[str]] = []
+
+        def visible(ids: Sequence[str]) -> list[str]:
+            asked.append(list(ids))
+            return [one for one in ids if one != 'fb_hidden']
+
+        self._cite({'cited_feedback_ids': ['fb_1', 'fb_hidden', 'fb_2', 'fb_1']}, visible)
+
+        fields = _fields(persist)
+        assert asked == [['fb_1', 'fb_hidden', 'fb_2']]
+        assert fields['input_feedback_ids'] == ['fb_1', 'fb_2']
+        assert fields['methodology'] == {'step': 'prd', 'skipped': [], 'warnings': [], 'evidence': 2}
+
+    def test_none_cited_or_none_visible_is_evidence_zero_with_the_warning(self, persist: MagicMock):
+        for body, visible in (({}, lambda ids: list(ids)), ({'cited_feedback_ids': ['fb_x']}, lambda _ids: [])):
+            self._cite(body, visible)
+            fields = _fields(persist)
+            assert 'input_feedback_ids' not in fields
+            assert fields['methodology']['evidence'] == 0
+            assert [w['code'] for w in fields['methodology']['warnings']] == ['no_evidence']
+
+    def test_without_a_visibility_check_no_id_is_kept(self, persist: MagicMock):
+        _create({'title': 'T', 'cited_feedback_ids': ['fb_1']})
+
+        assert 'input_feedback_ids' not in _fields(persist)
+
+    @pytest.mark.parametrize('value', ['fb_1', [7], [''], [' fb_1'], ['x' * 129], ['fb'] * 201, {'ids': []}])
+    def test_a_malformed_list_is_refused(self, persist: MagicMock, value: object):
+        assert _refusal({'title': 'T', 'cited_feedback_ids': value}) == (
+            'cited_feedback_ids must be a list of at most 200 review ids of 1 to 128 characters')
+        persist.assert_not_called()
 
 
 class TestTheBlankTemplate:

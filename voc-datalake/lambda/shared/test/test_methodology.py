@@ -88,6 +88,15 @@ class TestHumanAndOverview:
         assert out['evidence'] == 0
         assert out['warnings'][0]['code'] == 'no_evidence'
 
+    def test_a_legacy_block_is_marked_and_counts_nothing(self):
+        out = m.legacy_block('prfaq')
+        assert (out['step'], out['skipped'], out['evidence'], out['legacy']) == ('prfaq', [], None, True)
+        assert [w['code'] for w in out['warnings']] == ['legacy_document']
+        assert m.compact(out)['warnings'][0]['code'] == 'legacy_document'
+
+    def test_a_human_document_citing_reviews_counts_them_and_has_no_warning(self):
+        assert m.human_document('prd', 3) == {'step': 'prd', 'skipped': [], 'warnings': [], 'evidence': 3}
+
     def test_documents_skipped_warning(self):
         w = m.documents_skipped_warning(['a', 'b'], 3)
         assert w['code'] == 'reference_documents_skipped'

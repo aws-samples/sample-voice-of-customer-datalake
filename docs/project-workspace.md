@@ -64,22 +64,32 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
   among its documents);
 - `warnings`: `[{code, message, …}]`, one per skipped step (`missing_upstream`, `upstream_not_selected`, with
   `step`), `no_evidence` when no customer feedback reached the document, `reference_documents_skipped`
-  (`document_ids`, `cap`) when more reference documents were selected than the generator reads (3), and
-  `no_source_document` for a prototype with no source. The messages are English for headless clients; the SPA
-  renders by `code`;
+  (`document_ids`, `cap`) when more reference documents were selected than the generator reads (3),
+  `no_source_document` for a prototype with no source, and (8.01.00) `legacy_document` on a document made before
+  6.04.00 (below).
+  The messages are English for headless clients; the SPA renders by `code`;
 - `evidence`: the number of feedback items (and board requests) that reached the prompts; `null` in the start answer
-  (the job has not read anything yet), `0` for a hand-written document.
+  (the job has not read anything yet), `0` for a hand-written document that cites none (else the reviews it cites).
+  A legacy block's `evidence` is `null`: unknown, never 0.
 
 The document generator stores the final block on the PR/FAQ, PRD or prototype it writes (and in the job result,
 so `GET /projects/{id}/jobs/{job_id}` and MCP `projects_get_job` show it). The Documents tab shows a document's warnings under
-it ("Methodology gaps"). A document with no stored block shows nothing.
+it ("Methodology gaps"). A document made before 6.04.00 stored no block; since 8.01.00 the one-off backfill
+(`scripts/projects/backfill_legacy_methodology.py`, [deployment.md](deployment.md#upgrading-to-80100-the-legacy-methodology-backfill))
+gives each such research report, PR/FAQ, PRD and prototype `methodology.legacy_block`: `legacy: true`, nothing
+skipped, `evidence: null` and a `legacy_document` warning ("Made before the platform recorded its methodology"). It
+adds that one attribute and nothing else. Until it has run, such a document shows nothing.
 
 **Feedback by default.** A PR/FAQ or PRD request reads customer feedback unless its `data_sources.feedback` is
 `false` (an explicit `false` is honoured and reported as `upstream_not_selected` / `no_evidence`).
 
 **Hand-written documents.** A PR/FAQ or PRD written from a blank template (`POST /projects/{id}/documents` with
-`document_type: prfaq | prd`, `origin: human`) is stored with `methodology: {evidence: 0}` and a `no_evidence`
-warning; the Documents tab says "Written by hand: cites no customer feedback yet."
+`document_type: prfaq | prd`, `origin: human`) may cite reviews (8.01.00): `cited_feedback_ids`, at most 200 review
+ids. The ones the writer may see in the request's scope (their categories and sources, in their workspace; checked as
+a saved focus group's are) are stored as the document's `input_feedback_ids`, which an erasure reaches as a generated
+document's, and counted as its `methodology.evidence`, with no warning; an id they may not see, or that is not there,
+is dropped. A document that cites none is stored with `methodology: {evidence: 0}` and a `no_evidence` warning; the
+Documents tab says "Written by hand: cites no customer feedback yet."
 
 **Imported and copied personas.** A persona imported from an image or pasted text (`POST /projects/{id}/personas/import`,
 `POST /company-personas/import`, the persona importer job) or copied (`POST /projects/{id}/personas/copy`, promote to
@@ -254,6 +264,7 @@ Limits: the window read covers at most 90 days that hold feedback (within 400 ca
 | Research report | research workflow (`research/research_step_handler.py`), the only path since 8.01.00 | the reviews the research prompt held |
 | PRD, PR/FAQ | document generator, single-shot and Step Functions paths (`jobs/document_generator`), so also "Pursue" on a decision and the agents' write-PRD / write-PR/FAQ nodes | the reviews the chain's feedback block held, after the character budget |
 | Merged document | document merger (`jobs/document_merger`), when "use feedback" is on | the 20 reviews the merge prompt quotes |
+| Hand-written PR/FAQ, PRD | `POST /projects/{id}/documents` (`shared/human_documents.py`), since 8.01.00 | the reviews its writer cites (`cited_feedback_ids`, at most 200) that they may see in the request's scope |
 
 Not covered, because no review reaches their prompt: prototypes (built from a PRD / PR/FAQ and tester pins), avatar regeneration, persona import, the product report. The suggestion routes (PR/FAQ autofill, suggest-brief, suggest-questions) read feedback but store no artefact. The job result keeps only the counts (`feedback_items_used`, `context_truncated`); the id list lives on the artefact. An edit of a PRD / PR/FAQ is a new version that keeps its predecessor's ids.
 
@@ -261,7 +272,7 @@ Not covered, because no review reaches their prompt: prototypes (built from a PR
 
 **In the UI**, a persona's header and a document's provenance footer show "Written from N reviews" with **Show reviews**, which opens the list ten at a time. Each review is read by id (`GET /feedback/{id}`, so the caller's category and source access applies) and opens in the review modal; one that is gone or outside the caller's access shows as unavailable.
 
-`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Personas generated before 5.25.00, and PRDs, PR/FAQs, merged documents and fallback research reports generated before 5.49.00, have no `input_feedback_ids` and show no corpus line. Imported and hand-made ones never have it.
+`source_feedback_ids` on a persona (the first 20 reviews fetched) is **display-only** and kept for older readers: it is not the corpus, and nothing in the app reads it. Personas generated before 5.25.00, and PRDs, PR/FAQs, merged documents and fallback research reports generated before 5.49.00, have no `input_feedback_ids` and show no corpus line. Imported personas never have it, and a hand-written PR/FAQ or PRD has it only when its writer cited reviews (8.01.00).
 
 ### Feature requests from the feedback boards
 

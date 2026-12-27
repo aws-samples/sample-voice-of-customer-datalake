@@ -41,6 +41,8 @@ function methodologyWarningText(t: TFunction<'projectDetail'>, warning: Methodol
       return t('documents.methodology.documentsSkipped', {
         count: warning.document_ids?.length ?? 0, cap: warning.cap ?? 0,
       })
+    // 8.01.00: a document made before 6.04.00 (the one-off backfill's legacy block).
+    case 'legacy_document': return t('documents.methodology.legacy')
     default: return warning.message
   }
 }

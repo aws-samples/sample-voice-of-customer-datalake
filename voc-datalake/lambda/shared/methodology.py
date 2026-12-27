@@ -84,6 +84,8 @@ W_NOT_SELECTED: Final = 'upstream_not_selected'
 W_NO_EVIDENCE: Final = 'no_evidence'
 W_DOCUMENTS_SKIPPED: Final = 'reference_documents_skipped'
 W_NO_SOURCE: Final = 'no_source_document'
+#: (8.01.00) A document made before 6.04.00, which recorded no block: the one-off backfill's (legacy_block).
+W_LEGACY: Final = 'legacy_document'
 
 
 def _ids_with_prefix(items: Iterable[Mapping[str, Any]], prefix: str) -> list[str]:
@@ -153,15 +155,22 @@ def assess(step: str, project_items: Iterable[Mapping[str, Any]], *,
     return build(step, skipped, evidence=evidence, extra_warnings=extra_warnings)
 
 
-def human_document(step: str) -> dict[str, Any]:
-    """A hand-written PR/FAQ / PRD: it cites no evidence (``evidence: 0``), said on the artifact."""
+def legacy_block(step: str) -> dict[str, Any]:
+    """The block the one-off backfill stores on a document made before 6.04.00 (8.01.00, G175): marked ``legacy``,
+    nothing skipped or counted, since nothing was recorded (``evidence`` None: unknown, never 0)."""
     return {
-        'step': step,
-        'skipped': [],
-        'warnings': [{'code': W_NO_EVIDENCE,
-                      'message': 'Written by hand: this document cites no customer feedback yet.'}],
-        'evidence': 0,
+        'step': step, 'skipped': [], 'evidence': None, 'legacy': True,
+        'warnings': [{'code': W_LEGACY, 'message': 'Made before 6.04.00: the steps it skipped and the evidence it '
+                                                   'read were not recorded.'}],
     }
+
+
+def human_document(step: str, evidence: int = 0) -> dict[str, Any]:
+    """A hand-written PR/FAQ / PRD: ``evidence`` is the reviews its writer cited (8.01.00, ``cited_feedback_ids``);
+    none is ``evidence: 0`` with the no-evidence warning, said on the artifact."""
+    warnings = [] if evidence > 0 else [{'code': W_NO_EVIDENCE,
+                                         'message': 'Written by hand: this document cites no customer feedback yet.'}]
+    return {'step': step, 'skipped': [], 'warnings': warnings, 'evidence': evidence}
 
 
 def documents_skipped_warning(skipped_ids: list[str], cap: int) -> dict[str, Any]:

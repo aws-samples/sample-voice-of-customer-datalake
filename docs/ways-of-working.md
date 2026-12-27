@@ -60,8 +60,11 @@ filed as the next version of its series, exactly like a generated one, with `ori
 the creator's `created_by_sub`. Editing, versions, compare and export work the same.
 
 `POST /projects/{id}/documents` accepts `document_type: 'prfaq' | 'prd'` with `{title, content?,
-create_id?}`. Without `content`, the server's blank template is used (English headings).
-`create_id` is the client's idempotency key for one click.
+create_id?, cited_feedback_ids?}`. Without `content`, the server's blank template is used (English headings).
+`create_id` is the client's idempotency key for one click. `cited_feedback_ids` (8.01.00, at most 200) are the reviews
+the writer cites: those they may see are stored as the document's evidence (`input_feedback_ids`, counted in its
+methodology block), so a hand-written document can cite customer evidence like a generated one
+([project-workspace.md](project-workspace.md#methodology)).
 
 ## What a Human-driven person sees
 

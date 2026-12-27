@@ -218,6 +218,7 @@
       "documentsSkipped_one": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
       "documentsSkipped_other": "選択した参照ドキュメント {{count, number}} 件が除外されました(最初の {{cap, number}} 件のみ読み込まれます)。",
       "handWritten": "手書きの文書です。まだ顧客フィードバックを引用していません。",
+      "legacy": "プラットフォームが方法論を記録する前に作成されました。省略した手順と読み込んだ根拠は不明です。",
       "missingPrototype": "プロトタイプなしで作成: プロジェクトにプロトタイプがありませんでした。"
     },
     "blank": {

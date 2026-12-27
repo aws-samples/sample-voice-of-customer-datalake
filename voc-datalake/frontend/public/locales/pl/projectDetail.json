@@ -242,6 +242,7 @@
       "documentsSkipped_many": "Pominięto {{count, number}} wybranych dokumentów referencyjnych (czytane są tylko pierwsze {{cap, number}}).",
       "documentsSkipped_other": "Pominięto {{count, number}} wybranego dokumentu referencyjnego (czytane są tylko pierwsze {{cap, number}}).",
       "handWritten": "Napisane ręcznie: nie cytuje jeszcze opinii klientów.",
+      "legacy": "Utworzono, zanim platforma zapisywała metodykę: nie wiadomo, które kroki pominięto i jakie dowody przeczytano.",
       "missingPrototype": "Utworzono bez prototypu: projekt go nie miał."
     },
     "blank": {

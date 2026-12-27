@@ -228,6 +228,7 @@
       "documentsSkipped_one": "Se omitió {{count, number}} documento de referencia seleccionado (solo se leen los primeros {{cap, number}}).",
       "documentsSkipped_other": "Se omitieron {{count, number}} documentos de referencia seleccionados (solo se leen los primeros {{cap, number}}).",
       "handWritten": "Escrito a mano: todavía no cita opiniones de clientes.",
+      "legacy": "Creado antes de que la plataforma registrara su metodología: se desconocen los pasos que omitió y la evidencia que leyó.",
       "missingPrototype": "Hecho sin prototipo: el proyecto no tenía ninguno."
     },
     "blank": {

@@ -218,6 +218,7 @@
       "documentsSkipped_one": "{{count, number}} selected reference document was left out (only the first {{cap, number}} are read).",
       "documentsSkipped_other": "{{count, number}} selected reference documents were left out (only the first {{cap, number}} are read).",
       "handWritten": "Written by hand: cites no customer feedback yet.",
+      "legacy": "Made before the platform recorded its methodology: the steps it skipped and the evidence it read are unknown.",
       "missingPrototype": "Made without a prototype: the project had none."
     },
     "blank": {

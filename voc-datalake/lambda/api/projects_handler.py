@@ -167,6 +167,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.focus_group_documents import FOCUS_GROUP_TYPE
+from shared.human_documents import HUMAN_DOC_TYPES
 from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
 from shared.logging import logger, tracer
@@ -225,6 +226,9 @@ app = create_api_resolver()
 # `project_access.required_level`; the decision from `resolve_access`.
 
 _CALLER_CONTEXT_KEY = document_review_routes.CALLER_CONTEXT_KEY
+#: The document types ``POST /projects/{id}/documents`` files with the reviews they cite, checked against the caller's
+#: categories: a saved focus group and (8.01.00) a hand-written PR/FAQ / PRD.
+CITING_DOC_TYPES: Final = (FOCUS_GROUP_TYPE, *HUMAN_DOC_TYPES)
 _ACCESS_CONTEXT_KEY = document_review_routes.ACCESS_CONTEXT_KEY
 
 
@@ -1616,9 +1620,9 @@ def api_create_document(project_id: str):
     workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
         _require_ai_writing(project_id, body.get('document_type', ai_writing.CUSTOM_DOC_TYPE), workspace)
-    # A saved focus group keeps only the cited reviews its saver may see (shared/focus_group_documents.py): in a
-    # workspace, its categories and its reviews (8.00.00).
-    categories = _caller_category_scope() if body.get('document_type') == FOCUS_GROUP_TYPE else None
+    # A saved focus group, and (8.01.00) a hand-written PR/FAQ / PRD, keep only the cited reviews their saver may see
+    # (shared/focus_group_documents.py, shared/human_documents.py): in a workspace, its categories and its reviews.
+    categories = _caller_category_scope() if body.get('document_type') in CITING_DOC_TYPES else None
     return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
                            workspace=workspace)
 

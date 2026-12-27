@@ -3541,8 +3541,9 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
                     workspace: WorkspaceScope | None) -> dict:
     """Create a custom document, or a hand-written PR/FAQ / PRD from a blank template.
 
-    ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py);
-    the route gates an autonomous caller first (shared/ai_writing.py). A custom document may
+    ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py), with the reviews it cites
+    that the caller may see (``cited_feedback_ids``, 8.01.00); the route gates an autonomous caller first
+    (shared/ai_writing.py). A custom document may
     start blank (``content`` absent or ``''``: the page's "New" opens an empty canvas, written
     and saved there); it records its creator's ``created_by_sub`` like a hand-written one. A
     ``focus_group`` is a saved focus group's transcript (shared/focus_group_documents.py):
@@ -3560,7 +3561,7 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
 
     if document_type in HUMAN_DOC_TYPES:
         item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
-                                     workspace=workspace)
+                                     workspace=workspace, visible=_visible_feedback(category_scope, workspace))
         return {'success': True, 'document': item}
     if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(
