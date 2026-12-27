@@ -412,6 +412,15 @@ How it works:
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`, a workspace's `WS#{ws}#JOB#erasure`) stores `value_hash`, the SHA-256 of the value.
   **The value itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
+  A workspace's own job (8.00.00, `lambda/jobs/retention/review_lists.py`) keeps its review lists
+  (`files_needing_review`, `files_not_checked`, `engineering_runs_holding`, keys only) on its job row and in the
+  workspace's own audit, one row per run (`AUDIT#WS#{ws}` / `{started_at}#{run_id}` in voc-workspaces, kind
+  `erasure_review_lists`, with the run and job ids and the legal basis): its `AUDIT#retention` row keeps each list's
+  `count` and `more` alone, never a key, and says where they are (`review_lists_in: workspace_audit`). When that
+  row cannot be written the run's `AUDIT#retention` row still keeps the counts, says the lists are on the job row only
+  (`review_lists_in: workspace_job_row`), the alarm's `RetentionRunFailed` metric is emitted
+  (`error_type` `ReviewListsNotRecorded`) and the invocation fails. The deployment's own runs keep their lists whole
+  on their `AUDIT#retention` row, as before.
 - Whole-file archives, below the raw root of an item's own scope (`raw/`, or a workspace's `ws/<ws>/raw/`): a CSV
   or JSON upload (`csv_upload/…`, `json_upload/…`), a form import's original
   (`feedback_form/import/<form_id>/<run>.<ext>`) and a paste's whole file (`manual_import/<y>/<m>/<d>/<job_id>.json`),

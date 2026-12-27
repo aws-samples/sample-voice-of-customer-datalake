@@ -732,6 +732,9 @@ only a deployment project's PRD (`agents_handler.py` `_require_deployment_prd`, 
   recorded before and after (`lambda/jobs/retention/project_people.py`, `pins.py`); lists product documents that hold
   the address (`files_needing_review`) or cannot be judged (`files_not_checked`); closes the workspace's exports;
   lineage marks by Query through the registries (`lineage.py`, phase `workspace_lineage`).
+- A workspace's own erasure (8.00.00, `lambda/jobs/retention/review_lists.py`): its review lists (keys only) are on its
+  job row (`WS#{ws}#JOB#erasure`) and in its own audit (`AUDIT#WS#{ws}`, kind `erasure_review_lists`, one row per
+  run), never on the deployment-wide `AUDIT#retention` row, which keeps their counts alone (D8).
 - Hard delete: each claim released before its registry row, routing rows before projects, comment partitions before
   the project's partition, voice session rows only while they name the workspace.
 - One project's delete (`api/projects.py` `delete_project`): its links, then its comment series

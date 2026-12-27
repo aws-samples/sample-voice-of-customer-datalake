@@ -318,6 +318,9 @@ const EVERY_BUILD: readonly Request[] = [
   { what: 'a membership\'s de-identification', action: 'dynamodb:UpdateItem', table: 'Workspaces', key: `WS#${WS}`,
     attributes: ['pk', 'sk', 'email', 'name'], context: NONE },
   { what: 'the workspace listing', action: 'dynamodb:Query', table: 'Workspaces', key: 'WORKSPACES' },
+  // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (lambda/jobs/retention/
+  // review_lists.py): a put on a new key, no Deny of the reads' or the migration's policy cancelling it.
+  { what: 'a workspace job\'s review lists', action: 'dynamodb:PutItem', table: 'Workspaces', key: `AUDIT#WS#${WS}` },
   { what: 'a participant\'s lists', action: 'dynamodb:UpdateItem', table: 'Participants', key: 'PERSON#pp_1',
     attributes: ['pk', 'sk', 'list_ids'], context: NONE },
   { what: 'a list\'s count', action: 'dynamodb:UpdateItem', table: 'Participants', key: `WS#${WS}#LIST#ls_1`,
@@ -552,10 +555,22 @@ const FEEDBACK_INDEXES_REFUSED: readonly Request[] = [
 const CHANGES = ['dynamodb:DeleteItem', 'dynamodb:UpdateItem', 'dynamodb:BatchWriteItem'];
 const changesOf = (tables: readonly string[]) => tables.flatMap((table) => CHANGES.map((action) => [table, action]));
 
+/** What the worker may not do in voc-workspaces' audit (8.00.00): put a row outside one workspace's own audit
+ *  partition (the platform's delete rows, a key past the workspace id), read a workspace's audit back, or change one. */
+const WORKSPACE_AUDIT_REFUSED: readonly Request[] = [
+  { what: 'a put in the platform\'s delete audit', action: 'dynamodb:PutItem', table: 'Workspaces',
+    key: 'AUDIT#workspace-deletes' },
+  { what: 'a put past a workspace id', action: 'dynamodb:PutItem', table: 'Workspaces', key: `AUDIT#WS#${WS}#x` },
+  { what: 'a read of a workspace\'s audit', action: 'dynamodb:GetItem', table: 'Workspaces', key: `AUDIT#WS#${WS}`,
+    attributes: ['pk', 'sk', 'files_needing_review'], context: SPECIFIC },
+  ...CHANGES.map((action): Request => ({ what: `${action} of a workspace's audit row`, action, table: 'Workspaces',
+    key: `AUDIT#WS#${WS}`, attributes: [] })),
+];
+
 describe.each([
-  ['the default build', {}, EVERY_BUILD, ['Participants', 'Aggregates'], ['Participants']],
+  ['the default build', {}, EVERY_BUILD, ['Participants', 'Aggregates', 'Workspaces'], ['Participants', 'Workspaces']],
   ['the engineering build', { engineeringAgents: true }, [...EVERY_BUILD, ...ENGINEERING],
-    ['Participants', 'Aggregates', 'Engineering'], ['Participants', 'Engineering']],
+    ['Participants', 'Aggregates', 'Engineering', 'Workspaces'], ['Participants', 'Engineering', 'Workspaces']],
 ] as const)('voc-retention\'s effective permissions, %s', (_build, context, requests, guarded, heldToOwn) => {
   const statements = retentionStatements(synthProcessingTemplate({ withIndexes: true, context }));
 
@@ -566,7 +581,7 @@ describe.each([
   });
 
   it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED,
-    ...PERSON_OWN_REFUSED, ...REVIEW_COPIES_REFUSED]
+    ...PERSON_OWN_REFUSED, ...REVIEW_COPIES_REFUSED, ...WORKSPACE_AUDIT_REFUSED]
     .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });

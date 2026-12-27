@@ -64,11 +64,15 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // deleted user's membership removals (AUDIT#WS#* only); the stack's workspace-resolution policy a platform admin's
   // entry from a domain API (AUDIT#WS#* only, lib/utils/workspace-resolution-grants.ts); the feedback forms a
   // workspace form's form_deleted row (AUDIT#WS#* only, beside their own FORM# writes); every other role writing
-  // voc-workspaces (voc-retention's de-identification) gets the forge Deny.
+  // voc-workspaces gets the forge Deny.
   // The projects API's pin form lookup policy (3h-S7): named a writer of AUDIT#WS#* only so that no forge Deny in it
   // cancels the resolution policy's put the same role holds; it puts FORM#pf_ rows alone.
   WorkspacesTable: ['VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
+    // voc-retention (8.00.00): a workspace erasure job's review lists (AUDIT#WS#<one id> only); its reads and migration
+    // policies, which update voc-workspaces, are named writers of the same partition so no Deny of theirs cancels it.
+    'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
+    'VocProcessingStack/RetentionWorkerRetentionRole',
     // A trial's end (7.71.00): its trial_paused and plugin_disabled rows (AUDIT#WS#* only).
     'VocProcessingStack/TrialExpiryRole',
     // A workspace's hard delete: the platform's completed row (AUDIT#workspace-deletes only).
@@ -196,16 +200,20 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(holders.map(([role]) => role).sort(byCodeUnit)).toStrictEqual(['VocApiStack/FeedbackFormLambdaRole',
       'VocApiStack/LogsLambdaRole', 'VocApiStack/PinFormLookupPolicy', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy',
+      'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy',
       'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',
       'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
   });
 
-  // (7.72.00; since 7.84.00 its reads policy too, which holds the participants' update: named a writer of the same two)
+  // (7.72.00; since 7.84.00 its reads policy too, which holds the participants' update: named a writer of the same two;
+  // since 8.00.00 both also put a workspace erasure job's review lists in that workspace's own audit, AUDIT#WS#<one id>)
   it.each(['VocProcessingStack/RetentionWorkerRetentionRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy'])(
-    '%s may put only a participant\'s tombstone and delete record in voc-participants', (holder) => {
+    '%s may put only a participant\'s tombstone and delete record in voc-participants and a workspace audit row in voc-workspaces', (holder) => {
       expect(partitionLimits(holder)).toStrictEqual([
         { tables: ['ParticipantsTable'], condition: { ...AUDIT_CONDITION,
           'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#tombstone#participant', 'AUDIT#delete'] } } },
+        { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+          'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': [`AUDIT#WS#ws_${'?'.repeat(26)}`] } } },
       ]);
     });
 
@@ -290,13 +298,23 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } });
   });
 
-  it('voc-retention may not put, change or remove an audit row in voc-workspaces (it de-identifies members only)', () => {
-    // Its membership update lives in its reads policy since 7.84.00, which the guard guards in itself; its role writes
-    // voc-workspaces no more.
-    const deny = denied(byRole.get('VocProcessingStack/RetentionWorkerRetentionReadsPolicy') ?? [], AUDIT_DENY_WRITE_SID);
-    expect(tablesOf(deny)).toContain('WorkspacesTable');
-    expect(actionsOf(deny)).toContain('dynamodb:PutItem');
-    expect(writtenBy(byRole.get('VocProcessingStack/RetentionWorkerRetentionRole') ?? [])).not.toContain('WorkspacesTable');
+  // (8.00.00) Its role puts a workspace erasure job's review lists in AUDIT#WS#<one id> (lambda/jobs/retention/
+  // review_lists.py); its reads policy (the members' de-identification) and its migration policy update voc-workspaces.
+  it.each(['VocProcessingStack/RetentionWorkerRetentionRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
+    'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'])(
+    '%s may put no audit row in voc-workspaces but a workspace\'s own, and change or remove none', (holder) => {
+      const statements = byRole.get(holder) ?? [];
+      const change = denied(statements, AUDIT_DENY_CHANGE_SID);
+      expect(tablesOf(change)).toContain('WorkspacesTable');
+      expect(actionsOf(change).sort(byCodeUnit))
+        .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']);
+      expect(tablesOf(denied(statements, AUDIT_DENY_WRITE_SID))).not.toContain('WorkspacesTable');
+      expect(partitionLimits(holder)).toContainEqual({ tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': [`AUDIT#WS#ws_${'?'.repeat(26)}`] } } });
+    });
+
+  it('voc-retention\'s role writes voc-workspaces (the review lists\' put) since 8.00.00', () => {
+    expect(writtenBy(byRole.get('VocProcessingStack/RetentionWorkerRetentionRole') ?? [])).toContain('WorkspacesTable');
   });
 
   it('the workspaces API may not change or remove an entry audit row in voc-workspaces', () => {

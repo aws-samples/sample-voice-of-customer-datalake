@@ -180,6 +180,15 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // partitions, as its reads policy is in voc-participants.
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
+  // voc-retention (8.00.00): a workspace erasure job's review lists in that workspace's own audit (AUDIT#WS#<one id>,
+  // lambda/jobs/retention/review_lists.py; the PutItem in the role's inline policy). Its reads and migration policies
+  // update voc-workspaces, so they are named writers of the same partition: no forge Deny in them cancels the role's put.
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionRole',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionReadsPolicy',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+  { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionMigrationPolicy',
+    partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',
