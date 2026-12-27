@@ -1184,5 +1184,12 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
   checked on a live run.
 - No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
   connection's own cases are not built.
-- The ledger does not count the coach's calls; the run monitor has no live cost line.
+- Every model call a run makes is in its spend and the ledger (8.00.00 settles what the earlier text called a gap: the
+  coach's calls were booked since 7.50.00): each native turn's tokens and prompt cache reads and writes (the session
+  row, `runtime/sessions.py`), each in-session compaction's summary call ([Compaction](#compaction-inside-a-session-80000)),
+  a Kiro turn's credits, the coach's and the cross-run pass's calls (agent `learn`, `learning/budget.py`,
+  `learning/cross_run.py`), a restart's history summary (charged to the child), and since 8.00.00 a coach's reply cut
+  at its cap too (refused, never read, but billed: `coach.model.CutReply`). By design outside the ledger, since no run
+  makes them: `python -m engineering.quality_gate` run by hand, and `benchmark.drive` (its own ledger file and cap). A
+  call whose answer never came (a read timeout) has no usage to book. The run monitor has no live cost line.
 - Under `aws_review`, unchecked models may be refused; whether kiro-cli 3.12.0 lists GPT 5.6 is not checked.

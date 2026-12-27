@@ -16,6 +16,7 @@ from engineering.coach.model import (
     READ_TIMEOUT_SECONDS,
     BedrockCoachModel,
     CoachReply,
+    CutReply,
     bounded_client,
 )
 from shared.model_config import ALLOWED_MODEL_IDS
@@ -55,11 +56,15 @@ def test_the_call_is_made_once_whatever_fails(monkeypatch: pytest.MonkeyPatch, e
     assert failing.converse.call_count == ATTEMPTS == 1
 
 
-def test_a_reply_cut_at_the_cap_is_refused() -> None:
+def test_a_reply_cut_at_the_cap_is_refused_and_carries_its_tokens() -> None:
     client = replying({'output': {'message': {'content': [{'text': '{"instructions": "half'}]}},
-                       'stopReason': 'max_tokens'})
-    with pytest.raises(CoachError, match='ran past'):
+                       'stopReason': 'max_tokens', 'usage': {'inputTokens': 30_000, 'outputTokens': MAX_ANSWER_TOKENS}})
+    with pytest.raises(CutReply, match='ran past') as cut:
         BedrockCoachModel(client=lambda: client)('rules', 'evidence')
+    # (8.00.00: billed, so its meter books it: learning/budget.py MeteredCoachModel)
+    assert isinstance(cut.value, CoachError)
+    assert (cut.value.reply.model_id, cut.value.reply.tokens_in, cut.value.reply.tokens_out) == (
+        COACH_MODEL, 30_000, MAX_ANSWER_TOKENS)
 
 
 def test_the_client_ends_the_call_well_inside_the_runtimes_limit_and_never_retries(

@@ -34,6 +34,7 @@ from botocore.exceptions import ClientError
 from engineering.board.flow_guard import FlowGuard
 from engineering.board.model import DONE, Task
 from engineering.board.store import COORDINATE_TASK, BoardError, BoardStore
+from engineering.coach.model import CutReply
 from engineering.connectors.identity import current_ws
 from engineering.flow.conductor import DONE as STEP_DONE
 from engineering.flow.conductor import GO, PASSED, Plan
@@ -285,14 +286,27 @@ class Seeder:
             return excerpts
         shown = '\n'.join(lines[-MAX_SUMMARY_LINES:])[-MAX_SUMMARY_INPUT:]
         try:
-            reply = self.summarize(SUMMARY_SYSTEM, data_block('transcript', shown, nonce()))
-            if self.charge is not None:
-                self.charge(child_id, reply.model_id, reply.tokens_in, reply.tokens_out)
+            reply = self._summary(self.summarize, child_id, shown)
         except Exception:   # (a summary that cannot be made leaves the excerpts, never a failed seeding)
             logger.exception('engineering restart: the history was not summarised', extra={'run_id': child_id})
             return excerpts
         return {'kind': 'summary', 'text': str(reply.text), 'model': str(reply.model_id),
                 'tokens': int(reply.tokens_in) + int(reply.tokens_out)}
+
+    def _summary(self, summarize: Summarize, child_id: str, shown: str) -> Any:
+        """Learn's model's summary of ``shown``, its tokens charged to the child, (8.00.00) a reply cut at its cap's
+        too (``coach.model.CutReply``: billed, never used) before its refusal goes on."""
+        try:
+            reply = summarize(SUMMARY_SYSTEM, data_block('transcript', shown, nonce()))
+        except CutReply as cut:
+            self._charge(child_id, cut.reply)
+            raise
+        self._charge(child_id, reply)
+        return reply
+
+    def _charge(self, child_id: str, reply: Any) -> None:
+        if self.charge is not None:
+            self.charge(child_id, reply.model_id, reply.tokens_in, reply.tokens_out)
 
     # -- one seed -------------------------------------------------------------------------------------------------
 

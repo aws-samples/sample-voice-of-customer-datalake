@@ -15,6 +15,7 @@ from engineering.board.store import COORDINATE_TASK, BoardStore
 from engineering.bus.publish import new_event_id
 from engineering.bus.schema import parse
 from engineering.bus.test.messages import message
+from engineering.coach.model import CoachReply, CutReply
 from engineering.conversation.store import ConversationStore
 from engineering.flow.test.fixtures import FLOWS
 from engineering.runtime import handler, restart
@@ -240,6 +241,24 @@ def test_a_history_past_its_bounds_is_learns_summary_charged_to_the_child(aws):
     short = restart.Seeder(s3=s3, bucket=WORKSPACE_BUCKET, board=board, checkpoints=checkpoints,
                            summarize=lambda *_: pytest.fail('no call'))
     assert short.history(restart.Attempt(PARENT, 'fixer-2', COMMIT, 1), CHILD)['kind'] == 'excerpts'
+
+
+def test_a_summary_cut_at_its_cap_is_charged_to_the_child_and_leaves_the_excerpts(aws):
+    """(8.00.00) A reply cut at the cap is refused, but it was billed: its tokens reach the child's Learn spend."""
+    s3, _table = aws
+    prefix = artifact_prefix(PARENT, 'fixer-2', COMMIT, 1, 'transcripts')
+    events = '\n'.join(json.dumps({'kind': 'tool_call', 'tool': 'run', 'input': {'n': n}}) for n in range(60))
+    s3.put_object(Bucket=WORKSPACE_BUCKET, Key=f'{prefix}0001.jsonl', Body=events.encode())
+    charged: list[tuple[str, str, int, int]] = []
+
+    def cut(*_: Any) -> Any:
+        raise CutReply('cut', CoachReply('half a summ', 'model-x', 900, 8_000))
+
+    seeder = restart.Seeder(s3=s3, bucket=WORKSPACE_BUCKET, board=BoardStore(_client(), TABLE, new_id=new_event_id),
+                            checkpoints=CheckpointReader(s3, WORKSPACE_BUCKET), summarize=cut,
+                            charge=lambda *a: charged.append(a))
+    assert seeder.history(restart.Attempt(PARENT, 'fixer-2', COMMIT, 1), CHILD)['kind'] == 'excerpts'
+    assert charged == [(CHILD, 'model-x', 900, 8_000)]
 
 
 def test_a_resume_on_the_heads_base_takes_the_default_branchs_head_through_the_broker(
