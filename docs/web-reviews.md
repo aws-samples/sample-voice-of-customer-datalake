@@ -146,8 +146,12 @@ then are the pages marked read. A browser connection that closes on a later page
 keeps its place, and a new session reads the run's other targets; a resumed read that loses the browser at its own
 page counts that apart (`lost_runs`) and gives its place up only on the sixth such read in a row. A resumed read
 that fails at its own page for any other reason keeps the cursor and counts it (`failed_runs`); the third such read
-in a row gives the place up and says so in the run's errors, and the next read starts at the first page (where, as
-any read, it stops at the pages it read before). A failure on the first page of a fresh read is the target's error
+in a row gives the page up and says so in the run's errors. When the listing numbers its pages (`?page=N`) and the
+next one is within the target's pages, the backfill then goes on at the page after it (8.00.00): the run's error
+says `it is given up, and the next browser read goes on at page N`, and the pages after it are still read. A listing
+that only links its next page cannot be stepped over (a page that never loads gives no link): its place is given up
+and the next read starts at the first page (where, as any read, it stops at the pages it read before). The same
+holds for the sixth lost read. A failure on the first page of a fresh read is the target's error
 and stores no cursor.
 Bedrock web search and the snippets never touch the cursor: they read the page's newest reviews, while the cursor
 is the browser's backfill of the older pages.

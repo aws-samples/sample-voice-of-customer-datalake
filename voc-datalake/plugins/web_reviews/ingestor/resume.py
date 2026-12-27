@@ -10,7 +10,11 @@ cursor, counts pages and reviews from it, treats every review as new and does no
 stop on a page with nothing new. A resumed read that fails at its own page keeps the
 cursor, counting the reads in a row that do so (``failed_runs``, stored only above
 zero), and gives it up after ``MAX_FAILED_RUNS``: one page that always fails cannot
-hold a target's new reviews back for good. A read that fails there because the browser
+hold a target's new reviews back for good. Since 8.00.00 the backfill then goes on at the
+page after it when the listing numbers its pages (``?page=N``) and that page is within the
+target's pages, so the pages after it are still read; a listing that only links its next
+page cannot be stepped over (a page that never loads gives no link), and its next read
+starts at the first page, as before. A read that fails there because the browser
 connection closed (``session_lost``: most often not the page's doing) counts toward a
 bound of its own instead (``lost_runs``, ``MAX_LOST_RUNS``), never toward the first, so
 a session lost alone does not give a place up after three reads; a page that closes the
@@ -25,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Final
 
-from page_reader import same_origin
+from page_reader import page_parameter_successor, same_origin
 from target_reader import TargetResult
 from web_items import WebTarget
 
@@ -80,15 +84,18 @@ def parsed_cursor(stored: str | None, target: WebTarget) -> ResumeCursor | None:
     return ResumeCursor(url=url, page=page, reviews=reviews, failed_runs=failed_runs, lost_runs=lost_runs)
 
 
-def next_cursor(cursor: ResumeCursor | None, result: TargetResult, *, target_limit_left: int | None) -> ResumeCursor | None:
+def next_cursor(cursor: ResumeCursor | None, result: TargetResult, *, target_limit_left: int | None,
+                page_limit: int | None = None) -> ResumeCursor | None:
     """Where the next run continues the target, or ``None`` when its read is finished.
 
     *target_limit_left* is what the target's own review limit allowed this read (``None``:
     no limit); reaching it ends the backfill, while the run's cap does not. A resumed read
     that failed at its own page (it moved on from none) counts one more failed run, and the
-    last of ``MAX_FAILED_RUNS`` gives the place up (``None``); one that lost the browser
-    there counts one more lost read instead, the last of ``MAX_LOST_RUNS`` giving it up;
-    one that moved on first starts both counts again.
+    last of ``MAX_FAILED_RUNS`` gives the page up; one that lost the browser there counts one
+    more lost read instead, the last of ``MAX_LOST_RUNS`` giving it up; one that moved on
+    first starts both counts again. A page given up is stepped over when the listing numbers
+    its pages and the next one is within *page_limit* (the target's pages; ``None``: no
+    limit), else the place is given up (``None``: the next read starts at the first page).
     """
     if result.stop not in RESUMABLE_STOPS or result.resume_url is None:
         return None
@@ -102,10 +109,27 @@ def next_cursor(cursor: ResumeCursor | None, result: TargetResult, *, target_lim
         else:
             failed_runs += 1
         if failed_runs >= MAX_FAILED_RUNS or lost_runs >= MAX_LOST_RUNS:
-            return None
+            within = page_limit is None or result.resume_page + 1 < page_limit
+            carried_on = cursor.reviews + len(result.reviews)
+            return _past_given_up(result.resume_url, result.resume_page, carried_on) if within else None
     carried = cursor.reviews if cursor else 0
     return ResumeCursor(url=result.resume_url, page=result.resume_page, reviews=carried + len(result.reviews),
                         failed_runs=failed_runs, lost_runs=lost_runs)
+
+
+def _past_given_up(failed_url: str, failed_page: int, reviews: int) -> ResumeCursor | None:
+    """Where the backfill goes on once its page is given up (8.00.00): the page after it, when the listing numbers its
+    pages (``page_parameter_successor``, the query alone changed: a page that never loads gives no next link), so the
+    pages after a page that always fails are still read; ``None`` (the next read starts at the first page, as before)
+    when it cannot be stepped over. *reviews*: the backfill's so far, this read's included."""
+    url = page_parameter_successor(failed_url)
+    if url is None:
+        return None
+    try:
+        checked_url(url)
+    except TargetError:
+        return None
+    return ResumeCursor(url=url, page=failed_page + 1, reviews=reviews)
 
 
 #: The cursor's counts, each stored only above zero.
