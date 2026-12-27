@@ -473,8 +473,13 @@ class TestTheWalkHandsOver:
          'pin_form_pages'),
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
           'pin_forms': ['pf_' + 'a' * 16]}, 'pin_forms'),
+        # (8.01.00, G77) then the forms only the scope's pin form registry names.
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
-          'pin_forms_done': True}, 'done'),
+          'pin_forms_done': True}, 'pin_form_id_pages'),
+        ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
+          'pin_forms_done': True, 'pin_form_ids': ['pf_' + 'a' * 16]}, 'pin_form_ids'),
+        ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
+          'pin_forms_done': True, 'pin_form_ids_done': True}, 'done'),
     ])
     def test_each_hand_made_workspace_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.state(at) == state
@@ -486,7 +491,9 @@ class TestTheWalkHandsOver:
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True}, 'pin_form_pages'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True}, 'done'),
+          'documents_library_done': True, 'pin_forms_done': True}, 'pin_form_id_pages'),
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
+          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True}, 'done'),
     ])
     def test_each_hand_made_deployment_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state
@@ -516,3 +523,71 @@ def _pin_records_after_an_erasure(aws, worker_context) -> list[dict]:
     _erase_by_email(aws, worker_context)
     return [row for store in (project_people.STORE_DEPLOYMENT_PROJECTS, project_people.STORE_PROJECTS)
             for row in _tombstones(aws, store).values() if row['kind'] == pins.KIND]
+
+
+def _list_form(aws, document_id: str, scope: WorkspaceScope | None) -> None:
+    """The form's pin form registry row (8.01.00, G77: put before its first pin, shared/prototype_pins.py
+    ``list_pin_form``)."""
+    prototype_pins.list_pin_form(aws['aggregates'], prototype_pins.pin_form_id(document_id), workspace=scope,
+                                 at=STAMP)
+
+
+@contextmanager
+def pin_reads(aws) -> Generator[list[str]]:
+    """The partition of every Query the job sends to voc-aggregates."""
+    seen, stop = record_params(aws['aggregates'].meta.client, 'Query', {aws['aggregates'].name},
+                               lambda params: str((params.get('ExpressionAttributeValues') or {}).get(':p', '')))
+    try:
+        yield seen
+    finally:
+        stop()
+
+
+@pytest.mark.usefixtures('projects_env')
+class TestTheRegistryReachesOrphanPins:
+    """8.01.00, G77: a pin form whose row the forms page deleted and whose prototype row is gone too is named by no
+    row but its scope's pin form registry; the walk reads it last, and reads each form's pins once."""
+
+    def test_an_orphan_form_s_pins_are_reached_in_every_scope(self, aws, worker_context):
+        _seed(aws)
+        for document_id, scope in (('doc_orphan', None), ('doc_ws_orphan', A)):
+            _put_pins(aws, document_id, scope)
+            _list_form(aws, document_id, scope)
+
+        result = _erase_by_email(aws, worker_context, REVIEWER, job_id=JOB_ID)
+
+        assert result['status'] == 'completed'
+        assert (_erased(aws, 'doc_orphan', None), _erased(aws, 'doc_ws_orphan', A)) == (True, True)
+        assert result[PIN_COUNTER] == 8
+
+    def test_a_workspace_s_own_erasure_reads_its_own_registry_only(self, aws, worker_context):
+        _seed(aws)
+        for scope in (A, B, None):
+            _put_pins(aws, 'doc_orphan', scope)
+            _list_form(aws, 'doc_orphan', scope)
+
+        handler.handle_event(_named_job(aws, 'email', REVIEWER), worker_context)
+
+        assert [_erased(aws, 'doc_orphan', scope) for scope in (A, B, None)] == [True, False, False]
+
+    def test_each_form_s_pins_are_read_once(self, aws, worker_context):
+        """The live prototype's form (in the forms partition and the registry too) and the formless prototype's (in
+        the registry) are each walked by one pass."""
+        _seed(aws)
+        for document_id in ('doc_live', 'doc_formless', 'doc_gone'):
+            _list_form(aws, document_id, None)
+
+        with pin_reads(aws) as read:
+            _erase_by_email(aws, worker_context, REVIEWER, job_id=JOB_ID)
+
+        deployment_pins = [pk for pk in read if pk.startswith('PINS#')]
+        assert sorted(deployment_pins) == sorted(_pins_pk(doc, None) for doc in DEPLOYMENT_DOCS)
+
+    def test_the_registry_is_read_by_keys_and_nothing_is_scanned(self, aws, worker_context):
+        _seed(aws)
+        _put_pins(aws, 'doc_orphan', None)
+        _list_form(aws, 'doc_orphan', None)
+        with scans(aws) as scanned, pin_reads(aws) as read:
+            _erase_by_email(aws, worker_context)
+        assert scanned == []
+        assert prototype_pins.pin_form_ids_pk(workspace=None) in read

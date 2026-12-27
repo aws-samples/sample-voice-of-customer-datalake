@@ -733,7 +733,8 @@ How it works:
   again every erasure by email without a source created before the upgrade from 7.09.05 or earlier finished, or whose row does not say `deployment_projects_walked: true`. Not reached:
   a project bundle's files an operator exported (they copy reviewer addresses: delete a bundle once imported, and
   import bundles only from a checkout newer than 7.09.05, whose importer lists the project and its series); a
-  prototype pin whose prototype row and pin form were both deleted; a deleted project's product
+  prototype pin written before 8.01.00 whose prototype row and pin form were both deleted, until its form is listed
+  (below); a deleted project's product
   documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
   on 7.09.05 or earlier stay until an erasure or the one-off sweep
   (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md); a project deleted
@@ -743,11 +744,16 @@ How it works:
   erasure by email without a source (the deployment's, and a workspace's own in its own scope) walks, as part of the
   projects walk, the pins of each walked project's prototypes (its `PROTOTYPE#` rows) and of every pin form the
   scope's forms partition keeps (`FORM#pf_…`, which a project's or a prototype's delete leaves, so a deleted project's
-  pins are reached too), by Query, never a Scan: a reply whose `name` is the address (case-insensitive, or its first
+  pins are reached too), then (8.01.00) of every pin form the scope's pin form registry lists (`PIN_FORM_IDS`, a
+  workspace's `WS#<ws>#PIN_FORM_IDS`: the public submit lists a form there before its first pin, so a form whose row
+  the forms page deleted and whose prototype is gone is still reached), each form's pins read once (a prototype's
+  form only when neither the forms partition nor the registry holds it, a registry entry only when the forms partition
+  does not), by Query, never a Scan: a reply whose `name` is the address (case-insensitive, or its first
   120 characters) becomes "Team member", its text and writer id kept, each change recorded before and after in the
   projects walk's audit partition (`kind` `pin`) and counted in `pin_replies_deidentified`. A workspace's pins
   (`WS#<ws>#PINS#…`) are reached through the workspace layer only. Not
-  reached: a pin whose prototype row and pin form were both deleted; a reply's text that names the person
+  reached: a pin written before 8.01.00 whose prototype row and pin form were both deleted, until
+  `voc-datalake/scripts/workspaces/pin_form_ids_backfill.py --apply` has listed its form; a reply's text that names the person
   (never searched); a project bundle that copied pin replies, names included, onto an operator's machine.
   The deployment's job says `pins_walked: true` once its walk has reached every pin it can: submit
   again an erasure by email without a source whose row does not say so, if the person replied to pins on 7.09.05 or earlier.

@@ -21,7 +21,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from shared.project_keys import project_pk
-from shared.prototype_pins import pin_form_id, pins_pk
+from shared.prototype_pins import pin_form_id, pin_form_ids_key, pin_form_ids_pk, pins_pk
 from shared.ws_repo import WorkspaceScope, ws_table
 
 SCOPE: Final = WorkspaceScope(WS)
@@ -90,4 +90,25 @@ def test_the_pins_listing_names_each_form_once_from_both_ways(world):
 
     listed = list(sweeps.PARTITION_FAMILIES['prototype_pins'](ctx))
 
-    assert listed == sorted({pins_pk(STORED, workspace=SCOPE), pins_pk(pin_form_id(LEGACY_DOC), workspace=SCOPE)})
+    assert listed == [*sorted({pins_pk(STORED, workspace=SCOPE), pins_pk(pin_form_id(LEGACY_DOC), workspace=SCOPE)}),
+                      pin_form_ids_pk(workspace=SCOPE)]
+
+
+#: (8.01.00, G77) A form whose row the forms page deleted and whose prototype went with its project.
+ORPHAN: Final = 'pf_' + 'e' * 16
+
+
+def test_a_form_only_the_registry_names_leaves_no_pins_after_the_hard_delete(world):
+    """G77: the pin form registry (``WS#{ws}#PIN_FORM_IDS``, put before a form's first pin) names it, so its pins go,
+    and the registry's partition after them; another workspace's registry row and pin of the same id stay."""
+    pins = _seeded(world)
+    for scope in (SCOPE, WorkspaceScope(OTHER)):
+        world.aggregates.put_item(Item={**pin_form_ids_key(ORPHAN, workspace=scope), 'first_at': '2026-11-01'})
+    orphan, theirs = _pin(world, SCOPE, ORPHAN), _pin(world, WorkspaceScope(OTHER), ORPHAN)
+
+    assert run_to_the_end(world, request_job(world))[-1]['status'] == 'completed'
+
+    assert (_there(world, orphan), _there(world, theirs)) == (False, True)
+    assert (_there(world, pin_form_ids_key(ORPHAN, workspace=SCOPE)),
+            _there(world, pin_form_ids_key(ORPHAN, workspace=WorkspaceScope(OTHER)))) == (False, True)
+    assert _there(world, pins['other'])

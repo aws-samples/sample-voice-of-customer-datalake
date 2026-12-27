@@ -33,7 +33,7 @@ from jobs.workspace_export.test.conftest import (
 )
 from shared import export_jobs
 from shared.project_keys import project_pk, project_registry_key
-from shared.prototype_pins import pin_form_id
+from shared.prototype_pins import pin_form_id, pin_form_ids_key
 from shared.ws_repo import WorkspaceScope
 
 ZIP_KEY = f'ws/{WS}/exports/{EXPORT_ID}/workspace-export.zip'
@@ -345,6 +345,29 @@ def test_the_pins_of_a_form_the_forms_page_deleted_are_exported_through_its_prot
     assert exported == {PIN_FORMS[0]: ['pin_1', 'pin_2', 'pin_3'], PIN_FORMS[2]: ['pin_4'],
                         UNLISTED_FORM: ['pin_5', 'pin_6'], LEGACY_FORM: ['pin_7']}
     assert json.loads(files['manifest.json'])['entities']['prototype_pins']['count'] == 7
+
+
+#: (8.01.00, G77) A form only the workspace's pin form registry names: its row deleted from the forms page and its
+#: prototype row gone with its project.
+ORPHAN_FORM: Final = 'pf_00000000000000e5'
+
+
+def test_the_pins_of_a_form_only_the_registry_names_are_exported_once(world):
+    """G77: the registry stage, between the forms partition's and the prototypes': a form no other row names has its
+    pins exported; one the forms partition holds (PIN_FORMS[0]) or the prototypes name too (UNLISTED_FORM) is
+    exported once; another workspace's registry is never read."""
+    seed(world)
+    _seed_prototypes(world)
+    scope = WorkspaceScope(WS)
+    for form in (ORPHAN_FORM, PIN_FORMS[0], UNLISTED_FORM):
+        world.aggregates.put_item(Item={**pin_form_ids_key(form, workspace=scope), 'first_at': '2026-11-01T10:00:00Z'})
+    world.aggregates.put_item(Item={**pin_form_ids_key(THEIRS_FORM, workspace=WorkspaceScope(OTHER)),
+                                    'first_at': '2026-11-01T10:00:00Z'})
+    world.aggregates.put_item(Item=_pin(ORPHAN_FORM, 'pin_8'))
+    _run(world, queue(world))
+    exported = _by_form(_jsonl(_unzip(world), 'prototype_pins'))
+    assert exported == {PIN_FORMS[0]: ['pin_1', 'pin_2', 'pin_3'], PIN_FORMS[2]: ['pin_4'],
+                        UNLISTED_FORM: ['pin_5', 'pin_6'], ORPHAN_FORM: ['pin_8'], LEGACY_FORM: ['pin_7']}
 
 
 def test_the_prototypes_stage_resumes_across_invocations(world, monkeypatch):

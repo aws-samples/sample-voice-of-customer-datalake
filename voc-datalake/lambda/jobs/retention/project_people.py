@@ -398,6 +398,7 @@ class ProjectPeopleEraser:
                 'project_done': self._project_done_step,
                 'library': self._library_step, 'documents_library': self._documents_library_step,
                 'pin_form_pages': self._pin_form_pages_step, 'pin_forms': self._pin_forms_step,
+                'pin_form_id_pages': self._pin_form_id_pages_step, 'pin_form_ids': self._pin_form_ids_step,
                 'done': self._done_step}
 
     @staticmethod
@@ -450,14 +451,18 @@ class ProjectPeopleEraser:
     @staticmethod
     def _scope_state(at: Mapping[str, Any]) -> str:
         """Once a scope's projects are walked: its persona library, its Documents Library, its pin forms' pins
-        (7.98.00), ``done``."""
+        (7.98.00), the pins of the forms only its pin form registry names (8.01.00, G77), ``done``."""
         if not at.get('library'):
             return 'library'
         if not at.get('documents_library_done'):
             return 'documents_library'
         if at.get('pin_forms'):
             return 'pin_forms'
-        return 'done' if at.get('pin_forms_done') else 'pin_form_pages'
+        if not at.get('pin_forms_done'):
+            return 'pin_form_pages'
+        if at.get('pin_form_ids'):
+            return 'pin_form_ids'
+        return 'done' if at.get('pin_form_ids_done') else 'pin_form_id_pages'
 
     def _cut(self, rows: list[dict[str, Any]], n: int) -> dict[str, Any] | None:
         """The key to resume after row ``n`` of a page when the time ran low and rows remain, else None."""
@@ -607,6 +612,14 @@ class ProjectPeopleEraser:
     def _pin_forms_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
         """One page of the pins of the first listed pin form (pins.py ``pins_step``)."""
         return self._pins.pins_step(scope, at, 'pin_forms', 'pins_from')
+
+    def _pin_form_id_pages_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """(8.01.00, G77) The next page of the scope's pin form registry (pins.py ``registry_page``), last."""
+        return self._pins.registry_page(scope, at)
+
+    def _pin_form_ids_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
+        """One page of the pins of the first form only the registry names (pins.py ``pins_step``)."""
+        return self._pins.pins_step(scope, at, 'pin_form_ids', 'pins_from')
 
     def _library_step(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
         """The scope's company persona library (workspaces.py ``library_step``), walked as a project last."""
