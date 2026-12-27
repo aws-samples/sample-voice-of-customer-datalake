@@ -351,7 +351,7 @@ export class VocIngestionStack extends VocStack {
       },
       // (8.00.00) The data's removal policy (`-c protectData`), Delete before: the stack that removes it (the cut-over's
       // deploy on workspaces, a release later) leaves it in the account under protectData, for an operator to delete
-      // once its values are in the workspaces' parameters (docs/deployment.md, "8.00.00: secrets to SSM").
+      // once its values are in the workspaces' parameters (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM").
       removalPolicy: dataProtectionOf(this).removalPolicy,
     });
 

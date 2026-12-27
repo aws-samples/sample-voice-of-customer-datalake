@@ -22,7 +22,7 @@
  * the copy, their ARNs stay exported, and their removal policy is now the data's (`-c protectData`: kept when a stack
  * removes them, as the tokens' secret already was; the key pair's was Delete). The release after 8.00.00 removes them
  * from the stack: under protectData they then stay in the account until an operator deletes them
- * (docs/deployment.md, "8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release.
+ * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release.
  *
  * Rotation stays a deliberate, coordinated operation (rotating invalidates every signed URL already delivered):
  * delete the parameter and redeploy, which makes the custom resource mint a fresh keypair and CloudFormation replace

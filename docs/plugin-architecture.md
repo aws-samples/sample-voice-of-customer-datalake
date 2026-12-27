@@ -275,7 +275,8 @@ migration's freeze is set and after the move (`IngestorDeploymentFrozen`), and a
 run is refused after the move (`IngestorDeploymentMoved`). A freeze row or mark that cannot be read fails
 the run.
 
-**Roles** (`lib/stacks/ingestion-roles.ts`). Every ingestor role gets the same base grants:
+**Roles** (`lib/stacks/ingestion-roles.ts`). Every plugin's ingestor runs as a role of its own
+(`IngestorRole<Plugin>`; since 8.00.00 no plugins share a role). Every ingestor role gets the same base grants:
 
 - read/write on the watermarks table, and read plus `PutItem`/`UpdateItem` on the aggregates table
   (`DeleteItem` only on the breaker's `CIRCUIT#*` and `WS#ws_??????????????????????????#CIRCUIT#*` rows);
@@ -284,11 +285,11 @@ the run.
   and no delete (the workspace segment is one id, `ws_` and 26 `?`, because IAM's `*` also matches `/`
   and `#`);
 - KMS encrypt/decrypt;
-- read of the shared secret (no other secret);
-- `ssm:GetParameter` on its own plugins' credentials parameters of one workspace id
-  (`voc/ws/ws_<26 ?>/credentials/<id>`), with `kms:Decrypt` through SSM for those names. The role's
-  unconditioned KMS grant makes that no second layer, and on the shared role, which runs several
-  plugins, the code-built name is the boundary between them;
+- read of the shared secret (no other secret), on a deployment not on workspaces only: on workspaces there is
+  none to read (8.00.00, [Secrets](#secrets));
+- `ssm:GetParameter` on its own plugin's credentials parameter of one workspace id
+  (`voc/ws/ws_<26 ?>/credentials/<id>`), with `kms:Decrypt` through SSM for that name. The role's
+  unconditioned KMS grant makes that no second layer; the GetParameter resource keeps each plugin to its own;
 - `GetItem` on `voc-workspaces`: a workspace `META`'s `pk`, `sk` and `status` (a workspace that is not
   active gets no new data), and the migration's freeze row and mark;
 - `comprehend:DetectPiiEntities`.
@@ -654,8 +655,17 @@ these limits.
 
 ## Secrets
 
-All plugins share one Secrets Manager secret. Every ingestor role and the webhook role can read the
-whole secret, so the namespace is the boundary between plugins:
+A run or a delivery in a workspace reads that workspace's own SSM SecureString of its plugin,
+`/voc/ws/{ws}/credentials/{plugin}` ([multi-workspace.md](multi-workspace.md#credentials)), and IAM keeps each
+plugin's role to its own plugin's parameter. A deployment on workspaces (`-c workspacesNative`, every new
+deployment since 8.00.00, and an existing one once migrated) has nothing else: no shared secret is read or
+written there, no Lambda is told `SECRETS_ARN`, an ingestor run naming no workspace is refused, a delivery to
+`/webhooks/{plugin}` finds no secret to verify it with and is refused, and the integrations and scrapers APIs
+answer a plugin-settings request naming no workspace with 409 `workspace_required`.
+
+A deployment not yet on workspaces (an existing one before its migration) keeps its deployment-wide path: all
+plugins share one Secrets Manager secret. Every ingestor role and the webhook role can read the whole secret, so
+the namespace is the boundary between plugins:
 
 - CDK stores each manifest key as `<id>_<key>`. Declare keys by their **bare** name; a key written
   pre-prefixed in the manifest is stored twice-prefixed and never found.
@@ -879,9 +889,9 @@ variables and blocks real AWS calls. Run one plugin's tests with
 | Data | Source PII policy applied before archive and queue; only `voc-retention` and a workspace's hard delete (`voc-workspace-delete`) delete customer data |
 | Runtime | Circuit breaker, audit log lines, runtime-created alarms |
 
-Review a community plugin's code before you enable it. Every ingestor role can read the whole
-shared secret, so there the namespace filter protects against mistakes, not against code written to
-read other plugins' keys. In a workspace IAM keeps a role to its own plugins' parameters, but not to
+Review a community plugin's code before you enable it. On a deployment not yet on workspaces every ingestor
+role can read the whole shared secret, so there the namespace filter protects against mistakes, not against code
+written to read other plugins' keys. In a workspace IAM keeps a role to its own plugin's parameter, but not to
 one workspace: it may read those parameters of any workspace, and only the name built from the run's
 verified workspace keeps it to its own (soft isolation, [multi-workspace.md](multi-workspace.md#decisions)).
 

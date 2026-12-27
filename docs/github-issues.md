@@ -87,8 +87,8 @@ things to know:
   Restrict categories (Administration → Privacy & access → Users → a person's category access), or make the source
   restricted ([source-policies.md](source-policies.md#access-by-category-and-by-source)), if that matters.
 
-The design-system GitHub token (`voc/design-integrations`, [company-context.md](company-context.md)) is deliberately **not** reused: it
-lives in a different secret with different readers, and a separate, issues-only token keeps both
+The design-system GitHub token (`/voc/design/integrations`, [company-context.md](company-context.md)) is deliberately **not** reused: it
+lives in a different store with different readers, and a separate, issues-only token keeps both
 blast radiuses small.
 
 ### Configured by your GitHub connection (7.50.02)
