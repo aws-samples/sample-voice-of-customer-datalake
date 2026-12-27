@@ -20,6 +20,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from shared import plans_store as ps
+from shared.test.off_the_role import as_the_test
 from shared.test.plan_fixture_plans import active_slots, fixture_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
@@ -106,12 +107,13 @@ def test_a_conductors_step_write_after_the_cancel_is_refused_and_nothing_is_left
 
     def cancel_then_the_conductor_writes(table, cancelled, *, now):
         meta = real_cancel(table, cancelled, now=now)
-        # The conductor, still running, starts the plan and finishes a step: both refused by their status conditions.
-        refused.append(ps.update_meta(table, cancelled, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
-                                      now=now))
-        refused.append(ps.finish_step(table, cancelled, 's1', ps.STEP_DONE, now=now, when=(ps.STEP_PENDING,
-                                                                                            ps.STEP_RUNNING)))
-        ps.append_event(table, cancelled, 'step_done', 'late', now=now)
+        # The conductor, still running, starts the plan and finishes a step: both refused by their status conditions
+        # (the conductor's writes, so not judged as the delete worker's role).
+        refused.append(as_the_test(lambda: ps.update_meta(
+            table, cancelled, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)), now=now)))
+        refused.append(as_the_test(lambda: ps.finish_step(
+            table, cancelled, 's1', ps.STEP_DONE, now=now, when=(ps.STEP_PENDING, ps.STEP_RUNNING))))
+        as_the_test(lambda: ps.append_event(table, cancelled, 'step_done', 'late', now=now))
         return meta
 
     with patch.object(ps, 'cancel_plan', cancel_then_the_conductor_writes):
@@ -130,8 +132,10 @@ def test_a_plan_row_written_after_its_sweep_is_found_by_the_verify_pass_and_dele
 
     def verify_after_a_late_row(run):
         if not late:
-            assert _rows_of(world, plan_id) == []
-            world.agents.put_item(Item={'pk': f'PLAN#{plan_id}', 'sk': 'EVT#00000009', 'plan_id': plan_id})
+            assert as_the_test(lambda: _rows_of(world, plan_id)) == []
+            # The conductor's late journal row (not judged as the delete worker's role).
+            as_the_test(lambda: world.agents.put_item(
+                Item={'pk': f'PLAN#{plan_id}', 'sk': 'EVT#00000009', 'plan_id': plan_id}))
             late.append(True)
         return real(run)
 
@@ -162,7 +166,8 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
         done = real.delete(ctx, batch)
         deleted.extend(str(row['sk']) for row in batch.rows if row.get('_plan_part') == 'plan')
         if first and deleted:
-            ps.append_event(world.agents, plan_id, 'step_started', 'between pages', now=NOW)
+            # The conductor's journal write between two pages (not judged as the delete worker's role).
+            as_the_test(lambda: ps.append_event(world.agents, plan_id, 'step_started', 'between pages', now=NOW))
         return done
 
     swapped = tuple(dataclasses.replace(sweep, delete=recording) if sweep is real else sweep for sweep in handler.SWEEPS)

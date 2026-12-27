@@ -19,6 +19,7 @@ import pytest
 from moto import mock_aws
 
 from api.test.moto_helpers import pk_sk_table
+from shared.test.off_the_role import as_the_test
 
 from .conftest import PROJECT_KEYS_SPEC, TEST_BUCKET, TEST_PROJECTS_TABLE, TEST_WORKSPACES_TABLE, png_header
 
@@ -176,9 +177,10 @@ def test_a_workspace_deleted_during_the_extraction_gets_no_text(extractor, world
 
     def extract_then_delete(*args: Any, **kwargs: Any) -> tuple[str, bytes]:
         answer = extract(*args, **kwargs)
-        world.workspaces.update_item(Key={'pk': f'WS#{A}', 'sk': 'META'}, UpdateExpression='SET #s = :s',
-                                     ExpressionAttributeNames={'#s': 'status'},
-                                     ExpressionAttributeValues={':s': 'deleting'})
+        # The workspaces API's request of the delete, landing meanwhile (not judged as the extractor's role).
+        as_the_test(lambda: world.workspaces.update_item(
+            Key={'pk': f'WS#{A}', 'sk': 'META'}, UpdateExpression='SET #s = :s',
+            ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':s': 'deleting'}))
         return answer
 
     monkeypatch.setattr(extractor, '_extract_by_type', extract_then_delete)
@@ -222,7 +224,8 @@ def test_a_record_deleted_while_its_text_was_put_takes_the_text_back(extractor, 
 
     def put_then_delete_the_record(**kwargs: Any) -> Any:
         answer = put(**kwargs)
-        world.projects.delete_item(Key=DOC_KEY)
+        # The projects API's delete of the document, landing meanwhile (not judged as the extractor's role).
+        as_the_test(lambda: world.projects.delete_item(Key=DOC_KEY))
         return answer
 
     monkeypatch.setattr(s3, 'put_object', put_then_delete_the_record)

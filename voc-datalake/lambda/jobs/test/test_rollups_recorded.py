@@ -12,7 +12,7 @@ import pytest
 
 from jobs.adoption_rollup import handler as adoption
 from jobs.cost_rollup import handler as cost
-from jobs.test.off_the_role import as_the_test
+from shared.test.off_the_role import as_the_test
 from shared.test.scheduled_run_support import (
     AGGREGATES,
     REQUEST_ID,

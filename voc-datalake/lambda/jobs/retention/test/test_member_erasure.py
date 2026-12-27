@@ -9,8 +9,8 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import form_tests, handler, members
-from jobs.test.off_the_role import as_the_test
 from shared.digests import sha256_hex
+from shared.test.off_the_role import as_the_test
 
 JOB_ID = 'er_00000000abcd'
 BASIS = 'GDPR art. 17 request #123'

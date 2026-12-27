@@ -11,7 +11,6 @@ import pytest
 import time_machine
 from botocore.exceptions import ClientError
 
-from jobs.test.off_the_role import as_the_test
 from jobs.workspace_delete import handler, sweeps
 from jobs.workspace_delete.test.conftest import (
     BUCKET,
@@ -38,6 +37,7 @@ from shared import workspace_deletes
 from shared.company_context import my_context_key, put_my_context
 from shared.exceptions import ConflictError
 from shared.ingest_tables import ingest_table
+from shared.test.off_the_role import as_the_test
 from shared.workspace_settings import settings_key
 from shared.ws_repo import WorkspaceScope, control_query, user_context_owners_pk
 

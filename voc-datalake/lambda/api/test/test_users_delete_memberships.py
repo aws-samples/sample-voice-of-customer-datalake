@@ -17,6 +17,7 @@ from users_table_fixtures import cognito_users
 
 import users_handler
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.off_the_role import as_the_test
 from shared.workspace_members import VIA_USER_DELETED
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -77,7 +78,8 @@ def test_the_memberships_go_before_the_account(api_gateway_event, lambda_context
     _member(workspaces, 'sub-ada', 'admin')
     cognito = _cognito()
     seen: list[set] = []
-    cognito.admin_delete_user.side_effect = lambda **_kw: seen.append(_rows(workspaces))
+    # The test's own look at the table, from inside the handler's Cognito call (not judged as the users role's).
+    cognito.admin_delete_user.side_effect = lambda **_kw: seen.append(as_the_test(lambda: _rows(workspaces)))
     status, answer = _delete(api_gateway_event, lambda_context, cognito, ADMIN_CALLER)
     assert (status, answer['message']) == (200, 'User deleted')
     # When Cognito was asked to delete the account, the memberships were already gone.

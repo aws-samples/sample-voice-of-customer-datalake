@@ -29,6 +29,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, use_scope
+from shared.test.off_the_role import as_the_test
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 #: voc-engineering and voc-eng-workspace, the job told both and the parameters' paths; the scope ``WS``'s id
@@ -248,11 +249,13 @@ class TestTheEngineeringScopesDelete:
 
         def read_then_inject(ctx: sweeps.Context, partition: str, cursor_start: object, **options: Any) -> Any:
             # Once the drain has deleted the partition's first page (its first row gone), and before its next read.
-            if not injected and partition == f'CONNECTIONS#{WS}' and 'Item' not in world.agents.get_item(Key=first):
+            # (the test's own look and the connections API's late writes: not judged as the delete worker's role)
+            if not injected and partition == f'CONNECTIONS#{WS}' and 'Item' not in as_the_test(
+                    lambda: world.agents.get_item(Key=first)):
                 injected.append(True)
                 assert cursor_start is not None
                 for row in late:
-                    world.agents.put_item(Item=row)
+                    as_the_test(lambda row=row: world.agents.put_item(Item=row))
                 for name in late_parameters:
                     world.ssm.put_parameter(Name=name, Value='{"key": "app"}', Type='SecureString')
             return read_page(ctx, partition, cursor_start, **options)

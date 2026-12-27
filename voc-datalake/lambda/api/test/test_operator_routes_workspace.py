@@ -36,6 +36,7 @@ from shared import workspace_plugin_settings
 from shared.radar_brands import brand_key
 from shared.radar_keys import radar_settings_key
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.off_the_role import as_the_test
 from shared.workspace import WORKSPACE_FAULT
 from shared.workspace_credentials import read_workspace
 from shared.workspace_request import DEPLOYMENT_ONLY, RADAR_BRAND_NOT_IN_WORKSPACE, RequestWorkspace
@@ -764,10 +765,11 @@ class TestScraperConfigsInAWorkspace:
         upsert = scrapers_handler._upserted_configs
 
         def racing(configs, scraper):
-            # Another admin's save of a different list, made after this request read the row.
-            world.aggregates.update_item(Key={'pk': f'WS#{WS_A}#PLUGIN_CONFIG', 'sk': 'webscraper'},
-                                         UpdateExpression='SET configs = :c',
-                                         ExpressionAttributeValues={':c': json.dumps([{**SCRAPER, 'id': 'site-3'}])})
+            # Another admin's save of a different list, made after this request read the row (another request's
+            # write, so not judged as this one's role).
+            as_the_test(lambda: world.aggregates.update_item(
+                Key={'pk': f'WS#{WS_A}#PLUGIN_CONFIG', 'sk': 'webscraper'}, UpdateExpression='SET configs = :c',
+                ExpressionAttributeValues={':c': json.dumps([{**SCRAPER, 'id': 'site-3'}])}))
             return upsert(configs, scraper)
 
         with patch.object(scrapers_handler, '_upserted_configs', side_effect=racing):
