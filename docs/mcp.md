@@ -97,7 +97,7 @@ subject `mcp:{token_id}` acting for the minter, so the route's own rules apply:
 - **its workspace** — a token minted inside a workspace, and an OAuth sign-in approved inside one, acts in it (the
   call carries its `X-Workspace-Id`, from the token or grant row, never from the MCP request), with the person's
   membership there, at most as an editor: on every route that acts in its workspace, removing them from the
-  workspace stops it there (the routes not moved yet still answer for the deployment, as for every caller). Only a
+  workspace stops it there. Only a
   member can create one there (`shared/mcp_workspace_pin.py`: a platform admin who is not a member gets 403). A
   re-consent replaces the grant, workspace included. One made with no workspace acts for the deployment
   ([multi-workspace](multi-workspace.md), Request flow).
@@ -144,12 +144,12 @@ calls it: a run there is started by one of the workspace's admins, signed in, ne
 `NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). Before the deployment has moved into its default
 workspace, a token minted outside any workspace lists and runs the deployment's agents.
 
-The five `engineering_` tools are offered to a token made outside any workspace. Once the engineering scope is a
-workspace's (`-c engineeringWorkspace=<id>`, set after the move into `default`:
-[deployment.md](deployment.md#engineeringworkspace)), they are offered only to a token made in
-that workspace, and each call checks that its minter is one of that workspace's admins now (their `MEMBER#` row's
-role), not the deployment's `admins` group. A token made in any other workspace is neither offered them nor let call
-them ("… the engineering agents are not in it").
+The five `engineering_` tools (8.00.00: every workspace has its own engineering agents) are offered to a token made
+inside a workspace, where they act on that workspace's own engineering agents and each call checks that its minter is
+one of that workspace's admins now (their `MEMBER#` row's role), not the deployment's `admins` group; and to a token
+made outside any workspace while the deployment's engineering agents are its own, until the move into `default`
+(`-c engineeringWorkspace=<id>`: [deployment.md](deployment.md#engineeringworkspace)), after which they are default's
+and such a token is not offered them (`mcp_global_handler.py` `engineering_offered`).
 
 **After the move into default** ([multi-workspace.md](multi-workspace.md#the-migration-into-default-3h-m0-to-m4)): a
 token minted outside any workspace is refused on every call and catalogue read, since what it would read are the
@@ -257,7 +257,7 @@ MCP call never sees an archived board.
 | `forms_list` | read, not pinned | the forms API's list route, `GET …?include=stats` ([feedback-forms.md](feedback-forms.md)): the forms of the token's scope (its workspace's, else the deployment's; any member reads them, a viewer too, as on the route), each as `form_id`, `name`, `status` (`live` or `off`), `language`, `languages`, `form_type`, `template`, `tags`, `imported` and its times and, from the route's stats, `responses` (the real ones the minter's category and source access admit), `last_response_at` and `headline` (the form card's figure); `stats_error` when the route could not count them. Never a form's questions, theme, test-link settings or who saved it. A form tagged `voc_app` is the in-app micro-feedback: about VoC itself, never customer evidence (TENETS.md tenet 1) |
 | `forms_get` | read, not pinned | the forms API's form route, `GET …/{id}`: one form's definition, field by field: `revision`, `language`, `languages`, `welcome`, `questions` (each option's category mapping and the logic included), `hidden_fields`, `endings`, its routing (`category`, `subcategory`, `tags`, `dimension_defaults`, `custom_fields`), `form_type`, `template`, `imported`, its validation link (`project_id`, `document_id`), `brand_name`, its times, `response_count`, `has_responses` and `status`. Any member reads it, as on the route; another scope's id is the route's 404. Never the theme, the test-link settings, `updated_by` or whether the caller may delete test responses |
 | `forms_get_results` | read, not pinned | the forms API's Results route, `GET …/{id}/results` ([feedback-forms.md](feedback-forms.md)) with `from` / `to` (YYYY-MM-DD), `include_test=true` and up to 5 `hidden.<id>=<value>`: the form's Results as the page reads them (responses, per question counts, NPS / CSAT / CES, the latest open answers, endings, the funnel when no hidden value narrows it, link checks), never a contact detail. The route's rules apply as for the minter: its category and source access (a caller denied the `feedback_form` source counts no response) and, since 8.00.00, any member in a workspace (a viewer's token too, its responses' contact details through the source's PII policy as for the viewer). Never the responses' CSV or a write |
-| `forms_get_responses` | read, not pinned | the forms API's Responses route, `GET …/{id}/responses` with the filters of `forms_get_results` and `limit` (1–50, default 20; the route allows 100) from `cursor` (the previous page's `next_cursor`, an offset of at most 7 digits): `{form_id, revision, total, next_cursor, responses}`, newest first, a page holding only the responses whose JSON fits one tool result (`MAX_PAGE_TEXT_CHARS`, 198,000 characters of the handler's 200,000 cut; at least one), so a page of long answers is shorter and its `next_cursor` names the first response left out (and comes before the responses, so even one response past the cut keeps it); each response as `response_id`, `feedback_id` (a real one), `is_test`, `created_at`, `revision`, `language`, `ending_id`, `sentiment`, `answers` (by question id; contact answers as the Responses tab shows them: personal data), `hidden` and `path`. The route's rules, as for the minter: in a workspace its editors and admins (a viewer's token is refused, 403), the category and source access on every response, and test responses only with `include_test` (judged as the form files its responses). Never `format=csv`: an argument the schema does not name is never sent |
+| `forms_get_responses` | read, not pinned | the forms API's Responses route, `GET …/{id}/responses` with the filters of `forms_get_results` and `limit` (1–50, default 20; the route allows 100) from `cursor` (the previous page's `next_cursor`, an offset of at most 7 digits): `{form_id, revision, total, next_cursor, responses}`, newest first, a page holding only the responses whose JSON fits one tool result (`MAX_PAGE_TEXT_CHARS`, 198,000 characters of the handler's 200,000 cut; at least one), so a page of long answers is shorter and its `next_cursor` names the first response left out (and comes before the responses, so even one response past the cut keeps it); each response as `response_id`, `feedback_id` (a real one), `is_test`, `created_at`, `revision`, `language`, `ending_id`, `sentiment`, `answers` (by question id; contact answers as the Responses tab shows them: personal data), `hidden` and `path`. The route's rules, as for the minter: in a workspace any member since 8.00.00 (a viewer's token too, its responses' contact details through the source's PII policy as for the viewer), the category and source access on every response, and test responses only with `include_test` (judged as the form files its responses). Never `format=csv`: an argument the schema does not name is never sent |
 | `forms_get_report` | read, not pinned | the forms API's Report route, `GET …/{id}/report` on a view of the Report page: `days` 0 (all time, the default), 7, 30 or 90 (sent as the page sends its `from`: now less the days), up to 5 `hidden` values, `include_test`, and `group_by` (`hidden.<id>`, a single choice `q_<id>` or a matrix row `q_<id>.<row>`; anything else is the route's 400 `group_by_invalid`): the deterministic report as the route answers it (`kpis`, `matrices`, `segments` of at least 5, `themes` with real quotes, never a contact detail), with the access of Results. Its stored AI summary is kept only on the view it was made for, by the page's own rule (the same range, language, ending and hidden values; the tool narrows by no language or ending): there it comes under a model-text `label`; a summary made for another view answers `{report_id, created_at, other_view: true}` (nothing of that view, neither its filters' names nor their values, nor its text or its quotes); `days` is an integer only (a `7.0` is refused: its view would never match the summary's `7`); one that read a response the minter cannot see stays `{report_id, created_at, withheld: 'access'}`. Never who asked for it, Compare, or a start of the summary |
 | `feedback_get_catalogue` | read | `GET /feedback/catalogue` (metrics): every stored attribute of a feedback item, with type, meaning, setting step, PII class, `redact` / `summary_only` effect and allowed values ([data-catalogue.md](data-catalogue.md)). `sources: true` reads `GET /sources/status` (integrations) instead: each source's schedule (`enabled`, `schedule`) and circuit breaker, never its last error (admins only). Enabling, disabling, resetting and running a source are admin-only routes: no tool |
 | `prioritization_get` | read, project | `GET /projects/prioritization` (projects): the rows whose project the minter can view, the minter's own `scores`, the team `aggregates`, the scoring `axes` and `config_version`. With a project (the argument or the pin) only that project's rows, scores and aggregates |
@@ -290,14 +290,14 @@ a person watches the preview: no tool.
 
 ### Engineering runs (7.53.00)
 
-Tenet 4 ("MCP for runs"): a local Kiro or Claude agent follows, analyses, steers and asks for the deployment's
-engineering runs through this server and the existing Agents API, with no new endpoint, no new listener and nothing
+Tenet 4 ("MCP for runs"): a local Kiro or Claude agent follows, analyses, steers and asks for the engineering
+runs of the token's scope (its workspace's, or the deployment's for a token made outside any workspace) through this server and the existing Agents API, with no new endpoint, no new listener and nothing
 public (`lambda/shared/mcp_global_tools_engineering.py`). The skill
 `voc-datalake/templates/orchestration/mcp-skills/voc-runs/SKILL.md` teaches a local agent the five tools.
 
 - **Who gets them.** A write token minted by an administrator who still is one, re-checked on every call (in
-  Cognito, or among the engineering workspace's admins), never a read, a non-admin's or a project-pinned token, nor
-  one made in another workspace ([Who a token acts as](#who-a-token-acts-as)). The principal
+  Cognito for a token made outside any workspace, or among the token's workspace's admins), never a read, a
+  non-admin's or a project-pinned token ([Who a token acts as](#who-a-token-acts-as)). The principal
   is never an admin: each route admits `voc:mcp_op` for its one operation, and records `via: mcp:<token>`
   and the minter in its log line.
 - **Reads.** `engineering_runs_list`, `engineering_run_get` and `engineering_run_analysis` are the runs list, the
@@ -311,7 +311,8 @@ public (`lambda/shared/mcp_global_tools_engineering.py`). The skill
   the run's conversation as the minter's with "(sent from a local assistant over MCP)" before it. The orchestrator
   decides what to relay; a person never talks to an agent directly.
 - **Starting is a request, because a run pushes code.** `engineering_run_request` writes a row
-  (`WS#<engineering scope>#RUNREQ#queue` / `REQ#<id>`, the scope `default` or the engineering workspace's id) that waits in Agents → Runs until an administrator signed in confirms it,
+  (`WS#<engineering scope>#RUNREQ#queue` / `REQ#<id>`, the scope the token's workspace's id, or for a token made
+  outside any workspace the deployment's own: `default`, or the default workspace's id after the move) that waits in Agents → Runs until an administrator signed in confirms it,
   which runs the automation's Run now as that administrator, or declines it; it expires after 24 hours. At most 3 of
   a token's and 20 in all wait at once, and the same Run now (automation, issue or PRD) is asked once while it waits.
 - **Rate.** Besides the token's 120 requests a minute, the two that act (steering, a request) count against

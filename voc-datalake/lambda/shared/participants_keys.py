@@ -11,7 +11,7 @@ Every builder takes ``workspace`` keyword-only with no default (since 7.219.00, 
 shared/test/test_project_workspace_keyword.py), so a call that names no scope fails instead of reaching the
 deployment's rows; the deployment's own calls say ``workspace=None``.
 
-Inside a workspace (plumbing since 7.31.00: no route passes one yet) each is the same key inside it
+Inside a workspace (since 7.31.00; the routes pass the request's) each is the same key inside it
 (shared/scoped_keys.py ``scoped_pk``): ``WS#{ws}#PERSON#{id}``, ``WS#{ws}#EMAIL#{sha}``, ``WS#{ws}#LIST#{id}``,
 ``WS#{ws}#LISTS``, ``WS#{ws}#PEOPLE``, ``WS#{ws}#PROJECT#{project}``. A workspace also keeps an index of the partitions
 its people and lists hold, ``WS#{ws}#PARTICIPANTS`` (``participants_index_pk``): one row per list (``LIST#{id}``), per

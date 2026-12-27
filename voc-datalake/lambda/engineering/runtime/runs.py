@@ -241,7 +241,7 @@ def hard_capped(caps: RunCaps, *, budget_usd: float, flow: str, table: Any, now:
     """The administrators' hard cap on a start (settings.py): the run's cost cap is what is left of its flow's month
     (its budget less the flow's month total), or the cap it was given if smaller; ``RuntimeRefused`` with nothing left,
     before anything is written. Set once, for this run: runs of the flow at once may together pass its budget.
-    session time only until tokens are priced."""
+    The month total counts session time and each model's tokens at its price (spend.py)."""
     # (the start's own checks first: a budget off its rule, or a flow that cannot key one, is refused for that)
     if budget_of({'monthly_usd': budget_usd})[1]:
         raise RuntimeRefused(BUDGET_RULE)

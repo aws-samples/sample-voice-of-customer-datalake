@@ -1308,8 +1308,9 @@ partition, `feedback_forms`) and are swept with it by a workspace's hard delete.
 The global MCP server reads a form's Results through `forms_get_results` and the forms list
 (`forms_list`), one form's definition (`forms_get`), its responses as JSON, paged (`forms_get_responses`), and its
 report (`forms_get_report`), each through its route above as the token's minter ([mcp.md](mcp.md#tools)): the same
-workspace roles (any member lists and reads the forms; the Results, Responses and Report reads are the editors' and
-admins'), category and source access and test-response rule. The report's AI summary comes only on the view it was
+workspace roles (any member lists and reads the forms, their Results, Responses and Report since 8.00.00), category
+and source access, contact details through the `feedback_form` source's PII policy for a reader who may not change the
+form, and test-response rule. The report's AI summary comes only on the view it was
 made for, by this page's rule; on any other the tool says only that it was made for another view (nothing of that
 view, its text or its quotes). The five tools are workspace-wide reads: a token pinned to a project is neither offered
 them nor let call them, `forms_get_results` for its own project's validation form included, since the forms are the
@@ -1465,7 +1466,7 @@ refused.
 | Issue the test link, import responses | the `admins` group, acting as themselves | its admins, acting as themselves |
 
 A refusal is a `403` with `code: form_admin_or_creator` (`test_responses_admin_or_creator` for the test responses'
-delete); a viewer's write is the workspace write check's `403`. A form made before 7.55.00 has no `created_by`: only its
+delete); a viewer's write is the workspace write check's `403`. A form made before 7.04.00 has no `created_by`: only its
 admins change or delete it. Inside a workspace the deployment's `admins` group grants nothing (tenet 6). The deployment's
 delete of an unknown id still answers success and records nothing.
 
@@ -1552,8 +1553,9 @@ created there is that workspace's, and its submissions are ingested into that wo
   deleted, a lookup row without its form, and an unknown id all answer the same 404.
 - A workspace's form uses its workspace's own categories (its preset routing) and
   `feedback_form` source profile (its PII policy; its raw copy is opt-in through that
-  workspace's own profile); the deployment's profile opts no workspace in. Participant
-  asks stay a deployment feature: a workspace's form attributes no answer to an ask. A workspace's prototypes get
+  workspace's own profile); the deployment's profile opts no workspace in. A workspace's
+  form attributes an answer to its own workspace's participant asks (8.00.00: asks are per workspace,
+  `lambda/shared/feedback_form_participants.py`), never another's. A workspace's prototypes get
   their own pin forms ([Prototype pin forms](#prototype-pin-forms-form_type-prototype_pin)).
 - While the freeze of a deployment's move into its default workspace stands
   ([multi-workspace.md → The cut-over mark](multi-workspace.md#the-cut-over-mark)), a submit or beacon to a

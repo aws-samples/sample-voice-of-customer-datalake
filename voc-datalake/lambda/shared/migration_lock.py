@@ -3,8 +3,8 @@
 One deployment-wide row in voc-aggregates, ``MIGRATION#lock`` / ``LOCK``, held by one holder at a time:
 
 * the migration (``MIGRATION_HOLDER_PREFIX``): M2's steps while they create default, add the members (one hold for the
-  pass, renewed) or copy a page (scripts/workspaces/migrate_copy.py), and, once built, M3 from its freeze to its last
-  step before writes open and a rollback during the hold;
+  pass, renewed) or copy a page (scripts/workspaces/migrate_copy.py), M3 from its freeze to its last step before
+  writes open (migrate_cutover.py) and M4's rollback during the hold (migrate_rollback.py);
 * an erasure or a retention window of the deployment's scope, from its first step to its last
   (jobs/retention/handler.py; shared/export_jobs.py's ``ERASURE_HOLDER_PREFIX`` and the run's id): so no page of M2
   copies into default an item the erasure is about to delete from the deployment after it already walked default.
@@ -47,7 +47,7 @@ __all__ = [
 MIGRATION_LOCK_KEY: Final[Mapping[str, str]] = {'pk': 'MIGRATION#lock', 'sk': 'LOCK'}
 #: An erasure or a retention window of the deployment's scope holds it as ``erasure-{run id}``, the name it holds a
 #: workspace's export lock under (shared/export_jobs.py ``ERASURE_HOLDER_PREFIX``, the prefix's one home).
-#: The migration's steps hold it as ``migration-{step id}`` (M2's steps; M3 and a rollback once built).
+#: The migration's steps hold it as ``migration-{step id}`` (M2's steps, M3's cut-over and M4's rollback).
 MIGRATION_HOLDER_PREFIX: Final = 'migration-'
 #: The holder's attribute: ``job_id``, as on every erasure lock (shared/source_erasure.py ``stamp_own_lock``).
 _HOLDER: Final = 'job_id'

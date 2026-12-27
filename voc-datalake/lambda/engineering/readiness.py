@@ -1030,7 +1030,7 @@ NO_FABLE_PRICE: Final = ('No role here runs Fable 5.2 on the native harness, so 
                          'price for it.')
 #: (7.616.00) How a person runs the retention resource again (and, 7.617.00, the price read): one instruction, shared
 #: by the agreement fixes and the price's re-read.
-RERUN: Final = ('run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+RERUN: Final = ('run your usual full deploy (npm run deploy:infra with the same -c flags) '
                 'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218)')
 #: (7.617.00) After a failure a new read can change: first that nothing has to be done, then how to read it sooner and
 #: everything else that value does (the retention resource, switched on, sets the mode and accepts Fable's agreement

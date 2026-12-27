@@ -15,9 +15,9 @@ Resolution order for a surface ``S``::
     > built-in default for S    (SURFACE_DEFAULTS[S])
     > BEDROCK_MODEL_ID
 
-The picks (``SETTINGS#model``) and the deploy-time default (``SETTINGS#model_default``) are two rows, so the picks
-can move into each workspace (docs/multi-workspace.md, "Per-workspace configuration") while the default stays the
-deployment's. A deployment from before the split keeps its pin in ``settings.model_id``, where it still applies.
+The picks (``SETTINGS#model``) and the deploy-time default (``SETTINGS#model_default``) are two rows, so each
+workspace has picks of its own (below; docs/multi-workspace.md, "Per-workspace configuration") while the default stays
+the deployment's. A deployment from before the split keeps its pin in ``settings.model_id``, where it still applies.
 
 Inside a workspace (8.00.00: the call's attribution is a workspace id, shared/usage_meter.py ``current_attribution``,
 set where a request, message or job event resolves its workspace) the picks are that workspace's,

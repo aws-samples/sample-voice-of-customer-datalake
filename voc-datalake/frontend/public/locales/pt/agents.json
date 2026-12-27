@@ -140,7 +140,7 @@
       "skillsLine_other": "Habilidades · {{count, number}} versões para revisar"
     },
     "drawer": {
-      "description": "Executa em seu nome, com o feedback da implantação.",
+      "description": "Executa em seu nome, com o feedback do local onde está configurada.",
       "repository": "Repositório",
       "noRepository": "Ainda não há repositório que possa usar",
       "changeRepository": "Alterar em Conexões",
@@ -248,7 +248,7 @@
     },
     "meta": {
       "actsAs": "Age como {{name}}, que a ativou",
-      "deploymentFeedback": "Feedback da implantação",
+      "deploymentFeedback": "Feedback próprio",
       "runs_one": "{{count, number}} execução",
       "runs_many": "{{count, number}} de execuções",
       "runs_other": "{{count, number}} execuções",
@@ -1972,7 +1972,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Trabalha com o feedback da implantação.",
+    "deploymentFeedback": "Trabalha apenas com o feedback do local onde está configurado.",
     "setupTitle": "Configurar {{name}}",
     "connectionHint": "Com um gatilho de issues do GitHub, só conexões do GitHub são listadas.",
     "budgetHint": "Salvo no seu fluxo de trabalho: quanto todas as suas execuções podem gastar em um mês do calendário.",
@@ -3226,7 +3226,7 @@
       "notEnabled": "{{id}} não está habilitado nesta implantação. Um administrador o adiciona com -c engineeringModelPrices (docs/deployment.md).",
       "checkFails": "{{model}} não passa agora na verificação de modelos desta implantação. Um administrador pode ver o motivo em Administração → Modelos de IA.",
       "notOffered": "{{model}} não roda aqui nos papéis desta execução: escolha outro modelo.",
-      "fableRetention": "O Fable precisa que a retenção de dados do Bedrock desta conta esteja em aws_review (Orquestração de agentes → Automações → Configurar ou Alterar configuração… → Antes de poder executar), ou escolha outro modelo; registrada como {{mode}} na última implantação. Mudou desde então? Execute a sua implantação completa habitual (npm run deploy:infra com as mesmas flags -c, não CDK_DEPLOY_CHANGED=1) com um novo -c modelAgreementRetry=<value> (letras, dígitos, . _ -; p. ex. 20261218); com o interruptor ligado, inherit ou default passa a aws_review; adicione -c engineeringFableRetention=false para só lê-la."
+      "fableRetention": "O Fable precisa que a retenção de dados do Bedrock desta conta esteja em aws_review (Orquestração de agentes → Automações → Configurar ou Alterar configuração… → Antes de poder executar), ou escolha outro modelo; registrada como {{mode}} na última implantação. Mudou desde então? Execute a sua implantação completa habitual (npm run deploy:infra com as mesmas flags -c) com um novo -c modelAgreementRetry=<value> (letras, dígitos, . _ -; p. ex. 20261218); com o interruptor ligado, inherit ou default passa a aws_review; adicione -c engineeringFableRetention=false para só lê-la."
     }
   }
 }

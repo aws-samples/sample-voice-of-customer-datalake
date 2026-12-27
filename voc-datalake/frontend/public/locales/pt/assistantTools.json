@@ -165,7 +165,7 @@
     "knowledgeRefresh": {
       "label": "A atualização do pacote de conhecimento",
       "actionLabel": "Ação",
-      "action": "Iniciar uma execução do fluxo Understand the repository. Até que o ambiente de execução siga as etapas de um fluxo, a execução ainda não percorre nada nem redige nenhum pacote de conhecimento; a estimativa é o que os limites permitem.",
+      "action": "Iniciar uma execução do fluxo Understand the repository. A execução percorre os pacotes do repositório e redige a próxima versão do pacote de conhecimento de cada um, que um administrador aprova no guia de configuração; a estimativa é o que os limites permitem.",
       "repository": "Conexão do repositório",
       "commit": "Commit",
       "head": "O commit mais recente do branch padrão",

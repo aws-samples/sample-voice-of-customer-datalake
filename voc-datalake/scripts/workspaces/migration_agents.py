@@ -6,16 +6,16 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
   ``gsi1pk`` ``AGENTS``) and its pause and resume history ``LOG#…``; a stored workflow's ``WORKFLOW#{id}`` /
   ``CURRENT`` (``gsi1pk`` ``WORKFLOWS``) and its ``REV#…`` revisions (shared/agents_store.py). Each moves under
   default's prefix, its listing index's partition too (the engine's rewrite), every other attribute as it is. An
-  agent's runs (``RUN#`` rows, the run journals) are another family, ``agent_runs``, a blocker until 3g3-r.
+  agent's runs (``RUN#`` rows, the run journals) are another family, ``agent_runs``, copied by their own step
+  (migration_agent_runs.py).
 - **Registered before the rows** (migration_copy.py ``_agents_listing``): default's hard delete and export reach an
   agent's or a workflow's partition only through ``WS#{d}#AGENT_REGISTRY`` / ``AGENT#{id}`` or ``WORKFLOW#{id}``
   (jobs/workspace_delete/sweeps.py, jobs/workspace_export/agents.py), so each is registered before any of its rows is
   written, as agents_store.py writes one with its first row.
-- **An agent turned on is copied off** (``agents_item``): no run starts in a workspace yet (api/agents_handler.py
-  ``_workspace_agent_fields``: a workspace's agent turned on is a 409, its edits merging the stored value), so a copy
-  left on would refuse every edit of it in default. It is copied with ``enabled`` false and ``migration_enabled``
-  true, which keeps that it was on, for 3g3-r (the runs in a workspace) to turn it back on; a paused one's pause
-  ends with it, as turning an agent off ends it, kept in ``migration_paused``. The step's report counts them
+- **An agent turned on is copied off** (``agents_item``): a copy left on could start a run in default before the
+  cut-over opens it. It is copied with ``enabled`` false and ``migration_enabled`` true, which keeps that it was on,
+  for M3's opening to turn it back on (migrate_open_writes.py ``turn_agents_on``); a paused one's pause ends with it,
+  as turning an agent off ends it, kept in ``migration_paused``, which the opening restores. The step's report counts them
   (``agents_disabled``). Taken by voc-eval3 and voc-lead (2026-12-07) over refusing the step until the operator turns
   them off.
 - **The engineering agents and flows move with the others** (3g3-c Option A's rest, slice 3a): an engineering
@@ -59,10 +59,10 @@ UNKNOWN_AGENT_ROW: Final = 'unknown_agent_row'
 UNKNOWN_LISTING_INDEX: Final = 'unknown_listing_index'
 ACTIVE_RUN: Final = 'active_run'
 OWNER_NOT_MEMBER: Final = 'owner_not_member'
-#: Kept on a copy whose source was on, for 3g3-r to turn it back on; the step's report counts the copies holding it
+#: Kept on a copy whose source was on, for M3's opening to turn it back on (migrate_open_writes.py); the step's report counts the copies holding it
 #: (migration_copy.py ``COUNTED_MARKS``: ``agents_disabled``).
 MIGRATION_ENABLED: Final = copier.COUNTED_MARKS[FAMILY][0]
-#: Kept on a copy whose source was paused (when, by whom), for 3g3-r to restore the pause with it.
+#: Kept on a copy whose source was paused (when, by whom), for M3's opening to restore the pause with it.
 MIGRATION_PAUSED: Final = 'migration_paused'
 #: An agent's pause (shared/agents_store.py ``set_paused``), which a copy turned off does not keep.
 PAUSE_FIELDS: Final = ('paused', 'paused_at', 'paused_by')
@@ -114,7 +114,7 @@ def agents_item(item: dict[str, Any]) -> dict[str, Any]:
 def _copied_off(item: Mapping[str, Any]) -> dict[str, Any]:
     """An agent turned on, copied off (``migration_enabled`` kept): as turning an agent off ends its pause
     (shared/agents_store.py: a paused agent is always an enabled one), a paused one's pause ends too, kept in
-    ``migration_paused`` (when and by whom it was paused) for 3g3-r to restore with it; no history row is written for
+    ``migration_paused`` (when and by whom it was paused) for M3's opening to restore with it; no history row is written for
     either (the copy's ``migrated_at`` says when it was made so)."""
     copied = {name: value for name, value in item.items() if name not in PAUSE_FIELDS}
     copied.update({'enabled': False, MIGRATION_ENABLED: True})

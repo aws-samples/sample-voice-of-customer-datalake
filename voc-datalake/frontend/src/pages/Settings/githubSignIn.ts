@@ -1,6 +1,6 @@
 /**
- * @fileoverview How the deployment's GitHub Issues source signs in (7.45.00): with its fine-grained token, or with
- * one of the deployment's GitHub Apps (Agents → Connections → Connect GitHub), whose short-lived token the ingestor
+ * @fileoverview How a GitHub Issues source signs in (7.45.00): with its fine-grained token, or with
+ * one of its scope's GitHub Apps (the deployment's, or a workspace's own: below) (Agents → Connections → Connect GitHub), whose short-lived token the ingestor
  * gets for exactly the run's repositories (Issues and Metadata, read-only) and revokes at the run's end.
  *
  * Since 7.50.02 connecting a repository through the App configures the source by itself (Agents → Connections: the

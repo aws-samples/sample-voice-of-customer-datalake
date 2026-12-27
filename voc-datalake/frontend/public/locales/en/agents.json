@@ -133,7 +133,7 @@
       "skillsLine_other": "Skills · {{count, number}} versions to review"
     },
     "drawer": {
-      "description": "It runs as you, on the deployment's feedback.",
+      "description": "It runs as you, on the feedback of where it is set up.",
       "repository": "Repository",
       "noRepository": "No repository it can use yet",
       "changeRepository": "Change in Connections",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "Acts as {{name}}, who enabled it",
-      "deploymentFeedback": "Deployment feedback",
+      "deploymentFeedback": "Its own feedback",
       "runs_one": "{{count, number}} run",
       "runs_other": "{{count, number}} runs",
       "today_one": "{{count, number}} scheduled today",
@@ -1899,7 +1899,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Runs on the deployment's feedback.",
+    "deploymentFeedback": "Runs only on the feedback of where it is set up.",
     "setupTitle": "Set up {{name}}",
     "connectionHint": "With a GitHub issue trigger, only GitHub connections are listed.",
     "budgetHint": "Saved on its workflow: what all its runs may spend in a calendar month.",
@@ -3152,7 +3152,7 @@
       "notEnabled": "{{id}} isn't enabled in this deployment. An admin adds it with -c engineeringModelPrices (docs/deployment.md).",
       "checkFails": "{{model}} doesn't pass this deployment's model check now. An administrator can see why in Administration → AI models.",
       "notOffered": "{{model}} doesn't run on this run's roles here: choose another model.",
-      "fableRetention": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as {{mode}} at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."
+      "fableRetention": "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → Set up or Change setup… → Before it can run), or choose another model; recorded as {{mode}} at the last deploy. Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags) with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or default is set to aws_review; add -c engineeringFableRetention=false to only read it."
     }
   }
 }

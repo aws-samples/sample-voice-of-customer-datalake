@@ -165,7 +165,7 @@
     "knowledgeRefresh": {
       "label": "La actualización del paquete de conocimiento",
       "actionLabel": "Acción",
-      "action": "Iniciar una ejecución del flujo Understand the repository. Hasta que el entorno de ejecución siga los pasos de un flujo, la ejecución todavía no recorre nada ni redacta ningún paquete de conocimiento; la estimación es lo que permiten sus límites.",
+      "action": "Iniciar una ejecución del flujo Understand the repository. Recorre los paquetes del repositorio y redacta la siguiente versión del paquete de conocimiento de cada uno, que un administrador aprueba en la guía de configuración; la estimación es lo que permiten sus límites.",
       "repository": "Conexión del repositorio",
       "commit": "Commit",
       "head": "El último commit de la rama predeterminada",

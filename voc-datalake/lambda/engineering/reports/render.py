@@ -29,13 +29,14 @@ def _cost_lines(report: Mapping[str, Any]) -> list[str]:
 
 
 def _budget_lines(budget: Mapping[str, Any] | None) -> list[str]:
-    """The flow's monthly budget and its flag (measured: session time only until tokens are priced)."""
+    """The flow's monthly budget and its flag (measured: session time and, since 7.50.00, each model's tokens at its
+    price)."""
     if not budget:
         return []
     line = f'- Flow budget: ${budget["monthly_usd"]:,.2f} a month'
     if budget.get('alert_percent'):
         line += f'; its month passed {budget["alert_percent"]}% of it ({cell(str(budget["alert_month"]), 10)})'
-    return [line + ' (session time only until tokens are priced)']
+    return [line]
 
 
 def _agent_lines(report: Mapping[str, Any]) -> list[str]:

@@ -1,6 +1,6 @@
 """Atomic project-partition writes guarded by the retained META tombstone.
 
-Every writer takes an optional workspace (plumbing since 7.21.00: no route passes one yet, docs/multi-workspace.md):
+Every writer takes an optional workspace (since 7.21.00, docs/multi-workspace.md; the routes pass the request's):
 None writes the deployment's ``PROJECT#{id}`` rows exactly as before, through the table's own client; a workspace
 writes its ``WS#{ws}#PROJECT#{id}`` rows through shared/ws_repo.py ``ws_table`` (``transact_project_writes``), which
 refuses an entry outside the workspace before the transaction is sent.

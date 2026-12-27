@@ -192,8 +192,8 @@ def record_import_run(table: Any, run: ImportRun, *, now: datetime | None = None
 
     A ``WorkspaceTable`` (shared/ws_repo.py: the S3 import ingestor's run in a workspace) records the run under
     its workspace's partitions; a ``DeploymentTable`` (shared/ingest_tables.py: its deployment-wide run) or a
-    plain table under the deployment-wide ones, which the readers (``list_import_runs``, ``get_import_run``) and
-    the API's writers use until the import API is keyed by workspace.
+    plain table under the deployment-wide ones. The import API's writers and readers (``list_import_runs``,
+    ``get_import_run``) take the request's workspace (api/manual_import_handler.py ``_runs_table``, ``scope=``).
     """
     if table is None:
         return None

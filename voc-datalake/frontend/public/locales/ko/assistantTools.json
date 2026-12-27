@@ -159,7 +159,7 @@
     "knowledgeRefresh": {
       "label": "지식 팩 새로 고침",
       "actionLabel": "작업",
-      "action": "Understand the repository 흐름의 실행을 시작합니다. 런타임이 흐름의 단계를 따르기 전까지는 실행이 아직 아무것도 살펴보지 않고 지식 팩 초안도 작성하지 않습니다. 예상치는 한도가 허용하는 범위입니다.",
+      "action": "Understand the repository 흐름의 실행을 시작합니다. 실행은 저장소의 패키지를 살펴보고 각 패키지의 다음 지식 팩 초안을 작성하며, 관리자가 설정 가이드에서 승인합니다. 예상치는 한도가 허용하는 범위입니다.",
       "repository": "저장소 연결",
       "commit": "커밋",
       "head": "기본 브랜치의 최신 커밋",

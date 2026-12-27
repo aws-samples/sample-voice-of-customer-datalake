@@ -25,7 +25,8 @@
 
   Each row with only the fields it lists: what the agents API serves of it, plus its key. So never an index key
   (``gsi1pk``, ``gsi1sk``), the run lock (``active_run_id``), a counter (``runs_*``, ``scheduled_*``, ``month_*``), the
-  heartbeat's trigger state or skip reason, an engineering agent's settings (none is in a workspace until 3g3-c), nor
+  heartbeat's trigger state or skip reason, an engineering agent's settings (``engineering``, left out of its row since
+  8.00.00 gave every workspace its own engineering agents; their own rows are engineering.py's), nor
   a saver's or archiver's sub on a workflow (``saved_by``, ``created_by``, ``archived_by``, which the API never
   serves). An agent's ``owner_sub``, ``created_by``, ``updated_by`` and ``paused_by`` and a history row's ``by`` are
   members' ids, the workspace's own collaboration data, as the project entities carry them.

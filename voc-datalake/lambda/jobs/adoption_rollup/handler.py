@@ -23,8 +23,8 @@ It never Scans, and every read but the migration's freeze row's GetItem (its key
 
 It reads no feedback and calls no model. A scope whose reads AWS refuses is not written (the others are), and the run
 raises once every scope was tried; the next day's run rebuilds it (no async retry). The run has one deadline, the
-invocation's time less ``RESERVE_SECONDS``: the deployment, the only scope with projects until projects move into
-workspaces (docs/multi-workspace.md, phase 3), comes first and may take all of it. A scope cut short is written with
+invocation's time less ``RESERVE_SECONDS``: the deployment (on an existing deployment before its move, the scope
+that holds its projects) comes first and may take all of it. A scope cut short is written with
 ``complete: false`` only where no complete item is stored: a complete one (the last full run's figures) is kept, and
 the view shows its ``as_of``.
 

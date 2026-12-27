@@ -147,7 +147,7 @@
       "skillsLine_other": "Umiejętności · {{count, number}} wersji do przejrzenia"
     },
     "drawer": {
-      "description": "Działa w Twoim imieniu, na feedbacku wdrożenia.",
+      "description": "Działa w Twoim imieniu, na feedbacku miejsca, w którym ją skonfigurowano.",
       "repository": "Repozytorium",
       "noRepository": "Brak jeszcze repozytorium, którego może użyć",
       "changeRepository": "Zmień w Połączeniach",
@@ -258,7 +258,7 @@
     },
     "meta": {
       "actsAs": "Działa jako {{name}}, który ją włączył",
-      "deploymentFeedback": "Feedback wdrożenia",
+      "deploymentFeedback": "Własny feedback",
       "runs_one": "{{count, number}} przebieg",
       "runs_few": "{{count, number}} przebiegi",
       "runs_many": "{{count, number}} przebiegów",
@@ -2038,7 +2038,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Działa na opiniach z wdrożenia.",
+    "deploymentFeedback": "Działa tylko na opiniach z miejsca, w którym go skonfigurowano.",
     "setupTitle": "Skonfiguruj: {{name}}",
     "connectionHint": "Przy wyzwalaczu zgłoszeń GitHub widoczne są tylko połączenia GitHub.",
     "budgetHint": "Zapisywany w jego przepływie pracy: ile wszystkie jego przebiegi mogą wydać w miesiącu kalendarzowym.",
@@ -3305,7 +3305,7 @@
       "notEnabled": "{{id}} nie jest udostępniony w tym wdrożeniu. Administrator dodaje go przez -c engineeringModelPrices (docs/deployment.md).",
       "checkFails": "{{model}} nie przechodzi teraz kontroli modeli tego wdrożenia. Administrator może sprawdzić dlaczego w Administracja → Modele AI.",
       "notOffered": "{{model}} nie działa tu na rolach tego uruchomienia: wybierz inny model.",
-      "fableRetention": "Fable wymaga, by retencja danych Bedrock na tym koncie była ustawiona na aws_review (Orkiestracja agentów → Automatyzacje → Skonfiguruj lub Zmień konfigurację… → Zanim będzie mogła działać) albo wybierz inny model; przy ostatnim wdrożeniu zapisano {{mode}}. Zmieniono od tego czasu? Uruchom swoje zwykłe pełne wdrożenie (npm run deploy:infra z tymi samymi flagami -c, nie CDK_DEPLOY_CHANGED=1) z nowym -c modelAgreementRetry=<value> (litery, cyfry, . _ -; np. 20261218); przy włączonym przełączniku inherit lub default zostanie ustawione na aws_review; dodaj -c engineeringFableRetention=false, by tylko ją odczytać."
+      "fableRetention": "Fable wymaga, by retencja danych Bedrock na tym koncie była ustawiona na aws_review (Orkiestracja agentów → Automatyzacje → Skonfiguruj lub Zmień konfigurację… → Zanim będzie mogła działać) albo wybierz inny model; przy ostatnim wdrożeniu zapisano {{mode}}. Zmieniono od tego czasu? Uruchom swoje zwykłe pełne wdrożenie (npm run deploy:infra z tymi samymi flagami -c) z nowym -c modelAgreementRetry=<value> (litery, cyfry, . _ -; np. 20261218); przy włączonym przełączniku inherit lub default zostanie ustawione na aws_review; dodaj -c engineeringFableRetention=false, by tylko ją odczytać."
     }
   }
 }

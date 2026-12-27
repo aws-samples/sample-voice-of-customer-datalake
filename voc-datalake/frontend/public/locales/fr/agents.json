@@ -140,7 +140,7 @@
       "skillsLine_other": "Compétences · {{count, number}} versions à relire"
     },
     "drawer": {
-      "description": "Elle agit en votre nom, sur les retours du déploiement.",
+      "description": "Elle agit en votre nom, sur les retours de l’espace où elle est configurée.",
       "repository": "Dépôt",
       "noRepository": "Aucun dépôt utilisable pour l'instant",
       "changeRepository": "Modifier dans Connexions",
@@ -248,7 +248,7 @@
     },
     "meta": {
       "actsAs": "Agit au nom de {{name}}, qui l'a activée",
-      "deploymentFeedback": "Retours du déploiement",
+      "deploymentFeedback": "Ses propres retours",
       "runs_one": "{{count, number}} exécution",
       "runs_many": "{{count, number}} d'exécutions",
       "runs_other": "{{count, number}} exécutions",
@@ -1972,7 +1972,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Travaille sur les retours du déploiement.",
+    "deploymentFeedback": "Travaille uniquement sur les retours de l’espace où il est configuré.",
     "setupTitle": "Configurer {{name}}",
     "connectionHint": "Avec un déclencheur de tickets GitHub, seules les connexions GitHub sont proposées.",
     "budgetHint": "Enregistré sur son workflow : ce que toutes ses exécutions peuvent dépenser sur un mois calendaire.",
@@ -3226,7 +3226,7 @@
       "notEnabled": "{{id}} n’est pas activé dans ce déploiement. Un administrateur l’ajoute avec -c engineeringModelPrices (docs/deployment.md).",
       "checkFails": "{{model}} ne passe pas la vérification des modèles de ce déploiement pour le moment. Un administrateur peut voir pourquoi dans Administration → Modèles d'IA.",
       "notOffered": "{{model}} ne s’exécute pas ici sur les rôles de cette exécution : choisissez un autre modèle.",
-      "fableRetention": "Fable a besoin que la conservation des données Bedrock de ce compte soit réglée sur aws_review (Orchestration d'agents → Automatisations → Configurer ou Modifier la configuration… → Avant de pouvoir tourner), ou choisissez un autre modèle ; enregistrée comme {{mode}} au dernier déploiement. Modifiée depuis ? Lancez votre déploiement complet habituel (npm run deploy:infra avec les mêmes options -c, pas CDK_DEPLOY_CHANGED=1) avec un nouveau -c modelAgreementRetry=<value> (lettres, chiffres, . _ - ; p. ex. 20261218) ; interrupteur activé, inherit ou default passe à aws_review ; ajoutez -c engineeringFableRetention=false pour seulement la lire."
+      "fableRetention": "Fable a besoin que la conservation des données Bedrock de ce compte soit réglée sur aws_review (Orchestration d'agents → Automatisations → Configurer ou Modifier la configuration… → Avant de pouvoir tourner), ou choisissez un autre modèle ; enregistrée comme {{mode}} au dernier déploiement. Modifiée depuis ? Lancez votre déploiement complet habituel (npm run deploy:infra avec les mêmes options -c) avec un nouveau -c modelAgreementRetry=<value> (lettres, chiffres, . _ - ; p. ex. 20261218) ; interrupteur activé, inherit ou default passe à aws_review ; ajoutez -c engineeringFableRetention=false pour seulement la lire."
     }
   }
 }

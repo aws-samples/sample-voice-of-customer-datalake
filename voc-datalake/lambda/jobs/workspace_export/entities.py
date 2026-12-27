@@ -337,8 +337,8 @@ PROJECTS_NOTE: Final = (
     "workspace's company persona library (its META in projects_documents, its personas in personas); then its review "
     'links (review_links), each exported only when its project is live. A project deleted in the workspace is skipped '
     'and counted (deleted_skipped): none of its rows is exported (its links\' rows are read to find their project), '
-    "but any object left under its projects/<project id>/ prefix is still in objects until the project's own delete "
-    'removes it (a later release); one deleted while the export ran is skipped by each entity that reaches it after '
+    "but an object its delete left under its projects/<project id>/ prefix (one its best-effort sweep could not "
+    'remove) is still in objects; one deleted while the export ran is skipped by each entity that reaches it after '
     '(deleted_during_export). A registry row not shaped like a project id is skipped and counted (malformed_skipped). '
     "Email addresses are exported as the workspace's own collaboration data: a project META's owner_email and its "
     "members map (each member's id, role, name and email), a review link's audience and a reviewer's comments and replies; so are members' "
@@ -891,7 +891,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
              pins_exported: bool = True, engineering: Mapping[str, Any] | None = None,
              settings_exported: bool = True, engagement_exported: bool = True) -> bytes:
     """``manifest.json``: every entity with its files and count, the counts check against the workspace's
-    ``daily_total`` counters, what is not per workspace yet, not exported or excluded, the workspace's objects
+    ``daily_total`` counters, what is not per workspace (``not_per_workspace``, empty since every family moved), not
+    exported or excluded, the workspace's objects
     (``objects``: jobs/workspace_export/objects.py ``manifest_section``), and the memory left out (``memory_left_out``:
     ``{what: (count, complete)}``, counted by jobs/workspace_export/memory.py; ``complete`` is always true once
     counted, since the phase ends only when its counts are done). ``memory_exported`` False (a run

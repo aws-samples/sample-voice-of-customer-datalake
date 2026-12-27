@@ -154,7 +154,7 @@
     "knowledgeRefresh": {
       "label": "Odświeżenie pakietu wiedzy",
       "actionLabel": "Działanie",
-      "action": "Uruchom przepływ Understand the repository. Dopóki środowisko uruchomieniowe nie wykonuje kroków przepływu, uruchomienie jeszcze niczego nie przegląda i nie przygotowuje pakietu wiedzy; szacunek to tyle, na ile pozwalają jego limity.",
+      "action": "Uruchom przepływ Understand the repository. Uruchomienie przegląda pakiety repozytorium i przygotowuje dla każdego następną wersję pakietu wiedzy, którą administrator zatwierdza w przewodniku konfiguracji; szacunek to tyle, na ile pozwalają jego limity.",
       "repository": "Połączenie z repozytorium",
       "commit": "Commit",
       "head": "Najnowszy commit gałęzi domyślnej",

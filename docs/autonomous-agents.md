@@ -169,20 +169,23 @@ lists or reads one (404).
   agent's run at once (cancelled, its lock released: the agent may run again without waiting for the heartbeat). **Run now** (`POST /agents/{id}/run`, an
   administrator acting for themselves) takes `{issue}` (rerun an issue, the only way to), `{prd: {project_id,
   document_id}}` (a feature agent) or nothing (a bug agent's hunt); a feature agent needs one of the two. Its run's
-  actor is the administrator who pressed it. The PRD is one of the deployment's own projects' (its
-  `PROJECT#{id}` `META`, not being deleted): a workspace's project, no project or one being deleted is 404 and nothing
-  starts, for a Run now and a run request alike.
-- **Only the engineering scope's feedback** starts a run (D8). The engineering agents and their runs are the
-  deployment's, or, once a deployment is redeployed with `-c engineeringWorkspace=<id>` at the migration's cut-over
-  ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)), the default workspace's
-  (`shared/agent_runs_scope.py` `runs_workspace`). Anywhere else an agent with `engineering` settings is refused (400) and an engineering flow
-  (409), the agents routes list them only in that scope, and an `/agents/engineering/*` route that does not work per
-  workspace answers 409 to a request naming another workspace. A workspace's own product
+  actor is the administrator who pressed it. The PRD is one of the run's own scope's
+  projects (the deployment's `PROJECT#{id}` `META` for a run naming no workspace, the workspace's own
+  `WS#{ws}#PROJECT#{id}` inside one, not being deleted; `shared/engineering_prd.py`): another scope's project, no
+  project or one being deleted is 404 and nothing starts, for a Run now and a run request alike.
+- **Only the engineering scope's own feedback** starts a run (D8). Since 8.00.00 every workspace has its own
+  engineering agents, keyed by its id (`shared/engineering_scope.py` `scope_of`; the agents API's middleware enters the
+  workspace a request names, `shared/engineering_workspace.py`), once the deployment works in workspaces (the projects
+  switch on, `workspacesNative`: a new deployment, or an existing one after its cut-over). A request naming no
+  workspace acts in the deployment's own scope: `default`, or the default workspace's id once a deployment is
+  redeployed with `-c engineeringWorkspace=<id>` at the migration's cut-over
+  ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)). On an existing deployment before its cut-over a
+  workspace has no engineering agents of its own: there an agent with `engineering` settings is refused (400) and an
+  engineering flow (409). A workspace's own product
   agents and workflows are its own (`WS#{ws}#…` rows): inside a workspace the web app's agents calls always name the
   current workspace (8.00.00), and its admins, acting for themselves, write them (`lambda/shared/agents_gate.py`).
-  "Build from this PRD" is not offered inside a workspace, and a run on a
-  PRD builds only one of the deployment's own projects. An engineering agent's Settings say "Runs on the deployment's
-  feedback".
+  Inside a workspace "Build from this PRD" is offered to its admins and builds that workspace's project. An
+  engineering agent's Settings say it runs only on the feedback of where it is set up.
 - The assistant's agent tools have no engineering field, and every agent write is an administrator's acting for
   themselves, so no delegated credential sets or changes one.
 - **Readiness**: before Enable, each check with its fix and doc link; Enable waits while a required one
@@ -322,9 +325,10 @@ the views and the card store in `lambda/engineering/registry/`; the web app's pa
   id; null for its default), saved with its history row; a run's start records it
   ([autonomous-engineering.md](autonomous-engineering.md#choosing-the-model-75800)). 404 for a role that is not
   launched, 400 for a choice off its shape or a Bedrock model the deployment does not grant and price.
-- **Storage** (voc-engineering, D1/D4 as for skills): `WS#default#AGENTCARD#<id>` / `HEAD` (the counter, the current
+- **Storage** (voc-engineering, D1/D4 as for skills; `<scope>` is `default` or the workspace's id):
+  `WS#<scope>#AGENTCARD#<id>` / `HEAD` (the counter, the current
   version), `VER#<n>` (the card's record, `voc-registry-card/1`, create-only), `LOG#<n>#created` (who and when,
-  create-only), and the listing's `WS#default#AGENTCARD#_list` / `CARD#<id>` (the current record), written in one
+  create-only), and the listing's `WS#<scope>#AGENTCARD#_list` / `CARD#<id>` (the current record), written in one
   transaction. Nothing is deleted. The Agents API's role writes these partitions only (PutItem, UpdateItem,
   ConditionCheckItem by `dynamodb:LeadingKeys`, beside the skills').
 - **In a flow.** A step from a card is an agent step whose `params.card` names it (`<card>@v<n>`) and which pins its
@@ -403,13 +407,14 @@ Pause and Resume are also in the automation's ⋯ menu, on its row and on its pa
 source).
 
 **`github_issue`** (`agents/heartbeat/issues.py`): `{label, trusted_authors, lookback_days}`, label `voc-agent` by
-default. The heartbeat reads the deployment's `CHANNEL#issue` partition of the feedback table's channel index, items
+default. The heartbeat reads the agent's own scope's `CHANNEL#issue` partition of the feedback table's channel index (the
+deployment's, or the workspace's inside one), items
 first ingested within the look-back, newest first, at most 500 a tick. On a **public** repository (a connection that
 does not say `repository_private`) only an issue carrying the label starts a run: anyone may open an issue,
 only a maintainer labels one; the label is then mandatory (400 when empty). On a private repository the label, else,
 with `trusted_authors`, an issue by the repository's `OWNER`, a `MEMBER` or a `COLLABORATOR`, else (no label set) any
-issue. **One run per issue, ever**: the run takes the issue's claim (`ISSUE_RUN#default` / `<owner/name>#<n>`, for every
-agent) in its start's own transaction, so two ticks or two agents never start the same issue; a start refused later
+issue. **One run per issue, ever**: the run takes the issue's claim (`ISSUE_RUN#<scope>` / `<owner/name>#<n>`, for every
+agent of the scope; `<scope>` is `default` or the workspace's id) in its start's own transaction, so two ticks or two agents never start the same issue; a start refused later
 keeps the claim (it is never retried), and only an administrator's Run now `{issue}` reruns one. The oldest unclaimed
 issue starts first. A label added after the look-back has passed is missed: the item's time is its first ingest.
 
@@ -417,11 +422,11 @@ issue starts first. A label added after the look-back has passed is missed: the 
 and, on an act trigger, `requires_triage` (`bug` for an agent of `feedback_type` `bug`, `feature` for one of
 `feature_request`; 400 for any other pairing). A **triage** trigger (the seeded Issue triage automation's) takes any
 kind of issue (its run decides the kind; the label rule and the scope hold as above) under a claim of its own,
-`ISSUE_RUN#default` / `<owner/name>#<n>#triage`, beside the act claim, so triaging an issue never keeps the Bug fixer
+`ISSUE_RUN#<scope>` / `<owner/name>#<n>#triage`, beside the act claim, so triaging an issue never keeps the Bug fixer
 or the Feature builder from it; its run's goal asks for the triage (kind, severity, priority, the code involved, the
 acceptance criteria), and its understander records it (`write_triage`, `voc-triage/1`), comments it and labels the issue
 (`voc-triage/<kind>`, `voc-severity/s<n>`: the broker's `label_issue`, those labels only). At that run's end
-voc-engineering-runtime copies the record to the issue's **trusted row**, `ISSUE_TRIAGE#default` / `<owner/name>#<n>`,
+voc-engineering-runtime copies the record to the issue's **trusted row**, `ISSUE_TRIAGE#<scope>` / `<owner/name>#<n>`,
 create-only (a rerun's later triage is kept out). An **act** trigger with `requires_triage`, while an enabled agent with
 a triage trigger watches the same connection, takes an issue only once that row says its kind (whatever the item's
 `dimensions.feedback_type`); with no triage agent enabled there it keeps the rule above (the agent's kind). The GitHub
@@ -533,7 +538,7 @@ is recorded with the flow. A run started with it (`POST /agents/engineering/runs
 stored flow, never from the request) says so in
 its conversation as its flow's month passes 80%, 100% and every further 50% up to 1,000%
 (docs/autonomous-engineering.md, Cost),
-session time only until tokens are priced (a deployment that sets every AgentCore rate to 0 never alerts); it
+its session time and each model's tokens at its price; it
 stops nothing unless an administrator turns the hard cap on (`PUT /agents/engineering/settings`): then a run's first
 start is capped at what is left of the month, or refused when nothing is. A flow saved without one reads and saves as before. Only a signed-in administrator saves a workflow
 (a delegated credential, an MCP token or an agent, gets 403), so the assistant changes a budget only through its
@@ -619,7 +624,7 @@ controls, says "Couldn't refresh" with a Retry, and polls on with a backoff; onl
 | POST | `…/messages` `{to: 'conductor' \| 'agent', agent?, text, thread_id?}` | a person's answer (`msg.answer`, at most 1 KB, refused if it holds something shaped like a credential) to the run's conductor or one of its agents, on the thread it answers (a new one if left out), published from the API's own source (one of the two detail types its grant allows); the conversation records it. An answer to an agent needs the `thread_id` its own `msg.question` opened (400 without one, 404 for a thread it did not open): anything else for an agent is steering |
 | POST | `…/steer` `{text, about?, thread_id?}` | an administrator's steering, sent to the run's orchestrator only (`msg.steer` from the person to the conductor, never to an agent; at most 1 KB with its "About <agent>: ", which `about` adds for an agent of the run; credential-shaped text refused): 202 `{message: {event_id, thread_id, at}}`; the conversation records it and the API logs who sent it. 409 for an ended run, 404 for an agent not in the run, 503 where the Agents API does not name the bus (`ENGINEERING_BUS_NAME`) |
 | POST | `…/restart` `{mode: 'resume' \| 'restart', agents?, base: 'same' \| 'head', confirm: true}` | an administrator resumes or restarts an ended, stopped, spent or 30-day run as a new child run (voc-engineering-start's `restart_run`, docs/autonomous-engineering.md "Steering, Restart and the runs list"): 202 `{run: {run_id, parent_run_id, status}}`; 409 while the run is live (its signals resume and restart its agents) |
-| GET | `/agents/engineering/runs?month=&flow=&status=&cursor=&limit=` | a month's runs (default this one), newest first, from the runs list rows (`WS#default#RUNLIST#<yyyy-mm>`), `limit` 1 to 100 (default 50), `status` one of `active`, `needs_human`, `done`, `failed`, `stopped`: `{runs: [{run_id, flow, goal, status, started_at, ended_at, cost_usd, parent?}], next}` |
+| GET | `/agents/engineering/runs?month=&flow=&status=&cursor=&limit=` | a month's runs (default this one), newest first, from the runs list rows (`WS#<scope>#RUNLIST#<yyyy-mm>`, the request's scope), `limit` 1 to 100 (default 50), `status` one of `active`, `needs_human`, `done`, `failed`, `stopped`: `{runs: [{run_id, flow, goal, status, started_at, ended_at, cost_usd, parent?}], next}` |
 | GET | `…/{run_id}/retrospective` | the run's retrospective as Learn builds it from the run's own record, by rule, with no model call: its failures (most severe first, at most 50), a scorecard line per skill version, the failures Learn took to the coach and what came of each, and the cross-run summary; a live run's is its record so far (`ended` false) |
 | GET | `…/agents/{agent}/thread?after=&limit=`, `…/agents/{agent}/thread/{ref}` | one agent's thread, its transcript and the conversation's messages about it in time order (`{items, next, done}`, at most 200 a page; `after` the overview's `transcript_cursor` opens it at its tail; refs `<attempt>.<chunk>.<byte offset>[.1]` or `c<seq>`), and one item whole (a tool call with its result, or the message) |
 | GET | `…/agents/{agent}/changes?source=submitted\|checkpoint&attempt=&key=`, `…/changes/file?key=&path=` | an agent's changes from the exact S3 patches the gate judged (`{source, key, commit, attempt, files, truncated, patches, commit_url, pr_url}`), and one file's diff (`{path, key, patch, truncated}`, at most 1 MB) |
@@ -728,7 +733,7 @@ push): the overview every 5 s while the run is under way, an open thread every 5
   agents), **Cost** (its cost, model, skill and commit, and its session as the supervisor keeps it: step, MicroVM,
   heartbeat, last progress, start, MicroVM time and tokens per model; beside every agent's cost) and **Memory and
   Learn** (the lessons its brief recalled, and what Learn made of its task); and the run's own **Assertions** (by step:
-  pass, fail, pending or unread, blocking or warning), **Board** (with a person's actions on its tasks) and **Reports**
+  pass, fail, pending or unread, blocking or warning), **Board** (its tasks, read only: a person acts on no task from it) and **Reports**
   (each version's Markdown).
 - **Restart run** (an ended, stopped, spent or 30-day run): a new **child** run of it (`POST …/restart`), resuming
   each agent from its newest checkpoint or restarting their tasks afresh, for the agents ticked (none: every unfinished
@@ -950,13 +955,14 @@ decided) or the agent already has another active run. The run view carries `need
 | `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents"; a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product` |
 | `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape) |
 | `AGENTS_ON` | `WS#{ws}`, `CURSOR` | the workspaces with a product agent turned on, which the heartbeat walks, and where a tick out of time stopped (`shared/agents_on.py`) |
-| `ISSUE_RUN#default` | `<owner/name>#<n>` (lower case), `<owner/name>#<n>#triage` | one GitHub issue's run of each stage, ever (the triage stage's beside the act one): `agent_id`, `agent_run_id`, `engineering_run_id`, `feedback_id`, `claimed_at`, `stage`; create-only, written in the run's start transaction — see "Triggers and budgets" |
-| `ISSUE_TRIAGE#default` | `<owner/name>#<n>` (lower case) | an issue's trusted triage: `kind`, `severity`, `priority`, `triage` (the `voc-triage/1` record as JSON), `run_id`, `task_id`, `agent_id`, `written_at`, `written_by`; create-only, written by voc-engineering-runtime alone at a triage run's end (every other voc-agents writer is denied it) — see "Triggers and budgets" |
+| `ISSUE_RUN#<scope>` | `<owner/name>#<n>` (lower case), `<owner/name>#<n>#triage` | one GitHub issue's run of each stage, ever (the triage stage's beside the act one): `agent_id`, `agent_run_id`, `engineering_run_id`, `feedback_id`, `claimed_at`, `stage`; create-only, written in the run's start transaction — see "Triggers and budgets" |
+| `ISSUE_TRIAGE#<scope>` | `<owner/name>#<n>` (lower case) | an issue's trusted triage: `kind`, `severity`, `priority`, `triage` (the `voc-triage/1` record as JSON), `run_id`, `task_id`, `agent_id`, `written_at`, `written_by`; create-only, written by voc-engineering-runtime alone at a triage run's end (every other voc-agents writer is denied it) — see "Triggers and budgets" |
 
 Index: `gsi1-by-agents-listing`. Inside a workspace the agent, workflow, run and event keys start `WS#{ws}#`, and each
 agent and workflow also has a `WS#{ws}#AGENT_REGISTRY` row, which the workspace's export and hard delete walk
-(`shared/agents_store.py`). The engineering keys (`ISSUE_RUN#`, `ISSUE_TRIAGE#`) carry the engineering scope,
-`default` unless `-c engineeringWorkspace` names the default workspace. Agents are archived, never deleted. The table (`createEncryptedTable` in
+(`shared/agents_store.py`). The engineering keys (`ISSUE_RUN#`, `ISSUE_TRIAGE#`) carry the engineering scope:
+the workspace's id inside a workspace (8.00.00), else the deployment's own, `default` unless `-c engineeringWorkspace`
+names the default workspace. Agents are archived, never deleted. The table (`createEncryptedTable` in
 `core-stack.ts`) is encrypted with the stack's customer-managed KMS key, has point-in-time recovery and is
 kept while the platform runs (its TTL attribute `ttl` is set only on the GitHub App flow's single-use setup states,
 a day after they are made), kept on stack deletion by default (`protectData`) and deleted with the stack only

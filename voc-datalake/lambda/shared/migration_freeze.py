@@ -12,8 +12,8 @@ the workspace the cut-over's mark names (shared/migration_mark.py) or the ``defa
 (shared/platform_workspaces.py ``guard_default``), both read only while this row stands.
 
 Only M3 writes the row: scripts/workspaces/migrate_cutover.py's freeze (7.431.00), which runs only as part of the
-whole cut-over, under one hold of the migration lock (its command line refuses ``freeze --apply`` until that one
-process is built), and ``unfreeze``, which lifts M3's own row before any mark. Until a cut-over runs, nothing sets
+whole cut-over, under one hold of the migration lock (its command line refuses ``freeze --apply``: the freeze runs
+only inside ``run``), and ``unfreeze``, which lifts M3's own row before any mark. Until a cut-over runs, nothing sets
 it, and no job skips anything in production. A reader holds GetItem on this one key, its keys only
 (lib/utils/workspace-resolution-grants.ts ``grantMigrationFreezeRead``, LOCKSTEP with ``FREEZE_READ_ATTRIBUTES``),
 but voc-retention, which also reads M3's hold on it (below).

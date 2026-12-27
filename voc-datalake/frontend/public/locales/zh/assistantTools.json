@@ -159,7 +159,7 @@
     "knowledgeRefresh": {
       "label": "知识包刷新",
       "actionLabel": "操作",
-      "action": "启动 Understand the repository 流程的一次运行。在运行时按流程步骤执行之前，这次运行还不会读取任何内容，也不会起草知识包；估算是其上限所允许的范围。",
+      "action": "启动 Understand the repository 流程的一次运行。这次运行会读取仓库的各个包，并为每个包起草下一个知识包版本，由管理员在设置指南中批准；估算是其上限所允许的范围。",
       "repository": "代码库连接",
       "commit": "提交",
       "head": "默认分支的最新提交",

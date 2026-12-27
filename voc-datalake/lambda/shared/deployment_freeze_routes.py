@@ -48,8 +48,8 @@ write route against these tables, so a new one is placed on purpose.
 (not ``EXEMPT``) is in one class (``class_of``), and the middleware asks ``deployment_freeze.refuse_after_the_move``
 with it for a write naming no workspace and for every ``DEPLOYMENT_EVEN_WITH_A_HEADER`` route:
 
-* ``SHARED_AFTER_THE_MOVE``: the deployment keeps it (its rows are kept, expire, are rebuilt, are shared stores until
-  their own split, or are no rows at all): it goes on;
+* ``SHARED_AFTER_THE_MOVE``: the deployment keeps it (its rows are kept, expire, are rebuilt, are split per
+  workspace since 8.00.00 so a request naming none keeps the deployment's own, or are no rows at all): it goes on;
 * ``MOVED_EVEN_WITH_A_HEADER``: its rows moved into default, and the route ignores the header, so it is refused
   whatever the header says (409 ``moved_into_default``); a subset of ``DEPLOYMENT_EVEN_WITH_A_HEADER``;
 * moved, everything else (the fail-safe default): refused naming no workspace (409 ``workspace_required``), and
@@ -57,7 +57,7 @@ with it for a write naming no workspace and for every ``DEPLOYMENT_EVEN_WITH_A_H
 
 Each placement is one line (``_place``), with its reason, the table its write lands in and the family
 scripts/workspaces/migration_families.py ``FORMS`` gives that write; the inventory test holds each family to its
-kind there (shared: kept, ttl or rebuilt, or a shared store until its split; moved-even: moves or blocker). A write
+kind there (shared: kept, ttl or rebuilt, or a store split per workspace; moved-even: moves or blocker). A write
 ``FORMS`` cannot place, because it is no DynamoDB row, names a family of ``OUTSIDE_THE_ROWS`` instead.
 """
 from __future__ import annotations
@@ -331,9 +331,9 @@ def _place(reason: str, table: str, family: str, *routes: str, flow: str = '', r
 
 _AGG: Final = 'voc-aggregates'
 _PARTICIPANTS: Final = 'voc-participants'
-_SPLIT_LATER: Final = ("the participants and their asks are split per workspace since 8.00.00: a request naming a "
-                       "workspace acts on that workspace's rows, one naming none on the deployment's own, which the "
-                       'deployment keeps at the move')
+_SPLIT_PER_WORKSPACE: Final = ("the participants and their asks are split per workspace since 8.00.00: a request "
+                                "naming a workspace acts on that workspace's rows, one naming none on the deployment's "
+                                'own, which the deployment keeps at the move')
 #: Owners of the routes this slice leaves moved even with a header (decided 2026-12-10 22:29).
 _ENGINEERING_OWNER: Final = '3g3-c'
 
@@ -381,18 +381,18 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
                  'voc-projects', 'mcp_tokens', 'POST /oauth/token'),
     },
     'participants_routes.py': {
-        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participant_settings', 'PUT /participants/settings'),
-        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participants',
+        **_place(_SPLIT_PER_WORKSPACE, _PARTICIPANTS, 'participant_settings', 'PUT /participants/settings'),
+        **_place(_SPLIT_PER_WORKSPACE, _PARTICIPANTS, 'participants',
                  'POST /participants/lists', 'PUT /participants/lists/<list_id>', 'DELETE /participants/lists/<list_id>',
                  'POST /participants/lists/<list_id>/members',
                  'DELETE /participants/lists/<list_id>/members/<person_id>', 'POST /participants/people',
                  'PUT /participants/people/<person_id>', 'DELETE /participants/people/<person_id>'),
     },
     'participants_ask_routes.py': {
-        **_place(_SPLIT_LATER, _PARTICIPANTS, 'projects', 'POST /participants/projects/<project_id>',
+        **_place(_SPLIT_PER_WORKSPACE, _PARTICIPANTS, 'projects', 'POST /participants/projects/<project_id>',
                  'DELETE /participants/projects/<project_id>/lists/<list_id>',
                  'DELETE /participants/projects/<project_id>/people/<person_id>'),
-        **_place(_SPLIT_LATER, _PARTICIPANTS, 'participant_asks', 'POST /participants/asks',
+        **_place(_SPLIT_PER_WORKSPACE, _PARTICIPANTS, 'participant_asks', 'POST /participants/asks',
                  'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>'),
     },
     'integrations_handler.py': _place(
@@ -417,7 +417,7 @@ _ENGINEERING_SETUP: Final = ("a GitHub App's single-use setup state (CONNECTIONS
 MEMBERS_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace: add people and change their '
                                 "roles in the workspace's Members settings.")
 ENGINEERING_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering agents '
-                                    'are not open there yet: they come back in a later release.')
+                                    'open in the default workspace once the move finishes.')
 #: Once the engineering scope is default's id (3g3-c slice 3a): the engineering agents are default's, so a request
 #: naming no workspace, or another one, is pointed there.
 ENGINEERING_IN_DEFAULT_MESSAGE: Final = ('This deployment has moved into its default workspace, and the engineering '

@@ -133,7 +133,7 @@
       "skillsLine_other": "Skills · {{count, number}} Versionen zu prüfen"
     },
     "drawer": {
-      "description": "Sie läuft in Ihrem Namen, auf dem Feedback der Bereitstellung.",
+      "description": "Sie läuft in Ihrem Namen, auf dem Feedback des Bereichs, in dem sie eingerichtet ist.",
       "repository": "Repository",
       "noRepository": "Noch kein nutzbares Repository",
       "changeRepository": "Unter Verbindungen ändern",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "Handelt als {{name}}, der sie aktiviert hat",
-      "deploymentFeedback": "Feedback der Bereitstellung",
+      "deploymentFeedback": "Eigenes Feedback",
       "runs_one": "{{count, number}} Lauf",
       "runs_other": "{{count, number}} Läufe",
       "today_one": "{{count, number}} heute geplant",
@@ -1953,7 +1953,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "Arbeitet mit dem Feedback der Bereitstellung.",
+    "deploymentFeedback": "Arbeitet nur mit dem Feedback des Bereichs, in dem er eingerichtet ist.",
     "setupTitle": "{{name}} einrichten",
     "connectionHint": "Mit einem GitHub-Issue-Auslöser werden nur GitHub-Verbindungen angezeigt.",
     "budgetHint": "Wird in seinem Workflow gespeichert: was alle seine Läufe in einem Kalendermonat ausgeben dürfen.",
@@ -3206,7 +3206,7 @@
       "notEnabled": "{{id}} ist in dieser Bereitstellung nicht freigegeben. Ein Admin fügt es mit -c engineeringModelPrices hinzu (docs/deployment.md).",
       "checkFails": "{{model}} besteht die Modellprüfung dieser Bereitstellung derzeit nicht. Ein Administrator sieht unter Administration → KI-Modelle, warum.",
       "notOffered": "{{model}} läuft hier nicht auf den Rollen dieses Laufs: Wählen Sie ein anderes Modell.",
-      "fableRetention": "Fable braucht für dieses Konto die Bedrock-Datenaufbewahrung auf aws_review (Agenten-Orchestrierung → Automatisierungen → Einrichten oder Einrichtung ändern… → Bevor sie laufen kann), oder wählen Sie ein anderes Modell; beim letzten Deploy als {{mode}} erfasst. Seitdem geändert? Führen Sie Ihr übliches vollständiges Deploy aus (npm run deploy:infra mit denselben -c-Flags, nicht CDK_DEPLOY_CHANGED=1) mit einem neuen -c modelAgreementRetry=<value> (Buchstaben, Ziffern, . _ -; z. B. 20261218); bei eingeschaltetem Schalter wird inherit oder default auf aws_review gesetzt; mit -c engineeringFableRetention=false wird sie nur gelesen."
+      "fableRetention": "Fable braucht für dieses Konto die Bedrock-Datenaufbewahrung auf aws_review (Agenten-Orchestrierung → Automatisierungen → Einrichten oder Einrichtung ändern… → Bevor sie laufen kann), oder wählen Sie ein anderes Modell; beim letzten Deploy als {{mode}} erfasst. Seitdem geändert? Führen Sie Ihr übliches vollständiges Deploy aus (npm run deploy:infra mit denselben -c-Flags) mit einem neuen -c modelAgreementRetry=<value> (Buchstaben, Ziffern, . _ -; z. B. 20261218); bei eingeschaltetem Schalter wird inherit oder default auf aws_review gesetzt; mit -c engineeringFableRetention=false wird sie nur gelesen."
     }
   }
 }

@@ -121,9 +121,8 @@ class PrototypeStore:
     The store keeps its scope (``workspace``, since 3h-S7's store) and every function that takes a store passes
     ``store.workspace`` on: the rows in that scope's project partition, the objects under its prefix, a new version's
     pin form in its forms partition, and (in a workspace) that form's public lookup row in voc-workspaces
-    (``lookups``), so the public submit routes its testers' pins to the workspace. What a store still may not do in a
-    workspace (a draft's start, shared/prototype_drafts.py ``draft_config``, until its job runs there: 3h-S7's drafts
-    part 2) is refused by that function itself; a draft's Apply takes the store's scope since part 1.
+    (``lookups``), so the public submit routes its testers' pins to the workspace. A draft's start
+    (shared/prototype_drafts.py ``draft_config``) and its Apply take the store's scope too (3h-S7's drafts).
     """
 
     def __init__(self, *, table: Any, pins_table: Any, s3: Any, bucket: str, api_base: str | None,

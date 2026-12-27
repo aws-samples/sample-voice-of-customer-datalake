@@ -156,8 +156,8 @@ MOVED_INTO_DEFAULT_CODE: Final = 'moved_into_default'
 WORKSPACE_REQUIRED_MESSAGE: Final = 'This deployment has moved into its default workspace: open a workspace first.'
 #: The general sentence of ``moved_into_default`` (a route that ignores the header: opening a workspace would not
 #: help); the route tables give each of their groups its own (shared/deployment_freeze_routes.py ``Placement``).
-MOVED_INTO_DEFAULT_MESSAGE: Final = ("This deployment has moved into its default workspace, and this action is not "
-                                     'open there yet: it comes back in a later release.')
+MOVED_INTO_DEFAULT_MESSAGE: Final = ('This deployment has moved into its default workspace, and this action is no '
+                                     'longer taken outside it: open the default workspace and do it there.')
 #: A row-routed public path's (a form's submit, a review link's comment, a room vote's ballot) on a deployment's
 #: route after the move: what it pointed at moved into default, which serves every live one under its own route.
 ROW_ROUTED_MOVED_MESSAGE: Final = ('This deployment has moved into its default workspace, and this link no longer '

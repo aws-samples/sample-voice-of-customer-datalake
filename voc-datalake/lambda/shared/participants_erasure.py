@@ -23,7 +23,7 @@ rows first, to refuse asks or tokens before anything is written); the guard is d
 person's ``META`` last, so an erasure stopped anywhere is simply run again and ends with one tombstone and one record;
 one stopped after ``META`` went (it then answers "not found") has its tail finished by ``finish_erasure``.
 
-In a workspace (plumbing since 7.31.00, docs/multi-workspace.md, the project plan, 3d; no route passes one yet) the
+In a workspace (since 7.31.00, docs/multi-workspace.md, the project plan, 3d; every participants route passes the request's) the
 person's rows are the workspace's (shared/participants_keys.py), deleted through the workspace layer; its guard's row
 in the workspace's index goes last, only while no guard of that address is back, and its own index row (an opaque id)
 stays for the hard delete. Its tombstone is the workspace's (shared/ws_repo.py ``workspace_tombstone_key``:

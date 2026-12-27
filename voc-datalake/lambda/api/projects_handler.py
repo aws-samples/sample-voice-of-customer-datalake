@@ -545,8 +545,8 @@ def _resolves_its_own_scope(path: str) -> bool:
     return segments[:2] == ['projects', 'library'] or segments[:1] == ['review']
 
 
-#: The 409 of a route not per workspace yet, asked in a workspace (3h-S12a-1): its code (shared/
-#: project_request_scope.py), and the answer naming the route and the slice that brings it.
+#: The 409 of a route asked in a workspace it does not serve (3h-S12a-1; a fail-safe: ``NOT_YET`` is empty): its code
+#: (shared/project_request_scope.py), and the answer naming the route and the slice that brings it.
 NOT_PER_WORKSPACE_YET_CODE: Final = project_request_scope.NOT_PER_WORKSPACE_YET_CODE
 
 

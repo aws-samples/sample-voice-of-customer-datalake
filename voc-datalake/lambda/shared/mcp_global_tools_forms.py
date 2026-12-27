@@ -14,8 +14,8 @@ every tool in ``shared/mcp_global_tools.py`` (never admin, capped at editor); th
   ending and hidden values): on any other the answer says only that it was made for another view (``other_view``),
   never that view's filters, the summary or its quotes.
 
-The last three are the Results routes' reads: in a workspace its editors and admins (a viewer's token is refused, 403),
-and everywhere the minter's category access AND source access on every response, a test response judged as the form
+The last three are the Results routes' reads: in a workspace any member (8.00.00; contact details through the
+``feedback_form`` source's PII policy for a reader who may not change the form), and everywhere the minter's category access AND source access on every response, a test response judged as the form
 files its responses and read only with ``include_test`` (a minter denied the ``feedback_form`` source sees none, real
 or test). No tool reaches the CSV export, the test responses' delete, Compare, the AI summary's start, the AI drafts
 or any write (create, save, delete, test link, import): those stay the web app's, watched by a person.
@@ -146,7 +146,7 @@ def _get_form(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 
 def _get_form_results(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
     """A form's Results as JSON (``get_form_results``), with the route's category and source access and its
-    workspace rule (a viewer 403)."""
+    workspace rule (any member)."""
     form = id_arg(args, 'form_id')
     return RouteRequest(DOMAIN_FORMS, 'GET', f'/feedback-forms/{form}/results', query=_view_filters(args))
 

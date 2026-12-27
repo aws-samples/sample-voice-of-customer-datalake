@@ -133,7 +133,7 @@
       "skillsLine_other": "스킬 · 검토할 버전 {{count, number}}개"
     },
     "drawer": {
-      "description": "내 이름으로, 배포의 피드백에 대해 실행됩니다.",
+      "description": "내 이름으로, 설정된 곳의 피드백에 대해 실행됩니다.",
       "repository": "저장소",
       "noRepository": "아직 사용할 수 있는 저장소가 없습니다",
       "changeRepository": "연결에서 변경",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "활성화한 {{name}}(으)로 동작",
-      "deploymentFeedback": "배포 피드백",
+      "deploymentFeedback": "자체 피드백",
       "runs_one": "실행 {{count, number}}회",
       "runs_other": "실행 {{count, number}}회",
       "today_one": "오늘 예약 {{count, number}}회",
@@ -1953,7 +1953,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "배포의 피드백으로 동작합니다.",
+    "deploymentFeedback": "설정된 곳의 피드백으로만 동작합니다.",
     "setupTitle": "{{name}} 설정",
     "connectionHint": "GitHub 이슈 트리거가 있으면 GitHub 연결만 표시됩니다.",
     "budgetHint": "워크플로에 저장됩니다. 한 달(달력 기준) 동안 모든 실행이 쓸 수 있는 금액입니다.",
@@ -3206,7 +3206,7 @@
       "notEnabled": "{{id}}은(는) 이 배포에서 사용하도록 설정되어 있지 않습니다. 관리자가 -c engineeringModelPrices로 추가합니다(docs/deployment.md).",
       "checkFails": "{{model}}은(는) 지금 이 배포의 모델 검사를 통과하지 못합니다. 관리자가 관리 → AI 모델에서 이유를 확인할 수 있습니다.",
       "notOffered": "{{model}}은(는) 여기서 이 실행의 역할에서 실행되지 않습니다. 다른 모델을 선택하세요.",
-      "fableRetention": "Fable을 사용하려면 이 계정의 Bedrock 데이터 보존을 aws_review로 설정해야 합니다(에이전트 오케스트레이션 → 자동화 → 설정 또는 설정 변경… → 실행하기 전에). 또는 다른 모델을 선택하세요. 마지막 배포 때 {{mode}}(으)로 기록되었습니다. 그 뒤에 바뀌었나요? 새 -c modelAgreementRetry=<value>(문자, 숫자, . _ -; 예: 20261218)로 평소의 전체 배포를 실행하세요(같은 -c 플래그로 npm run deploy:infra, CDK_DEPLOY_CHANGED=1 아님). 스위치가 켜져 있으면 inherit 또는 default는 aws_review로 설정됩니다. 읽기만 하려면 -c engineeringFableRetention=false를 추가하세요."
+      "fableRetention": "Fable을 사용하려면 이 계정의 Bedrock 데이터 보존을 aws_review로 설정해야 합니다(에이전트 오케스트레이션 → 자동화 → 설정 또는 설정 변경… → 실행하기 전에). 또는 다른 모델을 선택하세요. 마지막 배포 때 {{mode}}(으)로 기록되었습니다. 그 뒤에 바뀌었나요? 새 -c modelAgreementRetry=<value>(문자, 숫자, . _ -; 예: 20261218)로 평소의 전체 배포를 실행하세요(같은 -c 플래그로 npm run deploy:infra). 스위치가 켜져 있으면 inherit 또는 default는 aws_review로 설정됩니다. 읽기만 하려면 -c engineeringFableRetention=false를 추가하세요."
     }
   }
 }

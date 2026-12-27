@@ -45,7 +45,7 @@ class MalformedMark(RuntimeError):
     what_to_do: ClassVar[str] = ("the deployment's cut-over mark is faulty (it names no workspace the default slug "
                                  'guard holds): ask the operator running the cut-over to correct it (MIGRATION#mark in '
                                  "voc-workspaces, to name the guard's workspace; no run of M3 rewrites a mark, and "
-                                 "removing it is M4's rollback, once built, which returns default to migrating in "
+                                 "removing it is M4's rollback, scripts/workspaces/migrate_rollback.py, which returns default to migrating in "
                                  'the same write), then run the job again')
 
 

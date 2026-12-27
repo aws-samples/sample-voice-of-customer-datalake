@@ -117,6 +117,7 @@ is_thread_item.__name__
 Reader.changed_since
 
 # The route split's placement tables (slice A, 7.566.00): the declaration test_route_split_inventory.py holds every
-# governed route to; slices C to E read them in production and they leave this list then.
+# governed route to. No production code reads them (slices C to E built: the middleware decides by
+# SHARED_AFTER_THE_MOVE and MOVED_EVEN_WITH_A_HEADER, every other route moved, the fail-safe default).
 deployment_freeze_routes.MOVED_HONOURING_THE_HEADER
 deployment_freeze_routes.OUTSIDE_THE_ROWS

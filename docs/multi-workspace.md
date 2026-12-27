@@ -411,11 +411,12 @@ Inside a workspace the switch **This workspace | Deployment** picks it; outside 
   `GET`/`PUT /integrations/{source}/credentials`), schedules and pauses (`GET /sources/status`,
   `POST /sources/{source}/reset`), and the GitHub App sign-in (`GET /agents/engineering/github-apps`). The server's
   gate is the deployment's `admins` (`lambda/api/integrations_handler.py`). The schedule switch never sends a workspace.
-- These sources feed the deployment's feedback, the only feedback the engineering automations read until they move
-  per workspace (D8) ([github-issues.md](github-issues.md#signing-in-with-a-github-app-74500)).
+- These sources feed the deployment's feedback, which the deployment's own engineering automations read; a
+  workspace's engineering automations read its own feedback (8.00.00, D8)
+  ([github-issues.md](github-issues.md#signing-in-with-a-github-app-74500)).
 - **This workspace** names the workspace on every call but the schedule switch (its own credentials, pauses, Run now,
-  [Credentials](#credentials)); it has no GitHub App sign-in and holds the Advanced fold (Email inbox, Radar,
-  Design-system tokens).
+  [Credentials](#credentials)); its GitHub App sign-in lists the workspace's own Apps (8.00.00), and it holds the
+  Advanced fold (Email inbox, Radar, Design-system tokens).
 
 ## Credentials
 
@@ -575,7 +576,10 @@ of the workspace, every key the workspace's).
      workspace's export, because they belong to the people who made them (TENETS.md D5) and no administrator reaches
      into people's own data (tenet 6); the manifest's entries for them (`excluded.conversations`,
      `excluded.personal_memory`, the `conversations` and `memory` notes) give that reason, beside the counts.
-   - Open decision: an erasure by email reaches neither memory items nor conversations (they are keyed by `sub`).
+   - An erasure by email (8.00.00) deletes the person's own conversations and personal memories in each scope it
+     walks, the account resolved from the address in the user directory (`voc-datalake/lambda/jobs/retention/person_own_data.py`),
+     and every erasure redacts other people's conversations and memories that cite a review it deletes
+     (`voc-datalake/lambda/jobs/retention/review_reach.py`; [source-policies.md](source-policies.md)).
 3. **The request.** `POST /me/workspaces/current/delete` `{confirm_slug, legal_basis}`
    (`voc-datalake/lambda/shared/workspace_deletes.py`). The hard delete is on by default; with
    `-c workspaceHardDelete=false`: 403 "Deleting a workspace is not available in this deployment", nothing read. With
@@ -1657,7 +1661,7 @@ for the 30 days.
 |---|---|---|
 | 1. Control plane | `voc-workspaces`, `platform-admins`, `/me/workspaces`, the picker, `/workspace/{slug}`, the workspace layer, members, the platform console, the credentials store | Done |
 | 2. Data path | Ingestion → processor → feedback → aggregator → read APIs by workspace; the tick's fan-out; public routes; the [configuration cut-over](#the-configuration-cut-over-70800); imports; erasure and reprocess in a workspace | Done; email intake: [Email intake per workspace](#email-intake-per-workspace) |
-| 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | In progress: [the project plan](#the-project-plan-phase-3), [the migration](#the-migration-into-default-3h-m0-to-m4) |
+| 3. Everything else | Settings, Radar, projects, the assistant, memory, agents, plans, MCP tokens, cache counters, logs; ends with 3h (new deployments born on workspaces, existing ones moved into `default`) | Done in 8.00.00 ([the project plan](#the-project-plan-phase-3)); an existing deployment moves with [the migration](#the-migration-into-default-3h-m0-to-m4), run by its operator |
 | 4. Lifecycle and cost | Export (4a–4c), status check (4d-1), hard delete (4d-2), cost (slices A, B), a workspace's whole-source erasure | Done; hard delete on by default (`-c workspaceHardDelete=false` turns it off) |
 | 5. Import plugin | Sharing as an import ([below](#workspace-import-plugin-later)) | Later |
 

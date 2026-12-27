@@ -7,7 +7,8 @@
  * - `servicequotas:GetServiceQuota` on AgentCore's one active sessions quota (`bedrock-agentcore/L-3E5722B2`);
  * - `dynamodb:GetItem` of voc-watermarks' `github_issues#repo#*` keys only: whether the deployment-wide GitHub Issues
  *   source has read a repository (its key through DynamoDB is the role's `AgentsTablesKey`);
- * - `s3:PutObject` on the workspace bucket's `ws/default/_readiness/*` only, with `kms:GenerateDataKey` through S3: the
+ * - `s3:PutObject` on the workspace bucket's `ws/<scope>/_readiness/*` only (each scope a grant names, `default` and
+ *   any one workspace id: core-buckets.ts `engineeringGrantScopesOf`), with `kms:GenerateDataKey` through S3: the
  *   create-only probe (one object, ever: the bucket refuses any put without If-None-Match, which the probe checks);
  * - 7.53.00, only where a role runs on Kiro (`-c engineeringHarness`): `ssm:DescribeParameters`, which takes no resource,
  *   for the `kiro` check's one call, filtered to the Kiro key's exact name: its type and metadata, never its value (no

@@ -205,11 +205,12 @@ const ENGINEERING_NONCURRENT_DAYS = 1;
  * The engineering workspace bucket (with the engineering agents; lambda/engineering/workspace/layout.py):
  * `ws/<ws>/runs/<run>/<agent>/commits/…`, an agent's findings, gate records, logs and patches, and
  * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. Nothing in it expires until an expiry that writes its
- * `AUDIT#delete` row exists (TENETS.md D5; planned). The one workspace (connectors/identity.py WORKSPACE, `default`)
- * is spelled out in every grant: an IAM wildcard crosses `/`, so a wildcard in place of the workspace would let the
- * reports' keys match a run object whose path holds `/reports/`. The scope is a plain value read where each grant is
- * built (`engineeringKeysOf(construct)`, lib/utils/engineering-workspace.ts `engineeringWorkspaceOf`): `default`, or with
- * `-c engineeringWorkspace=<id>` (the migration's cut-over, docs/multi-workspace.md 3g3-c) the default workspace's id.
+ * `AUDIT#delete` row exists (TENETS.md D5; planned). The scope is spelled out in every grant, never a bare `*`: an IAM
+ * wildcard crosses `/`, so a wildcard in place of the workspace would let the reports' keys match a run object whose
+ * path holds `/reports/`. Since 8.00.00 every workspace has its own engineering agents (lambda/shared/engineering_scope.py
+ * `scope_of`), so each grant names every scope `engineeringGrantScopesOf` gives (`default`, and one workspace id's exact
+ * shape, `WORKSPACE_ID_PATTERN`; with `-c engineeringWorkspace=<id>`, the migration's cut-over, the shape alone),
+ * built where each grant is (`engineeringKeysOf(construct)`).
  */
 export function engineeringKeys(workspace: string) {
   const objects = `ws/${workspace}`;

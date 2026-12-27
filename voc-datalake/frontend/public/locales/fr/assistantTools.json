@@ -165,7 +165,7 @@
     "knowledgeRefresh": {
       "label": "L’actualisation du dossier de connaissances",
       "actionLabel": "Action",
-      "action": "Lancer une exécution du flux Understand the repository. Tant que l’environnement d’exécution ne suit pas encore les étapes d’un flux, l’exécution ne parcourt rien et ne rédige aucun dossier de connaissances ; l’estimation correspond à ce que ses plafonds permettent.",
+      "action": "Lancer une exécution du flux Understand the repository. Elle parcourt les paquets du dépôt et rédige la prochaine version du dossier de connaissances de chacun, qu’un administrateur approuve dans le guide de configuration ; l’estimation correspond à ce que ses plafonds permettent.",
       "repository": "Connexion au dépôt",
       "commit": "Commit",
       "head": "Le dernier commit de la branche par défaut",

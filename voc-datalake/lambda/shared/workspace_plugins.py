@@ -6,8 +6,8 @@ One partition per plugin in ``voc-workspaces``, one row per workspace that enabl
     PLUGIN#{plugin_id} / WS#{ws}
 
 so a plugin's tick reads its workspaces with one paged Query of a single partition, never a Scan. This module is
-the one reader; the per-workspace plugin settings write the rows (a later change: until then nothing writes them,
-and every tick fans out to no workspace). A row whose sort key does not name a well-formed workspace id is
+the one reader; the per-workspace plugin settings write the rows (shared/workspace_plugin_settings.py: a workspace
+admin's enable puts its row, a disable deletes it). A row whose sort key does not name a well-formed workspace id is
 skipped, so a stray row can never become a run under a guessed workspace.
 """
 from __future__ import annotations

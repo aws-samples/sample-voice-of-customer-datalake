@@ -1,6 +1,6 @@
 /**
  * @fileoverview An automation's page header (`/agents/<id>`; 7.52.00 C1, ux-agents-redesign part 2 S6): "← Automations",
- * its tile, its name and what it does, one meta line ("Acts as admin, who enabled it · Deployment feedback · 12 runs ·
+ * its tile, its name and what it does, one meta line ("Acts as admin, who enabled it · Its own feedback · 12 runs ·
  * 3 today" for an engineering automation; its scope, its runs and its model calls for a product one, in the body font),
  * then its state chip with the one line under it ("▲ 2 to fix", a reason), its state's one primary (`btn-primary`:
  * the page's one) and its ⋯ menu (Pause or Resume, Turn off, Run now, Change setup…, Rename…, Archive…). The state,

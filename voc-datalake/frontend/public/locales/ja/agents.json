@@ -133,7 +133,7 @@
       "skillsLine_other": "スキル · レビュー待ちのバージョン {{count, number}} 件"
     },
     "drawer": {
-      "description": "あなたとして、デプロイメントのフィードバックに対して実行されます。",
+      "description": "あなたとして、設定された場所のフィードバックに対して実行されます。",
       "repository": "リポジトリ",
       "noRepository": "使えるリポジトリはまだありません",
       "changeRepository": "接続で変更",
@@ -238,7 +238,7 @@
     },
     "meta": {
       "actsAs": "有効にした {{name}} として動作",
-      "deploymentFeedback": "デプロイメントのフィードバック",
+      "deploymentFeedback": "自身のフィードバック",
       "runs_one": "実行 {{count, number}} 回",
       "runs_other": "実行 {{count, number}} 回",
       "today_one": "本日の予定 {{count, number}} 回",
@@ -1953,7 +1953,7 @@
     }
   },
   "engineeringAgent": {
-    "deploymentFeedback": "デプロイのフィードバックで動作します。",
+    "deploymentFeedback": "設定された場所のフィードバックだけで動作します。",
     "setupTitle": "{{name}} をセットアップ",
     "connectionHint": "GitHub Issue トリガーがある場合は、GitHub の接続だけが表示されます。",
     "budgetHint": "ワークフローに保存されます。暦月の間にすべての実行で使える金額です。",
@@ -3206,7 +3206,7 @@
       "notEnabled": "{{id}} はこのデプロイで有効になっていません。管理者が -c engineeringModelPrices で追加します（docs/deployment.md）。",
       "checkFails": "{{model}} は現在このデプロイのモデルチェックに合格していません。管理者は「管理 → AIモデル」で理由を確認できます。",
       "notOffered": "{{model}} はここではこの実行のロールで動きません。別のモデルを選んでください。",
-      "fableRetention": "Fable には、このアカウントの Bedrock データ保持を aws_review に設定する必要があります（エージェントオーケストレーション → オートメーション → セットアップ または セットアップを変更… → 実行の前に）。または別のモデルを選択してください。前回のデプロイ時の記録は {{mode}} です。その後変更しましたか？ 新しい -c modelAgreementRetry=<value>（英字、数字、. _ -。例: 20261218）を付けて、いつもの完全なデプロイを実行してください（同じ -c フラグで npm run deploy:infra。CDK_DEPLOY_CHANGED=1 ではありません）。スイッチがオンなら inherit または default は aws_review に設定されます。読み取りだけにするには -c engineeringFableRetention=false を付けます。"
+      "fableRetention": "Fable には、このアカウントの Bedrock データ保持を aws_review に設定する必要があります（エージェントオーケストレーション → オートメーション → セットアップ または セットアップを変更… → 実行の前に）。または別のモデルを選択してください。前回のデプロイ時の記録は {{mode}} です。その後変更しましたか？ 新しい -c modelAgreementRetry=<value>（英字、数字、. _ -。例: 20261218）を付けて、いつもの完全なデプロイを実行してください（同じ -c フラグで npm run deploy:infra）。スイッチがオンなら inherit または default は aws_review に設定されます。読み取りだけにするには -c engineeringFableRetention=false を付けます。"
     }
   }
 }

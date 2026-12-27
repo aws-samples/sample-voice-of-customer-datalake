@@ -5,7 +5,7 @@ prototypes, research, pins, the product context) in voc-projects, its jobs in vo
 voc-participants. The project rows are listed through ``gsi1-by-type`` at ``TYPE#PROJECT``; a project's documents and
 personas carry ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS`` in ``gsi1pk``.
 
-Inside a workspace (plumbing since 7.21.00: no route passes one yet) every builder takes the workspace
+Inside a workspace (since 7.21.00; every project route passes the request's workspace since 3h) every builder takes the workspace
 (``WorkspaceScope``) and gives the same key inside it (shared/scoped_keys.py ``scoped_pk``): ``WS#{ws}#PROJECT#{id}``,
 ``WS#{ws}#PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS`` and the type partition ``WS#{ws}#TYPE#PROJECT``. Without one (None)
 each gives exactly the deployment's key above. ``project_id_of`` reads a stored ``pk`` back for one scope (the
@@ -148,15 +148,14 @@ ASSIST_JOB_PREFIX: Final = 'assist_'
 
 
 class NotPerWorkspaceError(RuntimeError):
-    """A workspace reached a project store that is not per workspace yet: a programming error (500), never a
+    """A workspace reached a store its caller did not mark as per workspace: a programming error (500), never a
     fallback to the deployment's keys."""
 
 
 def require_deployment(workspace: WorkspaceScope | None, store: str) -> None:
-    """Fail closed (``NotPerWorkspaceError``) when a workspace reaches ``store``, a project store not per workspace
-    yet (the access gate, a project job's work, the agent runs, a review link's reviewer routes, Revise from
-    comments and the Prototype builder, slice 3h;
-    docs/multi-workspace.md)."""
+    """Fail closed (``NotPerWorkspaceError``) when a workspace reaches ``store``: a fail-safe, since 8.00.00 every
+    project store is per workspace (docs/multi-workspace.md), for a work its caller does not mark as per workspace (a
+    project job's work, shared/jobs.py ``_require_work_in_scope``; an assist's, shared/assist_jobs.py ``_run_work``)."""
     if workspace is not None:
         raise NotPerWorkspaceError(f'{store} is not per workspace yet')
 

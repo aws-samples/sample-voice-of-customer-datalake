@@ -30,7 +30,7 @@ const FABLE_NOTE_OPENING = /Fable needs this account's Bedrock data retention/
 export function fableRetentionNote(mode: string): string {
   return "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → Automations → "
     + `Set up or Change setup… → Before it can run), or choose another model; recorded as ${mode} at the last deploy. `
-    + 'Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+    + 'Changed since? Run your usual full deploy (npm run deploy:infra with the same -c flags) '
     + 'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or '
     + 'default is set to aws_review; add -c engineeringFableRetention=false to only read it.'
 }

@@ -146,8 +146,9 @@ def _check_project(project_id: str, context: WorkspaceContext | None, caller: Ca
     """A project link names a project the caller can see in the request's scope, as the project routes decide it
     (api/projects_handler.py ``_request_scope_of``). An empty id clears the link and is never checked.
 
-    - The projects' switch off (shared/project_request_scope.py ``RESOLVE``, every deployment today): outside a
-      workspace, the deployment's projects; in a workspace, which holds no project of its own yet, refused by name
+    - The projects' switch off (shared/project_request_scope.py ``RESOLVE``: an existing deployment before its
+      migration's cut-over): outside a workspace, the deployment's projects; in a workspace, which then holds no project
+      of its own, refused by name
       (``NOT_IN_A_WORKSPACE``).
     - The switch on: in a workspace, the workspace's own, decided from the caller's membership there (the pairing
       ``project_scope`` makes); another workspace's project, the deployment's, a deleted one or none is the one 404.

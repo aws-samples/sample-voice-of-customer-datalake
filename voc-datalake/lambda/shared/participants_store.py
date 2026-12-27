@@ -9,7 +9,7 @@ this module's views: ``project_ids`` (the projects linking the person) and
 Emails and tokens are personal data: never log them (log ids and counts).
 
 Every store takes a keyword-only ``workspace`` (plumbing since 7.31.00, docs/multi-workspace.md, the project plan,
-3d; no route passes one yet), with no default since 7.219.00 (S1c-a: the store guard,
+3d; every participants route passes the request's), with no default since 7.219.00 (S1c-a: the store guard,
 shared/test/test_project_workspace_keyword.py): with ``workspace=None`` each request is the one sent before; in a
 workspace the person, its guard and its ``gsi1`` partition are the workspace's (shared/participants_keys.py), every call
 goes through the workspace layer (shared/participants_tables.py), and a new person's partition and guard are listed

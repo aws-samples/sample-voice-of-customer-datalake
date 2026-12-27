@@ -1,6 +1,6 @@
 /**
- * @fileoverview The deployment's GitHub Apps for the engineering agents (7.45.00, administrators only, while the
- * engineering agents are on): the in-app connect flow, built on a GitHub App manifest.
+ * @fileoverview The scope's GitHub Apps for the engineering agents (7.45.00, administrators only, while the
+ * engineering agents are on; since 8.00.00 a workspace's own inside one, the deployment's outside): the in-app connect flow, built on a GitHub App manifest.
  *
  * 1. `POST /agents/engineering/github-apps/manifest` answers the form GitHub's "Create GitHub App" page takes (its
  *    address, with a single-use state, and the manifest the server wrote); the page posts it to github.com.
@@ -12,7 +12,7 @@
  * Beside them: the list (`GET …/github-apps`), a new install link (`POST …/<app_id>/install`), a check of the
  * installation against the App's connections (`POST …/<app_id>/check`) and the App's removal (`DELETE …/<app_id>`,
  * refused while connections use it). Since 7.50.02 the installation's and the check's answers say what followed for the
- * deployment's GitHub Issues source (`issues`: api/issuesSourceApi.ts): their repositories read automatically, each
+ * scope's GitHub Issues source (`issues`: api/issuesSourceApi.ts): their repositories read automatically, each
  * one's `voc-agent` label. No answer carries a key, a secret or a token. The addresses the page sends the
  * browser to are taken only on github.com: an answer naming another host is unreadable, never followed.
  *

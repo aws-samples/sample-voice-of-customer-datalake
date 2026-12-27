@@ -48,7 +48,7 @@ Voice of the Customer (VoC) Data Lake is a **fully serverless** AWS platform for
 | **Platform admin** | A member of the Cognito group `platform-admins`: creates workspaces, sees every one, enters any as admin (audited) |
 | **Default workspace** | The reserved slug `default` (`RESERVED_WORKSPACE_SLUGS`, `lambda/shared/workspace_ids.py`), meant for an existing deployment's own data and people; no one can create a workspace with it, and nothing moves data there automatically |
 | **Trial workspace** | A workspace a platform admin creates for 14, 30 or 60 days (`TRIAL_DAYS`, 30 by default); at its end its plugins and live forms pause, nothing is deleted |
-| **Deployment scope** | What a request that names no workspace reads and writes, and what stays deployment-wide: the user pool, the default brand, the model picks and allowlist, quotas, alerts |
+| **Deployment scope** | What a request that names no workspace reads and writes, and what stays deployment-wide: the user pool, the default brand, the model allowlist and the model pinned at deploy (a workspace has its own model picks above them), quotas, alerts |
 
 ## Data Flow
 
@@ -121,7 +121,7 @@ Inside a workspace every signed-in route below lives under `/workspace/{slug}/` 
 | Agent Detail | `/agents/:id/*` | One agent and its tabs |
 | Workflow | `/agents/workflows/:workflowId`, `/agents/workflows/templates/:templateId` | A library workflow, or a default engineering flow's unsaved copy |
 | Engineering run | `/agents/engineering/:runId/*` | An engineering run's workspace: lanes, threads, steering, inspector |
-| GitHub App callbacks | `/agents/connections/github/created`, `/agents/connections/github/installed` | Where GitHub returns an administrator after creating or installing the deployment's GitHub App |
+| GitHub App callbacks | `/agents/connections/github/created`, `/agents/connections/github/installed` | Where GitHub returns an administrator after creating or installing the scope's GitHub App (the workspace's own inside one, `CONNECTIONS#{ws}`; the deployment's outside) |
 | Connect | `/connect` | MCP endpoint and personal tokens |
 | OAuth consent | `/oauth/authorize` | An MCP client's OAuth sign-in |
 | Account | `/account/*` | Personal profile, preferences, briefing, objectives, access |

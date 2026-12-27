@@ -159,7 +159,7 @@
     "knowledgeRefresh": {
       "label": "The knowledge refresh",
       "actionLabel": "Action",
-      "action": "Start a run of the Understand the repository flow. Until the runtime follows a flow’s steps, the run maps nothing yet and drafts no knowledge pack; the estimate is what its caps allow.",
+      "action": "Start a run of the Understand the repository flow. It maps the repository’s packages and drafts each one’s next knowledge pack, which an administrator approves on the setup guide; the estimate is what its caps allow.",
       "repository": "Repository connection",
       "commit": "Commit",
       "head": "The default branch’s head",

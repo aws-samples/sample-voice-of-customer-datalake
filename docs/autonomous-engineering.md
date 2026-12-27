@@ -982,8 +982,7 @@ name). The mode it had is `inherit` or `default`: the `modeFound` of the "Data r
 log group (its name contains `FableRetentionLambdaLogs`), kept one month; `FableRetentionModeFound` shows it only until
 a later deploy runs the resource again; past both, which of the two to put is the owner's choice. Put it with
 Bedrock's `PutAccountDataRetention` (whether it takes `inherit` is not checked yet: a refusal leaves aws_review), then
-re-read with the switch off: your usual full deploy (`npm run deploy:infra` with the same `-c` flags, not
-`CDK_DEPLOY_CHANGED=1`) with a new `-c modelAgreementRetry=<value>` and `-c engineeringFableRetention=false`, and keep
+re-read with the switch off: your usual full deploy (`npm run deploy:infra` with the same `-c` flags) with a new `-c modelAgreementRetry=<value>` and `-c engineeringFableRetention=false`, and keep
 `-c engineeringFableRetention=false` on every later deploy (switched on, the next deploy puts aws_review again).
 
 The custom resource (`lambda/custom_resources/fable_retention/fable_retention.py`) runs when a property changes (a new
@@ -1044,5 +1043,4 @@ Budget alerts at 80%, 100% and each further 50% stop nothing; the optional hard 
 - Open decision: whether a passing skill version may apply itself in AI-driven mode.
 - No step invokes the benchmark (only the by-hand `benchmark.drive`); no measured run on a real model; a
   connection's own cases are not built.
-- The ledger does not count the coach's calls; the run monitor has no live cost line.
 - Under `aws_review`, unchecked models may be refused; whether kiro-cli 3.12.0 lists GPT 5.6 is not checked.

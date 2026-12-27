@@ -49,8 +49,9 @@ exports closed at once, swept by the ``exports`` phase) before its person is sav
 from a saved row is erased.
 
 Refusals: only a refusal that does not clear within the run is taken: a person ``erase_person`` refuses
-(``NotPerWorkspaceError``, kept for a family not yet per workspace: a workspace person's asks and tokens are erased
-since 7.454.00 and 7.480.00, none refuses today) and a person a consistent read
+(``NotPerWorkspaceError``, a fail-safe should a store ever reach a workspace it does not serve: every participant
+family is per workspace since 8.00.00, a workspace person's asks and tokens erased since 7.454.00 and 7.480.00, so none
+refuses today) and a person a consistent read
 still finds after ``erase_person`` answered "not found" twice. Such an entry is saved again on the job's own row (its
 ``ttl`` pushed ``SAVED_FOR`` past the last run that refused it: no erasure of the address for that long, and the
 table's TTL removes it, usually within a few days after its ``ttl``), counted (``participants_not_erased``), and not
@@ -190,9 +191,9 @@ _ASKS_TODO: Final = 'asks_todo'
 _LISTING_KEYS: Final = GSI1_PAGE_KEYS
 _BAD_STATE: Final = 'a carried participant is not one'
 _BAD_POSITION: Final = "a carried position in the asks' listing is not one"
-#: The refusals that will keep coming back, whatever is retried (``erase_person``'s refusal of a family not yet per
-#: workspace: none of the participants' families today, a workspace person's asks and tokens being erased since 7.454.00 and
-#: 7.480.00): the entry is kept, counted, and the walk goes on.
+#: The refusals that will keep coming back, whatever is retried (``erase_person``'s fail-safe ``NotPerWorkspaceError``:
+#: every participant family is per workspace since 8.00.00, a workspace person's asks and tokens erased since 7.454.00
+#: and 7.480.00, so none raises it today): the entry is kept, counted, and the walk goes on.
 #: Any other error of the erasure (an API error such as a throttle or a service fault, an AWS error) fails the job,
 #: the entry still saved for the next erasure of the address.
 _REFUSALS: Final = (NotPerWorkspaceError,)

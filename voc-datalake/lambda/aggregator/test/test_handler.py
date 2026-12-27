@@ -1267,7 +1267,7 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
     is available as evidence ONLY on a day no post-deploy item has written that
     bucket. On a busier day a pre-deploy item's decrement LANDS on the archetype row it
     never contributed to, the fallback does not fire, and the legacy row it did
-    contribute to stays inflated until its 90-day TTL. That observable is the same one
+    contribute to stays inflated until a rebuild (the rows no longer expire). That observable is the same one
     test_a_post_deploy_image_does_not_touch_the_legacy_row asserts — the cases are
     indistinguishable, which is the residual — so it is pinned there rather than in a
     test of its own, and `handler.py`'s `Known residuals` says the same. What holds
@@ -1503,11 +1503,11 @@ class TestAPreDeployImageIsReversedOnTheRowItsInsertCreated:
         🔑 IT IS ALSO THE ACCEPTED BUSY-DAY RESIDUAL, because the two are one
         observable. A landed decrement is equally what a PRE-deploy item deleted on a
         day the new axis has already written that bucket looks like — and then the row
-        its own insert created is not brought down, and ages out on its 90-day TTL
+        its own insert created is not brought down, and stays inflated until a rebuild
         instead. Deciding it is possible — `processed_at` is on the old image — and
         declined: a constant naming the deploy instant misreads an item written just
         before the deploy and aggregated just after it, and leaves THAT row inflated
-        permanently rather than for 90 days. Either way exactly one counter moves
+        instead. Either way exactly one counter moves
         (test_exactly_one_persona_bucket_moves_per_deletion). Recorded in `handler.py`
         under `Known residuals`, and this assertion is what would fail if the residual
         were ever closed — a separate test for it would assert the same call twice.

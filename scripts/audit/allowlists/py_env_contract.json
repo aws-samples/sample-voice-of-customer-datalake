@@ -204,12 +204,12 @@
     {
       "key": "VocApiStack/PersonaGeneratorJob*::WORKSPACES_TABLE",
       "kind": "read-never-set",
-      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). 3g3-r is built (since 7.617.00 a workspace's agents run in it), so the 7.392.00 reason no longer holds and this entry is under review (G278): the integrator re-runs py_env_contract and either sets WORKSPACES_TABLE with the workspace-resolution grant on this function or removes the entry."
     },
     {
       "key": "VocProcessingStack/ResearchStepLambda*::WORKSPACES_TABLE",
       "kind": "read-never-set",
-      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). 3g3-r is built (since 7.617.00 a workspace's agents run in it), so the 7.392.00 reason no longer holds and this entry is under review (G278): the integrator re-runs py_env_contract and either sets WORKSPACES_TABLE with the workspace-resolution grant on this function or removes the entry."
     },
     {
       "key": "VocApiStack/AgentsApi*::ENGINEERING_WORKSPACE",

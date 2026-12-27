@@ -498,19 +498,17 @@ def _is_injectable(doc: dict) -> bool:
 def _injectable_docs(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
     """Ready documents whose extracted text may be put into a prompt.
 
-    IMAGES ARE EXCLUDED, deliberately and temporarily. Rung 1 already wired
-    product context into the prototype builder, so without this filter an
-    uploaded screenshot's description would reach every product-context-ticked
-    prototype build on its own: mixed into `### Internal documents`, ordered by
-    `created_at`, sharing one character budget with real documents, and nowhere
-    near the eight CSS custom properties the prototype prompt actually acts on.
-    That is an un-asked-for behavioural change to every existing project,
-    delivered by an upload feature.
+    IMAGES ARE EXCLUDED, by design. Product context is wired into the prototype
+    builder, so without this filter an uploaded screenshot's description would
+    reach every product-context-ticked prototype build on its own: mixed into
+    `### Internal documents`, ordered by `created_at`, sharing one character budget
+    with real documents, and nowhere near the eight CSS custom properties the
+    prototype prompt actually acts on.
 
-    Rung 3 owns explicit per-build selection and a dedicated visual-brief
-    placement. Until then an image's description is extracted, stored, listed and
-    readable — it is simply not injected, which is what makes rung 3 purely
-    additive rather than a correction.
+    An image reaches a build only when that build selects it, through its own
+    visual brief (rung 3: `build_visual_brief_block`, placed beside the brand
+    section). Here an image's description is extracted, stored, listed and
+    readable, and never injected.
 
     Shared with generate_report on purpose: its "is there anything to summarize"
     gate and this injection must agree, or the report would refuse to run over
@@ -877,8 +875,8 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None,
     Combines the structured context with the extracted text of READY uploaded docs,
     truncated to MAX_EXTRACTED_INJECTION_CHARS total.
 
-    Two things the extracted half is NOT: unfiltered (images are excluded until
-    rung 3 selects them deliberately — see _injectable_docs) and undelimited
+    Two things the extracted half is NOT: unfiltered (images are excluded: a build
+    selects them through its visual brief — see _injectable_docs) and undelimited
     (each body is fenced as untrusted quoted content, in the block's own fence —
     see shared/product_sources.py `source_block`).
 

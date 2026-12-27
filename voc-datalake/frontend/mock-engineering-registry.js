@@ -56,7 +56,7 @@ const RETENTION_ROUTE = '/__mock/fable-retention';
 /** The modes the mock models: the two the resource sets to aws_review, and aws_review itself. */
 const RETENTION_MODES = ['inherit', 'default', 'aws_review'];
 /** model_choice.py REREAD_HOW and FABLE_RETENTION, word for word. */
-export const REREAD_HOW = 'Run your usual full deploy (npm run deploy:infra with the same -c flags, not CDK_DEPLOY_CHANGED=1) '
+export const REREAD_HOW = 'Run your usual full deploy (npm run deploy:infra with the same -c flags) '
   + 'with a new -c modelAgreementRetry=<value> (letters, digits, . _ -; e.g. 20261218); with the switch on, inherit or '
   + 'default is set to aws_review; add -c engineeringFableRetention=false to only read it.';
 const fableRetention = (mode) => "Fable needs this account's Bedrock data retention set to aws_review (Agent orchestration → "

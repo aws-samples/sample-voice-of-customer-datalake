@@ -16,16 +16,18 @@ Permissions:
   covers (``shared.category_gate``); any other agent, and its runs, answers 404;
 - an engineering agent (7.47.00: its ``engineering`` settings; the seeded Bug fixer and Feature builder) is listed and
   read by administrators acting for themselves only, where the engineering agents are on (404 for anyone else); its
-  Run now is theirs alone too (never a delegated credential), through voc-engineering-start, and its runs take only the
-  deployment's feedback (D8, until the engineering agents move per workspace, 3g3-c);
+  Run now is theirs alone too (never a delegated credential), through voc-engineering-start, and its runs take only
+  its own engineering scope's feedback (D8; since 8.00.00 every workspace has its own engineering agents, entered by
+  shared/engineering_workspace.py, the deployment's own scope for a request naming none);
 - inside a workspace (7.80.00, 3g3-a: ``X-Workspace-Id``, resolved first in each agents and workflows route) the
   agents, their history, the workflows and the runs' rows are that workspace's own: any member reads, its admins acting
   for themselves write (shared/agents_gate.py), its admin's first listing seeds its own default agent (8.00.00), an
-  engineering agent or flow is refused, and
+  engineering agent or flow is its own engineering scope's (refused only where the workspace is not the current
+  engineering scope, ``_engineering_here``: an existing deployment before its cut-over), and
   since W1 (7.617.00) its agents run there: Run now, cancel and decision act in its keys (the scope the request
   resolved, never one read off a run row), and an agent may be turned on, the heartbeat waking it (its registry of
   workspaces with an agent on, shared/agents_on.py, which turning an agent on fills);
-  the engineering routes read no header, and (8.00.00) a plan is listed, read, cancelled and decided only in the
+  the engineering routes take the workspace through the engineering scope middleware, and (8.00.00) a plan is listed, read, cancelled and decided only in the
   scope it was approved in (shared/plans_store.py ``in_scope``);
 - workflows hold no customer data, so every signed-in user may read and
   validate them; the default engineering flows (``GET /workflows/templates``) are listed for
@@ -423,7 +425,7 @@ def _require_workflow(workflow_id: str, *, engineering: bool = False, context: W
 # --------------------------------------------------------------------------
 # Engineering agents (7.47.00, docs/autonomous-agents.md "Engineering agents"): an agent with ``engineering``
 # settings runs an engineering flow on a stored repository connection, as the administrator who enabled it. Its runs
-# only take the deployment's own feedback (D8: the agents and their runs are the deployment's until 3g3).
+# only take its own engineering scope's feedback (D8: since 8.00.00 a workspace's engineering agents are its own).
 # --------------------------------------------------------------------------
 
 NOT_SET_UP = ('set the agent up first: its repository connection, its language and its flow\'s monthly budget '
@@ -556,8 +558,9 @@ def _run_refused(agent_id: str, busy: str, *, context: WorkspaceContext | None =
 
 def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext | None,
                             body: Mapping[str, Any]) -> None:
-    """What an agent of a workspace may not be (before anything is written): an engineering agent (400: the
-    deployment's until 3g3-c, but in the engineering scope's workspace), or acting as anyone but one of the
+    """What an agent of a workspace may not be (before anything is written): an engineering agent where the
+    workspace is not the current engineering scope (400, ``_engineering_here``: an existing deployment before its
+    cut-over; since 8.00.00 a workspace's engineering agents are its own), or acting as anyone but one of the
     workspace's current members (400: an ``owner_sub`` the request names, checked by shared/request_workspace.py
     ``is_current_member``, its ``MEMBER#`` row and the workspace's ``META``, each read strongly consistent; one it does
     not name is the stored one, or the creator's on a create)."""
@@ -1187,8 +1190,8 @@ def list_workflows():
 @app.post('/workflows')
 @tracer.capture_method
 def create_workflow():
-    """Create a library workflow (admin): ``{definition}``; in a workspace an agents workflow only (409 for an
-    engineering flow, the deployment's until 3g3-c)."""
+    """Create a library workflow (admin): ``{definition}``; in a workspace an engineering flow only where the
+    workspace is the current engineering scope (409 otherwise, ``_engineering_here``)."""
     context = _agents_workspace(write=True)
     return _create_from(json_object_body(app).get('definition'), None, context)
 
@@ -1198,8 +1201,9 @@ def create_workflow():
 def validate_workflow():
     """``{definition, workflow_id?}`` → ``{valid, errors, diff?}``; the diff is against that workflow's current revision.
     For an administrator (who saves), an engineering flow's errors include what its save would be refused for (its
-    calls expanded, its Registry cards: ``_save_issues``); in a workspace an engineering flow is not valid (the
-    deployment's until 3g3-c), and ``workflow_id`` names a workflow of that workspace."""
+    calls expanded, its Registry cards: ``_save_issues``); in a workspace an engineering flow is valid only where the
+    workspace is the current engineering scope (``_engineering_here``), and ``workflow_id`` names a workflow of that
+    workspace."""
     context = _agents_workspace()
     caller = _caller()
     body = json_object_body(app)
@@ -1997,7 +2001,7 @@ def put_engineering_settings():
     """``{hard_cap: bool}``: an administrator (signed in, acting for themselves: a delegated credential gets 403) turns
     the hard cap on or off, saved with its history row (voc-agents, beside the workflows; the runtime reads it at a
     start). 503 when the write fails. Inside a workspace (3g3-c, with the projects seam on) the workspace's own row,
-    its admins acting for themselves (no run reads it there until the runs move)."""
+    its admins acting for themselves, which the workspace's own runs read at their start (8.00.00)."""
     _engineering_on()
     context, workspace = engineering_scope(app.current_event.raw_event, fresh=True)
     require_agents_admin(app.current_event.raw_event, context)

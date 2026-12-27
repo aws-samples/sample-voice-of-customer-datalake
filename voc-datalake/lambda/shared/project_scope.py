@@ -13,8 +13,9 @@ the marker is complete (shared/review_registries.py ``marker_complete``) and the
 (``switch_row_current``), both read strongly consistent. Any doubt is False. So an ``--unmark``, the marker's reset on
 a rollback below 7.48.00, a restore that brings back no marker or another one, and a re-backfill all switch the
 projects off until the check runs again (a restore to after the switch brings the row and its marker back together,
-and stays switched on). Nothing
-calls it yet: the switch's later slices read it before they let a project work in a workspace.
+and stays switched on). No Lambda calls it: the projects' switch a deployment runs on is ``-c workspacesNative``
+(``PROJECTS_RESOLVE``, shared/project_request_scope.py ``RESOLVE``); the operator's scripts
+(scripts/projects/switch_projects.py, backfill_review_registries.py) use this module's row and its helpers.
 """
 from __future__ import annotations
 
