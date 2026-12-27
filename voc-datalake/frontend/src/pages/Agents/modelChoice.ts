@@ -129,7 +129,7 @@ export function fableUnlisted(pick: ModelPick, harness: RunHarness, kiroFable?: 
 
 /** (7.607.00) An id naming Fable (a `fable` token, as the backend's `model_choice.native_only` reads one): on Kiro it
  *  runs the Fable model the key's listing names (8.00.00). */
-export function namesFable(id: string): boolean {
+function namesFable(id: string): boolean {
   return /(?:^|[^a-z])fable(?:[^a-z]|$)/.test(id.toLowerCase())
 }
 
