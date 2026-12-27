@@ -11,7 +11,9 @@ store what ingestion would have refused (TENETS.md D2; ``shared/source_policy.py
 - the policy is the stricter of the item's stored ``pii_policy`` and its source profile's
   current one (the profile of the item's own place: the workspace's ``scope`` in a workspace, the
   deployment's without one); an unreadable profile FAILS CLOSED (503, ``SourceProfilesUnavailable``);
-- ``redact``: every free-text field goes through ``shared.pii_redaction.redact_text``;
+- ``redact``: every free-text field goes through ``shared.pii_redaction.redact_text``; when the entity model could
+  not read one (8.01.00, G121), the edit also marks the item ``pii_check: pending`` (``FieldEdits.pii_pending``) and
+  the caller queues its owed check (shared/pii_check.py);
 - ``summary_only``: the item stores no customer words, so an edit of ``original_text`` /
   ``normalized_text`` is refused (400); the other text fields are redacted.
 
@@ -29,6 +31,7 @@ from typing import Any, Final
 
 from shared.exceptions import ValidationError
 from shared.ingest_schemas import MAX_RATING, MAX_TEXT_LENGTH
+from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
 from shared.pii_redaction import redact_text
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, PII_SUMMARY_ONLY, cached_source_profile_strict
 from shared.ws_repo import WorkspaceScope
@@ -77,6 +80,9 @@ class FieldEdits:
     sets: dict[str, Any] = field(default_factory=dict)
     removes: list[str] = field(default_factory=list)
     pii_policy: str = PII_ALLOW
+    #: (8.01.00, G121) The entity model owed an edited text a check it could not run: the item is marked
+    #: ``pii_check: pending`` with the edit, and the caller queues its recheck (shared/pii_check.py).
+    pii_pending: bool = False
 
     @property
     def changed(self) -> list[str]:
@@ -138,7 +144,12 @@ def _apply_policy(edits: FieldEdits, language: str | None) -> None:
     if edits.pii_policy == PII_SUMMARY_ONLY and _CUSTOMER_WORDS & set(edits.sets):
         raise ValidationError("This source keeps no customer text: original_text and normalized_text can't be set")
     for name in [n for n in edits.sets if n in _TEXTS]:
-        edits.sets[name] = redact_text(edits.sets[name], language).text[:_TEXTS[name]]
+        result = redact_text(edits.sets[name], language)
+        edits.sets[name] = result.text[:_TEXTS[name]]
+        edits.pii_pending = edits.pii_pending or result.pending
+    if edits.pii_pending:
+        edits.sets[PII_CHECK_FIELD] = PII_CHECK_PENDING
+        count_pending()
 
 
 def field_edits(item: Mapping[str, Any], data: Mapping[str, Any], *,

@@ -18,8 +18,10 @@ Names and postal addresses need a model: Amazon Comprehend ``DetectPiiEntities``
 runs on top of the patterns only when the env var ``PII_COMPREHEND`` is ``1``
 and the text's language is one Comprehend supports for PII (``en``, ``es``:
 ``comprehend_language``). An unknown language skips it. ``redact_text`` never
-raises: when Comprehend fails, the pattern result stands and the
-``PiiComprehendFailures`` metric counts it. A caller that must not keep a
+raises: when Comprehend fails, the pattern result stands, the
+``PiiComprehendFailures`` metric counts it and the result says so
+(``RedactionResult.pending``: the check the model owed is still to come, 8.01.00, G121; the live paths mark their
+record ``pii_check: pending`` and run it again later, shared/pii_check.py). A caller that must not keep a
 pattern-only result of a text the model should have read asks for
 ``strict=True`` and gets ``EntityModelFailed`` instead (every redacting upload
 refuses that row, shared/ingest_archive.py).
@@ -100,10 +102,12 @@ _IBAN_MODULUS: Final = 97
 
 @dataclass(frozen=True)
 class RedactionResult:
-    """The redacted text and how many of each placeholder were inserted."""
+    """The redacted text, how many of each placeholder were inserted, and whether the entity model should have read
+    the text and could not (``pending``: the patterns alone stand for now; never with ``strict``, which raises)."""
 
     text: str
     counts: dict[str, int]
+    pending: bool = False
 
 
 def _iban_valid(candidate: str) -> bool:
@@ -277,10 +281,11 @@ def _redact_entities(text: str, language: str, counts: dict[str, int]) -> str:
     return ''.join(pieces)
 
 
-def _with_entities(text: str, language: str | None, counts: dict[str, int], *, strict: bool) -> str:
+def _with_entities(text: str, language: str | None, counts: dict[str, int], *, strict: bool) -> tuple[str, bool]:
+    """The text through the entity pass, and whether that pass was owed and failed (the pattern result kept)."""
     code = comprehend_language(language)
     if code is None or not text.strip() or len(text.encode('utf-8')) > _COMPREHEND_MAX_BYTES:
-        return text
+        return text, False
     entity_counts: dict[str, int] = {}
     try:
         redacted = _redact_entities(text, code, entity_counts)
@@ -289,11 +294,11 @@ def _with_entities(text: str, language: str | None, counts: dict[str, int], *, s
         if strict:
             logger.warning(f'Comprehend PII detection failed ({type(exc).__name__}); the text is not kept')
             raise EntityModelFailed from exc
-        logger.exception('Comprehend PII detection failed; keeping the pattern redaction')
-        return text
+        logger.exception('Comprehend PII detection failed; keeping the pattern redaction, its check pending')
+        return text, True
     for kind, count in entity_counts.items():
         counts[kind] = counts.get(kind, 0) + count
-    return redacted
+    return redacted, False
 
 
 def redact_text(text: str | None, language: str | None = None, *, strict: bool = False) -> RedactionResult:
@@ -311,4 +316,5 @@ def redact_text(text: str | None, language: str | None = None, *, strict: bool =
         # Defensive: a pattern bug must not let the unredacted text through.
         logger.exception('Pattern PII redaction failed; withholding the text')
         return RedactionResult('[withheld]', {'WITHHELD': 1})
-    return RedactionResult(_with_entities(redacted, language, counts, strict=strict), counts)
+    entities, pending = _with_entities(redacted, language, counts, strict=strict)
+    return RedactionResult(entities, counts, pending)

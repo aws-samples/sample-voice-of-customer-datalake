@@ -179,4 +179,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('replaced_person_fields', 'list', ('source_update',),
        'The person fields (`author`, `email`, `csv_row_id`) a CSV correction replaced, whose earlier values only the '
        "item's kept Silver versions hold: an erasure by one of them reads those versions (8.01.00)"),
+    # (8.01.00, G121) shared/pii_check.py
+    _f('pii_check', 'string', ('producer', 'edit'),
+       '`pending`: Comprehend could not run the name and address check this item\'s texts were owed, so they hold the '
+       "patterns' redaction only until the processor's recheck passes and removes it (8.01.00)"),
 )

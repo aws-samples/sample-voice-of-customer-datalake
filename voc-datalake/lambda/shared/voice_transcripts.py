@@ -48,7 +48,8 @@ from shared.dynamo_values import as_count
 from shared.exceptions import NotFoundError, ValidationError
 from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD
 from shared.logging import logger
-from shared.pii_redaction import redact_text
+from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
+from shared.pii_redaction import EntityModelFailed, redact_text
 from shared.project_keys import document_keys
 from shared.project_writes import create_counted_project_child
 from shared.prompt_safety import neutralise_tags
@@ -188,9 +189,26 @@ def read_turns(stores: Stores, row: Mapping[str, Any], allowed: frozenset[str]) 
 def _redacted(turns: Sequence[Turn], language: str, *, every_turn: bool = False) -> list[Turn]:
     """The person's turns through the PII redaction, the persona's as spoken (it speaks from redacted evidence); with
     ``every_turn`` (a product interview, 7.104.00 round 2) the interviewer's too: it confirms in a few words what it
-    heard, so it repeats the person's words, an address or a number among them."""
-    return [dataclasses.replace(t, text=redact_text(t.text, language).text) if every_turn or t.role == 'user' else t
-            for t in turns]
+    heard, so it repeats the person's words, an address or a number among them. Strict (8.01.00, G121): a turn the
+    entity model should have read and could not raises ``EntityModelFailed`` (``finalize`` keeps the session for a
+    retry) instead of saving the patterns' redaction alone."""
+    return [dataclasses.replace(t, text=redact_text(t.text, language, strict=True).text)
+            if every_turn or t.role == 'user' else t for t in turns]
+
+
+def _owe_check(stores: Stores, row: Mapping[str, Any]) -> None:
+    """(8.01.00, G121) The entity model could not read a turn: nothing is saved, the session goes back to ``ended``
+    with its scratch files kept and marked ``pii_check: pending`` (counted, ``PiiCheckPending``), so its starter's
+    next read claims it again and the transcript is saved once the model reads it (shared/voice_sessions.py
+    ``status``). The scratch prefix's own expiry still bounds how long the files wait."""
+    sid = str(row['session_id'])
+    logger.warning('A voice transcript waits for its name and address check; the session is kept for a retry',
+                   extra={'session_id': sid})
+    count_pending()
+    stores.projects.update_item(
+        Key=voice_sessions.session_key(sid), UpdateExpression='SET #status = :ended, #check = :pending',
+        ExpressionAttributeNames={'#status': 'status', '#check': PII_CHECK_FIELD},
+        ExpressionAttributeValues={':ended': voice_sessions.STATUS_ENDED, ':pending': PII_CHECK_PENDING})
 
 
 def _plain(text: str) -> str:
@@ -281,6 +299,8 @@ _CLOSE_EXPRESSIONS: Final = {
     SAVED_DOCUMENT: 'SET #status = :status, transcript_document_id = :saved, finalized_at = :at',
     SAVED_SOURCE: 'SET #status = :status, source_doc_id = :saved, finalized_at = :at',
 }
+#: (8.01.00, G121) A closed session owes no check: a mark a retried save left is removed with the close.
+_CLOSE_REMOVES: Final = ' REMOVE pii_check'
 
 
 def _close(stores: Stores, row: Mapping[str, Any], status: str, saved_id: str | None,
@@ -306,8 +326,7 @@ def _close(stores: Stores, row: Mapping[str, Any], status: str, saved_id: str | 
         expression += ', over_source_cap = :over'
         values[':over'] = True
     stores.projects.update_item(
-        Key=voice_sessions.session_key(sid),
-        UpdateExpression=expression, ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
+        Key=voice_sessions.session_key(sid), UpdateExpression=expression + _CLOSE_REMOVES, ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
 
 
 def interview_markdown(turns: Sequence[Turn], started: str) -> str:
@@ -352,6 +371,9 @@ def _save_product_interview(stores: Stores, row: Mapping[str, Any], *,
 def _finalize_product(stores: Stores, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     try:
         source_id, over_cap = _save_product_interview(stores, row, workspace=workspace)
+    except EntityModelFailed:
+        _owe_check(stores, row)
+        raise
     except Exception:
         _close(stores, row, voice_sessions.STATUS_FAILED, None, SAVED_SOURCE)
         raise
@@ -393,6 +415,9 @@ def finalize(stores: Stores, config: Mapping[str, Any], *, workspace: WorkspaceS
                           str(row.get('language') or 'en'))
         _log_usage(row)
         document = _document(stores, row, name, turns, summarize, workspace=workspace) if turns else None
+    except EntityModelFailed:
+        _owe_check(stores, row)
+        raise
     except Exception:
         _close(stores, row, voice_sessions.STATUS_FAILED, None)
         raise

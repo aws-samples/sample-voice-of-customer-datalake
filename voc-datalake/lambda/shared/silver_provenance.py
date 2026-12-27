@@ -56,6 +56,7 @@ __all__ = [
     'REASON_CSV_CORRECTION',
     'REASON_DATA_EXPLORER_EDIT',
     'REASON_DIMENSIONS_EDIT',
+    'REASON_PII_CHECK',
     'REASON_SOURCE_UPDATE',
     'SILVER_PREFIX',
     'SYSTEM_ACTOR',
@@ -82,10 +83,12 @@ REASON_DATA_EXPLORER_EDIT: Final = 'data_explorer_edit'
 REASON_CSV_CORRECTION: Final = 'csv_correction'
 REASON_SOURCE_UPDATE: Final = 'source_update'
 REASON_REPROCESS: Final = 'reprocess'
+#: (8.01.00, G121) The owed name and address check of a live record, run again and passed (shared/pii_recheck.py).
+REASON_PII_CHECK: Final = 'pii_check'
 #: Every reason a change may give: a kept version with another one is still kept, and logged.
 CHANGE_REASONS: Final = frozenset({
     REASON_CATEGORY_EDIT, REASON_DIMENSIONS_EDIT, REASON_DATA_EXPLORER_EDIT, REASON_CSV_CORRECTION,
-    REASON_SOURCE_UPDATE, REASON_REPROCESS,
+    REASON_SOURCE_UPDATE, REASON_REPROCESS, REASON_PII_CHECK,
 })
 
 #: The actor of a change no person made (a source update, a CSV correction the queue applies).

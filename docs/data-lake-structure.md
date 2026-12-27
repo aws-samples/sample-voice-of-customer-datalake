@@ -167,7 +167,10 @@ silver/{source_platform}/{feedback_id}/{YYYYMMDDTHHMMSSffffffZ}-{sha8}.json     
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
-  (`csv_correction`), and the category reprocess worker (`reprocess`). `actor.kind` is `user`, `admin`, `agent`,
+  (`csv_correction`), the processor's owed name and address check of a live record (`pii_check`, 8.01.00: the item
+  as it was, with the patterns' redaction alone, before the stricter texts; [Source policies → PII
+  handling](source-policies.md#pii-handling-at-ingestion)), and the category reprocess worker (`reprocess`).
+  `actor.kind` is `user`, `admin`, `agent`,
   `mcp`, `plan` (a plan step acting for its approver: `sub` is the approver's, and since 8.00.00 `plan_id` names the
   plan) or `system` (the queue; `lambda/shared/delete_audit.py` `actor_from_event`, `lambda/shared/actor_stamp.py`).
 - **Write-once and kept forever**, like `raw/`: every put sends `If-None-Match: *` and the bucket policy

@@ -177,8 +177,29 @@ explorer. This is `shared/source_policy.apply_source_policy`.
     so: the CSV and JSON uploads name them by number ("3 rows were left out …: rows 2, 4, and 1 more", a
     JSON item by its place in the file, the items skipped before Import counted), a paste returns to its paste step,
     its source kept, naming each review by its number and opening words, each with "Send just those again to import
-    them"; the import wizard lists them with a survey's refused rows. One live record (a form submission, a Data
-    Explorer or field edit, a voice transcript) keeps the regex result, counted by the `PiiComprehendFailures` metric.
+    them"; the import wizard lists them with a survey's refused rows. A live record (a form submission, a plugin's
+    or a webhook's item, a Data Explorer field edit, a voice transcript) cannot be sent again by its author, so
+    since 8.01.00 it is never kept silently with the patterns' redaction alone (`lambda/shared/pii_check.py`):
+    - a queued record is marked `pii_check: pending` (counted by `PiiCheckPending`, beside
+      `PiiComprehendFailures`). The processor runs Comprehend on it again before it enriches it; when that passes,
+      the item is stored with the stricter redaction and no mark (`PiiCheckPassed`);
+    - when it fails again, the item is stored marked (the attribute shows in the Data Explorer and the data
+      catalogue) and the processor queues a recheck on the processing queue, 15 minutes on (`PiiCheckStillPending`).
+      The recheck reads the item, runs Comprehend over every text the policy redacts (the customer's text, the
+      title, the metadata and the enrichment's text made from them), keeps the item as it was under Silver first
+      ([Data lake structure → Silver history](data-lake-structure.md)), then writes the stricter texts in place with
+      `updated_by` system and `change_reason` `pii_check`, and removes the mark (`PiiCheckPassed`). A recheck that
+      fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
+      counted and logged;
+    - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before
+      the edit is written (a queue that cannot take it answers 503 and nothing changes);
+    - a voice transcript is not saved: the session goes back to ended with its scratch files kept (until the
+      scratch prefix expires them) and marked `pii_check: pending`, and its starter's next look at it saves it once
+      Comprehend reads it.
+
+    No fixed cost: one SQS message and one processor run per try, only while Comprehend fails. The kept Silver
+    version holds the patterns' redaction alone, like every earlier version of the item; only `voc-retention` deletes
+    it (with the item, or an erasure that matches it).
     The local mock leaves out a row whose text holds `#unreadable`, to see this without Comprehend.
 - **`summary_only`**:
   - The same redaction is applied, and then the processor stores **derived fields only**.
