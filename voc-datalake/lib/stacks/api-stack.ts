@@ -15,7 +15,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { acknowledgeNag } from '../utils/nag-ack';
-import { getEnabledPlugins } from '../plugin-loader';
+import { DEFAULT_WEBHOOK_MEMORY_MB, getEnabledPlugins, getPluginsWithWebhook, capitalize, pluginDirectoryIds, type PluginManifest } from '../plugin-loader';
 import { applyAppClientEnv } from '../utils/app-client-env';
 import { assertFrontendBuildFresh } from '../utils/assert-frontend-build';
 import { cdkCustomResourceSuppressions, cdkAssetsSuppressions } from '../utils/nag-suppressions';
@@ -23,14 +23,17 @@ import { imageModelArn } from '../utils/model-allowlist';
 import { attachSigningLayer, dependencyLayer } from '../utils/dependency-layers';
 import {
   PY_LAMBDA_ASSET_EXCLUDES, VERIFICATION_FIXTURE_PROVIDER_ASSET_EXCLUDES,
-  WORKER_TREE_ASSET_EXCLUDES,
+  WORKER_TREE_ASSET_EXCLUDES, rootPluginAssetExcludes,
 } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import { pluginVersion } from '../utils/connector-version';
+import { PII_REDACTION_ENV } from '../utils/pii-redaction';
+import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { isDevDeployment } from '../utils/context';
 import { VocStack, VocStackProps } from '../utils/voc-stack';
 import type { ApiCodeOptions, ApiStackContext } from './api-context';
 import { createAssistantLambdas } from './api-assistant-lambdas';
-import { createWebhooks } from './api-webhooks';
+import { createWebhookRole } from './api-webhooks';
 import { s3ImportIngestorDeployed } from './api-s3-import-lambda';
 import { createDataLambdas } from './api-data-lambdas';
 import { createEngagementLambdas } from './api-engagement-lambdas';
@@ -186,7 +189,10 @@ export class VocApiStack extends VocStack {
   constructor(scope: Construct, id: string, props: VocApiStackProps) {
     super(scope, id, props);
 
-    const { kmsKey, websiteBucket, frontendDistribution, frontendDomainName, userPool, userPoolClient } = props;
+    const {
+      aggregatesTable, kmsKey, rawDataBucket, websiteBucket, frontendDistribution, frontendDomainName,
+      userPool, userPoolClient, processingQueueUrl, secretsArn, brandName,
+    } = props;
 
     // Guard: fail fast (before any asset bundling) if frontend/dist is missing
     // or stale, so an out-of-date UI can never be shipped. CDK packages
@@ -322,8 +328,25 @@ export class VocApiStack extends VocStack {
     // allPlugins is loaded once, up where the integrations Lambda needs its
     // secret defaults.
     const enabledPlugins = getEnabledPlugins(data.allPlugins, props.enabledSources);
-    // The shared role and one Lambda per plugin with a webhook (api-webhooks.ts).
-    const { webhookPlugins, webhookRole, webhookLambdas } = createWebhooks(ctx, enabledPlugins);
+    const webhookPlugins = getPluginsWithWebhook(enabledPlugins);
+
+    // The shared role and its grants (api-webhooks.ts).
+    const { webhookRole, webhookWorkspaceSecrets } = createWebhookRole(ctx, webhookPlugins.map((plugin) => plugin.id));
+
+    const webhookLambdas = new Map<string, lambda.Function>();
+    for (const plugin of webhookPlugins) {
+      // Each webhook may write only its OWN source's raw-archive prefix, like
+      // every other raw/ writer in this stack (the ingestors own the rest),
+      // deployment-wide and in each workspace (one workspace id per pattern).
+      rawDataBucket.grantPut(webhookRole, `raw/${plugin.id}/*`);
+      rawDataBucket.grantPut(webhookRole, `${WORKSPACE_RAW_LAYER_PREFIX}${plugin.id}/*`);
+      const webhookFn = this.createWebhookLambda(plugin, webhookRole, apiLayer, {
+        processingQueueUrl, secretsArn, brandName,
+        rawDataBucketName: rawDataBucket.bucketName, aggregatesTableName: aggregatesTable.tableName,
+        workspaceEnv: { WORKSPACES_TABLE: props.workspacesTable.tableName, ...webhookWorkspaceSecrets },
+      });
+      webhookLambdas.set(plugin.id, webhookFn);
+    }
 
 
     // ============================================
@@ -497,6 +520,79 @@ export class VocApiStack extends VocStack {
       logGroupName: `/aws/lambda/${name}`,
       retention: LOG_RETENTION,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+  }
+
+  private createWebhookLambda(
+    plugin: PluginManifest,
+    webhookRole: iam.Role,
+    apiLayer: lambda.LayerVersion,
+    env: {
+      processingQueueUrl: string;
+      secretsArn: string | undefined;
+      brandName: string;
+      rawDataBucketName: string;
+      aggregatesTableName: string;
+      /** voc-workspaces and the workspaces' secret prefix, for `/webhooks/{plugin}/{ws}`. */
+      workspaceEnv: Record<string, string>;
+    },
+  ): lambda.Function {
+    const { processingQueueUrl, secretsArn, brandName, rawDataBucketName, aggregatesTableName, workspaceEnv } = env;
+    // Staged from the PROJECT ROOT, exactly like an ingestor bundle
+    // (ingestion-stack.ts bundlePluginCode): `_shared/base_webhook.py` imports
+    // `shared.aws` / `shared.logging`, which live in lambda/shared. The bundle
+    // used to be rooted at plugins/ and copied only `<id>/webhook` + `_shared`,
+    // so the first deployed webhook would have died on `No module named 'shared'`
+    // — latent while no manifest declared a webhook. Sibling plugins are excluded
+    // per id so their edits do not redeploy this function.
+    const pluginIds = pluginDirectoryIds(path.join(__dirname, '../../plugins'));
+    const webhookCode = pythonLambdaAsset('.', {
+      exclude: rootPluginAssetExcludes(plugin.id, pluginIds),
+      copy: [
+        'mkdir -p /asset-output',
+        `cp -r /asset-input/plugins/${plugin.id}/webhook/* /asset-output/`,
+        'cp -r /asset-input/plugins/_shared /asset-output/',
+        'cp -r /asset-input/lambda/shared /asset-output/',
+      ],
+    });
+
+    const pascalPluginId = capitalize(plugin.id);
+
+    return new lambda.Function(this, `${pascalPluginId}Webhook`, {
+      functionName: this.uniqueName(`voc-webhook-${plugin.id}`),
+      runtime: lambda.Runtime.PYTHON_3_15,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'handler.lambda_handler',
+      code: webhookCode,
+      role: webhookRole,
+      timeout: cdk.Duration.seconds(30),
+      // The manifest's `infrastructure.webhook.memory` (schema default 256 MB; lib/sizing/policy.ts pins each).
+      memorySize: plugin.infrastructure.webhook?.memory ?? DEFAULT_WEBHOOK_MEMORY_MB,
+      environment: {
+        PROCESSING_QUEUE_URL: processingQueueUrl,
+        // The shared secret, for a delivery to /webhooks/{plugin}: off workspaces only (8.00.00; on workspaces such a
+        // delivery finds no secret to verify it with and is refused, plugins/_shared/base_webhook.py).
+        ...(secretsArn === undefined ? {} : { SECRETS_ARN: secretsArn }),
+        BRAND_NAME: brandName,
+        // The plugin identity `base_webhook.py` scopes the shared secret by (an
+        // empty one is a hard ConfigurationError since issue #251). It once got
+        // only PLUGIN_ID, which nothing reads, so every delivery would have
+        // failed. Pinned by api-stack-webhook-env.test.ts.
+        SOURCE_PLATFORM: plugin.id,
+        // The connector-version of its raw archives (connector `webhook_<plugin>`, _shared/raw_archive.py).
+        PLUGIN_VERSION: pluginVersion(plugin),
+        // The raw archive (`raw/<plugin_id>/…`), written by `_shared/raw_archive.py`
+        // like every ingestor's; the role may put only under this plugin's prefix.
+        RAW_DATA_BUCKET: rawDataBucketName,
+        // Source profile (PII policy, retention) — shared/source_profiles.py.
+        AGGREGATES_TABLE: aggregatesTableName,
+        ...workspaceEnv,
+        ...PII_REDACTION_ENV,
+        POWERTOOLS_SERVICE_NAME: `voc-webhook-${plugin.id}`,
+        LOG_LEVEL: 'INFO',
+      },
+      layers: [apiLayer],
+      logGroup: this.createLogGroup(`${pascalPluginId}WebhookLogs`, this.uniqueName(`voc-webhook-${plugin.id}`)),
     });
   }
 }

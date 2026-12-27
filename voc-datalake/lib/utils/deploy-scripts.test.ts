@@ -401,11 +401,13 @@ describe('runtime config.json keys', () => {
 
   it('reads the board, email and hosted-UI values from outputs a stack declares', () => {
     const deploy = readFileSync(DEPLOY_SH, 'utf8');
-    const stacks = ['core-stack.ts', 'api-stack.ts'].map((f) => readFileSync(join(PROJECT_ROOT, 'lib', 'stacks', f), 'utf8')).join('\n');
+    // (core-outputs.ts: VocCoreStack's outputs, created on the stack it is handed)
+    const stacks = ['core-stack.ts', 'core-outputs.ts', 'api-stack.ts']
+      .map((f) => readFileSync(join(PROJECT_ROOT, 'lib', 'stacks', f), 'utf8')).join('\n');
     for (const key of ['BoardUserPoolId', 'BoardUserPoolClientId', 'EmailAvailable', 'UserPoolDomain', 'PasskeyAvailable',
       'EngineeringAvailable']) {
       expect(deploy).toContain(`select(.OutputKey=="${key}")`);
-      expect(stacks).toMatch(new RegExp(`new cdk\\.CfnOutput\\(this, '${key}'`));
+      expect(stacks).toMatch(new RegExp(`new cdk\\.CfnOutput\\((?:this|stack), '${key}'`));
     }
   });
 
