@@ -16,6 +16,7 @@ from shared import category_access
 from shared.category_access import CategoryScope
 from shared.feedback_partitions import category_partition, date_partition
 from shared.feedback_sampling import (
+    POOL_FIELDS,
     POOL_MAX_ROWS,
     FeedbackPool,
     Partition,
@@ -29,6 +30,7 @@ from shared.item_filters import NO_ITEM_FILTERS, ItemFilters, parse_item_filters
 from shared.logging import logger as powertools_logger
 from shared.model_config import CHARS_PER_TOKEN
 from shared.prompt_labels import PromptLabels
+from shared.review_date_index import index_ready, read_review_window
 from shared.time_budget import WalkBudget
 from shared.timestamps import ISO_DAY_RE
 from shared.ws_repo import WorkspaceScope
@@ -554,12 +556,33 @@ def _read_matching_pool(
         )
         if pool is not None:
             return pool
+    review_pool = _read_review_pool(feedback_table, request, budget=budget, max_rows=max_rows)
+    if review_pool is not None:
+        return review_pool
     return read_pool(
         feedback_table, request.partitions(), admit=request.admits, budget=budget,
         row_condition=request.extra.row_condition(),
         max_dated=0 if request.by_category else request.max_dated_days,
         stop_after=stop_after, max_rows=max_rows,
     )
+
+
+def _read_review_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget,
+                      max_rows: int) -> FeedbackPool | None:
+    """A review-basis window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py), or None: the request
+    is not one (the import basis, a category read, which its own partitions serve), its scope's reviews are not all
+    keyed yet (no backfill mark), or the window has no days the index serves; the caller then walks the import days.
+
+    Every row is read from the table with ``POOL_FIELDS`` and passes the request's predicate, as on the walk.
+    """
+    if request.date_basis != DATE_BASIS_REVIEW or request.by_category or not index_ready(request.workspace):
+        return None
+    window = read_review_window(feedback_table, request.workspace, request.window_floor, fields=POOL_FIELDS,
+                                budget=budget, max_rows=max_rows)
+    if window is None:
+        return None
+    rows, capped = window
+    return FeedbackPool(rows=[row for row in rows if request.admits(row)], read=len(rows), capped=capped)
 
 
 def _sample_window(feedback_table, request: _PoolRequest, size: int) -> list[dict]:

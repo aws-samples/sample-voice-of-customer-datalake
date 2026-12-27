@@ -294,6 +294,31 @@ class TestACorrectedChannelMovesTheChannelIndex:
         assert ([row['sk'] for row in found[0]], found[1], found[2]) == ([item['sk']], [], [])
 
 
+class TestACorrectedReviewDateMovesTheReviewDateIndex:
+    """(8.00.00) A correction that changes the review's date moves ``gsi6pk`` / ``gsi6sk`` with it, on the stored
+    item's processing day (shared/review_date_index.py): a review-date window finds it on its new day only."""
+
+    def test_deployment_wide(self):
+        with world() as (feedback, _llm):
+            deliver(csv_message())
+            (first,) = items(feedback)
+            deliver(csv_message(content_hash=HASH_B, replace=True, created_at='2026-01-10T09:30:00Z'))
+            (item,) = items(feedback)
+
+        assert first['gsi6pk'] == 'RDATE#2026-01-15'
+        assert (item['gsi6pk'], item['gsi6sk']) == (
+            'RDATE#2026-01-10', f"{item['source_created_at']}#{item['feedback_id']}")
+        assert item['source_created_at'].startswith('2026-01-10T09:30')
+
+    def test_in_a_workspace(self):
+        with world() as (feedback, _llm):
+            deliver(csv_message(workspace_id=WS))
+            deliver(csv_message(content_hash=HASH_B, replace=True, created_at='2026-01-10T09:30:00Z', workspace_id=WS))
+            (item,) = items(feedback)
+
+        assert item['gsi6pk'] == f'WS#{WS}#RDATE#2026-01-10'
+
+
 def test_the_corrections_modify_moves_the_aggregates_without_double_counting():
     """Same precedent and helper as test_source_update_aggregates: the INSERT, then the real MODIFY images."""
     answers = [insights('product_quality', 0.6, 'low', 'positive'), insights('performance', -0.9, 'high')]

@@ -4,9 +4,9 @@
 * In a workspace (a ``WorkspaceScope``): the workspace layer's builders (shared/ws_repo.py ``feedback_key``,
   ``date_pk``, ``category_pk``, ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``), every partition ``WS#{ws}#…``.
 * Deployment-wide (``scope`` None): the keys the deployment always had, ``SOURCE#{source}`` / ``FEEDBACK#{id}``,
-  ``DATE#``, ``CATEGORY#``, ``URGENCY#``, and the two index partitions written since gsi4 and gsi5 were re-keyed off
+  ``DATE#``, ``CATEGORY#``, ``URGENCY#``, the two index partitions written since gsi4 and gsi5 were re-keyed off
   the raw ``feedback_id`` and ``source_channel``: ``gsi4pk`` ``FEEDBACK#{feedback_id}`` and ``gsi5pk``
-  ``CHANNEL#{channel}``. The deployment-wide path stays until phase 2's last slice moves the API and the processor
+  ``CHANNEL#{channel}``, and (8.00.00) the review-date index's ``gsi6pk`` ``RDATE#{yyyy-mm-dd}``. The deployment-wide path stays until phase 2's last slice moves the API and the processor
   onto workspaces, and is then removed.
 
 One place for both, so the processor, the in-place refreshes (shared/source_updates.py) and the readers of gsi4 and
@@ -23,17 +23,21 @@ from shared.ws_repo import (
     date_pk,
     feedback_id_pk,
     feedback_key,
+    review_date_pk,
     urgency_pk,
 )
 
 __all__ = [
     'CHANNEL_INDEX_PARTITION',
     'FEEDBACK_ID_INDEX_PARTITION',
+    'REVIEW_DATE_INDEX_PARTITION',
+    'REVIEW_DATE_INDEX_SORT',
     'category_partition',
     'channel_partition',
     'date_partition',
     'feedback_id_partition',
     'item_key',
+    'review_date_partition',
     'source_partition',
     'urgency_partition',
 ]
@@ -42,6 +46,9 @@ __all__ = [
 FEEDBACK_ID_INDEX_PARTITION: Final = 'gsi4pk'
 #: gsi5-by-channel's partition attribute (lib/stacks/core-stack.ts); its sort key is ``gsi1sk``.
 CHANNEL_INDEX_PARTITION: Final = 'gsi5pk'
+#: gsi6-by-review-date's partition and sort attributes (lib/stacks/core-stack.ts; keys only, 8.00.00).
+REVIEW_DATE_INDEX_PARTITION: Final = 'gsi6pk'
+REVIEW_DATE_INDEX_SORT: Final = 'gsi6sk'
 
 
 def item_key(scope: WorkspaceScope | None, source: str, feedback_id: str) -> dict[str, str]:
@@ -80,3 +87,9 @@ def feedback_id_partition(scope: WorkspaceScope | None, feedback_id: str) -> str
 def channel_partition(scope: WorkspaceScope | None, channel: str) -> str:
     """gsi5 (by channel, ``gsi5pk``): ``CHANNEL#{channel}``, or ``WS#{ws}#CHANNEL#…``."""
     return channel_pk(scope, channel) if scope is not None else f'CHANNEL#{channel}'
+
+
+def review_date_partition(scope: WorkspaceScope | None, day: str) -> str:
+    """gsi6 (by review date, ``gsi6pk``, 8.00.00): ``RDATE#{yyyy-mm-dd}``, or ``WS#{ws}#RDATE#…``: the day the
+    customer wrote the review (shared/review_date_index.py ``review_day``)."""
+    return review_date_pk(scope, day) if scope is not None else f'RDATE#{day}'

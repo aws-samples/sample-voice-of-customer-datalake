@@ -69,7 +69,8 @@ SENTIMENT_LABELS: Final = ('positive', 'negative', 'neutral', 'mixed')
 THEME_POLARITIES: Final = ('positive', 'negative')
 TRANSACT_ATTEMPTS: Final = 3
 # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
-_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk')
+_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk',
+                                'gsi6pk', 'gsi6sk')
 
 
 def _items_pk(brand: str, month: str) -> str:

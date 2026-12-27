@@ -224,6 +224,20 @@ sends every selection to the server, so its counts and pages are exact; nothing 
 browser. A filtered Dashboard window with no reviews says so and offers **Clear filters** instead
 of the "no feedback yet" state.
 
+## Review date windows
+
+Every route and job that takes `date_basis` (the read routes above, the persona, research and document generation,
+the wizards' live count) windows by the day a review was **processed** by default (`imported`), or by the day the
+customer **wrote** it (`review`: `source_created_at`; a review without a usable one counts on its processed day).
+Since 8.00.00 a review window reads its own days from the review-date index (`gsi6-by-review-date`,
+[data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)), so a 30-day window no longer reads every
+review imported in those 30 days: a big import of years-old reviews costs it nothing. Until the scope's
+backfill mark exists (the upgrade step, `scripts/retention/backfill_review_dates.py`), and for an all-time window,
+the read walks the processing days and keeps the reviews written in the window, as before: the answer is the same,
+only the read is longer. A review whose source date is after its processing day (a source's clock ahead of ours) sits
+on its processing day in the index, so both reads find it. A category-filtered generation keeps its category partitions, and a channel filter its channel index; the
+category reprocess (below) keeps its resumable walk of the processing days.
+
 ## Review types
 
 The Categories page filters by review type with the same pills as Problem Analysis

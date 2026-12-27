@@ -16,6 +16,7 @@ FAMILIES: Final = {
     'feedback_key': 'feedback', 'SOURCE': 'feedback',
     'date_pk': 'feedback', 'category_pk': 'feedback', 'urgency_pk': 'feedback', 'feedback_id_pk': 'feedback',
     'channel_pk': 'feedback',  # index partitions of the feedback items: they go with the items
+    'review_date_pk': 'feedback',  # (8.00.00) gsi6's, the day a review was written: it goes with the items too
     'metric_pk': 'counters', 'metric_type': 'counters',
     'COUNTERS': 'counters',  # (7.616.00) the counters index's partition, ws_counter: it goes with the rows
     'source_run_pk': 'source_runs', 'scraper_run_pk': 'scraper_runs',
@@ -61,6 +62,8 @@ FAMILIES: Final = {
     # shared/review_citations.py), the same.
     'CONVCITE': 'settings',
     'MEMCITE': 'settings',
+    # The review-date backfill's mark (WS#{ws}#REVIEW_INDEX / MARK, 8.00.00, shared/review_date_index.py), the same.
+    'REVIEW_INDEX': 'settings',
     # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
     'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.

@@ -77,6 +77,15 @@ The [migration into `default`](#the-migration-into-default-3h-m0-to-m4) does not
   `gsi5pk = CHANNEL#{source_channel}` (a paged Scan and conditional updates; no script ships for it). Until the
   backfill ends, reads by id
   (`GET /feedback/{id}`, the edits, the Data Explorer, the assistant) and by channel miss the items not yet updated.
+- **The review-date index (8.00.00).** `gsi6-by-review-date` (keys `gsi6pk` / `gsi6sk`, keys only) is one more index
+  of voc-feedback, so an older deployment adds it in a deploy of its own, after the four above (pinning
+  `lib/stacks/core-stack.ts` without it until then); this release's other new indexes are on other tables
+  (voc-aggregates' `gsi2-by-workspace-counter`, voc-workspaces' `gsi1-listing-by-id`) and may go in the same deploy.
+  Then run `scripts/retention/backfill_review_dates.py` (a dry run, then `--apply`), which keys the stored items and
+  marks each scope; until a scope is marked its review-date windows walk the processing days, as before
+  ([data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)). The migration into `default` keys any copy
+  the backfill had not reached and prefixes the others (`migrate_copy.py` `_filled_indexes`); default reads them once
+  the deployment's mark says `all_scopes` (a full run before the migration) or the backfill has run for default.
 - **Credentials (decision 19).** Credentials live in SSM (`/voc/ws/{ws}/credentials/{plugin}`), config lists in
   voc-aggregates (`WS#{ws}#PLUGIN_CONFIG`). Nothing reads the older per-workspace Secrets Manager secrets
   `voc/ws/{ws}/credentials`, and they are not migrated: save each workspace's credentials, app connectors and

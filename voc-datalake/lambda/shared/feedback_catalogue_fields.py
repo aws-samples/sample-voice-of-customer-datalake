@@ -75,6 +75,13 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('gsi4pk', 'string', _P, '`FEEDBACK#{feedback_id}` (index gsi4-by-feedback-id)', always=True, key=True),
     _f('gsi5pk', 'string', ('processor', 'source_update'), '`CHANNEL#{source_channel}` (index gsi5-by-channel); `CHANNEL#unknown` when the channel is empty',
        key=True),
+    _f('gsi6pk', 'string', ('processor', 'source_update'),
+       '`RDATE#{YYYY-MM-DD}` the review was written (`source_created_at`, never after the processing day, else the '
+       'processing day; index gsi6-by-review-date, keys only); an item stored before 8.00.00 gets it from the '
+       'review-date backfill', key=True),
+    _f('gsi6sk', 'string', ('processor', 'source_update'),
+       '`{source_created_at}#{feedback_id}` (`{processed_at}#{feedback_id}` when the processing day is used; '
+       'gsi6-by-review-date)', key=True),
     # ── identity and source ──────────────────────────────────────────────────
     _f('feedback_id', 'string', _P, 'The item id: the same source item has the same id in every workspace, so '
        'gsi4-by-feedback-id is keyed on `gsi4pk`', always=True),

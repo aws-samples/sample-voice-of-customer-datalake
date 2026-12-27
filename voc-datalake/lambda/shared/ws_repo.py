@@ -12,13 +12,13 @@ only ever reads and writes its own rows and objects. This module is the one plac
   (``scope_from_lookup``: a public route's ``FORM#{id}``, a webhook's workspace ``META``, read by
   shared/workspace_routing.py). Never from a request field.
 * Key builders: ``feedback_key`` and the feedback indexes' partitions (``date_pk``, ``category_pk``,
-  ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``), ``metric_pk`` / ``metric_type``, ``watermark_key``,
+  ``urgency_pk``, ``feedback_id_pk``, ``channel_pk``, ``review_date_pk``), ``metric_pk`` / ``metric_type``, ``watermark_key``,
   ``source_run_pk``, ``scraper_run_pk``, ``erasure_job_pk``, ``reprocess_job_pk``, ``export_job_pk``, ``conversants_pk`` (the
   workspace's conversation owners, shared/conversations.py) and ``s3_key`` for objects (``s3_prefix`` their common ``ws/{ws}/``), ``plugin_config_key`` (a plugin's config list; ``plugin_config_history_key`` a list it replaced; the
   credentials parameters' names are shared/workspace_ids.py ``credentials_parameter_name``).
 * ``ws_table``: a table that refuses any key, item, update, query or scan outside the scope's partitions (every index
   partition of voc-feedback is one of ``PARTITION_ATTRIBUTES``: gsi4 and gsi5 are keyed on ``gsi4pk`` / ``gsi5pk``,
-  no longer on the raw ``feedback_id`` and ``source_channel``), also in its multi-item calls on that one table
+  no longer on the raw ``feedback_id`` and ``source_channel``, and gsi6 on ``gsi6pk``), also in its multi-item calls on that one table
   (``transact_write_items``, ``batch_get_item``, ``batch_writer``): a caller never names a table, and one entry
   outside the scope refuses the whole call before anything is sent. Each call, and each entry of a transaction,
   takes only the boto3 parameters listed for it (``ALLOWED_OPTIONS``, ``_TRANSACT_ENTRY_FIELDS``): a ``TableName``
@@ -66,6 +66,7 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     gsi1pk WS#{ws}#DATE#{yyyy-mm-dd}      gsi2pk WS#{ws}#CATEGORY#{category}
                     gsi3pk WS#{ws}#URGENCY#{urgency}
                     gsi4pk WS#{ws}#FEEDBACK#{feedback_id}  gsi5pk WS#{ws}#CHANNEL#{channel}
+                    gsi6pk WS#{ws}#RDATE#{yyyy-mm-dd} (the review's own day, shared/review_date_index.py)
     voc-aggregates  pk WS#{ws}#METRIC#{name}     metric_type WS#{ws}#{type}
                     pk WS#{ws}#SOURCE_RUN#{source}        pk WS#{ws}#SCRAPER_RUN#{scraper_id}
                     pk WS#{ws}#FAILURES#{plugin}          pk WS#{ws}#CIRCUIT#{plugin} (the plugins' breaker)
@@ -191,6 +192,7 @@ __all__ = [
     'release_share_route',
     'reprocess_job_pk',
     'require_scope',
+    'review_date_pk',
     'route_share_id',
     's3_key',
     's3_prefix',
@@ -218,8 +220,8 @@ RUN_SCOPE_FIELD: Final = 'run_scope'
 #: (a Scan, a stream) leaves rows whose partition starts with it to the workspace paths.
 WORKSPACE_KEY_PREFIX: Final = 'WS#'
 #: Item attributes that are partition keys of the table or of one of its indexes: each must be in the scope.
-PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'metric_type',
-                               'ws_counter')
+PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
+                               'metric_type', 'ws_counter')
 #: voc-watermarks' partition key (its only key), never a ``pk`` table's partition nor an index's.
 WATERMARK_PARTITION: Final = 'source'
 #: The partition keys of the data-path tables: ``pk`` (voc-feedback, voc-aggregates), ``source`` (voc-watermarks).
@@ -497,6 +499,11 @@ def feedback_id_pk(scope: WorkspaceScope, feedback_id: str) -> str:
 def channel_pk(scope: WorkspaceScope, channel: str) -> str:
     """gsi5 (by channel): ``WS#{ws}#CHANNEL#{channel}``."""
     return scope.key('CHANNEL', channel)
+
+
+def review_date_pk(scope: WorkspaceScope, day: str) -> str:
+    """gsi6 (by review date, 8.00.00): ``WS#{ws}#RDATE#{yyyy-mm-dd}``, the day the customer wrote the review."""
+    return scope.key('RDATE', day)
 
 
 def metric_pk(scope: WorkspaceScope, name: str, *parts: str) -> str:

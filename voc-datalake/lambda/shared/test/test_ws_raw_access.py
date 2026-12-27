@@ -191,7 +191,7 @@ UNSCOPED_KEY_PREFIXES: Final = ('SOURCE#', 'METRIC#', 'DATE#', 'CATEGORY#', 'URG
                                 'raw/', 'silver/', 'PROJECT#', 'TYPE#PROJECT', 'PROJECT_ID#', 'DOCUMENT_VERSIONS#',
                                 'STATUS#', 'LIST#', 'PERSON#', 'EMAIL#', 'LISTS', 'PEOPLE', 'DCOMMENTS#', 'DCRATE#',
                                 'DOCSHARE#', 'LIBRARY', 'library/', 'VOICE#', 'VOICEUSE#', 'VOICEDAY#', 'VOICERATE#',
-                                'AGENT_REGISTRY', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#')
+                                'AGENT_REGISTRY', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#', 'RDATE#')
 #: The layer's claim writer (``claim_project_id``) and the one module that may call it: the project create.
 CLAIM_WRITER: Final = ('claim_project_id', frozenset({'lambda/shared/project_writes.py'}))
 #: The layer's review link route writer (``route_share_id``, since 7.37.00) and the one module that may call it: the
@@ -581,15 +581,19 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/ingest_tables.py': (2, {'DeploymentTable': 1, 'Table': 1}),
     # The deployment-wide keys and index partitions of a feedback item, one place for the processor, the in-place
     # refreshes and the gsi4/gsi5 readers (consolidated: the processor's DATE#, CATEGORY#, URGENCY# and SOURCE#,
-    # source_updates' CATEGORY# and URGENCY#; CHANNEL# is gsi5pk's, new with the re-key).
+    # source_updates' CATEGORY# and URGENCY#; CHANNEL# is gsi5pk's, new with the re-key; RDATE# gsi6pk's, the
+    # review-date index of 8.00.00).
     'lambda/shared/feedback_partitions.py': (
-        2, {'CATEGORY#': 1, 'CHANNEL#': 1, 'DATE#': 1, 'SOURCE#': 1, 'URGENCY#': 1}),
+        2, {'CATEGORY#': 1, 'CHANNEL#': 1, 'DATE#': 1, 'RDATE#': 1, 'SOURCE#': 1, 'URGENCY#': 1}),
     # The low-level client (``.meta.client``: transactions and batch reads) and getter references, counted since
     # 7.00.00 (ported from 6.14.00's audit). Phase 0: stays raw by design (the control plane, the handle plumbing).
     # 7.104.00 (review round 1, Q4/F4): ``count_once``, the one rate-limit counter, counts several counters in one
     # TransactWriteItems (all or none) on the table it is handed; the caller's table decides the scope.
     'lambda/shared/aws.py': (0, {'meta.client': 2, 'transact': 1}),
     'lambda/shared/persona_feedback_preview.py': (2, {'meta.client': 1}),
+    # (8.00.00) The review-date index's backfill mark, read once per container in voc-aggregates: the deployment's
+    # row raw, a workspace's through `ws_table` (its index reads through scoped_query and the view's batch read).
+    'lambda/shared/review_date_index.py': (2, {'get_aggregates_table': 1}),
     'lambda/shared/request_workspace.py': (0, {'cached_table': 1}),
     'lambda/shared/workspace_plugin_settings.py': (0, {'meta.client': 1, 'transact': 1}),
     # A workspace's rename (7.40.00): one transaction on voc-workspaces' control plane (META's name, the listing row's

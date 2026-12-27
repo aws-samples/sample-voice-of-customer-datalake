@@ -86,6 +86,7 @@ from shared.ws_repo import (
     plugin_config_key,
     plugin_config_pk,
     reprocess_job_pk,
+    review_date_pk,
     s3_key,
     s3_prefix,
     scraper_run_pk,
@@ -315,6 +316,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'urgency_pk': lambda w: _item(w, 'urgency', gsi3pk=urgency_pk(SCOPE, 'high')),
     'feedback_id_pk': lambda w: _item(w, 'id', gsi4pk=feedback_id_pk(SCOPE, 'fam-id')),
     'channel_pk': lambda w: _item(w, 'channel', gsi5pk=channel_pk(SCOPE, 'email')),
+    # (8.00.00) a review on the review-date index, and the backfill's mark of the workspace.
+    'review_date_pk': lambda w: _item(w, 'review-day', gsi6pk=review_date_pk(SCOPE, day(3)),
+                                      gsi6sk=f'{day(3)}T08:00:00Z#fam-review-day'),
+    'REVIEW_INDEX': lambda w: _aggregate(w, SCOPE.key('REVIEW_INDEX'), 'MARK', at='2026-12-01T00:00:00+00:00'),
     'metric_pk': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_total'), day(1), count=1),
     # A tag counter no stored item names: found through the metric-type index.
     'metric_type': lambda w: _aggregate(w, metric_pk(SCOPE, 'daily_tag', 'fam-tag'), day(1), count=1,

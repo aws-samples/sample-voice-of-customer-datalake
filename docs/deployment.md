@@ -657,7 +657,11 @@ npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 > `gsi4-by-feedback-id` and `gsi5-by-channel` onto `gsi4pk` / `gsi5pk`. CloudFormation cannot change an index's key
 > in one update, and items stored before carry neither attribute, so lookups by id and channel filters would miss
 > them. Multi-workspace starts on a fresh deployment: do not deploy this onto an existing stack, or re-key in steps
-> and backfill as [Multi-workspace → Upgrading](multi-workspace.md#upgrading) describes.
+> and backfill as [Multi-workspace → Upgrading](multi-workspace.md#upgrading) describes. The same section adds the
+> review-date index (`gsi6-by-review-date`) in a deploy of its own. Every deployment, a new one included, then runs
+> `cd voc-datalake && .venv/bin/python scripts/retention/backfill_review_dates.py --apply` once (a dry run without
+> `--apply`): until then review-date windows walk the processing days, as before
+> ([data-lake-structure.md](data-lake-structure.md#feedback-table-indexes)).
 
 ### Faster deploys: skip what did not change
 
