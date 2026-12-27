@@ -71,7 +71,8 @@ def workspaces(tables) -> Iterator:  # noqa: ARG001 - in the tables' moto contex
     """voc-workspaces' listing: this workspace and another, both active."""
     listing = create_pk_sk_table('test-workspaces-table', boto3.resource('dynamodb', region_name='us-east-1'))
     for ws in (WS, OTHER):
-        listing.put_item(Item={'pk': 'WORKSPACES', 'sk': f'Team#{ws}', 'workspace_id': ws, 'status': ACTIVE})
+        listing.put_item(Item={'pk': 'WORKSPACES', 'sk': f'Team#{ws}', 'workspace_id': ws, 'name': 'Team',
+                               'slug': f'team-{ws[-2:].lower()}', 'status': ACTIVE, 'created_at': '2026-12-01'})
     with patch.object(pending, 'get_workspaces_table', return_value=listing):
         yield listing
 

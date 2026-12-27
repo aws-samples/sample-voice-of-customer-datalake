@@ -8,7 +8,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { allowedWithConditions } from '../test-support/iam-statements';
 import { recordAt } from '../test-support/guards';
 import {
-  PENDING_ENRICHMENT_EVENT, PENDING_ENRICHMENT_RATE, PENDING_ENRICHMENT_SCHEDULE_BASE_NAME, PENDING_LISTING_ATTRIBUTES,
+  PENDING_ENRICHMENT_EVENT, PENDING_ENRICHMENT_RATE, PENDING_ENRICHMENT_SCHEDULE_BASE_NAME,
 } from './category-reprocess-worker';
 import { ENRICH_PENDING_PARTITIONS } from './processing-roles';
 
@@ -68,13 +68,11 @@ describe('the pass reaches the registry\'s partitions only', () => {
     expect(deletes[0]?.condition).toStrictEqual(REGISTRY);
   });
 
-  it('reads the workspaces\' listing for ids and status only', () => {
+  it('reads the workspaces\' listing partition only', () => {
     const listing = statements.filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'));
     expect(listing).toHaveLength(1);
     expect(listing[0]?.condition).toStrictEqual({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WORKSPACES'] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PENDING_LISTING_ATTRIBUTES },
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] },
     });
   });
 

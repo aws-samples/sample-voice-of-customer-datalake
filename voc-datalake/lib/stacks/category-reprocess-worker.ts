@@ -18,8 +18,8 @@ import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { jobLambdaCode, scheduleWorker } from '../utils/worker-lambda';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { grantWorkspaceStatusAndCreatedAtReads } from '../utils/workspace-resolution-grants';
-import { projectedQuery } from './adoption-rollup-worker';
 import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { ENRICH_PENDING_PARTITIONS, grantTextAnalysis } from './processing-roles';
 import { grantWorkspaceDaysQuery } from './workspace-export-worker';
@@ -38,10 +38,6 @@ export const CATEGORY_REPROCESS_FUNCTION_BASE_NAME = 'voc-category-reprocess';
 export const PENDING_ENRICHMENT_SCHEDULE_BASE_NAME = 'voc-pending-enrichment-schedule';
 export const PENDING_ENRICHMENT_RATE = cdk.Duration.hours(1);
 export const PENDING_ENRICHMENT_EVENT = { mode: 'pending' } as const;
-/** The partition of voc-workspaces that lists every workspace (lambda/shared/platform_workspaces.py `LISTING_PK`),
- * and what the pass reads of it. */
-const WORKSPACE_LISTING_PK = 'WORKSPACES';
-export const PENDING_LISTING_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'];
 
 /** What the worker reads, writes and runs with. */
 interface CategoryReprocessDeps {
@@ -146,7 +142,8 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
  * (8.01.00, G177) The re-enrich pass's own grants (lambda/jobs/category_reprocess/pending.py): a Query of the
  * pending registry's partitions in voc-aggregates (the deployment's and one workspace id's) and the DeleteItem of a
  * row once its review is enriched or gone, both held there by `dynamodb:LeadingKeys` (its lease row is an UpdateItem,
- * the table's already); and the workspaces' listing in voc-workspaces, ids and status only. Its item reads and
+ * the table's already); and the workspaces' listing in voc-workspaces, that one partition
+ * (lambda/shared/workspace_listing.py, as the memory retention's and the Radar scan's fan-outs read it). Its item reads and
  * in-place updates, raw reads, Silver puts, model and Comprehend calls are the job's grants above.
  */
 function grantPendingEnrichment(role: iam.Role, deps: CategoryReprocessDeps): void {
@@ -157,6 +154,5 @@ function grantPendingEnrichment(role: iam.Role, deps: CategoryReprocessDeps): vo
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ENRICH_PENDING_PARTITIONS] } },
   }));
   grantKeyScopedWrites(deps.aggregatesTable, role, ['DeleteItem'], ENRICH_PENDING_PARTITIONS);
-  role.addToPolicy(projectedQuery('QueryWorkspaceListing', deps.workspacesTable.tableArn, [WORKSPACE_LISTING_PK],
-    PENDING_LISTING_ATTRIBUTES));
+  role.addToPolicy(workspaceListingQueryStatement(deps.workspacesTable, 'QueryWorkspaceListing'));
 }

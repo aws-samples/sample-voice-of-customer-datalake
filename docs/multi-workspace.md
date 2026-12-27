@@ -738,7 +738,8 @@ of the workspace, every key the workspace's).
    - **The sweeps**, in order, a page at a time from a checkpoint (`SWEEPS` in `sweeps.py`; the grants in
      `lib/utils/workspace-delete-grants.ts`, kept equal by a test): credentials; feedback (one tombstone per item,
      `AUDIT#tombstone#<source>` / `{ws}#{id}`, paced near 800 a second, then batch deletes); counters; run, breaker, log,
-     config, form, import and job rows (with the paste parse jobs, `WS#{ws}#MANUAL_IMPORT`, since 8.00.00); watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
+     config, form, import and job rows (with the paste parse jobs, `WS#{ws}#MANUAL_IMPORT`, since 8.00.00, and the
+     registry of reviews stored pending on a Bedrock outage, `WS#{ws}#ENRICH_PENDING`, since 8.01.00); watermarks; memory (tombstone `AUDIT#tombstone#memory` / `{ws}#{memory id}`);
      exports; every version and open upload under `ws/{ws}/` of the raw bucket, then the S3 import bucket; Radar;
      feedback boards; settings, `USERCTX` rows and the members' morning briefs (`WS#{ws}#BRIEF`); review links (`release_share_route`); projects (registry
      `WS#{ws}#PROJECT_IDS`, `release_project_claim`) and the company persona library; participants; the Documents
@@ -1264,7 +1265,10 @@ shared/leases.py; a holder token and times only).
 **The voice sessions:** `VOICE#{session}` / `SESSION` stays; its pointer moves with the project; at M3 a
 row naming no workspace whose pointer default holds gets default's `workspace_id`.
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
-`engineering_other`, and any unplaced row (today `SETTINGS#engineering_setup`).
+`engineering_other`, the pending registry `ENRICH_PENDING` (`enrichment_pending`, 8.01.00: reviews stored pending on a
+Bedrock outage, and the re-enrich pass's lease; wait for the hourly pass to empty it,
+[processing-pipeline.md](processing-pipeline.md#reviews-stored-pending-on-a-bedrock-outage-80100)), and any unplaced
+row (today `SETTINGS#engineering_setup`).
 `scripts/workspaces/migration_families.py` holds every key form with its family and kind (moves, rebuilt, not copied,
 kept, blocker); the longest partition form wins, then one naming its sort key; a workspace's row is never counted.
 

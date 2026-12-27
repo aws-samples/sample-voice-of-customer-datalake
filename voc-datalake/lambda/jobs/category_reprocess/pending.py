@@ -8,8 +8,8 @@ each tick one invocation and one Query per registry partition, a model call only
 1. One pass at a time: a lease row (``ENRICH_PENDING`` / ``LEASE``, ``token`` and ``until``) claimed by the schedule's
    invocation, renewed by each hand-over, freed at the end; a tick that finds it held does nothing.
 2. The registry partitions in order: the deployment's (``ENRICH_PENDING``), then each active workspace's
-   (``WS#{ws}#ENRICH_PENDING``, by workspace id), from the ``WORKSPACES`` listing of voc-workspaces (ids and status
-   only). A workspace not active (deleting) is passed over: its hard delete sweeps its rows.
+   (``WS#{ws}#ENRICH_PENDING``, by workspace id), from the ``WORKSPACES`` listing of voc-workspaces
+   (shared/workspace_listing.py). A workspace not active (deleting) is passed over: its hard delete sweeps its rows.
 3. Each row's item, read strongly consistent through the item's own scope (``ScopedUpdates``: a key outside it is
    refused). Gone: its row is deleted. No longer pending (enriched meanwhile): its row is deleted. Pending: its input
    is the archived raw item when it links one, else its stored text (handler.py ``raw_input_for``); a
@@ -37,7 +37,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.category_reprocess import handler
@@ -54,7 +53,6 @@ from shared.categorization import (
 )
 from shared.converse import converse_detailed
 from shared.dimension_config import load_dimensions_config
-from shared.dynamo_paging import iter_query
 from shared.enrichment_outage import outage_cause, outages_raised
 from shared.enrichment_pending import (
     ENRICHMENT_FIELD,
@@ -69,12 +67,11 @@ from shared.feedback_dimensions import category_product, reinfer_dimensions
 from shared.ingest_tables import ScopedUpdates, table_view
 from shared.jobs import has_time_left
 from shared.logging import logger, metrics
-from shared.platform_workspaces import LISTING_PK
 from shared.source_profiles import PII_SUMMARY_ONLY, SUMMARY_ONLY_DROPPED_FIELDS
 from shared.tables import get_workspaces_table
 from shared.timestamps import now_iso
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
-from shared.workspace_ids import ACTIVE, is_workspace_id
+from shared.workspace_listing import active_workspaces
 from shared.ws_repo import WorkspaceScope, is_workspace_key
 
 #: Registry rows per Query page.
@@ -110,17 +107,6 @@ class _Outage(Exception):
 
 
 # ── the scopes ────────────────────────────────────────────────────────────────────────────────────────────────────
-
-
-def active_workspaces(workspaces: Any) -> list[WorkspaceScope]:
-    """Every active workspace of the ``WORKSPACES`` listing (its id and status read, nothing else), by id."""
-    rows = iter_query(workspaces, {
-        'KeyConditionExpression': Key('pk').eq(LISTING_PK), 'Select': 'SPECIFIC_ATTRIBUTES',
-        'ProjectionExpression': '#pk, #sk, #ws, #status',
-        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#ws': 'workspace_id', '#status': 'status'}})
-    ids = {str(row['workspace_id']) for row in rows
-           if row.get('status') == ACTIVE and is_workspace_id(row.get('workspace_id'))}
-    return [WorkspaceScope(ws) for ws in sorted(ids)]
 
 
 def _place(scope: WorkspaceScope | None) -> str:
@@ -386,7 +372,8 @@ def run_pass(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     raw_cursor = event.get('cursor')
     cursor = raw_cursor if isinstance(raw_cursor, Mapping) else None
     state = Pass(feedback, aggregates, _configs_reader(aggregates))
-    scopes = scopes_from([None, *active_workspaces(get_workspaces_table())], cursor)
+    listed = sorted(active_workspaces(get_workspaces_table()), key=lambda scope: scope.ws)
+    scopes = scopes_from([None, *listed], cursor)
     status = walk(state, scopes, cursor, lambda: has_time_left(context, TIME_RESERVE_MS),
                   lambda scope, start: _hand_over(context, token, generation, scope, start))
     if status != 'handed_over':
