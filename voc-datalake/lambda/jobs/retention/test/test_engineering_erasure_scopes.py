@@ -573,7 +573,7 @@ class TestDefaultsOwnErasure:
                                                 client=engineering['client'])
 
         cursor = eraser.step(None)
-        for _step in range(5):
+        for _step in range(60):   # (8.01.00, G74: one page a step)
             if cursor is None:
                 break
             cursor = eraser.step(json.loads(json.dumps(cursor)))

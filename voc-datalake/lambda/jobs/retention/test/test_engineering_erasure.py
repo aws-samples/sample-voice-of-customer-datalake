@@ -542,7 +542,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         carried = runs.new_run({'run': runs.carried_state(run)}, 'erase')
         carried.update(field='email', job_id=JOB_ID, legal_basis=BASIS, started_by_sub='sub-admin')
         eraser = agent_memory.AgentMemoryEraser(carried, tables, ADDRESS, directory, client=engineering['client'])
-        for _step in range(5):
+        for _step in range(60):   # (8.01.00, G74: one page a step)
             cursor = eraser.step(json.loads(json.dumps(cursor)))
             if cursor is None:
                 break
@@ -554,7 +554,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
             self, aws, engineering, worker_context):
         dana, _oscar = _seed_memories(engineering)
         throttled = RuntimeError('cut')
-        with patch.object(memory_erasure, 'whole_partition', side_effect=throttled):
+        with patch.object(memory_erasure, '_query', side_effect=throttled):
             assert _erase(aws, worker_context)['status'] == 'failed'
         saved = _saved(aws)
         assert saved is not None
@@ -645,7 +645,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
 
     def test_a_failed_job_s_rows_say_the_memory_was_not_walked(self, aws, engineering, worker_context):
         _seed_memories(engineering)
-        with patch.object(memory_erasure, 'whole_partition', side_effect=RuntimeError('cut')):
+        with patch.object(memory_erasure, '_query', side_effect=RuntimeError('cut')):
             _erase(aws, worker_context)
 
         job, _audit = erasure_rows(aws, JOB_ID)

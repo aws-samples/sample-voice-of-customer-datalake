@@ -297,8 +297,9 @@ case-sensitive user pool, the second lower-cased), once per erasure job, one Get
 row, then per person the erasure's own: a strongly
 consistent Query of their whole partition and of each partition their `REF#` rows name, two PutItems, one write per
 row naming them elsewhere, one DeleteItem per row of theirs; their partition is unbounded across connections (about
-12,500 rows per connection at the store's caps), and one person is one step with no hand-over inside it: a step the
-timeout cuts fails the job and a rerun finishes it), the
+12,500 rows per connection at the store's caps), so since 8.01.00 one step does one page of it (the count, at most
+1,000 keys; or at most 100 rows de-identified or deleted) and the cursor carries where the next resumes,
+`engineering/agent_memory/erasure.py` `erase_person_page`), the
 whole-source raw sweep, then (an erasure only) the
 exports of every workspace whose item it deleted, membership it de-identified or project row it changed, a derived
 copy (`lambda/jobs/retention/exports.py`:
