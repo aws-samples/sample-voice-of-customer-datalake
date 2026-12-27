@@ -35,7 +35,7 @@ used, never the ones the request selected — see the comment at that call site.
 
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
@@ -87,6 +87,7 @@ from shared.feature_request_context import (
     FeatureRequestContext,
     document_context,
     input_feature_request_fields,
+    sources_used_feature_requests,
 )
 from shared.feedback import (
     feedback_char_budget,
@@ -238,7 +239,8 @@ def _grounded_in_nothing(doc_config: dict, gathered: GatheredContext) -> bool:
 PERSONA_PREFIXES: Final = ('PERSONA#',)
 #: What the prompt and the derivation read of a reference document (``_reference_documents``,
 #: ``_capped_reference_ids``).
-REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content')
+#: (8.01.00) ``derivation`` too: whether a document that reaches the prompt was made from board requests.
+REFERENCE_DOCUMENT_FIELDS: Final = ('sk', 'document_id', 'title', 'content', 'derivation')
 
 
 def _project_rows(projects_table, project_id: str, prefixes: tuple[str, ...], *, workspace: WorkspaceScope | None,
@@ -294,27 +296,33 @@ def _gather_context(
         ctx.update_progress(20, 'fetching_feedback')
         feedback = _feedback_context(feedback_table, doc_config, workspace=workspace)
     feedback_context = feedback.context
-    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in). Never in a workspace: the
-    # boards' one table is the deployment's (the route refuses the flag there; this is the worker's own guard).
-    feature_requests = _board_requests(doc_config, workspace=workspace)
-    if feature_requests.section:
-        feedback_context = f"{feedback_context}{feature_requests.section}"
 
     # Gather personas
+    personas: list[dict] = []
     if data_sources.get('personas'):
         ctx.update_progress(30, 'fetching_personas')
         personas = _project_rows(projects_table, project_id, PERSONA_PREFIXES, workspace=workspace)
         personas_context, used_persona_ids = _persona_context(personas, doc_config)
 
-    # Gather reference documents and append to feedback context
+    # Gather reference documents (appended to the feedback context after the board requests)
+    documents: list[dict] = []
+    doc_text = ''
     if data_sources.get('documents') or data_sources.get('research'):
         ctx.update_progress(40, 'fetching_documents')
         documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
                                   fields=REFERENCE_DOCUMENT_FIELDS)
         doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
-        if doc_text:
-            feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
+
+    # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.01.00 a request
+    # that names no flag reads them when a persona or reference document that reached the prompt did).
+    read = [*(p for p in personas if p.get('persona_id') in used_persona_ids),
+            *_selected_reference_docs(documents, doc_config)[:REFERENCE_DOCUMENT_CAP]]
+    feature_requests = _board_requests(doc_config, workspace=workspace, read=read)
+    if feature_requests.section:
+        feedback_context = f"{feedback_context}{feature_requests.section}"
+    if doc_text:
+        feedback_context = f"{feedback_context}\n\n{doc_text}" if feedback_context else doc_text
 
     inputs = {
         'sources': used_sources,
@@ -326,10 +334,13 @@ def _gather_context(
                            skipped_document_ids)
 
 
-def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
+def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None,
+                    read: Sequence[Mapping[str, Any]] = ()) -> FeatureRequestContext:
     """The feedback boards' requests for the prompts (``document_context``), of the job's scope: a workspace's
-    document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own."""
-    return document_context(doc_config, workspace=workspace)
+    document reads that workspace's boards (8.00.00: a workspace's boards are its own), the deployment's its own.
+    ``read``: the personas and reference documents that reached the prompt; a config that names no flag reads the
+    boards when one of them did (8.01.00, ``sources_used_feature_requests``)."""
+    return document_context(doc_config, workspace=workspace, inherited=sources_used_feature_requests(read))
 
 
 def _final_methodology(doc_config: dict, gathered: GatheredContext) -> dict:

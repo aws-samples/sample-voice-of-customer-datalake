@@ -6,7 +6,7 @@ Each step can run up to 15 minutes, allowing for deep analysis.
 
 import json
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,10 +25,12 @@ from shared.derivation import (
     derivation_source,
 )
 from shared.feature_request_context import (
+    INCLUDE_FIELD,
     INPUT_FEATURE_REQUEST_IDS_FIELD,
     config_context,
     input_feature_request_fields,
     received_feature_request_ids,
+    sources_used_feature_requests,
 )
 from shared.feedback import (
     feedback_char_budget,
@@ -404,6 +406,19 @@ def _selected_personas_context(
     return personas_context, [p['persona_id'] for p in selected_personas if p.get('persona_id')]
 
 
+def _inherited_board_requests(config: Mapping[str, Any], proj_table: Any, project_id: str, persona_ids: list[str],
+                              sources: list[dict], *, workspace: WorkspaceScope | None) -> bool:
+    """Whether the personas and documents that reached the prompt were made from board requests (8.01.00), read only
+    for a config that names no flag and read something: one more read of the project's partition, else none."""
+    if INCLUDE_FIELD in config or not proj_table or not (persona_ids or sources):
+        return False
+    document_ids = {str(source.get('document_id')) for source in sources}
+    read = [item for item in _project_items(proj_table, project_id, workspace=workspace)
+            if (item.get('persona_id') in persona_ids and _sort_key(item).startswith('PERSONA#'))
+            or (item.get('document_id') in document_ids and not _sort_key(item).startswith('PERSONA#'))]
+    return sources_used_feature_requests(read)
+
+
 def _selected_documents_context(
     proj_table: Any, project_id: str, job_id: str, selected_document_ids: list, *, workspace: WorkspaceScope | None,
 ) -> tuple[str, list[dict]]:
@@ -551,9 +566,11 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     grounding = _research_grounding(job_id, config, workspace=workspace)
 
     # Board requests (opt-in, a separate source): their own fenced section after the reviews, cited
-    # [FR:<id>]. They ride the feedback block's claim-check, so the state machine carries only ids. Never in a
-    # workspace: the boards' one table is the deployment's (``config_context``).
-    feature_requests = config_context(config, workspace=workspace)
+    # [FR:<id>]. They ride the feedback block's claim-check, so the state machine carries only ids. In the job's own
+    # scope (``config_context``). Since 8.01.00 a config that names no flag (an agent's, plan step's or MCP client's)
+    # reads them when a persona or document it read did.
+    feature_requests = config_context(config, workspace=workspace, inherited=_inherited_board_requests(
+        config, proj_table, project_id, used_persona_ids, used_sources, workspace=workspace))
 
     # The block is far larger than a Step Functions state may be; only step_analyze needs it.
     _stash_feedback_context(job_id, feedback_context + feature_requests.section)

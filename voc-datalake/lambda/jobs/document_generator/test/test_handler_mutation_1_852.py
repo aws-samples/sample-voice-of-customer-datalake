@@ -139,8 +139,9 @@ class TestGatherContext:
         handler._gather_context(MagicMock(), projects, table_of([]), 'p1',
                                 {'data_sources': {'personas': True, 'research': True}}, workspace=None)
         pk = Key('pk').eq('PROJECT#p1')
-        documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3',
-                     'ExpressionAttributeNames': {'#f0': 'sk', '#f1': 'document_id', '#f2': 'title', '#f3': 'content'}}
+        documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3, #f4',
+                     'ExpressionAttributeNames': {'#f0': 'sk', '#f1': 'document_id', '#f2': 'title', '#f3': 'content',
+                                                   '#f4': 'derivation'}}
         assert projects.query.call_args_list == [
             call(KeyConditionExpression=pk & Key('sk').begins_with('PERSONA#'), ConsistentRead=True),
             *(call(KeyConditionExpression=pk & Key('sk').begins_with(prefix), ConsistentRead=True, **documents)

@@ -1358,7 +1358,9 @@ def api_run_research(project_id: str):
         # an explicit false, null or the string "false" keeps it off.
         'use_web_search': body.get('use_web_search', True) is True,
         **_web_query_cap(body),
-        **feature_request_context.evidence_options(body),
+        # (8.01.00) An agent's, plan step's or MCP client's run that names no flag inherits it from the personas and
+        # documents it reads (shared/feature_request_context.py).
+        **feature_request_context.evidence_options(body, inherit=_inherits_board_requests()),
         # No copy of the whole body (7.618.00): nothing reads one, and a job's export carried it.
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
@@ -1516,7 +1518,9 @@ def api_generate_document(project_id: str):
     # `doc_config.get('doc_type', 'prd')` reads an explicit null as null rather
     # than as the default, and a null crashes it on `.upper()` after the job row
     # already exists.
-    options = feature_request_context.document_options(body)
+    # (8.01.00) An agent's, plan step's or MCP client's request that names no board-requests flag inherits it from the
+    # documents and personas it reads; a person's keeps the explicit default, off (shared/feature_request_context.py).
+    options = feature_request_context.document_options(body, inherit=_inherits_board_requests())
     # Feedback ON unless the body says false (M1): a headless POST that names no
     # data sources still grounds the document in customer evidence.
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
@@ -1533,6 +1537,12 @@ def api_generate_document(project_id: str):
     job_id, assessment = _start_document_generation(project_id, doc_config)
     return {'success': True, 'job_id': job_id, 'status': 'pending', 'message': f'{doc_type.upper()} generation started.',
             'methodology': assessment}
+
+
+def _inherits_board_requests() -> bool:
+    """Whether a request that names no board-requests flag inherits it (8.01.00): an agent's, a plan step's or an MCP
+    client's, which build on the project's work without choosing; a person chooses in the wizard."""
+    return ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS
 
 
 def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, dict]:
@@ -1659,7 +1669,11 @@ def api_merge_documents(project_id: str):
     # each a list of strings within the caps, else a 400 before any job (7.620.00); its window bounded and stored, a
     # bool, a negative or no whole number a 400, as a document's generation (7.621.00).
     merge_config = {**body, 'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
-                    **validated_feedback_lists(body), category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
+                    **validated_feedback_lists(body), category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
+                    # (8.01.00) The board requests: as named (validated), else inherited from the documents it merges
+                    # (the merger decides, jobs/document_merger/handler.py).
+                    **{key: value for key, value in feature_request_context.evidence_options(body, inherit=True).items()
+                       if value is not None}}
     if output_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         title, _ = split_versioned_title(
             body.get('title', 'Merged Document'),

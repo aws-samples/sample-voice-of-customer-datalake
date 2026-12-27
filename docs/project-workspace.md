@@ -291,6 +291,7 @@ voc-feedback or the review metrics, and a generation reads them only when asked.
 |---|---|
 | `POST /projects/{id}/personas/generate`, `POST /projects/{id}/research` | `include_feature_requests: true`, `feature_request_board_ids?: [board id, …]` |
 | `POST /projects/{id}/document` (PRD, PR/FAQ) | `data_sources.feature_requests: true`, top-level `feature_request_board_ids?` |
+| `POST /projects/{id}/documents/merge` (8.01.00) | `include_feature_requests: true \| false`, `feature_request_board_ids?` |
 
 `feature_request_board_ids` takes at most 20 board ids (`brd_…`); absent means every non-archived board. A
 non-boolean flag or a malformed id list is a 400 before any job row. Inside a workspace a job reads that
@@ -310,9 +311,20 @@ What reached the prompt is stored as `input_feature_request_ids` (ids only, at m
 | Persona | on the persona, beside `input_feedback_ids` (every persona of the run); the job result's `metadata.feature_requests_used` counts them |
 | Research report | `derivation.input_feature_request_ids`; the report header adds "Feature Requests Analyzed: N from the feedback boards" |
 | PRD, PR/FAQ | `derivation.input_feature_request_ids` (single-shot and Step Functions paths) |
+| Merged document (8.01.00) | `derivation.input_feature_request_ids` |
 
 In personas, the analysis step and every persona-writing call read the section; the plan step reads the analysis only.
-Autonomous agents, "Pursue" on a decision and the merged document never send the flag, so they read no board request.
+**Inherited (8.01.00).** A request that names no flag reads the boards when what it builds on did: a persona or
+reference document that reaches its prompt holds board requests (a persona's `input_feature_request_ids`, a document's
+`derivation.input_feature_request_ids`; `lambda/shared/feature_request_context.py` `sources_used_feature_requests`).
+The job decides, from what it actually read: the document generator from the personas and the reference documents in
+its prompt, the research step from its selected personas and documents (one more read of the project's partition, only
+for a config that names no flag and read some), the merger from the documents and personas it merges. The routes leave
+the flag out, so the job inherits it, for the callers that build on the project's work without choosing: an agent's
+write-PRD, write-PR/FAQ and research nodes, a plan step and an MCP client that name none (`POST /projects/{id}/document`
+and `.../research`), "Pursue" on a decision (its seeded PR/FAQ reads the boards when one of the decision's evidence
+documents did) and a merge that names none. A person's request in the wizard keeps its explicit default, off, and an
+explicit `false` is always honoured. The board ids are the request's, else every non-archived board of the job's scope.
 Research always runs through the research workflow, which reads the boards: the synchronous fallback (`run_research`,
 which could not read them and said so with `feature_requests_skipped: true`) was removed in 8.01.00, so a deployment
 without the research state machine answers `POST /projects/{id}/research` with a 500 and starts nothing. Reports it
@@ -320,7 +332,7 @@ saved before keep their `feature_requests_skipped` (the workspace export carries
 `POST /projects/{id}/feedback-preview` counts reviews only; a board's request count comes from
 `GET /feature-requests/insights` (`totals.requests`, [feature requests](feature-requests.md)).
 
-The readers (the persona and document generator jobs, the research step) hold `dynamodb:Query` on
+The readers (the persona and document generator jobs, the research step and, since 8.01.00, the document merger) hold `dynamodb:Query` on
 voc-feature-requests and nothing else on it; the Projects API, which only starts those jobs, holds nothing on it
 (`lib/utils/feature-request-evidence-grant.ts`). A board request is
 searched by `GET /feature-requests/search` ([feature requests](feature-requests.md)).

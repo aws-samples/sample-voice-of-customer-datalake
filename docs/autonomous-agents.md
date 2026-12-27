@@ -808,6 +808,10 @@ finished job's final block (with the evidence count). `GET /agents/{id}/runs/{ru
 (bounded: at most 10 skipped steps and warnings, messages ≤ 300 characters). The run's technical log lists an
 event's gaps under it ("Methodology gaps"). Persona generation answers no block, so it journals none.
 
+**Board requests** (8.01.00). A `write_prfaq`, `write_prd` or `deep_research` step names no feedback-board flag, so
+its job reads the boards' requests when a persona or reference document it reads was made from them, and never
+otherwise (docs/project-workspace.md → "Feature requests from the feedback boards", Inherited).
+
 Archiving: `DELETE /workflows/{id}` (admin) archives a workflow the way `DELETE /agents/{id}` archives an agent —
 a soft `status: archived` on its CURRENT row, never a delete. It leaves `GET /workflows` (admins may add
 `?include_archived=true`), becomes read-only (save / duplicate answer 404) and can no longer back a new agent;

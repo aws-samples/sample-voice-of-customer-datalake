@@ -16,7 +16,7 @@ from shared.exceptions import ValidationError
 from shared.feature_request_context import NO_FEATURE_REQUESTS, FeatureRequestContext
 from shared.methodology import DOCUMENT_NO_FEEDBACK_MESSAGE
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES
-from shared.test.prefix_reads import rows_under, sk_prefix
+from shared.test.prefix_reads import rows_under, sk_prefix, table_of
 
 PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Pat'}
 REFERENCE = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1', 'document_id': 'd1', 'title': 'Earlier PR/FAQ', 'content': 'x'}
@@ -58,8 +58,9 @@ def test_the_read_is_the_personas_and_the_documents_alone_consistent_the_documen
     table = TwoPages()
     handler._gather_context(MagicMock(), table, MagicMock(), 'p1', GROUNDED, workspace=None)
     first_pages = [call for call in table.calls if 'ExclusiveStartKey' not in call]
-    documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3',
-                 'ExpressionAttributeNames': {'#f0': 'sk', '#f1': 'document_id', '#f2': 'title', '#f3': 'content'}}
+    documents = {'ProjectionExpression': '#f0, #f1, #f2, #f3, #f4',
+                 'ExpressionAttributeNames': {'#f0': 'sk', '#f1': 'document_id', '#f2': 'title', '#f3': 'content',
+                                               '#f4': 'derivation'}}
     assert [(sk_prefix(call['KeyConditionExpression']), call.get('ConsistentRead'),
              {key: call[key] for key in documents if key in call}) for call in first_pages] == [
         ('PERSONA#', True, {}), *((prefix, True, documents) for prefix in sorted(REFERENCE_DOCUMENT_PREFIXES))]
@@ -145,4 +146,19 @@ def test_a_document_reads_the_board_requests_of_its_own_scope(workspace):
     doc_config = {'data_sources': {'feedback': True, 'feature_requests': True}, 'days': 30}
     with patch.object(handler, 'document_context', return_value=NO_FEATURE_REQUESTS) as read:
         assert handler._board_requests(doc_config, workspace=scope) is NO_FEATURE_REQUESTS
-    read.assert_called_once_with(doc_config, workspace=scope)
+    read.assert_called_once_with(doc_config, workspace=scope, inherited=False)
+
+
+@pytest.mark.parametrize(('persona', 'reference', 'named', 'inherited'), [
+    ({}, {}, {}, False),
+    ({'input_feature_request_ids': ['fr_1']}, {}, {}, True),
+    ({}, {'derivation': {'input_feature_request_ids': ['fr_1']}}, {}, True),
+    ({}, {'derivation': {'input_feature_request_ids': ['fr_1']}}, {'selected_document_ids': ['other']}, False),
+])
+def test_a_request_naming_no_flag_inherits_it_from_what_reached_its_prompt(persona, reference, named, inherited):
+    """8.01.00 (G180): the personas and reference documents that reached the prompt decide (an agent's, a Pursue's)."""
+    table = table_of([{**PERSONA, **persona}, {**REFERENCE, **reference}, *OTHERS])
+    doc_config = {**GROUNDED, **named}
+    with patch.object(handler, 'document_context', return_value=NO_FEATURE_REQUESTS) as read:
+        handler._gather_context(MagicMock(), table, MagicMock(), 'p1', doc_config, workspace=None)
+    assert read.call_args.kwargs['inherited'] is inherited
