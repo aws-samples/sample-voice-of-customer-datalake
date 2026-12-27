@@ -167,11 +167,13 @@ class TestReplaceSemantics:
                 {'pk': 'PROJECT#proj-1', 'sk': 'PERSONA#old-3'},
             ]
         }
-        # The protected personas to keep (none here), names to avoid, the clear, the documents that
-        # cited a cleared persona (none, shared.deleted_sources), then the recount of the partition
-        # (the two new rows).
+        # The protected personas to keep (none here), names to avoid, the clear, each cleared persona's
+        # saved revisions (8.00.00, shared/persona_history.py: none), the documents that cited a cleared
+        # persona (none, shared.deleted_sources), then the recount of the partition (the two new rows).
+        no_revisions = [{'Items': []}] * len(old['Items'])
         projects_table.query.side_effect = [
-            old, old, old, {'Items': []}, {'Items': [{'sk': 'PERSONA#new-1'}, {'sk': 'PERSONA#new-2'}]}]
+            old, old, old, *no_revisions, {'Items': []},
+            {'Items': [{'sk': 'PERSONA#new-1'}, {'sk': 'PERSONA#new-2'}]}]
 
         result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 

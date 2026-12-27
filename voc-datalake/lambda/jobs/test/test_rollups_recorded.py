@@ -3,6 +3,7 @@ multi-workspace.md "Quiescence"): each run writes its running row in voc-aggrega
 freeze, keeps it while it rolls up and ends it after, whatever happened. On moto."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
@@ -26,6 +27,20 @@ DONE = {'written': 1}
 ADOPTION_TABLES = ('projects', 'workspaces', 'conversations', 'agents')
 
 
+class _ReadAsTheTest(Observed):
+    """``Observed``, its read of the run rows made on a thread of its own: on the handler's stack it would be judged as
+    the adoption rollup's role (shared/test/strict_iam.py), which reads no voc-aggregates row (it only puts them)."""
+
+    def __call__(self, *_args: Any, **_kwargs: Any) -> Any:
+        seen: list[list[tuple[str, bool]]] = []
+        reader = threading.Thread(target=lambda: seen.append(shown(run_rows(self.aggregates))))
+        reader.start()
+        reader.join()
+        assert seen, 'the run rows could not be read'
+        self.seen.append(seen[0])
+        return self.answer()
+
+
 @contextmanager
 def _cost(aggregates_name: str = AGGREGATES) -> Generator[tuple[Any, Observed]]:
     """The cost rollup over moto's voc-aggregates, its ``handle_event`` recording the run rows it saw."""
@@ -44,7 +59,7 @@ def _adoption(monkeypatch) -> Generator[tuple[Any, Observed]]:
     for name in ADOPTION_TABLES:
         monkeypatch.setenv(f'{name.upper()}_TABLE', name)
     with moto_aggregates(*ADOPTION_TABLES) as (resource, aggregates):
-        rolled = Observed(aggregates, lambda: DONE)
+        rolled = _ReadAsTheTest(aggregates, lambda: DONE)
         with patch.object(adoption, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(adoption, 'handle_event', side_effect=rolled):
             yield aggregates, rolled
