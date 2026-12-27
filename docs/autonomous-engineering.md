@@ -196,9 +196,12 @@ into a connection still works.
 
 Each step's state (`secrets.token_urlsafe(32)`, never stored) has a row `CONNECTIONS#<ws>#SETUP` / `STATE#<sha256
 of it>`, 30 minutes, claimed once; any mismatch is one uniform 400. An App is `CONNECTIONS#<ws>` /
-`GITHUB_APP#<id>`, audited by `github_app_created` / `github_app_removed`. **The token function**
-(`voc-engineering-app-tokens`, `lib/stacks/engineering-app-tokens.ts`) takes only `inspect_installation`,
-`issues_token`, `ensure_label`, `public_search`, `public_repository` and `inspect_fork`
+`GITHUB_APP#<id>`, audited by `github_app_created` / `github_app_removed` (and `github_app_hook_moved`, 8.00.00: a
+workspace's Check installation that moved an App made there before 8.00.00 off the deployment's hook address).
+**The token function** (`voc-engineering-app-tokens`, `lib/stacks/engineering-app-tokens.ts`) takes only
+`inspect_installation`, `issues_token`, `ensure_label`, `public_search`, `public_repository`, `inspect_fork` and
+`move_hook` (8.00.00: the App's hook URL set to its own workspace's `…/webhooks/github_issues/<ws>`, nothing else,
+read and patched with the App's JWT)
 (`connectors/app_tokens.py`; each action runs in the engineering scope its sender names, `engineering_scope`, the
 Agents API's request's, and reads that scope's App key from its own parameters alone); its role holds `ssm:GetParameter` on `…/_github-app/*/key` and
 `…/engineering/ws/<one workspace id>/_github-app/*/key` and `kms:Decrypt` through

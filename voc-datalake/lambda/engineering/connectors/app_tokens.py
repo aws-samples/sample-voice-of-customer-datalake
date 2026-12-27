@@ -50,6 +50,12 @@ And ``issues_token`` reads a public repository no installation covers with such 
 ``{metadata: read}`` from an installation of the App, narrowed to nothing), so a public connection's issues are read
 as feedback.
 
+Since 8.00.00 one more, the Agents API's **Check installation**: ``move_hook`` ``{app_id, url}``, the App's webhook
+address moved to its workspace's endpoint (an App made in a workspace before 8.00.00 has its hook on the deployment's
+address, where its deliveries are refused). ``url`` must be ``…/webhooks/github_issues/<ws>`` with ``<ws>`` the
+request's own engineering scope (``HOOK_PATH``; anything else is refused before anything is read); the hook is read
+with the App's JWT and patched only when it differs (``{moved}``), its secret and events untouched.
+
 The App's key is read from ``{prefix}_github-app/<app_id>/key`` (its App id checked) and kept ``CACHE_SECONDS``; a key
 that cannot be read is ``AppKeyUnavailable``. Since 8.00.00 (W5b) every action runs in the engineering scope its
 sender names (shared/engineering_scope.py ``SCOPE_FIELD``: the Agents API's request's workspace, ``scoped_request``),
@@ -62,6 +68,7 @@ status only. Every request goes to ``api.github.com`` through the broker's trans
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Callable, Mapping
 from functools import lru_cache
@@ -107,7 +114,18 @@ LABEL_ACTION: Final = 'ensure_label'
 SEARCH_ACTION: Final = 'public_search'
 REPOSITORY_ACTION: Final = 'public_repository'
 FORK_ACTION: Final = 'inspect_fork'
-ACTIONS: Final = frozenset({INSPECT, ISSUES_ACTION, LABEL_ACTION, SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION})
+#: (8.00.00) The App's own hook moved to its workspace's endpoint: an App made in a workspace before 8.00.00 has its
+#: hook on the deployment's address, where its deliveries are refused.
+HOOK_ACTION: Final = 'move_hook'
+ACTIONS: Final = frozenset({INSPECT, ISSUES_ACTION, LABEL_ACTION, SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION,
+                            HOOK_ACTION})
+#: The only address ``move_hook`` sets: an https URL whose path ends in the github_issues webhook of a workspace
+#: (github_apps.py ``hook_url``); the last segment must be a workspace id (``is_workspace_id``) and the request's own
+#: scope (``_act``).
+HOOK_PATH: Final = re.compile(r'https://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._-]+)*/webhooks/github_issues/'
+                              r'(?P<ws>[A-Za-z0-9_]+)')
+MAX_HOOK_URL_CHARS: Final = 512
+_HOOK_FIELDS: Final = frozenset({'action', 'app_id', 'url'})
 #: What a public repository's token may do (7.57.00): read what is public; it names no repository.
 PUBLIC_PERMISSIONS: Final = METADATA_READ
 #: The forks of an upstream an inspection reads the parent of, at most.
@@ -226,6 +244,17 @@ def parse_request(event: object) -> tuple[str, dict[str, Any]]:
     return action, {**request, 'workspace_id': workspace_id, 'scope': scope if workspace_id is None else workspace_id}
 
 
+def _hook_request(event: Mapping[str, Any]) -> dict[str, Any]:
+    """``move_hook``'s arguments: the App and its workspace's webhook address (``HOOK_PATH``), or ``AppTokensRefused``."""
+    if frozenset(event) != _HOOK_FIELDS:
+        raise AppTokensRefused('the request is {action, app_id, url}')
+    url = event['url']
+    matched = HOOK_PATH.fullmatch(url) if isinstance(url, str) and len(url) <= MAX_HOOK_URL_CHARS else None
+    if matched is None or not is_workspace_id(matched.group('ws')):
+        raise AppTokensRefused('url is a workspace\'s github_issues webhook (https://…/webhooks/github_issues/<ws>)')
+    return {'app_id': _number(event['app_id'], 'app_id'), 'url': url, 'hook_workspace': matched.group('ws')}
+
+
 def _parse_action(action: str, event: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     """One action's arguments (the workspace taken out), or ``AppTokensRefused``."""
     if action in (SEARCH_ACTION, REPOSITORY_ACTION, FORK_ACTION):
@@ -243,6 +272,8 @@ def _parse_action(action: str, event: Mapping[str, Any]) -> tuple[str, dict[str,
             raise AppTokensRefused('the request is {action, app_id, installation_id, workspace_id?}')
         return action, {'app_id': _number(event['app_id'], 'app_id'),
                         'installation_id': int(_number(event['installation_id'], 'installation_id'))}
+    if action == HOOK_ACTION:
+        return action, _hook_request(event)
     if frozenset(event) != _ISSUES_FIELDS:
         raise AppTokensRefused('the request is {action, app_id, repositories, workspace_id?}')
     return action, {'app_id': _number(event['app_id'], 'app_id'), 'repositories': _repositories(event['repositories'])}
@@ -437,6 +468,18 @@ class AppTokens:
                     extra={'app_id': app_id, 'installation_id': installation_id, 'label_created': created})
         return {'repository': repository, 'label': LABEL, 'created': created}
 
+    def move_hook(self, app_id: str, url: str) -> dict[str, Any]:
+        """(8.00.00) The App's webhook address set to ``url`` (its workspace's, checked by ``_hook_request`` and
+        ``_act``), read first with the App's JWT (GitHub's ``/app/hook/config``) and patched only when it differs:
+        ``{moved}``. Only the address changes: its secret, content type and events stay GitHub's."""
+        jwt = self._jwt(app_id)
+        current = dig(json_of(self._send('GET', '/app/hook/config', jwt, 'the App\'s hook read')), 'url')
+        if current == url:
+            return {'moved': False}
+        self._send('PATCH', '/app/hook/config', jwt, 'the App\'s hook update', body={'url': url})
+        logger.info('engineering GitHub App hook moved to its workspace', extra={'app_id': app_id})
+        return {'moved': True}
+
     def _create_label(self, token: str, repository: str) -> bool:
         """Whether ``LABEL`` was created now (False: it was there, or another writer made it meanwhile: 422)."""
         authorization = f'Bearer {token}'
@@ -604,6 +647,10 @@ def _act(tokens: AppTokens, action: str, request: Mapping[str, Any]) -> dict[str
                                         request['details'])
     if action == FORK_ACTION:
         return tokens.inspect_fork(request['app_id'], request['installation_id'], request['upstream'])
+    if action == HOOK_ACTION:
+        if request['hook_workspace'] != request['scope']:
+            raise AppTokensRefused('an App\'s hook moves only to its own workspace\'s webhook')
+        return tokens.move_hook(request['app_id'], request['url'])
     if not app_belongs_to(_owners_table(), request['workspace_id'], request['app_id']):
         logger.warning('engineering app tokens: an issues sign-in named another scope\'s GitHub App',
                        extra={'workspace_id': request['workspace_id'] or ''})

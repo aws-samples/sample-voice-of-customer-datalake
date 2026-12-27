@@ -249,10 +249,12 @@ checks pass and kept a minute), so another workspace's App id typed into the set
 that App's secret. A delivery naming another App, or an App that is not the workspace's, is checked against the
 workspace's **Webhook secret**; a forged header, an App secret that cannot be read and an ownership that cannot be
 read are all the bad signature's 401. An App made in a workspace before 8.00.00 has its hook on the deployment's
-address, where its deliveries are refused: edit its webhook URL on GitHub (Settings → Developer settings → GitHub
-Apps → the App → **General** → Webhook URL, or the organization's Developer settings) to
-`<API endpoint>/webhooks/github_issues/{workspace id}`, then redeliver anything missed from the App's **Advanced** →
-Recent Deliveries.
+address, where its deliveries are refused: **Check installation** in the workspace (Agents → Connections) moves it
+(8.00.00): the token function reads the App's hook with the App's own JWT and sets its URL to
+`<API endpoint>/webhooks/github_issues/{workspace id}` when it differs (nothing else of the hook changes), and the
+move is recorded on the App (`hook_url`) with a `github_app_hook_moved` audit row. A move GitHub refuses is logged
+and tried again on the next check. Then redeliver anything missed from the App's **Advanced** → Recent Deliveries
+on GitHub.
 
 Verified deliveries for an unconfigured repository, pull requests, bot comments, deletions (and `transferred`,
 `pinned`, `locked` and their opposites), `ping` and other events are acknowledged with 200 and dropped. A webhook item
