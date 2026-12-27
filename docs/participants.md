@@ -229,6 +229,14 @@ in its index). Every route writes them for a request naming the workspace (8.00.
 the workspace in its event (`workspace_id`); the daily send counters stay the deployment's, one sending account
 ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
 
+**In a workspace's export** (8.00.00, `voc-datalake/lambda/jobs/workspace_export/participants.py`, entity
+`participants`): its `WS#{ws}#SETTINGS` rows (`engagement`, `board_audience`), then each person, list and ask its
+index names, with their memberships, recipients and mirrors, each row kind with only the fields it lists. Never an
+address guard (`EMAIL#…`) or a token's row, a person's `email_lc`, `token_hashes`, `unsub_token_hash` or
+`project_ids`, a list's `project_ids`, an ask's sender address (`created_by_email`), `api_base`, `cap_sender` or
+`cancelled_by`, a recipient's `response_token_hash`, nor the listing index's keys. A project's links are in
+`project_lists`.
+
 ## Privacy
 
 - **Personal data**: people's emails, names, companies, titles, notes and tags. Readable in a workspace by its

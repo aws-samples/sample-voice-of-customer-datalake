@@ -105,7 +105,11 @@ voc-aggregates, partition `PRIORITIZATION`:
   top-level number named by its id. An archived metric's values stay on the ballot.
 - A row (`sk=ROW#{row}`) may carry `lineage_ack = {document_ids (sorted), acknowledged_at,
   acknowledged_by}`: "Keep both versions", below. `acknowledged_by` is never published.
-- A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`.
+- A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`. Its export (8.00.00,
+  `voc-datalake/lambda/jobs/workspace_export/prioritization.py`, entity `prioritization`) holds the setup (its editor
+  by `updated_by_sub`, never the `updated_by` label), the rows (never `ballot_writes`), every ballot without its key
+  (a signed-in reviewer's by `user:{sub}`, a room vote's reviewer as `anon`, never its ballot or session id), each
+  score under the setup's metric ids, and the legacy `SCORES` map; the room votes' sessions are not exported.
 
 **What an erasure does to a ballot** ([source-policies.md](source-policies.md#retention-and-erasure)):
 an erasure by email without a source resolves the address to the person's account (a verified email only) and

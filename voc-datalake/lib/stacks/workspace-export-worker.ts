@@ -32,6 +32,12 @@
  *     do); nor can IAM pin the sort key or the attributes, or tell a deleted project's partitions from a live one's:
  *     only the code reads the listed row kinds, exports the allowlisted or classified fields and exports none of the
  *     rows of a project its registry marks deleted (lambda/jobs/workspace_export/projects.py, test_projects.py);
+ *   - voc-participants (8.00.00): Query only, also of any one workspace id's `SETTINGS` (its engagement settings and
+ *     boards' audience), `PARTICIPANTS` (its index) and `PERSON#*`, `LIST#*` and `ASK#*` partitions; never `EMAIL#*`
+ *     (an address guard, a hash of a person's address) or a token's deployment-wide `TOKEN#*` row, no index, no write.
+ *     IAM cannot pin the sort key or the attributes there: only the code exports the listed row kinds' allowlisted
+ *     fields (lambda/jobs/workspace_export/participants.py). The prioritization board (`WS#{one id}#PRIORITIZATION`)
+ *     is read under voc-aggregates' grant above;
  *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*`, (W6c) `RUN#*` (a
  *     run's journal) and `WORKFLOW#*` partitions and (3g3-c) its `SETTINGS#engineering` and
  *     `SETTINGS#engineering_setup`, on the table; no write, no index (lambda/jobs/workspace_export/agents.py); and
@@ -156,6 +162,13 @@ export const PROJECT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT_IDS
   `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#*`, `WS#${WORKSPACE_ID_PATTERN}#LIBRARY`];
 /** A workspace's project partitions in voc-jobs (its jobs) and voc-participants (its links to lists and people). */
 export const PROJECT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
+/**
+ * One workspace's own partitions in voc-participants the job reads (8.00.00, lambda/jobs/workspace_export/
+ * participants.py): its engagement settings and boards' audience, its index of its people's, lists' and asks'
+ * partitions, and those partitions. Never an address guard (`EMAIL#*`), a token's row or an index.
+ */
+export const PARTICIPANT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#SETTINGS`, `WS#${WORKSPACE_ID_PATTERN}#PARTICIPANTS`,
+  `WS#${WORKSPACE_ID_PATTERN}#PERSON#*`, `WS#${WORKSPACE_ID_PATTERN}#LIST#*`, `WS#${WORKSPACE_ID_PATTERN}#ASK#*`];
 /**
  * One workspace's partitions in voc-agents the job reads (7.80.00, lambda/jobs/workspace_export/agents.py): its
  * registry of its agents' and workflows' partitions, each agent's (with its runs) and each workflow's, (W6c,
@@ -377,6 +390,15 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     actions: ['dynamodb:Query'],
     resources: [jobsTable.tableArn, participantsTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROJECT_PARTITIONS } },
+  }));
+  // 8.00.00: the workspace's participants (lambda/jobs/workspace_export/participants.py), Query only, of exactly its
+  // partitions, on the table (no index): never an address guard. IAM cannot pin the sort key or the attributes; only
+  // the code exports the listed row kinds' allowlisted fields (never a token hash or the lower-cased address).
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceParticipants',
+    actions: ['dynamodb:Query'],
+    resources: [participantsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_PARTITIONS } },
   }));
   // 7.80.00: the workspace's agents and workflows (lambda/jobs/workspace_export/agents.py), Query only, of exactly their
   // partitions, on the table (no index). IAM cannot pin the sort key or the attributes: the role may read every row of

@@ -44,7 +44,8 @@ way when the row waits for the generation it names (no claim can be made from it
 lock released, the starter notified. One for another generation, or with no readable generation, changes nothing.
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``CONVERSATIONS_TABLE``, ``WORKSPACES_TABLE``,
-``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE`` (7.39.00: the project entities, projects.py),
+``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE`` (7.39.00: the project entities, projects.py; 8.00.00 also
+the workspace's participants, participants.py),
 ``AGENTS_TABLE`` (7.80.00: the agents and workflows, agents.py), ``RADAR_TABLE`` (7.614.00: the workspace's own
 Radar rows, entities.py ``radar``), ``RAW_DATA_BUCKET``; ``ENGINEERING_TABLE`` and
 ``ENGINEERING_WORKSPACE_BUCKET`` with the engineering agents only (3g3-c part 3, every workspace since 8.00.00: the
@@ -104,6 +105,9 @@ from jobs.workspace_export.objects import (
     stored,
 )
 from jobs.workspace_export.objects import ENTITY as OBJECTS
+from jobs.workspace_export.participants import ENTITIES as PARTICIPANT_ENTITIES
+from jobs.workspace_export.participants import ParticipantsSource
+from jobs.workspace_export.participants import check_cursor as check_participants_cursor
 from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
 from jobs.workspace_export.plans import PlansSource
 from jobs.workspace_export.plans import check_cursor as check_plans_cursor
@@ -288,6 +292,9 @@ class RunState:
     #: Whether this run writes the settings (7.614.00): False for one resumed past the entities from a checkpoint of an
     #: earlier release (its manifest then says the settings are not in it).
     settings_exported: bool = True
+    #: Whether this run writes the participants and the prioritization board (8.00.00): False for one resumed past the
+    #: entities from a checkpoint of an earlier release (its manifest then says they are not in it).
+    engagement_exported: bool = True
     #: (3g3-c part 4) The engineering objects' copy, as ``objects``' (its last key handled, bytes, skips and rates):
     #: the ``engineering_objects`` phase's checkpoint.
     engineering_objects: ObjectsState = field(default_factory=ObjectsState)
@@ -327,6 +334,8 @@ class RunState:
         # A checkpoint from before 7.614.00 carries no such flag: at any entity it reaches the settings (the last one);
         # past the entities it passed them.
         settings = flag_or(carried.get('settings_exported'), 'settings_exported', default=phase in ENTITIES)
+        # The same for one from before 8.00.00: at any entity it reaches the participants and the board (the last ones).
+        engagement = flag_or(carried.get('engagement_exported'), 'engagement_exported', default=phase in ENTITIES)
         upload_id = carried.get('upload_id', '')
         if not isinstance(upload_id, str):
             raise ValueError('upload_id is not an upload id')
@@ -347,6 +356,8 @@ class RunState:
             check_settings_cursor(cursor)  # the settings kind its cursor names (entities.py, 7.614.00)
         if phase == 'radar' and isinstance(cursor, Mapping):
             check_radar_cursor(cursor, scope)  # the Radar stage and partition its cursor names (entities.py, 7.614.00)
+        if phase in PARTICIPANT_ENTITIES and isinstance(cursor, Mapping):
+            check_participants_cursor(cursor)  # the stage and partitions its cursor names (participants.py, 8.00.00)
         listed = ENGINEERING_OBJECTS in mapping_or_empty(carried.get('counts'), 'counts')
         # (the run state's own ``engineering_objects`` checkpoint: written by 7.509.00 and later, ``to_json``)
         if 'engineering_objects' not in carried and PHASES.index(phase) >= PHASES.index(ENGINEERING_OBJECTS) and (
@@ -362,7 +373,7 @@ class RunState:
         return cls(
             engineering_objects=engineering_objects,
             memory_exported=exported, conversations_counted=counted, projects_exported=projects, pins_exported=pins,
-            settings_exported=settings,
+            settings_exported=settings, engagement_exported=engagement,
             conversation_count=carried_state(carried.get('conversation_count'), scope),
             generation=count_of(carried['generation'], 'generation'), upload_id=upload_id, part=part,
             zip_state=ZipState.from_json(dict(mapping_or_empty(carried.get('zip'), 'zip')) or None),
@@ -389,7 +400,7 @@ class RunState:
                 'conversation_count': dict(self.conversation_count),
                 'conversations_counted': self.conversations_counted,
                 'projects_exported': self.projects_exported, 'pins_exported': self.pins_exported,
-                'settings_exported': self.settings_exported,
+                'settings_exported': self.settings_exported, 'engagement_exported': self.engagement_exported,
                 'engineering_objects': self.engineering_objects.to_json()}
 
 
@@ -450,7 +461,9 @@ class ExportRun:
                              AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering,
                              ingest_table(scope, resource, RADAR_TABLE) if RADAR_TABLE else None,
                              # (W6b) voc-agents itself for the plans its registry lists (plans.py)
-                             PlansSource(scope, ingest_table(scope, resource, AGENTS_TABLE), agents))
+                             PlansSource(scope, ingest_table(scope, resource, AGENTS_TABLE), agents),
+                             # (8.00.00) voc-participants through the workspace's view (participants.py)
+                             ParticipantsSource(scope, ingest_table(scope, resource, PARTICIPANTS_TABLE)))
         # voc-conversations through the workspace's view (shared/ingest_tables.py: ``ws_table`` in a workspace).
         self.conversations = ConversationCount(scope, ingest_table(scope, resource, CONVERSATIONS_TABLE))
         self.objects = ExportObjects(scope, s3, RAW_DATA_BUCKET)
@@ -749,7 +762,7 @@ class ExportRun:
             memory_left_out=self._memory_left_out(), memory_exported=self.run.memory_exported,
             conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported,
             pins_exported=self.run.pins_exported, settings_exported=self.run.settings_exported,
-            engineering=self._engineering_section()))
+            engagement_exported=self.run.engagement_exported, engineering=self._engineering_section()))
         self._close(entry)
         exported = self.run.counts.get('feedback', 0)
         if exported != daily_total:

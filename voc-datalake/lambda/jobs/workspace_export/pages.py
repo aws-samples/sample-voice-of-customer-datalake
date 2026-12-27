@@ -11,8 +11,8 @@ from shared.project_walk import sort_key
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceTable
 
-__all__ = ['TABLE_KEY', 'Page', 'Row', 'count_page', 'items', 'key', 'last_key', 'listed_kind_page', 'only',
-           'sort_key', 'start', 'table_page']
+__all__ = ['TABLE_KEY', 'Page', 'Row', 'classified_rows', 'count_page', 'items', 'key', 'last_key',
+           'listed_kind_page', 'only', 'sort_key', 'start', 'table_page']
 
 #: A table's key: the cursor that resumes after a row.
 TABLE_KEY: Final = ('pk', 'sk')
@@ -51,6 +51,24 @@ def listed_kind_page(page: Mapping[str, Any], fields: tuple[str, ...], here: Map
     if part + 1 < kinds:
         return Page(rows, {**here, 'todo': todo, 'part': part + 1, 'start': None})
     return Page(rows, {**here, 'todo': todo[1:], 'part': 0, 'start': None})
+
+
+def classified_rows(page: Mapping[str, Any], shown: Callable[[dict[str, Any]], dict[str, Any] | None],
+                    here: Mapping[str, Any], skipped_name: str) -> tuple[list[Row], int]:
+    """One Query page's rows as ``shown`` exports each by its kind (None: a kind not listed, skipped), each resuming
+    after its key from ``here``, and how many skipped rows follow the last one written. A skipped row is counted
+    (``skipped_name``) with the next row written, so a hand-over, which resumes after that row, counts it once; the
+    caller counts the trailing ones with its page (prioritization.py, participants.py)."""
+    rows: list[Row] = []
+    skipped = 0
+    for item in items(page):
+        row = shown(item)
+        if row is None:
+            skipped += 1
+            continue
+        rows.append(Row(row, {**here, 'start': key(item, TABLE_KEY)}, {skipped_name: skipped} if skipped else {}))
+        skipped = 0
+    return rows, skipped
 
 
 def only(item: Mapping[str, Any], names: tuple[str, ...] | frozenset[str]) -> dict[str, Any]:

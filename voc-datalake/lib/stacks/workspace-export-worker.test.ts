@@ -13,7 +13,7 @@ import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../tes
 import { byCodeUnit } from '../utils/compare';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import {
-  AGENT_TABLE_PARTITIONS, CONTROL_PARTITIONS, CONVERSANTS_ATTRIBUTES, CONVERSANTS_PARTITION, CONVERSATION_OWNER_PARTITIONS, EXPORT_JOB_PARTITION, MEMORY_TABLE_PARTITIONS, PROJECT_PARTITIONS, PROJECT_TABLE_PARTITIONS, WORKSPACE_DATE_PARTITIONS,
+  AGENT_TABLE_PARTITIONS, CONTROL_PARTITIONS, CONVERSANTS_ATTRIBUTES, CONVERSANTS_PARTITION, CONVERSATION_OWNER_PARTITIONS, EXPORT_JOB_PARTITION, MEMORY_TABLE_PARTITIONS, PARTICIPANT_PARTITIONS, PROJECT_PARTITIONS, PROJECT_TABLE_PARTITIONS, WORKSPACE_DATE_PARTITIONS,
   EXPORT_ENGINEERING_EXCLUDES, EXPORT_ENGINEERING_FILES, WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES,
   WORKSPACE_EXPORT_RESERVED_CONCURRENCY,
 } from './workspace-export-worker';
@@ -129,11 +129,24 @@ describe('the voc-workspace-export job', () => {
     [`WS#${ONE_WORKSPACE}#PROJECT#*`]]);
     // Never a deployment-wide row (a project's, a link's routing row, a claim) nor a reviewer's DCRATE# counters.
     expect(on('Projects')).toStrictEqual([{ actions: ['dynamodb:Query'], condition: keys(PROJECT_TABLE_PARTITIONS) }]);
-    // The jobs and the list links: one statement for both tables, a workspace's project partitions only.
-    expect([on('Jobs'), on('Participants')]).toStrictEqual([0, 1].map(() => [
-      { actions: ['dynamodb:Query'], condition: keys([`WS#${ONE_WORKSPACE}#PROJECT#*`]) }]));
+    // The jobs and the list links: one statement for both tables, a workspace's project partitions only (the
+    // participants' own partitions have a statement of their own, 8.00.00, below).
+    expect([on('Jobs'), on('Participants')]).toStrictEqual([
+      [{ actions: ['dynamodb:Query'], condition: keys([`WS#${ONE_WORKSPACE}#PROJECT#*`]) }],
+      expect.arrayContaining([{ actions: ['dynamodb:Query'], condition: keys([`WS#${ONE_WORKSPACE}#PROJECT#*`]) }])]);
     expect(allowed().filter((s) => /Projects|Jobs|Participants/.test(s.resource)).map((s) => s.resource))
       .not.toContainEqual(expect.stringContaining('/index/'));
+  });
+
+  it('only Queries one workspace\'s participant partitions of voc-participants, never an address guard (8.00.00)', () => {
+    expect(PARTICIPANT_PARTITIONS).toStrictEqual([`WS#${ONE_WORKSPACE}#SETTINGS`, `WS#${ONE_WORKSPACE}#PARTICIPANTS`,
+      `WS#${ONE_WORKSPACE}#PERSON#*`, `WS#${ONE_WORKSPACE}#LIST#*`, `WS#${ONE_WORKSPACE}#ASK#*`]);
+    // Its project links' statement and its own, whatever their order: Query only, no index, never EMAIL# or TOKEN#.
+    const byCondition = (s: { condition: unknown }) => JSON.stringify(s.condition);
+    expect(on('Participants').map(byCondition).sort(byCodeUnit)).toStrictEqual([
+      { actions: ['dynamodb:Query'], condition: keys([`WS#${ONE_WORKSPACE}#PROJECT#*`]) },
+      { actions: ['dynamodb:Query'], condition: keys(PARTICIPANT_PARTITIONS) }].map(byCondition).sort(byCodeUnit));
+    expect(JSON.stringify(on('Participants'))).not.toMatch(/EMAIL#|TOKEN#/);
   });
 
   it('is told the project tables', () => {

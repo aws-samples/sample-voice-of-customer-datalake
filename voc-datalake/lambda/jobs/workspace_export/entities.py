@@ -42,7 +42,13 @@ workspace layer (shared/ws_repo.py):
 * from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for every
   workspace since 8.00.00: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
   keep it to that workspace's rows) and ``engineering_objects`` (its objects, copied whole by the handler as the raw
-  bucket's are, 3g3-c part 4).
+  bucket's are, 3g3-c part 4);
+* from voc-participants (8.00.00, jobs/workspace_export/participants.py): ``participants``, its engagement settings and
+  boards' audience, then the people, lists and asks its index names, each row kind with only the fields it lists
+  (never an address guard or a token's hash);
+* from voc-aggregates (8.00.00, jobs/workspace_export/prioritization.py): ``prioritization``, its board
+  (``WS#{ws}#PRIORITIZATION``: the scoring setup, rows and ballots, a signed-in reviewer's by member id, a room vote's
+  as ``anon``).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -71,11 +77,18 @@ from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import ENTITIES as MEMORY_ENTITIES
 from jobs.workspace_export.memory import MemorySource
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, sort_key, start, table_page
+from jobs.workspace_export.participants import ENTITIES as PARTICIPANT_ENTITIES
+from jobs.workspace_export.participants import NOT_LISTED as PARTICIPANTS_NOT_LISTED
+from jobs.workspace_export.participants import SKIPPED as PARTICIPANTS_SKIPPED
+from jobs.workspace_export.participants import ParticipantsSource
 from jobs.workspace_export.plans import BACKFILL_PENDING as PLANS_BACKFILL
 from jobs.workspace_export.plans import ENTITIES as PLAN_ENTITIES
 from jobs.workspace_export.plans import LEFT_OUT as PLANS_LEFT_OUT
 from jobs.workspace_export.plans import NOT_THIS_WORKSPACES as PLANS_NOT_THIS
 from jobs.workspace_export.plans import PlansSource
+from jobs.workspace_export.prioritization import ENTITIES as PRIORITIZATION_ENTITIES
+from jobs.workspace_export.prioritization import SKIPPED as PRIORITIZATION_SKIPPED
+from jobs.workspace_export.prioritization import PrioritizationSource
 from jobs.workspace_export.project_fields import REFUSED, is_secret_name, nested_scrubbed
 from jobs.workspace_export.projects import DELETED_DURING, UNCLASSIFIED, ProjectSource
 from jobs.workspace_export.projects import ENTITIES as PROJECT_ENTITIES
@@ -124,7 +137,10 @@ ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs'
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
                    'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, *PLAN_ENTITIES, 'prototype_pins',
                    *ENGINEERING_ENTITIES,
-                   'settings', 'radar')
+                   'settings', 'radar',
+                   # (8.00.00) Appended after every earlier entity: a checkpoint of an earlier release at any entity
+                   # reaches them; one past the entities does not (handler.py ``engagement_exported``).
+                   *PARTICIPANT_ENTITIES, *PRIORITIZATION_ENTITIES)
 #: The kinds of settings the export reads, each its own partition, in this order (7.614.00): the ones the workspace's
 #: delete sweeps (shared/workspace_settings.py).
 SETTINGS_KINDS: Final = WORKSPACE_SETTINGS_KINDS
@@ -175,9 +191,12 @@ NOT_EXPORTED: Final = {
                        'subscribes again where it is imported.'),
     'radar_bookkeeping': ("Routing: the Radar's owner list (RADAR_OWNED), which names the partitions its scans wrote; "
                           "those partitions are in radar. Operational: the running scan's lock (RADARSCAN LOCK)."),
-    'participants': ("The workspace's participant lists, people and address guards (voc-participants' LIST#, "
-                     'PERSON# and EMAIL# rows) and its engagement settings and boards\' audience (SETTINGS) are not '
-                     'in this release\'s export; a project\'s links to them are (project_lists).'),
+    'participant_bookkeeping': ("Routing: the participants' index (PARTICIPANTS), which names the partitions of "
+                                "the workspace's people, lists and asks; what it names is in participants, but an "
+                                "address guard (EMAIL#) and a token's row (TOKEN#), see excluded.participant_hashes."),
+    'room_votes': ("Operational: the prioritization board's room votes (VOTING_SESSION, each session's id the QR's "
+                   "secret) and each row's open-vote pointer (VOTING_SESSION_ROW), each expiring with its session; the "
+                   'ballots they took are in prioritization.'),
     'project_assists': ("Operational: a project's assist job rows (assist_*, request plumbing the Background jobs "
                         'panel does not show either); its other jobs are in project_jobs.'),
     'library_bookkeeping': ("Routing: the Documents Library's slug guards and item count (SLUG#, META in LIBRARY); "
@@ -231,11 +250,12 @@ EXCLUDED: Final = {
     'memory_people': ('Each memory entity exports only the fields it lists (any field added later stays out): a '
                       "company memory, the memory API's fields plus its key (pk, sk) and what a merge or an archive "
                       'writes (merged_from, archived_reason, archived_at); an import, the API\'s fields but '
-                      'created_by_username, plus its key; an event, its key, action, at and detail. So never a '
-                      "memory's supporter_set (hashes of its supporters' ids), an event's actor (a supporter's "
-                      "hash), nor an import's created_by_hash or created_by_username. A company memory's "
-                      "conflicts_with can hold a personal memory's id (an id only, never its content), and an "
-                      "event's detail is exported whole."),
+                      'created_by_username, plus its key; an event, its key, action, at and detail, the detail with '
+                      "only the keys its action lists (a code, a status or memory ids; none for an action that lists "
+                      "none). So never a memory's supporter_set (hashes of its supporters' ids), an event's actor (a "
+                      "supporter's hash) or another key of its detail, nor an import's created_by_hash or "
+                      "created_by_username. A company memory's conflicts_with can hold a personal memory's id (an "
+                      'id only, never its content).'),
     'personal_memory': ("Personal memories and the extraction cursors are their owners' only (docs/memory.md): "
                         'never in the workspace export, only counted (memory.not_exported); personal memories\' '
                         f'events are neither exported nor counted. {_BY_DESIGN}'),
@@ -270,6 +290,19 @@ EXCLUDED: Final = {
                    'key (pk, sk), the ids of the replies and marks written once (reply_ids, mark_ids: idempotency '
                    "only), nor who last moved its status by id (status_by); each reply only its id, writer's id, "
                    "name, text and time, and for the AI's its kind, model metadata and who approved it."),
+    'participant_hashes': ("participants never reads an address guard (EMAIL#: the hash of a person's address) or a "
+                           "token's row (TOKEN#), and exports only the fields each row kind lists (any field added "
+                           "later stays out): never a person's lower-cased address, token hashes or project ids, a "
+                           "list's project ids, an ask's sender address (its Reply-To), link base, capped sender or "
+                           "who cancelled it, a recipient's token hash, nor a listing index's keys (gsi1pk, gsi1sk). "
+                           'A row of a kind it does not list is skipped and counted (participants.rows_skipped).'),
+    'prioritization_fields': ("prioritization exports only the fields each row kind lists (any field added later "
+                              "stays out): the scoring setup's editor by member id (updated_by_sub), never the label "
+                              "every reader sees (updated_by); never a row's ballot write counter (ballot_writes); a "
+                              "ballot without its key, a room vote's reviewer as anon (never its ballot id, the "
+                              "phone's handle to correct it, nor its session id, the QR's secret), and only the "
+                              "scores named by the board's metric ids. A row of a kind it does not list is skipped "
+                              'and counted (prioritization.rows_skipped).'),
 }
 #: Why the conversations are not in the export, in every conversations note.
 _CONVERSATIONS_OWN: Final = ("The members' assistant conversations in the workspace are their own and are not "
@@ -373,6 +406,25 @@ SETTINGS_NOT_RUN: Final = ('Not in this export: it was started by an earlier rel
 PROJECTS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                            'where the project entities are written when it resumed, so they are empty here. Export '
                            'again to include the projects.')
+#: What a reader of the participants should know (8.00.00).
+PARTICIPANTS_NOTE: Final = (
+    "The workspace's participants (participants): its engagement settings and its boards' sign-up audience, then "
+    "each person, list and ask its index names, with a list's members, an ask's recipients and a person's mirrors of "
+    "the lists and asks it is in. The people's addresses, names and notes are the workspace's own collaboration data, "
+    "exported as stored; a person's erasure deletes their rows and the workspace's earlier exports, so an export "
+    "after it holds none of them. A project's links to the lists and people are in project_lists. An index row "
+    'naming no person, list or ask is skipped and counted (index_rows_skipped). What every row leaves out is in '
+    'excluded.')
+#: What a reader of the prioritization board should know (8.00.00).
+PRIORITIZATION_NOTE: Final = (
+    "The workspace's prioritization board (prioritization): its scoring setup, its rows and every ballot on them. A "
+    "signed-in reviewer's ballot names them by member id (user:<id>, as members carries the members), a room vote "
+    "is anon, and each holds its scores under the setup's metric ids. The room votes' sessions are not exported "
+    '(not_exported.room_votes). What every row leaves out is in excluded.')
+#: The manifest's note for an export started before 8.00.00 and resumed past the entities.
+ENGAGEMENT_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the '
+                             'point where the participants and the prioritization board are written when it resumed, '
+                             "so participants and prioritization are empty here. Export again to include them.")
 
 
 def _shown(entity: str, item: Mapping[str, Any]) -> dict[str, Any]:
@@ -483,7 +535,7 @@ class Source:
                  workspaces: Any, memory: WorkspaceTable, projects: ProjectSource,
                  library: LibrarySource | None = None, agents: AgentsSource | None = None,
                  engineering: EngineeringSource | None = None, radar: WorkspaceTable | None = None,
-                 plans: PlansSource | None = None) -> None:
+                 plans: PlansSource | None = None, participants: ParticipantsSource | None = None) -> None:
         self.scope = scope
         self._feedback = feedback
         self._aggregates = aggregates
@@ -498,6 +550,9 @@ class Source:
         self._radar = radar
         # (W6b, 7.617.00) the workspace's plans; none for an older caller, then no plan is read
         self.plans = plans
+        # (8.00.00) the workspace's participants (none for an older caller: then none is read) and its board
+        self.participants = participants or ParticipantsSource(scope, None)
+        self.prioritization = PrioritizationSource(scope, aggregates)
 
     # ── Where each entity starts ────────────────────────────────────────────────────────────────────────────
 
@@ -550,6 +605,12 @@ class Source:
         if entity in AGENT_ENTITIES:
             # Already only the fields agents.py lists per row kind; none without its view (an older caller's).
             return self.agents.page(entity, cursor) if self.agents is not None else Page([], None)
+        if entity in PARTICIPANT_ENTITIES:
+            # (8.00.00) Already only the fields participants.py lists per row kind.
+            return self.participants.page(entity, cursor)
+        if entity in PRIORITIZATION_ENTITIES:
+            # (8.00.00) Already only the fields prioritization.py lists per row kind.
+            return self.prioritization.page(entity, cursor)
         if entity in ENGINEERING_ENTITIES:
             # The rows (``engineering``) only: the workspace's own, whole but their index keys
             # (engineering.py). Since 3g3-c part 4 the objects never come here: the handler copies them whole.
@@ -828,7 +889,7 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
              conversations: int | None, memory_exported: bool = True, projects_exported: bool = True,
              pins_exported: bool = True, engineering: Mapping[str, Any] | None = None,
-             settings_exported: bool = True) -> bytes:
+             settings_exported: bool = True, engagement_exported: bool = True) -> bytes:
     """``manifest.json``: every entity with its files and count, the counts check against the workspace's
     ``daily_total`` counters, what is not per workspace yet, not exported or excluded, the workspace's objects
     (``objects``: jobs/workspace_export/objects.py ``manifest_section``), and the memory left out (``memory_left_out``:
@@ -844,7 +905,9 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
     exported its ``objects`` (engineering.py ``EngineeringSource``, ``objects_section``: whether the engineering
     scope's data is in it, and why not); none given,
     it is not (no engineering agents). ``settings_exported`` False (7.614.00: a run resumed past the entities from
-    an earlier release's checkpoint) lists ``settings`` as not exported, and its section says so."""
+    an earlier release's checkpoint) lists ``settings`` as not exported, and its section says so.
+    ``engagement_exported`` False (8.00.00, the same) lists ``participants`` and ``prioritization`` as not exported,
+    and their sections say so."""
     feedback = int(counts.get('feedback', 0))
     not_exported = dict(NOT_EXPORTED)
     if not memory_exported:
@@ -855,6 +918,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         not_exported['prototype_pins'] = PINS_NOT_RUN
     if not settings_exported:
         not_exported['settings'] = not_exported['radar'] = SETTINGS_NOT_RUN
+    if not engagement_exported:
+        not_exported['participants'] = not_exported['prioritization'] = ENGAGEMENT_NOT_RUN
     document = {
         'format': 'voc-workspace-export',
         'version': 1,
@@ -883,6 +948,11 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'settings': {'note': SETTINGS_NOTE if settings_exported else SETTINGS_NOT_RUN,
                      'secret_named_fields_refused': int(counts.get(SETTINGS_REFUSED, 0)),
                      'radar_partitions_outside_skipped': int(counts.get(RADAR_OUTSIDE, 0))},
+        'participants': {'note': PARTICIPANTS_NOTE if engagement_exported else ENGAGEMENT_NOT_RUN,
+                         'rows_skipped': int(counts.get(PARTICIPANTS_SKIPPED, 0)),
+                         'index_rows_skipped': int(counts.get(PARTICIPANTS_NOT_LISTED, 0))},
+        'prioritization': {'note': PRIORITIZATION_NOTE if engagement_exported else ENGAGEMENT_NOT_RUN,
+                           'rows_skipped': int(counts.get(PRIORITIZATION_SKIPPED, 0))},
         'engineering': dict(engineering) if engineering is not None else {'exported': False,
                                                                            'note': ENGINEERING_NOT_DEPLOYED},
         # (Kept for the format's readers: nothing of a workspace is left to a later phase since 7.614.00.)

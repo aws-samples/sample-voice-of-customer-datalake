@@ -218,7 +218,7 @@ projected to its key alone (`dynamodb:Attributes` `pk` and `sk`, `dynamodb:Selec
 `dynamodb:Select` `COUNT`, of `WS#{one id}#USER#*` (`conversations.py`: the members' conversations are theirs, never
 exported; one `Limit` 1 count per owner, so the manifest gives only how many people have any); voc-projects
 Query only, of `WS#{one id}#PROJECT_IDS`, `#PROJECT#*`, `#DOCUMENT_VERSIONS#PROJECT#*`, `#DCOMMENTS#*`,
-`#DOCSHARE_IDS` and `#DOCSHARE#*`, and voc-jobs and voc-participants Query only, of `WS#{one id}#PROJECT#*`
+`#DOCSHARE_IDS` and `#DOCSHARE#*`, and voc-jobs and voc-participants Query only, of `WS#{one id}#PROJECT#*` (since 8.00.00 voc-participants also of `WS#{one id}#SETTINGS`, `#PARTICIPANTS`, `#PERSON#*`, `#LIST#*` and `#ASK#*`, never `#EMAIL#*`: `participants.py`; the board, `WS#{one id}#PRIORITIZATION`, under the aggregates read: `prioritization.py`)
 (`{one id}` any one workspace id: only the workspace layer holds an export to its own; `projects.py`: the projects
 through the registry, no row of a deleted one exported, each entity's listed or classified fields only, never a
 review link's id or a reviewer's email digest); voc-agents Query only, of `WS#{one id}#AGENT_REGISTRY`,
