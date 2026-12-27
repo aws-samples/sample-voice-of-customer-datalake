@@ -224,6 +224,21 @@ sends every selection to the server, so its counts and pages are exact; nothing 
 browser. A filtered Dashboard window with no reviews says so and offers **Clear filters** instead
 of the "no feedback yet" state.
 
+## A date range
+
+Since 8.00.00 the Categories page takes a date range in its URL, `/categories?from=YYYY-MM-DD&to=YYYY-MM-DD` (both real
+days, `from` not after `to`, `to` today at the latest). A link opens the page over that range instead of the header's
+time range: the morning brief's release watch card (**Open in Categories**, its `window_from` / `window_to` facts) and
+each category of a release watch row (docs/decisions-and-release-watch.md). The page says so above its filters, with
+**Clear the range** to go back to the header's range (`frontend/src/pages/Categories/urlDateRange.ts`).
+
+The range is sent as the API's window ending on its last day: `days` (the range's length) and `until=<to>`
+(`lambda/shared/window_end.py`). The routes the page reads take it: `/feedback`, `/feedback/urgent`,
+`/feedback/search`, `/feedback/entities`, `/metrics/categories` and `/metrics/sentiment`. Every day walk starts on
+`until`, every counter window ends on it, and an index read past it (a category's, the urgency index, a channel's) is
+filtered down to it. It applies to the import date: with `date_basis=review`, or on any other route, `until` is a 400
+(a review written in the range can be imported after it, past the walk's start), never a window quietly ending today.
+
 ## Review types
 
 The Categories page filters by review type with the same pills as Problem Analysis

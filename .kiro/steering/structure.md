@@ -288,7 +288,7 @@ objects keep the keys below without a prefix. Only the workspace layer, `lambda/
 | GET | `/metrics/github` | GitHub Issues per release and per label (counts, 👍 weight, sentiment, top complaints, new since the last release); `/feedback` also takes `version` and `label` filters |
 | GET | `/metrics/release-watch` | Feedback before and after a release (a GitHub version the github_issues plugin saw, or a dated launch `launched_at` + `label`): each side's volume, negative items, sentiment and top categories, the growing complaints and a regression flag, computed in code with no model call, `days` (default 90, at most 365), `window` (1–60, default 14) and the usual filters (`lambda/shared/release_watch.py`, docs/decisions-and-release-watch.md) |
 
-`days` is 0–9999 everywhere; `0` = all time. A review-date window's cutoff is the REQUESTED window
+`days` is 0–9999 everywhere; `0` = all time. The routes the Categories page reads (`/feedback`, `/feedback/urgent`, `/feedback/search`, `/feedback/entities`, `/metrics/categories`, `/metrics/sentiment`) also take `until=YYYY-MM-DD` (8.00.00): the window ends on that day, import date only (400 with `date_basis=review` or elsewhere; `lambda/shared/window_end.py`, docs/categories.md → A date range). A review-date window's cutoff is the REQUESTED window
 (none for all time), never the import history the walk is clamped to. `source`, `category`, `subcategory`,
 `sentiment` and `usefulness` (`low|medium|high`, `unrated` = no stored band) take one value or a comma list
 meaning any of them (`shared/item_facets.py`; ≤ 50 values of ≤ 128 chars, an unknown sentiment or band is a 400;
