@@ -778,6 +778,7 @@
     "fieldLabel": "일치 기준",
     "fields": {
       "author": "작성자",
+      "ballot_id": "현장 투표 ID",
       "source_id": "소스 ID",
       "csv_row_id": "CSV 행 ID",
       "email": "이메일",

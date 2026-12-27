@@ -778,6 +778,7 @@
     "fieldLabel": "照合する項目",
     "fields": {
       "author": "作成者",
+      "ballot_id": "会場投票の投票ID",
       "source_id": "ソース ID",
       "csv_row_id": "CSV 行 ID",
       "email": "メールアドレス",

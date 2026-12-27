@@ -146,6 +146,12 @@ __all__ = [
 # The whole-source erasure's field: the value IS a source id (``source_platform``).
 SOURCE_FIELD: Final = 'source'
 ERASE_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email', SOURCE_FIELD)
+#: (8.01.00, G85) A room vote's ballot id (the voter's device keeps it; the vote page shows it): the prioritization
+#: boards' anonymous ballots of that id, and nothing else (jobs/retention/room_ballots.py). Not an item field: an
+#: erasure by it reads no item (``erase_filter`` never sees it), so it is kept apart from ``ERASE_FIELDS``; the
+#: settings API takes it beside them (``REQUEST_FIELDS``), in a workspace too.
+BALLOT_FIELD: Final = 'ballot_id'
+REQUEST_FIELDS: Final = (*ERASE_FIELDS[:-1], BALLOT_FIELD, SOURCE_FIELD)
 # The erasure fields that name one person the same wherever their data is: the ones that reach every workspace.
 # An email only: an author is a display name, not unique even within one source.
 PERSON_FIELDS: Final = ('email',)

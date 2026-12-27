@@ -220,7 +220,8 @@ export function defaultSourceProfile(id: string, label = id, pii: PiiPolicy = 'r
 // ── Erasure ─────────────────────────────────────────────────────────────────
 
 /** The person fields of the erasure form. */
-export const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email'] as const
+// (8.01.00, G85) and a room vote's ballot id (the vote page shows it): the boards' anonymous ballots, never a source.
+export const ERASURE_FIELDS = ['author', 'source_id', 'csv_row_id', 'email', 'ballot_id'] as const
 export type ErasureField = typeof ERASURE_FIELDS[number]
 /** A job's field: a person field, or `source` for a whole-source erasure. */
 const SOURCE_ERASURE_FIELD = 'source'
@@ -230,6 +231,7 @@ export type ErasureJobField = typeof JOB_FIELDS[number]
 const ERASURE_PHASES = [
   'registries', 'items', 'form_tests', 'exports', 'radar', 'boards', 'members', 'raw', 'lineage', 'workspace_projects',
   'workspace_lineage', 'participants', 'email_senders', 'agent_memory', 'board_ballots', 'engineering_lineage',
+  'room_ballots',
 ] as const
 
 const ERASURE_STATUSES = ['queued', 'running', 'completed', 'failed'] as const

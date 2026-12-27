@@ -153,17 +153,19 @@ from shared.model_fallback import error_code
 from shared.model_picks import deployment_floor, picks_key
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
+from shared.prioritization_keys import ROOM_BALLOT_ID_RE
 from shared.project_gate import caller_from_event
 from shared.project_request_scope import DEPLOYMENT, ProjectScope, project_scope
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
 from shared.retention import (
-    ERASE_FIELDS,
+    BALLOT_FIELD,
     ERASURE_ID_RE,
     ERASURE_JOB_COUNTERS,
     ERASURE_JOB_PK,
     ERASURE_JOB_PREFIX,
     ERASURE_OPTIONAL_COUNTERS,
+    REQUEST_FIELDS,
     SOURCE_FIELD,
     reaches_workspaces,
 )
@@ -3175,8 +3177,8 @@ def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureReq
 def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, str, str | None]:
     """``(field, value, source)`` from a POST body, or 400."""
     field = body.get('field')
-    if field not in ERASE_FIELDS:
-        raise ValidationError(f"field must be one of: {', '.join(ERASE_FIELDS)}")
+    if field not in REQUEST_FIELDS:
+        raise ValidationError(f"field must be one of: {', '.join(REQUEST_FIELDS)}")
     value = body.get('value')
     if not isinstance(value, str) or not value.strip() or len(value) > MAX_ERASURE_VALUE_CHARS:
         raise ValidationError(f'value must be a non-empty string of at most {MAX_ERASURE_VALUE_CHARS} characters')
@@ -3190,6 +3192,11 @@ def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, 
     if field == SOURCE_FIELD:
         source_value, source_id = _whole_source_request(body, value.strip(), source, context)
         return field, source_value, source_id
+    if field == BALLOT_FIELD:
+        # (8.01.00, G85) a room vote's ballot id, as the vote page shows it: the boards' room ballots only, no source
+        if source is not None or not ROOM_BALLOT_ID_RE.fullmatch(value.strip().lower()):
+            raise ValidationError('ballot_id must be the 32-character id the vote page shows, with no source')
+        return field, value.strip().lower(), None
     return field, value.strip(), source
 
 

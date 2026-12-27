@@ -897,8 +897,16 @@ How it works:
   --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them. Without a user pool (`USER_POOL_ID`
   empty) the phase does not apply; every build hands the worker the pool. Erasures by author, source id,
   CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
-  deployment erasure that names a person. Not reached: room votes (below), and the setup's `updated_by` after the
+  deployment erasure that names a person. Not reached: the setup's `updated_by` after the
   account is deleted (the name travels with the job, it is not saved).
+- **Room votes** (since 8.01.00, `lambda/jobs/retention/room_ballots.py`). A room vote's ballot
+  (`BALLOT#<row>#anon:<ballot id>`) holds no person key; its optional `display_name` is the voter's own text. The vote
+  page shows the voter the ballot's id once it is recorded, and an erasure with `field: ballot_id` and that id (32
+  characters, never with a source; a workspace's admins in their workspace) deletes it: the deployment's job on its own
+  board and every listed workspace's (the migration's copy in `default` among them), a workspace's own job on its own
+  board, one conditioned delete each, the job's record first (`AUDIT#tombstone#prioritization` / `room#<job>`, then
+  `…#done`, naming nothing but the job and its legal basis), each workspace's exports closed before its ballot goes;
+  counted in `board_ballots_erased`. Such a job walks only the boards and the exports.
 - **Radar's savers and requesters** (`lambda/jobs/retention/person_fields.py`). The same walk
   takes the person off each scope's Radar rows that record who saved or started them, as that scope's board ends:
   `updated_by` on `SETTINGS#radar` / `config` and `brands` (the saver's username or `sub`) and `requested_by` on
@@ -1211,7 +1219,6 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | Archives named before 3.06.00 for ids that were not filename-safe | `raw/<source>/…` | See the archive naming note above |
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
-| A room vote on the prioritization board (a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
 | A workspace's engineering data for a workspace the listing no longer names | `voc-engineering` / `voc-agents` / voc-eng-workspace under `WS#<ws>#…`, `ISSUE_RUN#<ws>`, `ws/<ws>/…` | The deployment's erasure walks every workspace the platform lists (8.00.00 per workspace, `lambda/jobs/retention/engineering_scopes.py`); a deleted workspace's engineering rows go with its hard delete. The walk pages the listing by workspace id (8.00.00 W7b: `gsi1-listing-by-id`), so a rename while it runs moves no workspace out of its reach |
 

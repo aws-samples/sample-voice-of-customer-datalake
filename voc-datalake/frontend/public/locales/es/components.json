@@ -802,6 +802,7 @@
     "fieldLabel": "Coincidir por",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Id de voto en sala",
       "source_id": "Id de origen",
       "csv_row_id": "Id de fila CSV",
       "email": "Correo electrónico",

@@ -778,6 +778,7 @@
     "fieldLabel": "Abgleich nach",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Stimmzettel-ID einer Raumabstimmung",
       "source_id": "Quell-ID",
       "csv_row_id": "CSV-Zeilen-ID",
       "email": "E-Mail",

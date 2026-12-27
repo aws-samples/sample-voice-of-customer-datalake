@@ -190,13 +190,17 @@ function VotePanel({
   )
 }
 
-function BallotRecorded({ title, text }: { readonly title: string; readonly text: string }): ReactElement {
+function BallotRecorded({ title, text, erasureNote }: {
+  readonly title: string; readonly text: string; readonly erasureNote: string | null
+}): ReactElement {
   return (
     <div role="status" className="bg-ok-subtle border border-ok/30 rounded-lg p-4 flex items-start gap-3">
       <CheckCircle2 size={20} className="text-ok shrink-0 mt-0.5" aria-hidden="true" />
       <div className="space-y-1">
         <h2 className="text-sm font-semibold text-text-strong">{title}</h2>
         <p className="text-sm text-text">{text}</p>
+        {/* (8.01.00) The ballot's id, the one way to ask for this anonymous ballot's erasure. */}
+        {erasureNote === null ? null : <p className="text-xs text-muted break-all">{erasureNote}</p>}
       </div>
     </div>
   )
@@ -222,6 +226,7 @@ export default function Vote(): ReactElement {
   const { sessionId = '' } = useParams()
   const [failure, setFailure] = useState<BallotFailure | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [ballotId, setBallotId] = useState('')
 
   const { data: session, isPending, isError } = useQuery({
     queryKey: ['ballot-session', sessionId],
@@ -249,6 +254,7 @@ export default function Vote(): ReactElement {
     onSuccess: (result) => {
       if (result.ok) {
         storeBallotId(sessionId, result.ballotId)
+        setBallotId(result.ballotId)
         setSubmitted(true)
         setFailure(null)
         return
@@ -269,7 +275,10 @@ export default function Vote(): ReactElement {
     switch (view.kind) {
       case 'loading': return <BallotLoading label={t('ballot.loading')} />
       case 'message': return <VotePanel title={view.title}>{view.text}</VotePanel>
-      case 'done': return <BallotRecorded title={t('ballot.done.title')} text={t('ballot.done.description')} />
+      case 'done': return (
+        <BallotRecorded title={t('ballot.done.title')} text={t('ballot.done.description')}
+          erasureNote={ballotId === '' ? null : t('ballot.done.erasureId', { id: ballotId })} />
+      )
       case 'form':
         // ONE branch with and without the notice, so a refusal of this ballot
         // keeps the form mounted — and the sliders and note as the submitter

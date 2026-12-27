@@ -826,6 +826,7 @@
     "fieldLabel": "Dopasuj według",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Identyfikator karty głosowania na sali",
       "source_id": "Identyfikator źródła",
       "csv_row_id": "Identyfikator wiersza CSV",
       "email": "E-mail",

@@ -14,10 +14,16 @@ Rows sit in the SAME partition as their ballots on purpose: the page reads the p
 whole, so rows arrive with the ballots in one query, and a row and the ballots keyed to it
 stay in one place (a row delete removes both).
 """
+import re
 from typing import Final
 
 PRIORITIZATION_PK: Final = 'PRIORITIZATION'
 BALLOT_SK_PREFIX: Final = 'BALLOT#'
+#: A room vote's reviewer kind (``anon:{ballot_id}``, api/ballots_handler.py ``REVIEWER_KIND_ANON``) and its ballot id's
+#: shape: 32 lowercase hex characters (``BALLOT_ID_BYTES`` 16, ``secrets.token_hex``). An erasure by ``ballot_id``
+#: (8.01.00, G85; jobs/retention/room_ballots.py) takes one of that shape only.
+ROOM_BALLOT_KIND: Final = 'anon'
+ROOM_BALLOT_ID_RE: Final = re.compile(r'\A[0-9a-f]{32}\Z')
 ROW_SK_PREFIX: Final = 'ROW#'
 # A project's row count (8.00.00, shared/prioritization_row_counts.py): ``ROWCOUNT#{project_id}`` / ``rows``. Never
 # ``ROW#``-prefixed, so no row reader takes it for a row.

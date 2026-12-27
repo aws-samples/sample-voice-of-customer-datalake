@@ -132,10 +132,14 @@ keeps the deleted rows for up to 35 days, as for every erasure. The same erasure
 where it names them (a missing `acknowledged_by` marks an erased acknowledger) and turns `CONFIG.updated_by` into "Team
 member" where they saved it (matched by the editor's sub the setup keeps, `updated_by_sub`, never shown; a setup saved before it was kept is never rewritten: when its label is their username or name, compared as stored, it is listed on the erasure's review list as `prioritization/config`, for an admin to re-save if it was them, which puts the saving admin's own name), cutting `acknowledged_at` and `updated_at` to the day. The deployment's
 erasure walks the deployment's board and every workspace's (a former member's ballots stay on a board they left); a
-workspace's own erasure, that workspace's board only. A room vote (`anon:`) is not reached: it holds no person key, and
-its optional `display_name` is the voter's own words; the device keeps the vote's `ballot_id`, so a fix needs an
-erasure path that accepts it (a known gap against TENETS.md D5). The same holds for the copy of a room vote that the
-operator-run migration into `default` makes.
+workspace's own erasure, that workspace's board only. A room vote (`anon:`) holds no person key, and
+its optional `display_name` is the voter's own words; since 8.01.00 it is erased by its `ballot_id`, which the vote
+page shows the voter once their ballot is recorded: an admin starts an erasure with `field: ballot_id` and that id
+(`POST /settings/erasure`, Administration → Privacy & access; 32 characters, no source), and voc-retention deletes that
+ballot on every board the job walks (the deployment's job: its own board and every listed workspace's, the copy the
+migration into `default` made among them; a workspace's own job: its board), its notes and name with it, the job's
+record first (`AUDIT#tombstone#prioritization` / `room#{job}`, naming nothing but the job and its legal basis;
+`lambda/jobs/retention/room_ballots.py`), counted in `board_ballots_erased`.
 
 ### Orphaned ballots
 

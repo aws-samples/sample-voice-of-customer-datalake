@@ -200,6 +200,7 @@ from jobs.retention import (
     radar_walk,
     registries,
     review_backfill,
+    room_ballots,
     saved_links,
     voice_scratch,
     workspaces,
@@ -256,6 +257,7 @@ from shared.platform_workspaces import (
     migrating_default,
 )
 from shared.retention import (
+    BALLOT_FIELD,
     BOARD_COUNTER,
     SOURCE_FIELD,
     STORE_FEEDBACK,
@@ -312,6 +314,8 @@ PHASE_EMAIL_SENDERS: Final = 'email_senders'
 PHASE_SAVED_LINKS: Final = 'saved_links'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
+#: (8.01.00, G85) An erasure by ``ballot_id``: a room vote's anonymous ballots (room_ballots.py).
+PHASE_ROOM_BALLOTS: Final = 'room_ballots'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
@@ -668,7 +672,7 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
         if deployment_frozen(listing):
             raise CutOverUnderway
         return scope
-    if field not in WORKSPACE_ERASE_FIELDS:
+    if field not in WORKSPACE_ERASE_FIELDS and field != BALLOT_FIELD:
         raise ValueError('This erasure cannot name a workspace')
     return scope
 
@@ -1308,6 +1312,13 @@ def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_BOARD_BALLOTS, cursor, eraser.step)
 
 
+def _erase_room_ballots(walk: Walk, cursor: dict | None) -> dict | None:
+    """Delete a room vote's anonymous ballots of the erased ballot id, on every board the job walks
+    (``room_ballots.py``), step by step."""
+    eraser = room_ballots.RoomBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), walk.clock)
+    return _step_walk(walk, PHASE_ROOM_BALLOTS, cursor, eraser.step)
+
+
 def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
     """Remove the erased review ids the engineering runs and the issues' run claims keep
     (``engineering_lineage.py``)."""
@@ -1350,6 +1361,10 @@ def _phases(walk: Walk) -> list[str]:
     2b's review, D5): a window may fail closed as it reaches them (``_walk_phases``), every other mark made by then."""
     if walk.owed_only:
         return [PHASE_REGISTRIES, PHASE_LINEAGE]
+    if room_ballots.applies(walk.run):
+        # (8.01.00, G85) An erasure by a room vote's ballot id reaches those ballots only (no item, row or person
+        # holds the id), then the exports of each workspace it deleted one in.
+        return [PHASE_ROOM_BALLOTS, PHASE_EXPORTS]
     # (8.00.00, G210) The quarantined messages after the form tests, in every run: the phase decides what it reaches.
     phases = [PHASE_ITEMS, PHASE_FORM_TESTS, PHASE_QUARANTINE]
     first = _first_phases(walk)
@@ -1549,6 +1564,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_SAVED_LINKS: _erase_saved_links,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
+    PHASE_ROOM_BALLOTS: _erase_room_ballots,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,
 }
 

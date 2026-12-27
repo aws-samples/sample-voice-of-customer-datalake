@@ -802,6 +802,7 @@
     "fieldLabel": "Corresponder por",
     "fields": {
       "author": "Autor",
+      "ballot_id": "Id de voto na sala",
       "source_id": "Id de origem",
       "csv_row_id": "Id da linha CSV",
       "email": "E-mail",

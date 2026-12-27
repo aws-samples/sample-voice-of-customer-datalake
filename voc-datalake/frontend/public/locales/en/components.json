@@ -778,6 +778,7 @@
     "fieldLabel": "Match on",
     "fields": {
       "author": "Author",
+      "ballot_id": "Room vote ballot id",
       "source_id": "Source id",
       "csv_row_id": "CSV row id",
       "email": "Email",
