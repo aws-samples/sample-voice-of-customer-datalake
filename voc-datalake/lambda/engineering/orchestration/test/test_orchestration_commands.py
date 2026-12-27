@@ -86,15 +86,16 @@ def test_promote_pending_moves_what_the_platform_now_offers_bumps_the_version_an
     # Two cards as they were before the platform offered what they had pending (the fixer's 7.56.00 promotion of
     # read_skill and the understander's 7.50.00 one undone).
     _replace(root / 'agents' / 'fixer' / 'agent.yaml', {
-        'submit_work, read_issue, read_skill,\n': 'submit_work, read_issue,\n',
+        'submit_work, read_issue, read_skill, report_progress': 'submit_work, read_issue, report_progress',
         'broker_ops: [read]\n': 'pending_tools: [read_skill]\nbroker_ops: [read]\n'})
     _replace(root / 'agents' / 'understander' / 'agent.yaml', {
-        ('tools: [read_file, list_files, read_issue, write_triage, post_comment, label_issue, read_tenets, '
-         'write_tenets,\n        read_pack, read_skill, report_progress, save_checkpoint, finish]\n'
-         'skills: [understand-plan, understand-docs, technical-writing]\nbroker_ops: [read, post_comment, '
+        ('tools: [read_file, list_files, kb_query, kb_changed_since, read_issue, write_triage, post_comment, '
+         'label_issue,\n        read_tenets, write_tenets, read_pack, read_skill, report_progress, save_checkpoint, '
+         'finish]\nskills: [understand-plan, understand-docs, technical-writing]\nbroker_ops: [read, post_comment, '
          'label_issue]\n'): (
-            'tools: [read_file, list_files, read_tenets, write_tenets, read_pack, read_skill, report_progress, '
-            'save_checkpoint, finish]\npending_tools: [read_issue, write_triage, post_comment, label_issue]\n'
+            'tools: [read_file, list_files, kb_query, kb_changed_since, read_tenets, write_tenets, read_pack, '
+            'read_skill,\n        report_progress, save_checkpoint, finish]\n'
+            'pending_tools: [read_issue, write_triage, post_comment, label_issue]\n'
             'skills: [understand-plan, understand-docs, technical-writing]\n'
             'broker_ops: [read, post_comment]\npending_broker_ops: [label_issue]\n')})
     # The harness offers the fixer its read_skill but not yet the understander its four tools; the broker grants the
@@ -104,12 +105,12 @@ def test_promote_pending_moves_what_the_platform_now_offers_bumps_the_version_an
         spec for spec in tools.role_specs(role) if role != 'understander' or spec.name not in triage))
     moved = promote.promote(root)
     assert [str(item) for item in moved] == [
-        'fixer: tool read_skill (template version 5 -> 6)',
-        'understander: broker op label_issue (template version 6 -> 7)']
+        'fixer: tool read_skill (template version 7 -> 8)',
+        'understander: broker op label_issue (template version 8 -> 9)']
     fixer = read_yaml(root / 'agents' / 'fixer' / 'agent.yaml', root)
     assert (fixer['version'], fixer['tools'][-4:], 'pending_tools' in fixer) == (
-        6, ['read_skill', 'report_progress', 'save_checkpoint', 'finish'], False)
-    assert 'voc-template-version: 6' in (root / 'agents' / 'fixer' / 'SKILL.md').read_text(encoding='utf-8')
+        8, ['read_skill', 'report_progress', 'save_checkpoint', 'finish'], False)
+    assert 'voc-template-version: 8' in (root / 'agents' / 'fixer' / 'SKILL.md').read_text(encoding='utf-8')
     understander = read_yaml(root / 'agents' / 'understander' / 'agent.yaml', root)
     assert (understander['broker_ops'], 'pending_broker_ops' in understander) == (
         ['read', 'post_comment', 'label_issue'], False)

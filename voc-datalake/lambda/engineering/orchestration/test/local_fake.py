@@ -910,7 +910,7 @@ def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issu
                                         language=case.language, shard='pr_files/1')],
             ('pr-reviewer-2', lambda: run.agent('pr-reviewer-2', [
                 [use('read_pull_request_files')], [use('read_file', path=case.source)],
-                [use('write_findings', package='.', shard='pr_files/1', findings=_review_findings(check))],
+                [use('write_findings', package='.', shard='review', findings=_review_findings(check))],
                 [use('write_review', verdict='request_changes',
                      reasons=['an off-by-one twice and a unit mismatch in export_pages.py'])],
                 _finish('three findings written on pr_files/1')])))
@@ -926,7 +926,11 @@ def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issu
         errors = run.coordinate(
             [[use('read_flow')], *_post('pr-reviewer', 'comment', 'task-2', 'Leave the review comments',
                                         language=case.language)],
+            # (its skill's steps: the blocking findings its comment leads with are its own too, so its
+            # request_changes names them, review_tools.py ``_judged``)
             ('pr-reviewer-3', lambda: run.agent('pr-reviewer-3', [
+                [use('read_file', path=case.source)],
+                [use('write_findings', package='.', shard='comment', findings=_review_findings(check))],
                 [use('post_comment', body='Three problems in export_pages.py: see the findings.')],
                 [use('write_review', verdict='request_changes',
                      reasons=['an off-by-one twice and a unit mismatch in export_pages.py'])],

@@ -3,6 +3,8 @@
 ::
 
     ws/<ws>/runs/<run>/<agent>/commits/<sha>/<package>/attempt-<n>/<shard>.jsonl   findings (voc-finding/1 lines)
+    ws/<ws>/runs/<run>/<agent>/commits/<sha>/<package>/attempt-<n>/listing.json    a mapper's listing of its package,
+                                                                                    beside its notes (8.00.00)
     ws/<ws>/runs/<run>/<agent>/commits/<sha>/_<kind>/attempt-<n>/<name>             gate outputs, logs, patches, checkpoints,
                                                                                     transcripts, a triage (7.50.00),
                                                                                     tenets (7.52.00), a review (7.54.00),
@@ -31,6 +33,7 @@ from engineering.bus.schema import WS as _WS
 
 # A commit, by its full hash (SHA-1 or SHA-256): the workspace is content-addressed by commit, never abbreviated.
 from engineering.runtime.checkpoints import SHA
+from engineering.runtime.listing import LISTING_FILE
 from engineering.runtime.outputs import encode_package as harness_encode_package
 
 #: The kinds of non-finding artifact an agent writes under a commit.
@@ -137,7 +140,9 @@ def parse_agent_key(key: str) -> AgentKey | None:
     kind = middle[1:] if middle[1:] in ARTIFACTS and middle.startswith('_') else ''
     package = ''
     if not kind:
-        decoded = _decode_package(middle) if name.endswith('.jsonl') and _ENCODED.fullmatch(middle) else None
+        # (a package's objects: its shards' ``.jsonl`` and, 8.00.00, its mapper's listing, runtime/listing.py)
+        packaged = name.endswith('.jsonl') or name == LISTING_FILE
+        decoded = _decode_package(middle) if packaged and _ENCODED.fullmatch(middle) else None
         if not decoded:
             return None
         package = decoded

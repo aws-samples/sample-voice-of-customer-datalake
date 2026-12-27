@@ -14,7 +14,7 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Literal
 
 from engineering.runtime import egress
@@ -99,7 +99,11 @@ class LocalAgentRuntime:
             result = self._running(vm).runner.poll(exec_id)
         except KeyError as error:
             raise RuntimeRefused(f'unknown exec {exec_id}') from error
-        return None if result is None else ExecResult(**result)
+        if result is None:
+            return None
+        # The runner's poll answers more than a finished command (8.00.00: each stream's size, which ``output`` pages);
+        # the runtime keeps ExecResult's fields alone, as runtime/agentcore.py ``poll_exec`` does.
+        return ExecResult(**{field.name: result[field.name] for field in fields(ExecResult) if field.name in result})
 
     def state_of(self, vm: RuntimeSession) -> str:
         """``running``, ``suspended`` (held) or ``terminated`` (ended), for a test to read."""
