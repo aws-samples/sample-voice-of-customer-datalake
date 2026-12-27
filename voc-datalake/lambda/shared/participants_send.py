@@ -171,8 +171,8 @@ def _send_one(job: _Job, ask: Mapping[str, Any], row: Mapping[str, Any], person:
         if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED, workspace=job.workspace):
             bump_count(table, ask_id, 'skipped', workspace=job.workspace)
             if sender:
-                claim_send(table, int(settings['daily_send_cap']), sender)
-    elif (refusal := claim_send(table, int(settings['daily_send_cap']), sender)) is not None:
+                claim_send(table, int(settings['daily_send_cap']), sender, workspace=job.workspace)
+    elif (refusal := claim_send(table, int(settings['daily_send_cap']), sender, workspace=job.workspace)) is not None:
         job.settle(ask_id, person_id, RCPT_FAILED, 'failed', error=refusal)
     else:
         job.pacer.wait()

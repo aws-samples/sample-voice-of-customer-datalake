@@ -5,8 +5,9 @@
 Tokens are minted at SEND time, one per email: ``TOKEN#{sha256}`` / ``RESPONSE``
 (attributes a form answer to the recipient) and ``TOKEN#{sha256}`` / ``UNSUB``
 (unsubscribes the person). Only the hash is stored; the plaintext is in the email.
-``SENDCOUNT#{day}`` / ``COUNT`` counts the emails sent per UTC day and ``SENDCOUNT#{day}`` /
-``SENDER#{sub}`` those of one sender's asks (TTL +3 days).
+``SENDCOUNT#{day}`` / ``COUNT`` counts the emails sent per UTC day, every scope's, ``SENDCOUNT#{day}`` /
+``SCOPE#{ws}`` those of one workspace's asks (8.00.00, G24) and ``SENDCOUNT#{day}`` / ``SENDER#{sub}`` those of one
+sender's asks (TTL +3 days; counts only, on the deployment's one sending account).
 
 In a workspace (7.454.00, working; docs/multi-workspace.md, the project plan, 3d) the asks, their recipients and
 mirrors and their listing are the workspace's own (shared/participants_keys.py ``ask_partition``,
@@ -51,6 +52,7 @@ from shared.participants_keys import (
     person_partition,
     token_index_key,
 )
+from shared.participants_settings import MAX_DAILY_CAP
 from shared.participants_store import remember_token
 from shared.participants_tables import delete_many, rows_by_id_in, scoped_rows
 from shared.scoped_query import iter_partition
@@ -69,6 +71,11 @@ CAP_SENDER_FIELD: Final = 'cap_sender'
 SENDER_CAP_REFUSAL: Final = 'sender_daily_cap'
 DAILY_CAP_REFUSAL: Final = 'daily_cap'
 SEND_COUNT_TTL: Final = timedelta(days=3)
+#: The limit on every scope's emails of a day together, when a workspace's ask counts one (8.00.00, G24): the most
+#: any one scope's ``daily_send_cap`` may be (shared/participants_settings.py), the total the shared count already held
+#: before (a cap was checked against every scope's count). The SES account's own quota stays the deployment's, by
+#: design.
+DEPLOYMENT_DAILY_CEILING: Final = MAX_DAILY_CAP
 RCPT_QUEUED: Final = 'queued'
 RCPT_SENT: Final = 'sent'
 RCPT_FAILED: Final = 'failed'
@@ -422,6 +429,12 @@ def _count_key(day: str) -> dict[str, str]:
     return {'pk': f'SENDCOUNT#{day}', 'sk': 'COUNT'}
 
 
+def _scope_count_key(day: str, workspace: WorkspaceScope) -> dict[str, str]:
+    """One workspace's count of the day, beside the deployment's in the day's partition: a count, no row of the
+    workspace's own (it expires with the day's rows, as the deployment's does)."""
+    return {'pk': f'SENDCOUNT#{day}', 'sk': f'SCOPE#{workspace.ws}'}
+
+
 def _sender_count_key(day: str, sender: str) -> dict[str, str]:
     return {'pk': f'SENDCOUNT#{day}', 'sk': f'SENDER#{sender}'}
 
@@ -435,7 +448,15 @@ def _sent(table: Any, key: Mapping[str, str]) -> int:
     return int(item.get('count') or 0) if item else 0
 
 
-def sent_today(table: Any) -> int:
+def sent_today(table: Any, *, workspace: WorkspaceScope | None) -> int:
+    """Emails counted today against the scope's own cap: a workspace's own (``SCOPE#{ws}``), or the deployment's
+    (``COUNT``, which is every scope's)."""
+    day = _today().date().isoformat()
+    return _sent(table, _count_key(day) if workspace is None else _scope_count_key(day, workspace))
+
+
+def sent_today_by_everyone(table: Any) -> int:
+    """Emails counted today across every scope (``COUNT``), held under ``DEPLOYMENT_DAILY_CEILING``."""
     return _sent(table, _count_key(_today().date().isoformat()))
 
 
@@ -455,37 +476,47 @@ def _claim(table: Any, key: Mapping[str, str], cap: int, now: datetime) -> bool:
     )
 
 
-def claim_send(table: Any, cap: int, sender: str) -> str | None:
-    """Count one email from ``sender`` against their own cap and today's cap.
+def _claims(day: str, cap: int, sender: str, workspace: WorkspaceScope | None) -> list[tuple[dict[str, str], int, str]]:
+    """Each count one email takes, in order, with its limit and the refusal it answers: the sender's own (when
+    capped), the workspace's own under its cap (in a workspace), and every scope's (``COUNT``): under the scope's cap
+    for the deployment's own ask, under ``DEPLOYMENT_DAILY_CEILING`` for a workspace's."""
+    claims = [(_sender_count_key(day, sender), PER_SENDER_DAILY_CAP, SENDER_CAP_REFUSAL)] if sender else []
+    if workspace is not None:
+        claims.append((_scope_count_key(day, workspace), cap, DAILY_CAP_REFUSAL))
+    claims.append((_count_key(day), cap if workspace is None else DEPLOYMENT_DAILY_CEILING, DAILY_CAP_REFUSAL))
+    return claims
 
-    None when it was counted; otherwise the cap that refused it (``'sender_daily_cap'`` or
-    ``'daily_cap'``), with nothing left counted: a sender claim the deployment cap then refuses
-    (or fails on) is given back. An ask without a capped sender (an administrator's, or one created
-    before 5.65) counts against the deployment cap only, never one shared empty-sender bucket.
-    The counts are the deployment's whatever the ask's scope (7.454.00): one sending account, one quota.
+
+def claim_send(table: Any, cap: int, sender: str, *, workspace: WorkspaceScope | None) -> str | None:
+    """Count one email from ``sender`` of an ask in ``workspace`` (None: the deployment's) against every limit it meets.
+
+    None when it was counted; otherwise the limit that refused it (``'sender_daily_cap'`` or ``'daily_cap'``), with
+    nothing left counted: each claim made before a refusal (or a failure) is given back. An ask without a capped sender
+    (an administrator's, or one created before 5.65) takes no sender count, never one shared empty-sender bucket. A
+    workspace's emails count against its own ``cap`` (``SCOPE#{ws}``), so another workspace's sends never use it up,
+    and with every scope's under ``DEPLOYMENT_DAILY_CEILING`` (8.00.00, G24): one sending account. The sender's own cap
+    is the person's, whichever scope they send in.
     """
     now = _today()
-    day = now.date().isoformat()
-    if not sender:
-        return None if _claim(table, _count_key(day), cap, now) else DAILY_CAP_REFUSAL
-    sender_key = _sender_count_key(day, sender)
-    if not _claim(table, sender_key, PER_SENDER_DAILY_CAP, now):
-        return SENDER_CAP_REFUSAL
-    try:
-        counted = _claim(table, _count_key(day), cap, now)
-    except Exception:
-        _give_back(table, sender_key)
-        raise
-    if counted:
-        return None
-    _give_back(table, sender_key)
-    return DAILY_CAP_REFUSAL
+    taken: list[dict[str, str]] = []
+    for key, limit, refusal in _claims(now.date().isoformat(), cap, sender, workspace):
+        try:
+            counted = _claim(table, key, limit, now)
+        except Exception:
+            _give_back(table, taken)
+            raise
+        if not counted:
+            _give_back(table, taken)
+            return refusal
+        taken.append(key)
+    return None
 
 
-def _give_back(table: Any, sender_key: Mapping[str, str]) -> None:
-    """Undo one sender claim; a failure only leaves that sender one email short today (logged)."""
-    try:
-        table.update_item(Key=dict(sender_key), UpdateExpression='ADD #c :minus',
-                          ExpressionAttributeNames={'#c': 'count'}, ExpressionAttributeValues={':minus': -1})
-    except (ClientError, BotoCoreError):
-        logger.warning('Could not give back a sender send claim', extra={'day_key': sender_key.get('pk')})
+def _give_back(table: Any, keys: Sequence[Mapping[str, str]]) -> None:
+    """Undo each claim of ``keys``; a failure only leaves that count one email short today (logged)."""
+    for key in keys:
+        try:
+            table.update_item(Key=dict(key), UpdateExpression='ADD #c :minus',
+                              ExpressionAttributeNames={'#c': 'count'}, ExpressionAttributeValues={':minus': -1})
+        except (ClientError, BotoCoreError):
+            logger.warning('Could not give back a send claim', extra={'day_key': key.get('pk')})

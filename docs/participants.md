@@ -27,7 +27,7 @@ Settings (`SETTINGS` / `engagement` in the participants table):
 |---|---|---|
 | `company_domains` | `[]` | Up to 20 lower-case domains. Also the audience of every `company` [feedback board](feature-requests.md#who-sees-a-board) and part of the boards' sign-up rule (an exact domain match; a subdomain is a different domain). Edited with the boards in the UI. |
 | `allow_external_people` | `true` | When false, a NEW person must have a company-domain address (for anyone but an administrator, a known one too: the email probes). Existing people are never removed. |
-| `daily_send_cap` | `500` | 1–5000 emails per UTC day, for the whole deployment. A non-administrator's own asks also stop at **50 emails a UTC day** (fixed; an administrator, who sets this cap, is bounded by it alone; `PER_SENDER_DAILY_CAP` in `shared/participants_asks.py`): checked before queueing (429 `sender_daily_cap`) and on every send (that recipient fails with `sender_daily_cap`), counted in `SENDCOUNT#{day}` / `SENDER#{sub}` |
+| `daily_send_cap` | `500` | 1–5000 emails per UTC day, for the scope's own asks (a workspace's count is its own, `SENDCOUNT#{day}` / `SCOPE#{ws}`; every scope's together stay under 5,000 a day, the deployment's ceiling). A non-administrator's own asks also stop at **50 emails a UTC day** (fixed; an administrator, who sets this cap, is bounded by it alone; `PER_SENDER_DAILY_CAP` in `shared/participants_asks.py`): checked before queueing (429 `sender_daily_cap`) and on every send (that recipient fails with `sender_daily_cap`), counted in `SENDCOUNT#{day}` / `SENDER#{sub}` |
 | `sender_name` | the brand name | Up to 80 characters, the From display name |
 
 ## API
@@ -42,7 +42,10 @@ call them: an editor or a viewer gets **403** "A workspace's participants are it
 admin of this workspace.", and a non-member the workspace's one 404. The settings read is any member's. An ask's
 project and a link's project are the workspace's own (another scope's project id is a 404), an ask's form is one of
 the workspace's forms (`form_not_found` otherwise), and its emails use the workspace's settings (sender name, daily
-cap), counted on the deployment's one sending account. The admin rules below ("admin", "an administrator's") mean
+cap). The cap counts the workspace's own emails (`SENDCOUNT#{day}` / `SCOPE#{ws}`), so another workspace's sends never
+use it up; every scope's emails together stay under the deployment's ceiling of 5,000 a day (`DEPLOYMENT_DAILY_CEILING`
+in `shared/participants_asks.py`, the most one scope may set), on the deployment's one sending account, whose SES quota
+stays the deployment's by design. A person's own 50 a day is theirs whichever scope they send in. The admin rules below ("admin", "an administrator's") mean
 the workspace's admin there.
 
 **Outside a workspace** access is "every signed-in user" unless the table says otherwise; every read of people,
@@ -215,7 +218,8 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `ASK#{id}` | `META` / `RCPT#{person}` | the ask (with `counts`) and each recipient's status |
 | `TOKEN#{sha256(token)}` | `RESPONSE` / `UNSUB` | what a token in an email may do |
 | `SETTINGS` | `engagement` | the settings above |
-| `SENDCOUNT#{day}` | `COUNT` | emails sent that UTC day (expires after 3 days) |
+| `SENDCOUNT#{day}` | `COUNT` | emails sent that UTC day, every scope's (expires after 3 days) |
+| `SENDCOUNT#{day}` | `SCOPE#{ws}` | one workspace's emails that UTC day, held to its own `daily_send_cap` (expires after 3 days) |
 | `AUDIT#delete` | `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`): ids and the actor's `{sub, kind}` only, no `ttl` ([project-workspace.md](project-workspace.md#deleting)) |
 | `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one |
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one |
@@ -226,8 +230,8 @@ Every key above is built in `voc-datalake/lambda/shared/participants_keys.py` (t
 workspace's index `WS#{ws}#PARTICIPANTS`; so are the engagement settings (`WS#{ws}#SETTINGS`), the asks
 (`WS#{ws}#ASK#…`, `WS#{ws}#ASKS`) and the tokens (deployment-wide `TOKEN#…` rows naming the workspace, listed
 in its index). Every route writes them for a request naming the workspace (8.00.00), and an ask's send job carries
-the workspace in its event (`workspace_id`); the daily send counters stay the deployment's, one sending account
-([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
+the workspace in its event (`workspace_id`); each email counts against the workspace's own count and every scope's
+under the deployment's ceiling, on one sending account ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3)).
 
 ## Privacy
 
