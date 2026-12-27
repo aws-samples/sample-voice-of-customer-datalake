@@ -18,6 +18,7 @@ from moto_helpers import pk_sk_table
 from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import project_access
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
+from shared.prototype_pins import scoped_pin_form_id
 from shared.prototypes import prototype_s3_key
 
 OWNER = {'sub': 'owner-sub', 'cognito:username': 'olivia', 'email': 'olivia@example.com'}
@@ -61,6 +62,7 @@ DIRECTORY = [
 def aws():
     with mock_aws():
         table = pk_sk_table('test-projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
+        pk_sk_table('test-aggregates')   # (a prototype's copy makes its own pin form there, G234)
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         yield table, s3
@@ -256,7 +258,10 @@ class TestDuplicate:
         assert status == 200
         new_id = body['document']['document_id']
         copied = s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('dst', new_id, workspace=None))['Body'].read()
-        assert copied == b'<html>x</html>'
+        # (8.00.00, G234: the source's page with the copy's own pin form's widget, never the source's form)
+        own_form = scoped_pin_form_id(new_id, workspace=None)
+        assert (b'x' in copied, own_form.encode() in copied,
+                scoped_pin_form_id('prototype_a', workspace=None).encode() in copied) == (True, True, False)
         assert s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('src', 'prototype_a', workspace=None))
 
     def test_target_requires_edit_and_hides_its_existence(self, call, aws):

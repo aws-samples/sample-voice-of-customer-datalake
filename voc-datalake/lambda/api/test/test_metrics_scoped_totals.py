@@ -97,14 +97,15 @@ def test_category_restricted_sentiment_walk_is_complete(world, api_gateway_event
 
 
 def test_capped_source_restricted_walk_names_where_it_stopped(world, api_gateway_event, lambda_context):
-    # A source rule cannot use the counters: the item walk serves both routes and
-    # hits the cap (3 visible web rows a day; the cap of 4 cuts yesterday after one), so both
-    # say partial, that a ROW cap stopped them, and that only today was read in full:
-    # yesterday was cut part-way and is not claimed (it once was, labelled 'time_budget').
+    # A source rule cannot use the counters: the item walk serves both routes. Since 8.00.00 (G216) an explicit
+    # grant is never pushed down (it admits a source by its name's key too, which no IN of the granted ids names), so
+    # the cap of 4 counts the rows read: today's newest four, two of them web. Both routes agree, say partial, that a
+    # ROW cap stopped them, and claim no day read in full: today was cut part-way (it once was, labelled
+    # 'time_budget').
     world({'categories': ['*'], 'sources': ['web']})
     summary = _get(api_gateway_event, lambda_context, '/metrics/summary')
     categories = _get(api_gateway_event, lambda_context, '/metrics/categories')
-    assert summary['total_feedback'] == sum(categories['categories'].values()) == 4
+    assert summary['total_feedback'] == sum(categories['categories'].values()) == 2
     for body in (summary, categories):
         assert (body['is_partial'], body['partial_reason']) == (True, 'row_cap')
-        assert body['scanned_through'] == _day(0)
+        assert 'scanned_through' not in body

@@ -236,7 +236,10 @@ class TestSavesAndRevisions:
         assert _call(lambda_context, 'GET', f'/feedback-forms/{fid}')[1]['form']['has_responses'] is True
         with patch.object(world['aggregates'], 'update_item', wraps=world['aggregates'].update_item) as update:
             assert _submit(lambda_context, fid, answer)[0] == 200
-        update.assert_not_called()  # marked once: never a write per submission
+        # marked once: never a write of the form per submission (each one counts against the form's daily cap only,
+        # its FORMSUBMITS# row, 8.00.00: shared/form_submission_cap.py)
+        assert [c.kwargs['Key']['pk'] for c in update.call_args_list if not c.kwargs['Key']['pk'].startswith(
+            'FORMSUBMITS#')] == []
         world['feedback'].put_item(Item=_item(fid, 'f1', '2026-11-18T10:00:00', {'q_reason': {'code': 'slow'}},
                                               ['q_reason']))
         read = _call(lambda_context, 'GET', f'/feedback-forms/{fid}')[1]['form']

@@ -37,6 +37,7 @@ from shared.test.clock import today_utc
 from shared.test.moto_tables import (
     create_pk_sk_table,
     create_projects_table_with_type_index,
+    create_workspaces_table_with_listing_index,
     mark_review_registries_backfilled,
 )
 from shared.test.source_profile_fixtures import put_moved_windows
@@ -217,7 +218,8 @@ def retention_tables() -> Iterator[dict]:
             tables['projects'] = mark_review_registries_backfilled(
                 create_projects_table_with_type_index(retention.PROJECTS_TABLE, resource))
         if retention.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
-            create_pk_sk_table(retention.WORKSPACES_TABLE, resource)
+            # (8.00.00, G210: and a retention window's quarantine pass walks its listing index, as the stack has it)
+            create_workspaces_table_with_listing_index(retention.WORKSPACES_TABLE, resource)
         tables['aggregates'].put_item(Item=PROFILES_ROW)
         # The window the run reads: the platform's row, as the 7.133.00 upgrade step leaves it.
         put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])

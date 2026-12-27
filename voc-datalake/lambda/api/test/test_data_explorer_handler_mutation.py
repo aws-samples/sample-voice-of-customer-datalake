@@ -580,8 +580,10 @@ class TestSavingAnObject:
         # erased-item rule
         stamped = queued.pop('ingested_at')
         assert stamped == STAMPED
+        # (8.00.00, G208: a field the queue's schema does not declare, here the file's `feedback_id`, is folded into
+        # the metadata before the source policy reads it)
         assert (sent['QueueUrl'], queued) == (QUEUE_URL, {
-            'feedback_id': 'f1', 'text': 't', 'pii_policy_applied': 'allow',
+            'text': 't', 'metadata': {'feedback_id': 'f1'}, 'pii_policy_applied': 'allow',
             's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'})
         info.assert_any_call('Sent new raw object to the processing queue')
 

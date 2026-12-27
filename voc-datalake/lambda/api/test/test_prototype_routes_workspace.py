@@ -345,18 +345,20 @@ def test_back_to_vn_in_a_workspace_is_its_next_version_with_its_own_form(world):
 
 def test_a_prototype_duplicated_in_a_workspace_is_copied_under_its_own_keys(world):
     """A's v2 (made in A, so its row names A's own form) copied into A's other project: the copy's row in that
-    project's partition, its object under ``ws/{A}/``; the copy names no form (as a deployment copy), while its HTML
-    keeps the source's widget (the Open item, both scopes); nothing outside A."""
+    project's partition, its object under ``ws/{A}/``; since 8.00.00 (G234) the copy names its own pin form and its
+    HTML carries that form's widget, never the source's, so no copy's pins reach its source's form; nothing outside
+    A."""
     v2 = _call(world, 'save', ED, P_A, WS_A, _doc('A'))[1]['document']['document_id']
     source_form = prototype_pins.scoped_pin_form_id(v2, workspace=SCOPES['A'][1])
     target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
     before = _outside_a(world)
     copy = _duplicated_into(world, v2, target)
     row = world.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{target}', 'sk': f'PROTOTYPE#{copy}'})['Item']
-    assert prototype_pins.PIN_FORM_FIELD not in row
+    own_form = prototype_pins.scoped_pin_form_id(copy, workspace=SCOPES['A'][1])
+    assert row[prototype_pins.PIN_FORM_FIELD] == own_form
     html = object_text(world.s3, BUCKET, prototype_s3_key(target, copy, workspace=SCOPES['A'][1]))
     assert 'A one' in html
-    assert source_form in html
+    assert (own_form in html, source_form in html) == (True, False)
     assert _outside_a(world) == before
 
 

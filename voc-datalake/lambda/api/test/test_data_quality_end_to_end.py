@@ -8,6 +8,7 @@ model, Comprehend and Translate are stubbed.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -62,6 +63,9 @@ def _table(resource, name: str, indexes: list[tuple[str, str, str]]):
 @contextmanager
 def _world() -> Generator[tuple, None, None]:
     with mock_aws():
+        # The raw bucket: a reprocess keeps the item as it was under silver/ before it changes it in place
+        # (shared/silver_provenance.py; no version kept, no change).
+        boto3.client('s3', region_name='us-east-1').create_bucket(Bucket=os.environ['RAW_DATA_BUCKET'])
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         feedback = _table(resource, 'e2e-feedback', [('gsi1-by-date', 'gsi1pk', 'gsi1sk')])
         aggregates = _table(resource, 'e2e-aggregates', [(AGGREGATES_BY_METRIC_TYPE_INDEX, 'metric_type', 'pk')])
