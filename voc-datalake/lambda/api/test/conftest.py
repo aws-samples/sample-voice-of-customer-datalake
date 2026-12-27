@@ -150,6 +150,27 @@ def import_run_rows():
         yield rows
 
 
+def _real_get_ai_mode():
+    from shared import ai_mode
+    return ai_mode.get_ai_mode
+
+
+#: The real mode read, taken at import (before any case runs): ``_ai_driven_by_default`` replaces
+#: ``ai_mode.get_ai_mode`` with a mock answering the default for every case.
+_REAL_GET_AI_MODE = _real_get_ai_mode()
+
+
+@pytest.fixture
+def real_ai_modes(monkeypatch):
+    """The way-of-working reads are real: each person's stored ``USERFLAGS#{sub}`` row, in the case's own moto table.
+    The autouse mock below (never the module's attribute, which only its own patch sets and restores) answers through
+    the real read; monkeypatch puts the mock's ``side_effect`` back after the case, whichever of the two is undone
+    first, so nothing outlives it (ai_mode keeps no cache)."""
+    from shared import ai_mode
+
+    monkeypatch.setattr(ai_mode.get_ai_mode, 'side_effect', _REAL_GET_AI_MODE)
+
+
 @pytest.fixture(autouse=True)
 def _ai_driven_by_default():
     """The PR/FAQ / PRD AI-writing gate (shared/ai_writing.py) reads the caller's way of

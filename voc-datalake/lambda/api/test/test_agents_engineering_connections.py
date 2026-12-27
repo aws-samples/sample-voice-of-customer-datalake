@@ -466,10 +466,11 @@ def writing_env(broker_env: Env, monkeypatch: pytest.MonkeyPatch) -> Env:
 
 
 def done_writes(env: Env) -> list[dict[str, Any]]:
-    """The results of the broker's done writes (its claim rows)."""
+    """The results of the broker's done writes (its claim rows; since 8.00.00 the partition also keeps each accepted
+    write's create-only audit row, connectors/records.py ``WriteClaims.audit``, which has no state)."""
     rows = env.engineering.scan(TableName=TABLE)['Items']
     return [json.loads(row['result']['S']) for row in rows
-            if row['pk']['S'].startswith('WS#default#WRITES#') and row['state']['S'] == 'done']
+            if row['pk']['S'].startswith('WS#default#WRITES#') and row.get('state', {}).get('S') == 'done']
 
 
 def fake_host() -> FakeGitHub:

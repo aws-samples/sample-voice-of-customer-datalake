@@ -226,6 +226,8 @@ def test_an_engineering_route_is_the_deployments_without_the_header_or_with_the_
 @pytest.mark.usefixtures('env')
 def test_a_general_agents_route_is_never_refused_by_the_engineering_middleware(lambda_context: Any) -> None:
     status, listed = call(lambda_context, 'GET', '/agents', claims=WENDY, headers={'X-Workspace-Id': WS_A})
-    # Wendy administers A, so her first list seeds A's own default agent (8.00.00, shared/agent_seed.py): one agent.
-    assert (status, listed['count']) == (200, 1)
+    # Wendy administers A, so her first list seeds A's own default agent (8.00.00, shared/agent_seed.py) and, the
+    # engineering agents being on here, A's own three engineering agents (D4, ensure_engineering_agents(workspace=)).
+    assert (status, sorted(agent['name'] for agent in listed['items'])) == (
+        200, ['Autonomous Product', 'Bug fixer', 'Feature builder', 'Issue triage'])
 

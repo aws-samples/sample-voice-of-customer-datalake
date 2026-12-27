@@ -208,20 +208,6 @@ MCP_FOR_ED: Final = {'sub': 'mcp:tok_1', 'voc:acting_subject': 'sub-ed'}
 #: A's project's owner (Ed only an editor of it) and the owner of the deployment's project of the same id.
 A_OWNER: Final = 'sub-olwen'
 TWIN_OWNER: Final = 'sub-dora'
-#: The real mode read, taken at import (before any case runs): conftest's autouse ``_ai_driven_by_default`` replaces
-#: ``ai_mode.get_ai_mode`` with a mock answering the default for every case.
-REAL_GET_AI_MODE: Final = ai_mode.get_ai_mode
-
-
-@pytest.fixture
-def real_ai_modes(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The gate reads each person's stored way of working for real: the conftest mock (never the module's attribute,
-    which only conftest's own patch sets and restores) answers through the real read. monkeypatch puts the mock's
-    ``side_effect`` back after the case, whichever of the two is undone first, so nothing outlives it; ai_mode keeps
-    no cache, and the USERFLAGS rows live in the case's own moto table."""
-    monkeypatch.setattr(ai_mode.get_ai_mode, 'side_effect', REAL_GET_AI_MODE)
-
-
 def _meta(world: JobWorld) -> dict[str, Any]:
     """A's project's META row (the world seeds it)."""
     meta = world.world.row(WS_A, P_A, 'META')

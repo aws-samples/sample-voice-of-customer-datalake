@@ -9,6 +9,7 @@ nothing is written."""
 from __future__ import annotations
 
 import boto3
+import pytest
 from cross_workspace_worlds import ADA_MEMBER_ONLY, WS_A, memory_world
 
 from shared import ai_mode
@@ -47,6 +48,7 @@ def test_a_note_for_a_person_working_ai_driven_lands_live_in_their_own_memory_on
         assert note['memory_id'] in {item['memory_id'] for item in listed['items']}
 
 
+@pytest.mark.usefixtures('real_ai_modes')   # (the person's stored way of working is read for real)
 def test_a_note_for_anyone_else_waits_as_proposed_in_their_needs_review(lambda_context):
     with memory_world(lambda_context) as world:
         aggregates = boto3.resource('dynamodb', region_name='us-east-1').Table('aggregates')
