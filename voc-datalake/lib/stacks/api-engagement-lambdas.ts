@@ -14,7 +14,7 @@ import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction
 import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
-import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
+import { TABLE_READS, grantExactReads, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
 } from '../utils/workspace-resolution-grants';
@@ -227,7 +227,9 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
     'FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`,
     'FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`]);
   const formRoutingEnv = grantFormRouting(ctx, feedbackFormRole);
-  feedbackTable.grantReadData(feedbackFormRole);
+  // (8.00.00, G148) a form's responses, results and report: one Query per form partition (feedback_form_handler.py
+  // _partition_rows, query_partition), nothing else of voc-feedback.
+  grantExactReads(feedbackTable, feedbackFormRole, ['Query']);
   kmsKey.grantEncryptDecrypt(feedbackFormRole);
   feedbackFormRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
   // A submission gets its source's PII policy before it is queued.
