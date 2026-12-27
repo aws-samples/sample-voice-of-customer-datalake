@@ -45,7 +45,15 @@ from engineering.runtime.test.harness_fakes import (
 )
 from engineering.runtime.test.test_engineering_caps import SESSION as SUPERVISED
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner
-from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, RUNTIME, SHIPPED
+from engineering.runtime.test.test_engineering_images import (
+    DATALAKE,
+    IMAGES,
+    KB_MODULES,
+    RUNTIME,
+    SHARED,
+    SHIPPED,
+    SHIPPED_SHARED_DATA,
+)
 from engineering.runtime.understand_end import own_notes_agent, package_notes
 from engineering.runtime.unit_runner import Runner, serve
 from engineering.workspace.layout import parse_agent_key
@@ -437,10 +445,11 @@ def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_th
     unmapped = build_session(env, s3=s3, ports=_ports(plain), runner=FakeRunner(),
                              checkout=str(tmp_path / 'unmapped'))
     assert harness_main._tool_environment(env, unmapped.context).get('VOC_SHARD') is None
-    # (and keeps the package it gives, overriding nothing, so its progress names nothing)
+    # (and keeps the package it gives, overriding nothing, so its progress names nothing; since 8.00.00 the mapper's
+    # listing of its package follows its first notes, runtime/harness/listing_tools.py, recorded as an output)
     assert not unmapped.tools.call('write_notes', {'package': 'src/', 'shard': 'files-0', 'notes': [
         {'kind': 'convention', 'subject': 'layout', 'claim': 'Sources sit under src.', 'citations': ['src/a.py:1']}]}).error
-    assert plain.progress_seen[-1][3] == 'wrote 1 notes'
+    assert [seen[3] for seen in plain.progress_seen[-2:]] == ['wrote 1 notes', "wrote the package's listing"]
     board = FakeBoard()
     server = build_session({**env, **handed}, s3=s3, ports=_ports(board), runner=FakeRunner(), checkout=str(tmp_path),
                            restore=False)
@@ -448,9 +457,11 @@ def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_th
             'citations': ['tests/test_calc.py:1']}
     answer = server.tools.call('write_notes', {**typed, 'shard': 'files-1', 'notes': [note]})
     key = json.loads(answer.text)['key']
-    # (a package typed other than the task's is overridden, and the task's progress, the run's log, says so)
-    assert board.progress_seen[-1][3] == (f"wrote 1 notes under tests, not under {typed['package']!r} as given"
-                                          if typed else 'wrote 1 notes')
+    # (a package typed other than the task's is overridden, and the task's progress, the run's log, says so, before
+    # the package's listing, 8.00.00)
+    assert [seen[3] for seen in board.progress_seen[-2:]] == [
+        f"wrote 1 notes under tests, not under {typed['package']!r} as given" if typed else 'wrote 1 notes',
+        "wrote the package's listing"]
     parsed = parse_agent_key(key)
     assert parsed is not None
     assert parsed.package == 'tests'
@@ -1006,11 +1017,14 @@ def test_the_images_entry_script_imports_the_harness_from_its_own_directory_unde
     # The image's layout: /opt/voc/harness.py beside /opt/voc/engineering/... and (the engineering scope's reader)
     # /opt/voc/shared/..., run with -I (no path but its own).
     opt = tmp_path / 'opt-voc'
-    for module in SHIPPED:
+    # (and what else the images ship, which the harness imports: the code knowledge base's modules, KB_MODULES)
+    for module in (*SHIPPED, *KB_MODULES):
         target = opt / module.relative_to(RUNTIME.parent.parent)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(module, target)
     shutil.copy(RUNTIME.parent / '__init__.py', opt / 'engineering' / '__init__.py')
+    for name in SHIPPED_SHARED_DATA:   # (8.00.00: the capabilities table plugin_identity reads at import)
+        shutil.copy(SHARED / name, opt / 'shared' / name)
     shutil.copy(IMAGES / 'common' / 'harness.py', opt / 'harness.py')
     # (7.53.00: the shipped skills are read from the compiled bundle, which the image copies beside them)
     (opt / 'orchestration').mkdir()
@@ -1129,17 +1143,18 @@ def test_a_checkpoint_saves_the_brief_for_its_continuation(aws, tmp_path):
     s3, _ = aws
     session = _session(s3, tmp_path)
     # (7.71.02: the run's facts its claim read, and the host writes the broker made, go with it)
-    # (7.216.00: and the map's shard, a mapper's package)
-    session.context.brief = replace(session.context.brief, issue=7, pull_request='draft', shard='tests')
+    # (7.216.00: and the map's shard, a mapper's package; 8.00.00: and the pull request a review run reviews)
+    session.context.brief = replace(session.context.brief, issue=7, pull_request='draft', shard='tests', review=12)
     session.context.host_writes.add('open_draft_pr')
     key = session.checkpoint(turn=1)
     saved = json.loads(s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())
     assert saved['position']['brief'] == {'title': BRIEF.title, 'instructions': BRIEF.instructions, 'patch': '',
-                                          'issue': 7, 'pull_request': 'draft', 'shard': 'tests'}
+                                          'issue': 7, 'pull_request': 'draft', 'review': 12, 'shard': 'tests'}
     continued = build_session(_env(tmp_path, VOC_ROLE='pr-author', VOC_RESTORE_KEY=key), s3=s3, ports=_ports(),
                               runner=FakeRunner(), checkout=str(tmp_path))
     assert (continued.context.brief.issue, continued.context.brief.pull_request, continued.context.brief.shard,
-            continued.context.host_writes) == (7, 'draft', 'tests', {'open_draft_pr'})
+            continued.context.brief.review, continued.context.host_writes) == (7, 'draft', 'tests', 12,
+                                                                                {'open_draft_pr'})
 
 
 def test_a_fresh_start_saves_its_brief_in_a_first_checkpoint_at_once(aws, tmp_path):
@@ -1150,7 +1165,7 @@ def test_a_fresh_start_saves_its_brief_in_a_first_checkpoint_at_once(aws, tmp_pa
     saved = json.loads(s3.get_object(Bucket=BUCKET, Key=first)['Body'].read())
     # A continuation after a crash before any save of the agent's restores it: no claim of a task it holds.
     assert (first.removeprefix(CHECKPOINTS)[:6], saved['position']['turn'], set(saved['position']['brief'])) == (
-        '000001', 0, {'title', 'instructions', 'patch', 'issue', 'pull_request', 'shard'})
+        '000001', 0, {'title', 'instructions', 'patch', 'issue', 'pull_request', 'review', 'shard'})
 
 
 def test_a_session_ending_without_finish_sends_its_task_to_a_person_never_done(aws, tmp_path):

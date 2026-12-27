@@ -34,7 +34,11 @@ SHIPPED_ORCHESTRATION = ('__init__.py', 'bundle.py')
 #: The engineering scope's one reader, which identity.py's WORKSPACE reads (docs/multi-workspace.md 3g3-c), and the
 #: workspace id check it holds a value to: standard library only, copied to /opt/voc/shared beside the engineering package.
 SHARED = RUNTIME.parent.parent / 'shared'
-SHIPPED_SHARED = ('__init__.py', 'engineering_scope.py', 'workspace_ids.py', 'plugin_identity.py')
+SHIPPED_SHARED = ('__init__.py', 'engineering_scope.py', 'workspace_ids.py', 'plugin_identity.py',
+                  # (8.00.00, G207: plugin_identity reads its S3 import plugin from the capabilities table at import)
+                  'plugin_capabilities.py')
+#: The data files shared/ ships beside them: the capabilities table plugin_capabilities.py reads.
+SHIPPED_SHARED_DATA = ('plugin_capabilities.json',)
 #: (8.00.00, G249) The benchmark's runner the harness's ``benchmark`` command runs (runtime/harness/benchmark_cmd.py):
 #: the standard-library modules of engineering/benchmark (never drive.py, the operator's command).
 BENCHMARK = RUNTIME.parent / 'benchmark'
@@ -125,7 +129,7 @@ def test_each_image_ships_the_harness_and_pins_boto3(language):
         assert f'lambda/engineering/runtime/{name}' in dockerfile
     connectors = ' '.join(f'lambda/engineering/connectors/{name}' for name in SHIPPED_CONNECTORS)
     assert f'COPY {connectors} /opt/voc/engineering/connectors/' in dockerfile
-    shared = ' '.join(f'lambda/shared/{name}' for name in SHIPPED_SHARED)
+    shared = ' '.join(f'lambda/shared/{name}' for name in (*SHIPPED_SHARED, *SHIPPED_SHARED_DATA))
     assert f'COPY {shared} /opt/voc/shared/' in dockerfile
     assert 'COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/' in dockerfile
     assert 'COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py' in dockerfile
