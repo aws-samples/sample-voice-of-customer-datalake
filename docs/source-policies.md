@@ -649,15 +649,15 @@ How it works:
   workspace: every version of its raw objects under `ws/{ws}/raw/…` and every kept Silver version under
   `ws/{ws}/silver/<source>/<feedback_id>/`. A workspace item follows its `s3_raw_uri` only under its own
   `ws/{ws}/raw/` (a deployment item only under `raw/`), so no item reaches another scope's objects. A row
-  whose partition starts `WS#` but names no workspace is never handled as the deployment's: an erasure job
-  fails (`Run failed (ValueError)`) before that row, or anything after it on its page, is deleted, and stops
-  there; the daily retention run skips the row and counts it instead (`unscoped_rows_skipped` on its audit
-  row, metric `RetentionUnscopedRowsSkipped`; it may count a row more than once across a hand-over, above 0
-  is what matters), so the windows keep running. **Runbook:** an erasure that fails with
-  `Run failed (ValueError)` and does not name a whole source, or a retention audit row with
-  `unscoped_rows_skipped`, means such a row exists: find it (a Scan of `voc-feedback` for a `pk` that
-  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand; until then every erasure
-  that matches that row (an erasure by email whose value it holds) stops at the same point. The job and audit rows count workspace items in `deleted_workspace_items` (part of
+  whose partition starts `WS#` but names no workspace is never handled as the deployment's, nor deleted or changed:
+  every run skips it (since 8.01.00 an erasure as well as the daily retention run; a feedback item, a Radar review
+  and a board request or +1 alike) and goes on, so one corrupt row never fails every erasure that matches it. The
+  run counts it (`unscoped_rows_skipped` on the job and audit rows, shown in Administration; it may count a row more
+  than once across a hand-over, above 0 is what matters) and prints `RetentionUnscopedRowsSkipped`, which the
+  `retention-runs` alarm sums. **Runbook:** a job or retention audit row with `unscoped_rows_skipped`, or that alarm,
+  means such a row exists: find it (a Scan of `voc-feedback`, `voc-radar` or `voc-feature-requests` for a `pk` that
+  starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand, then run again the erasures whose
+  value it holds (it is the only row they left). The job and audit rows count workspace items in `deleted_workspace_items` (part of
   `deleted_items`, shown once above 0, also in Administration). The deployment's lineage pass finds no workspace
   item: its lookup is by `{feedback_id}` tombstone keys, a workspace tombstone's is `<ws>#<feedback_id>`, it
   reads the deployment's own projects only (through their registry and each project's partition by

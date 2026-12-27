@@ -320,7 +320,9 @@ def test_erasing_a_workspaces_board_rows_clears_that_workspaces_exports_only(aws
     assert _statuses(aws, WS_TWO) == {DONE: 'completed', RUNNING: 'running'}
 
 
-def test_a_ws_key_naming_no_workspace_fails_the_job_and_changes_nothing(aws, worker_context):
+def test_a_ws_key_naming_no_workspace_is_skipped_and_counted_never_changed(aws, worker_context):
+    """(8.01.00, G97) A corrupt row no longer fails every erasure that matches it: the job completes, the row stays as
+    it was, untombstoned, counted in ``unscoped_rows_skipped``."""
     table = aws['feature_requests']
     row = {'pk': f'WS#not-a-workspace#FR#{REQUEST}', 'sk': 'META', 'request_id': REQUEST, 'created_at': CREATED,
            'reporter_email': ADDRESS, 'reporter_name': 'Reporter'}
@@ -328,13 +330,13 @@ def test_a_ws_key_naming_no_workspace_fails_the_job_and_changes_nothing(aws, wor
 
     result = _erase(aws, worker_context)
 
-    assert result['status'] == 'failed'
+    assert (result['status'], result['unscoped_rows_skipped']) == ('completed', 1)
     assert table.get_item(Key={'pk': row['pk'], 'sk': 'META'})['Item'] == row
 
 
-def test_a_malformed_support_fails_the_job_before_any_row_of_its_page_changes(aws, worker_context):
-    """Every row's place is checked before any record or change of the page: a good deployment request beside a +1
-    under a ``WS#`` key naming no workspace keeps its reporter, and no record is put."""
+def test_a_malformed_support_is_skipped_while_the_rest_of_its_page_is_erased(aws, worker_context):
+    """(8.01.00, G97) A +1 under a ``WS#`` key naming no workspace is left out of its page, before any record or
+    change: it keeps everything and gets no record, while the good deployment request beside it is de-identified."""
     table = aws['feature_requests']
     _seed(table, None, reporter=ADDRESS, supporter=OTHER)
     bad = {'pk': f'WS#not-a-workspace#FR#{REQUEST}', 'sk': f"SUP#{support_id_for(REQUEST, ADDRESS)}",
@@ -344,8 +346,9 @@ def test_a_malformed_support_fails_the_job_before_any_row_of_its_page_changes(aw
 
     result = _erase(aws, worker_context)
 
-    assert result['status'] == 'failed'
-    assert table.get_item(Key=request_key(REQUEST))['Item']['reporter_email'] == ADDRESS
+    assert (result['status'], result['unscoped_rows_skipped']) == ('completed', 1)
+    assert 'reporter_email' not in table.get_item(Key=request_key(REQUEST))['Item']
     assert table.get_item(Key={'pk': bad['pk'], 'sk': bad['sk']})['Item'] == bad
-    assert aws['aggregates'].query(
-        KeyConditionExpression=Key('pk').eq('AUDIT#tombstone#feature_requests'))['Items'] == []
+    records = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#tombstone#feature_requests'))['Items']
+    assert records
+    assert all('not-a-workspace' not in str(record.get('sk')) for record in records)

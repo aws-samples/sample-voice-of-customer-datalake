@@ -55,7 +55,7 @@ from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_
 from shared.indexes import FEEDBACK_BY_DATE_POSITION, FEEDBACK_BY_ID_INDEX, FEEDBACK_BY_ID_POSITION
 from shared.logging import logger
 from shared.reprocess_slices import WALK_DAY, day_span, first_walk_day, position_after, query_day_page, walk_day
-from shared.retention import STORE_FEEDBACK, WORKSPACE_SCAN_COUNTER, erase_filter, erase_matches
+from shared.retention import STORE_FEEDBACK, WORKSPACE_SCAN_COUNTER, erase_filter, erase_matches, item_scope
 from shared.scoped_query import query_partition
 from shared.ws_repo import WorkspaceScope, workspace_created_at, ws_table
 
@@ -110,6 +110,11 @@ class IndexWalk:
         self._positions.clear()
         for hit in hits:
             key = {'pk': hit['pk'], 'sk': hit['sk']}
+            if _names_no_workspace(key):
+                # (8.01.00, G97) Never read through the workspace layer (it would refuse the key): handed on unread, for
+                # the caller to skip and count (handler.py ``_without_unscoped_rows``), never erased.
+                rows.append(key)
+                continue
             row = self.view.get_item(key, ConsistentRead=True).get('Item')
             if row is None or not self.matches(row):
                 continue
@@ -121,6 +126,15 @@ class IndexWalk:
     def position(self, _page: dict, item: Mapping[str, Any]) -> dict[str, Any]:
         """Where the read goes on after ``item`` of the last page: the index position of its hit."""
         return self._positions[(str(item['pk']), str(item['sk']))]
+
+
+def _names_no_workspace(key: Mapping[str, Any]) -> bool:
+    """Whether a hit's table key starts ``WS#`` but names no workspace (shared/retention.py ``item_scope``)."""
+    try:
+        item_scope(key)
+    except ValueError:
+        return True
+    return False
 
 
 def _id_position(_page: dict, hit: Mapping[str, Any]) -> dict[str, Any]:

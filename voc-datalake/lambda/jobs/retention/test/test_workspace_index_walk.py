@@ -485,6 +485,26 @@ class TestFallbacksKeepTheScan:
         assert (result['status'], result['deleted_items']) == ('completed', 0)
 
 
+class TestACorruptHitIsSkipped:
+    def test_a_hit_under_a_ws_key_naming_no_workspace_is_skipped_and_counted(self, aws, worker_context):
+        """(8.01.00, G97) An index hit whose table key starts ``WS#`` but names no workspace is never read through the
+        workspace layer (which would refuse it and fail the job): it is left, counted, and the walk goes on."""
+        _meta(aws)
+        good = _put(aws, WS, 'web', 'g1', author=JANE)
+        day = days_ago(1)
+        aws['feedback'].put_item(Item={'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#bad', 'author': JANE,
+                                       'feedback_id': 'bad', 'source_platform': 'web', 'gsi1pk': f'WS#{WS}#DATE#{day}',
+                                       'gsi1sk': f'{day}T09:00:00+00:00#bad'})
+
+        with _no_scan():
+            result = handler.handle_event(_job(aws, 'author', JANE), worker_context)
+
+        assert (result['status'], result['deleted_workspace_items'], result['unscoped_rows_skipped']) == (
+            'completed', 1, 1)
+        assert good not in _items(aws)
+        assert ('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#bad') in _items(aws)
+
+
 class TestTheDeploymentStillScans:
     def test_its_author_erasure_scans_exactly_as_before(self, aws, worker_context):
         _in_three_scopes(aws, 'tickets', 'a1', author=JANE)

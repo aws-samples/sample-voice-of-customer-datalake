@@ -32,7 +32,8 @@ What is alarmed, and from where, comes from CDK as environment variables:
   ``ENGINEERING_DENIED_READS_THRESHOLD``: a plain missing object counts too, so a few a period are normal, and a
   broken bucket or key policy shows as the count rising well above that.
 * ``OPS_ALERTS_RETENTION_SERVICE`` — the retention worker's Powertools service name (7.93.00): ONE metric math alarm
-  SUMs its ``RetentionRunFailed`` and ``RetentionLineageOwed`` (namespace ``VoC``, EMF lines the worker prints,
+  SUMs its ``RetentionRunFailed``, ``RetentionLineageOwed`` and (8.01.00) ``RetentionUnscopedRowsSkipped`` (a page that
+  skipped a row under a ``WS#`` key naming no workspace) (namespace ``VoC``, EMF lines the worker prints,
   jobs/retention/registries.py ``emit``) over 5 minutes above 0: every failure the handler sees in an erasure or a
   retention window (a named failure, an unexpected error, which the worker counts before it raises it, and a run
   stopped after too many hand-overs; a timeout, an out-of-memory or a killed invocation prints nothing and shows in
@@ -130,9 +131,11 @@ ENGINEERING_METRICS_NAMESPACE: Final = 'VoC'
 ENGINEERING_DENIED_READS_METRIC: Final = 'EngineeringWorkspaceDeniedReads'
 ENGINEERING_DENIED_READS_THRESHOLD: Final = 20   # per 5 minutes, across the readers
 
-# The retention worker's failures and owed lineage passes (jobs/retention/registries.py FAILED_METRIC, OWED_METRIC).
+# The retention worker's failures and owed lineage passes (jobs/retention/registries.py FAILED_METRIC, OWED_METRIC),
+# and (8.01.00, G97) its pages that skipped a row under a WS# key naming no workspace (jobs/retention/handler.py
+# UNSCOPED_ROWS_METRIC: the run goes on without it; an operator removes the row).
 RETENTION_METRICS_NAMESPACE: Final = 'VoC'
-RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed')
+RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed', 'RetentionUnscopedRowsSkipped')
 # M3's hold past its end (7.534.00: jobs/retention/migration_hold.py HOLD_PAST_MAX_METRIC, printed by the retention
 # worker in its hold alarm's check), alarmed on its own, by the same service.
 MIGRATION_HOLD_PAST_MAX_METRIC: Final = 'MigrationHoldPastMax'
@@ -400,13 +403,15 @@ def _retention_alarm(targets: AlertTargets) -> dict[str, Any]:
         'ReturnData': False,
     } for index, metric in enumerate(RETENTION_ALARM_METRICS)]
     ids = ','.join(str(metric['Id']) for metric in metrics)
-    metrics.append({'Id': 'total', 'Expression': f'SUM([{ids}])', 'Label': 'Retention failures and owed lineage',
-                    'ReturnData': True})
+    metrics.append({'Id': 'total', 'Expression': f'SUM([{ids}])',
+                    'Label': 'Retention failures, owed lineage and skipped rows', 'ReturnData': True})
     description = ('A retention window or an erasure failed, as the worker saw it (a named failure, an unexpected '
                    'error, or too many hand-overs; a timeout or a killed run shows in its Lambda Errors instead), or '
                    'owes its lineage marks (the review registries are not backfilled or miss a live project, the run '
-                   'failed before its lineage pass, or its owed row could not be written). Read the erasure job or '
-                   'AUDIT#retention row: its error or incomplete_reason says what to run.')
+                   'failed before its lineage pass, or its owed row could not be written), or skipped a row whose WS# '
+                   'key names no workspace (unscoped_rows_skipped: find and remove it, as the runbook says). Read the '
+                   'erasure job or AUDIT#retention row: its error, incomplete_reason or unscoped_rows_skipped says what '
+                   'to run.')
     return {**_base(targets, 'retention-runs', description), 'Metrics': metrics, **_ANY_IN_ONE_PERIOD}
 
 

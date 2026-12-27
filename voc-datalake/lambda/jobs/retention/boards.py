@@ -68,8 +68,8 @@ filter reads the sort key and the address only), so the deployment's erasure by 
 boards. A job that names a workspace walks its own boards (7.506.00, B4b), with no Scan: ``workspace_page`` reads its
 request listing (gsi1 ``WS#{ws}#FRS``, keys only) a page at a time and each request's own partition, so it never
 reaches the deployment's rows or another workspace's (test_board_own_workspace_erasure.py). Each row is changed in
-its own place, read from its ``pk`` (shared/retention.py ``item_scope``: a ``WS#`` key naming no workspace fails the
-job): a request's REMOVE by its own key, a +1's re-key, read and recount under the workspace's keys
+its own place, read from its ``pk`` (shared/retention.py ``item_scope``; since 8.01.00 a row under a ``WS#`` key naming
+no workspace is left out of its page and counted before it reaches this module, handler.py ``_without_unscoped_rows``): a request's REMOVE by its own key, a +1's re-key, read and recount under the workspace's keys
 (``boards_rekey.py``). A workspace's row's raw copies are under its own ``ws/{ws}/raw/feature_requests/…``
 (7.494.00, shared/feature_requests_raw.py), which its sweep deletes, never the deployment's folder of the same ids.
 
@@ -411,9 +411,9 @@ class BoardEraser:
     def tombstones(self, rows: Sequence[Mapping[str, Any]]) -> None:
         """One tombstone per request row, one PutItem each, before any row changes (copies.write_tombstones'
         rule). A +1's is written in ``erase``, right before its re-key: its new id is decided there. First, every row's
-        place (shared/retention.py ``item_scope``): a ``WS#`` key naming no workspace fails the job here, before any
-        record is put or any row of the page changes; then each workspace's exports are closed (exports.py
-        ``note_workspace``)."""
+        place (shared/retention.py ``item_scope``): a ``WS#`` key naming no workspace (which the handler already left out
+        of the page, 8.01.00) would fail the job here, before any record is put or any row of the page changes; then
+        each workspace's exports are closed (exports.py ``note_workspace``)."""
         places = {place for place in (retention.item_scope(row) for row in rows) if place is not None}
         for place in places:
             # A workspace's export copies its ws/{ws}/raw/, these rows' copies with it (7.494.00): closed before any of
