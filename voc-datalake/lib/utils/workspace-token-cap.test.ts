@@ -22,7 +22,7 @@ const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
 
 function fn(stack: cdk.Stack, id: string): lambda.Function {
   return new lambda.Function(stack, id, {
-    runtime: lambda.Runtime.PYTHON_3_12, handler: 'index.handler', code: lambda.Code.fromInline('def handler(e, c): pass'),
+    runtime: lambda.Runtime.PYTHON_3_15, handler: 'index.handler', code: lambda.Code.fromInline('def handler(e, c): pass'),
   });
 }
 
