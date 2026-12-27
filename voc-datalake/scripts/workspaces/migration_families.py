@@ -188,7 +188,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
     # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
     *_forms(_AGG, KEPT, 'person_flags', 'USERFLAGS#', personal=True),
-    *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),
+    # (8.01.00, G164) and its ballots' own partition (shared/prioritization_ballots.py), moved as the board's is
+    *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', 'PRIORITIZATION_BALLOTS', personal=True),
     # a room vote lives at most a day: every session and its row's pointer carries the session's ttl (V1, 7.301.00)
     *_forms(_AGG, TTL, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
     # a workspace room vote's routing row (shared/workspace_routing.py claim_vote_route): only a workspace writes one,
