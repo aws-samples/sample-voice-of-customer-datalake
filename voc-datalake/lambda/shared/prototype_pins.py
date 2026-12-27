@@ -75,9 +75,9 @@ MAX_REPLY_CHARS = 2000
 MAX_PINS_LISTED = 200
 # The anchor fields a tester's browser sends as text. A pin is flagged on its comment alone; each of these is judged
 # on its own (unsafe_anchor_fields) in the prototype feedback tools (MCP documents_list_prototype_feedback, the
-# assistant's get_prototype_feedback) and incorporation_pins_block, and left out there when it reads like an
-# instruction, so the prototype's own words ("You are now signed in") never take a pin away from the AI. The agents'
-# revision path (lambda/agents/pins.py) does not screen these fields yet.
+# assistant's get_prototype_feedback), incorporation_pins_block and the agents' revision path (lambda/agents/pins.py
+# compact_pin, 8.00.00), and left out there when it reads like an instruction, so the prototype's own words ("You are
+# now signed in") never take a pin away from the AI.
 ANCHOR_TEXT_FIELDS = ('route', 'selector', 'text_snippet')
 MAX_BATCH_PINS = 50
 MAX_VIEWPORT_PX = 20_000

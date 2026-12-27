@@ -1674,10 +1674,10 @@ never logged. The server type-checks and size-caps every field, rejects bodies o
 24 KB, and screens the comment for prompt injection. A flagged pin is stored but
 kept away from the agents and the models. The element text, selector and route the browser
 sent with the pin are judged one by one in the prototype feedback tools (MCP
-`documents_list_prototype_feedback`, the assistant's `get_prototype_feedback`) and the incorporation
-block (`incorporation_pins_block`), and a field that reads like an instruction is left out there
-(`unsafe_anchor_fields`); the pin itself is not flagged for them. The agents' revision path
-(`lambda/agents/pins.py`) withholds flagged pins but does not screen the anchor fields. An erasure by email
+`documents_list_prototype_feedback`, the assistant's `get_prototype_feedback`), the incorporation
+block (`incorporation_pins_block`) and, since 8.00.00, the agents' revision brief (`lambda/agents/pins.py`
+`compact_pin`), and a field that reads like an instruction is left out there (`unsafe_anchor_fields`, judged on the
+whole text before any cap); the pin itself is not flagged for them. An erasure by email
 de-identifies a pin's replies that name the address, and never deletes the pin (`lambda/jobs/retention/pins.py`).
 
 **Validation answers.** The project's Validate step
