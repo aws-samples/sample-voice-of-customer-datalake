@@ -511,7 +511,8 @@ describe('voc-retention worker', () => {
       .toStrictEqual([[['dynamodb:Query'], '/index/gsi1']]);
     const text = JSON.stringify(template.toJSON());
     expect(text).toContain(JSON.stringify({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#FRS`] },
+      // 8.01.00 (G83): and its boards' listing (a list board's audience)
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#FRS`, `WS#ws_${'?'.repeat(26)}#BOARDS`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }));
   });

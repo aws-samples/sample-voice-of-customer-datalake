@@ -46,6 +46,13 @@ const PARTICIPANT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'list_ids', 'member_count', '
  * REMOVE from a SET). */
 const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*', `WS#${WORKSPACE_ID_PATTERN}#ASK#*`];
 const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
+/** (8.01.00, G83) An erasure by email's removal of the address from a scope's board sign-up row (`SETTINGS` /
+ * `board_audience`, a workspace's `WS#{one id}#SETTINGS`: the union of its list boards' addresses,
+ * lambda/shared/feature_boards_audience.py `write_derived_row`), read then rewritten of `emails` alone, conditioned on
+ * the list as read (lambda/jobs/retention/board_audiences.py): its keys and that attribute only, nothing returned, so no
+ * other settings row's field (the company domains, the engagement settings) can be read or written. */
+export const PARTICIPANT_SIGNUP_PARTITIONS = ['SETTINGS', `WS#${WORKSPACE_ID_PATTERN}#SETTINGS`];
+export const PARTICIPANT_SIGNUP_ATTRIBUTES = ['pk', 'sk', 'emails'];
 /** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
  * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
  * person whose erasure was cut after its guard went is still found. `dynamodb:Attributes` names every key attribute of
@@ -127,4 +134,15 @@ export function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy
   }
   reads.addStatements(keyScopedWriteStatement(participantsTable, ['UpdateItem'], PARTICIPANT_ASK_SENDER_PARTITIONS,
     PARTICIPANT_ASK_SENDER_ATTRIBUTES, { noReturnValues: true }));
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'EraseBoardSignupAddresses',
+    actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+    resources: [participantsTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_SIGNUP_PARTITIONS },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_SIGNUP_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'dynamodb:ReturnValues': ['NONE'] },
+      Null: { 'dynamodb:Attributes': 'false' },
+    },
+  }));
 }

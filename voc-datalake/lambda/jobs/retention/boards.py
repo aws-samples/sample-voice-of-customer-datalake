@@ -92,7 +92,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
 
-from jobs.retention import boards_rekey, exports
+from jobs.retention import board_audiences, boards_rekey, exports
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace
 from shared import retention
@@ -133,6 +133,8 @@ _REPORTER_FIELDS: Final = ('reporter_email', 'reporter_name')
 #: A customer contact's address (shared/feature_board_fields.py ``EMAIL_FIELDS``): a +1's own field, a request's in
 #: its ``fields`` map; stored normalised (lower-cased).
 _CONTACT: Final = 'contact_email'
+#: A board's audience (a list board's addresses: board_audiences.py), read by the Scan for its board rows.
+_AUDIENCE: Final = 'audience'
 _PROJECTION: Final = ('pk', 'sk', 'request_id', 'support_id', 'created_at', 'email', 'reporter_email', _CONTACT,
                        _REPORTER_NAME, _SUPPORTER_NAME)
 #: What a named workspace's walk reads of the request listing (gsi1): the table's and the index's keys alone (LOCKSTEP
@@ -168,13 +170,14 @@ def erase_filter(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | No
                                             | Attr(f'fields.{_CONTACT}').is_in(spellings))
     support = Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & (Attr('email').is_in(spellings)
                                                             | Attr(_CONTACT).is_in(spellings))
-    return request | support
+    # (8.01.00, G83) and a board whose list audience names the address (board_audiences.py)
+    return request | support | board_audiences.board_condition(spellings[0])
 
 
 def _matching(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None = None) -> dict[str, Any]:
     """The filter and projection of every read of matching rows: the keys and ids, and which address matched (a +1's
     ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``), or (by name) which name."""
-    names = {f'#{name}': name for name in _PROJECTION}
+    names = {f'#{name}': name for name in (*_PROJECTION, _AUDIENCE)}
     return {'FilterExpression': erase_filter(value, field, copy),
             'ProjectionExpression': ', '.join([*names, '#fields.#contact']),
             'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT}}
@@ -215,6 +218,11 @@ def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Ma
             continue
         found, read = _partition_matches(table, pk, value, field)
         items.extend(found)
+        scanned += read
+    if field == ERASE_FIELD and 'LastEvaluatedKey' not in listing:
+        # (8.01.00, G83) once its requests are listed, the workspace's own boards whose list audience names the address
+        audiences, read = board_audiences.workspace_boards(table, workspace, _spellings(value)[0])
+        items.extend(audiences)
         scanned += read
     # The listing's answer, its next key included, with the partitions' matches as its items.
     return {**listing, 'Items': items, 'ScannedCount': scanned, _PAGE_START: dict(cursor) if cursor else None}
@@ -433,6 +441,9 @@ class BoardEraser:
         self._field = field
         self._name = value if field == NAME_FIELD else ''
         self._wanted = frozenset(_spellings(value)) if value and not self._name else frozenset()
+        # (8.01.00, G83) a list board's audience, by email only
+        self._audiences = (board_audiences.AudienceEraser(run, tables, self._table, _spellings(value)[0])
+                           if self._wanted else None)
 
     def matched(self, row: Mapping[str, Any]) -> tuple[bool, bool]:
         """Whether the row holds the address as the person's own (a +1's ``email``, a request's ``reporter_email``)
@@ -457,6 +468,10 @@ class BoardEraser:
             exports.note_workspace(self._run, place, self._aggregates)
         now = now_iso()
         for row in rows:
+            if board_audiences.is_board(row):
+                if self._audiences is not None:
+                    self._audiences.record(row, now)
+                continue
             own, contact = self.matched(row)
             if not is_support(row):
                 # Put only if new (7.72.00): a later erasure that meets the request again never overwrites the first's
@@ -487,7 +502,12 @@ class BoardEraser:
         row changed or went since, and a crash between the sweep and the change leaves a row a rerun still matches.
         The second sweep takes what a route's edit archived meanwhile, the change held or not (the module's docstring
         says what remains). A row whose change does not hold (gone, or its contact changed meanwhile) is not
-        counted. (A ``WS#`` key naming no workspace already failed the job in ``tombstones``.)"""
+        counted. (A ``WS#`` key naming no workspace already failed the job in ``tombstones``.) A board row (8.01.00,
+        G83) has no raw copies: the address leaves its audience and its scope's sign-up row (board_audiences.py)."""
+        if board_audiences.is_board(row):
+            if self._audiences is not None and self._audiences.erase(row):
+                self._run[BOARD_COUNTER] = int(self._run.get(BOARD_COUNTER) or 0) + 1
+            return
         self._sweep(row)
         changed = self._erase_row(row)
         # Once more, whatever the change did (7.72.03): the routes write, then archive (put_support_route,
