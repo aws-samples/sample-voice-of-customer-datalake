@@ -266,7 +266,7 @@ class TestAgentShapes:
             'status': 'active', 'owner_username': None,
             'created_by': 'c', 'created_at': 'ca', 'updated_at': 'ua',
             # (7.52.00: an administrator's pause, exact: never inferred from the runs)
-            'paused': False, 'paused_at': None, 'paused_by': None, 'stats': EMPTY_STATS,
+            'paused': False, 'paused_at': None, 'paused_by': None, 'seed': None, 'stats': EMPTY_STATS,
         }
 
     def test_the_view_keeps_a_stored_status_and_defaults_the_clock(self) -> None:

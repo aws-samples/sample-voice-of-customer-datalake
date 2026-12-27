@@ -94,6 +94,24 @@ describe('the seeded automations', () => {
     expect(findAutomations([triage]).bug_fixer).toBeNull()
   })
 
+  it('finds a renamed seeded automation by its seed first, Issue triage included (8.00.00)', () => {
+    const sorting = agent('9', 'Sort the issues', { seed: 'issue-triage' })
+    const fixing = agent('10', 'Fix the bugs', { seed: 'bug-fixer', engineering: FEATURES })
+    const building = agent('11', 'Build the asks', { seed: 'feature-builder' })
+    expect(findAutomations([building, fixing, sorting])).toStrictEqual({
+      triage: sorting, bug_fixer: fixing, feature_builder: building,
+    })
+    // A seeded agent wins over one an administrator made by hand under the seeded name.
+    expect(findAutomations([triage, sorting]).triage).toBe(sorting)
+  })
+
+  it('never finds one agent for two steps', () => {
+    const fixerNamedBuilder = agent('12', 'Feature builder', { seed: 'bug-fixer' })
+    expect(findAutomations([fixerNamedBuilder])).toStrictEqual({
+      triage: null, bug_fixer: fixerNamedBuilder, feature_builder: null,
+    })
+  })
+
   it('leaves out archived agents and agents that run an agents workflow', () => {
     const archived = agent('7', 'Bug fixer', { status: 'archived' })
     const plain = agent('8', 'Issue triage', { engineering: null })

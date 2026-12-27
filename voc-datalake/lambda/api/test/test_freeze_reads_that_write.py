@@ -110,7 +110,7 @@ def _claimed(ensure: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[bool, Any]:
     unset and its claim stood in (refused): whether it got as far as claiming, and what it answered."""
     monkeypatch.setattr(agent_seed, '_settled', set())
     caller = Caller(subject='sub-ada', username='ada', is_admin=True)
-    with patch.object(agent_seed, '_settled_marker', return_value=False), \
+    with patch.object(agent_seed, '_settled_marker', return_value=None), \
             patch.object(agent_seed, '_claim', return_value=False) as claim:
         answer = ensure(MagicMock(name='agents'), caller, list)
     return claim.called, answer

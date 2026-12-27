@@ -287,6 +287,9 @@ const AgentSchema = z.object({
   paused: z.boolean().optional().catch(false).transform((paused) => paused === true),
   paused_at: z.string().nullable().optional().catch(null).transform((at) => at ?? null),
   paused_by: z.string().nullable().optional().catch(null).transform((by) => by ?? null),
+  /** (8.00.00) The automation a seeded agent was made from (lambda/shared/agent_seed.py: `issue-triage`, `bug-fixer`,
+   *  `feature-builder`, `autonomous-product`), never editable; left out for an agent an administrator made. */
+  seed: z.string().min(1).optional().catch(undefined),
   status: z.enum(['active', 'archived']).catch('active'),
   owner_sub: nullableString,
   /** Who an engineering agent runs as: the administrator who enabled it. */

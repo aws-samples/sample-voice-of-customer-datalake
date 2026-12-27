@@ -96,7 +96,7 @@ Each runs at most once a day by default, scopes all reviews, has no instructions
 a language before it can be enabled (their card says so, on the Agents list for an administrator too:
 **Set up**, or **Connect a repository first**). The Agents list (`GET /agents`) shows the agents that are not
 engineering agents by name, then the engineering ones: these three first, in the loop's order of this table and the
-setup guide (each found by its seeded name), then any other by name.
+setup guide (each found by its seed, then by its seeded name), then any other by name.
 
 **To enable Bug fixer** (Feature builder alike, with feature requests; the [setup guide](#setup-guide) walks
 these steps, with Issue triage first):
@@ -210,8 +210,10 @@ recommends (the first one neither done nor skipped).
   status says so, with the link to Administration → Sources → Source settings) apart from each automation's prerequisite checks,
   "Readiness for <automation>, once set up". While an automation names no connection and the deployment has one it
   could use, its readiness is asked of that connection (the readiness preview), so the two never contradict each
-  other. It finds each automation by its seeded name, then a renamed Bug fixer or Feature builder by what it works on;
-  a renamed Issue triage is not found until the agents API names an agent's seed.
+  other. It finds each automation by the seed its agent names (`seed` in `GET /agents`, 8.00.00: `issue-triage`,
+  `bug-fixer`, `feature-builder`; never editable), so a renamed one is found too, then by its seeded name, then a Bug
+  fixer or Feature builder by what it works on. An agent seeded before 8.00.00 gets its seed from its marker at the
+  next admin listing.
 - **The progress** is the person's choices only: `GET /agents/engineering/setup` →
   `{steps: {<step>: pending | skipped | done}, intro: unseen | started | skipped, revision, updated_at, updated_by}`,
   and `PUT` `{revision, steps?, intro?}`, which changes only the steps it names, from the revision read (409 once
