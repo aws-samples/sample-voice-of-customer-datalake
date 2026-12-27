@@ -4,7 +4,8 @@
  * An ended run's starter (`started_by`), its Stop's asker (`stop_requested_by`), a child run's restarter (`parent.by`,
  * on its META and its runs list row), every status change's and signal's `actor` and its board's people (`posted_by`,
  * `updated_by`, `lease_agent`, a task history's `actor`, a go's, a direction's, a step decision's, a child row's and the
- * reactions' ask's `by`) become the erased marker where they are the person's sub.
+ * reactions' ask's `by`) become the erased marker where they are the person's sub; since 8.01.00 (G70) a reactions
+ * read's `asked_by` too, and a conversation message's sender, its summary losing the erased address.
  * Split out of retention-worker.ts (its `grantEngineeringAccess` adds these to `RetentionEngineeringPolicy`), each list
  * held to the Python's by lambda/jobs/retention/test/test_engineering_actor_erasure.py.
  */
@@ -13,13 +14,15 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
 
 /** What the walk writes (engineering_actors.py's `META_PATHS` and `ROW_FIELDS`): the key and the attributes that name
- *  who acted (`parent` for its nested `by`), never a run's status. */
+ *  who acted (`parent` for its nested `by`; since 8.01.00 a reactions read's `asked_by`) and (8.01.00, G70) a
+ *  conversation row's `message` (engineering_messages.py: its sender's id and the erased address in its summary),
+ *  never a run's status. */
 const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',
-  'updated_by', 'lease_agent', 'by'];
+  'updated_by', 'lease_agent', 'by', 'asked_by', 'message'];
 /** What it reads: those, META's `status` (a run under way is only read) and (7.589.00) META's `feedback`, its cited
  *  review ids (a run that cites the person's erased reviews is reached: engineering_citations.py). */
 const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', 'stop_requested_by', 'parent', 'actor',
-  'posted_by', 'updated_by', 'lease_agent', 'by', 'feedback'];
+  'posted_by', 'updated_by', 'lease_agent', 'by', 'asked_by', 'message', 'feedback'];
 
 /**
  * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every

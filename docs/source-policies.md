@@ -968,14 +968,18 @@ How it works:
   cite its reviews); in a workspace's own erasure that workspace's runs only. They are found by the months' runs lists as the
   lineage pass finds them: each run's `META`
   is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
-  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#` and `REACTIONS_ASK`
-  rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`, `lease_agent` and `by` only (never its
-  conversation, records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
+  run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#`, `REACTIONS_ASK`,
+  (since 8.01.00) `REACTIONS#` and `MSG#` rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`,
+  `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
   `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
   child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
   run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,
   never who (D5's exception over D4's history for the person's id only). The marker is no person's subject (the
-  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`.
+  broker's dial reads it as Human-driven, without a read). The job counts `engineering_actors_cleared`. A message in
+  the run's conversation (`MSG#`, `lambda/jobs/retention/engineering_messages.py`) the person sent gets the marker as
+  its sender's id, and the erased address in any message's summary becomes `[removed]` (the shared free-text rule:
+  the rest of the words stay), counted in `free_text_redacted`; a reactions read the person asked for by hand
+  (`REACTIONS#`) gets `human:erased:person` as its `asked_by`.
   **The run's objects.** An ended run that names the person, or whose `META` cites one of the reviews an erasure of
   the same address deleted (`engineering_citations.py`), is reached: before any of its values is cleared, every
   version of its objects in the engineering workspace bucket (voc-eng-workspace) is deleted
@@ -987,16 +991,15 @@ How it works:
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
   are read, never written, until one names them, so another person's live run is not counted. Not counted:
   a live run read clean on which the person then acts on rows the walk has passed, before the job ends (as a run they
-  start after the walk has passed its month), and one naming them only in `MSG#` or `REACTIONS#` rows. How long a run stays under way has no bound of its own: it waits at a
+  start after the walk has passed its month). How long a run stays under way has no bound of its own: it waits at a
   person's decision point (a spent budget, a coordinator that did not launch, a failed checkout, a flow step) until
   someone decides, and 30 days after its start it is held at the `thirty_days` point, which only a Stop ends. While
   `engineering_runs_under_way` is above 0 the erasure is not complete for that person: the job's row says
   `engineering_runs_complete: false` (a flag of its own), the erasure panel asks for those runs to be stopped or
   finished and the erasure submitted again, and the job's details show the count. Stop or let those runs end (the run
   monitor's Stop ends a run at any decision point), then run the erasure again; its row then says
-  `engineering_runs_complete: true`. Not reached: the person's
-  messages in a run's conversation (`MSG#`) and a reactions read's `asked_by` (`REACTIONS#`). Cost: per listed run, one
-  Query of its `META` and at least one of each of the seven prefixes, billed on each row's whole size.
+  `engineering_runs_complete: true`. Cost: per listed run, one
+  Query of its `META` and at least one of each of the nine prefixes, billed on each row's whole size.
 - **The email inbox's sender rows** (`lambda/jobs/retention/email_senders.py`, the `email_senders`
   phase, after the participants). The inbox counts each authenticated sender per UTC day in voc-watermarks, keyed on a
   hash of the address (docs/email-intake.md#erasure-of-the-state-rows). An erasure by email without a source reads the

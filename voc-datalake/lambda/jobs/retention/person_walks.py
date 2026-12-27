@@ -60,6 +60,7 @@ from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agents_store import AGENTS_INDEX, META_SK
 from shared.aws import update_unless_condition_fails
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
+from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.plan_schema import is_plan_id
 from shared.plans_store import CALLER_INDEX_PREFIX, PLAN_PK_PREFIX
@@ -111,10 +112,12 @@ def carries(carried: object) -> TypeGuard[Mapping[str, Any]]:
 def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: Mapping[str, Any],
                people: Collection[str], usernames: Collection[str], started: Callable[[], None],
                clock: Callable[[], datetime] = workspaces.utc_now,
-               objects: engineering_objects.EngineeringObjects | None = None) -> dict[str, Any] | None:
+               objects: engineering_objects.EngineeringObjects | None = None,
+               text: LiteralRedactor | None = None) -> dict[str, Any] | None:
     """One step of the scope's current walk (``carried``: one part, ``carries``); the scope's next part, None once its
     last walk is done. ``clock``: the wall clock the engineering runs' last month is read from; ``objects``: the
-    engineering runs' object erasure (engineering_actors.py). A part of the wrong shape fails the job (ValueError)."""
+    engineering runs' object erasure (engineering_actors.py); ``text`` (8.01.00, G70): the erased address's free-text
+    rule, for the engineering runs' conversations. A part of the wrong shape fails the job (ValueError)."""
     name, part = next(iter(carried.items()), ('', None))
     if len(carried) != 1 or name not in _ORDER:
         raise ValueError(_BAD_PART)
@@ -127,7 +130,7 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
     elif name == OWN_PART:
         moved = person_own_data.own_step(run, tables, scope, part, people, started)
     else:
-        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects)
+        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects, text)
     return ({name: moved} if moved is not None
             else _following(run, tables, scope, _ORDER.index(name)))
 
