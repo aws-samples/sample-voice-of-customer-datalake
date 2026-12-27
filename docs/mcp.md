@@ -196,7 +196,7 @@ roadmap), when to use it and its key arguments. Two rules every tool shares are 
 is 1 to 128 letters, digits, `_` and `-`. The server still refuses an id that breaks the rule before any route is
 called (`id_arg`, and `_resolved_project` for `project_id`). No description
 says which token a tool needs: `tools/list` shows a tool only to a token that may call it. The names
-7.09.05 and earlier used still answer, unlisted ([the rename table](#renamed-in-61000)).
+7.09.05 and earlier used are unknown tools since 8.00.00 ([the removed names](#removed-in-80000)).
 
 **Budget.** The whole list (50 tools, what an administrator's write token is shown) is about **9,750** estimated
 tokens (3 characters a token over compact JSON) of a 10,500 budget (`test_mcp_global_tools_budget.py`, a gate the owner
@@ -240,7 +240,7 @@ MCP call never sees an archived board.
 | `memory_search` | read | `POST /memory/retrieve` (memory) — company + the minter's personal memories, category-filtered |
 | `company_get_context` | read | `GET /settings/company-context` (settings) |
 | `projects_list` | read | `GET /projects` (projects) |
-| `projects_get` | read | `GET /projects/{id}` (projects) — the project, its personas (id, name, tagline) and its documents grouped by section, last edit first within each, in `document_sections`: `[{section, documents}]` for `prd`, `prfaq`, `prototypes` and `documents` (every other type, and any type added later), always all four in that order, an empty one as `[]`, each document as ids, type, titles, version and times only, last edit first (`updated_at`, else `created_at`; ties by `document_id`; a legacy row with no type is in its sort key's section) ([prototype-builder.md → Part 4](prototype-builder.md#part-4-documents-in-sections)). The flat `documents` list (the same summaries, in the read's order) is still answered and deprecated: read `document_sections`; a later release removes `documents` and says so in its upgrade notes. **The focus groups' reads** (8.00.00, [project-workspace.md → Persona focus groups](project-workspace.md)): `persona_ids` (1–6 persona ids, checked by the tool) reads `POST /projects/{id}/personas/evidence-pack` instead (a read despite its verb: view, as the stream's focus groups call it) with `question` (≤ 2,000 characters, ranks the fresh reviews) and `limit` (0–8 fresh reviews each, default 8): each persona's cited, refreshed and fresh reviews as the minter may see them (category and source access; never an author); `fresh_for` (one persona id) reads `GET …/personas/{persona_id}/evidence-freshness`, the count of new matching reviews the persona does not hold yet (`count_is_lower_bound` when cut). One of the three reads a call, `question` and `limit` only with `persona_ids` |
+| `projects_get` | read | `GET /projects/{id}` (projects) — the project, its personas (id, name, tagline) and its documents grouped by section, last edit first within each, in `document_sections`: `[{section, documents}]` for `prd`, `prfaq`, `prototypes` and `documents` (every other type, and any type added later), always all four in that order, an empty one as `[]`, each document as ids, type, titles, version and times only, last edit first (`updated_at`, else `created_at`; ties by `document_id`; a legacy row with no type is in its sort key's section) ([prototype-builder.md → Part 4](prototype-builder.md#part-4-documents-in-sections)). The flat `documents` list 6.16.00 deprecated is no longer answered (8.00.00): read `document_sections`. **The focus groups' reads** (8.00.00, [project-workspace.md → Persona focus groups](project-workspace.md)): `persona_ids` (1–6 persona ids, checked by the tool) reads `POST /projects/{id}/personas/evidence-pack` instead (a read despite its verb: view, as the stream's focus groups call it) with `question` (≤ 2,000 characters, ranks the fresh reviews) and `limit` (0–8 fresh reviews each, default 8): each persona's cited, refreshed and fresh reviews as the minter may see them (category and source access; never an author); `fresh_for` (one persona id) reads `GET …/personas/{persona_id}/evidence-freshness`, the count of new matching reviews the persona does not hold yet (`count_is_lower_bound` when cut). One of the three reads a call, `question` and `limit` only with `persona_ids` |
 | `documents_get` | read | `GET /projects/{id}` (projects) — one document in full |
 | `documents_list_prototype_feedback` | read, project | `GET /projects/{id}/prototypes/{doc}/feedback` (projects, EDIT on the project: a pin may quote what a tester typed): the testers' pins of the prototype's series (its newest 25 versions, 200 pins each), grouped by screen and folded where several testers said the same thing at one place, with each pin's version, status, `addressed_by` and replies; `partial` (with `cut` and `older_versions_unread`) when a list was capped. Optional `status`. A flagged item or pin (instruction-shaped text) carries no `text` and no `replies`, only its ids, place, version, status and `flagged: true`; an element text, selector or route that reads like an instruction is judged on its own and left out (a screen's route sent as `""`); a pin's text is capped at 600 characters and its newest 5 replies (name, text ≤ 300, time, and `kind: "ai"` on an AI reason an editor approved) are sent ([prototype-builder.md → Part 3](prototype-builder.md#part-3-feedback-into-the-prototype)). Read only: to incorporate items, pass their pin ids to `documents_draft_prototype_revision` |
 | `agents_list` | read | `GET /agents` (agents) |
@@ -340,14 +340,13 @@ match `^[A-Za-z0-9_-]{1,128}$` before they are put in a route path; results drop
 storage keys and every signed URL. A route's 4xx is a tool error (`isError: true`)
 the model can act on; a 5xx or an invoke fault is JSON-RPC `-32603`.
 
-### Renamed in 6.10.00
+### Removed in 8.00.00
 
-The tool names of 7.09.05 and earlier changed: every tool now starts with its area, and "Revise from comments" is
-split out of `generate`. `tools/list` shows only the new names. `tools/call` still accepts each old name and runs its
-new tool with the same arguments, the same scope, pin and admin checks, and the same route (`RENAMED` and
-`resolve_tool` in `lambda/shared/mcp_global_tools.py`); the audit log records the new name. **A later release
-removes them** (the release that removes them says so in its upgrade
-notes): move clients, skills and saved prompts to the new names now.
+6.10.00 renamed every tool so it starts with its area, and split "Revise from comments" out of `generate`; the old
+names still ran their new tools, unlisted, until 8.00.00, which removes them (a major release). A `tools/call` of an
+old name is now the JSON-RPC error `-32602` `Unknown tool: <name>`, audited as `unknown`, and nothing runs. Move
+clients, skills and saved prompts to the names on the right (`lambda/shared/mcp_global_tools.py` `tool_named` runs
+only a listed name):
 
 | 7.09.05 and earlier | Now |
 |---|---|
@@ -379,9 +378,10 @@ notes): move clients, skills and saved prompts to the new names now.
 | `get_prioritization` | `prioritization_get` |
 | `score_prioritization` | `prioritization_score` |
 
-An old `generate` call with `step: revise` is mapped to the review tools as the table says (`legacy_revise` in
-`lambda/shared/mcp_global_tools_steps.py`); its start answer no longer repeats `step: "revise"`. `projects_generate`
-itself refuses `step: revise`. Prompts and the skill use the new names.
+`projects_generate` refuses `step: revise`: call `documents_revise_from_comments`, or
+`documents_mark_comments_addressed` with `addressed` where the old call sent `mark_addressed`. The same release
+removes `projects_get`'s flat `documents` list (deprecated in 6.16.00): `document_sections` holds the same
+summaries, grouped by section. Prompts and the skill use the new names.
 
 ### VoC's own assistant and tool search
 
@@ -770,8 +770,8 @@ keeps the whole `tools/list` under an estimated 10,500 tokens ([Tools → Budget
 there first. To stay inside it, a tool publishes only the annotations that differ from the MCP defaults
 (`readOnlyHint`, `openWorldHint: false`, and `destructiveHint: false` on a write tool); the display name is the
 top-level `title`. The same e2e file covers the two review tools with a pinned token (a pass started, threads
-marked and cleared, another project refused, a read token refused) and the old names (unlisted, still
-answering, audited under the new names); `test_mcp_global_tools_mutation.py` pins the rename table.
+marked and cleared, another project refused, a read token refused) and the names removed in 8.00.00 (unknown
+tools, audited as `unknown`, nothing run); `test_mcp_global_tools_mutation.py` pins the removed names' table.
 `lambda/api/test/test_mcp_forms_results.py` and `test_mcp_forms_tools.py` run the forms tools through the real
 forms Lambda: each answer, the reads and refusals (a workspace viewer reads the Results since 8.00.00, another workspace's form, the category
 and source access, test responses only when asked), the responses' paging (a page of long answers within one tool

@@ -67,7 +67,7 @@ from shared.mcp_global_tools_engineering import ENGINEERING_TOOLS
 from shared.mcp_global_tools_forms import FORMS_TOOLS
 from shared.mcp_global_tools_product import PRODUCT_TOOLS
 from shared.mcp_global_tokens import is_path_id
-from shared.mcp_global_tools_steps import LEGACY_REVISE_STEP, STEP_TOOLS, legacy_revise
+from shared.mcp_global_tools_steps import STEP_TOOLS
 from shared.mcp_global_tools_work import WORK_TOOLS
 from shared.prototype_pins import STATUSES as PIN_STATUSES
 
@@ -207,10 +207,8 @@ def _project_overview(payload: object, _args: Mapping[str, Any]) -> dict:
         'project': public(project),
         'personas': [{'persona_id': p.get('persona_id'), 'name': p.get('name'), 'tagline': p.get('tagline')}
                      for p in rows_at(payload, 'personas') if isinstance(p, Mapping)],
+        # Since 8.00.00 the sections alone: the flat `documents` list 6.16.00 deprecated is gone (docs/mcp.md).
         'document_sections': _document_sections(payload),
-        # Deprecated in 6.16.00: the flat list clients read before sections, kept for one release so an upgrade
-        # breaks no client or saved prompt (docs/mcp.md); a later release removes it, as 6.10.00's renames did.
-        'documents': [_document_summary(d) for d in rows_at(payload, 'documents') if isinstance(d, Mapping)],
     }
 
 
@@ -685,9 +683,9 @@ _CATALOGUE: Final[tuple[GlobalTool, ...]] = (
     GlobalTool(
         'projects_get', 'Get a project',
         'A research project: details, personas (id, name, tagline), `document_sections` prd, prfaq, prototypes, '
-        'documents, last edit first (ids, types, titles, versions; bodies via documents_get; flat `documents` '
-        f'deprecated). `persona_ids` (1-{MAX_PACK_PERSONAS}): their evidence pack instead (cited, refreshed, fresh '
-        f'reviews; `question` ranks the fresh, `limit` 0-{MAX_FRESH_EVIDENCE} each); `fresh_for` a persona id: how '
+        'documents, last edit first (ids, types, titles, versions; bodies via documents_get). '
+        f'`persona_ids` (1-{MAX_PACK_PERSONAS}): their evidence pack instead (cited, refreshed, fresh reviews; '
+        f'`question` ranks the fresh, `limit` 0-{MAX_FRESH_EVIDENCE} each); `fresh_for` a persona id: how '
         'many new matching reviews it lacks.',
         schema({'project_id': PROJECT_ID_SCHEMA,
                 'persona_ids': {'type': 'array', 'items': ID_SCHEMA, 'minItems': 1, 'maxItems': MAX_PACK_PERSONAS},
@@ -796,53 +794,11 @@ def _area_rank(tool: GlobalTool) -> int:
 TOOLS: Final[tuple[GlobalTool, ...]] = tuple(sorted(_CATALOGUE, key=_area_rank))
 TOOLS_BY_NAME: Final[dict[str, GlobalTool]] = {tool.name: tool for tool in TOOLS}
 
-# ── Renamed in 6.10.00 ──────────────────────────────────────────────────────
-#: Each name before 6.10.00 → its tool now. ``tools/call`` still accepts them, never listed; a later
-#: release removes them (docs/mcp.md → Renamed in 6.10.00).
-RENAMED: Final[dict[str, str]] = {
-    'search_feedback': 'feedback_search',
-    'get_feedback': 'feedback_get',
-    'get_metrics': 'feedback_get_metrics',
-    'list_categories': 'feedback_list_categories',
-    'list_dimensions': 'feedback_list_dimensions',
-    'get_feedback_catalogue': 'feedback_get_catalogue',
-    'edit_feedback': 'feedback_edit',
-    'search_memory': 'memory_search',
-    'search_library': 'library_search',
-    'get_company_context': 'company_get_context',
-    'list_projects': 'projects_list',
-    'get_project': 'projects_get',
-    'generate': 'projects_generate',
-    'get_job': 'projects_get_job',
-    'get_document': 'documents_get',
-    'create_document': 'documents_create',
-    'update_document': 'documents_update',
-    'list_agents': 'agents_list',
-    'get_agent_run': 'agents_get_run',
-    'run_agent': 'agents_run',
-    'search_feature_requests': 'feature_requests_search',
-    'write_feature_request': 'feature_requests_write',
-    'read_radar': 'radar_read',
-    'get_prioritization': 'prioritization_get',
-    'score_prioritization': 'prioritization_score',
-}
 
+def tool_named(name: object) -> GlobalTool | None:
+    """The listed tool a ``tools/call`` of ``name`` runs, or None for any other name, one that is not text included.
 
-def resolve_tool(name: object, arguments: object) -> tuple[GlobalTool, object] | None:
-    """The tool a ``tools/call`` of ``name`` runs and the arguments it gets, or None for an unknown name.
-
-    A listed name runs as is; a name of ``RENAMED`` runs its tool with the same arguments, except the old
-    ``generate`` with ``step: revise`` ("Revise from comments"), which is now its own two tools
-    (``legacy_revise``). Arguments that are not an object pass unchanged (the handler refuses them).
+    Only a listed name runs (8.00.00): the names before 6.10.00 and the old ``generate`` with ``step: revise`` are
+    unknown tools now (docs/mcp.md → Removed in 8.00.00).
     """
-    if not isinstance(name, str):
-        return None
-    tool = TOOLS_BY_NAME.get(name)
-    if tool is not None:
-        return tool, arguments
-    current = RENAMED.get(name)
-    if current is None:
-        return None
-    if name == 'generate' and isinstance(arguments, Mapping) and arguments.get('step') == LEGACY_REVISE_STEP:
-        current, arguments = legacy_revise(arguments)
-    return TOOLS_BY_NAME[current], arguments
+    return TOOLS_BY_NAME.get(name) if isinstance(name, str) else None

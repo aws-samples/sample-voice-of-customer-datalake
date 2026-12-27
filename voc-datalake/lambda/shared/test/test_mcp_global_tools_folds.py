@@ -80,7 +80,7 @@ class TestTheEvidenceReads:
 
     def test_the_project_read_keeps_its_overview(self):
         answer = TOOLS_BY_NAME['projects_get'].shape({'project': {'project_id': 'p1'}, 'personas': [], 'documents': []}, {})
-        assert set(answer) == {'project', 'personas', 'document_sections', 'documents'}
+        assert set(answer) == {'project', 'personas', 'document_sections'}
 
 
 class TestRefreshEvidence:

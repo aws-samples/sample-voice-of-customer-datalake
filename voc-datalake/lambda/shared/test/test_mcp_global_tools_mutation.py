@@ -169,8 +169,8 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
     'projects_get': (
         'Get a project',
         ('A research project: details, personas (id, name, tagline), `document_sections` prd, prfaq, prototypes, '
-         'documents, last edit first (ids, types, titles, versions; bodies via documents_get; flat `documents` '
-         'deprecated). `persona_ids` (1-6): their evidence pack instead (cited, refreshed, fresh reviews; '
+         'documents, last edit first (ids, types, titles, versions; bodies via documents_get). '
+         '`persona_ids` (1-6): their evidence pack instead (cited, refreshed, fresh reviews; '
          '`question` ranks the fresh, `limit` 0-8 each); `fresh_for` a persona id: how many new matching reviews '
          'it lacks.'),
         _object({'project_id': ID, 'persona_ids': {'type': 'array', 'items': ID, 'minItems': 1, 'maxItems': 6},
@@ -478,69 +478,53 @@ def _section(relative: str, heading: str) -> str:
     return text[start:min(ends, default=len(text))]
 
 
-#: docs/mcp.md → Renamed in 6.10.00, row by row: the old → new table the clients are told (an old name's
+#: docs/mcp.md → Removed in 8.00.00, row by row: the old → new table the clients are told (an old name's
 #: first row; `generate`'s other rows are the revise step, below).
-_RENAME_ROWS = _TABLE_ROW.findall(_section('docs/mcp.md', '### Renamed in 6.10.00'))
-RENAMED_IN_6_10 = dict(reversed(_RENAME_ROWS))
+_REMOVED_ROWS = _TABLE_ROW.findall(_section('docs/mcp.md', '### Removed in 8.00.00'))
+REMOVED_IN_8_00 = dict(reversed(_REMOVED_ROWS))
 
 
-class TestTheOldNames:
-    def test_every_old_name_maps_to_its_tool(self):
-        assert tools.RENAMED == RENAMED_IN_6_10
+class TestTheRemovedNames:
+    """8.00.00 removed the names before 6.10.00: only a listed name runs (``tool_named``), an old one runs nothing."""
 
-    def test_no_old_name_is_listed_and_every_pre_6_10_tool_has_one(self):
+    def test_the_rename_table_and_its_resolver_are_gone(self):
+        assert not hasattr(tools, 'RENAMED')
+        assert not hasattr(tools, 'resolve_tool')
+
+    def test_no_removed_name_is_listed_and_each_names_a_listed_tool(self):
         listed = {tool.name for tool in tools.TOOLS}
-        assert not listed & set(tools.RENAMED)
-        # Tools added since the rename never had an older name.
-        new_since_6_10 = {'documents_revise_from_comments', 'documents_mark_comments_addressed',
-                          'documents_list_prototype_feedback', 'documents_get_prototype_outline',
-                          'documents_get_prototype_walkthrough', 'documents_set_prototype_walkthrough',
-                          'documents_draft_prototype_walkthrough',
-                          'documents_draft_prototype_revision',
-                          'documents_get_prototype_draft', 'documents_apply_prototype_draft',
-                          'documents_discard_prototype_draft',
-                          # (7.53.00, MCP for runs)
-                          'engineering_runs_list', 'engineering_run_get', 'engineering_run_analysis',
-                          'engineering_run_steer', 'engineering_run_request',
-                          # (7.63.00, a form's Results; the Documents Library's library_search was
-                          # search_library in 7.09.04, so it has an old name)
-                          'forms_get_results',
-                          # (7.104.00, the read-only forms tools)
-                          'forms_list', 'forms_get', 'forms_get_responses', 'forms_get_report',
-                          # (7.70.00, the leadership view)
-                          'insights_get_adoption',
-                          # (7.104.00, the Product tab)
-                          'product_get', 'product_write',
-                          # (8.00.00, a tester pin's reply, resolve and reopen)
-                          'documents_update_prototype_pin'}
-        assert set(tools.RENAMED.values()) == listed - new_since_6_10
+        assert not listed & set(REMOVED_IN_8_00)
+        assert set(REMOVED_IN_8_00.values()) <= listed
 
-    @pytest.mark.parametrize(('old', 'new'), list(RENAMED_IN_6_10.items()))
-    def test_an_old_name_resolves_to_its_tool_with_the_same_arguments(self, old, new):
-        arguments = {'project_id': 'proj_1'}
-        assert tools.resolve_tool(old, arguments) == (tools.TOOLS_BY_NAME[new], arguments)
+    @pytest.mark.parametrize(('old', 'new'), list(REMOVED_IN_8_00.items()))
+    def test_a_removed_name_runs_nothing_and_its_replacement_runs_itself(self, old, new):
+        assert tools.tool_named(old) is None
+        assert tools.tool_named(new) is tools.TOOLS_BY_NAME[new]
 
-    def test_the_old_search_library_runs_library_search(self):
-        # 7.09.04 clients call search_library; without the mapping they get "Unknown tool".
-        arguments = {'query': 'onboarding'}
-        assert tools.resolve_tool('search_library', arguments) == (tools.TOOLS_BY_NAME['library_search'], arguments)
+    def test_the_old_search_library_is_not_library_search(self):
+        # 7.09.04 clients called search_library; since 8.00.00 they get "Unknown tool".
+        assert tools.tool_named('search_library') is None
 
     @pytest.mark.parametrize('name', ['feedback_search', 'documents_revise_from_comments'])
-    def test_a_current_name_resolves_to_itself(self, name):
-        arguments = {'x': 1}
-        assert tools.resolve_tool(name, arguments) == (tools.TOOLS_BY_NAME[name], arguments)
+    def test_a_current_name_is_its_tool(self, name):
+        assert tools.tool_named(name) is tools.TOOLS_BY_NAME[name]
 
     @pytest.mark.parametrize('name', ['nope', '', None, 7, 'Search_feedback', 'revise'])
-    def test_an_unknown_name_resolves_to_nothing(self, name):
-        assert tools.resolve_tool(name, {}) is None
+    def test_an_unknown_name_is_no_tool(self, name):
+        assert tools.tool_named(name) is None
 
-    @pytest.mark.parametrize('arguments', [None, [], 'step', {'step': 'prd'}])
-    def test_the_old_generate_without_a_revise_step_is_projects_generate_unchanged(self, arguments):
-        assert tools.resolve_tool('generate', arguments) == (tools.TOOLS_BY_NAME['projects_generate'], arguments)
+    @pytest.mark.parametrize('arguments', [
+        {'step': 'revise', 'document_id': 'd1'},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': True},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': False},
+        {'step': 'revise', 'document_id': 'd1', 'thread_ids': ['c_1']},
+    ])
+    def test_projects_generate_refuses_the_old_revise_step(self, arguments):
+        assert _refusal('projects_generate', arguments, 'proj_1').startswith('step must be one of: ')
 
 
 class TestTheNamesWhereUsersReadThem:
-    """docs/mcp.md and the skill the Connect page hands out name exactly the listed tools, and the rename
+    """docs/mcp.md and the skill the Connect page hands out name exactly the listed tools, and the removed names'
     table maps the old revise step to the review tools: copy that forgot a renamed or new tool would send a
     client to a wrong name."""
 
@@ -554,10 +538,10 @@ class TestTheNamesWhereUsersReadThem:
         rows = [match[0] for match in _TABLE_ROW.findall(_section(relative, heading).split('\n### ', 1)[0])]
         assert sorted(rows) == sorted(self.LISTED)
 
-    def test_the_rename_table_sends_the_old_revise_step_to_the_review_tools(self):
-        assert [new for old, new in _RENAME_ROWS if old == 'generate'] == [
+    def test_the_removed_names_table_sends_the_old_revise_step_to_the_review_tools(self):
+        assert [new for old, new in _REMOVED_ROWS if old == 'generate'] == [
             'projects_generate', 'documents_revise_from_comments', 'documents_mark_comments_addressed']
-        assert len(RENAMED_IN_6_10) == len(_RENAME_ROWS) - 2
+        assert len(REMOVED_IN_8_00) == len(_REMOVED_ROWS) - 2
 
 
 class TestTheModelTypes:
@@ -789,9 +773,6 @@ class TestProjections:
                 {'section': 'prototypes', 'documents': []},
                 {'section': 'documents', 'documents': [{'document_id': 'd2', 'version': 0}]},
             ],
-            # Deprecated in 6.16.00, kept one release: the flat list in the read's own order.
-            'documents': [{'document_id': 'd1', 'document_type': 'prd', 'title': 'T', 'base_title': 'B', 'version': 2,
-                           'created_at': 'c', 'updated_at': 'u'}, {'document_id': 'd2', 'version': 0}],
         }
 
     def test_project_overview_groups_documents_last_edit_first_in_each_section(self):
@@ -827,14 +808,13 @@ class TestProjections:
             ('prototypes', ['d1', 'd5']),
             ('documents', ['d0', 'd3', 'd4', 'd6', 'd7', 'd9']),
         ]
-        # The deprecated flat list is the same documents, in the read's order (removed in a later release).
-        assert [d['document_id'] for d in _shape('projects_get', payload)['documents']] == [f'd{i}' for i in range(10)]
+        # The flat list 6.16.00 deprecated is gone since 8.00.00: the sections alone.
+        assert 'documents' not in _shape('projects_get', payload)
 
     def test_project_overview_of_an_unreadable_body_is_empty(self):
         assert _shape('projects_get', ['x']) == {
             'project': {}, 'personas': [],
-            'document_sections': [{'section': s, 'documents': []} for s in ('prd', 'prfaq', 'prototypes', 'documents')],
-            'documents': []}
+            'document_sections': [{'section': s, 'documents': []} for s in ('prd', 'prfaq', 'prototypes', 'documents')]}
 
     def test_one_document_is_found_by_id_and_stripped(self):
         payload = {'documents': ['junk', {'document_id': 'd1', 'title': 'one'},
@@ -1063,7 +1043,7 @@ class TestTheLibraryTools:
 
     def test_library_get_is_gone(self):
         """Round 1 F1: one item's text, page by page, is the web app's (``GET …/text``), never an MCP tool."""
-        assert tools.resolve_tool('library_get', {'item_id': 'lib_20261101000000_0000a001'}) is None
+        assert tools.tool_named('library_get') is None
 
 
 class TestTheFormsResultsTool:

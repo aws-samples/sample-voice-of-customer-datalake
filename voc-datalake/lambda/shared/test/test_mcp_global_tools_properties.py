@@ -1,95 +1,79 @@
 """Property tests of the global MCP server's tool names and their routing (shared/mcp_global_tools.py).
 
-A client calls a tool by the name it saw in tools/list, and an old client calls it by a name from before
-6.10.00. These check the routing over many names and argument shapes, in words a person would use:
+A client calls a tool by the name it saw in tools/list. These check the routing over many names and argument
+shapes, in words a person would use:
 
-- Every name a client can see is one tool, and it runs with the arguments it was sent, untouched.
-- A name from before 6.10.00 runs the tool it was renamed to, with the same arguments; the one old call
-  that was two things (``generate`` with ``step: revise``) runs the tool it became, minus its old keys.
-- A name nobody has ever listed runs nothing.
+- Every name a client can see is one tool.
+- A name from before 6.10.00 runs nothing since 8.00.00, and the old ``generate`` with ``step: revise`` is refused
+  by ``projects_generate`` whatever else it carries.
+- A name nobody has ever listed runs nothing, and neither does a name that is not text.
 
-The fixed catalogue (names unique, renamed names listed, each declaration exact) is pinned by
+The fixed catalogue (names unique, the removed names' table, each declaration exact) is pinned by
 test_mcp_global_tools_mutation.py; these are the generated-input rules only.
 """
 from __future__ import annotations
 
-from hypothesis import assume, given
+import pytest
+from hypothesis import given
 from hypothesis import strategies as st
 
 from shared import mcp_global_tools as tools
-from shared.mcp_global_tools_steps import LEGACY_REVISE_STEP, TOOL_MARK_ADDRESSED, TOOL_REVISE
 from shared.test.property_settings import PROPERTY
 
 LISTED_NAMES = sorted(tools.TOOLS_BY_NAME)
-ARGUMENT_KEYS = ['step', 'mark_addressed', 'title', 'project_id', 'content', 'document_id', 'limit']
+#: The names before 6.10.00 that 8.00.00 removed (docs/mcp.md → Removed in 8.00.00).
+REMOVED_NAMES = sorted({
+    'search_feedback', 'get_feedback', 'get_metrics', 'list_categories', 'list_dimensions', 'get_feedback_catalogue',
+    'edit_feedback', 'search_memory', 'search_library', 'get_company_context', 'list_projects', 'get_project',
+    'generate', 'get_job', 'get_document', 'create_document', 'update_document', 'list_agents', 'get_agent_run',
+    'run_agent', 'search_feature_requests', 'write_feature_request', 'read_radar', 'get_prioritization',
+    'score_prioritization',
+})
+ARGUMENT_KEYS = ['mark_addressed', 'title', 'project_id', 'content', 'document_id', 'limit', 'thread_ids']
 ARGUMENT_VALUES = st.one_of(
     st.none(), st.booleans(), st.integers(min_value=-3, max_value=3), st.text(max_size=8),
-    st.lists(st.integers(), max_size=2), st.sampled_from([LEGACY_REVISE_STEP, 'outline', 'draft']),
+    st.lists(st.integers(), max_size=2), st.sampled_from(['outline', 'draft']),
 )
 ARGUMENTS = st.dictionaries(st.sampled_from(ARGUMENT_KEYS), ARGUMENT_VALUES, max_size=6)
 
 
-class TestEveryListedNameRunsItsOwnToolWithItsOwnArguments:
-    """Invariant: each name in tools/list is one tool, unique, and a call to it runs that tool with the
-    arguments it sent, the same object, never rewritten."""
+class TestEveryListedNameIsItsOwnTool:
+    """Invariant: each name in tools/list is one tool, the one of that name."""
 
     @PROPERTY
-    @given(name=st.sampled_from(LISTED_NAMES), arguments=st.one_of(ARGUMENTS, st.text(max_size=5), st.none()))
-    def test_a_listed_name_runs_that_tool_with_the_same_arguments(self, name: str, arguments: object) -> None:
-        resolved = tools.resolve_tool(name, arguments)
-        assert resolved is not None
-        tool, passed = resolved
+    @given(name=st.sampled_from(LISTED_NAMES))
+    def test_a_listed_name_is_that_tool(self, name: str) -> None:
+        tool = tools.tool_named(name)
+        assert tool is not None
         assert tool.name == name
-        assert passed is arguments
 
 
-class TestARenamedNameRunsItsNewTool:
-    """Invariant: every name from before 6.10.00 resolves to a tool that is listed now, with the same
-    arguments; the only exception is ``generate`` with ``step: revise``, which is split by its
-    ``mark_addressed`` key (the legacy_revise rule)."""
+class TestARemovedNameRunsNothing:
+    """Invariant: no name from before 6.10.00 runs a tool since 8.00.00, and the old revise call's arguments are
+    refused by the tool that took over ``generate``'s other steps."""
 
     @PROPERTY
-    @given(old=st.sampled_from(sorted(tools.RENAMED)), arguments=ARGUMENTS)
-    def test_a_renamed_call_runs_the_new_tool_with_the_same_arguments(self, old: str, arguments: dict) -> None:
-        resolved = tools.resolve_tool(old, arguments)
-        assert resolved is not None
-        tool, passed = resolved
-        if old == 'generate' and arguments.get('step') == LEGACY_REVISE_STEP:
-            expected_name = TOOL_MARK_ADDRESSED if arguments.get('mark_addressed') is not None else TOOL_REVISE
-            kept = {key: value for key, value in arguments.items() if key not in ('step', 'mark_addressed')}
-            expected_args = (
-                {**kept, 'addressed': arguments['mark_addressed']}
-                if arguments.get('mark_addressed') is not None else kept
-            )
-            assert tool.name == expected_name
-            assert passed == expected_args
-        else:
-            assert tool.name == tools.RENAMED[old]
-            assert passed is arguments
+    @given(old=st.sampled_from(REMOVED_NAMES))
+    def test_a_removed_name_is_no_tool(self, old: str) -> None:
+        assert tools.tool_named(old) is None
 
     @PROPERTY
     @given(arguments=ARGUMENTS)
-    def test_the_old_generate_keeps_its_other_steps_on_generate(self, arguments: dict) -> None:
-        assume(arguments.get('step') != LEGACY_REVISE_STEP)
-        resolved = tools.resolve_tool('generate', arguments)
-        assert resolved is not None
-        tool, passed = resolved
-        assert tool.name == 'projects_generate'
-        assert passed is arguments
+    def test_projects_generate_refuses_the_old_revise_step_whatever_else_it_carries(self, arguments: dict) -> None:
+        with pytest.raises(tools.InvalidToolArgument, match='^step must be one of: '):
+            tools.TOOLS_BY_NAME['projects_generate'].build({**arguments, 'step': 'revise'}, 'proj_1')
 
 
 class TestANameNobodyListedRunsNothing:
-    """Invariant: a name that is neither listed nor an old name resolves to no tool, and so does a
-    name that is not text at all."""
+    """Invariant: a name that is not listed is no tool, and neither is a name that is not text at all."""
 
     @PROPERTY
-    @given(name=st.text(max_size=24).filter(lambda s: s not in tools.TOOLS_BY_NAME and s not in tools.RENAMED),
-           arguments=ARGUMENTS)
-    def test_an_unknown_text_name_resolves_to_nothing(self, name: str, arguments: dict) -> None:
-        assert tools.resolve_tool(name, arguments) is None
+    @given(name=st.text(max_size=24).filter(lambda s: s not in tools.TOOLS_BY_NAME))
+    def test_an_unknown_text_name_is_no_tool(self, name: str) -> None:
+        assert tools.tool_named(name) is None
 
     @PROPERTY
     @given(name=st.one_of(st.none(), st.integers(), st.lists(st.text(max_size=3), max_size=2),
                           st.dictionaries(st.text(max_size=3), st.integers(), max_size=1)))
-    def test_a_name_that_is_not_text_resolves_to_nothing(self, name: object) -> None:
-        assert tools.resolve_tool(name, {}) is None
+    def test_a_name_that_is_not_text_is_no_tool(self, name: object) -> None:
+        assert tools.tool_named(name) is None

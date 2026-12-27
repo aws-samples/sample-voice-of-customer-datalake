@@ -181,7 +181,8 @@ MODULE_FLOORS: dict[str, int] = {
     # Mutation-hardening suites (one per module or slice).
     # 171 -> 194: the 2026-07-28 era (server/discover, mirrored headers, results);
     # test_mcp_protocol unit-tests shared/mcp_protocol.py on its own.
-    # 194 -> 197 (6.10.00): a renamed tool name over the 2026-07-28 era; an old name counted and logged.
+    # 194 -> 197 (6.10.00): a renamed tool name over the 2026-07-28 era; an old name counted and logged. 8.00.00 removed
+    # the old names: the same count now pins that one is an unknown tool (a text name and one that is not text).
     'test_mcp_global_handler_mutation': 197,
     # 7.551.00 (M3-2): a domain route's 503 deployment_moving passed through as retryable, with Retry-After.
     'test_mcp_global_deployment_moving': 12,
@@ -204,7 +205,8 @@ MODULE_FLOORS: dict[str, int] = {
     'test_mcp_global_tools_mutation': 218,
     # 1 -> 2 (6.10.00): every name starts with its area, the list grouped by area.
     'test_mcp_global_tools_budget': 2,
-    # 7.01.01: property tests of resolve_tool (a listed, renamed or unknown name over generated arguments).
+    # 7.01.01: property tests of resolve_tool (a listed, renamed or unknown name over generated arguments); since
+    # 8.00.00 of tool_named (a listed, removed or unknown name, and the old revise step refused).
     'test_mcp_global_tools_properties': 5,
     # 7.01.03: what the module's surviving mutants changed (slim answers, areas, the board search, the issuer).
     'test_mcp_global_tools_survivors': 16,

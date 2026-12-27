@@ -15,7 +15,7 @@ do for the web app.
   PRD (an assist job, read with ``projects_get_job``), and
   ``documents_mark_comments_addressed`` marks or clears its threads
   (docs/document-review.md). Before 6.10.00 both were ``generate`` with
-  ``step: revise``; ``legacy_revise`` maps such a call to them.
+  ``step: revise``, an unknown tool since 8.00.00.
 * ``documents_get_prototype_outline`` reads a prototype version's screens, headings and visible text
   (no code, no pins), so a client can name what to change.
 * ``documents_draft_prototype_revision``, ``documents_get_prototype_draft``,
@@ -71,10 +71,6 @@ _JOB_FIELDS: Final = ('job_id', 'status', 'progress', 'current_step', 'job_type'
                       'completed_at', 'error', 'error_code', 'result')
 _START_FIELDS: Final = ('job_id', 'status', 'message', 'methodology')
 _REVISE_FIELDS: Final = ('job_id', 'status', 'message')
-TOOL_REVISE: Final = 'documents_revise_from_comments'
-TOOL_MARK_ADDRESSED: Final = 'documents_mark_comments_addressed'
-#: The step the old ``generate`` tool took for "Revise from comments" (accepted through 6.10.00).
-LEGACY_REVISE_STEP: Final = 'revise'
 #: What ``projects_generate`` starts: every methodology step's artifact but Validate's own, which is two documents
 #: (7.68.00, shared/project_validation_routes.py): its plan and its report.
 VALIDATION_STEPS: Final = VALIDATION_DOCUMENT_TYPES
@@ -147,18 +143,6 @@ def _mark_addressed(args: Mapping[str, Any], project: str | None) -> RouteReques
     p = require_project(project)
     body = {**_passed_threads(args), 'addressed': args.get('addressed', True)}
     return RouteRequest(DOMAIN_PROJECTS, 'POST', f'/projects/{p}/documents/{d}/comments/addressed', body=body)
-
-
-def legacy_revise(args: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
-    """The tool and arguments an old ``generate`` call with ``step: revise`` now is.
-
-    Without ``mark_addressed``: a pass (``documents_revise_from_comments``); with it, the threads marked
-    (true) or cleared (false) (``documents_mark_comments_addressed`` with ``addressed``).
-    """
-    kept = {key: value for key, value in args.items() if key not in ('step', 'mark_addressed')}
-    if args.get('mark_addressed') is None:
-        return TOOL_REVISE, kept
-    return TOOL_MARK_ADDRESSED, {**kept, 'addressed': args['mark_addressed']}
 
 
 def _started(payload: object, args: Mapping[str, Any]) -> object:

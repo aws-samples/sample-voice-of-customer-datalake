@@ -1,7 +1,7 @@
 """shared/mcp_global_tools_steps.py: each new MCP tool is ONE existing route, with its arguments checked."""
 import pytest
 
-from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, RouteRequest, resolve_tool
+from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, RouteRequest, tool_named
 
 
 def _build(name, args, project: str | None = 'proj_1') -> RouteRequest:
@@ -315,24 +315,23 @@ class TestPrototypeWalkthrough:
 
 
 class TestTheOldGenerateRevise:
-    """Before 6.10.00 "Revise from comments" was ``generate`` with ``step: revise``: still accepted this release."""
+    """Before 6.10.00 "Revise from comments" was ``generate`` with ``step: revise``; 8.00.00 removed it: ``generate`` is
+    an unknown tool, and ``projects_generate`` refuses the step whatever else the call carries."""
 
-    @pytest.mark.parametrize(('args', 'name', 'arguments'), [
-        ({'step': 'revise', 'document_id': 'd1'}, REVISE, {'document_id': 'd1'}),
-        ({'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'}, REVISE,
-         {'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'}),
-        ({'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'mark_addressed': True}, MARK,
-         {'document_id': 'd1', 'thread_ids': [THREAD], 'addressed': True}),
-        ({'step': 'revise', 'document_id': 'd1', 'mark_addressed': False}, MARK,
-         {'document_id': 'd1', 'addressed': False}),
-        ({'step': 'revise', 'document_id': 'd1', 'mark_addressed': None}, REVISE, {'document_id': 'd1'}),
+    @pytest.mark.parametrize('args', [
+        {'step': 'revise', 'document_id': 'd1'},
+        {'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'project_id': 'p'},
+        {'step': 'revise', 'document_id': 'd1', 'thread_ids': [THREAD], 'mark_addressed': True},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': False},
+        {'step': 'revise', 'document_id': 'd1', 'mark_addressed': None},
     ])
-    def test_it_maps_to_the_review_tools(self, args, name, arguments):
-        assert resolve_tool('generate', args) == (TOOLS_BY_NAME[name], arguments)
+    def test_projects_generate_refuses_it_and_no_review_tool_is_reached(self, args):
+        with pytest.raises(InvalidToolArgument, match='^step must be one of: '):
+            _build('projects_generate', args)
 
-    def test_its_other_steps_map_to_projects_generate_unchanged(self):
-        args = {'step': 'prd', 'brief': 'b'}
-        assert resolve_tool('generate', args) == (TOOLS_BY_NAME['projects_generate'], args)
+    def test_the_old_generate_name_is_no_tool(self):
+        assert tool_named('generate') is None
+        assert tool_named(REVISE) is TOOLS_BY_NAME[REVISE]
 
 
 class TestGetJob:

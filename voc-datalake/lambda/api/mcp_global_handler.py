@@ -96,7 +96,7 @@ from shared.mcp_global_tools import (
     MinterIdentity,
     RouteRequest,
     board_route_claims,
-    resolve_tool,
+    tool_named,
 )
 from shared.mcp_tokens import parse_token, secret_matches
 from shared.project_access import ADMIN_GROUP, MCP_OP_CLAIM
@@ -751,17 +751,12 @@ def _run_tool(call: ToolCall, row: Mapping[str, Any]) -> tuple[dict, str]:
 @tracer.capture_method
 def _tools_call(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any]) -> dict:
     name = params.get('name')
-    # A name renamed in 6.10.00 still runs its tool (and is audited under the tool's current name).
-    resolved = resolve_tool(name, params.get('arguments') or {})
-    if resolved is None:
+    # Only a listed name runs: the names before 6.10.00 are unknown tools since 8.00.00 (docs/mcp.md).
+    tool = tool_named(name)
+    if tool is None:
         _audit(row, tool='unknown', project_id=None, outcome=gt.OUTCOME_ERROR)
         return _response(200, _error(req_id, JSONRPC_INVALID_PARAMS, f'Unknown tool: {str(name)[:64]}'))
-    tool, arguments = resolved
-    if name != tool.name:
-        # Who still calls an old name before a later release removes them: the names and the token, never the arguments.
-        metrics.add_metric(name='ToolCall_legacy_name', unit='Count', value=1)
-        logger.info('MCP tool called by its old name', extra={'legacy_name': name, 'tool': tool.name,
-                                                               'token_id': row.get('token_id')})
+    arguments = params.get('arguments') or {}
     if not isinstance(arguments, dict):
         _audit(row, tool=tool.name, project_id=None, outcome=gt.OUTCOME_ERROR)
         return _response(200, _error(req_id, JSONRPC_INVALID_PARAMS, 'arguments must be an object'))
