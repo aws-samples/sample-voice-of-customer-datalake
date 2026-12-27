@@ -194,8 +194,13 @@ explorer. This is `shared/source_policy.apply_source_policy`.
       (`PiiCheckPassed`). The version it keeps is redacted too (the owner's decision, 8.00.00): it holds the stricter
       texts in the fields the recheck changes, so no history keeps a name or address the check found, and it records
       the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
-      recheck that finds nothing new keeps a true copy. A version kept before the recheck by another change (a
-      category edit, a reprocess) while the item was marked still holds the patterns' redaction alone. A recheck that
+      recheck that finds nothing new keeps a true copy. The versions other changes (a category edit, a reprocess, a
+      source update) kept while the item was marked are redacted too (the owner's decision of 2026-12-27): the item
+      records when it was marked (`pii_pending_since`), and a recheck that redacts more asks `voc-retention` to
+      rewrite each version kept since then, holding the stricter texts in the changed fields and `redacted`, and to
+      delete its old versions, the record first (an `AUDIT#tombstone#{source}` row counting them; [Data lake
+      structure → Silver history](data-lake-structure.md#silver-history-silver)). Versions kept before the mark stay
+      true copies. A recheck that
       fails again queues the next one; after 7 days of tries the item keeps its mark and `PiiCheckExpired` is
       counted and logged;
     - a Data Explorer edit whose text Comprehend could not read is saved marked, and its recheck is queued before

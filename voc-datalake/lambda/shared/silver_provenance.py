@@ -33,7 +33,9 @@ keeps before it writes stricter texts (shared/pii_recheck.py). It holds those st
 changes (``SilverRedaction``), so no history keeps a name or address the check found, and it says so: its body's
 ``redacted`` names those fields and the change's stamp (``updated_by``, ``updated_at``, ``change_reason``), beside the
 usual ``reason`` and ``changed_fields``. Its every other field is the item as it was, the mark ``pii_check: pending``
-included.
+included. The versions other changes kept while the item was so marked are then rewritten the same way by
+``voc-retention`` (8.00.00, the owner's decision of 2026-12-27: ``redacted_version_body``, a new object under the same
+time, ``version_key``; lambda/jobs/retention/silver_redaction.py), their old objects deleted.
 """
 
 from __future__ import annotations

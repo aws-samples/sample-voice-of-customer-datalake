@@ -176,6 +176,28 @@ stamp (`updated_by`, `updated_at`, `change_reason`, the values the item then car
 new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `SilverRedaction`,
 `lambda/shared/pii_recheck.py`).
 
+The versions OTHER changes kept while the item was marked are redacted too (the owner's decision of 2026-12-27; tenet
+6 over D1). A marked item records when it was first marked, `pii_pending_since` (set with the mark, kept while it
+stands, removed by the recheck with it). A recheck that redacts more asks `voc-retention`, the one role allowed to
+change `silver/`, with one asynchronous invoke after its own version and before its update. The request carries the
+item, the window (`pii_pending_since` to the moment of the request), the changed fields and the recheck's stamp, and
+no text (`lambda/shared/pii_silver_rewrite.py`). The worker's `pii_silver_rewrite` mode
+(`lambda/jobs/retention/silver_redaction.py`) then works through the item's folder:
+
+- it reads the stricter texts from the recheck's own version (its `redacted` stamp);
+- it picks each version kept in the window that holds the item marked `pii_check: pending` and has no `redacted` yet;
+- it writes the record first: one tombstone row, `AUDIT#tombstone#{source}` / `[{ws}#]{feedback_id}#pii_silver#{stamp}`,
+  with the fields, the window and the number of versions, never content;
+- for each picked version, it writes a NEW object under the same time (`If-None-Match`, its digest the new body's).
+  The body is the version's own, with the stricter texts in those fields (only the fields its item held) and
+  `redacted: {fields, stamp}`, the shape above. It then deletes every version of the old object.
+
+The history keeps one redacted version per change. The versions before the window (the one the marking change kept is
+the item before its mark), the recheck's own and any later one stay as they were. A repeat of the request rewrites
+nothing more. A failed try waits and asks again, up to 6 tries, then fails the invocation (its `Errors` and the
+worker's failure record). Only the fields the recheck changed are rewritten: a text an earlier version held in another
+field, which the item no longer holds, keeps the patterns' redaction.
+
 - **Who writes it, and why** (`reason`): `PUT /feedback/{id}/category` (`category_edit`),
   `PUT /feedback/{id}/dimensions` (`dimensions_edit`), `PUT /data-explorer/feedback` (`data_explorer_edit`),
   the processor for an issue-tracker refresh (GitHub issues, `source_update`) and a confirmed CSV correction
@@ -190,7 +212,8 @@ new keeps a true copy with no `redacted` (`lambda/shared/silver_provenance.py` `
   denies one without it (`lib/stacks/core-buckets.ts` `APPEND_ONLY_PREFIXES`); no lifecycle rule expires
   anything under it. Only `voc-retention` deletes there (and `voc-workspace-delete` under a deleted workspace's
   `ws/<ws>/`): every version of an erased or expired item goes
-  with it ([Source policies → Retention and erasure](source-policies.md#retention-and-erasure)).
+  with it ([Source policies → Retention and erasure](source-policies.md#retention-and-erasure)), and (8.00.00) the
+  old versions of a pending window's versions once their redacted copies are written (above).
 - **An erasure reaches a replaced value** (8.00.00). A CSV correction that replaces an item's `author`, address or
   `csv_row_id` names the field on the item (`replaced_person_fields`); an erasure by that field deletes every version
   of each kept file whose item holds the erased value, the item itself staying
