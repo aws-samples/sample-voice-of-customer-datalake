@@ -46,8 +46,6 @@ MAX_CLAIMS: Final = 4
 MAX_PACKAGES_NAMED: Final = 12
 #: What came of an entry (``RepositorySaved.outcome``): a new memory, its next version, or nothing written.
 CREATED, SUPERSEDED, UNCHANGED, FORGOTTEN = 'created', 'superseded', 'unchanged', 'forgotten'
-#: The outcomes whose memory now says the entry.
-SAVED: Final = frozenset({CREATED, SUPERSEDED, UNCHANGED})
 #: Who writes a run's repository memory: its run's step, as the version's author (an ``agent`` actor of the run's
 #: connection, never a person).
 RUN_AUTHOR_PREFIX: Final = 'engineering-run-'

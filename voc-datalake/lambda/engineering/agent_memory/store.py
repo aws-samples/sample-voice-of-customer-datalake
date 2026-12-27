@@ -531,7 +531,9 @@ class AgentMemoryStore:
         self._transact([_put(item, self.table), self._head_update(ws, head, revision, at, approved=row, latest=row),
                         *self._log(ws, scope, head.memory_id, revision, APPROVED, by, at, number)],
                        'the memory changed meanwhile: the next run says it again')
-        return RepositorySaved(head.memory_id, number, subject, SUPERSEDED)self, ws: str, scope: Scope, memory_id: str, provenance: Provenance,
+        return RepositorySaved(head.memory_id, number, subject, SUPERSEDED)
+
+    def _confirmation_item(self, ws: str, scope: Scope, memory_id: str, provenance: Provenance,
                            at: str) -> dict[str, Any]:
         return {**self._key(ws, scope, f'CONF#{memory_id}#{sha256_hex(provenance.source)[:24]}'),
                 'source': {'S': provenance.source}, 'comment_url': {'S': provenance.comment_url}, 'at': {'S': at}}
