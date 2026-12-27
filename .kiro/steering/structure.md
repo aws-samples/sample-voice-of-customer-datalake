@@ -591,13 +591,17 @@ embeddable widget calls from the customer's own site.
 > Above it, **each of the first three fails differently and none names the limit**
 > (a throttled `POST /events` beacon only costs a funnel count), so a
 > busy embed is fixed by raising the number rather than widget-side: `GET /config`
-> renders a flat "Failed to load form." with no retry (the gateway 429 carries the
-> deployment's frontend origin, `*` only in dev, so the widget cannot read it
-> cross-origin); `POST /submit` shows an inline "Failed to submit. Please try again."
+> is asked again after 1, 3 and 9 seconds (with jitter; the gateway 429 carries the
+> deployment's frontend origin, `*` only in dev, so the widget sees it as a failed
+> fetch; init option `retryDelays`), then renders "Couldn't load this form.";
+> `POST /submit` shows an inline "Failed to submit. Please try again."
 > notice (an alert region beside the arrows; the API's own reason when it gave one)
 > and is retryable with the typed feedback kept; `GET /iframe` runs no widget code at
 > all (the browser navigates to it directly), so it is a raw API Gateway error page
-> inside the customer's iframe.
+> inside the customer's iframe; its 200 page is kept 5 minutes by the visitor's
+> browser (`Cache-Control: private, max-age=300`), so reloads spend less of the
+> ceiling. With alerting on, the `api-4xx-rate` alarm watches the stage's 4XX share
+> (a 429 is one; lambda/shared/ops_alerts.py).
 > `GET /voting-sessions/{session_id}/config` carries 20 rps / 40 for a different
 > reason (a room is bounded by `MAX_BALLOT_CAP`), and its sibling
 > `POST /voting-sessions/{session_id}/submit` carries 20 rps / 40 on that same reasoning.

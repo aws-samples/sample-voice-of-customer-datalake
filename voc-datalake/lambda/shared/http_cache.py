@@ -9,6 +9,8 @@ body is serialized (so the tag is the hash of the exact bytes sent):
   names the same tag the answer becomes ``304 Not Modified`` with an empty body (the
   data is not sent twice). Never ``max-age``: a browser cache is keyed by URL, not by
   user, and freshness belongs to the server's versions;
+* a GET whose 200 answer chose its own ``Cache-Control`` on a path of ``OWN_CACHE_PATTERNS`` keeps it (G235: the
+  public form page, the same HTML for every visitor of a form, which a browser may keep a few minutes);
 * a GET of per-user live state (``NO_STORE_PATTERNS``: chat conversations, agent
   runs, plans, jobs and their polls, the brief, scan / run status, memory import
   polls, tokens, the system log search and its polls) and any
@@ -65,6 +67,20 @@ NO_STORE_PATTERNS: Final = tuple(re.compile(pattern) for pattern in (
 
 def is_no_store_path(path: str) -> bool:
     return any(pattern.search(path) for pattern in NO_STORE_PATTERNS)
+
+
+#: G235: the request paths whose 200 answer names its own ``Cache-Control``, kept as the route set it: the public
+#: form page (``GET /feedback-forms/{id}/iframe``, feedback_form_handler.py ``IFRAME_CACHE_CONTROL``), a function of
+#: the form and the host only, so a visitor's reloads do not spend the route's shared throttle. Any other answer
+#: there (a 404, an error) is no-store like the rest.
+OWN_CACHE_PATTERNS: Final = tuple(re.compile(pattern) for pattern in (
+    r'^/feedback-forms/[^/]+/iframe$',
+))
+
+
+def _keeps_its_own_rule(path: str, response: Mapping[str, Any], headers: Mapping[str, Any]) -> bool:
+    return (response.get('statusCode') == 200 and any(pattern.search(path) for pattern in OWN_CACHE_PATTERNS)
+            and any(str(key).lower() == 'cache-control' for key in headers))
 
 
 def etag_for(body: str) -> str:
@@ -144,6 +160,8 @@ def apply(event: Mapping[str, Any], response: MutableMapping[str, Any]) -> Mutab
         return response
     headers = _response_headers(response)
     path = str(event.get('path') or '')
+    if _keeps_its_own_rule(path, response, headers):
+        return response
     if is_no_store_path(path) or not _revalidatable(response, headers):
         _set(headers, 'Cache-Control', NO_STORE)
         return response

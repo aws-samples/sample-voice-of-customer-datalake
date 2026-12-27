@@ -51,7 +51,7 @@ from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeGuard
+from typing import TYPE_CHECKING, Any, Final, TypeGuard
 
 from aws_lambda_powertools.event_handler import Response
 from boto3.dynamodb.conditions import Key
@@ -2095,6 +2095,11 @@ _IFRAME_SECURITY_HEADERS = {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
 }
+#: G235: the page a visitor's browser may keep for 5 minutes (shared/http_cache.py ``OWN_CACHE_PATTERNS`` keeps it),
+#: so reloads spend less of the route's shared throttle. ``private``, not ``public``: a participant ask's and a test
+#: link's URL carry a token in the query (``_LINK_JS``), which no shared cache should store, and the page holds
+#: nothing of a visitor's own (the widget reads the token from the address and fetches its config live).
+IFRAME_CACHE_CONTROL: Final = 'private, max-age=300'
 
 
 # What this page reads from its own address (only THIS page: the widget embedded on a customer's own site never looks
@@ -2185,7 +2190,7 @@ def get_form_iframe(form_id: str):
         status_code=200,
         content_type="text/html",
         body=html,
-        headers=dict(_IFRAME_SECURITY_HEADERS),
+        headers={**_IFRAME_SECURITY_HEADERS, 'Cache-Control': IFRAME_CACHE_CONTROL},
     )
 
 

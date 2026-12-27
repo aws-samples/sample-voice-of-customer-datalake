@@ -896,14 +896,16 @@ Two properties surprise people:
 
   | Route | What a 429 looks like |
   |-------|-----------------------|
-  | `GET /config` | The widget renders a flat `Failed to load form.` in the container, with no retry. The gateway's 429 carries your deployment's frontend origin, not `*`, so the widget on a customer's site cannot read it and treats it as a network failure (a dev deployment, whose origin is `*`, shows `Feedback form unavailable.` instead, the same message a disabled form produces) |
+  | `GET /config` | The widget asks again after 1, 3 and 9 seconds (each with jitter, half to the whole wait; the init option `retryDelays` sets the waits, at most 5 of 0 to 60,000 ms, `[]` for none), then renders `Couldn't load this form.` in the container. The gateway's 429 carries your deployment's frontend origin, not `*`, so the widget on a customer's site cannot read it and treats it as a network failure, which it asks again after too; a 429 or 5xx it can read (a dev deployment's, whose origin is `*`) is asked again the same way and ends in the same message |
   | `POST /submit` | An inline `Failed to submit. Please try again.` notice beside the arrows (an alert region, so it is announced; when the API refused the submission with a reason, e.g. a text past the length bound, that reason is shown instead), with the visitor's typed feedback still in the form. Retryable: pressing Next submits again and clears the notice |
-  | `GET /iframe` | No widget code runs at all: the browser navigates here directly, so this is a raw API Gateway error page inside your `<iframe>`, i.e. a broken frame |
+  | `GET /iframe` | No widget code runs at all: the browser navigates here directly, so this is a raw API Gateway error page inside your `<iframe>`, i.e. a broken frame. Its page is kept 5 minutes by the visitor's browser (`Cache-Control: private, max-age=300`; never a shared cache, since a link's URL carries a token), so a visitor's reloads spend less of the limit; a form's new title shows within those minutes |
   | `POST /events` | Nothing at all: the widget sends a beacon and ignores the answer, so a throttled one costs one funnel count |
 
   If a busy page shows any of these intermittently, suspect the rate limit before
   the form's state; the fix is raising the number in `api-gateway.ts`, not a change
-  on the page.
+  on the page. With alerting on (Administration → System → Logs → Alerts), the
+  `api-4xx-rate` alarm says so: a quarter or more of the API's requests refused (a
+  429 is one) for 15 minutes ([deployment.md](deployment.md)).
 
 ## Processing Pipeline
 

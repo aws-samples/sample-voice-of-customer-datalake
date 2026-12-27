@@ -144,6 +144,18 @@ class TestIframePage:
         assert 'frame-ancestors' not in csp, 'the page exists to be framed by customer sites'
         assert headers['X-Content-Type-Options'] == 'nosniff'
 
+    def test_the_page_may_be_kept_five_minutes_by_the_visitors_browser_only(
+        self, feedback_form_handler, api_gateway_event, lambda_context
+    ):
+        """G235: a throttled deployment sees fewer page loads; ``private`` because a link's URL holds a token."""
+        with patch('feedback_form_handler.aggregates_table') as table:
+            table.get_item.return_value = {'Item': {'form_id': 'deadbeef'}}
+            page = _iframe(feedback_form_handler.lambda_handler, api_gateway_event, lambda_context, 'deadbeef')
+            table.get_item.return_value = {}
+            missing = _iframe(feedback_form_handler.lambda_handler, api_gateway_event, lambda_context, 'deadbeef')
+        assert (page['statusCode'], _headers(page)['Cache-Control']) == (200, 'private, max-age=300')
+        assert (missing['statusCode'], _headers(missing)['Cache-Control']) == (404, 'private, no-store')
+
     def test_a_hostile_domain_name_cannot_break_out_of_the_script(
         self, feedback_form_handler, api_gateway_event, lambda_context
     ):
