@@ -154,6 +154,12 @@ class CacheMount:
 #: ``{'kiro:claude-sonnet-5.5': {'in': 0, 'out': 0, 'micro_credits': 208012}}`` (``harness/kiro.py``).
 MICRO_CREDITS: Final = 'micro_credits'
 MICRO_PER_CREDIT: Final = 1_000_000
+#: (8.00.00) Of a model's ``in`` and ``out``, the tokens of the calls the harness judged within the model's long-context
+#: threshold, call by call (``harness/status.py`` ``add_tokens``): the cost caps price these at the standard figures and
+#: the rest of the counts as before, their sum by the long-context rule (``caps.token_usd``). Absent is 0: a harness that
+#: does not send them (Kiro's credits, an older harness) leaves every token in the rest, priced as an upper bound.
+STANDARD_IN: Final = 'standard_in'
+STANDARD_OUT: Final = 'standard_out'
 
 
 @dataclass(frozen=True)
@@ -162,7 +168,8 @@ class AgentStatus:
 
     step: str = ''
     recent_tools: tuple[str, ...] = ()
-    #: Tokens per model: ``{model_id: {'in': n, 'out': n}}``, and a Kiro session's ``micro_credits`` (7.58.00).
+    #: Tokens per model: ``{model_id: {'in': n, 'out': n}}``, and a Kiro session's ``micro_credits`` (7.58.00), and
+    #: (8.00.00) the native harness's ``standard_in`` / ``standard_out`` (``STANDARD_IN``, ``STANDARD_OUT``).
     tokens: dict[str, dict[str, int]] = field(default_factory=dict)
     #: (7.616.00) Its model fallback, ``{from, to, why, turn}`` (``unit_runner.bounded_fallback``); None for none.
     model_fallback: dict[str, Any] | None = None

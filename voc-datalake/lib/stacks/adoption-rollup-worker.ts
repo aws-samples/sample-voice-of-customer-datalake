@@ -7,6 +7,8 @@
  * TTL).
  *
  * Least privilege (lib/stacks/adoption-rollup-worker.test.ts pins every statement, and what the role may not do):
+ *   - (8.00.00) lambda:InvokeFunction on itself only: an invocation whose deadline is reached hands the day's remaining
+ *     scopes over to a new one (handler.py `handle_event`), so the deployment never starves the workspaces;
  *   - two GetItems, of the migration's freeze row in voc-workspaces (`MIGRATION#freeze`, its keys only:
  *     `grantMigrationFreezeRead`; while it is set the deployment's scope is left, 3h-M3s-6) and of the cut-over's
  *     mark (`MIGRATION#mark`, its keys and `migrated_to`: `grantMigrationMarkRead`; once the deployment moved its
@@ -31,6 +33,7 @@
  * No reserved concurrency (a Workshop Studio account cannot spare one): two runs at once write the same whole items.
  * No async retry: the next day's run rebuilds a scope that was not written.
  */
+import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
@@ -38,7 +41,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
-import { createDailyJob } from '../utils/worker-lambda';
+import { createDailyJob, grantInvokeByName } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantMigrationMarkRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
@@ -125,7 +128,11 @@ export function createAdoptionRollupWorker(scope: Construct, id: string, props: 
   return createDailyJob(scope, id, props, {
     job: 'adoption_rollup', baseName: ADOPTION_ROLLUP_FUNCTION_BASE_NAME, fnId: 'AdoptionRollup',
     memorySize: ADOPTION_ROLLUP_MEMORY_MB, daily: { hour: '3', minute: '5' }, partitions: ADOPTION_PARTITIONS,
-    grant: (role) => { grantRollupReads(role, props); },
+    grant: (role, worker) => {
+      grantRollupReads(role, props);
+      // Its hand-over (8.00.00): an async invoke of itself, by its own name, nothing else.
+      grantInvokeByName(cdk.Stack.of(worker), role, [props.uniqueName(ADOPTION_ROLLUP_FUNCTION_BASE_NAME)], 'InvokeItself');
+    },
     environment: {
       AGGREGATES_TABLE: props.aggregatesTable.tableName,
       PROJECTS_TABLE: props.projectsTable.tableName,

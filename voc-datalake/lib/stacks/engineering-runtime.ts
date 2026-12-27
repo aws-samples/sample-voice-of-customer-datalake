@@ -192,7 +192,8 @@ class EngineeringRuntime extends Construct {
     const deliveryRole = workerRole(this, 'EngineeringDeliveryRole');
     const agentRoles = new Map(AGENT_ROLES.map((agentRole) => [agentRole, this.createAgentRole(props, agentRole,
       [supervisorRole, deliveryRole])]));
-    const kiro = wireKiroHarness(this, agentRoles, props.kmsKey, props.peers.connectionParameters.prefix);
+    const kiro = wireKiroHarness(this, agentRoles, props.kmsKey, props.peers.connectionParameters.prefix,
+      { role: supervisorRole, uniqueName: props.uniqueName });
     for (const [id, role] of [['Supervisor', supervisorRole], ['Delivery', deliveryRole]] as const) {
       this.grantSupervisorVoice(props, id, role);
     }

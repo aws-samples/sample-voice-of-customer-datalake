@@ -151,13 +151,15 @@ from shared.source_updates import (
     update_decision,
 )
 from shared.timestamps import now_iso
+from shared.usage_meter import meter_service_client
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
 from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, message_scope
 
 # AWS Clients (using shared module for connection reuse)
 dynamodb = get_dynamodb_resource()
-comprehend = boto3.client('comprehend')
-translate = boto3.client('translate')
+# Each call's characters are counted to its workspace (shared/usage_meter.py, 8.00.00).
+comprehend = meter_service_client(boto3.client('comprehend'))
+translate = meter_service_client(boto3.client('translate'))
 # Built HERE, not lazily on the first model call: records run on worker threads
 # (ENRICHMENT_CONCURRENCY), and boto3's default session is not safe to build a
 # client from in several threads at once. Clients themselves are thread-safe.

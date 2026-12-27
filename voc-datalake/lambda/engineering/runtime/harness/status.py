@@ -1,5 +1,6 @@
 """The harness's own report for the run monitor: its step, its recent tool calls, its tokens per model (and, 7.58.00,
-a Kiro session's credits: ``add_credits``; 7.616.00, its model fallback: ``fell_back``).
+a Kiro session's credits: ``add_credits``; 7.616.00, its model fallback: ``fell_back``; 8.00.00, of each model's tokens
+those of its calls within the model's long-context threshold: ``add_tokens``, ``within_standard``).
 
 Written to ``~/.voc/status.json`` in the agent's home (the runner reads it without following links,
 bounded and scrubbed: ``unit_runner.Runner.status``), atomically, after every model call and tool call.
@@ -12,9 +13,23 @@ import tempfile
 from collections import deque
 from typing import Final
 
-from engineering.runtime.interface import MICRO_CREDITS
+from engineering.runtime.interface import MICRO_CREDITS, STANDARD_IN, STANDARD_OUT
 
 MAX_RECENT: Final = 10
+#: (8.00.00) The long-context thresholds the cost caps price by: per model, the largest prompt (input, cache read and
+#: cache write tokens) billed at its standard figures (shared/model_prices.py ``PRICE_LIST.long_context``, each tier's
+#: ``from_tokens``; Haiku 5.5's from its Amazon Bedrock model card). The images ship the harness without shared/'s price
+#: list, so the table is named here, held equal to it by test_engineering_long_context_calls.py. A model not here has
+#: no threshold this harness judges: its calls are counted standard, and the caps price a tier with no named threshold
+#: long whatever the harness says (``caps.TokenPrices.standard``).
+LONG_CONTEXT_FROM: Final = {'global.anthropic.claude-haiku-5-5': 100_000}
+
+
+def within_standard(model_id: str, prompt_tokens: int) -> bool:
+    """Whether one call of ``model_id`` whose prompt held ``prompt_tokens`` is billed at the standard figures:
+    shared/model_prices.py ``past_threshold``'s rule, per call (exactly the threshold is standard, one over it long)."""
+    threshold = LONG_CONTEXT_FROM.get(model_id)
+    return threshold is None or prompt_tokens <= threshold
 
 
 class StatusReport:
@@ -28,10 +43,17 @@ class StatusReport:
         #: while its model runs on.
         self.model_fallback: dict[str, str | int] | None = None
 
-    def add_tokens(self, model_id: str, tokens_in: int, tokens_out: int) -> None:
+    def add_tokens(self, model_id: str, tokens_in: int, tokens_out: int, cached: int = 0) -> None:
+        """One model call's tokens on its model's counts; (8.00.00) also on ``standard_in`` / ``standard_out`` when
+        the call was within its model's long-context threshold (``within_standard``), judged on its whole prompt: its
+        input and ``cached``, the call's cache read and write tokens (none today: the harness sends no cache point, so
+        they are not counted here)."""
         counts = self.tokens.setdefault(model_id, {'in': 0, 'out': 0})
         counts['in'] += tokens_in
         counts['out'] += tokens_out
+        standard = within_standard(model_id, tokens_in + cached)
+        counts[STANDARD_IN] = counts.get(STANDARD_IN, 0) + (tokens_in if standard else 0)
+        counts[STANDARD_OUT] = counts.get(STANDARD_OUT, 0) + (tokens_out if standard else 0)
         self.write()
 
     def add_credits(self, model_id: str, micro_credits: int) -> None:

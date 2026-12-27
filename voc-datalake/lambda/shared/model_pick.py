@@ -65,17 +65,43 @@ def status_usable(status: object) -> bool:
     return isinstance(status, str) and (status in (PASSES, NOT_LISTED) or status in TRANSIENT)
 
 
-#: The deployment a model check count names when its Lambda names no aggregates table (``deployment_of``).
+#: The deployment a count names when its Lambda names no aggregates table and its own name says none either.
 UNKNOWN_DEPLOYMENT: Final = 'unknown'
+#: The dimension every count an alarm reads carries (8.00.00): the model check's, and every Powertools metric's.
+DEPLOYMENT_DIMENSION: Final = 'Deployment'
+#: The aggregates table's base name (lib/stacks/core-stack.ts): its physical name is ``[<prefix>-]voc-aggregates-
+#: <account>-<region>``, as every function's is ``[<prefix>-]<base>-<account>-<region>``.
+AGGREGATES_TABLE_BASE_NAME: Final = 'voc-aggregates'
+
+
+def _named_after_service(env: Mapping[str, str]) -> str:
+    """The aggregates table's name told by the function's own (``AWS_LAMBDA_FUNCTION_NAME``, Lambda's), when that is
+    ``[<prefix>-]<its Powertools service>-<account>-<region>``: the service swapped for the table's base name. '' when
+    the name is not of that shape (lib/stacks/dlq-alarms-deployment.test.ts holds each alarmed function to it)."""
+    name, service = env.get('AWS_LAMBDA_FUNCTION_NAME', '').strip(), env.get('POWERTOOLS_SERVICE_NAME', '').strip()
+    if not name or not service:
+        return ''
+    at = name.find(f'{service}-')
+    if at < 0 or (at > 0 and name[at - 1] != '-'):
+        return ''
+    return f'{name[:at]}{AGGREGATES_TABLE_BASE_NAME}{name[at + len(service):]}'
 
 
 def deployment_of(env: Mapping[str, str] | None = None) -> str:
-    """The deployment a model check count names (its ``Deployment`` dimension) and its refusal alarms read (ruling
-    F1): the aggregates table's name, unique per deployment (its prefix, account and region; an internal name, already in
-    the account's own CloudWatch), which every Lambda that resolves a model reads its settings from. ``unknown`` without
-    it: such a Lambda reads no check, so it refuses nothing, and no alarm reads that value."""
+    """The deployment a count names (its ``Deployment`` dimension) and its alarms read (ruling F1): the aggregates
+    table's name, unique per deployment (its prefix, account and region; an internal name, already in the account's
+    own CloudWatch), which every Lambda that resolves a model reads its settings from; on a function that names no
+    aggregates table, the same name told by the function's own (``_named_after_service``, 8.00.00: no variable is
+    added, so no function's environment grows). ``unknown`` without either: no alarm reads that value."""
     source = os.environ if env is None else env
-    return source.get('AGGREGATES_TABLE', '').strip() or UNKNOWN_DEPLOYMENT
+    return source.get('AGGREGATES_TABLE', '').strip() or _named_after_service(source) or UNKNOWN_DEPLOYMENT
+
+
+def deployment_dimensions(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """``{'Deployment': <deployment_of>}``: the default dimension of the Powertools metrics (shared/logging.py), so
+    two deployments in one account and region (a ``deploymentPrefix`` beside another) never count into each other's
+    series, nor fire each other's alarms (shared/ops_alerts.py)."""
+    return {DEPLOYMENT_DIMENSION: deployment_of(env)}
 
 
 def release_now() -> str:

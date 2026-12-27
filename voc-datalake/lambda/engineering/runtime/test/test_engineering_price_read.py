@@ -15,7 +15,8 @@ from engineering.runtime import caps, handler
 from engineering.runtime.caps import DEFAULT_TOKEN_PRICES, TokenPrice, model_prices
 
 FABLE = 'global.anthropic.claude-fable-5-2'
-UNPRICED = 'global.anthropic.claude-sonnet-5'
+#: (8.00.00) A fictional id: every model the Price List prices is in the caps' defaults now.
+UNPRICED = 'global.example.unpriced-model-1'
 
 
 def _read(status: str = 'read', prices: dict[str, dict[str, str]] | None = None, **fields: Any) -> str:

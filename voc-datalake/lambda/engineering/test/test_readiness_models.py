@@ -12,6 +12,7 @@ import pytest
 from engineering import judgement_fable
 from engineering.readiness import REQUIRED, evaluate, flow_models
 from engineering.readiness_aws import enabled_native_models, settings_from_environment
+from engineering.runtime.test.unpriced import unprice
 from engineering.test.test_readiness import BUG_FLOW, CARDS, HAIKU, OPUS, SETTINGS, SONNET, SUBJECT, Ports, checks
 
 ENABLED = frozenset({SONNET, HAIKU, OPUS})
@@ -61,6 +62,7 @@ def test_the_kiro_check_names_each_roles_model_and_says_it_is_checked_at_the_ses
 
 
 def test_the_agents_apis_settings_read_the_choices_and_the_price_setting(monkeypatch):
+    unprice(monkeypatch)   # (so only the setting prices Opus 5: every granted model is priced by default since 8.00.00)
     monkeypatch.setenv('ENGINEERING_MODEL_PRICES', json.dumps({'global.anthropic.claude-opus-5': {'input': '5',
                                                                                                  'output': '25'}}))
     settings = settings_from_environment(CARDS, 'us-east-1', {'fixer': 'haiku'})

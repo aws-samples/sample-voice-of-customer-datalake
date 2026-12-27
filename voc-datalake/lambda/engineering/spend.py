@@ -43,7 +43,7 @@ from typing import Any, Final, Literal
 from botocore.exceptions import ClientError
 
 from engineering.connectors.identity import current_ws
-from engineering.runtime.interface import MICRO_CREDITS, MICRO_PER_CREDIT
+from engineering.runtime.interface import MICRO_CREDITS, MICRO_PER_CREDIT, STANDARD_IN, STANDARD_OUT
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import iter_query
 
@@ -89,12 +89,16 @@ def _part(value: str) -> str:
 @dataclass(frozen=True)
 class Usage:
     """What one write adds for one model: dollars priced, tokens in and out, session seconds, and (7.58.00) a Kiro
-    session's credits in millionths."""
+    session's credits in millionths. (8.00.00) ``standard_in`` / ``standard_out``: of its tokens, those of calls the
+    harness judged within the model's long-context threshold (``interface.STANDARD_IN``), which the caps price at the
+    standard figures (``caps.token_usd``); pricing only, never a ledger row's number (``ledger_updates``, ``of_row``)."""
     usd: Decimal = Decimal(0)
     tokens_in: int = 0
     tokens_out: int = 0
     microvm_seconds: int = 0
     micro_credits: int = 0
+    standard_in: int = 0
+    standard_out: int = 0
 
     def __bool__(self) -> bool:
         return bool(self.usd or self.tokens_in or self.tokens_out or self.microvm_seconds or self.micro_credits)
@@ -103,7 +107,9 @@ class Usage:
         return Usage(usd=self.usd + other.usd, tokens_in=self.tokens_in + other.tokens_in,
                      tokens_out=self.tokens_out + other.tokens_out,
                      microvm_seconds=self.microvm_seconds + other.microvm_seconds,
-                     micro_credits=self.micro_credits + other.micro_credits)
+                     micro_credits=self.micro_credits + other.micro_credits,
+                     standard_in=self.standard_in + other.standard_in,
+                     standard_out=self.standard_out + other.standard_out)
 
     @property
     def tokens(self) -> int:
@@ -293,15 +299,22 @@ def alert_sent(table: Any, month: str, flow: str, level: int, *, run_id: str, bu
             raise
 
 
+def _grown(counts: Mapping[str, int], before: Mapping[str, int], kind: str) -> int:
+    """How much ``kind`` grew since the ledger's count: never below 0 (a total never drops)."""
+    return max(int(counts.get(kind, 0)) - int(before.get(kind, 0)), 0)
+
+
 def token_deltas(now: Mapping[str, Mapping[str, int]], ledgered: Mapping[str, Mapping[str, int]]) -> dict[str, Usage]:
     """Per model, the tokens (and a Kiro session's credits) in ``now`` not yet in the ledger (``ledgered``): never
-    negative (a total never drops)."""
+    negative (a total never drops); (8.00.00) with the part of them the harness counted within the model's long-context
+    threshold (``STANDARD_IN`` / ``STANDARD_OUT``, absent 0), never more than the tokens themselves."""
     deltas: dict[str, Usage] = {}
     for model, counts in now.items():
         before = ledgered.get(model, {})
-        delta = Usage(tokens_in=max(int(counts.get('in', 0)) - int(before.get('in', 0)), 0),
-                      tokens_out=max(int(counts.get('out', 0)) - int(before.get('out', 0)), 0),
-                      micro_credits=max(int(counts.get(MICRO_CREDITS, 0)) - int(before.get(MICRO_CREDITS, 0)), 0))
+        tokens_in, tokens_out = _grown(counts, before, 'in'), _grown(counts, before, 'out')
+        delta = Usage(tokens_in=tokens_in, tokens_out=tokens_out, micro_credits=_grown(counts, before, MICRO_CREDITS),
+                      standard_in=min(_grown(counts, before, STANDARD_IN), tokens_in),
+                      standard_out=min(_grown(counts, before, STANDARD_OUT), tokens_out))
         if delta:
             name = REPORTED_MICROVM if model == MICROVM else model   # (the session row is the runtime's own)
             deltas[name] = deltas.get(name, Usage()) + delta

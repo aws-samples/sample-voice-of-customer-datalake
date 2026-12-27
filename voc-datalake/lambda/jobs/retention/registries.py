@@ -62,6 +62,7 @@ from shared.batch_get import batch_get_all
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 from shared.ingest_tables import table_view
+from shared.model_pick import DEPLOYMENT_DIMENSION, deployment_of
 from shared.project_keys import (
     DEPLOYMENT_LINK_REGISTRY_PK,
     DEPLOYMENT_PROJECT_REGISTRY_PK,
@@ -334,15 +335,16 @@ def clear_owed(aggregates_table: Any, run: dict[str, Any]) -> None:
 # ── The alarm's metric ───────────────────────────────────────────────────────────────────────────────────────────
 
 def emit(metric: str, error_type: str) -> None:
-    """One EMF line: ``metric`` = 1 in ``METRICS_NAMESPACE``, by ``service`` (the alarm's) and by ``service`` and
-    ``error_type`` (which failure, for the console); the value of ``error_type`` is a class or result name, never a
-    message."""
+    """One EMF line: ``metric`` = 1 in ``METRICS_NAMESPACE``, by ``Deployment`` and ``service`` (the alarm's; the
+    deployment since 8.00.00, so a prefixed deployment's runs are its own) and by those and ``error_type`` (which
+    failure, for the console); the value of ``error_type`` is a class or result name, never a message."""
     service = os.environ.get('POWERTOOLS_SERVICE_NAME') or 'voc-retention'
     document = {
         '_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [{
-            'Namespace': METRICS_NAMESPACE, 'Dimensions': [['service'], ['service', 'error_type']],
+            'Namespace': METRICS_NAMESPACE,
+            'Dimensions': [[DEPLOYMENT_DIMENSION, 'service'], [DEPLOYMENT_DIMENSION, 'service', 'error_type']],
             'Metrics': [{'Name': metric, 'Unit': 'Count'}]}]},
-        'service': service, 'error_type': error_type[:64], metric: 1,
+        DEPLOYMENT_DIMENSION: deployment_of(), 'service': service, 'error_type': error_type[:64], metric: 1,
     }
     sys.stdout.write(json.dumps(document) + '\n')
     sys.stdout.flush()

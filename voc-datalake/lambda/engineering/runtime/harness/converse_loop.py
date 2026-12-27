@@ -318,7 +318,9 @@ class ConverseAdapter:
                                            **model_request_fields(self._model_id, self._effort))
         usage = answer.get('usage', {})
         tokens_in, tokens_out = int(usage.get('inputTokens', 0)), int(usage.get('outputTokens', 0))
-        session.context.status.add_tokens(self._model_id, tokens_in, tokens_out)
+        # (8.00.00: the call's whole prompt judges its long-context tier, status.within_standard)
+        cached = int(usage.get('cacheReadInputTokens', 0)) + int(usage.get('cacheWriteInputTokens', 0))
+        session.context.status.add_tokens(self._model_id, tokens_in, tokens_out, cached)
         message = answer['output']['message']
         transcript = session.context.transcript
         if transcript is not None:

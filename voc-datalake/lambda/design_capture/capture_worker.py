@@ -429,6 +429,8 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
         trace.failed(f'unexpected_{type(exc).__name__}')
         outcome = design_references.error_outcome('The page could not be processed; try Fetch again later', deps.now())
     design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']), workspace=workspace)
+    # (8.00.00) Whoever started the read hears it ended (their jobs channel; best effort, never raises).
+    design_references.notify_reference_read(event, ref_id, outcome['status'])
     logger.info('Design capture finished', extra={'status': outcome['status'], 'ref_id': ref_id,
                                                   'host': page_host(str(item.get('url') or '')), **trace.log_fields()})
     return {'status': outcome['status']}

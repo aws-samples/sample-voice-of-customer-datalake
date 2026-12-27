@@ -1,7 +1,8 @@
 /**
  * @fileoverview The workspace's export (docs/multi-workspace.md → Export and delete, step 2), for its admins:
- * Start an export (`POST /me/workspaces/current/export`), its status (`GET`, polled every few seconds while it is
- * queued or running, and no longer once it is done or failed), then Download: each press asks for a fresh,
+ * Start an export (`POST /me/workspaces/current/export`), its status (`GET`, read again at once on the export's
+ * `workspace_export` job notice to its starter (8.00.00, docs/realtime.md), and polled while it is queued or running:
+ * every few seconds without push, every 10 s with it; no longer once it is done or failed), then Download: each press asks for a fresh,
  * audited 15-minute link (`POST …/export/link`) and opens it (an attachment: the browser saves the zip and the page
  * stays). A `cancelled` export reads as failed (api/workspaceExportApi.ts). A completed export can be downloaded for 7 days.
  * Every refusal (an export or an erasure already running, a link for an export no longer downloadable, an admin
@@ -20,9 +21,12 @@ import { formatDateTime } from '../../utils/dateUtils'
 import RefusalAlert from '../../workspace/RefusalAlert'
 import { EXPORT_REFUSALS } from '../../workspace/workspaceRefusals'
 import { SECTION_TITLE } from '../Settings/sectionTitle'
+import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
 
-/** How often the status is read again while the export is being made. */
+/** How often the status is read again while the export is being made (without push; slowed to 10 s with it). */
 export const EXPORT_POLL_MS = 5000
+/** The export worker's job notice (lambda/jobs/workspace_export/handler.py, shared/job_notices.py). */
+export const EXPORT_JOB_TYPE = 'workspace_export'
 
 /** The card's id: the delete card's "Go to Export" moves focus here (the card takes focus, not the tab order). */
 export const EXPORT_CARD_ID = 'workspace-export'
@@ -58,9 +62,12 @@ function ExportControls({ workspaceId }: Readonly<{ workspaceId: string }>) {
     // Polled only while the export is being made: a finished, failed or absent one is read once.
     refetchInterval: (current) => {
       const data = current.state.data
-      return data !== undefined && data !== null && isExportRunning(data.status) ? EXPORT_POLL_MS : false
+      return data !== undefined && data !== null && isExportRunning(data.status) ? realtimePollInterval(EXPORT_POLL_MS) : false
     },
   })
+  // The worker's notice when the export ends (to its starter): the status is read at once, not on the next poll.
+  const running = query.data !== undefined && query.data !== null && isExportRunning(query.data.status)
+  useRealtimeJobRefresh({ jobType: EXPORT_JOB_TYPE }, [key], running)
   const start = useMutation({
     mutationFn: workspaceExportApi.start,
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),

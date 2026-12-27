@@ -35,6 +35,7 @@
 import type { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 
+import { deploymentOf } from '../../bedrock/model-pick.js';
 import { errorName } from '../../lib/error-name.js';
 import { METRIC_NAMESPACE } from '../../lib/metric-namespace.js';
 import { WORKSPACE_ID } from '../../lib/workspace-id.js';
@@ -164,16 +165,20 @@ async function readMove(client: FreezeDocClient, tableName: string): Promise<[bo
 }
 
 /** The EMF line of one failed read (lambda/shared/deployment_freeze.py's metric, the ops alarm's: shared/ops_alerts.py
- *  `FREEZE_UNREADABLE_METRIC`, summed over lib/stacks/dlq-alarms.ts `DEPLOYMENT_FREEZE_API_SERVICES`). */
-export function freezeUnreadableMetricLine(nowMs: number, service: string = FREEZE_METRIC_SERVICE): string {
+ *  `FREEZE_UNREADABLE_METRIC`, summed over lib/stacks/dlq-alarms.ts `DEPLOYMENT_FREEZE_API_SERVICES`), by the
+ *  deployment and the service, as the Python functions' Powertools metrics are since 8.00.00 (the service is the same
+ *  in every deployment; the deployment is model-pick.ts `deploymentOf`, Python's `deployment_of`). */
+export function freezeUnreadableMetricLine(nowMs: number, service: string = FREEZE_METRIC_SERVICE,
+  deployment: string = deploymentOf()): string {
   return JSON.stringify({
     _aws: {
       Timestamp: nowMs,
       CloudWatchMetrics: [{
-        Namespace: METRIC_NAMESPACE, Dimensions: [['service']],
+        Namespace: METRIC_NAMESPACE, Dimensions: [['Deployment', 'service']],
         Metrics: [{ Name: FREEZE_UNREADABLE_METRIC, Unit: 'Count' }],
       }],
     },
+    Deployment: deployment,
     service,
     [FREEZE_UNREADABLE_METRIC]: 1,
   });

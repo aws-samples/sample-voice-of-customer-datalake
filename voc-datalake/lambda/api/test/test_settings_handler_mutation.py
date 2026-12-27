@@ -1482,7 +1482,9 @@ class TestReferenceWrites:
             **REF_KEY, 'id': REF_ID, 'kind': 'github', 'title': 'Repo', 'url': 'https://github.com/acme/ui',
             'status': 'pending', 'created_at': FIXED_NOW_ISO, 'updated_at': FIXED_NOW_ISO,
         })
-        invoke.assert_called_once_with('voc-settings-api', {'action': 'design_reference_refresh', 'ref_id': REF_ID})
+        # (8.00.00) The event names the verified caller as the read's starter, whom the worker tells when it ends.
+        invoke.assert_called_once_with('voc-settings-api', {'action': 'design_reference_refresh', 'ref_id': REF_ID,
+                                                            'started_by': 'test-user-id'})
         assert payload == {'reference': {
             'id': REF_ID, 'kind': 'github', 'title': 'Repo', 'status': 'pending', 'created_at': FIXED_NOW_ISO,
             'updated_at': FIXED_NOW_ISO, 'url': 'https://github.com/acme/ui'}}
@@ -1523,7 +1525,8 @@ class TestReferenceWrites:
             ExpressionAttributeNames={'#st': 'status', '#u': 'updated_at', '#e': 'error'},
             ExpressionAttributeValues={':pending': 'pending', ':u': FIXED_NOW_ISO},
         )
-        invoke.assert_called_once_with('voc-settings-api', {'action': 'design_reference_refresh', 'ref_id': REF_ID})
+        invoke.assert_called_once_with('voc-settings-api', {'action': 'design_reference_refresh', 'ref_id': REF_ID,
+                                                            'started_by': 'test-user-id'})
         assert payload == {'reference': {'id': REF_ID, 'kind': 'github', 'title': '', 'status': 'error',
                                          'created_at': None, 'updated_at': None}}
 

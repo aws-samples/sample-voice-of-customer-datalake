@@ -28,6 +28,8 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import type { Construct } from 'constructs';
 
 import { DEFAULT_ENGINEERING_SCOPE, engineeringWorkspaceOf } from '../utils/engineering-workspace';
+import { ENGINEERING_ROUTER_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { grantInvokeByName } from '../utils/worker-lambda';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { WORKSPACE_PARAMETERS_SEGMENT } from './engineering-broker';
 
@@ -205,14 +207,26 @@ interface KiroKeyArns {
 }
 
 /**
+ * (8.00.00) Who is told a Kiro models listing ended: the runtime's role (`role`, it runs the listing) may invoke the inbox
+ * router by its name (`uniqueName`, the stack's naming: lambda/engineering/runtime/handler.py `router_function_name`),
+ * which tells the listing's starter on `runs` (lambda/engineering/bus/notices.py). Only with a role on Kiro.
+ */
+export interface KiroListingEnds {
+  role: iam.IRole;
+  uniqueName: (baseName: string) => string;
+}
+
+/**
  * The runtime's side (engineering-runtime.ts): each agent role on Kiro granted the key (`grantKiroKey`), and the
  * environment the runtime and the start function take: ENGINEERING_HARNESS (lambda/engineering/runtime/harness_switch.py)
  * and, with a role on Kiro, ENGINEERING_KIRO_KEY_PARAMETER (the deployment's name: the runtime names a workspace's run's
- * own, harness_switch.py `key_parameter`) and ENGINEERING_KIRO_REGION (8.00.00, `engineeringKiroRegion`: the Kiro
- * service's hosts its sessions reach). `parameterPrefix` is the connections' path.
+ * own, harness_switch.py `key_parameter`), ENGINEERING_KIRO_REGION (8.00.00, `engineeringKiroRegion`: the Kiro
+ * service's hosts its sessions reach), and the listing's end told (`listingEnds`). `parameterPrefix` is the
+ * connections' path.
  */
 export function wireKiroHarness(
   scope: Construct, agentRoles: ReadonlyMap<string, iam.Role>, kmsKey: kms.IKey, parameterPrefix: string,
+  listingEnds: KiroListingEnds,
 ): Record<string, string> {
   const harness = engineeringHarness(scope, [...agentRoles.keys()]);
   if (harness.kiroRoles.length === 0) return { ENGINEERING_HARNESS: harness.value };
@@ -227,6 +241,8 @@ export function wireKiroHarness(
     const agentRole = agentRoles.get(role);
     if (agentRole) grantKiroKey(agentRole, kmsKey, arns);
   }
+  grantInvokeByName(stack, listingEnds.role, [listingEnds.uniqueName(ENGINEERING_ROUTER_FUNCTION_BASE_NAME)],
+    'TellAKiroListingsEnd');
   return { ENGINEERING_HARNESS: harness.value, ENGINEERING_KIRO_KEY_PARAMETER: kiroKeyParameterName(parameterPrefix),
     ENGINEERING_KIRO_REGION: engineeringKiroRegion(scope) };
 }

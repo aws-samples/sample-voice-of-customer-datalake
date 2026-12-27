@@ -166,6 +166,7 @@ from engineering.runtime.runs import ENDED
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN
 from shared.digests import sha256_hex
 from shared.logging import logger, metrics
+from shared.ops_alerts import ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC
 
 #: Beyond reading, which every agent may do: the writes each writing role needs, and no other (the understander's
 #: comment and its triage labels on the run's issue, 7.50.00; every other writer's one write; the PR author's upstream
@@ -964,8 +965,9 @@ def _listed(value: object) -> list[object]:
 _NOT_OURS: Final = 'not the run\'s own (another repository, host, address or branch)'
 _ANOTHER: Final = 'the run\'s record names a pull request on another branch, which is never repointed'
 _UNRECORDED: Final = 'the record could not be written; it is read back from the write claim until it is'
-#: Counted (namespace ``VoC``, the broker's service) at each record the broker could not write.
-PULL_REQUEST_UNRECORDED_METRIC: Final = 'EngineeringPullRequestUnrecorded'
+#: Counted (namespace ``VoC``, the broker's service and the deployment) at each record the broker could not write;
+#: alerting's ``engineering-pull-request-unrecorded`` alarm reads it (shared/ops_alerts.py, its one home).
+PULL_REQUEST_UNRECORDED_METRIC: Final = ENGINEERING_PULL_REQUEST_UNRECORDED_METRIC
 
 
 def _keep_pull_request(connector: Connector, caller: Caller, run: RunRecord, branch: str,

@@ -77,7 +77,7 @@ class TestWebsiteReference:
         assert response['statusCode'] == 201
         guard.assert_called_once_with('https://kiro.dev')
         invoke.assert_called_once_with('voc-design-capture', {
-            'action': 'design_capture', 'ref_id': body['reference']['id']})
+            'action': 'design_capture', 'ref_id': body['reference']['id'], 'started_by': 'admin-sub'})
         assert body['reference']['status'] == 'pending'
 
     @pytest.mark.usefixtures('table')
@@ -93,7 +93,8 @@ class TestWebsiteReference:
         response, _ = _call(api_gateway_event, lambda_context, 'POST',
                             f'/settings/design-system/references/{REF_ID}/refresh')
         assert response['statusCode'] == 202
-        invoke.assert_called_once_with('voc-design-capture', {'action': 'design_capture', 'ref_id': REF_ID})
+        invoke.assert_called_once_with('voc-design-capture', {'action': 'design_capture', 'ref_id': REF_ID,
+                                                              'started_by': 'admin-sub'})
 
     def test_no_capture_worker_is_recorded_on_the_reference(self, api_gateway_event, lambda_context, table):
         _seed(table)

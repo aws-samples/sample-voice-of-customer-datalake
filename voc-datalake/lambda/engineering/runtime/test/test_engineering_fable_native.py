@@ -27,6 +27,7 @@ from engineering.runtime.harness.skills import HARNESS_ENTRY
 from engineering.runtime.harness.transcript import Transcript
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBedrock, World, use, world
+from engineering.runtime.test.unpriced import UNPRICED, unprice
 from engineering.test.test_readiness import CARDS, SETTINGS, SUBJECT, Ports
 from shared.model_config import AGENT_ONLY_MODEL_IDS
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
@@ -38,7 +39,6 @@ pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 FABLE = 'global.anthropic.claude-fable-5-2'
 OPUS = 'global.anthropic.claude-opus-5-5'
 SONNET = 'global.anthropic.claude-sonnet-5-5'
-UNPRICED = 'global.anthropic.claude-opus-5'
 ARGV = (*HARNESS_ENTRY, '--adapter', 'converse', '--model', SONNET)
 ON = {'ENGINEERING_FABLE_RETENTION': 'aws_review'}
 EU = {'ENGINEERING_FABLE_RETENTION': 'aws_review', 'BEDROCK_INFERENCE_SCOPE': 'eu'}
@@ -140,7 +140,8 @@ def test_every_reader_enables_fable_only_on_exactly_aws_review():
     assert _check(_settings(marked, {'hunter': 'fable'})).status == 'fail'
 
 
-def test_after_a_refused_put_the_models_check_gives_the_notices_fix():
+def test_after_a_refused_put_the_models_check_gives_the_notices_fix(monkeypatch):
+    unprice(monkeypatch)
     check = _check(_settings({'ENGINEERING_FABLE_RETENTION': REFUSED_RECORD}, {'hunter': 'fable'}))
     # (the failing check always says to choose another model: the switch off never makes Fable run)
     assert (check.status, check.fix) == ('fail', f'{PUT_REFUSED} {CHOOSE} {REREAD}')
@@ -396,7 +397,8 @@ def test_the_fix_says_the_mode_is_the_last_read_and_how_to_read_it_again():
     assert 'choose another model' not in RETENTION_ADVICE_FIX
 
 
-def test_readiness_names_the_retention_and_every_other_refused_model_in_one_check():
+def test_readiness_names_the_retention_and_every_other_refused_model_in_one_check(monkeypatch):
+    unprice(monkeypatch)
     check = _check(_settings({'ENGINEERING_FABLE_RETENTION': 'inherit'}, {'hunter': 'fable', 'fixer': UNPRICED}))
     assert (check.status, check.detail) == (
         'fail', ('Fable 5.2: data retention is inherit, needs aws_review (for hunter). '
@@ -640,9 +642,10 @@ def test_the_fable_retention_check_warns_of_an_unreadable_record_never_no_fable_
     ({'hunter': 'fable', 'fixer': UNPRICED}, {}, f'{UNREADABLE_FIX} {REFUSED_FIX}'),
     ({'hunter': 'fable'}, {'ENGINEERING_FABLE_RETENTION_PARAMETER': RECORD_NAME}, f'{unreadable_fix(RECORD_NAME)} {CHOOSE}'),
 ], ids=['fable-alone', 'with-an-unpriced-model', 'its-own-parameter'])
-def test_the_models_check_names_an_unreadable_record_as_the_cause(choices, named, fix):
+def test_the_models_check_names_an_unreadable_record_as_the_cause(monkeypatch, choices, named, fix):
     """(7.616.00 round 1, P-T1) A flow's role on Fable while the record is unreadable: the cause and what to check,
     and another model; never the re-read, which cannot fix a denial."""
+    unprice(monkeypatch)
     check = _check(_settings({'ENGINEERING_FABLE_RETENTION': UNREADABLE, **named}, choices))
     assert (check.status, check.fix) == ('fail', fix)
     assert check.detail.startswith(f'Fable 5.2 (for hunter): {UNREADABLE_SAID}')

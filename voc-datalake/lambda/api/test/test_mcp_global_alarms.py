@@ -22,7 +22,9 @@ from shared import ops_alerts
 
 PREFIX = 'voc-alerts-123456789012-us-east-1'
 TOPIC = 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms-123456789012-us-east-1'
-ENV = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'OPS_ALERTS_MCP_SERVICE': 'voc-mcp-global-api'}
+DEPLOYMENT = 'voc-aggregates-123456789012-us-east-1'
+ENV = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'OPS_ALERTS_MCP_SERVICE': 'voc-mcp-global-api',
+       'AGGREGATES_TABLE': DEPLOYMENT}
 
 
 def _mcp_alarms(env: dict[str, str]) -> dict[str, dict]:
@@ -47,7 +49,9 @@ class TestAlarmDefinitions:
         assert {k: alarm[k] for k in ('Namespace', 'Dimensions', 'Period', 'Statistic', 'ComparisonOperator',
                                       'EvaluationPeriods', 'DatapointsToAlarm', 'TreatMissingData',
                                       'AlarmActions')} == {
-            'Namespace': 'VoC-MCP-Global', 'Dimensions': [{'Name': 'service', 'Value': 'voc-mcp-global-api'}],
+            'Namespace': 'VoC-MCP-Global',
+            'Dimensions': [{'Name': 'Deployment', 'Value': DEPLOYMENT},
+                           {'Name': 'service', 'Value': 'voc-mcp-global-api'}],
             'Period': 300, 'Statistic': 'Sum', 'ComparisonOperator': 'GreaterThanThreshold',
             'EvaluationPeriods': 1, 'DatapointsToAlarm': 1, 'TreatMissingData': 'notBreaching',
             'AlarmActions': [TOPIC]}

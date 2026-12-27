@@ -21,6 +21,7 @@ from engineering.runtime.harness.skills import HARNESS_ENTRY
 from engineering.runtime.harness.tools import PROGRESS_MAX
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBedrock, FakeBoard, World, use, world
+from engineering.runtime.test.unpriced import unprice
 from engineering.runtime.test.test_engineering_kiro_harness import (
     _adapter,
     _events,
@@ -233,8 +234,8 @@ def test_the_native_harness_gets_the_choices_bedrock_model(choice, model):
     assert argv[:-1] == ARGV[:-1]
 
 
-def test_another_bedrock_id_runs_only_where_the_deployment_grants_and_prices_it():
-    granted_unpriced = 'global.anthropic.claude-opus-5'   # (allowlisted, not in DEFAULT_TOKEN_PRICES)
+def test_another_bedrock_id_runs_only_where_the_deployment_grants_and_prices_it(monkeypatch):
+    granted_unpriced = unprice(monkeypatch)   # (allowlisted; taken out of the defaults, which price it since 8.00.00)
     with pytest.raises(RuntimeRefused, match=r"global\.anthropic\.claude-opus-5 isn't enabled in this deployment\. An "
                                              r'admin adds it with -c engineeringModelPrices \(docs/deployment\.md\)'):
         harness_switch.with_model(ARGV, 'fixer', _env(), granted_unpriced)
@@ -248,15 +249,14 @@ def test_another_bedrock_id_runs_only_where_the_deployment_grants_and_prices_it(
 
 
 @pytest.mark.parametrize('model', ['global.anthropic.claude-sonnet-4-6', 'global.anthropic.claude-haiku-4-5-20251001-v1:0'])
-def test_a_granted_claude_that_does_not_think_adaptively_runs_natively_once_priced_and_thinks_unseen(tmp_path, model):
-    """F6 (7.58.01): the native choice is what the deployment grants and prices, nothing more. The Converse loop asks
-    only a model that thinks adaptively for its summarized thinking (``model_request_fields``, 7.54.00), so this one's
-    calls carry no thinking field, and the run's thread shows its words with no thought, and no error."""
-    with pytest.raises(RuntimeRefused, match="isn't enabled"):   # (granted, unpriced: as any other model)
-        harness_switch.with_model(ARGV, 'fixer', _env(), model)
-    priced = _env(ENGINEERING_MODEL_PRICES=json.dumps({model: {'input': '3', 'output': '15'}}))
-    assert model in harness_switch.native_models(priced)
-    assert harness_switch.with_model(ARGV, 'fixer', priced, model)[1] == model
+def test_a_granted_claude_that_does_not_think_adaptively_runs_natively_by_default_and_thinks_unseen(tmp_path, model):
+    """F6 (7.58.01): the native choice is what the deployment grants and prices, nothing more. (8.00.00) These two are
+    priced by default (the AWS Price List read of 2026-12-26, caps.DEFAULT_TOKEN_PRICES), so they run with no price
+    setting. The Converse loop asks only a model that thinks adaptively for its summarized thinking
+    (``model_request_fields``, 7.54.00), so this one's calls carry no thinking field, and the run's thread shows its
+    words with no thought, and no error."""
+    assert model in harness_switch.native_models(_env())
+    assert harness_switch.with_model(ARGV, 'fixer', _env(), model)[1] == model
     w = world(tmp_path)
     _transcribed(w)
     bedrock = FakeBedrock([[{'text': 'The slice end adds one.'}, use('finish', summary='fixed')]])

@@ -42,7 +42,7 @@ import { IngestorRoles } from './ingestion-roles';
 import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
 import { createDesignCapture } from './design-capture';
-import { DESIGN_CAPTURE_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { DESIGN_CAPTURE_FUNCTION_BASE_NAME, INGESTOR_SERVICE_NAME } from '../utils/function-names';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailConfig } from '../utils/inbound-email';
 import { WORKSPACE_PARAMETER_BASE_PATH, workspaceParameterEnv } from '../utils/workspace-secrets';
 import { agentCoreName } from '../utils/naming';
@@ -208,11 +208,14 @@ export class VocIngestionStack extends VocStack {
     }
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
-    createDesignCapture(this, {
+    const designCapture = createDesignCapture(this, {
       aggregatesTable, workspacesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
       functionName: this.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME),
       logGroupName: this.uniqueName(`/aws/lambda/${DESIGN_CAPTURE_FUNCTION_BASE_NAME}`),
     });
+    // 8.00.00: a capture tells whoever started it that it ended, on `jobs` (shared/design_references.py
+    // `notify_reference_read`, docs/realtime.md): the page re-reads at once instead of polling every 5 s.
+    grantRealtimePublish(this.realtime, 'jobs', [designCapture]);
 
     // The email inbox: only with -c inboundEmailDomain (docs/email-intake.md)
     this.createEmailInbox({ watermarksTable, aggregatesTable, workspacesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
@@ -365,7 +368,7 @@ export class VocIngestionStack extends VocStack {
       // (plugins/_shared/base_ingestor.py); the same environment its role's read grant names.
       ...workspaceParameterEnv(workspaceParameterBasePath),
       BRAND_NAME: config.brandName,
-      POWERTOOLS_SERVICE_NAME: 'voc-ingestion',
+      POWERTOOLS_SERVICE_NAME: INGESTOR_SERVICE_NAME,
       LOG_LEVEL: 'INFO',
       ...PII_REDACTION_ENV,
     };

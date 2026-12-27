@@ -35,6 +35,7 @@ from types import MappingProxyType
 from typing import Any, Final
 
 from engineering.runtime.interface import MICRO_PER_CREDIT, SESSION_LIFE_SECONDS, RuntimeRefused
+from shared.model_prices import PRICE_LIST, STANDARD_TIER, past_threshold
 
 _LOG: Final = logging.getLogger(__name__)
 MINUTE: Final = 60
@@ -170,62 +171,152 @@ class TokenPrice:
     cache_write: Decimal = Decimal(0)
 
 
-#: The allowlisted Claude models' global (cross-region) inference profiles, standard tier, never figures from memory:
-#: read on 2026-11-16 from the AWS Price List API (pricing:GetProducts, read only; service code
-#: AmazonBedrockFoundationModels, regionCode us-west-2, the *_global_standard usage types for input, output, cache read
-#: and cache write tokens, USD per million tokens; published 2026-11-09T22:43:12Z). The defaults of
-#: ``-c engineeringModelPrices``, which a deployment in another region or tier overrides per model.
-#: (7.614.00) Fable 5.2 (an agents-only model, ``shared/model_config.py`` ``AGENT_ONLY_MODELS``): read by the Mac VoC on
-#: 2026-12-17 from the AWS Price List API (service code AmazonBedrockFoundationModels, regionCode us-west-2, the global
-#: standard tier; the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default. The
-#: dearest row, so ``TokenPrices.dearest`` (an unknown model's upper bound) rises to it: the right way for a cap.
+#: ``TokenPrice``'s parts, in its order.
+_FIELDS: Final = ('input', 'output', 'cache_read', 'cache_write')
+
+
+def _listed_prices() -> Mapping[str, TokenPrice]:
+    """(8.00.00) Every model the cost estimate's price list prices (shared/model_prices.py ``PRICE_LIST``), at its
+    standard tier's figures: the caps' defaults, built from the one table, never copied."""
+    listed: dict[str, TokenPrice] = {}
+    for model, tiers in PRICE_LIST.prices.items():
+        standard = tiers.get(STANDARD_TIER)
+        if standard is not None:
+            listed[model] = TokenPrice(standard.input, standard.output, standard.cache_read, standard.cache_write)
+    return MappingProxyType(listed)
+
+
+#: The defaults of ``-c engineeringModelPrices``, which a deployment in another region or tier overrides per model:
+#: the global (cross-region) inference profiles, standard tier, never figures from memory. (8.00.00) Built from
+#: shared/model_prices.py ``PRICE_LIST`` (``_listed_prices``), the figures read from the AWS Price List API
+#: (pricing:GetProducts, read only; service code AmazonBedrockFoundationModels, regionCode us-west-2, USD per million
+#: tokens; the dates and usage types are that module's): every allowlisted Claude model (Haiku, Sonnet and Opus 5.5,
+#: read 2026-11-16; Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6 and Haiku 4.5, read 2026-12-26) and Fable 5.2. Before
+#: 8.00.00 the caps listed the first three and Fable alone, so a run on any other model was priced at their dearest,
+#: whose cache read (0.20) is below Opus 5's (0.50).
+#: (7.614.00) Fable 5.2 (an agents-only model, ``shared/model_config.py`` ``AGENT_ONLY_MODELS``): read on 2026-12-17
+#: from the same API (the ``us.`` in-region rows are 10% more), so Fable is priced, granted and offered by default.
 #: (7.617.00) Fable's row is the floor of the deploy's own Price List read (``ENGINEERING_MODEL_PRICE_READ``,
 #: ``model_prices``): a read above it raises it, one below leaves it (the read's resource never knows the default:
 #: readiness's ``fable_price`` says what is counted).
-DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = {
-    'global.anthropic.claude-haiku-5-5': TokenPrice(Decimal('0.10'), Decimal('0.50'), Decimal('0.01'),
-                                                    Decimal('0.125')),
-    'global.anthropic.claude-sonnet-5-5': TokenPrice(Decimal('2.00'), Decimal('10.00'), Decimal('0.10'),
-                                                     Decimal('2.50')),
-    'global.anthropic.claude-opus-5-5': TokenPrice(Decimal('4.00'), Decimal('20.00'), Decimal('0.20'),
-                                                   Decimal('5.00')),
-    'global.anthropic.claude-fable-5-2': TokenPrice(Decimal('8.00'), Decimal('40.00'), Decimal('0.20'),
-                                                    Decimal('10.00')),
-}
+DEFAULT_TOKEN_PRICES: Final[Mapping[str, TokenPrice]] = _listed_prices()
+
+
+@dataclass(frozen=True)
+class LongContextPrice:
+    """(8.00.00) A model's long-context tier (shared/model_prices.py ``LongContext``): a call whose input exceeds
+    ``from_tokens`` (Haiku 5.5's 100,000, from its Amazon Bedrock model card; None: AWS names no threshold, so every
+    call) costs ``price``."""
+
+    from_tokens: int | None
+    price: TokenPrice
+
+
+def _listed_long_context() -> Mapping[str, LongContextPrice]:
+    """(8.00.00) The price list's long-context tiers on its standard tier, from the same table as the defaults."""
+    listed: dict[str, LongContextPrice] = {}
+    for model, tier in PRICE_LIST.long_context.items():
+        long = tier.prices.get(STANDARD_TIER)
+        if long is not None:
+            listed[model] = LongContextPrice(tier.from_tokens,
+                                             TokenPrice(long.input, long.output, long.cache_read, long.cache_write))
+    return MappingProxyType(listed)
+
+
+#: (8.00.00) The long-context tiers the caps price by call (``TokenPrices.for_call``): today Haiku 5.5's alone, a call
+#: of more than 100,000 input tokens at its long-context figures (shared/model_prices.py, "LONG CONTEXT").
+DEFAULT_LONG_CONTEXT: Final[Mapping[str, LongContextPrice]] = _listed_long_context()
+
+
+def _dearer(first: TokenPrice, second: TokenPrice) -> TokenPrice:
+    """Each part the higher of the two."""
+    return TokenPrice(*(max(getattr(first, part), getattr(second, part))
+                        for part in _FIELDS))
 
 
 @dataclass(frozen=True)
 class TokenPrices:
     """The deployment's price per model (``ENGINEERING_MODEL_PRICES`` over ``DEFAULT_TOKEN_PRICES``). A model it has no
-    price for (one a harness reports by another name, a new id) is priced at the dearest price listed, part by part:
-    an upper bound, so a run's cost cap and its flow's budget still bound what it spends. With no price at all
-    (``NO_TOKEN_PRICES``), tokens are counted and never priced."""
+    price for (one a harness reports by another name, an ``eu.`` profile's id, a new id) is priced at the dearest
+    figure of each part among the listed models (``dearest``: input, output, cache read and cache write each its own
+    highest, whichever model has it, its long-context figures included): an upper bound, never below any listed
+    model's figure, so a run's cost cap and its flow's budget still bound what it spends. With no price at all
+    (``NO_TOKEN_PRICES``), tokens are counted and never priced.
+
+    (8.00.00) ``long_context``: a listed model's long-context tier, applied by call (``for_call``)."""
 
     prices: Mapping[str, TokenPrice] = field(default_factory=lambda: dict(DEFAULT_TOKEN_PRICES))
+    long_context: Mapping[str, LongContextPrice] = field(default_factory=lambda: dict(DEFAULT_LONG_CONTEXT))
 
     def of(self, model: str) -> TokenPrice:
-        """``model``'s price, else the dearest listed (``dearest``)."""
+        """``model``'s standard price, else the dearest of each part listed (``dearest``)."""
         return self.prices.get(model) or self.dearest()
 
+    def for_call(self, model: str, tokens_in: int) -> TokenPrice:
+        """(8.00.00) The price of a call of ``model`` with ``tokens_in`` input tokens (the engineering harness sends no
+        cache point, so that is all its context held): past its tier's threshold (shared/model_prices.py
+        ``past_threshold``, the cost estimate's rule: over the threshold, exactly the threshold standard; always, for a
+        tier whose threshold AWS names nowhere) its long-context figures, each at least the model's own (a
+        ``-c engineeringModelPrices`` row above them never makes a long call cheaper than a short one), else ``of``.
+
+        A session's tokens are summed totals (the harness's counts per model), so a write prices the tokens since the
+        last one as one sum, by the same rule: an upper bound, never below. A sum at or under the threshold means every
+        call was, and is exact. A sum over it is priced whole at the long-context figures, which overstates it when it
+        holds calls that were each at or under the threshold (several Haiku 5.5 calls of up to 100,000 input tokens
+        each, together over it: counted at five times the input and output AWS bills them). (8.00.00) The native
+        harness says which of its tokens came from calls within the threshold, call by call (``standard``,
+        ``token_usd``'s ``standard_in``), so only the rest is a sum: exact. Kiro's credits, and a harness that does not
+        say, keep this upper bound."""
+        own = self.prices.get(model)
+        tier = self.long_context.get(model)
+        if own is None or tier is None or not past_threshold(tier.from_tokens, tokens_in):
+            return self.of(model)
+        return _dearer(tier.price, own)
+
+    def standard(self, model: str) -> TokenPrice:
+        """(8.00.00) The price of a call the harness judged within ``model``'s long-context threshold (harness/status.py
+        ``within_standard``): ``for_call`` of a call with no input, so a tier whose threshold AWS names nowhere still
+        prices it long (the harness never judges one of those), and any other model at ``of``."""
+        return self.for_call(model, 0)
+
     def dearest(self) -> TokenPrice:
-        """Each part's highest price among the listed models (nothing listed: nothing priced)."""
-        listed = list(self.prices.values())
+        """Each part's highest price among the listed models, part by part, (8.00.00) their long-context figures
+        included (the input of one model and the cache read of another may be the highest; nothing listed: nothing
+        priced)."""
+        listed = [*self.prices.values(),
+                  *(tier.price for model, tier in self.long_context.items() if model in self.prices)]
         return TokenPrice(*(max((getattr(price, part) for price in listed), default=Decimal(0))
-                            for part in ('input', 'output', 'cache_read', 'cache_write')))
+                            for part in _FIELDS))
 
 
 #: Tokens counted and never priced (the session store's default, the tests').
-NO_TOKEN_PRICES: Final = TokenPrices(prices={})
+NO_TOKEN_PRICES: Final = TokenPrices(prices={}, long_context={})
 
 
-def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int) -> Decimal:
-    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices`` (``TokenPrices.of``),
-    in USD, rounded up to the 12th digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never
-    0E-12). Pure: the session store prices each write's tokens with it, and the learning step its own model call."""
-    if min(tokens_in, tokens_out) < 0:
+def _usd(price: TokenPrice, tokens_in: int, tokens_out: int) -> Decimal:
+    """Input and output at ``price``, unrounded (``token_usd`` rounds the whole once)."""
+    return (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
+
+
+def token_usd(prices: TokenPrices, model: str, tokens_in: int, tokens_out: int, *, standard_in: int = 0,
+              standard_out: int = 0) -> Decimal:
+    """What ``tokens_in`` input and ``tokens_out`` output tokens of ``model`` cost at ``prices``, in USD, rounded up to
+    the 12th digit (a sum DynamoDB stores exactly, never below what was used; a plain 0, never 0E-12). Pure: the
+    session store prices each write's tokens with it, and the learning step its own model call.
+
+    (8.00.00) ``standard_in`` / ``standard_out``: of them, the tokens of calls the harness judged within the model's
+    long-context threshold call by call (``interface.STANDARD_IN``), at the standard figures (``TokenPrices.standard``);
+    the rest by ``TokenPrices.for_call`` as one sum. From the native harness the rest is its long calls only, each over
+    the threshold, so the whole is exact (twenty calls of 10,000 Haiku 5.5 tokens cost the standard figures). With none
+    said (0: Kiro's credits, an older harness) the rest is every token, priced as one sum: an upper bound that
+    overstates a sum over the threshold of calls each under it, never below. A part said above its tokens counts as
+    the tokens (never a negative rest)."""
+    if min(tokens_in, tokens_out, standard_in, standard_out) < 0:
         raise ValueError('a token count is never below zero')
-    price = prices.of(model)
-    usd = (Decimal(tokens_in) * price.input + Decimal(tokens_out) * price.output) / TOKENS_PER_MILLION
+    standard_in, standard_out = min(standard_in, tokens_in), min(standard_out, tokens_out)
+    rest_in, rest_out = tokens_in - standard_in, tokens_out - standard_out
+    usd = (_usd(prices.standard(model), standard_in, standard_out)
+           + _usd(prices.for_call(model, rest_in), rest_in, rest_out))
     return usd.quantize(USD_STEP, rounding=ROUND_CEILING) or Decimal(0)
 
 
@@ -308,7 +399,7 @@ def price_read(raw: str | None) -> PriceRead | None:
 
 
 #: The ``TokenPrice`` field of each of ``TOKEN_PRICE_PARTS``.
-_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, ('input', 'output', 'cache_read', 'cache_write'), strict=True))
+_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, _FIELDS, strict=True))
 
 
 def raised_by(default: TokenPrice, parts: Mapping[str, Decimal]) -> TokenPrice:

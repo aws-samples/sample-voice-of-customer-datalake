@@ -15,6 +15,7 @@ import { createEngineeringIssuesConfig, issuesConfigDeployed } from './engineeri
 import { EngineeringBroker, engineeringAgentsEnabled } from './engineering-broker';
 import { EngineeringBus } from './engineering-bus';
 import { type EngineeringPeers, addEngineeringRuntime } from './engineering-runtime';
+import { grantRealtimePublish, type RealtimePublishing } from '../utils/realtime';
 
 export interface ProcessingEngineeringProps {
   uniqueName: (baseName: string) => string;
@@ -40,6 +41,9 @@ export interface ProcessingEngineeringProps {
   /** (8.00.00) The workspaces' parameters' prefixed base path (lib/utils/workspace-secrets.ts): the GitHub Issues
    *  settings function's follow of a workspace's own source. */
   parameterBasePath: string;
+  /** VocCoreStack's Event API (core-realtime.ts): (8.00.00) the inbox router tells a run's starter that the run
+   *  changed, on `runs` (engineering/bus/notices.py, docs/realtime.md). */
+  realtime: RealtimePublishing;
 }
 
 /**
@@ -74,6 +78,9 @@ export function addProcessingEngineering(scope: Construct, props: ProcessingEngi
       uniqueName, layer, roleNamePattern, kmsKey, engineeringTable: props.engineeringTable,
       workspaceBucket: props.engineeringWorkspaceBucket, workspacesTable: props.workspacesTable,
     });
+    // (8.00.00) The run monitor's push: the router, which writes every message of a run's conversation, tells the
+    // run's starter on `runs`. Not the runtime's functions: their 4 KB environments have no room for the host.
+    grantRealtimePublish(props.realtime, 'runs', [bus.router]);
     peers = {
       deadLetterQueue: bus.dlq, bus: bus.bus, board: bus.board, boardUrl: bus.boardUrl, broker: broker.function,
       brokerUrl: broker.url, connectionParameters: broker.connectionParameters,

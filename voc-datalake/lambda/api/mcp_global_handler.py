@@ -99,6 +99,7 @@ from shared.mcp_global_tools import (
     resolve_tool,
 )
 from shared.mcp_tokens import parse_token, secret_matches
+from shared.model_pick import deployment_dimensions
 from shared.project_access import ADMIN_GROUP, MCP_OP_CLAIM
 from shared.request_workspace import current_role_by_status
 from shared.tables import configured_table, get_jobs_table, get_projects_table, get_workspaces_table
@@ -110,6 +111,9 @@ from shared.ws_repo import WorkspaceStatusCheck
 logger = Logger()
 tracer = Tracer(provider=deferred_xray_provider)  # X-Ray SDK only when sampled (shared/tracing.py)
 metrics = Metrics(namespace='VoC-MCP-Global')
+# Beside the service, the deployment (8.00.00): the service name is the same in every deployment, and its alarms
+# (shared/ops_alerts.py MCP_ALARMS) read both, so a prefixed deployment's counts are its own.
+metrics.set_default_dimensions(**deployment_dimensions())
 
 SERVER_NAME: Final = 'voc-datalake-global'
 SERVER_VERSION: Final = '1.0.0'

@@ -28,7 +28,7 @@ from botocore.exceptions import ClientError
 
 from engineering.rows import LAUNCH_HOLD
 from engineering.runtime.caps import NO_TOKEN_PRICES, UNPRICED, SessionPricing, credit_usd, token_usd
-from engineering.runtime.interface import MICRO_CREDITS, AgentSpec, RuntimeSession
+from engineering.runtime.interface import MICRO_CREDITS, STANDARD_IN, STANDARD_OUT, AgentSpec, RuntimeSession
 from engineering.runtime.runs import RunNotActive, RunStore, meta_key, run_pk, transaction_conflict
 from engineering.spend import (
     MAX_SESSION_MODELS,
@@ -217,8 +217,10 @@ class AgentSession:
 
 
 def _kinds(counts: dict[str, int]) -> tuple[str, ...]:
-    """A model's counts: its tokens in and out, and its credits when it reports any (a Kiro session's)."""
-    return ('in', 'out', MICRO_CREDITS) if MICRO_CREDITS in counts else ('in', 'out')
+    """A model's counts: its tokens in and out, and those it reports of the others: its credits (a Kiro session's) and
+    (8.00.00) the tokens of its calls within the long-context threshold (the native harness's, ``STANDARD_IN`` and
+    ``STANDARD_OUT``)."""
+    return ('in', 'out', *(kind for kind in (STANDARD_IN, STANDARD_OUT, MICRO_CREDITS) if kind in counts))
 
 
 _OPTIONAL_INTS: Final = ('asked_at', 'pause_requested_at', 'session_expires_at', 'last_tick_at',
@@ -393,7 +395,8 @@ class SessionStore:
         tokens_usd = Decimal(0)
         for model, used in token_deltas(priced.tokens, priced.ledgered_tokens).items():
             name = model if model in own else OTHER_MODELS
-            usd = (token_usd(self.pricing.tokens, model, used.tokens_in, used.tokens_out)
+            usd = (token_usd(self.pricing.tokens, model, used.tokens_in, used.tokens_out,
+                             standard_in=used.standard_in, standard_out=used.standard_out)
                    + credit_usd(self.pricing.credit_price, used.micro_credits))
             tokens_usd += usd
             usage[name] = usage.get(name, Usage()) + replace(used, usd=usd)

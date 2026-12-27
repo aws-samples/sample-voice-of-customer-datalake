@@ -2,12 +2,15 @@
  * (7.615.00, slice D2b-2) The runtime role's grants for a Kiro key's models listing, out of
  * engineering-runtime.test.ts by concern: its one create-only result row in voc-agents (`KIRO_LISTING#*`, PutItem
  * alone), nothing else there, and the hard cap's Deny on `SETTINGS#engineering` as it was (the listing's lock is the
- * Agents API's).
+ * Agents API's). (8.00.00) With a role on Kiro, the runtime's role may invoke the inbox router by its name, which tells
+ * the listing's starter it ended (lambda/engineering/bus/notices.py); a native deployment grants it nothing.
  */
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { engineeringOnStack, policyText } from '../test-support/engineering-runtime-fixture';
+import type { Template } from 'aws-cdk-lib/assertions';
+
+import { engineeringOnStack, policyText, runtimeStack } from '../test-support/engineering-runtime-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 const StatementsSchema = z.array(z.looseObject({ Sid: z.string().optional(), Resource: z.unknown() }));
@@ -20,15 +23,20 @@ const PoliciesSchema = z.array(z.looseObject({
 }));
 const AGENTS_TABLE = /"Agents[0-9A-F]{8}"/;
 
+/** Every statement of `template`'s policies, inline or managed, that name the role `roleId`. */
+function roleStatementsOf(template: Template, roleId: RegExp): Record<string, unknown>[] {
+  const policies = PoliciesSchema.parse(Object.values(template.toJSON().Resources ?? {}));
+  return policies.filter((resource) => /^AWS::IAM::(Managed)?Policy$/.test(resource.Type)
+    && roleId.test(JSON.stringify(resource.Properties?.Roles ?? [])))
+    .flatMap((resource) => StatementsSchema.parse(resource.Properties?.PolicyDocument?.Statement ?? []));
+}
+
 describe('a Kiro key\'s models listing, on the runtime\'s role', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const on = engineeringOnStack();
 
   /** Every statement of the policies, inline or managed, that name the supervisor's role. */
   function supervisorStatements(): Record<string, unknown>[] {
-    const policies = PoliciesSchema.parse(Object.values(on.template.toJSON().Resources ?? {}));
-    return policies.filter((resource) => /^AWS::IAM::(Managed)?Policy$/.test(resource.Type)
-      && /EngineeringSupervisorRole/.test(JSON.stringify(resource.Properties?.Roles ?? [])))
-      .flatMap((resource) => StatementsSchema.parse(resource.Properties?.PolicyDocument?.Statement ?? []));
+    return roleStatementsOf(on.template, /EngineeringSupervisorRole/);
   }
 
   const statement = (sid: string) => supervisorStatements().find((found) => found.Sid === sid);
@@ -52,5 +60,23 @@ describe('a Kiro key\'s models listing, on the runtime\'s role', { timeout: SYNT
       Effect: 'Deny', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
     });
     // (create-only is the put's own attribute_not_exists, which IAM cannot hold: test_kiro_models_run.py pins it)
+  });
+});
+
+describe('a Kiro listing\'s end, told by the inbox router (8.00.00)', { timeout: SYNTH_TIMEOUT_MS }, () => {
+  const told = (template: Template, roleId: RegExp) => roleStatementsOf(template, roleId)
+    .filter((found) => found.Sid === 'TellAKiroListingsEnd');
+
+  it('lets the runtime\'s role, and only it, invoke the router by its name where a role runs on Kiro', () => {
+    const { template } = runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' });
+    const [grant, ...more] = told(template, /EngineeringSupervisorRole/);
+    expect([grant?.Effect, grant?.Action, more]).toStrictEqual(['Allow', 'lambda:InvokeFunction', []]);
+    expect(JSON.stringify(grant?.Resource)).toMatch(/:function:voc-engineering-router"\]\]\}$/);
+    expect(told(template, /EngineeringDeliveryRole|EngineeringStartRole/)).toStrictEqual([]);
+  });
+
+  it('grants nothing for it on a native deployment (no listing runs there)', () => {
+    const { template } = runtimeStack({ engineeringAgents: 'true' });
+    expect(JSON.stringify(template.toJSON())).not.toMatch(/TellAKiroListingsEnd/);
   });
 });

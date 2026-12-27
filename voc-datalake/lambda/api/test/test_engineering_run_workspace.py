@@ -17,6 +17,7 @@ from agents_handler_fixtures import ADMIN, USER
 from agents_handler_fixtures import call as _call
 from engineering_run_workspace_fixture import CHILD_ID, FIXTURE, Bus, Lambdas, answers, reached
 
+from engineering.runtime.test.unpriced import unprice
 from engineering.test import run_workspace_world as world
 from engineering.thread_items import is_thread_item
 
@@ -179,7 +180,9 @@ def test_a_restart_may_name_one_model_for_every_role_of_its_child(lambda_context
     ('01JD0000000000000000000009', {'mode': 'resume', 'confirm': True}, 404),
 ])
 def test_a_restart_off_its_rule_or_of_a_live_run_is_refused(lambda_context: Any, api: tuple[Any, Bus, Lambdas],
-                                                            run: str, body: dict[str, Any], status: int) -> None:
+                                                            run: str, body: dict[str, Any], status: int,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    unprice(monkeypatch)   # (Opus 5 granted, its price taken out: every granted model is priced since 8.00.00)
     assert _call(lambda_context, 'POST', f'/agents/engineering/{run}/restart', body=body)[0] == status
     assert api[2].requests == []
 

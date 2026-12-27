@@ -101,14 +101,17 @@ def test_the_handler_routes_the_schedules_event_to_the_check(aws, capsys):
 
 
 def test_the_metric_has_its_own_alarm_by_the_workers_service():
+    deployment = 'voc-aggregates-123456789012-us-east-1'
     targets = ops_alerts.load_targets({'OPS_ALERTS_TOPIC_ARN': 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms',
                                        'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts',
-                                       'OPS_ALERTS_RETENTION_SERVICE': 'voc-retention'})
+                                       'OPS_ALERTS_RETENTION_SERVICE': 'voc-retention',
+                                       'AGGREGATES_TABLE': deployment})
     assert targets is not None
     [alarm] = [d for d in ops_alerts.alarm_definitions(targets)
                if d['AlarmName'] == 'voc-alerts-migration-hold-past-max']
     assert (alarm['Namespace'], alarm['MetricName'], alarm['Dimensions']) == (
-        'VoC', migration_hold.HOLD_PAST_MAX_METRIC, [{'Name': 'service', 'Value': 'voc-retention'}])
+        'VoC', migration_hold.HOLD_PAST_MAX_METRIC, [{'Name': 'Deployment', 'Value': deployment},
+                                                     {'Name': 'service', 'Value': 'voc-retention'}])
     assert (alarm['Threshold'], alarm['TreatMissingData']) == (0, 'notBreaching')
     assert 'resume the cut-over or roll it back' in alarm['AlarmDescription']
     assert ops_alerts.MIGRATION_HOLD_PAST_MAX_METRIC == migration_hold.HOLD_PAST_MAX_METRIC

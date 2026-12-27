@@ -10,8 +10,9 @@ from typing import Any, Final
 from shared import ops_alerts, workspace_deletes
 from shared.test.repo_paths import repo_root
 
+DEPLOYMENT: Final = 'voc-aggregates-123456789012-us-east-1'
 TARGETS: Final = {'OPS_ALERTS_TOPIC_ARN': 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms',
-                  'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-123456789012-us-east-1'}
+                  'OPS_ALERTS_ALARM_PREFIX': 'voc-alerts-123456789012-us-east-1', 'AGGREGATES_TABLE': DEPLOYMENT}
 SLUG: Final = 'workspace-delete-needs-operator'
 
 
@@ -28,8 +29,10 @@ def test_no_alarm_without_the_hard_delete():
 
 def test_one_alarm_on_the_metric_the_job_prints_by_its_service_any_in_five_minutes():
     alarm = _alarms({**TARGETS, 'OPS_ALERTS_WORKSPACE_DELETE_SERVICE': workspace_deletes.WORKSPACE_DELETE_SERVICE})[SLUG]
+    service = workspace_deletes.WORKSPACE_DELETE_SERVICE
     assert (alarm['Namespace'], alarm['MetricName'], alarm['Dimensions']) == (
-        'VoC', 'WorkspaceDeleteNeedsOperator', [{'Name': 'service', 'Value': workspace_deletes.WORKSPACE_DELETE_SERVICE}])
+        'VoC', 'WorkspaceDeleteNeedsOperator', [{'Name': 'Deployment', 'Value': DEPLOYMENT},
+                                                {'Name': 'service', 'Value': service}])
     assert (alarm['Statistic'], alarm['Period'], alarm['Threshold'], alarm['EvaluationPeriods']) == ('Sum', 300, 0, 1)
     assert (alarm['ComparisonOperator'], alarm['TreatMissingData']) == ('GreaterThanThreshold', 'notBreaching')
     # It says what to read and where the manual step is.
