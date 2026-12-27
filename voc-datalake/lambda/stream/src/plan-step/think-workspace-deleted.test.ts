@@ -4,12 +4,12 @@
  * words) before that round reads anything. A failed read fails the step with its own error, which a retry may get
  * past (not final). A step that calls no tool reads nothing, and asks nothing (run-step.test.ts).
  */
-import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 import { describe, expect, it } from 'vitest';
 import { WORKSPACE_NOT_FOUND } from '../assistant/session/workspace-member.js';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
+import { modelAnswer } from './deps-fixtures.js';
 import { runPlanStep } from './run-step.js';
 
 const PLAN = 'pl_0123456789ab';
@@ -24,11 +24,7 @@ const THINK = {
 };
 const ACCESS = { all: true, categories: [], sources_all: true, sources: [], source_rule: 'all', sources_denied: [] };
 
-const answer = (content: NonNullable<NonNullable<ConverseCommandOutput['output']>['message']>['content'],
-  stopReason: ConverseCommandOutput['stopReason']): ConverseCommandOutput => ({
-  output: { message: { role: 'assistant', content } }, stopReason, $metadata: {}, metrics: undefined, usage: undefined,
-});
-const SEARCH = (id: string) => answer(
+const SEARCH = (id: string) => modelAnswer(
   [{ toolUse: { toolUseId: id, name: 'search_feedback', input: { query: 'late' } } }], 'tool_use');
 
 /** A step of two search rounds whose workspace reads `active` for `liveReads` status reads, then not (or fails). */
@@ -42,13 +38,13 @@ async function stepDeletedAfter(liveReads: number, failing = false) {
   const tools = fakeDeps({ 'GET /feedback/access': ACCESS }, {
     searchFeedback: () => { counts.searched += 1; return Promise.resolve({ items: [], formatted: 'none' }); },
   });
-  const queue = [SEARCH('t1'), SEARCH('t2'), answer([{ text: 'Late flights.' }], 'end_turn')];
+  const queue = [SEARCH('t1'), SEARCH('t2'), modelAnswer([{ text: 'Late flights.' }], 'end_turn')];
   const deps: PlanStepDeps = {
     invoke: () => Promise.reject(new Error('no domain call in this test')),
     catalogue: buildCatalogue(tools),
     converse: () => {
       counts.modelCalls += 1;
-      return Promise.resolve(queue.shift() ?? answer([{ text: 'done' }], 'end_turn'));
+      return Promise.resolve(queue.shift() ?? modelAnswer([{ text: 'done' }], 'end_turn'));
     },
     resolveModel: () => Promise.resolve('global.anthropic.claude-sonnet-5-5'),
     checkVerdicts: () => Promise.resolve(undefined),

@@ -5,10 +5,9 @@
  * `holdsAdminFor`). The toolset asked for, the run's context and the system prompt all say the same.
  */
 import { describe, expect, it } from 'vitest';
-import { parseLambdaEvent } from './event.js';
-import { runAssistant, type RuntimeDeps } from './run.js';
-import { emptySessionStore, lambdaEvent, recordingEmitter, runBody } from './__fixtures__/fakes.js';
-import { harness, silenceConsole } from './__fixtures__/harness.js';
+import type { RuntimeDeps } from './run.js';
+import { emptySessionStore, lambdaEvent, runBody } from './__fixtures__/fakes.js';
+import { harness, runSettledIn, silenceConsole } from './__fixtures__/harness.js';
 import { FIXTURE_WS, membershipWithRoles } from './__fixtures__/membership.js';
 import type { ToolsetOptions } from '../types.js';
 import { nth } from '../../lib/nth-fixtures.js';
@@ -29,11 +28,8 @@ async function seenBy(sub: string, groups: string, workspace: string | undefined
     ...h.deps,
     ...(sessions ? { sessions: { store: emptySessionStore, nowMs: () => 0, membership: ROLES } } : {}),
   };
-  const event = lambdaEvent(runBody({ forwardedProps: { page: { kind: 'settings', path: '/admin' } } }),
-    { sub, 'cognito:groups': groups });
-  event.headers = { origin: 'https://app.example.com', ...(workspace === undefined ? {} : { 'X-Workspace-Id': workspace }) };
-  const { persisted } = await runAssistant(parseLambdaEvent(event), recordingEmitter().emitter, deps);
-  await persisted;
+  await runSettledIn(workspace, lambdaEvent(runBody({ forwardedProps: { page: { kind: 'settings', path: '/admin' } } }),
+    { sub, 'cognito:groups': groups }), deps);
   const { isAdmin, deploymentAdmin } = nth(h.toolsetOptions, 0);
   return { options: { isAdmin, deploymentAdmin }, prompt: nth(h.calls, 0).systemSuffix ?? '' };
 }

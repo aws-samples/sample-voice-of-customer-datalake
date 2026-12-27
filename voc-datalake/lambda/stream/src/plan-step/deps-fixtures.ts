@@ -24,6 +24,12 @@ export function doneAnswer(): ConverseCommandOutput {
     $metadata: {}, metrics: undefined, usage: undefined };
 }
 
+/** The model's answer of `content`, stopped for `stopReason` (no usage reported). */
+export function modelAnswer(content: NonNullable<NonNullable<ConverseCommandOutput['output']>['message']>['content'],
+  stopReason: ConverseCommandOutput['stopReason']): ConverseCommandOutput {
+  return { output: { message: { role: 'assistant', content } }, stopReason, $metadata: {}, metrics: undefined, usage: undefined };
+}
+
 /** The answer `routes` scripts for `call`, keyed `METHOD path`: an Error rejects, an absent route is not_found. */
 export function answerFromRoutes(routes: Readonly<Record<string, unknown>> | undefined, call: ApiCall): Promise<unknown> {
   const answer = routes?.[`${call.method} ${call.path}`];

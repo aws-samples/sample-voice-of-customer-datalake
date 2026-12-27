@@ -7,7 +7,7 @@
  * boards are unavailable, and no call is made. In a workspace the call names the plan's workspace, whose membership
  * the route resolves itself. A write step never gets the identity.
  */
-import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import type { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { describe, expect, it, vi } from 'vitest';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { buildProxyEvent, type ApiCall } from '../assistant/tools/internal-api.js';
@@ -15,7 +15,7 @@ import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import type { CallerClaims } from '../assistant/types.js';
 import { createBoardIdentity, type BoardIdentity } from './board-identity.js';
 import type { PlanStepDeps } from './deps.js';
-import { planStepDeps } from './deps-fixtures.js';
+import { modelAnswer, planStepDeps } from './deps-fixtures.js';
 import { runPlanStep } from './run-step.js';
 import { BOARDS_UNAVAILABLE } from './think.js';
 
@@ -33,11 +33,7 @@ const SEARCH_ANSWER = {
   items: [{ request_id: 'fr_1', board_id: 'brd_sales', title: 'Dark mode', status: 'open', supporters: 3 }],
 };
 
-const answer = (content: NonNullable<NonNullable<ConverseCommandOutput['output']>['message']>['content'],
-  stopReason: ConverseCommandOutput['stopReason']): ConverseCommandOutput => ({
-  output: { message: { role: 'assistant', content } }, stopReason, $metadata: {}, metrics: undefined, usage: undefined,
-});
-const SEARCH = answer([{ toolUse: { toolUseId: 't1', name: 'search_feature_requests', input: { query: 'dark' } } }], 'tool_use');
+const SEARCH = modelAnswer([{ toolUse: { toolUseId: 't1', name: 'search_feature_requests', input: { query: 'dark' } } }], 'tool_use');
 
 /** An AdminGetUser answer of the approver. */
 const account = (enabled: boolean, verified: string) => ({
@@ -58,7 +54,7 @@ interface Run {
 async function thinkStep(options: { identity?: BoardIdentity; claims?: Record<string, string> } = {}): Promise<Run> {
   const reads: Run['reads'] = [];
   const commands: ConverseCommand[] = [];
-  const queue = [SEARCH, answer([{ text: 'Dark mode leads.' }], 'end_turn')];
+  const queue = [SEARCH, modelAnswer([{ text: 'Dark mode leads.' }], 'end_turn')];
   const asks = { count: 0 };
   const { identity } = options;
   const tools = fakeDeps({}, {
@@ -71,7 +67,7 @@ async function thinkStep(options: { identity?: BoardIdentity; claims?: Record<st
     invoke: () => Promise.reject(new Error('a think step makes no write')),
     converse: (command) => {
       commands.push(command);
-      return Promise.resolve(queue.shift() ?? answer([{ text: 'done' }], 'end_turn'));
+      return Promise.resolve(queue.shift() ?? modelAnswer([{ text: 'done' }], 'end_turn'));
     },
   });
   const deps: PlanStepDeps = {

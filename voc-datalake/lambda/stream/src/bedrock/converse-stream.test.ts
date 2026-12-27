@@ -36,16 +36,8 @@ import {
   converseStream, getBedrockClient, meteredConverse, resolveChatModelId, supportsPromptCache, type ConverseStreamParams,
 } from './converse-stream.js';
 import { attributeFrom, resetAttribution } from '../lib/usage-meter.js';
+import { drainStream } from './stream-fixtures.js';
 import { nth } from '../lib/nth-fixtures.js';
-
-/** Drain the stream, discarding events — these tests assert on the mocks, not the yields. */
-async function drainStream(stream: AsyncIterable<unknown>): Promise<void> {
-  const iterator = stream[Symbol.asyncIterator]();
-  let result = await iterator.next();
-  while (!result.done) {
-    result = await iterator.next();
-  }
-}
 
 const HI = [{ role: 'user' as const, content: [{ text: 'hi' }] }];
 

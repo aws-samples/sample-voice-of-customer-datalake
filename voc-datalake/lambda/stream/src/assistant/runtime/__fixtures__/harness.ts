@@ -90,6 +90,17 @@ export async function run(body: unknown, h: Harness, claims?: Record<string, str
 }
 
 /**
+ * Run `event` as sent from `workspace` (its X-Workspace-Id header; undefined: from none) to its end, the session's last
+ * save included.
+ */
+export async function runSettledIn(workspace: string | undefined, event: Record<string, unknown>,
+  deps: RuntimeDeps): Promise<void> {
+  const headers = { origin: 'https://app.example.com', ...(workspace === undefined ? {} : { 'X-Workspace-Id': workspace }) };
+  const { persisted } = await runAssistant(parseLambdaEvent({ ...event, headers }), recordingEmitter().emitter, deps);
+  await persisted;
+}
+
+/**
  * A model-run suite's quiet start: the console silenced, its log spy cleared before each case (the suite reads the
  * EMF lines it writes), and every model's cooldown forgotten after each.
  */

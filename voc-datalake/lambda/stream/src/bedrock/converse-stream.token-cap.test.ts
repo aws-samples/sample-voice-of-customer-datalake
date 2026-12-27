@@ -29,19 +29,12 @@ import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 
 import { converseStream, meteredConverse } from './converse-stream.js';
 import { attributeFrom, resetAttribution } from '../lib/usage-meter.js';
+import { drainStream } from './stream-fixtures.js';
 
 const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
 const HI = [{ role: 'user' as const, content: [{ text: 'hi' }] }];
 const USAGE = { inputTokens: 120, outputTokens: 30 };
 const command = (): ConverseCommand => new ConverseCommand({ modelId: 'global.anthropic.claude-haiku-5-5', messages: HI });
-
-async function drain(stream: AsyncIterable<unknown>): Promise<void> {
-  const iterator = stream[Symbol.asyncIterator]();
-  let result = await iterator.next();
-  while (!result.done) {
-    result = await iterator.next();
-  }
-}
 
 /** A refusal as the real module throws it (the mock replaces the module, so the class is built here). */
 class Refused extends Error {
@@ -63,7 +56,7 @@ describe('the daily token cap at the stream\'s Bedrock calls', () => {
       await Promise.resolve();
       yield { metadata: { usage: USAGE } };
     })() });
-    await drain(converseStream({ messages: HI, systemPrompt: 'test' }));
+    await drainStream(converseStream({ messages: HI, systemPrompt: 'test' }));
     expect(cap.refuseOverCap).toHaveBeenCalledExactlyOnceWith(WS);
     expect(cap.refuseOverCap.mock.invocationCallOrder[0]).toBeLessThan(mockSend.mock.invocationCallOrder[0] ?? 0);
     expect(cap.countTokens).toHaveBeenCalledExactlyOnceWith(WS, USAGE);
@@ -71,7 +64,7 @@ describe('the daily token cap at the stream\'s Bedrock calls', () => {
 
   it('sends nothing when the workspace is at its cap', async () => {
     cap.refuseOverCap.mockRejectedValueOnce(new Refused());
-    await expect(drain(converseStream({ messages: HI, systemPrompt: 'test' }))).rejects.toThrow('capped');
+    await expect(drainStream(converseStream({ messages: HI, systemPrompt: 'test' }))).rejects.toThrow('capped');
     cap.refuseOverCap.mockRejectedValueOnce(new Refused());
     await expect(meteredConverse(command())).rejects.toThrow('capped');
     expect([mockSend.mock.calls.length, cap.countTokens.mock.calls.length]).toStrictEqual([0, 0]);

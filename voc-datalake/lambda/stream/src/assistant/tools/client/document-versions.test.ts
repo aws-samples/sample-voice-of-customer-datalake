@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { CLIENT_TOOLS } from '../../contract.js';
+import type { ClientToolDefinition } from '../../types.js';
 import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { clientToolLookup, fakeContext } from '../test-fixtures.js';
 import { MAX_PIN_REPLY_CHARS } from './document-versions.js';
 
 const onDocument = () => fakeContext('project', { projectId: 'proj_1', documentId: 'doc_3' });
 const lookup = clientToolLookup();
+
+/** A refusal table's case: `tool` refuses `args` on the document's page, before any card. */
+function expectRefused(tool: ClientToolDefinition, args: unknown): void {
+  expect(tool.validate(args, onDocument()).ok).toBe(false);
+}
 
 describe.each(['restore_document_version', 'update_prototype_pin'])('%s', (name) => {
   it('is a project write, card-only, never a plan step', () => {
@@ -30,9 +36,7 @@ describe('restore_document_version', () => {
     ['no version', {}],
     ['an unsafe version id', { restore_from: '../r1' }],
     ['new content beside it', { restore_from: 'r1', content: '# New' }],
-  ])('refuses %s', (_label, args) => {
-    expect(tool.validate(args, onDocument()).ok).toBe(false);
-  });
+  ])('refuses %s', (_label, args) => { expectRefused(tool, args); });
 
   it('says which version becomes the newest', () => {
     expect(tool.summarize({ project_id: 'p', document_id: 'prd_3', restore_from: 'prd_1' })).toBe(
@@ -62,9 +66,7 @@ describe('update_prototype_pin', () => {
     ['text with a resolve', { pin_id: 'pin_1', action: 'resolve', text: 'done' }],
     ['an unknown action', { pin_id: 'pin_1', action: 'delete' }],
     ['no pin', { action: 'resolve' }],
-  ])('refuses %s', (_label, args) => {
-    expect(tool.validate(args, onDocument()).ok).toBe(false);
-  });
+  ])('refuses %s', (_label, args) => { expectRefused(tool, args); });
 
   it('summarizes the reply it sends, or the move', () => {
     const base = { project_id: 'p', document_id: 'd', pin_id: 'pin_1' };

@@ -4,10 +4,9 @@
  * deployment's default), and a run that names no workspace asks for the deployment's.
  */
 import { describe, expect, it } from 'vitest';
-import { parseLambdaEvent } from './event.js';
-import { runAssistant, type RuntimeDeps } from './run.js';
-import { emptySessionStore, lambdaEvent, recordingEmitter, runBody } from './__fixtures__/fakes.js';
-import { harness, silenceConsole } from './__fixtures__/harness.js';
+import type { RuntimeDeps } from './run.js';
+import { emptySessionStore, lambdaEvent, runBody } from './__fixtures__/fakes.js';
+import { harness, runSettledIn, silenceConsole } from './__fixtures__/harness.js';
 import { FIXTURE_WS, membershipOf } from './__fixtures__/membership.js';
 
 silenceConsole();
@@ -27,10 +26,7 @@ async function scopesAsked(workspace: string | undefined): Promise<(string | und
     checkVerdicts: recorded,
     sessions: { store: emptySessionStore, nowMs: () => 0, membership: membershipOf('user-sub-1') },
   };
-  const event = lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Which model answers?' }] }));
-  event.headers = { origin: 'https://app.example.com', ...(workspace === undefined ? {} : { 'X-Workspace-Id': workspace }) };
-  const { persisted } = await runAssistant(parseLambdaEvent(event), recordingEmitter().emitter, deps);
-  await persisted;
+  await runSettledIn(workspace, lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Which model answers?' }] })), deps);
   return asked;
 }
 
