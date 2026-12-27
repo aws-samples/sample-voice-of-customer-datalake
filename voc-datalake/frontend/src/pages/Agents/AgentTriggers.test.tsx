@@ -48,7 +48,8 @@ describe('TriggersSection — adding', () => {
   it("adds a daily schedule in the browser's time zone", async () => {
     const { triggersSent } = renderTriggers([NEW_REVIEWS])
     await userEvent.setup().click(screen.getByRole('button', { name: 'Schedule' }))
-    expect(triggersSent()).toStrictEqual([NEW_REVIEWS, { kind: 'schedule', every: '24h', timezone: expect.any(String) }])
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(triggersSent()).toStrictEqual([NEW_REVIEWS, { kind: 'schedule', every: '24h', timezone: browserZone }])
   })
 
   it('offers no more kinds once the agent has five triggers', () => {

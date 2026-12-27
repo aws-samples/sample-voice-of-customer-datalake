@@ -59,9 +59,12 @@ describe('participants tools ⇄ the routes', () => {
     expect(opsAlerts).toContain(String.raw`_EMAIL: Final = re.compile(r'[a-z0-9._%+\-]{1,64}@[a-z0-9\-]{1,63}(?:\.[a-z0-9\-]{1,63})+')`)
   })
 
-  it('a list is participants_lists\u2019 name, description, kinds and id (the tools\u2019 kinds and the SPA\u2019s list reads)', () => {
+  it('a list\u2019s name and description bounds are participants_lists\u2019', () => {
     expect(PARTICIPANT_LIMITS.maxListNameChars).toBe(pythonInt(lists, 'MAX_LIST_NAME'))
     expect(PARTICIPANT_LIMITS.maxListDescriptionChars).toBe(pythonInt(lists, 'MAX_LIST_DESCRIPTION'))
+  })
+
+  it('a list\u2019s kinds and id are participants_lists\u2019 (the tools\u2019 kinds and the SPA\u2019s list reads)', () => {
     const kinds = /^LIST_KINDS: Final = frozenset\(\{([^}]*)\}\)/m.exec(lists)?.[1] ?? ''
     const python = sorted(kinds.split(',').map((kind) => kind.trim().replaceAll("'", '')))
     expect(sorted(PARTICIPANT_LIST_KINDS)).toStrictEqual(python)

@@ -7,9 +7,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { downloadFile, formatFileSize, sanitizeFilename } from './file'
 
-/** The blob the last `URL.createObjectURL` call was given (setup.ts makes it a mock). */
+/**
+ * The blob the last `URL.createObjectURL` call was given (setup.ts makes it a mock). Read through `Reflect.get`, as
+ * test/originals.ts reads a method, so the method is never detached from `URL` (the `unbound-method` rule).
+ */
 function lastObjectUrlBlob(): Blob {
-  const made = vi.mocked(URL.createObjectURL).mock.calls.at(-1)?.[0]
+  const createObjectURL: unknown = Reflect.get(URL, 'createObjectURL')
+  if (!vi.isMockFunction(createObjectURL)) throw new TypeError('URL.createObjectURL is not the mock setup.ts installs')
+  const made: unknown = createObjectURL.mock.calls.at(-1)?.[0]
   if (!(made instanceof Blob)) throw new TypeError('no blob was handed to URL.createObjectURL')
   return made
 }

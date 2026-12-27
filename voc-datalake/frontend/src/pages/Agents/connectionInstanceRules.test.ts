@@ -38,7 +38,7 @@ describe('a GitLab instance\'s shape', () => {
   it.each([
     'http://gitlab.example.com', 'ssh://git@gitlab.example.com', 'https://ops@gitlab.example.com',
     'https://ops:secret@gitlab.example.com', 'gitlab.example.com:8443', 'https://gitlab.example.com/group',
-    'https://gitlab.example.com/?next=x', 'https://gitlab.example.com/#top', '10.0.0.5', '203.0.113.7', '[::1]',
+    'https://gitlab.example.com/?next=x', 'https://gitlab.example.com/#top', '198.51.100.5', '203.0.113.7', '[::1]',
     'https://[fd00::1]', '2130706433', '0x7f.1', 'gitlab', 'git_lab.example.com', '-gitlab.example.com',
     'gitlab..example.com', 'gitläb.example.com', `${'a'.repeat(64)}.example.com`, `${'a.'.repeat(127)}com`, 'localhost',
     'gitlab.local', 'gitlab.internal', 'gitlab.test', 'gitlab.home.arpa', 'bedrock-runtime.us-east-1.amazonaws.com',
@@ -60,10 +60,10 @@ describe('the instance in the form', () => {
 
   it('is optional, and checked only while it may be named', () => {
     expect(connectionIssues(gitlabForm({ gitlabHost: '' }))).toStrictEqual({})
-    expect(connectionIssues(gitlabForm({ gitlabHost: '10.0.0.5' }))).toStrictEqual({ gitlabHost: 'gitlabHost' })
+    expect(connectionIssues(gitlabForm({ gitlabHost: '198.51.100.5' }))).toStrictEqual({ gitlabHost: 'gitlabHost' })
     expect(connectionIssues(gitlabForm({ gitlabHost: 'whatever', token: '' }), selfManaged)).toStrictEqual({})
     // (a GitHub form never checks it: the field is GitLab's)
-    expect(connectionIssues({ ...gitlabForm({ gitlabHost: '10.0.0.5' }), host: 'github', repository: 'example-org/docs',
+    expect(connectionIssues({ ...gitlabForm({ gitlabHost: '198.51.100.5' }), host: 'github', repository: 'example-org/docs',
       appId: '1', installationId: '2', privateKey: '' }, github)).toStrictEqual({})
   })
 

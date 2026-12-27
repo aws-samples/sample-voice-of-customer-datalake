@@ -42,8 +42,8 @@ describe('setFormDailyLimit', () => {
 
   it('rejects an answer without a cap, and a refusal, like the client', async () => {
     routeFetchApi({ 'POST /feedback-forms/f_1/daily-limit': () => ({ success: true }) })
-    await expect(setFormDailyLimit('f_1', 20_000)).rejects.toThrow()
+    await expect(setFormDailyLimit('f_1', 20_000)).rejects.toThrow(/daily_limit/)
     routeFetchApi({}, { missStatus: 403 })
-    await expect(setFormDailyLimit('f_1', 20_000)).rejects.toThrow()
+    await expect(setFormDailyLimit('f_1', 20_000)).rejects.toThrow('API Error: 403')
   })
 })

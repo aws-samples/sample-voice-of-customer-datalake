@@ -6,7 +6,7 @@
  * workspace's own logs and Kiro API key (8.00.00), for its admins on this page only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '../../test/query-client'
@@ -69,7 +69,8 @@ const PLUGINS = '/me/workspaces/current/plugins'
 const BRAND = { brand_name: 'Acme Outfitters', brand_handles: ['@acme'], hashtags: ['#trail'], urls_to_track: ['https://example.com/reviews'] }
 const OFFERED = [{ id: 'webscraper', enabled: false }, { id: 'github_issues', enabled: true, enabled_at: '2026-11-01T09:00:00Z' }]
 
-function renderPage(workspace: CurrentWorkspace | null, routes: Record<string, RouteHandler> = {}) {
+/** Route the reads the page and its cards make, and make `workspace` the current one. */
+function arrangeWorkspace(workspace: CurrentWorkspace | null, routes: Record<string, RouteHandler> = {}) {
   routeFetchApi({
     'GET /me/workspaces': () => ({ workspaces: [ACME, JUNIPER] }),
     'GET /me/workspaces/current': () => ({ workspace }),
@@ -85,6 +86,10 @@ function renderPage(workspace: CurrentWorkspace | null, routes: Record<string, R
     ...routes,
   })
   act(() => setCurrentWorkspace(workspace))
+}
+
+function renderPage(workspace: CurrentWorkspace | null, routes: Record<string, RouteHandler> = {}) {
+  arrangeWorkspace(workspace, routes)
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
       <TestRouter initialEntries={['/workspace-settings']}><WorkspaceSettings /></TestRouter>
@@ -350,10 +355,13 @@ describe("WorkspaceSettings: the workspace's logs and Kiro API key (8.00.00)", (
 })
 
 describe('the cards as a section of Administration (Workspaces → This workspace, 7.59.00)', () => {
-  it('shows the same cards under no page title, once the role is known', async () => {
+  it('is, as its own page, titled Workspace settings', async () => {
     renderPage(ACME)
     expect(await screen.findByRole('heading', { level: 1, name: 'Workspace settings' })).toBeInTheDocument()
-    cleanup()
+  })
+
+  it('shows the same cards under no page title, once the role is known', async () => {
+    arrangeWorkspace(ACME)
     render(
       <QueryClientProvider client={createTestQueryClient()}>
         <TestRouter initialEntries={['/admin/workspaces/settings']}><WorkspaceSettingsCards workspace={ACME} /></TestRouter>

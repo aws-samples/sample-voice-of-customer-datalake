@@ -76,7 +76,7 @@ describe('a new GitLab connection\'s instance', () => {
       gitlab_host: INSTANCE, credential: { token: TOKEN } }]])
   })
 
-  it.each(['10.0.0.5', 'http://gitlab.example.com', 'https://gitlab.example.com/group', 'gitlab.internal',
+  it.each(['198.51.100.5', 'http://gitlab.example.com', 'https://gitlab.example.com/group', 'gitlab.internal',
     'ops@gitlab.example.com', 'gitlab.example.com:8443'])('says what is wrong with %s before anything is sent', async (typed) => {
     const put = vi.fn()
     const dialog = await addGitlab(put)

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { at, defined } from '@test/defined'
 import { normalizeErasureJobs } from '../../api/sourceProfilesApi'
 import { jobReport } from './erasureOutcome'
 import { reportOf, serverReport } from './erasureServerReport'
@@ -29,9 +30,8 @@ describe('the erasure reports, in step with the API', () => {
     ({ name: `${one.name}: ${jobId}`, jobs: normalizeErasureJobs({ jobs: one.jobs }), jobId, expected })))
 
   it.each(each)('$name', ({ jobs, jobId, expected }) => {
-    const job = jobs.find((one) => one.job_id === jobId)
-    expect(job).toBeDefined()
-    if (job !== undefined) expect(asJson(jobReport(job, jobs))).toStrictEqual(expected)
+    const job = defined(jobs.find((one) => one.job_id === jobId), `the fixture's job ${jobId}`)
+    expect(asJson(jobReport(job, jobs))).toStrictEqual(expected)
   })
 
   it('reads every fixture report as the API sends it', () => {
@@ -40,18 +40,19 @@ describe('the erasure reports, in step with the API', () => {
 })
 
 describe('reportOf', () => {
-  const [clean] = normalizeErasureJobs({ jobs: [{ job_id: 'er_000000000001', status: 'completed', field: 'author',
-    value_hash: 'h', created_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T10:05:00Z' }] })
+  /** One completed erasure job as the list reads it. */
+  const cleanJob = () => at(normalizeErasureJobs({ jobs: [{ job_id: 'er_000000000001', status: 'completed', field: 'author',
+    value_hash: 'h', created_at: '2026-12-01T10:00:00Z', finished_at: '2026-12-01T10:05:00Z' }] }), 0, 'the normalized fixture jobs')
 
   it("shows the API's report when the row carries one, though the panel's own rules would say otherwise", () => {
-    if (clean === undefined) throw new Error('fixture job did not normalize')
+    const clean = cleanJob()
     const report = { steps: [{ kind: 'filesToReview' }], resolved: [], rerun_done: false, outcome: 'filesToReview' }
     expect(reportOf({ ...clean, report }, [])).toStrictEqual(
       { steps: [{ kind: 'filesToReview' }], resolved: [], rerunDone: false, outcome: 'filesToReview' })
   })
 
   it('applies the rules itself to a row without a readable report', () => {
-    if (clean === undefined) throw new Error('fixture job did not normalize')
+    const clean = cleanJob()
     expect(reportOf({ ...clean, report: { outcome: 'something new' } }, []).outcome).toBe('completed')
     expect(reportOf(clean, []).outcome).toBe('completed')
   })

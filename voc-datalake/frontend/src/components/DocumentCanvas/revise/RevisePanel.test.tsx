@@ -232,20 +232,29 @@ describe('the applied banner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Undone: the previous version is restored as a new version.')
   })
 
-  it('when a version was saved since, says so and offers Undo anyway / Keep it (focused), not Undo', async () => {
+  /** A pass that moved from running to asking about v5, saved after the revision; answers its controls. */
+  function renderSavedSince() {
     const controls = controlsFor(applied('confirm', 5))
     const panel = (pass: RevisePass) => (
       <RevisePanel controls={{ ...controls, pass }} draft={DRAFT} threads={THREADS} onShowThread={vi.fn()} onReviewAgain={vi.fn()} canReview />
     )
     const { rerender } = render(panel(applied('running')))
     rerender(panel(applied('confirm', 5)))
-    const user = userEvent.setup()
+    return controls
+  }
 
+  it('when a version was saved since, says so and offers Undo anyway / Keep it (focused), not Undo', () => {
+    renderSavedSince()
     expect(screen.getByRole('status')).toHaveTextContent('v5 was saved after this revision.')
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
     // The question's two answers, alone in the row (Review again comes back once it is answered: rule 10).
     expect(screen.queryByRole('button', { name: 'Review again' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus()
+  })
+
+  it('when a version was saved since, Undo anyway and Keep it each call their own control, never Undo', async () => {
+    const controls = renderSavedSince()
+    const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Undo anyway' }))
     await user.click(screen.getByRole('button', { name: 'Keep it' }))
 

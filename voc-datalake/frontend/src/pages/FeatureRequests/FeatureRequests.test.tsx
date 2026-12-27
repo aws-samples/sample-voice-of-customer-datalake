@@ -67,7 +67,7 @@ const card = async (name: string) => within(await screen.findByTestId(`board-car
 /** An admin's ⋯ menu on the board `name` (its card's `id`), opened: its items' words. */
 async function openAdminMenu(id: string, name: string): Promise<string[]> {
   await userEvent.click((await card(id)).getByRole('button', { name: `More actions for ${name}` }))
-  return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+  return screen.getAllByRole('menuitem').map((item) => item.textContent)
 }
 
 /**

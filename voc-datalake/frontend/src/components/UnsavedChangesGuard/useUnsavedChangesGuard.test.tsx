@@ -102,12 +102,16 @@ describe('useUnsavedChangesGuard — route changes', () => {
     await renderDirtyAndLeave({ onSave: vi.fn() }, 'x')
     expect(dialog()).toBeInTheDocument()
     for (const name of ['Save', 'Discard', 'Cancel']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    expect(screen.queryByText('Elsewhere page')).not.toBeInTheDocument()
+  })
+
+  it('starts the dialog on Cancel, the header\'s close button, with Discard and Save in the footer row', async () => {
+    await renderDirtyAndLeave({ onSave: vi.fn() }, 'x')
     // Focus starts on the safe choice.
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     // Cancel is the header's close button: the footer row holds Discard and Save (design system rule 10).
     expect([screen.getByRole('button', { name: 'Cancel' }).classList.contains('dialog-close'),
       screen.getByRole('button', { name: 'Save' }).parentElement?.querySelectorAll('button').length]).toStrictEqual([true, 2])
-    expect(screen.queryByText('Elsewhere page')).not.toBeInTheDocument()
   })
 
   it('Cancel stays on the page with the edits intact', async () => {

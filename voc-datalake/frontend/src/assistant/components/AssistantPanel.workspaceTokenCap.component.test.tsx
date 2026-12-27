@@ -27,14 +27,23 @@ const cappedRun: AguiEvent[] = [
 describe('AssistantPanel — a run refused by the workspace\'s daily token cap', () => {
   beforeEach(() => freshPanel(agent))
 
-  it('says the workspace used today\'s tokens and when the assistant works again', async () => {
+  /** Send one message into a run the cap refuses; answers the alert the panel shows. */
+  async function sendCapped(): Promise<HTMLElement> {
     scripts.push(cappedRun)
     const user = await openPanel()
     await send(user, 'What is up?')
-    const alert = await screen.findByRole('alert')
+    return screen.findByRole('alert')
+  }
+
+  it('says the workspace used today\'s tokens and when the assistant works again', async () => {
+    const alert = await sendCapped()
     expect(alert).toHaveTextContent("This workspace has used today's AI tokens.")
     expect(alert).toHaveTextContent('after midnight UTC')
     expect(alert).not.toHaveTextContent(SERVER_WORDS)
+  })
+
+  it('links to no AI models page and opens the composer again', async () => {
+    await sendCapped()
     expect(screen.queryByRole('link', { name: 'Open AI models' })).toBeNull()
     await waitFor(() => expect(screen.getByLabelText('Message the assistant')).toBeEnabled())
   })

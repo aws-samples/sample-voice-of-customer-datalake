@@ -10,7 +10,10 @@ import { ADMIN_ONLY } from '@test/adminOnly'
 import LogsSection from './LogsSection'
 
 const auth = vi.hoisted(() => ({ isAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../store/authStore')>()),
+  useIsAdmin: () => auth.isAdmin,
+}))
 /** Inside a workspace, its admin role decides (the server's `require_settings_admin`); outside one, `admins`. */
 const workspace = vi.hoisted((): { adminThere: boolean | null } => ({ adminThere: null }))
 vi.mock('./useBrandEditRight', () => ({
@@ -120,6 +123,11 @@ describe('LogsSection', () => {
       expect(screen.getByRole('combobox', { name: 'Time period' })).toHaveValue('7')
       expect([/System errors/i, /Validation Failures/i].map((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed')))
         .toStrictEqual(['true', 'false'])
+    })
+
+    it("shows the deployment's system errors over 7 days and its alerts, reading no validation logs yet", () => {
+      renderSection()
+
       expect(screen.getByText('system-logs-panel 7')).toBeInTheDocument()
       expect(screen.getByText('alerts-card')).toBeInTheDocument()
       expect(mockGetValidationLogs).not.toHaveBeenCalled()
@@ -131,7 +139,7 @@ describe('LogsSection', () => {
       expect(screen.queryByRole('button', { name: /System errors/i })).toBeNull()
       expect(screen.getByRole('button', { name: /Validation Failures/i })).toHaveAttribute('aria-pressed', 'true')
       expect([screen.queryByText(/system-logs-panel/), screen.queryByText('alerts-card')]).toStrictEqual([null, null])
-      await waitFor(() => { expect(mockGetValidationLogs).toHaveBeenCalled() })
+      await waitFor(() => { expect(mockGetValidationLogs).toHaveBeenCalledWith({ days: 7, limit: 100 }) })
     })
 
     it('displays summary card with zero counts when no logs exist', async () => {

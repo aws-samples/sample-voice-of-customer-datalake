@@ -175,6 +175,6 @@ describe('PersonasTab', () => {
     renderWithQueryClient(<PersonasTab {...defaultProps} personas={[mockPersona]} selectedPersona={mockPersona} />)
     expect(screen.getByRole('button', { name: /Add note/i })).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'More actions for TestUser' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(expect.arrayContaining(['Edit persona', 'Delete persona']))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(expect.arrayContaining(['Edit persona', 'Delete persona']))
   })
 })

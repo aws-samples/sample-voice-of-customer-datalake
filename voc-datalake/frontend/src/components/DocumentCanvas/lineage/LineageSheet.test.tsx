@@ -70,6 +70,12 @@ async function openSheet(answer: Record<string, unknown>) {
 
 const sentence = (sheet: HTMLElement, n: number) => within(sheet).getByRole('listitem', { name: `Sentence ${n}` })
 
+/** Open the sheet on {@link CITED} and answer its first sentence once it shows. */
+async function firstSentence(): Promise<HTMLElement> {
+  const { sheet } = await openSheet(CITED)
+  return within(sheet).findByRole('listitem', { name: 'Sentence 1' })
+}
+
 beforeEach(() => { api.getDocumentLineage.mockReset() })
 
 describe('lineageOffered', () => {
@@ -98,13 +104,16 @@ describe('LineageSheet', () => {
     expect(within(sentence(sheet, 4)).getByText('Tracking is vague.')).toBeInTheDocument()
   })
 
-  it('links a resolved review to its review and lists its keys in the lake', async () => {
-    const { sheet } = await openSheet(CITED)
-    const first = await within(sheet).findByRole('listitem', { name: 'Sentence 1' })
+  it('links a resolved review to its review, with its category and where the lake keeps it', async () => {
+    const first = await firstSentence()
     const link = within(first).getByRole('link', { name: text.openReview })
     expect(link.getAttribute('href')).toContain('review=r1')
     expect(within(first).getByText('delivery')).toBeInTheDocument()
     expect(within(first).getByText(text.keys.summary)).toBeInTheDocument()
+  })
+
+  it('lists a resolved review\u2019s bronze and silver keys in the lake', async () => {
+    const first = await firstSentence()
     // Inside "Where the lake keeps it", a closed disclosure until the reader opens it.
     const bronze = within(first).getByRole('list', { name: text.keys.bronze, hidden: true })
     expect(bronze).toHaveTextContent('raw/webscraper/2026/10/01/r1/aaaa.json')
@@ -113,18 +122,21 @@ describe('LineageSheet', () => {
   })
 
   it('shows a hidden or erased review as unavailable, with no link', async () => {
-    const { sheet } = await openSheet(CITED)
-    const first = await within(sheet).findByRole('listitem', { name: 'Sentence 1' })
+    const first = await firstSentence()
     expect(within(first).getByTestId('lineage-unavailable')).toHaveTextContent(text.unavailable)
     expect(within(first).getAllByRole('link')).toHaveLength(1)
   })
 
-  it('says a review left for later is not traced yet, and Load more asks for the pending ids and traces them', async () => {
-    const { user, sheet } = await openSheet(CITED)
+  it('says a review left for later is not traced yet', async () => {
+    const { sheet } = await openSheet(CITED)
     const last = await within(sheet).findByRole('listitem', { name: 'Sentence 4' })
     expect(last).toHaveTextContent(text.notTraced)
     expect(within(sheet).getByText('1 left to trace')).toBeInTheDocument()
+  })
 
+  it('Load more asks for the pending ids and traces them', async () => {
+    const { user, sheet } = await openSheet(CITED)
+    await within(sheet).findByRole('listitem', { name: 'Sentence 4' })
     api.getDocumentLineage.mockResolvedValueOnce(normalizeDocumentLineage({
       ...CITED, reviews: [{ ...RESOLVED, feedback_id: 'r3' }], pending_ids: [], pending_count: 0,
     }))

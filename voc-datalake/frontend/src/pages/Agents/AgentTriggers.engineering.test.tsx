@@ -31,17 +31,21 @@ describe('the triggers an agent may add', () => {
     expect(addableKinds(sourced, false)).toStrictEqual(['new_reviews', 'schedule', 'threshold'])
   })
 
-  it('needs a threshold beside sources to count per category, with no scope subcategory', () => {
-    const sources = ['webscraper']
-    const perCategory = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
-    const perSubcategory = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
-    const scope = { all: true, categories: [], subcategories: [] }
-    const withSub = { all: false, categories: [], subcategories: [{ category: 'shipping', name: 'late' }] }
-    expect(thresholdNeedsCategories(draft({ triggers: perCategory, scope: { ...scope, sources } }))).toBe(false)
-    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope: { ...scope, sources } }))).toBe(true)
-    expect(thresholdNeedsCategories(draft({ triggers: perCategory, scope: { ...withSub, sources } }))).toBe(true)
-    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope }))).toBe(false)
-    expect(thresholdNeedsCategories(draft({ triggers: perSubcategory, scope: { ...scope, sources: [] } }))).toBe(false)
+  const sources = ['webscraper']
+  const perCategory = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
+  const perSubcategory = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
+  const scope = { all: true, categories: [], subcategories: [] }
+  const withSub = { all: false, categories: [], subcategories: [{ category: 'shipping', name: 'late' }] }
+
+  // A threshold beside sources must count per category, with no scope subcategory.
+  it.each([
+    { when: 'a per-category threshold beside sources', extra: { triggers: perCategory, scope: { ...scope, sources } }, needs: false },
+    { when: 'a per-subcategory threshold beside sources', extra: { triggers: perSubcategory, scope: { ...scope, sources } }, needs: true },
+    { when: 'a per-category threshold beside sources and a scope subcategory', extra: { triggers: perCategory, scope: { ...withSub, sources } }, needs: true },
+    { when: 'a per-subcategory threshold without sources', extra: { triggers: perSubcategory, scope }, needs: false },
+    { when: 'a per-subcategory threshold with an empty source list', extra: { triggers: perSubcategory, scope: { ...scope, sources: [] } }, needs: false },
+  ])('needs categories ($needs) for $when', ({ extra, needs }) => {
+    expect(thresholdNeedsCategories(draft(extra))).toBe(needs)
   })
 })
 

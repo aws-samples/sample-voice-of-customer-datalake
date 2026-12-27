@@ -141,6 +141,9 @@ describe('WorkspaceExportCard', () => {
     act(() => { deliverNotice({ type: 'job', job_id: COMPLETED.id, job_type: EXPORT_JOB_TYPE, status: 'completed' }) })
     await waitFor(() => { expect(statusReads()).toBe(2) })
     expect(await screen.findByText('Ready')).toBeInTheDocument()
+  })
+
+  it('listens for the job type the export worker publishes its notice as', () => {
     expect(EXPORT_JOB_TYPE).toBe('workspace_export')
   })
 })

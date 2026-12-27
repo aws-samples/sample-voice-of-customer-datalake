@@ -24,10 +24,6 @@ const ALLOWLIST = z.object({
   entries: z.array(z.object({ key: z.string().startsWith(PREFIX), count: z.number().int().positive(), reason: z.string().min(1) })),
 }).parse(JSON.parse(readFileSync(join(REPO, 'scripts/audit/allowlists/native_title.json'), 'utf8')))
 
-/** The paths whose titles may wait for a release that rewrites them: none since 8.00.00 (the flow canvas and the
- * document editor were the last; the 7.54.00 settings paths before them), so no file may be listed again. */
-const WAITING: readonly RegExp[] = []
-
 /** Every production .tsx under src (specs and test support excluded). */
 function sourceFiles(dir: string): string[] {
   return productionSourcePaths(dir, /\.(test|spec)\.tsx?$|[/\\]test[/\\]/u).filter((path) => path.endsWith('.tsx'))
@@ -79,8 +75,10 @@ describe('the native-title ratchet (native_title.json)', () => {
     expect(stale).toStrictEqual([])
   })
 
-  it('lists only the paths that wait for the release that rewrites them', () => {
-    expect([...allowed.keys()].filter((file) => !WAITING.some((path) => path.test(file)))).toStrictEqual([])
+  // No path waits for a release that rewrites it since 8.00.00 (the flow canvas and the document editor were the
+  // last; the 7.54.00 settings paths before them), so no file may be listed again.
+  it('lists no file: no path waits for a release that rewrites it any more', () => {
+    expect([...allowed.keys()]).toStrictEqual([])
   })
 
   it('is what the lint rule skips', () => {

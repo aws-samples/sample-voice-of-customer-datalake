@@ -32,14 +32,24 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+/** Restore prd_1 over prd_3 in proj_1, the route answering version 4 as prd_4. */
+async function restorePrd1() {
+  m.restoreDocumentVersion.mockResolvedValue({ document_id: 'prd_4', version: 4 })
+  const { ctx, invalidate } = context()
+  const outcome = await restoreDocumentVersion({ project_id: 'proj_1', document_id: 'prd_3', restore_from: 'prd_1' }, ctx)
+  return { outcome, invalidate }
+}
+
 describe('restoreDocumentVersion', () => {
-  it('restores the approved version once, with a fresh edit id, and refreshes the project', async () => {
-    m.restoreDocumentVersion.mockResolvedValue({ document_id: 'prd_4', version: 4 })
-    const { ctx, invalidate } = context()
-    const outcome = await restoreDocumentVersion({ project_id: 'proj_1', document_id: 'prd_3', restore_from: 'prd_1' }, ctx)
+  it('restores the approved version once, with a fresh edit id', async () => {
+    await restorePrd1()
     expect(m.restoreDocumentVersion).toHaveBeenCalledTimes(1)
     expect(m.restoreDocumentVersion.mock.calls[0]?.slice(0, 3)).toStrictEqual(['proj_1', 'prd_3', 'prd_1'])
     expect(m.restoreDocumentVersion.mock.calls[0]?.[3]).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('summarizes the restore and refreshes the project', async () => {
+    const { outcome, invalidate } = await restorePrd1()
     expect(outcome).toStrictEqual({
       summary: 'Restored version prd_1 as version 4 (document prd_4); nothing was deleted.',
       data: { document_id: 'prd_4', version: 4 },

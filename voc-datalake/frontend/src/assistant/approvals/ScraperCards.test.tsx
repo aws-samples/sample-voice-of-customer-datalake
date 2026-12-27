@@ -66,6 +66,10 @@ describe('create_scraper card', () => {
     expect(field('enabled').getByText('No')).toBeInTheDocument()
     expect(field('frequency_minutes').getByText('Every 60 minutes')).toBeInTheDocument()
     expect(field('pagination').getByText('Off')).toBeInTheDocument()
+  })
+
+  it('shows an unset selector as not set and robots.txt honoured by default', () => {
+    card()
     expect(field('title_selector').getByText('Not set')).toBeInTheDocument()
     expect(field('ignore_robots_txt').getByText('Honoured: pages the site disallows are skipped')).toBeInTheDocument()
   })

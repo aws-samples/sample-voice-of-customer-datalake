@@ -25,9 +25,9 @@ vi.mock('../../utils/printUtils', () => ({ openPrintWindow: (options: PrintReque
 const TRIGGER = /download options/i
 const RICH = '# Overview\n\nThis is **bold**, *italic* and `code` with [a link](https://example.com).\n\n- first\n1. second'
 
-function commentThread(comment_id: string, text: string, fields: Partial<CommentThread> = {}): CommentThread {
+function commentThread(commentId: string, text: string, fields: Partial<CommentThread> = {}): CommentThread {
   return {
-    comment_id, text, document_id: 'doc-1', version: 1, anchor: null, status: 'open', flagged: false,
+    comment_id: commentId, text, document_id: 'doc-1', version: 1, anchor: null, status: 'open', flagged: false,
     created_at: '2026-11-02T09:00:00Z', replies: [], addressed: null, from_review_link: false,
     author: { kind: 'user', name: 'Ada' }, ...fields,
   }

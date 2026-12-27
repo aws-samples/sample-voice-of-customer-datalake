@@ -10,7 +10,8 @@ import type { DailyLimit } from '../../model/formsV2'
 const setFormDailyLimit = vi.fn<(formId: string, limit: number | null) => Promise<DailyLimit>>()
 const access = { admin: true }
 
-vi.mock('../../../../api/formDailyLimitApi', () => ({
+vi.mock('../../../../api/formDailyLimitApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../api/formDailyLimitApi')>()),
   setFormDailyLimit: (formId: string, limit: number | null) => setFormDailyLimit(formId, limit),
 }))
 vi.mock('../../../Scrapers/ImportWizard/useCanImport', () => ({ useCanImport: () => access.admin }))
@@ -58,12 +59,25 @@ describe('DailyLimitSection', () => {
     expect(await screen.findByText(/up to 10,000 responses a day\. That is the default\./)).toBeInTheDocument()
   })
 
-  it.each(['9999', '100001', '20000.5', 'many', ''])('never sends %j: Save stays off', async (typed) => {
+  /** Render the default cap and clear its field; answers the user and the field. */
+  async function clearedField() {
     const user = userEvent.setup()
     renderCap(DEFAULT_CAP)
     const input = screen.getByLabelText('Responses a day')
     await user.clear(input)
-    if (typed !== '') await user.type(input, typed)
+    return { user, input }
+  }
+
+  it.each(['9999', '100001', '20000.5', 'many'])('never sends %j: Save stays off', async (typed) => {
+    const { user, input } = await clearedField()
+    await user.type(input, typed)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Save cap' })).toBeDisabled()
+    expect(setFormDailyLimit).not.toHaveBeenCalled()
+  })
+
+  it('never sends an empty field: Save stays off', async () => {
+    const { input } = await clearedField()
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: 'Save cap' })).toBeDisabled()
     expect(setFormDailyLimit).not.toHaveBeenCalled()

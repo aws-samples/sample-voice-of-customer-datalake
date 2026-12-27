@@ -56,14 +56,19 @@ beforeEach(() => {
 })
 
 describe('Login with required MFA', () => {
-  it('shows the authenticator setup with its QR code and grouped key, and signs in with the first code', async () => {
+  it('shows the authenticator setup with its QR code and grouped key', async () => {
     mockSignIn.mockRejectedValue(SETUP)
-    const user = await signIn()
+    await signIn()
 
     expect(await screen.findByRole('heading', { name: 'Set up your authenticator app' })).toBeVisible()
     expect(screen.getByTitle('QR code that adds this account to an authenticator app')).toBeInTheDocument()
     expect(screen.getByText('JBSW Y3DP EHPK 3PXP')).toBeVisible()
-    await user.type(screen.getByRole('textbox', CODE_FIELD), '123 456')
+  })
+
+  it('signs in with the first code typed at the authenticator setup, spaces dropped', async () => {
+    mockSignIn.mockRejectedValue(SETUP)
+    const user = await signIn()
+    await user.type(await screen.findByRole('textbox', CODE_FIELD), '123 456')
     await user.click(screen.getByRole('button', { name: 'Verify' }))
 
     expect(mockConfirmTotpCode).toHaveBeenCalledExactlyOnceWith('123456')

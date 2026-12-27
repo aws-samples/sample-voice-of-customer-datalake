@@ -23,7 +23,7 @@ export async function chooseEditorAction(name: string): Promise<void> {
 /** The More menu's items, in order (opened, read, closed with Escape). */
 export async function editorActionNames(): Promise<string[]> {
   await userEvent.click(screen.getByRole('button', { name: EDITOR_MORE }))
-  const names = screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+  const names = screen.getAllByRole('menuitem').map((item) => item.textContent)
   await userEvent.keyboard('{Escape}')
   return names
 }

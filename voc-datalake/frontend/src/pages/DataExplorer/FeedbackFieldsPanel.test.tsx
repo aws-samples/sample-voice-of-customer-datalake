@@ -122,15 +122,23 @@ describe('FeedbackFieldsPanel', () => {
     expect(screen.getByRole('button', { name: 'Feedback' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('switches to another dataset, reading its catalogue, with no policy column where no source policy runs', async () => {
+  /** Open the feedback table, then switch to Projects; answers the projects table once it shows. */
+  async function switchToProjects(): Promise<HTMLElement> {
     await openTable()
     api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue(PROJECTS))
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    return screen.findByRole('table', { name: 'Fields of a project (voc-projects)' })
+  }
 
-    const table = await screen.findByRole('table', { name: 'Fields of a project (voc-projects)' })
+  it('switches to another dataset, reading its catalogue and describing it', async () => {
+    await switchToProjects()
     expect(api.getFeedbackCatalogue).toHaveBeenLastCalledWith('projects')
     expect(screen.getByRole('button', { name: 'Projects' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(enDataExplorer.fields.datasetDescriptions.projects)).toBeInTheDocument()
+  })
+
+  it('lists the other dataset\'s fields, with no policy column where no source policy runs', async () => {
+    const table = await switchToProjects()
     expect(within(table).getByRole('rowheader', { name: 'owner_email' })).toBeInTheDocument()
     expect(within(table).queryByRole('columnheader', { name: enDataExplorer.fields.columns.policies })).not.toBeInTheDocument()
   })

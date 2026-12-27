@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { createTestQueryClient } from '../../../test/query-client'
+import { defined } from '@test/defined'
 import { corpusReview } from '../../../test/corpusReviewFixture'
 import { configStoreModule } from '../../../pages/Categories/categories-fixtures'
 import { ApiError } from '../../../lib/errors'
@@ -104,8 +105,7 @@ describe('EvidenceCards', () => {
 
   it('puts the page\u2019s Lineage door beside "Show all", in one row of two buttons', () => {
     renderCards({ feedbackIds: ['a', 'b', 'c', 'd', 'e', 'f'], lineage: <button type="button">Lineage</button> })
-    const row = screen.getByRole('button', { name: 'Lineage' }).parentElement
-    if (row === null) throw new Error('no row')
+    const row = defined(screen.getByRole('button', { name: 'Lineage' }).parentElement ?? undefined, 'the Lineage door\u2019s row')
     expect(within(row).getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Show all (6)', 'Lineage'])
   })
 
