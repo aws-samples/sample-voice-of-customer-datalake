@@ -957,6 +957,16 @@ How it works:
   `voc-datalake/scripts/workspaces/hidden_plans_listing_backfill.py --apply` has run. Not reached: a plan an admin
   took off someone else's list keeps that admin's `hidden_by` until the approver's own erasure; and a plan's goal and
   steps, the person's own words.
+- **The flag rows the person edited** (8.01.00, `lambda/jobs/retention/flag_editors.py`). An admin's write of another
+  person's flags or way of working (`PUT /users/{username}/flags`) stamps that person's row (`USERFLAGS#{sub}` /
+  `config` or `ai_mode`) with `updated_by`, the admin's sub, and puts the admin's editor row `USERFLAGS#{admin}` /
+  `EDITED#{sub}#{row}` beside it. The deployment's erasure, for each of the person's subs, reads their editor rows a page
+  of 100 at a time (a strongly consistent Query, keys only); each named row loses `updated_by` while it is still the
+  sub (a row saved since by someone else keeps its new editor), counted in `flag_editors_cleared`, and the editor row is
+  deleted. The flags themselves stay: they are the edited person's own (tenet 3). A workspace's own erasure does not
+  walk them (a person's flags are the deployment's). Rows saved before 8.01.00 have no editor row until
+  `voc-datalake/scripts/workspaces/flag_editors_backfill.py --apply` has run. Cost: one Query per sub and one
+  UpdateItem and one DeleteItem per edited row.
 - **The personas' copiers** (`person_walks.py`). In each scope the walk reaches (the
   deployment's and every listed workspace's, or a workspace's own job's), every persona of every project its registry
   lists (a deleted project's too) and of its persona library is read for its keys and `copied_from.copied_by` only, a

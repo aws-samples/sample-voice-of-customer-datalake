@@ -360,6 +360,8 @@ const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 
 const LINEAGE_UPDATE_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
 /** (8.01.00, G69) The plan approvers' cap rows an erasure by email deletes (voc-agents, lambda/shared/plans_store.py). */
 const PLAN_CAP_PARTITIONS = ['PLANCAP#*'];
+/** (8.01.00, G69) The flag rows' partitions, whose editor rows an erasure by email deletes (lambda/shared/user_flags.py). */
+const FLAG_EDITOR_PARTITIONS = ['USERFLAGS#*'];
 /** The partitions the de-identification writes: the deployment's and one workspace id's projects, comment threads and
  * review links. */
 const PEOPLE_UPDATE_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`,
@@ -673,8 +675,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only);
   // since 8.00.00 (G164) the senders' own listing (`SENDER_DIRECTORY_PARTITIONS`), the watermarks' one kept for the
   // rows of before the upgrade until they expire.
+  // (8.01.00, G69) and the erased person's editor rows of other people's flags (`USERFLAGS#{sub}` / `EDITED#…`,
+  // lambda/jobs/retention/flag_editors.py): IAM cannot pin the sort key, the code deletes `EDITED#` rows only, never a
+  // flag row (the person's way of working stays: tenet 3).
   grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...BRIEFCITE_PARTITIONS, ...FORM_TEST_RESPONSES_PARTITIONS,
-    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+    ...SENDER_DIRECTORY_PARTITIONS, ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS, ...FLAG_EDITOR_PARTITIONS]);
   // (8.00.00) A workspace erasure job's review lists, in the workspace's own audit (`ONE_WORKSPACE_AUDIT_PARTITION`): an
   // audit put, so in this inline policy with every other (the managed ones read and update only). The role holds the
   // table key's actions already (kmsKey above is the tables' key), so the bare statement, with no key grant of its own.
