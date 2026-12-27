@@ -17,6 +17,7 @@ import boto3
 import pytest
 
 from jobs.category_reprocess import handler, pending
+from jobs.category_reprocess.test.conftest import CATEGORIES
 from jobs.category_reprocess.pending import claim_lease, run_pass
 from shared.categorization import Enrichment
 from shared.converse import BedrockThrottlingError, ConverseResult
@@ -24,6 +25,7 @@ from shared.enrichment_pending import registry_key, registry_row
 from shared.test.moto_tables import create_pk_sk_table
 from shared.timestamps import now_iso
 from shared.workspace_ids import ACTIVE
+from shared.workspace_settings import settings_key
 from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -135,6 +137,8 @@ class TestEnrichesInPlace:
 
     @pytest.mark.usefixtures('nlp', 'hand_over')
     def test_a_workspace_review_is_enriched_in_its_own_partitions(self, tables, worker_context):
+        for ws in (WS, OTHER):  # each workspace's own taxonomy (never the deployment's: shared/workspace_config.py)
+            tables['aggregates'].put_item(Item={**settings_key(ws, 'categories'), 'categories': CATEGORIES})
         mine, theirs = pending_item('w1', WS), pending_item('w2', OTHER)
         _register(tables, mine, SCOPE)
         _register(tables, theirs, WorkspaceScope(OTHER))

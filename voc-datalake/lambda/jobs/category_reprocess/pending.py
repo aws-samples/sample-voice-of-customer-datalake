@@ -25,8 +25,9 @@ each tick one invocation and one Query per registry partition, a model call only
 5. Then its registry row goes (a DeleteItem held by ``dynamodb:LeadingKeys`` to the registry's partitions).
 
 An outage again (Bedrock throttled or unavailable, a model not ready, a read timeout, the model check passing no
-model of enrichment's walk) ends the pass where it is: every row left in place, the next tick tries again. Any other
-error leaves that row and goes on. Before its time runs out the pass hands over to a new invocation of the worker
+model of enrichment's walk) ends the pass where it is: every row left in place, the next tick tries again. A read or
+write error of one row (DynamoDB, S3, its Silver version) leaves that row and goes on; an unexpected one ends the
+invocation (the Lambda's error), every row left for the next tick. Before its time runs out the pass hands over to a new invocation of the worker
 from the row after the last one done, at most ``MAX_GENERATIONS`` times.
 """
 from __future__ import annotations
@@ -51,12 +52,13 @@ from shared.categorization import (
     load_categories_config,
     run_enrichment,
 )
-from shared.converse import converse_detailed
+from shared.converse import BedrockThrottlingError, converse_detailed
 from shared.dimension_config import load_dimensions_config
 from shared.enrichment_outage import outage_cause, outages_raised
 from shared.enrichment_pending import (
     ENRICHMENT_FIELD,
     PENDING,
+    THROTTLED,
     UNENRICHED_FIELDS,
     delete_registry_row,
     is_pending,
@@ -236,7 +238,8 @@ class Pass:
             enrichment = run_enrichment(raw_record, handler.enrichment_steps(_llm(configs)), handler.PRIMARY_LANGUAGE,
                                         configs.categories)
         except Exception as error:
-            cause = outage_cause(error)
+            # (any throttle that reached here is an outage, whatever its cause chain says)
+            cause = outage_cause(error) or (THROTTLED if isinstance(error, BedrockThrottlingError) else None)
             if cause is not None:
                 raise _Outage(cause) from error
             raise

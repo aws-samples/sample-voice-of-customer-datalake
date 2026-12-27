@@ -302,8 +302,8 @@ review (pay per use, TENETS.md tenet 7).
    MODIFY then counts the review in every family it skipped.
 5. Its registry row is deleted (a DeleteItem held to the registry's partitions).
 
-An outage again ends the pass where it is: every row is left, and the next tick tries again. Any other error leaves
-that row and goes on. Before its time runs out the pass hands over to a new invocation of the worker from the row
+An outage again ends the pass where it is: every row is left, and the next tick tries again. A read or write error of
+one row leaves that row and goes on; an unexpected one ends the invocation, every row left for the next tick. Before its time runs out the pass hands over to a new invocation of the worker from the row
 after the last one done (at most 24 hand-overs; the next tick goes on). A category reprocess job leaves a pending
 review as it is (counted `unchanged`): its enrichment is the pass's.
 
