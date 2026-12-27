@@ -353,8 +353,9 @@ describe('voc-retention worker', () => {
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
-    // naming their partition once: left out, the stack's other ones are this worker's eight.
-    const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
+    // naming their partition once (8.00.00: each its own job's, `MIGRATION#job_runs#<job>`): left out, the stack's
+    // other ones are this worker's eight.
+    const runRecords = policy.split('"MIGRATION#job_runs#').length - 1;
     // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
     // conversation's and a memory's redaction.)
     expect(policy.split(noReturn).length - 1 - runRecords).toBe(13);
