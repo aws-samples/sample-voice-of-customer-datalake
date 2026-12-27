@@ -1,7 +1,8 @@
 """The webscraper's place and its order (7.626.00, voc-lead's yes of 12-21 17:08).
 
-A scraper the run's time stops keeps its place (``scraper_<id>_resume``): its next run reads on from there to its end,
-never from page 1 again, so its later pages come in; a pass that ends clears it. The scrapers run the longest waiting
+A scraper the run's time stops keeps its place (``scraper_<id>_resume``): its next run reads its first page (the newest
+on a listing, 8.00.00: they no longer wait for the pass to end), then on from there to its end, never the pass from page
+1 again, so its later pages come in; a pass that ends clears it. The scrapers run the longest waiting
 first, so one at the end of the list is never left behind for good. A skipped or re-read page only delays a review: its
 ids are content hashes the processor skips.
 """
@@ -62,13 +63,13 @@ def pages_of(urls: list[str]) -> list[int]:
 
 
 class TestThePlace:
-    def test_a_stopped_scraper_reads_on_from_its_place_and_its_pass_then_ends(self):
+    def test_a_stopped_scraper_reads_its_first_page_then_on_from_its_place_and_its_pass_then_ends(self):
         runs = Runs([scraper('a', 20)])
         first = runs.run()
         cursor = json.loads(runs.store[CURSOR])
         second = runs.run()
         assert (pages_of(first), cursor['index'], pages_of(second), runs.store[CURSOR]) == (
-            list(range(11)), 11, list(range(11, 20)), '')
+            list(range(11)), 11, [0, *range(11, 20)], '')
 
     def test_where_a_pass_resumed_is_logged_and_never_stored_in_its_row(self):
         # (voc-lead 20:26: a key no reader returns is not stored; the run's log says it)
@@ -80,11 +81,17 @@ class TestThePlace:
             ['Scraper a resumes at page 12 of 20'], False, 'completed')
 
     def test_a_resumed_pass_the_time_cuts_again_moves_its_place_on(self):
-        # (voc-lead's pin: never back to page 1)
+        # (voc-lead's pin: never back to page 1 for the pass; its first page is read again, then on from the place)
         runs = Runs([scraper('a', 40)])
         runs.run()
         second = runs.run()
-        assert (pages_of(second), json.loads(runs.store[CURSOR])['index']) == (list(range(11, 22)), 22)
+        assert (pages_of(second), json.loads(runs.store[CURSOR])['index']) == ([0, *range(11, 21)], 21)
+
+    def test_a_pass_resumed_three_times_reads_every_page_once_past_its_first(self):
+        # (8.00.00: the first page each run, the rest once; the pass ends on the last page)
+        runs = Runs([scraper('a', 30)])
+        read = [pages_of(runs.run()) for _ in range(3)]
+        assert (read, runs.store[CURSOR]) == ([list(range(11)), [0, *range(11, 21)], [0, *range(21, 30)]], '')
 
     def test_its_row_says_how_many_pages_are_left_and_where_the_next_run_resumes(self):
         # (a resumed pass cut again: its pages left count from the place, not from this run's start)
@@ -92,7 +99,7 @@ class TestThePlace:
         long.run()
         long.run()
         assert long.rows['a']['errors'] == [
-            'stopped before the time limit: 18 of its 40 pages left (its next run resumes at page 23)']
+            'stopped before the time limit: 19 of its 40 pages left (its next run resumes at page 22)']
 
     def test_a_scraper_of_one_page_reads_no_place(self):
         runs = Runs([scraper('a', 1)])

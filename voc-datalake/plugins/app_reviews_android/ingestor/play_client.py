@@ -8,6 +8,7 @@ import functools
 from collections.abc import Callable
 
 from google_play_scraper import Sort, reviews
+from google_play_scraper.features.reviews import _ContinuationToken
 
 from _shared.app_reviews_health import StorefrontFetch, failure_cause
 from _shared.base_ingestor import logger
@@ -33,6 +34,7 @@ def fetch_reviews_for_country(
     sort_by: str,
     lang: str,
     has_time: Callable[[int], bool] = lambda _held: True,
+    resume_token: str | None = None,
 ) -> StorefrontFetch:
     """
     Fetch up to `count` reviews for a single app in a single country.
@@ -46,12 +48,17 @@ def fetch_reviews_for_country(
     reviewCreatedVersion, replyContent, repliedAt, thumbsUpCount. `failure` is the
     short cause (exception type / HTTP status) when the locale raised before any
     review was collected; a partial result is kept and is not a failure.
+
+    `resume_token` (8.00.00) is where a backfill goes on: the page token the app's cursor kept
+    (_shared/backfill_cursor.py), so its first page is the one after the last it read. `resume` is the token of the
+    next page when the part's time stopped it, None when it read to its end (or to `count`).
     """
-    fetch_page = functools.partial(reviews, package_name, lang=lang, country=country,
-                                   sort=SORT_MAP.get(sort_by, Sort.NEWEST))
+    sort = SORT_MAP.get(sort_by, Sort.NEWEST)
+    fetch_page = functools.partial(reviews, package_name, lang=lang, country=country, sort=sort)
     collected: list[dict] = []
-    # The library's own token type (inferred from `reviews`), or None before the first page.
-    token = None
+    # The library's own token type, or None before the first page (a backfill's first page has the cursor's).
+    token = None if resume_token is None else _ContinuationToken(
+        resume_token, lang, country, sort.value, min(_PAGE_SIZE, count), None, None)
 
     try:
         for round_ in range(_MAX_ROUNDS):
@@ -61,7 +68,8 @@ def fetch_reviews_for_country(
                 break  # pragma: no mutate
             # (a page more is wanted: only now is the part's time asked, so a full collection is never called cut)
             if round_ and not has_time(len(collected)):
-                break
+                # (stopped for time: the next page's token is where its backfill goes on)
+                return StorefrontFetch(reviews=collected[:count], resume=_next_page_token(token))
             page_size = min(_PAGE_SIZE, remaining)
             # The first page is asked without a token: the library's parameter is typed as its token
             # class with a None default, so None is its first-page value but not a value of its type.
@@ -84,3 +92,9 @@ def fetch_reviews_for_country(
         return StorefrontFetch(
             reviews=collected[:count], failure=None if collected else failure_cause(e),
         )
+
+
+def _next_page_token(token: object) -> str | None:
+    """The page token a continuation token carries (the library's own ``token`` field), or None when it has none."""
+    value = getattr(token, "token", None)
+    return value if isinstance(value, str) and value else None

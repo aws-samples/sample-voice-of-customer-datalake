@@ -490,10 +490,14 @@ class WebScraperIngestor(BaseIngestor):
                      start: int = 0) -> Generator[dict, None, _PagesRead]:
         """The items of *config*'s pages from *start* (a resumed pass), each page's progress on its run row and a
         delay after it, until the run's time is up (``_has_time``; the pass's first page is always started); returns
-        what they gave."""
+        what they gave.
+
+        A resumed pass reads the scraper's first page first (8.00.00, ``_pass_order``), then goes on from *start*: a
+        listing's newest reviews are on its first page, so they no longer wait for the pass to end."""
         read = _PagesRead()
-        for index, url in enumerate(urls[start:], start):
-            if index > start and not self._has_time():
+        for position, index in enumerate(_pass_order(len(urls), start)):
+            url = urls[index]
+            if position and not self._has_time():
                 read.stopped_at = index
                 break
             try:
@@ -525,8 +529,10 @@ class WebScraperIngestor(BaseIngestor):
 
         Out of time, the run ends itself, so its items are sent and its watermarks written (since 7.624.00 they are
         written only by a run that completes). A scraper it stopped in keeps its last run and its place
-        (``scraper_<id>_resume``: its next run reads on from there, ``_resume_at``); the scrapers after it wait for the
-        next run, where the longest waiting go first (``_in_run_order``)."""
+        (``scraper_<id>_resume``: its next run reads its first page, then on from there, ``_resume_at``, 8.00.00); the
+        scrapers after it wait for the next run, where the longest waiting go first (``_in_run_order``). The place is
+        one of the scraper's watermarks, so it is kept in the run's own scope (a workspace's apart, its directory
+        listed)."""
         if not self.scraper_configs:
             logger.warning("No webscraper configurations found")
             if self.execution_id and self.target_scraper_id:
@@ -584,6 +590,12 @@ class WebScraperIngestor(BaseIngestor):
             if read.stopped_at is not None:
                 logger.warning(f"Out of time in scraper {scraper_name}: the ones after it wait for the next run")
                 break
+
+
+def _pass_order(pages: int, start: int) -> list[int]:
+    """The indexes of a pass's pages in the order it reads them: from the first, or, resumed at *start*, the first
+    page (the newest on a listing) and then from *start* on; the place a cut pass stores is always one of the latter."""
+    return [0, *range(start, pages)] if start else list(range(pages))
 
 
 def _run_error_text(url: str, error: Exception) -> str:

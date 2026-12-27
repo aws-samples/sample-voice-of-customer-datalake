@@ -494,12 +494,15 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
    itself first:
    - web reviews and GitHub keep a reserve;
    - app reviews checks its budget between apps and, inside an app, between its storefronts and pages,
-     keeping time to send what it holds (a collection cut short moves none of the app's watermarks,
-     and its first storefront is always started);
+     keeping time to send what it holds (a collection cut short moves none of the app's dated watermarks,
+     and its first storefront is always started); since 8.00.00 it keeps where it stopped as the app's backfill
+     cursor (`plugins/_shared/backfill_cursor.py`, [mobile-app-reviews.md](mobile-app-reviews.md)) and the app's
+     next collection goes on from there;
    - the webscraper starts no page with less than `RESERVE_SECONDS` (90 s) left. The scraper it stops
      in keeps its `last_run` and its place (`scraper_<id>_resume`), and the ones after it wait for the
-     next run. That run takes the longest-waiting scrapers first, and a scraper with a place reads on
-     from it to its end (a pass that ends clears it); its pages before the place wait one pass.
+     next run. That run takes the longest-waiting scrapers first, and a scraper with a place reads its
+     first page (the newest on a listing, 8.00.00), then on from the place to its end (a pass that ends
+     clears it).
 
    Web reviews gives a resumed read's page up after three failed reads of it in a row
    (`MAX_FAILED_RUNS`), or six that lost the browser (`MAX_LOST_RUNS`, counted apart).
