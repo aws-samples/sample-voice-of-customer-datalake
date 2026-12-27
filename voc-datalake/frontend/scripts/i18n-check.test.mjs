@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { flattenEntries, loadLocale, stripPlaceholders } from './i18n-locales.mjs'
 import { extractKeyUsages, isValidPluralVariant, resolveKeyUsages } from './i18n-keys.mjs'
+import { INTENDED_ENGLISH_FILE, intendedEnglish, intendedEnglishProblems } from './i18n-intended-english.mjs'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
@@ -204,6 +205,43 @@ test('stripPlaceholders removes every {{var}} and keeps the rest', () => {
   assert.equal(stripPlaceholders('Show top {{count}} items'), 'Show top  items')
   assert.equal(stripPlaceholders('unclosed {{count'), 'unclosed {{count')
   assert.equal(stripPlaceholders('no vars'), 'no vars')
+})
+
+// ── Test: the reviewed same-as-English list (i18n-intended-english.json) ──
+
+const ALL_LANGUAGES = ['es', 'fr', 'de', 'pt', 'ja', 'zh', 'ko', 'pl']
+const sampleList = (entries) => ({ groups: [{ id: 'names', reason: 'Product names', entries }] })
+
+test('intended English: the shipped list is well formed (exact keys, a reason per group, known languages)', () => {
+  const data = JSON.parse(readFileSync(INTENDED_ENGLISH_FILE, 'utf-8'))
+  assert.deepEqual(intendedEnglishProblems(data, ALL_LANGUAGES), [])
+})
+
+test('intended English: allows a listed key and language only while English is the reviewed value', () => {
+  const list = intendedEnglish(sampleList({ 'common:brand': { en: 'GitHub', langs: ['de', 'fr'] } }), ALL_LANGUAGES)
+  assert.equal(list.allows('common', 'brand', 'de', 'GitHub'), true)
+  assert.equal(list.allows('common', 'brand', 'ja', 'GitHub'), false)
+  assert.equal(list.allows('common', 'brand', 'de', 'GitHub Issues'), false)
+  assert.equal(list.allows('common', 'other', 'de', 'GitHub'), false)
+  assert.deepEqual(list.unused(), ['common:brand/fr'])
+})
+
+test('intended English: a pattern, a missing reason, a duplicate or an unknown language is refused', () => {
+  const problems = intendedEnglishProblems({
+    groups: [
+      { id: 'a', reason: '', entries: { 'common:*': { en: 'x', langs: ['de'] } } },
+      { id: 'b', reason: 'r', entries: { 'common:*': { en: 'x', langs: ['xx'] }, 'common:k': { en: 'x', langs: [] } } },
+    ],
+  }, ALL_LANGUAGES)
+  assert.deepEqual(problems, [
+    'group a: no reason',
+    'common:*: not an exact ns:key',
+    'common:*: listed twice',
+    'common:*: not an exact ns:key',
+    'common:*: unknown language xx',
+    'common:k: needs "en" and a non-empty "langs"',
+  ])
+  assert.throws(() => intendedEnglish({ groups: 'no' }, ALL_LANGUAGES), /groups/)
 })
 
 console.log(`\ni18n regression tests: ${passed} passed, ${failed} failed`)
