@@ -31,6 +31,7 @@ from shared import (
     persona_replace,
     persona_save,
     project_access,
+    project_object_retry,
 )
 from shared.actor_stamp import stamped_actor
 from shared.api import (
@@ -1578,8 +1579,9 @@ def _report_failed_deletes(refused: int, project_id: str, what: str) -> None:
 
 
 @tracer.capture_method
-def _delete_objects_under_prefix(project_id: str, bucket: str, prefix: str) -> None:
-    """Empty one S3 prefix a project owns: every version and delete marker (``shared.s3_versions``).
+def _delete_objects_under_prefix(project_id: str, bucket: str, prefix: str) -> int:
+    """Empty one S3 prefix a project owns: every version and delete marker (``shared.s3_versions``); how many S3
+    refused.
 
     Lists the PREFIX rather than deriving keys from surviving rows, so an object
     whose row an earlier partial failure already removed is still found, and a
@@ -1587,6 +1589,7 @@ def _delete_objects_under_prefix(project_id: str, bucket: str, prefix: str) -> N
     """
     refused = delete_every_version(get_s3_client(), bucket, prefix)
     _report_failed_deletes(refused, project_id, f'objects under {prefix}')
+    return refused
 
 
 def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: list[str], *,
@@ -1628,15 +1631,19 @@ def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: l
 
 @tracer.capture_method
 def _delete_project_avatar_objects(project_id: str, bucket: str, persona_ids: list[str], *,
-                                   workspace: WorkspaceScope | None) -> None:
+                                   workspace: WorkspaceScope | None) -> int:
     """Remove the avatar objects of this project's personas — only those it owns, every version — under
-    ``workspace``'s avatar prefix (the deployment's ``avatars/``, a workspace's ``ws/{ws}/avatars/``)."""
+    ``workspace``'s avatar prefix (the deployment's ``avatars/``, a workspace's ``ws/{ws}/avatars/``); how many S3
+    refused."""
     if not persona_ids:
-        return
+        return 0
     client = get_s3_client()
     owned = _owned_avatar_keys(client, bucket, project_id, persona_ids, workspace=workspace)
-    if owned:
-        _report_failed_deletes(delete_every_version_of_keys(client, bucket, owned), project_id, 'persona avatars')
+    if not owned:
+        return 0
+    refused = delete_every_version_of_keys(client, bucket, owned)
+    _report_failed_deletes(refused, project_id, 'persona avatars')
+    return refused
 
 
 def _persona_id_from_sort_key(sk: str) -> str | None:
@@ -1651,9 +1658,12 @@ def _persona_id_from_sort_key(sk: str) -> str | None:
     return persona_id
 
 
-def _sweep_project_objects(project_id: str, persona_ids: list[str], *, workspace: WorkspaceScope | None) -> None:
+def _sweep_project_objects(project_id: str, persona_ids: list[str], *,
+                           workspace: WorkspaceScope | None) -> dict[str, int]:
     """Every S3 object the project owns: prototypes, product docs, its own avatars (under ``ws/{ws}/`` for a
-    workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise).
+    workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise); how many of each S3 refused
+    (8.01.00, G100: the delete records them and retries on the twin, shared/project_object_retry.py, which calls this
+    again).
 
     The raw-data bucket has no lifecycle expiration, so an object missed here is
     billed forever and stays reachable through any signed URL until it expires.
@@ -1665,10 +1675,14 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str], *, workspace
             'RAW_DATA_BUCKET is not configured; project objects were not deleted',
             extra={'project_id': project_id},
         )
-        return
-    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=workspace))
-    _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=workspace))
-    _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
+        return {}
+    return {
+        'prototypes': _delete_objects_under_prefix(project_id, bucket,
+                                                   prototype_project_prefix(project_id, workspace=workspace)),
+        'product_docs': _delete_objects_under_prefix(project_id, bucket,
+                                                     product_docs_project_prefix(project_id, workspace=workspace)),
+        'avatars': _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace),
+    }
 
 
 def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
@@ -1753,7 +1767,7 @@ def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: M
 
 @tracer.capture_method
 def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
-                   actor: Mapping[str, str] | None = None) -> dict:
+                   actor: Mapping[str, str] | None = None, source: object = None) -> dict:
     """Retain a tombstone while deleting every project-owned artifact of ``workspace``'s project (None: the
     deployment's).
 
@@ -1851,8 +1865,12 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     # The objects BEFORE the rows (7.48.00): a delete stopped in between leaves a product document's record without
     # its objects, which an erasure by email lists as not checked, never its extracted text without a record, which
     # no erasure would list. An object S3 refuses to delete is logged and the delete still finishes (``deleted``); the
-    # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it.
-    _sweep_project_objects(project_id, persona_ids, workspace=workspace)
+    # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it. Since
+    # 8.01.00 (G100) what S3 refused is recorded on META and retried on the twin (shared/project_object_retry.py;
+    # ``source``: the request's resolved membership, which names a workspace project's workspace in that event).
+    refused = _sweep_project_objects(project_id, persona_ids, workspace=workspace)
+    project_object_retry.after_sweep(projects_table, project_id, persona_ids, refused, workspace=workspace,
+                                     source=source)
 
     # A voice session's own row (VOICE#<session>, 7.69.00) goes with the project's pointer to it; its scratch files
     # expire by themselves within 2 days (shared/voice_sessions.py). A workspace's (7.295.00) goes only while it

@@ -735,7 +735,7 @@ How it works:
   import bundles only from a checkout newer than 7.09.05, whose importer lists the project and its series); a
   prototype pin written before 8.01.00 whose prototype row and pin form were both deleted, until its form is listed
   (below); a deleted project's product
-  documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
+  documents folder is listed as not checked (an object its delete could not remove outlives its record; since 8.01.00 the delete records how many of each kind S3 refused on the project's tombstone, `objects_left`, and sweeps again on the projects API's assist twin, up to three times over about a minute and a half, recording `objects_cleared_at` or what is still left, logged and counted as `ProjectObjectsLeft`: `lambda/shared/project_object_retry.py`); and the threads and links of a project deleted
   on 7.09.05 or earlier stay until an erasure or the one-off sweep
   (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md); a project deleted
   since takes them with it.
