@@ -28,7 +28,7 @@ import { blocksStart, useRunModelOffer } from './useRunModelOffer'
 import { draftOf, modelChoiceOf } from './modelChoice'
 import { engineeringRunPagePath, flowRunsPath } from './workflowPaths'
 import { MAX_RUN_GOAL, RUN_LANGUAGES, startOutcomeOf, startRunIssues, startRunRequest, startedState } from './startRunRules'
-import type { RunLanguage, StartRunForm, StartRunIssues } from './startRunRules'
+import type { RunLanguage, StartOutcome, StartRunForm, StartRunIssues } from './startRunRules'
 import type { WorkflowSummary } from '../../api/workflowsApi'
 
 type TextKey = 'connection' | 'commit' | 'pullRequest' | 'goal' | 'issue'
@@ -57,13 +57,37 @@ function StartRunTextField({ field, value, issue, multiline = false, inputRef, o
   )
 }
 
+/** The flow's monthly budget, as the stored flow holds it (never set here), or that it has none. */
+function BudgetNote({ budgetUsd }: Readonly<{ budgetUsd: number | null }>) {
+  const { t, i18n } = useTranslation('agents')
+  if (budgetUsd === null) return <p className="text-[12px] text-muted">{t('startRun.noBudget')}</p>
+  const amount = new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'USD' }).format(budgetUsd)
+  return <p className="text-[12px] text-muted">{t('startRun.budget', { amount })}</p>
+}
+
+/** A refused start in the server's words, or (a run was written or may have been) the way to it. */
+function StartFailure({ error, outcome, workflowId }: Readonly<{ error: unknown; outcome: StartOutcome | null; workflowId: string }>) {
+  const { t } = useTranslation('agents')
+  const errorText = useActionError()
+  return (
+    <div role="alert" className="space-y-1 text-[12px] text-danger">
+      <p>{outcome?.kind === 'unknown' ? t('startRun.mayHaveStarted') : errorText(error)}</p>
+      {outcome?.kind === 'named' && (
+        <Link className="link font-medium" to={engineeringRunPagePath(outcome.runId)}>{t('startRun.openRun')}</Link>
+      )}
+      {outcome?.kind === 'unknown' && (
+        <Link className="link font-medium" to={flowRunsPath(workflowId)}>{t('startRun.openRuns')}</Link>
+      )}
+    </div>
+  )
+}
+
 export function StartRunDialog({ workflow, reviews = false, onClose }: Readonly<{
   workflow: WorkflowSummary; reviews?: boolean; onClose: () => void
 }>) {
-  const { t, i18n } = useTranslation('agents')
+  const { t } = useTranslation('agents')
   const offer = useRunModelOffer()
   const navigate = useNavigate()
-  const errorText = useActionError()
   const titleId = useId()
   const [form, setForm] = useState<Required<StartRunForm>>({
     connection: '', commit: '', language: 'python', goal: '', issue: '', pullRequest: '' })
@@ -100,8 +124,6 @@ export function StartRunDialog({ workflow, reviews = false, onClose }: Readonly<
   // started again under a new id, so Start stays off.
   const outcome = start.isError ? startOutcomeOf(start.error) : null
   const mayExist = outcome !== null
-  const budget = workflow.monthly_budget_usd === null ? null
-    : new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'USD' }).format(workflow.monthly_budget_usd)
   return (
     <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="w-full max-w-lg max-h-[90vh]"
       dismissable={!start.isPending}>
@@ -132,20 +154,8 @@ export function StartRunDialog({ workflow, reviews = false, onClose }: Readonly<
           <RunModelField label={t('run.model.label')} defaultLabel={t('run.model.default')} draft={model} onChange={setModel}
             offer={offer} disabled={start.isPending} />
           <p className="text-[12px] text-muted">{t('startRun.modelNote')}</p>
-          <p className="text-[12px] text-muted">
-            {budget === null ? t('startRun.noBudget') : t('startRun.budget', { amount: budget })}
-          </p>
-          {start.isError && (
-            <div role="alert" className="space-y-1 text-[12px] text-danger">
-              <p>{outcome?.kind === 'unknown' ? t('startRun.mayHaveStarted') : errorText(start.error)}</p>
-              {outcome?.kind === 'named' && (
-                <Link className="link font-medium" to={engineeringRunPagePath(outcome.runId)}>{t('startRun.openRun')}</Link>
-              )}
-              {outcome?.kind === 'unknown' && (
-                <Link className="link font-medium" to={flowRunsPath(workflow.workflow_id)}>{t('startRun.openRuns')}</Link>
-              )}
-            </div>
-          )}
+          <BudgetNote budgetUsd={workflow.monthly_budget_usd} />
+          {start.isError && <StartFailure error={start.error} outcome={outcome} workflowId={workflow.workflow_id} />}
         </div>
         <div className="dialog-footer">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={start.isPending}>

@@ -55,7 +55,7 @@ const REGION_ENDS: ReadonlySet<string> = new Set(['reduce', 'end', 'stop_at_pr']
 
 /** What {@link reviewsPullRequest} reads of a flow: its inputs, its steps' kinds and settings, and its arrows. */
 interface ReviewFlowShape {
-  inputs?: WorkflowDefinition['inputs']
+  inputs?: NonNullable<WorkflowDefinition['inputs']>
   nodes?: readonly { id: string; type: string; data: { params?: Record<string, unknown> } }[]
   edges?: readonly { source: string; target: string }[]
 }
@@ -120,11 +120,17 @@ export function startRunIssues(form: StartRunForm, reviews = false): StartRunIss
   if (!CONNECTION.test(form.connection.trim())) issues.connection = 'connection'
   if (reviews && typedNumber(form.pullRequest) === null) issues.pullRequest = 'pullRequest'
   if (!reviews && !COMMIT.test(form.commit.trim().toLowerCase())) issues.commit = 'commit'
-  const goal = oneLine(form.goal)
-  if (goal === '') issues.goal = 'goalEmpty'
-  else if (codePoints(goal) > MAX_RUN_GOAL) issues.goal = 'goalLong'
-  if (!reviews && (form.issue ?? '').trim() !== '' && typedNumber(form.issue) === null) issues.issue = 'issue'
+  const goal = goalIssue(form.goal)
+  if (goal !== undefined) issues.goal = goal
+  if (!reviews && typedIssue(form.issue ?? '') === undefined) issues.issue = 'issue'
   return issues
+}
+
+/** What is wrong with the goal as it is sent: none, too long, or nothing. */
+function goalIssue(text: string): 'goalEmpty' | 'goalLong' | undefined {
+  const goal = oneLine(text)
+  if (goal === '') return 'goalEmpty'
+  return codePoints(goal) > MAX_RUN_GOAL ? 'goalLong' : undefined
 }
 
 /** A run id as the server mints it (a ULID), where its 503 names the run: "run <id> may have been started …". */
