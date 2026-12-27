@@ -39,7 +39,7 @@ export const SetupSchema = z.object({
 
 /** What the platform does for a plugin (lib/plugin-capabilities.ts, generated with the manifest): the web app finds a
  *  plugin by these, never by its id (TENETS.md tenet 5). Absent in a manifest generated before 8.00.00. */
-export const PluginCapabilitiesSchema = z.object({
+const PluginCapabilitiesSchema = z.object({
   ingestor: z.boolean(),
   scheduled: z.boolean(),
   s3Trigger: z.boolean(),

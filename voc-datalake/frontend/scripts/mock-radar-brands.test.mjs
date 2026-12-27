@@ -21,7 +21,8 @@ const inWorkspace = workspaceCaller(mock)
 
 const RIVAL = { label: 'Rival Co.', domains: ['rival.example'] }
 const OTHER = { label: 'Other Co.', domains: [] }
-const scraper = (id, brand) => ({ scraper: { id, name: id, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: brand } })
+// A new scraper's save names its mode (G158: POST /scrapers refuses a body without one, 400).
+const scraper = (id, brand) => ({ mode: 'create', scraper: { id, name: id, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: brand } })
 
 describe('mock source scopes: keyed by plugin and id', () => {
   it('reads a scope by plugin and id alone, one per plugin, the latest save winning', () => {

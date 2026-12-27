@@ -4388,10 +4388,13 @@
   {
     "file": "api/prototypePinsApi.ts",
     "method": "GET",
-    "call": "pinsPath(projectId, documentId)",
+    "call": "pinsPagePath(projectId, documentId, cursor)",
     "probes": [
       {
         "path": "/projects/proj_1/prototypes/proto_1/pins"
+      },
+      {
+        "path": "/projects/proj_1/prototypes/proto_1/pins?cursor=pin_00000000000000000000000000"
       }
     ]
   },
