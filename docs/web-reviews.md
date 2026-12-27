@@ -338,8 +338,11 @@ own records the same way.
   Each plan is logged with its order, the known best, when it was learned and what it left out.
 - **What a run teaches**: each step that ran adds its outcome; the first that read reviews is the new best (its time
   `learned_at`); when the known best fails now and nothing else reads the site, the best is `none`, so the next run
-  tries the whole cascade; a step skipped for time changes nothing. At the end of the run the ingestor puts each
-  `auto` target's record whole (of two runs at once, the last write wins); a record that cannot be read or written is
+  tries the whole cascade; a step skipped for time changes nothing. At the end of the run the ingestor saves each
+  `auto` target's record (`save_learned`, since 8.00.00): a strongly consistent read, its steps added, and a put only
+  while the record's `revision` is still the one read; when another run saved meanwhile it reads and merges again (3
+  tries in all), so of two runs at once neither loses its steps, and a best or step outcome the other run learned
+  later stays. A record that cannot be read or written is
   logged and the run goes on. IAM: the ingestor's existing voc-aggregates grant (every ingestor role's Put / Update
   and reads), its workspace view refusing any key outside the run's workspace.
 - **Seeing and clearing it**: `GET /integrations/web_reviews/methods` (any member; the Data sources card's "Known
