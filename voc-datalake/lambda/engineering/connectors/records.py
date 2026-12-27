@@ -3,7 +3,8 @@ connectors").
 
 The broker's writes are a write's claim row, in a partition of the run's writes alone (``WriteClaims``, 7.02.00), and,
 in that partition with a claim row's attributes, the run's pull request once the host answered with it (7.09.00,
-``WriteClaims.record_pull_request``, ``engineering/run_links.py``). Otherwise reads only, of rows and objects other
+``WriteClaims.record_pull_request``, ``engineering/run_links.py``), and, in the same partition, the create-only audit
+row of each write the host accepted (8.00.00, ``WriteClaims.audit``). Otherwise reads only, of rows and objects other
 code writes; the broker writes none of them:
 
 * the run: ``WS#<ws>#RUN#<run>`` / ``META`` (``runtime/runs.py``), read strongly consistent for the caller's run
@@ -42,8 +43,9 @@ the learning loop, not yet taken as that, so no comment on it is accepted), and 
 from __future__ import annotations
 
 import json
+import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, Final
 
@@ -162,6 +164,10 @@ class RunRecords:
 #: other row of the run: ``WS#<ws>#WRITES#<run>`` / ``WRITE#<agent>#<attempt>#<operation>#<digest>``.
 #: The partition (``run_links.writes_pk``) holds the run's pull request too (``record_pull_request``).
 WRITE_PREFIX: Final = 'WRITE#'
+#: (8.00.00, D4) A write the host accepted, its create-only audit row in the same partition (``WriteClaims.audit``):
+#: ``HOSTWRITE#<epoch ms, 13 digits>#<operation>#<nonce>``, of these attributes alone.
+HOSTWRITE_PREFIX: Final = 'HOSTWRITE#'
+HOSTWRITE_ATTRIBUTES: Final = ('pk', 'sk', 'op', 'at', 'actor', 'target')
 
 
 class WritesPartition:
@@ -181,10 +187,33 @@ class WriteClaims(WritesPartition):
     ``sk``, ``state``, ``op``, ``at``, ``result`` and ``closed_at``, and the broker's IAM grant allows those alone
     (engineering-broker.ts ``BROKER_CLAIM_ATTRIBUTES``). A claim is taken again only after a refusal (nothing
     was written); a done write's row keeps its answer (a number, a URL, a branch and tree: never a body), so a repeat
-    is answered with it. The run's pull request row (``record_pull_request``) has the same attributes."""
+    is answered with it. The run's pull request row (``record_pull_request``) has the same attributes. Each write the
+    host accepted also gets its audit row (``audit``, 8.00.00), which nothing changes after."""
+
+    def _partition(self, run_id: str) -> str:
+        return writes_pk(current_ws(), run_id)
 
     def _key(self, run_id: str, key: str) -> dict[str, Any]:
-        return {'pk': {'S': writes_pk(current_ws(), run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
+        return {'pk': {'S': self._partition(run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
+
+    def audit(self, run_id: str, operation: str, actor: Mapping[str, object], target: Mapping[str, object]) -> None:
+        """The audit row of a write the host accepted (TENETS.md D4): who asked (``actor``: the agent, never a person's
+        sub or address), what (``operation``) and on what (``target``: ids, a branch, a tree, never a body or a patch),
+        when; put only if its key is new (``HOSTWRITE_PREFIX``: the time in milliseconds, the operation and a nonce), so
+        a row is never overwritten. Its attributes are ``HOSTWRITE_ATTRIBUTES`` alone, which the broker's grant allows
+        on a put only (engineering-broker.ts ``BROKER_HOSTWRITE_ATTRIBUTES``). ``Unavailable`` when it cannot be
+        written."""
+        now = self._clock()
+        sk = f'{HOSTWRITE_PREFIX}{int(now * 1000):013d}#{operation}#{secrets.token_hex(4)}'
+        try:
+            self._client.put_item(
+                TableName=self._table,
+                Item={'pk': {'S': self._partition(run_id)}, 'sk': {'S': sk}, 'op': {'S': operation},
+                      'at': {'N': str(int(now))}, 'actor': {'S': json.dumps(dict(actor), sort_keys=True)},
+                      'target': {'S': json.dumps(dict(target), sort_keys=True, default=str)}},
+                ConditionExpression='attribute_not_exists(pk)')
+        except (ClientError, BotoCoreError) as exc:
+            raise Unavailable("The write's audit row could not be written.") from exc
 
     def claim(self, run_id: str, key: str, operation: str, stale_after: int | None = None) -> WriteClaim | None:
         now = int(self._clock())
@@ -324,8 +353,8 @@ class DocsClaims(WriteClaims):
     version and the write (``<kind>#v<n>#push_bundle``, ``…#open_or_update_draft_pr``): once per (connection, kind,
     version)."""
 
-    def _key(self, run_id: str, key: str) -> dict[str, Any]:
-        return {'pk': {'S': docs_pk(current_ws(), run_id)}, 'sk': {'S': f'{WRITE_PREFIX}{key}'}}
+    def _partition(self, run_id: str) -> str:
+        return docs_pk(current_ws(), run_id)
 
 
 class ApprovedDocsRecords:

@@ -16,7 +16,7 @@ one is, written only by a run's push and pull request with the token (``WriteTok
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, Protocol
@@ -653,6 +653,11 @@ class WriteLedger(Protocol):
         """The claim's outcome (``WRITE_DONE`` with the answer, ``WRITE_REFUSED``, ``WRITE_UNKNOWN``)."""
         ...
 
+    def audit(self, run_id: str, operation: str, actor: Mapping[str, object], target: Mapping[str, object]) -> None:
+        """(8.00.00, D4) The create-only audit row of a write the host accepted: who asked, what, on what and when;
+        ``Unavailable`` when it cannot be written."""
+        ...
+
     def record_pull_request(self, run_id: str, link: PullRequestLink) -> bool:
         """Keep ``link`` as the run's pull request, keyed on its head branch (``run_links.merged``): True when recorded
         (the first, the same one, or a new number on the same head, the earlier kept as superseded), False when the
@@ -771,6 +776,10 @@ class Unconnected:
 
     def close(self, run_id: str, key: str, state: str,  # noqa: ARG002 - the protocol's signature
               result: dict[str, object] | None = None) -> None:  # noqa: ARG002 - the protocol's signature
+        raise NoConnection(NO_CONNECTION)
+
+    def audit(self, run_id: str, operation: str, actor: Mapping[str, object], target: Mapping[str, object]) -> None:
+        del run_id, operation, actor, target   # (the protocol's signature)
         raise NoConnection(NO_CONNECTION)
 
     def record_pull_request(self, run_id: str, link: PullRequestLink) -> bool:  # noqa: ARG002 - the protocol's

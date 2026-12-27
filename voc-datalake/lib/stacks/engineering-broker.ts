@@ -158,6 +158,11 @@ const BROKER_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'mode'];
  * request's row uses `op`, `at` and `result` of them: run_links.py).
  */
 const BROKER_CLAIM_ATTRIBUTES = ['pk', 'sk', 'state', 'op', 'at', 'result', 'closed_at'];
+/**
+ * (8.00.00, D4) A host write's audit row's attributes (connectors/records.py HOSTWRITE_ATTRIBUTES): put only, in the
+ * claims' own partitions, never updated by this grant (the claims' statement does not take `actor` or `target`).
+ */
+const BROKER_HOSTWRITE_ATTRIBUTES = ['pk', 'sk', 'op', 'at', 'actor', 'target'];
 /** The runs' writes' partitions (`WS#<ws>#WRITES#<run>`, records.py writes_pk): the claim rows', and nothing else. */
 const BROKER_WRITE_PARTITIONS = 'WS#*#WRITES#*';
 /**
@@ -351,6 +356,19 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_WRITE_PARTITIONS, BROKER_DOCS_PARTITIONS] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_CLAIM_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    },
+  }));
+  // (8.00.00, D4) Each write the host accepted gets one audit row beside its claim (records.py WriteClaims.audit): a
+  // PutItem of its own attributes alone, in the same partitions. No UpdateItem or DeleteItem names them, so the grant
+  // cannot change a row once written; the code puts each only if its key is new.
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'HostWriteAudit',
+    actions: ['dynamodb:PutItem'],
+    resources: [props.engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_WRITE_PARTITIONS, BROKER_DOCS_PARTITIONS] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_HOSTWRITE_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
     },
   }));

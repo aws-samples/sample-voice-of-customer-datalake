@@ -160,7 +160,18 @@ supported; the broker pins every CI file at the base (`connectors/ci_yaml.py`) a
 workspace are readable by administrators only; an engineering run's reads are 403 for anyone else. A flow can use a
 connection only when it is shared with the agent's owner, checked when the workflow is saved and when the run starts.
 Not built yet: sharing a connection with non-admins (their view of feedback-derived fields filtered by their own
-category and source access), a self-managed GitLab instance, a durable audit row per write.
+category and source access), a self-managed GitLab instance.
+
+**Each host write is audited** (8.00.00, TENETS.md D4). Every write the host accepted (a comment, a label, a push, a
+pull request, an approved docs push or pull request) gets one create-only row beside its claim, in the run's writes'
+partition (`WS#<ws>#WRITES#<run>`, or the connection's `WS#<ws>#DOCS#<connection>`), `HOSTWRITE#<epoch ms>#<operation>#<nonce>`:
+the agent (`role` and `<role>-<index>`; for a docs write the start function's role), the operation, its target (the
+connection, the issue or pull request number, the branch, the tree hash, the labels) and when; never a body, a patch,
+a credential or a person (`connectors/broker.py` `_audit`, `connectors/records.py` `WriteClaims.audit`). The broker's
+grant puts it with those attributes alone and holds no update or delete of them (`HostWriteAudit`,
+`lib/stacks/engineering-broker.ts`); a row is put only if its key is new. A row that cannot be written never fails
+the write: it is logged and counted (`EngineeringHostWriteUnaudited`). The rows are the workspace's engineering rows:
+exported and deleted with it.
 
 ### A GitHub App in two clicks (7.45.00)
 
