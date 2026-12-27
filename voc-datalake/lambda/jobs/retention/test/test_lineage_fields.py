@@ -1,17 +1,20 @@
-"""voc-retention's lineage passes (jobs/retention/lineage.py, lineage_jobs.py), on moto, the fields 8.01.00 reaches
-(G75, TENETS.md D4 and D5): the board requests a document's ``derivation`` names, and the id lists a persona job's
-``result`` holds in voc-jobs until its 7-day ``ttl``. Each loses the erased ids; every other field is kept; the
-deployment's pass and a workspace's alike."""
+"""voc-retention's lineage passes (jobs/retention/lineage.py, lineage_jobs.py, lineage_reowe.py), on moto, what 8.01.00
+changes (TENETS.md D4 and D5). G75: the board requests a document's ``derivation`` names, and the id lists a persona
+job's ``result`` holds in voc-jobs until its 7-day ``ttl``, each lose the erased ids, every other field kept, the
+deployment's pass and a workspace's alike. G76: a replayed mark names the run that owed it (``owed_by``), and an owe
+that could not be written is retried until the owed row holds it."""
 from __future__ import annotations
 
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
+from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
-from jobs.retention import lineage, lineage_jobs, runs
+from jobs.retention import handler, lineage, lineage_jobs, lineage_reowe, registries, runs
 from jobs.retention.test.test_project_erasure import JOB_ID, RETENTION_WORKER, _run
 from jobs.retention.test.test_workspace_erasure import WS
 from shared.project_keys import project_pk, project_registry_key
@@ -158,3 +161,108 @@ class TestAPersonaJobsResult:
         found = re.search(r'const JOB_RESULT_ATTRIBUTES = \[([^\]]*)\]', source)
         assert found is not None
         assert tuple(re.findall(r"'([^']+)'", found.group(1))) == lineage_jobs.JOB_ATTRIBUTES
+
+
+OWER: Final = 'er_0000000000aa'
+
+
+def _cited_by_a_deployment_persona(aws) -> dict[str, str]:
+    _register(aws, None)
+    key = {'pk': project_pk(PROJECT, workspace=None), 'sk': 'PERSONA#a'}
+    aws['projects'].put_item(Item={**key, 'input_feedback_ids': ['f1', 'f2']})
+    return key
+
+
+class TestAReplayedMark:
+    def test_it_names_the_run_that_owed_it(self, aws):
+        """G76 (3g-d2-mark): the tombstone says which job deleted the item; a later run replaying that owed pass marks
+        the artifact as its maker (``job_id``) and names the owing job (``owed_by``)."""
+        key = _cited_by_a_deployment_persona(aws)
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'job_id': OWER, 'run_id': 'r-old'})
+        run = {**_run(), 'erased_sources': [], registries.OWED_SOURCES: ['web'], registries.OWED_VERSION: 0}
+
+        run = _to_the_end(aws, _deployment_step, run, None)
+
+        mark = aws['projects'].get_item(Key=key)['Item']['erased_evidence']
+        assert (mark['job_id'], mark['owed_by'], mark['count']) == (JOB_ID, [OWER], 1)
+        assert run['artifacts_marked'] == 1
+
+    def test_a_runs_own_deletion_names_no_other_run(self, aws):
+        key = _cited_by_a_deployment_persona(aws)
+        aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'f1', 'job_id': JOB_ID})
+
+        _to_the_end(aws, _deployment_step, {**_run(), 'erased_sources': ['web']}, None)
+
+        mark = aws['projects'].get_item(Key=key)['Item']['erased_evidence']
+        assert (mark['job_id'], 'owed_by' in mark) == (JOB_ID, False)
+
+    def test_the_owers_named_are_bounded_and_sorted(self):
+        owers = [f'er_{n:012x}' for n in range(runs.MAX_MARK_OWERS + 5)]
+        mark = runs.erased_mark({}, 1, {'job_id': JOB_ID, 'mode': 'erase'}, erased_by=[*reversed(owers), JOB_ID, ''])
+        assert mark['owed_by'] == sorted(owers)[:runs.MAX_MARK_OWERS]
+
+
+def _throttled() -> ClientError:
+    return ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'slow down'}}, 'PutItem')
+
+
+class TestAnOweThatCouldNotBeWritten:
+    def test_a_retry_writes_the_owed_row(self, aws):
+        """G76 (3g-d2-reowe): the retry carries the sources and the run's id, never a value, and writes the row a
+        later run with complete registries replays."""
+        event = lineage_reowe.event_of({'job_id': OWER, 'mode': 'erase', 'erased_sources': ['web'],
+                                        registries.OWED_SOURCES: ['csv'],
+                                        registries.RESULT: registries.REGISTRIES_COMPLETE})
+        assert event == {'mode': lineage_reowe.MODE, 'owed': {
+            'sources': ['web', 'csv'], 'by': OWER, 'run_mode': 'erase', 'result': registries.REGISTRIES_COMPLETE,
+            'tries': 0}}
+        job = {'pk': 'JOB#erasure', 'sk': OWER}
+        aws['aggregates'].put_item(Item={**job, 'status': 'failed', registries.LINEAGE_OWED: True,
+                                         registries.INCOMPLETE_REASON: registries.OWE_FAILED_REASON,
+                                         registries.OWED_REASON: 'owe_failed'})
+        reinvoke = MagicMock()
+
+        assert lineage_reowe.handle(aws['aggregates'], event, reinvoke) == {'status': 'recorded'}
+
+        row = aws['aggregates'].get_item(Key=dict(registries.OWED_KEY))['Item']
+        assert (row['sources'], row['runs']) == (['csv', 'web'], [OWER])
+        reinvoke.assert_not_called()
+        assert registries.owes(aws['aggregates'])
+        # The job row no longer says no later run makes its marks: the owe's own reason and code (the panel's).
+        settled = aws['aggregates'].get_item(Key=job)['Item']
+        assert (settled[registries.OWED_REASON], settled['status']) == ('failed_before_marks', 'failed')
+        assert settled[registries.INCOMPLETE_REASON] == registries.owed_reason(
+            {'mode': 'erase', registries.RESULT: registries.REGISTRIES_COMPLETE})
+
+    def test_a_failed_retry_waits_and_queues_the_next_until_the_tries_run_out(self, aws, capsys):
+        event = lineage_reowe.event_of({'job_id': OWER, 'mode': 'retention', 'erased_sources': ['web']})
+        reinvoke, sleep = MagicMock(), MagicMock()
+        with patch.object(registries, '_put_versioned', side_effect=_throttled()):
+            assert lineage_reowe.handle(aws['aggregates'], event, reinvoke, sleep) == {'status': 'continued'}
+            [(queued,), _kwargs] = reinvoke.call_args
+            assert (queued['owed']['tries'], sleep.call_args.args) == (1, (lineage_reowe.BACKOFF_SECONDS,))
+            last = {**event, 'owed': {**event['owed'], 'tries': lineage_reowe.MAX_TRIES - 1}}
+            assert lineage_reowe.handle(aws['aggregates'], last, reinvoke, sleep) == {'status': 'failed'}
+        assert reinvoke.call_count == 1
+        assert lineage_reowe.REOWE_FAILED in capsys.readouterr().out
+
+    @pytest.mark.parametrize('owed', [None, {'sources': 'web', 'by': OWER, 'tries': 0},
+                                      {'sources': ['web'], 'by': OWER, 'tries': lineage_reowe.MAX_TRIES},
+                                      {'sources': ['web'], 'by': OWER, 'tries': True}])
+    def test_a_retry_of_another_shape_is_refused(self, aws, owed):
+        with pytest.raises(ValueError):
+            lineage_reowe.handle(aws['aggregates'], {'mode': lineage_reowe.MODE, 'owed': owed}, MagicMock())
+
+    def test_a_failed_run_whose_owe_fails_queues_the_retry(self, aws, worker_context, invoke_mock):
+        run = {**_run(), 'deleted_items': 1, 'erased_sources': ['web']}
+        tables = {'projects': aws['projects'], 'aggregates': aws['aggregates']}
+        with patch.object(registries, 'owe', side_effect=_throttled()):
+            handler._owe_after_failure(tables, run, worker_context)
+
+        invoke_mock.assert_called_once_with('voc-retention', lineage_reowe.event_of(run))
+        assert (run[registries.OWE_RETRY_QUEUED], registries.fields(run)[registries.OWE_RETRY_QUEUED]) == (True, True)
+        assert run[registries.INCOMPLETE_REASON] == registries.OWE_FAILED_REASON
+
+    def test_the_worker_routes_the_retry(self, aws, worker_context):
+        event = lineage_reowe.event_of({'job_id': OWER, 'mode': 'retention', 'erased_sources': ['web']})
+        assert handler.handle_event(event, worker_context) == {'status': 'recorded'}

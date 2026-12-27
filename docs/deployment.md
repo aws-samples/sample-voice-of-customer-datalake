@@ -774,7 +774,11 @@ check that `PROJECT_IDS` lists every live project on `gsi1-by-type`. Without bot
   holds the sources owed), which the first run after the backfill makes on its own; a run that fails after it deleted
   owes them too, and a run whose owed row could not be written (more than 1,000 sources, or the row kept changing, or
   an AWS error) still says `lineage_owed: true`, with a reason saying no later run makes them and that its audit row
-  lists its sources;
+  lists its sources. Since 8.01.00 it also queues a retry of that write (`lineage_owe_retry_queued` on its rows;
+  `lambda/jobs/retention/lineage_reowe.py`: up to six tries, the wait doubling from 2 seconds to at most a minute):
+  once the owed row holds its sources, an erasure job's row gives the owe's own reason, and the first run with
+  complete registries makes the marks, each naming the run that owed it (`erased_evidence.owed_by`); when every try
+  fails, the `RetentionLineageOwed` metric says `reowe_failed`;
 - either way the run prints the `RetentionRunFailed` or `RetentionLineageOwed` metric, which alerting's
   `retention-runs` alarm watches (Settings, Logs, Alerts).
 

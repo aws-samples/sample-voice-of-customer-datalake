@@ -165,7 +165,6 @@ phase does not apply); with the engineering agents also ``ENGINEERING_TABLE`` an
 from __future__ import annotations
 
 import os
-import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
@@ -192,6 +191,7 @@ from jobs.retention import (
     item_walk,
     lineage,
     lineage_jobs,
+    lineage_reowe,
     members,
     migration_hold,
     participants,
@@ -211,6 +211,7 @@ from jobs.retention.runs import (
     AGENT_MEMORY_DUE,
     AS_DEPLOYMENT_OF,
     BOARD_BALLOTS_DUE,
+    ERASURE_JOB_ID_RE,
     JOB_WORKSPACE_FIELD,
     LOCK_WAITS,
     MODE_ERASE,
@@ -293,7 +294,7 @@ MEMORY_TABLE: Final = os.environ.get('MEMORY_TABLE', '')
 #: (8.01.00, G75) voc-jobs: the lineage passes rewrite a persona job's result citing an erased id (lineage_jobs.py).
 JOBS_TABLE: Final = os.environ.get('JOBS_TABLE', '')
 
-JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
+JOB_ID_RE: Final = ERASURE_JOB_ID_RE
 STATUS_COMPLETED: Final = 'completed'
 STATUS_FAILED: Final = 'failed'
 PHASE_REGISTRIES: Final = registries.PHASE
@@ -1618,6 +1619,9 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                           'workspaces': tables.get(members.STORE_MEMBERS)},
                                   get_s3_client(), RAW_DATA_BUCKET, _lambda_clock(context),
                                   lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == lineage_reowe.MODE:   # 8.01.00 (G76): the retry of an owe a failed run could not write
+        return lineage_reowe.handle(_tables()['aggregates'], event,
+                                    lambda payload: invoke_lambda_async(context.function_name, payload))
     if mode not in (MODE_RETENTION, MODE_ERASE):
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
@@ -1636,7 +1640,7 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
                                                         str(context.aws_request_id), now=now,
                                                         ends_by=now + RUN_DEADLINE))
         except _AWS_ERRORS as error:
-            return _not_recorded(tables, event, mode, error)
+            return _not_recorded(tables, event, mode, error, context)
         return _invocation(tables, event, context, mode, row)
 
 
@@ -1659,7 +1663,8 @@ class _WaitingRow:
             self.row.not_waiting()
 
 
-def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception) -> dict:
+def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception,
+                  context: Any = None) -> dict:
     """A window invocation whose run row could not be written (shared/scheduled_runs.py): it runs nothing, never
     unseen by the migration, and fails like any other failure (round 2, R2-1 and R2-2): counted by the alarm, its
     lineage owed (a later generation of the chain may have deleted), its audit row written."""
@@ -1668,7 +1673,7 @@ def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, erro
     logger.error('Retention window: its run could not be recorded for the migration; it ran nothing',
                  extra={'error_type': type(error).__name__})
     registries.emit(registries.FAILED_METRIC, 'RunNotRecorded')
-    _owe_after_failure(tables, state)
+    _owe_after_failure(tables, state, context)
     return _finish(tables['aggregates'], state, STATUS_FAILED, 'The run could not be recorded for the migration')
 
 
@@ -1686,7 +1691,7 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
     if state['generation'] >= MAX_GENERATIONS:
         # A failure like any other (round 2, R2-1 and R2-2): counted by the alarm, and its lineage owed.
         registries.emit(registries.FAILED_METRIC, 'TooManyHandOvers')
-        _owe_after_failure(tables, state)
+        _owe_after_failure(tables, state, context)
         return _finish(tables['aggregates'], state, STATUS_FAILED, 'Stopped after too many hand-overs')
     before = (state['deleted_items'], state['deleted_radar_items'], _workspace_items(state),
               _deployment_radar_items(state))
@@ -1715,13 +1720,15 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
                 bump_radar_version(tables[STORE_RADAR], None)  # the deployment's own counter
 
 
-def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
+def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any], context: Any = None) -> None:
     """A run that fails (any failure path: round 2, R2-1) after it deleted, before its deployment lineage pass ended,
     owes that pass (registries.py ``owe``), so the next run with complete registries marks what it deleted; one that
     deleted nothing but cannot replay what is owed says so (``note_owed``). It never raises (round 2, q-10): a failure
     here is logged, the run's own failure stays the one recorded or raised, and a run that deleted still says its marks
-    are owed, that they could not be recorded (``OWE_FAILED_REASON``, the metric's ``OWE_FAILED``: q-1). Never a
-    workspace's own job (its lineage is ``workspace_lineage``)."""
+    are owed, that they could not be recorded (``OWE_FAILED_REASON``, the metric's ``OWE_FAILED``: q-1), and (8.01.00,
+    G76; with the invocation's ``context``) queues the owe's retry (lineage_reowe.py), so the owed row is written once
+    DynamoDB takes it and a later run replays the marks. Never a workspace's own job (its lineage is
+    ``workspace_lineage``)."""
     if ('projects' not in tables or walk_scope(run) is not None or run.get(registries.LINEAGE_DONE) is True
             or run.get(registries.LINEAGE_OWED) is True):
         return
@@ -1735,6 +1742,8 @@ def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
         logger.warning('Could not record the owed lineage of a failed run', extra={'error_type': type(e).__name__})
         if _deleted_anything(run):
             registries.note_owed(run, reason=registries.OWE_FAILED_REASON, error_type=registries.OWE_FAILED)
+            if context is not None:
+                lineage_reowe.queue(run, lambda payload: invoke_lambda_async(context.function_name, payload))
 
 
 def _workspace_items(run: dict[str, Any]) -> int:
@@ -1815,7 +1824,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)
-        _owe_after_failure(tables, state)
+        _owe_after_failure(tables, state, context)
         raise
     else:
         return handed_over or _finish(aggregates_table, state, STATUS_COMPLETED)
@@ -1824,7 +1833,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     logger.error('Retention run failed', extra={'mode': mode, 'error_type': failure, **aws_call})
     # The alarm's metric (7.93.00; shared/ops_alerts.py): by service, and by service and the failure's name.
     registries.emit(registries.FAILED_METRIC, failure)
-    _owe_after_failure(tables, state)
+    _owe_after_failure(tables, state, context)
     return _finish(aggregates_table, state, STATUS_FAILED,
                    f'Run failed ({failure})' + (f': {what_to_do}' if what_to_do else ''))
 

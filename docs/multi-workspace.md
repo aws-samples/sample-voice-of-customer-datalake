@@ -981,7 +981,7 @@ credentials.
 | 3f | Product-doc extractor takes a workspace upload by key, claim and status | built |
 | 3g, 3g-a, 3g-b | Export, hard delete and erasure of a workspace's projects; 3g-a the export, 3g-b the erasure | built |
 | 3g-d, 3g-d2 | The deployment's projects by Query, its registries and backfill; the `registries` phase, no Scan | built |
-| 3g-d2-mark, 3g-d2-reowe | A replayed mark names its maker, not the owing run; an owe that could not be written is never replayed | open |
+| 3g-d2-mark, 3g-d2-reowe | A replayed mark names the owing run too (`erased_evidence.owed_by`); an owe that could not be written is retried until the owed row holds it (8.01.00, `lambda/jobs/retention/lineage_reowe.py`) | built |
 | 3g-d3 | Move the marker's reset to VocApiStack (waits for that stack's resource budget) | open |
 | 3g-p | A deployment project's delete removes its links and threads; an expired link's raw id stays in `DOCSHARE_IDS` | built; pruning open |
 | 3g-lin1, 3g-lin2 | Ids inside a document's `derivation`; a persona job's `result` until its 7-day `ttl` (8.01.00, `lambda/jobs/retention/lineage.py`, `lineage_jobs.py`) | built |

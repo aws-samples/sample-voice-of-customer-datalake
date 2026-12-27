@@ -62,7 +62,7 @@ project's (``project_pk``), so the same cursor walks both.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from functools import partial
 from typing import Any, Final
@@ -131,7 +131,7 @@ def _listed_ids(row: Mapping[str, Any], fields: Sequence[str] = ID_FIELDS, *, re
     return list(dict.fromkeys(ids))
 
 
-def _kept_updates(row: Mapping[str, Any], erased: set[str]) -> tuple[list[Any], int]:
+def _kept_updates(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[Any], int]:
     """``evidence_updates`` without ``erased`` in any entry's ``feedback_ids`` (every entry kept), and how many went."""
     kept: list[Any] = []
     removed = 0
@@ -146,22 +146,29 @@ def _kept_updates(row: Mapping[str, Any], erased: set[str]) -> tuple[list[Any], 
     return kept, removed
 
 
-def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
-               scope: WorkspaceScope | None = None) -> set[str]:
-    """The ``ids`` that have a tombstone under one of ``sources``: the deployment's (``{id}``), or, given a workspace,
-    that workspace's (``{ws}#{id}``, copies.py ``tombstone_key``)."""
+def erased_makers(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
+                   scope: WorkspaceScope | None = None) -> dict[str, str]:
+    """The ``ids`` that have a tombstone under one of ``sources`` (the deployment's ``{id}``, or, given a workspace,
+    that workspace's ``{ws}#{id}``, copies.py ``tombstone_key``), each with the job (or run) whose deletion wrote it
+    (8.01.00, G76: a replayed mark names the run that owed it)."""
     wanted = list(dict.fromkeys(ids))
     keys = [tombstone_key(source, feedback_id, scope) for source in sources for feedback_id in wanted]
     if not keys:
-        return set()
+        return {}
     rows = batch_get_all(aggregates_table, keys, failure=TombstonesUnreadable('Tombstones could not be read'),
-                         read_options={'ProjectionExpression': 'sk'})
+                         read_options={'ProjectionExpression': 'sk, job_id, run_id'})
     prefix = '' if scope is None else f'{scope.ws}#'
-    return {str(row['sk']).removeprefix(prefix) for row in rows}
+    return {str(row['sk']).removeprefix(prefix): str(row.get('job_id') or row.get('run_id') or '') for row in rows}
 
 
-def _list_update(row: Mapping[str, Any], erased: set[str]) -> tuple[list[str], list[str], dict[str, str],
-                                                                 dict[str, Any], int]:
+def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
+               scope: WorkspaceScope | None = None) -> set[str]:
+    """The ``ids`` that have a tombstone under one of ``sources`` (``erased_makers``' ids)."""
+    return set(erased_makers(aggregates_table, sources, ids, scope))
+
+
+def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[str], list[str], dict[str, str],
+                                                                        dict[str, Any], int]:
     """``(sets, conditions, names, values, removed)`` that drop ``erased`` from the row's id lists."""
     sets: list[str] = []
     conditions: list[str] = []
@@ -195,16 +202,19 @@ def _list_update(row: Mapping[str, Any], erased: set[str]) -> tuple[list[str], l
     return sets, conditions, names, values, removed
 
 
-def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: set[str], run: Mapping[str, Any],
+def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],
                   scope: WorkspaceScope | None = None) -> bool:
     """Drop ``erased`` from the row's lists and mark it; False when it changed since it was read. A workspace's row
-    (``scope``) is written through the workspace layer (its key checked to be that workspace's first)."""
+    (``scope``) is written through the workspace layer (its key checked to be that workspace's first). ``erased`` may
+    map each id to the job whose deletion erased it (``erased_makers``): a replay of owed lineage then names those
+    jobs on the mark (runs.py ``erased_mark``, ``owed_by``)."""
     sets, conditions, names, values, removed = _list_update(row, erased)
+    makers = list(erased.values()) if isinstance(erased, Mapping) else []
     update = {
         'UpdateExpression': f"SET {', '.join(sets)}, #mark = :mark",
         'ConditionExpression': ' AND '.join(conditions),
         'ExpressionAttributeNames': {**names, '#mark': MARK_FIELD},
-        'ExpressionAttributeValues': {**values, ':mark': erased_mark(row, removed, run)},
+        'ExpressionAttributeValues': {**values, ':mark': erased_mark(row, removed, run, erased_by=makers)},
     }
     if not set(update['ExpressionAttributeNames'].values()) <= set(LINEAGE_UPDATE_ATTRIBUTES):
         # IAM refuses any other (dynamodb:Attributes): fail here, saying so, rather than as AccessDenied.
@@ -240,18 +250,20 @@ def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
 
 
 def _hits(aggregates_table: Any, run: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
-          scope: WorkspaceScope | None = None) -> list[set[str]]:
-    """Each row's erased ids: the deployment's against its pass's sources (``lineage_sources``), a workspace's
-    against its own tombstones (``_workspace_hits``)."""
+          scope: WorkspaceScope | None = None) -> list[Collection[str]]:
+    """Each row's erased ids: the deployment's against its pass's sources (``lineage_sources``), each with the job
+    whose deletion erased it (a replayed one: an earlier run's, ``erased_makers``); a workspace's against its own
+    tombstones (``_workspace_hits``: a workspace's job owes nothing, so it replays none)."""
     if scope is not None:
         return _workspace_hits(aggregates_table, run, rows, scope)
     listed = [_listed_ids(row) for row in rows]
-    erased = erased_ids(aggregates_table, lineage_sources(run), (feedback_id for ids in listed for feedback_id in ids))
-    return [erased.intersection(ids) for ids in listed]
+    makers = erased_makers(aggregates_table, lineage_sources(run),
+                           (feedback_id for ids in listed for feedback_id in ids))
+    return [{one: makers[one] for one in ids if one in makers} for ids in listed]
 
 
 def _workspace_hits(aggregates_table: Any, run: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
-                    scope: WorkspaceScope) -> list[set[str]]:
+                    scope: WorkspaceScope) -> list[Collection[str]]:
     """Each workspace row's erased ids: its reviews and cited reviews by that workspace's tombstones
     (``{ws}#{id}``), its board requests by the deployment's (``feature_requests`` / ``{id}``)."""
     sources = list(run['erased_sources'])

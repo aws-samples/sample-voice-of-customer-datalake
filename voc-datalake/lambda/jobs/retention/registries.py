@@ -108,6 +108,8 @@ OWED_SOURCES: Final = 'owed_sources'
 OWED_VERSION: Final = 'owed_version'
 #: The owed row, in voc-aggregates (the worker's GetItem and PutItem there; never an ``AUDIT#`` row).
 OWED_KEY: Final = {'pk': 'JOB#retention', 'sk': 'LINEAGE_OWED'}
+#: (8.01.00, G76) On the run (and its job and audit rows): its owe failed, and its retry was queued.
+OWE_RETRY_QUEUED: Final = 'lineage_owe_retry_queued'
 MAX_OWED_RUNS: Final = 50
 #: The sources a row may owe: a deployment's configured sources, far fewer (past it ``owe`` raises
 #: ``TooManyOwedSources`` and the run says its marks could not be recorded, ``OWE_FAILED_REASON``).
@@ -269,12 +271,24 @@ def _put_versioned(aggregates_table: Any, item: dict[str, Any], read: Mapping[st
     return True
 
 
+def owed_by(run: Mapping[str, Any]) -> tuple[list[str], str]:
+    """What the run owes: its sources (its own and those it replays) and its job (or run) id."""
+    return (_strings(run.get('erased_sources')) + _strings(run.get(OWED_SOURCES)),
+            str(run.get('job_id') or run.get('run_id') or ''))
+
+
 def owe(aggregates_table: Any, run: dict[str, Any]) -> None:
     """Record that the run's deployment lineage pass is owed (the module docstring): its sources added to the row's,
     its run added to the row's runs (the latest ``MAX_OWED_RUNS``); then the run says so (``LINEAGE_OWED``,
     ``INCOMPLETE_REASON``) and prints ``OWED_METRIC``."""
-    sources = _strings(run.get('erased_sources')) + _strings(run.get(OWED_SOURCES))
-    who = str(run.get('job_id') or run.get('run_id') or '')
+    record_owed(aggregates_table, *owed_by(run))
+    note_owed(run)
+
+
+def record_owed(aggregates_table: Any, sources: list[str], who: str) -> None:
+    """The owed row with ``sources`` added and ``who`` among its runs, put on the version read (read again and tried
+    again at most ``_OWE_TRIES`` times); ``TooManyOwedSources`` past ``MAX_OWED_SOURCES``. Also the retry of an owe that
+    failed (8.01.00, G76: lineage_reowe.py)."""
     for _try in range(_OWE_TRIES):
         read = _owed_row(aggregates_table)
         owed = sorted({*_strings((read or {}).get('sources')), *sources})
@@ -285,10 +299,8 @@ def owe(aggregates_table: Any, run: dict[str, Any]) -> None:
                 'runs_more': bool((read or {}).get('runs_more')) or len(listed) > MAX_OWED_RUNS,
                 'version': _version(read) + 1, 'updated_at': now_iso()}
         if _put_versioned(aggregates_table, item, read):
-            break
-    else:
-        raise RuntimeError('The owed lineage row kept changing')
-    note_owed(run)
+            return
+    raise RuntimeError('The owed lineage row kept changing')
 
 
 def note_owed(run: dict[str, Any], *, reason: str | None = None, error_type: str | None = None) -> None:
@@ -367,4 +379,7 @@ def fields(run: Mapping[str, Any]) -> dict[str, Any]:
             out[OWED_MODE] = run['mode']
     if run.get(REPLAYED) is True:
         out[REPLAYED] = True
+    if run.get(OWE_RETRY_QUEUED) is True:
+        # (8.01.00, G76) its owe failed and a retry was queued (lineage_reowe.py): the owed row may yet be written.
+        out[OWE_RETRY_QUEUED] = True
     return out

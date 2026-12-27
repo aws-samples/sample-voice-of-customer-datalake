@@ -13,7 +13,7 @@ hold, which the pass marks. Each rewritten row counts in ``job_results_filtered`
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 
 from jobs.retention import workspaces
@@ -41,7 +41,7 @@ _READ: Final = {'ProjectionExpression': '#pk, #sk, #r.#ps',
                 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', **_PERSONAS_PATH},
                 'FilterExpression': 'attribute_exists(#r.#ps)'}
 #: The caller's lookup: for each artifact of a page (``as_artifact``: a persona row's shape), the erased ids it lists.
-Hits = Callable[[Sequence[Mapping[str, Any]]], list[set[str]]]
+Hits = Callable[[Sequence[Mapping[str, Any]]], list[Collection[str]]]
 
 
 def personas_of(row: Mapping[str, Any]) -> list[Any] | None:
@@ -57,7 +57,7 @@ def as_artifact(row: Mapping[str, Any]) -> dict[str, Any]:
     return {field: [value for persona in personas for value in listed_ids(persona.get(field))] for field in ID_FIELDS}
 
 
-def filtered(personas: Sequence[Any], erased: set[str]) -> tuple[list[Any], int]:
+def filtered(personas: Sequence[Any], erased: Collection[str]) -> tuple[list[Any], int]:
     """``personas`` with ``erased`` taken out of each persona's id lists (every other field kept), and how many went."""
     kept: list[Any] = []
     removed = 0
