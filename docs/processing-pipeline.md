@@ -335,7 +335,15 @@ that is not a transaction participant (`shared/stream_claims.py`):
   cannot be written at all fails open (the reversal runs unclaimed, bounded by the floor); and a
   reversal whose writes fail part-way (a throttle after some counters moved) is released, so the
   retry moves the counters that had landed a second time, bounded by the floor.
-  `rebuild_aggregates.py` repairs either drift.
+- An average reversal subtracts the score the item carries NOW, which can differ from the one its
+  arrival added (an edit whose two halves were split across batches, a replayed record), so the
+  day's `sum` can drift from its `count` (`count` is floored, `sum` cannot be).
+- Both stay by design (8.00.00). The claim cannot join the conditional writes' transaction, and no
+  per-item record of the applied score is stored: every deleter (`voc-retention`, a workspace's
+  delete) would have to know that row, and it would halve the records one arrival transaction
+  holds. The daily aggregates reconciliation detects the drift, and
+  `voc-datalake/scripts/retention/rebuild_aggregates.py` ([below](#rebuilding-aggregates-for-a-window))
+  repairs it with absolute values.
 
 `AggregateRecordReplayed` in CloudWatch counts the arrivals and the reversals a claim refused.
 

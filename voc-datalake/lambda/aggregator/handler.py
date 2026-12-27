@@ -169,7 +169,9 @@ Known residuals
   on a table the API already reads and a scheduled job would be a new Lambda, a new
   role and a new schedule for it.
 * `update_average` FLOORS `count`, NOT `sum` — see its docstring for why adding a
-  bound on `sum` would refuse legitimate reversals rather than fix anything.
+  bound on `sum` would refuse legitimate reversals rather than fix anything, and
+  why the `sum` drift a reversal quoting a changed score leaves is detected by the
+  daily aggregates reconciliation and repaired by `rebuild_aggregates.py`, by design.
 * AN EDIT THAT MOVES AN ITEM ONTO A LIVE DAY WHOSE AVERAGE ROW HAS EXPIRED still
   creates that row holding the one arriving score. The pairing rule learns a row is
   gone only from a reversal aimed at it, and a cross-day increment lands where no
@@ -872,9 +874,13 @@ def update_average(pk: str, sk: str, value: Decimal, sign: int = 1) -> bool:
     NEGATIVE score raises `sum` and the bound would have to mirror, and any such
     bound refuses the legitimate reversal it cannot distinguish from the stale one
     — trading a skewed average for a permanently overstated `count`, which is the
-    bug this module exists to remove. The coherent fix is to store per-item
-    contributions so a reversal subtracts what was actually added; that is a schema
-    change, and out of scope here. Recorded in the module docstring as a residual.
+    bug this module exists to remove. Storing each item's applied score so a
+    reversal subtracts what was actually added was declined BY DESIGN (8.00.00): a
+    per-item row is one every deleter (`voc-retention`, a workspace's delete) would
+    have to know, and it would halve the records one arrival transaction holds.
+    The drift is detected by the daily aggregates reconciliation and repaired by
+    `scripts/retention/rebuild_aggregates.py`, which writes `sum` and `count`
+    absolute from the scored items. Recorded in the module docstring as a residual.
 
     THE EXPRESSION IS BUILT ELSEWHERE — `_average_request` — for the reason
     `update_counter`'s is: an arrival now sends the same movement as one
