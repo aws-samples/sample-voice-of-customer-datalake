@@ -1,6 +1,9 @@
 /**
- * The deployment's Radar Exa key goes with VocApiStack when the deployment deletes its data with the stacks
- * (`-c protectData=false`, 8.00.00; lambda/custom_resources/radar_exa_key_cleanup.py, docs/radar.md "Exa").
+ * The deployment's Radar Exa key goes with VocProcessingStack when the deployment deletes its data with the stacks
+ * (`-c protectData=false`, 8.00.00; lambda/custom_resources/radar_exa_key_cleanup.py, docs/radar.md "Exa"). It sits
+ * beside `voc-radar-scan`, which reads the key (radar-scan-worker.ts), and off VocApiStack's resource budget
+ * (api-engagement-budget.test.ts). VocProcessingStack is deleted after VocApiStack, whose Radar API writes the key, so
+ * no save can follow the delete.
  *
  * The key (`/[<prefix>-]voc/radar/exa-api-key`, lib/utils/radar-exa-parameter.ts) is written by the Radar API on an
  * admin's save, so CloudFormation never owns it and a teardown used to leave it behind. The resource is in every

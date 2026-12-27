@@ -75,13 +75,21 @@ describe('voc-radar-api', () => {
     expect(RADAR_EXA_PARAMETER).toBe(sourceStringConstant('RADAR_EXA_NAME', 'lambda', 'shared', 'workspace_ids.py'));
   });
 
-  it('is the only API-stack policy that reads or writes the parameter; the teardown\'s cleanup may only delete it', () => {
+  it('is the only API-stack policy that reads or writes the parameter', () => {
     const policies = Object.entries(apiTemplate().findResources('AWS::IAM::Policy'))
       .filter(([, policy]) => JSON.stringify(policy).includes('voc/radar/exa-api-key'));
-    // (8.00.00) Beside the Radar API's, the cleanup custom resource's role (radar-exa-key-cleanup.ts): the one
-    // parameter's DeleteParameter alone, run only on the stack's delete with -c protectData=false.
+    expect(policies.map(([id]) => id.replace(/[0-9A-F]{8}$/, ''))).toStrictEqual(['RadarLambdaRoleDefaultPolicy']);
+  });
+});
+
+describe('the processing stack', () => {
+  it("names the parameter in the scan worker's and the teardown cleanup's policies only; the cleanup may only delete it", () => {
+    const policies = Object.entries(processing.findResources('AWS::IAM::Policy'))
+      .filter(([, policy]) => JSON.stringify(policy).includes('voc/radar/exa-api-key'));
+    // (8.00.00) Beside the scan worker's, the cleanup custom resource's role (radar-exa-key-cleanup.ts, moved here from
+    // VocApiStack): the one parameter's DeleteParameter alone, run only on the stack's delete with -c protectData=false.
     expect(policies.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
-      'RadarExaKeyCleanupLambdaServiceRoleDefaultPolicy', 'RadarLambdaRoleDefaultPolicy']);
+      'RadarExaKeyCleanupLambdaServiceRoleDefaultPolicy', 'RadarScanWorkerRadarScanRoleDefaultPolicy']);
     const cleanup = policies.find(([id]) => id.startsWith('RadarExaKeyCleanup'))?.[1];
     const named = IamPolicySchema.parse(cleanup).Properties.PolicyDocument.Statement
       .filter((statement) => JSON.stringify(statement.Resource).includes('voc/radar/exa-api-key'));

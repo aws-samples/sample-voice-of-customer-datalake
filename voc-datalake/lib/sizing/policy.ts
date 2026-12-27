@@ -393,7 +393,7 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // The deployment's Radar Exa key cleanup (8.00.00, radar-exa-key-cleanup.ts): at most one DeleteParameter on the
   // stack's delete, at the CDK default, and its provider's framework function.
   'voc-radar-exa-key-cleanup': null,
-  'VocApiStack/RadarExaKeyCleanupProviderframeworkonEvent417E7F40': null,
+  'VocProcessingStack/RadarExaKeyCleanupProviderframeworkonEvent417E7F40': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,

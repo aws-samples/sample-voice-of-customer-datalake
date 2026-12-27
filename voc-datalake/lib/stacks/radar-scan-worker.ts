@@ -29,6 +29,9 @@
  *   - ssm:GetParameter on a workspace's own Exa key, `{prefix}/ws_<one id>/credentials/_radar_exa`, with kms:Decrypt
  *     through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceRadarExaKeyRead`).
  * Its feeds are fetched through the SSRF-guarded opener; Exa is called at api.exa.ai.
+ *
+ * Beside it, the deployment's Exa key cleanup on the stack's delete (radar-exa-key-cleanup.ts, 8.00.00): in this stack,
+ * not VocApiStack's, whose resource budget it would spend (api-engagement-budget.test.ts).
  */
 import * as cdk from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -50,6 +53,7 @@ import { radarExaParameterName, radarExaParameterStatement } from '../utils/rada
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
+import { cleanUpRadarExaKeyOnStackDelete } from './radar-exa-key-cleanup';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
@@ -172,4 +176,6 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   scheduleWorker(worker, 'RadarScanSchedule', fn, uniqueName('voc-radar-scan-schedule'),
     events.Schedule.cron({ hour: '5', minute: '45' }),
     events.RuleTargetInput.fromObject({ mode: 'scheduled' }));
+  // The deployment's key goes with this stack under -c protectData=false (at the stack's root: `RadarExaKeyCleanup…`).
+  cleanUpRadarExaKeyOnStackDelete(cdk.Stack.of(worker), props.deploymentPrefix, uniqueName);
 }
