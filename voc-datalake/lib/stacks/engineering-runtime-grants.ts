@@ -116,6 +116,15 @@ export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITab
     resources: [engineeringTable.tableArn],
     conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
   }));
+  // (8.00.00, lambda/engineering/budget_holds.py) The hard cap's holds: a month's HOLD# rows read by one Query of the
+  // spend partition (a key range, never the ledger's DAY# rows), so a tick gives back the holds of runs that died
+  // before their run was written. Their writes are the SpendLedger statement's UpdateItem.
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'SpendHolds',
+    actions: ['dynamodb:Query'],
+    resources: [engineeringTable.tableArn],
+    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
+  }));
   // The budget alerts' claims and their close (spend.py claim_alert, alert_sent), in a partition of their own: the
   // delivery role has no grant on it, and the bus's table-wide roles an explicit Deny (engineering-bus.ts
   // denyCostRows), so no other writer can make, and so mute, an alert.

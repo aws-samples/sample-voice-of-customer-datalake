@@ -524,24 +524,30 @@ def test_a_claim_left_in_a_months_last_seconds_is_taken_over_in_the_next_months_
 
 def test_the_hard_cap_caps_a_start_at_what_is_left_of_its_flows_month(aws: Any):
     _spend(aws, '6.5')
-    capped = hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', table=aws[1], now=NOV)
+    capped = hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', run_id=RUN, table=aws[1], now=NOV)
     assert capped.max_cost_usd == 3.5
-    # A smaller cap given stays; another flow's spend counts nothing here.
-    assert hard_capped(RunCaps(max_tasks=5, max_cost_usd=1.0), budget_usd=10.0, flow='wf_fix', table=aws[1],
-                       now=NOV).max_cost_usd == 1.0
-    assert hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_other', table=aws[1], now=NOV).max_cost_usd == 10.0
+    # Another flow's spend counts nothing here.
+    assert hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_other', run_id=OTHER, table=aws[1],
+                       now=NOV).max_cost_usd == 10.0
+
+
+def test_the_hard_cap_keeps_a_smaller_cap_given(aws: Any):
+    _spend(aws, '6.5')
+    assert hard_capped(RunCaps(max_tasks=5, max_cost_usd=1.0), budget_usd=10.0, flow='wf_fix', run_id=RUN,
+                       table=aws[1], now=NOV).max_cost_usd == 1.0
 
 
 def test_the_hard_cap_refuses_a_start_with_nothing_left(aws: Any):
     _spend(aws, '10')
     with pytest.raises(RuntimeRefused, match=r'has spent its monthly budget for 2026-11 \(\$10.00 of \$10.00\)'):
-        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', table=aws[1], now=NOV)
+        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', run_id=RUN, table=aws[1], now=NOV)
 
 
 def test_the_hard_cap_counts_only_the_starts_own_month(aws: Any):
     _spend(aws, '9')   # (November)
     december = int(datetime(2026, 12, 1, 0, 5, tzinfo=UTC).timestamp())
-    assert hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', table=aws[1], now=december).max_cost_usd == 10.0
+    assert hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', run_id=RUN, table=aws[1],
+                       now=december).max_cost_usd == 10.0
 
 
 def test_the_hard_cap_refuses_a_start_whose_flows_month_cannot_be_read_saying_so():
@@ -553,7 +559,7 @@ def test_the_hard_cap_refuses_a_start_whose_flows_month_cannot_be_read_saying_so
     table.get_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException',
                                                         'Message': 'x'}}, 'GetItem')
     with pytest.raises(RuntimeRefused, match="the flow wf_fix's spend this month could not be read"):
-        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', table=table, now=NOV)
+        hard_capped(RunCaps(max_tasks=5), budget_usd=10.0, flow='wf_fix', run_id=RUN, table=table, now=NOV)
 
 
 @pytest.mark.parametrize(('budget', 'flow', 'match'), [
@@ -562,4 +568,4 @@ def test_the_hard_cap_refuses_a_start_whose_flows_month_cannot_be_read_saying_so
 ])
 def test_the_hard_cap_refuses_what_the_start_would_refuse_for_that(aws: Any, budget: float, flow: str, match: str):
     with pytest.raises(RuntimeRefused, match=match):
-        hard_capped(RunCaps(max_tasks=5), budget_usd=budget, flow=flow, table=aws[1], now=NOV)
+        hard_capped(RunCaps(max_tasks=5), budget_usd=budget, flow=flow, run_id=RUN, table=aws[1], now=NOV)

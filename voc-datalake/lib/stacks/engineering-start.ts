@@ -135,6 +135,13 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   role.addToPrincipalPolicy(keyedRead('StopRunReads', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
   role.addToPrincipalPolicy(keyedRead('StartFlowMonthTotal', 'dynamodb:GetItem', props.engineeringTable,
     engineeringKeysOf(role, (keys) => keys.spendPartitions)));
+  // (8.00.00, lambda/engineering/budget_holds.py) A hard-capped start holds its cap on the flow's month: the month
+  // total's held_usd and the run's HOLD# row, in one transaction of two updates, and gives it back when the start
+  // fails after it. UpdateItem only, the spend partitions only (the code ADDs to the total and writes the hold row).
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'StartBudgetHold', actions: ['dynamodb:UpdateItem'], resources: [props.engineeringTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.spendPartitions) } },
+  }));
   // (8.00.00) The engineering settings a first start reads (the hard cap, the roles' models, the Fable switch): the
   // run's scope's own, the deployment's partition or any one workspace's.
   role.addToPrincipalPolicy(keyedRead('StartHardCapSetting', 'dynamodb:GetItem', props.agentsTable,

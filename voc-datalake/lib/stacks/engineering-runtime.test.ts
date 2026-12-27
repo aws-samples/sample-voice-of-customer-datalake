@@ -173,11 +173,16 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
       // (W7d: the writers' fence's read of a workspace's META status, no Sid: grantWorkspaceStatusRead)
       .toStrictEqual(['dynamodb:GetItem', 'HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
-        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartFlowMonthTotal', 'StartHardCapSetting',
+        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartBudgetHold', 'StartFlowMonthTotal', 'StartHardCapSetting',
         'StartReadsTheModelCheck', 'StartRunRows', 'StopRunReads', 'SwitchTheSupervisorOn']);
     // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
     expect(statements.find((statement) => statement.Sid === 'KiroListingReads')).toMatchObject({
       Action: 'dynamodb:GetItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['KIRO_LISTING#*'] } },
+    });
+    // (8.00.00) a hard-capped start's hold on its flow's month: updates of the spend partitions only
+    expect(statements.find((statement) => statement.Sid === 'StartBudgetHold')).toMatchObject({
+      Action: 'dynamodb:UpdateItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        'WS#default#SPEND#20??-??', `WS#${ONE_WORKSPACE}#SPEND#20??-??`] } },
     });
     const invokes = statements.filter((statement) => JSON.stringify(statement.Action) === '"lambda:InvokeFunction"');
     // (the runtime by its function's name, the broker through its function URL alone)
@@ -624,6 +629,8 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it.each([
     ['SpendTotals', 'dynamodb:GetItem', 'WS#default#SPEND#20??-??'],
+    // (8.00.00) the hard cap's holds: a month's HOLD# rows, read to give back a dead run's hold
+    ['SpendHolds', 'dynamodb:Query', 'WS#default#SPEND#20??-??'],
     ['BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], 'WS#default#BUDGET#20??-??'],
     ['HardCapSetting', 'dynamodb:GetItem', `SETTINGS#engineering,WS#${ONE_WORKSPACE}#SETTINGS#engineering`],
   ])('gives the supervisor alone %s (%s on %s): a flow\'s month total, the alerts\' own partition', (sid, action, keys) => {
