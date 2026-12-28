@@ -3,6 +3,7 @@
 reader of numbered rows, and what every store shares."""
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -152,7 +153,7 @@ def transact_or_refuse(client: Any, items: Sequence[Mapping[str, Any]], refused:
 
 
 @dataclass(frozen=True)
-class RoleStore:
+class RoleStore(ABC):
     """What a store of one role's rows on a connection shares (skills/store.py ``SkillStore``,
     learning/late_reactions.py ``LateReactions``): the client, the table, the clock, and a row's key in the role's
     partition, which each store's ``partition`` names."""
@@ -162,9 +163,9 @@ class RoleStore:
     table: str
     now: Callable[[], datetime] = utc_now
 
+    @abstractmethod
     def partition(self, ws: str, connection: str, role: str) -> str:
         """The partition key of ``role``'s rows on ``connection`` in ``ws``."""
-        raise NotImplementedError
 
     def _key(self, ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
         return {'pk': {'S': self.partition(ws, connection, role)}, 'sk': {'S': sk}}
