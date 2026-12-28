@@ -58,7 +58,7 @@ def tables() -> Iterator[tuple[Any, Any]]:
             review = {'feedback_id': f'r{n}', 'date': DAY.isoformat(), 'category': 'delivery', 'subcategory': None,
                       'sentiment_label': 'positive', 'sentiment_score': Decimal('0.5'),
                       'source_platform': 'globex_reviews'}
-            store_item(radar, 'globex', radar_item(review, 'globex', 'Globex', workspace=None), workspace=None)
+            store_item(radar, 'globex', radar_item(review, 'globex', workspace=None), workspace=None)
         _own(aggregates, 'webscraper', 'delivery', 'positive', 3)
         _own(aggregates, 'webscraper', 'delivery', 'negative', 1)
         _own(aggregates, 'feedback_form', 'delivery', 'negative', 6)

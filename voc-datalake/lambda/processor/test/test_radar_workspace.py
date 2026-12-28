@@ -106,8 +106,8 @@ def test_a_workspace_review_of_its_own_brand_is_stored_in_its_own_radar(world):
     result = _deliver(_message(KEYS[WS]))
     assert (result['status'], result['radar']) == ('success', True)
     items = [row for row in world.radar_rows(f'WS#{WS}#') if '#ITEMS#' in row['pk']]
-    assert [(row['pk'], row['radar_brand'], row['radar_brand_label']) for row in items] == [
-        (f'WS#{WS}#RADAR#rival-co#ITEMS#2026-01', 'rival-co', 'Rival Co')]
+    assert [(row['pk'], row['radar_brand'], 'radar_brand_label' in row) for row in items] == [
+        (f'WS#{WS}#RADAR#rival-co#ITEMS#2026-01', 'rival-co', False)]
     assert world.table.get_item(Key={'pk': f'WS#{WS}#RADARID#rival-co', 'sk': result['feedback_id']}).get('Item')
     assert world.table.get_item(Key={'pk': f'WS#{WS}#RADAR#rival-co#daily_total', 'sk': '2026-01-05'}).get('Item')
     assert [row for row in world.rows() if row['pk'].startswith(('RADAR#', 'RADARID#'))] == []

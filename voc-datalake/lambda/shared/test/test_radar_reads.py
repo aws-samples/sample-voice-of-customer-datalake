@@ -34,7 +34,7 @@ def _review(n: int, text: str, sentiment: str = 'positive') -> dict:
 
 def _store(table, workspace: WorkspaceScope | None, item: dict) -> None:
     """A review stored in ``workspace``'s Radar (the deployment's without one) by the processor's own writer."""
-    store_item(table, 'acme', radar_item(item, 'acme', 'Acme', workspace=workspace), workspace=workspace)
+    store_item(table, 'acme', radar_item(item, 'acme', workspace=workspace), workspace=workspace)
 
 
 @pytest.fixture

@@ -32,7 +32,7 @@ def _store_wide(aws: dict[str, Any], feedback_id: str = 'r9') -> dict[str, Any]:
     review = {'feedback_id': feedback_id, 'source_id': feedback_id, 'source_platform': 'web', 'date': '2026-11-20',
               'source_created_at': '2026-11-20', 'author': JANE, 'metadata': {}, 'category': 'delivery',
               'sentiment_label': 'negative'}
-    stored = radar_store.radar_item(review, WIDE_BRAND, 'Acme Labs', workspace=scope)
+    stored = radar_store.radar_item(review, WIDE_BRAND, workspace=scope)
     assert radar_store.store_item(aws['radar'], WIDE_BRAND, stored, workspace=scope)
     return stored
 

@@ -221,7 +221,7 @@ def test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_ca
             'sentiment_label': 'Very negative', 'category': 'delivery#late', 'sentiment_score': Decimal('-0.8'),
             'gsi1pk': 'DATE#2026-11-30', 'gsi4pk': 'FEEDBACK#r7'}
     for dep in _world(script, []):
-        stored = radar_store.radar_item(item, brand, 'Nestlé Café', workspace=None)
+        stored = radar_store.radar_item(item, brand, workspace=None)
         assert radar_store.store_item(dep.radar, brand, stored, workspace=None)
         written = rows_by_key(dep.radar)
         report = _run(script, dep.store)
@@ -245,7 +245,7 @@ def test_a_brand_key_cut_at_the_cap_moves_with_its_reviews(script):
     item = {'feedback_id': 'r8', 'date': '2026-11-30', 'source_created_at': '2026-11-29T08:00:00Z', 'text': 'Late',
             'sentiment_label': 'negative', 'category': 'delivery'}
     for dep in _world(script, []):
-        stored = radar_store.radar_item(item, brand, label, workspace=None)
+        stored = radar_store.radar_item(item, brand, workspace=None)
         written = radar_store.store_item(dep.radar, brand, stored, workspace=None) and rows_by_key(dep.radar)
         assert written, 'the writer stored the review, its marker and counters'
         report = _run(script, dep.store)

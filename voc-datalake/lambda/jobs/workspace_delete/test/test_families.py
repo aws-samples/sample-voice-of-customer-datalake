@@ -549,7 +549,7 @@ def _stored_review(world: World, part: str) -> Probe:
     no-op), and where its ``part`` is."""
     review = {'feedback_id': 'fam-radar-1', 'date': '2026-11-20', 'source_created_at': '2026-11-20',
               'category': 'delivery', 'sentiment_label': 'negative', 'original_text': 'The parcel came late.'}
-    stored = radar_store.radar_item(review, 'fam', 'Fam', workspace=SCOPE)
+    stored = radar_store.radar_item(review, 'fam', workspace=SCOPE)
     radar_store.store_item(world.radar, 'fam', stored, workspace=SCOPE)
     content = radar_store.content_key('fam', stored, workspace=SCOPE)
     assert content is not None

@@ -60,7 +60,8 @@ def test_the_stored_review_keeps_its_enrichment_and_drops_the_feedback_indexes(r
     items = [row for row in table.scan()['Items'] if row['pk'].startswith('RADAR#acme-corp#ITEMS#')]
     assert len(items) == 1
     item = items[0]
-    assert (item['category'], item['sentiment_label'], item['radar_brand_label']) == ('billing', 'negative', 'Acme Corp')
+    assert (item['category'], item['sentiment_label'], item['radar_brand']) == ('billing', 'negative', 'acme-corp')
+    assert 'radar_brand_label' not in item   # the label lives in the brand list alone, where every reader takes it
     assert item['pii_policy'] == 'redact'
     assert not {'gsi1pk', 'gsi2pk', 'gsi3pk'} & set(item)
 

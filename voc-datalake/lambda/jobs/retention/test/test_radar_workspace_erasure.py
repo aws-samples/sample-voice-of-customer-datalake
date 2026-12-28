@@ -50,7 +50,7 @@ def _store(aws: dict[str, Any], ws: str | None, *, email: str = JANE_EMAIL, auth
     review = {'feedback_id': feedback_id, 'source_id': feedback_id, 'source_platform': 'web', 'date': date,
               'source_created_at': date, 'author': author, 'metadata': {'email': email},
               's3_raw_uri': f's3://{BUCKET}/{raw}', 'category': 'delivery', 'sentiment_label': 'negative'}
-    stored = radar_store.radar_item(review, BRAND, 'Rival', workspace=scope)
+    stored = radar_store.radar_item(review, BRAND, workspace=scope)
     assert radar_store.store_item(aws['radar'], BRAND, stored, workspace=scope)
     return stored
 

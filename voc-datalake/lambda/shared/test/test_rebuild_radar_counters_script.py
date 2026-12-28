@@ -46,7 +46,7 @@ REVIEWS = [
 
 
 def _store(table, review: dict[str, Any], workspace: WorkspaceScope | None = None, brand: str = 'acme') -> None:
-    store_item(table, brand, radar_item(review, brand, brand.title(), workspace=workspace), workspace=workspace)
+    store_item(table, brand, radar_item(review, brand, workspace=workspace), workspace=workspace)
 
 
 def _erase(table, review: dict[str, Any], workspace: WorkspaceScope | None = None, brand: str = 'acme') -> None:

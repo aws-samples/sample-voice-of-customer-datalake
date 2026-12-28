@@ -137,13 +137,14 @@ def radar_day(item: Mapping[str, Any]) -> str:
     return min(written, imported)
 
 
-def radar_item(item: Mapping[str, Any], brand: str, brand_label: str, *,
-               workspace: WorkspaceScope | None) -> dict[str, Any]:
+def radar_item(item: Mapping[str, Any], brand: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The processor's enriched feedback ``item`` re-keyed for ``workspace``'s Radar (the deployment's without one;
     no GSI keys).
 
     ``radar_day`` (the review date, see ``radar_day``) keys the row and its counters; ``date``
-    keeps the import day.
+    keeps the import day. The brand's label is not stored on the row (8.00.00; rows stored before keep a
+    ``radar_brand_label`` nothing reads): every reader takes it from the brand list (``shared.radar_brands``), the
+    one place it lives.
     """
     day = radar_day(item)
     stored = {key: value for key, value in item.items() if key not in _FEEDBACK_INDEX_KEYS}
@@ -152,7 +153,6 @@ def radar_item(item: Mapping[str, Any], brand: str, brand_label: str, *,
         'sk': f"{day}#{item['feedback_id']}",
         'radar_day': day,
         'radar_brand': brand,
-        'radar_brand_label': brand_label,
     })
     return stored
 

@@ -30,7 +30,7 @@ def imported_twice():
     with radar_tables() as (radar, aggregates):
         for copy in ('a', 'b'):
             for n, text in enumerate(TEXTS):
-                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', 'Acme', workspace=None), workspace=None)
+                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 
@@ -87,7 +87,7 @@ def test_the_daily_counters_count_each_review_once_too(imported_twice):
 def test_every_stored_copy_is_kept_and_its_id_is_still_stored(imported_twice):
     radar, _ = imported_twice
     assert all(is_stored(radar, 'acme', f'{copy}{n}', workspace=None) for copy in 'ab' for n in range(len(TEXTS)))
-    assert all(radar.get_item(Key=content_key('acme', radar_item(_review(f'a{n}', text, 'negative'), 'acme', 'Acme',
+    assert all(radar.get_item(Key=content_key('acme', radar_item(_review(f'a{n}', text, 'negative'), 'acme',
                                                                       workspace=None), workspace=None)).get('Item')
                for n, text in enumerate(TEXTS))
 
@@ -96,7 +96,7 @@ def test_a_review_with_no_text_is_counted_each_time():
     """A rating-only review has no content marker: two of them on one day are two reviews."""
     with radar_tables() as (radar, _):
         for feedback_id in ('r1', 'r2'):
-            store_item(radar, 'acme', radar_item(_review(feedback_id, '', 'positive'), 'acme', 'Acme', workspace=None),
+            store_item(radar, 'acme', radar_item(_review(feedback_id, '', 'positive'), 'acme', workspace=None),
                        workspace=None)
         assert _counted(radar, 'daily_total') == 2
 
@@ -104,7 +104,7 @@ def test_a_review_with_no_text_is_counted_each_time():
 def test_an_erasure_takes_the_reviews_content_marker_with_it():
     """The content marker is a hash of the review's text, so the erasure of the review deletes it too (D5)."""
     with radar_tables() as (radar, _):
-        stored = radar_item(_review('e1', 'Slow sync', 'negative'), 'acme', 'Acme', workspace=None)
+        stored = radar_item(_review('e1', 'Slow sync', 'negative'), 'acme', workspace=None)
         store_item(radar, 'acme', stored, workspace=None)
         key = content_key('acme', stored, workspace=None)
         assert key is not None

@@ -970,11 +970,10 @@ _RADAR_SETTINGS = {'cadence': 'weekly', 'max_brands': 5, 'query_cap': 20}
 _EXA_KEY = 'example-exa-key-0123'
 
 
-def _seed_radar_review(radar: Any, radar_store: Any, brand: str, label: str, review: dict,
-                       workspace: Any) -> None:
+def _seed_radar_review(radar: Any, radar_store: Any, brand: str, review: dict, workspace: Any) -> None:
     """A review stored in ``workspace``'s Radar (the deployment's without one) by the processor's own writer: the
     review, its marker, its daily counters and, in a workspace, its owner-list rows."""
-    radar_store.store_item(radar, brand, radar_store.radar_item(review, brand, label, workspace=workspace),
+    radar_store.store_item(radar, brand, radar_store.radar_item(review, brand, workspace=workspace),
                            workspace=workspace)
 
 
@@ -996,7 +995,7 @@ def _seed_radar() -> None:
             {'label': label, 'domains': [f'{brand}.example']}]})
         review = {'feedback_id': ids['feedback_id'], 'date': today, 'source_created_at': today,
                   'category': 'delivery', 'sentiment_label': 'negative', 'original_text': f'{mark} parcel late'}
-        _seed_radar_review(radar, radar_store, brand, label, review, workspace)
+        _seed_radar_review(radar, radar_store, brand, review, workspace)
         radar.put_item(Item={'pk': radar_releases.release_pk(brand, workspace=workspace), 'sk': f'{today}#r1',
                              'release_id': 'r1', 'brand': brand, 'brand_label': label,
                              'feature': f'{mark} dark mode', 'summary': mark, 'release_date': today,

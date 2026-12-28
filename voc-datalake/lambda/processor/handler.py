@@ -1393,7 +1393,7 @@ def process_radar_record(raw_record: dict, brand_label: str, scope: WorkspaceSco
         if refused is not None:
             return {**refused, "radar": True}
         stored = radar_store.store_item(radar_table, brand, radar_store.radar_item(
-            item, brand, brand_label, workspace=scope), workspace=scope)
+            item, brand, workspace=scope), workspace=scope)
     if not stored:
         count_metric("RadarDuplicatesSkipped")
         return {"status": "skipped", "reason": "duplicate", "radar": True}
