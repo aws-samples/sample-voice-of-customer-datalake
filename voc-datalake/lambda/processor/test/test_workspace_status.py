@@ -42,6 +42,17 @@ def world(status: str | None, monkeypatch):
                                   workspaces=workspaces)
 
 
+@contextmanager
+def deleting_world(status: str, monkeypatch, *, enabled: bool = True):
+    """``world(status)`` with no drops counted yet, the handler's workspaces table the world's and the hard delete on
+    (``enabled``) or off."""
+    with world(status, monkeypatch) as w:
+        monkeypatch.setattr(handler, 'dropped_messages', handler.DroppedPerWorkspace())
+        monkeypatch.setattr(handler, 'workspaces_table', w.workspaces)
+        monkeypatch.setenv('WORKSPACE_HARD_DELETE', 'true' if enabled else 'false')
+        yield w
+
+
 def _metric_names(metrics) -> list[str]:
     return [call.kwargs['name'] for call in metrics.add_metric.call_args_list]
 
@@ -108,10 +119,7 @@ class TestTheDropsAreCountedOnTheWorkspacesCounter:
 
     @contextmanager
     def _counting(self, monkeypatch, *, enabled: bool = True, counter: bool = True):
-        with world('deleting', monkeypatch) as w:
-            monkeypatch.setattr(handler, 'dropped_messages', handler.DroppedPerWorkspace())
-            monkeypatch.setattr(handler, 'workspaces_table', w.workspaces)
-            monkeypatch.setenv('WORKSPACE_HARD_DELETE', 'true' if enabled else 'false')
+        with deleting_world('deleting', monkeypatch, enabled=enabled) as w:
             w.workspaces.put_item(Item={'pk': 'WSDELETE', 'sk': WS, 'workspace_id': WS, 'status': 'waiting'})
             if counter:
                 w.workspaces.put_item(Item={**self.COUNTER, 'dropped': 0})

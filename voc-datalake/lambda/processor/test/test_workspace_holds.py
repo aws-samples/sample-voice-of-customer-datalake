@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 from processor import handler
 from processor.test.sqs_fixtures import sqs_record
-from processor.test.test_workspace_status import WS, review, world
+from processor.test.test_workspace_status import WS, deleting_world, review
 
 SENT = '1766826000000'
 
@@ -22,10 +22,7 @@ def _record(n: int, **fields) -> dict:
 def _deleting(monkeypatch, job: dict | None, *, enabled: bool = True, meta: str = 'deleting'):
     """A workspace whose ``META`` reads ``meta`` (the cache sees it not active), its delete job row ``job`` (None:
     none), the drop counter at 0."""
-    with world(meta, monkeypatch) as w:
-        monkeypatch.setattr(handler, 'dropped_messages', handler.DroppedPerWorkspace())
-        monkeypatch.setattr(handler, 'workspaces_table', w.workspaces)
-        monkeypatch.setenv('WORKSPACE_HARD_DELETE', 'true' if enabled else 'false')
+    with deleting_world(meta, monkeypatch, enabled=enabled) as w:
         # The cached status says not active, as a container that read it while deleting.
         monkeypatch.setattr(handler, 'workspace_active', lambda _scope: False)
         if job is not None:

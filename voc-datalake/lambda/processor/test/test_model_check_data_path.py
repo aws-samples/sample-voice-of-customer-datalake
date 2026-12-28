@@ -19,6 +19,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from processor import handler
+from processor.test.process_fixtures import offline_enrichment_steps, processor_context
 from processor.test.sqs_fixtures import sqs_record
 from shared import model_config
 from shared.categorization import ENRICHMENT_SURFACE
@@ -95,23 +96,14 @@ def world() -> Iterator[_World]:
     verdicts = dict.fromkeys(model_config.ALLOWED_MODEL_IDS, False)
     counted: list[tuple[str, str]] = []
     bedrock = MagicMock()
-    context = MagicMock(function_name='voc-processor', memory_limit_in_mb=1024, aws_request_id='req-1',
-                        invoked_function_arn='arn:aws:lambda:us-east-1:123456789012:function:voc-processor')
-    context.get_remaining_time_in_millis.return_value = 300_000
+    context = processor_context()
     model_config.clear_model_cache()
     with patch.object(model_config, 'check_verdicts', side_effect=lambda: dict(verdicts)), \
          patch.object(model_config, 'count_model_check', side_effect=lambda metric, surface: counted.append(
              (metric, surface))), \
          patch('shared.converse.get_bedrock_client', return_value=bedrock), \
          patch('shared.converse.time.sleep'), \
-         patch('shared.model_fallback.cooldown_until', {}), \
-         patch.object(handler, 'persistence_layer', None), patch.object(handler, 'idempotency_config', None), \
-         patch.object(handler, 'check_duplicate', return_value=False), \
-         patch.object(handler, 'detect_language', return_value='en'), \
-         patch.object(handler, 'translate_text', side_effect=lambda text, *_: text), \
-         patch.object(handler, 'get_comprehend_sentiment', return_value={'label': 'negative', 'score': -0.6}), \
-         patch.object(handler, 'build_categories_instruction', return_value=''), \
-         patch.object(handler, 'get_dimensions_config', return_value=[]), \
+         patch('shared.model_fallback.cooldown_until', {}), offline_enrichment_steps(), \
          patch.object(handler, 'log_processing_error') as errors, \
          patch.object(handler, 'write_to_dynamodb', return_value=True) as write:
         yield _World(bedrock, verdicts, counted, write, errors, context)

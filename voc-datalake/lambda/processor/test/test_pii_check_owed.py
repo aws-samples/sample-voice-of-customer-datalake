@@ -5,6 +5,8 @@ change stamped and the mark removed. On moto, through the real ``record_handler`
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, Mock, patch
 
@@ -46,10 +48,18 @@ def _queue(sqs: MagicMock) -> Any:
     return patch.multiple(handler, PROCESSING_QUEUE_URL=QUEUE, get_sqs_client=Mock(return_value=sqs))
 
 
+@contextmanager
+def _checked(sqs: MagicMock, *, fails: bool) -> Generator[Any]:
+    """The processor on moto, its queue ``sqs``, Comprehend's entity pass failing (``fails``) or not; yields the
+    feedback table."""
+    with world() as (feedback, _llm), _queue(sqs), \
+            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=fails)):
+        yield feedback
+
+
 def test_a_check_that_passes_now_stores_the_stricter_text_unmarked_and_queues_nothing() -> None:
     sqs = MagicMock()
-    with world() as (feedback, _llm), _queue(sqs), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
+    with _checked(sqs, fails=False) as feedback:
         deliver(message())
         (item,) = items(feedback)
     assert item['original_text'] == '[NAME] here: the app crashes, mail [EMAIL]'
@@ -59,8 +69,7 @@ def test_a_check_that_passes_now_stores_the_stricter_text_unmarked_and_queues_no
 
 def test_a_check_that_fails_again_stores_the_item_marked_and_queues_its_recheck() -> None:
     sqs = MagicMock()
-    with world() as (feedback, _llm), _queue(sqs), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+    with _checked(sqs, fails=True) as feedback:
         deliver(message())
         (item,) = items(feedback)
     assert (item['original_text'], item['pii_check']) == ('Jane Doe here: the app crashes, mail [EMAIL]', 'pending')
@@ -71,8 +80,7 @@ def test_a_check_that_fails_again_stores_the_item_marked_and_queues_its_recheck(
 def test_a_failed_send_stores_nothing_so_the_record_is_retried() -> None:
     sqs = MagicMock()
     sqs.send_message.side_effect = RuntimeError('queue down')
-    with world() as (feedback, _llm), _queue(sqs), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+    with _checked(sqs, fails=True) as feedback:
         with pytest.raises(RuntimeError):
             deliver(message())
         assert items(feedback) == []
@@ -104,8 +112,7 @@ def test_the_recheck_applies_the_stricter_text_in_place_with_its_version_and_sta
 
 def test_a_recheck_that_fails_again_queues_the_next_try() -> None:
     sqs = MagicMock()
-    with world() as (feedback, _llm), _queue(sqs), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
+    with _checked(sqs, fails=True) as feedback:
         deliver(message())
         (recheck,) = _sent(sqs)
         assert deliver(recheck['body'])['status'] == 'pii_check_retry'

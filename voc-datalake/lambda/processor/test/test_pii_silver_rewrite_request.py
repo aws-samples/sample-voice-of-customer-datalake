@@ -8,6 +8,8 @@ Before this release no request existed: the versions kept in the window held the
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, Mock, patch
 
@@ -39,11 +41,24 @@ def _recheck_body(sqs: MagicMock) -> dict[str, Any]:
     return json.loads(call.kwargs['MessageBody'])
 
 
+def _comprehend(**client: Any) -> Any:
+    """Comprehend's entity pass as ``comprehend_client(**client)`` answers it."""
+    return patch.object(pii_redaction, '_comprehend', return_value=comprehend(**client))
+
+
+@contextmanager
+def _stored_marked(sqs: MagicMock, invoke: MagicMock) -> Generator[Any]:
+    """The processor on moto, wired to ``sqs`` and ``invoke``, the message stored marked (Comprehend's entity pass
+    failed); yields the feedback table."""
+    with world() as (feedback, _llm), _wired(sqs, invoke):
+        with _comprehend(fails=True):
+            deliver(message())
+        yield feedback
+
+
 def test_an_item_stored_marked_records_when_its_window_opened() -> None:
     sqs, invoke = MagicMock(), MagicMock()
-    with world() as (feedback, _llm), _wired(sqs, invoke), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
-        deliver(message())
+    with _stored_marked(sqs, invoke) as feedback:
         (item,) = items(feedback)
     assert item['pii_check'] == 'pending'
     assert item['pii_pending_since'] == item['processed_at']
@@ -52,8 +67,7 @@ def test_an_item_stored_marked_records_when_its_window_opened() -> None:
 
 def test_an_item_stored_clear_records_no_window() -> None:
     sqs, invoke = MagicMock(), MagicMock()
-    with world() as (feedback, _llm), _wired(sqs, invoke), \
-            patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
+    with world() as (feedback, _llm), _wired(sqs, invoke), _comprehend(fails=False):
         deliver(message())
         (item,) = items(feedback)
     assert 'pii_pending_since' not in item
@@ -62,11 +76,9 @@ def test_an_item_stored_clear_records_no_window() -> None:
 def test_a_recheck_that_redacts_more_asks_retention_to_redact_the_window_and_removes_its_start() -> None:
     # (The order, after the recheck's own version and before its update: shared/test/test_pii_silver_rewrite.py.)
     sqs, invoke = MagicMock(), MagicMock()
-    with world() as (feedback, _llm), _wired(sqs, invoke):
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
-            deliver(message())
+    with _stored_marked(sqs, invoke) as feedback:
         (marked,) = items(feedback)
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)):
+        with _comprehend(fails=False):
             outcome = deliver(_recheck_body(sqs))
         (item,) = items(feedback)
     assert outcome['status'] == 'pii_check_passed'
@@ -90,10 +102,8 @@ def test_a_recheck_that_redacts_more_asks_retention_to_redact_the_window_and_rem
 
 def test_a_recheck_that_finds_nothing_new_asks_nothing() -> None:
     sqs, invoke = MagicMock(), MagicMock()
-    with world() as (feedback, _llm), _wired(sqs, invoke):
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
-            deliver(message())
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False, name='Nobody Here')):
+    with _stored_marked(sqs, invoke) as feedback:
+        with _comprehend(fails=False, name='Nobody Here'):
             assert deliver(_recheck_body(sqs))['status'] == 'pii_check_passed'
         (item,) = items(feedback)
     invoke.assert_not_called()
@@ -103,11 +113,8 @@ def test_a_recheck_that_finds_nothing_new_asks_nothing() -> None:
 
 def test_a_request_that_cannot_be_sent_changes_nothing() -> None:
     sqs, invoke = MagicMock(), MagicMock(side_effect=RuntimeError('lambda down'))
-    with world() as (feedback, _llm), _wired(sqs, invoke):
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=True)):
-            deliver(message())
-        with patch.object(pii_redaction, '_comprehend', return_value=comprehend(fails=False)), \
-                pytest.raises(RuntimeError):
+    with _stored_marked(sqs, invoke) as feedback:
+        with _comprehend(fails=False), pytest.raises(RuntimeError):
             deliver(_recheck_body(sqs))
         (item,) = items(feedback)
     # The record is retried by SQS: the item is as it was, still marked, its window's start kept.
