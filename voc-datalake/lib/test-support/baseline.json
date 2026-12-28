@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "613a8f80f8a856223c2b8ab422875b273ef2e0b1439215f05f2518b9ef703c9d",
+      "templateSha256": "ab7f2b803aa54eefd29521622f559db81fcbd17b1721047c1a9b83d6367419d9",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -436,14 +436,14 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "82695085f36833b445db095b612122924a136044da489a5d735181436f140402",
+      "templateSha256": "c4168540ca0028730cf98e6e9e237d558cca7e5e865a9ac18093ce20bf7fdac1",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
-          "AWS::ECR::Repository RepositoryName = voc-eng-java-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-node-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-python-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-rust-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-java-kms-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-node-kms-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-python-kms-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-rust-kms-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::EventBus Name = voc-engineering-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-agent-heartbeat-schedule-<AWS::AccountId>-<AWS::Region>",
