@@ -9,6 +9,7 @@ from engineering.bus.publish import new_event_id
 from engineering.bus.schema import parse
 from engineering.bus.senders import judge
 from engineering.runtime.coach_voice import COACH_AGENT, NOTHING_PROPOSED, say_proposal
+from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.launcher import VOICE_SESSION_POLICY, Launcher, RoleSession
 from engineering.runtime.test.conftest import ROLE_ARNS, RUN, FakeSts
 from engineering.test.fake_clients import FakeEventBus
@@ -65,3 +66,18 @@ def test_an_announcement_off_the_schema_is_not_put():
     events = FakeEventBus()
     said, _ = _say(events, FakeSts(), announcement={'source': SOURCE, 'message': {**PROPOSED, 'type': 'nope'}})
     assert (said['published'], events.entries) == (False, [])
+
+
+class _RefusingLauncher:
+    def voice_for(self, *, role: str, connection: str, run_id: str, agent_id: str) -> RoleSession:
+        del connection, run_id, agent_id   # (the protocol's signature)
+        raise RuntimeRefused(f'no execution role for {role}')
+
+
+def test_a_refused_coach_session_is_the_bus_not_reached_never_an_announcement_off_the_schema():
+    # (RuntimeRefused is a ValueError: the schema's except must not take it)
+    events = FakeEventBus()
+    said = say_proposal(ANNOUNCEMENT, launcher=_RefusingLauncher(), bus_name='voc-engineering-test', region='us-west-2',
+                        run_id=RUN, connection='conn-harbor', client_for=lambda _session, _region: events)
+    assert said == {'published': False, 'reason': 'the bus could not be reached as the coach'}
+    assert events.entries == []

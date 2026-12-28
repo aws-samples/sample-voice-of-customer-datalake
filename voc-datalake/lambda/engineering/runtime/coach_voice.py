@@ -61,12 +61,14 @@ def say_proposal(announcement: Mapping[str, Any] | None, *, launcher: VoiceLaunc
         session = launcher.voice_for(role=COACH_ROLE, connection=connection, run_id=run_id, agent_id=COACH_AGENT)
         client = (client_for or _events_client)(session, region)
         EventBridgePublisher(client, bus_name, source).publish(message)
-    except ValueError:   # (a MessageError: the announcement is off voc-msg/1)
-        logger.exception('engineering learn: the coach\'s announcement is off the message schema',
-                         extra={'run_id': run_id})
-        return {'published': False, 'reason': 'the announcement is off the message schema'}
+    # (RuntimeRefused is a ValueError, so it is caught before the schema's: a refused role session is the bus not
+    # reached as the coach, never an announcement off the schema)
     except (RuntimeRefused, PublishError, ClientError, BotoCoreError):
         logger.warning('engineering learn: the coach\'s announcement was not said on the bus', extra={'run_id': run_id},
                        exc_info=True)
         return {'published': False, 'reason': 'the bus could not be reached as the coach'}
+    except ValueError:   # (a MessageError: the announcement is off voc-msg/1)
+        logger.exception('engineering learn: the coach\'s announcement is off the message schema',
+                         extra={'run_id': run_id})
+        return {'published': False, 'reason': 'the announcement is off the message schema'}
     return {'published': True, 'event_id': message.event_id}

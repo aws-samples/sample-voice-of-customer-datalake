@@ -46,6 +46,7 @@ def board_and_actor(built: argparse.ArgumentParser,
         actor = one_off_cli.operator_actor(args.operator) if args.apply else None
     except (argparse.ArgumentTypeError, ValueError) as error:
         built.error(str(error))
+        raise   # (parser.error exits 2 first: this only says no refused read reaches the return)
     return workspace, actor
 
 

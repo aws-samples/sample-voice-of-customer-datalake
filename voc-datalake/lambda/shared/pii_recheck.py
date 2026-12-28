@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
 from boto3.dynamodb.conditions import Attr, ConditionBase
@@ -92,6 +92,15 @@ EXPIRED_METRIC: Final = 'PiiCheckExpired'
 PASSED_METRIC: Final = 'PiiCheckPassed'
 
 
+def _no_model(_item: Mapping[str, Any]) -> ModelCall | None:
+    """No model pass (Comprehend only): ``RecheckDeps.model_for``'s default."""
+    return None
+
+
+def _no_rewrite(_rewrite: SilverRewrite) -> None:
+    """No rewrite request sent: ``RecheckDeps.request_rewrite``'s default (a caller without a sender)."""
+
+
 @dataclass(frozen=True)
 class RecheckDeps:
     """What a check needs from its caller: the item's table (boto3 shape, ``get_item(Key=…)``, ``update_item(Key=…)``,
@@ -106,11 +115,11 @@ class RecheckDeps:
     primary_language: str
     #: The model's name and address pass for an item whose source opted in (``pii_llm``), else None (Comprehend
     #: only): read from the item's own source profile.
-    model_for: Callable[[Mapping[str, Any]], ModelCall | None] = lambda _item: None
+    model_for: Callable[[Mapping[str, Any]], ModelCall | None] = field(default=_no_model)
     #: (8.00.00) The request to voc-retention to redact the Silver versions other changes kept while the item was
     #: marked (shared/pii_silver_rewrite.py), sent only when the check changes a text; raising when it cannot be sent.
     #: The processor sends it (processor/handler.py ``_pii_recheck``); a caller without one sends none.
-    request_rewrite: Callable[[SilverRewrite], None] = lambda _rewrite: None
+    request_rewrite: Callable[[SilverRewrite], None] = field(default=_no_rewrite)
 
 
 def send_recheck(sqs: Any, queue_url: str, recheck: Recheck, scope: WorkspaceScope | None) -> None:

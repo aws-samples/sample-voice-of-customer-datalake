@@ -19,7 +19,7 @@ import stat
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
@@ -79,9 +79,10 @@ class Executor:
     temporary directory), each check's repository and home handed to ``prepare`` first (the session's: opened to the
     group its runner's ``code`` user is in)."""
 
-    run: Callable[..., Outcome] = run_command
+    #: (a callable default is a ``field``: kept on the instance, never bound as a method, as CodeQL also reads it)
+    run: Callable[..., Outcome] = field(default=run_command)
     scratch: Path | None = None
-    prepare: Callable[[Path, Path], None] = _keep
+    prepare: Callable[[Path, Path], None] = field(default=_keep)
 
 
 LOCAL: Final = Executor()

@@ -93,7 +93,7 @@ class RepoView:
     read_text: Callable[[str], str | None]
     #: (8.00.00) A lock file's path to its dependency cache entry's directory, None without a usable one (the gate
     #: runner's harness reads the session's cache mount: ``runtime/harness/deps_cache.py``); none by default.
-    deps_entry: Callable[[str], str | None] = _no_deps
+    deps_entry: Callable[[str], str | None] = field(default=_no_deps)   # (a field: never bound as a method)
 
     @classmethod
     def from_dir(cls, root: Path, deps_entry: Callable[[str], str | None] | None = None) -> RepoView:

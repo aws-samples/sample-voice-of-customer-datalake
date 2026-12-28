@@ -70,6 +70,11 @@ def candidates() -> ConditionBase:
     return _in_a_request_partition() & (Attr('sk').eq(_REQUEST_SK) | support)
 
 
+def _run_now(call: Callable[[], bool]) -> bool:
+    """A row's write run as it is (no store's retry around it)."""
+    return call()
+
+
 class BoardText:
     """One erasure's free-text rule for board rows (the module docstring)."""
 
@@ -94,7 +99,7 @@ class BoardText:
         return found
 
     def rewrite(self, table: Any, row: Mapping[str, Any], read: Callable[[], Mapping[str, Any] | None],
-                write: Callable[[Callable[[], bool]], bool] = lambda call: call()) -> bool:
+                write: Callable[[Callable[[], bool]], bool] = _run_now) -> bool:
         """The row's texts rewritten without the address while each is still as read (``read``: the row again,
         strongly consistent, projected as the walk's reads; ``write``: how a write of this row is run, a request's META
         through its store's retry); whether it was rewritten (False: it holds no address, or is gone)."""
