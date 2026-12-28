@@ -33,6 +33,7 @@ from engineering.knowledge.store import Actor
 from engineering.skills.model import Reason
 from engineering.skills.store import SHARED, SkillRef
 from engineering.skills.test.fixtures import RUN, content, stricter
+from engineering.test.fake_clients import FakeEventBus
 
 VERSIONS = '/agents/engineering/skills/fixer/versions'
 #: Another administrator, acting in the same scope meanwhile.
@@ -314,22 +315,8 @@ def test_every_action_is_404_while_the_module_is_off(lambda_context: Any, monkey
         assert [_post(lambda_context, path, body, claims=claims)[0] for path, body in ACTIONS] == [404] * len(ACTIONS)
 
 
-class _Bus:
-    """The Agents API's EventBridge client: records each put; ``fails`` answers every entry refused."""
-
-    def __init__(self, fails: bool = False) -> None:
-        self.entries: list[dict[str, Any]] = []
-        self.fails = fails
-
-    def put_events(self, Entries: list[dict[str, Any]]) -> dict[str, Any]:  # (boto3's keyword)
-        self.entries.extend(Entries)
-        if self.fails:
-            return {'FailedEntryCount': 1, 'Entries': [{'ErrorCode': 'InternalFailure'}]}
-        return {'FailedEntryCount': 0, 'Entries': [{'EventId': 'e-1'}]}
-
-
 def _accept_the_coachs(lambda_context: Any, env: Env, monkeypatch: pytest.MonkeyPatch,
-                       bus: _Bus) -> dict[str, Any]:
+                       bus: FakeEventBus) -> dict[str, Any]:
     monkeypatch.setenv('ENGINEERING_BUS_NAME', 'voc-engineering-test')
     env.shared()
     env.coach()
@@ -344,7 +331,7 @@ def test_accepting_the_coachs_version_is_said_to_its_run_from_the_apis_source(la
                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     """8.00.00 (engineering/skills/announce.py): after the store's transaction, as the person, to the run the coach
     learned from; its id the change's, so a second publish is a redelivery."""
-    bus = _Bus()
+    bus = FakeEventBus()
     answer = _accept_the_coachs(lambda_context, env, monkeypatch, bus)
     (entry,) = bus.entries
     detail = json.loads(entry['Detail'])
@@ -359,7 +346,7 @@ def test_accepting_the_coachs_version_is_said_to_its_run_from_the_apis_source(la
 
 def test_a_bus_that_refuses_the_announcement_leaves_the_acceptance_made(lambda_context: Any, env: Env,
                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    answer = _accept_the_coachs(lambda_context, env, monkeypatch, _Bus(fails=True))
+    answer = _accept_the_coachs(lambda_context, env, monkeypatch, FakeEventBus(fails=True))
     assert answer['announcement']['published'] is False
     assert 'could not be reached' in answer['announcement']['reason']
     assert env.status(CONN, 1) == 'accepted'
@@ -368,7 +355,7 @@ def test_a_bus_that_refuses_the_announcement_leaves_the_acceptance_made(lambda_c
 def test_a_persons_own_version_is_said_nowhere(lambda_context: Any, env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('ENGINEERING_BUS_NAME', 'voc-engineering-test')
     env.shared()
-    bus = _Bus()
+    bus = FakeEventBus()
     with patch('shared.aws.get_eventbridge_client', return_value=bus):
         status, answer = _post(lambda_context, '2/accept', ACCEPT)
     assert (status, answer['announcement']['published'], bus.entries) == (200, False, [])

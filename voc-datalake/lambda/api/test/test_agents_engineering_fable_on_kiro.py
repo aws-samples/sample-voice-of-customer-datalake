@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 from agents_handler_fixtures import call as _call
-from engineering_skills_fixtures import engineering_skills
+from engineering_skills_fixtures import engineering_skills, set_env
 from kiro_listing_fixtures import stored_listing as _listed
 
 REGISTRY = '/agents/engineering/registry'
@@ -29,18 +29,13 @@ def tables(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         yield
 
 
-def _env(monkeypatch: pytest.MonkeyPatch, values: dict[str, str]) -> None:
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
-
-
 def _put(lambda_context: Any, model: Any) -> tuple[int, dict]:
     return _call(lambda_context, 'PUT', f'{REGISTRY}/fixer/model', body={'model': model})
 
 
 def test_the_registry_saves_a_kiro_roles_fable_once_the_listing_names_one(lambda_context: Any,
                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, KIRO)
+    set_env(monkeypatch, **KIRO)
     status, body = _put(lambda_context, 'fable')
     assert (status, NONE_LISTED in body.get('error', ''), 'Refresh models' in body.get('error', '')) == (400, True, True)
     _listed(['claude-opus-5.5', 'claude-sonnet-5.5'])
@@ -54,7 +49,7 @@ def test_a_runs_fable_on_kiro_is_checked_against_the_listing(monkeypatch: pytest
     from shared.agents_engineering_run_routes import requested_model
     from shared.exceptions import ValidationError
 
-    _env(monkeypatch, KIRO)
+    set_env(monkeypatch, **KIRO)
     with pytest.raises(ValidationError, match='Refresh models'):
         requested_model({'model': 'fable'})
     _listed(LISTED)
@@ -62,7 +57,7 @@ def test_a_runs_fable_on_kiro_is_checked_against_the_listing(monkeypatch: pytest
 
 
 def test_the_registry_cards_say_the_listed_fable(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, KIRO)
+    set_env(monkeypatch, **KIRO)
 
     def fixer_fable() -> Any:
         status, body = _call(lambda_context, 'GET', REGISTRY)
@@ -77,7 +72,7 @@ def test_the_registry_cards_say_the_listed_fable(lambda_context: Any, monkeypatc
 def test_the_registry_cards_list_every_listed_fable_name_for_a_typed_id(lambda_context: Any,
                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
     # (8.00.00: the Registry's line names a Fable id typed as Kiro lists it, which the launch runs itself)
-    _env(monkeypatch, KIRO)
+    set_env(monkeypatch, **KIRO)
     _listed([*LISTED, 'claude-fable-5.2-1m'])
     status, body = _call(lambda_context, 'GET', REGISTRY)
     kiro = next(card for card in body['cards'] if card['id'] == 'fixer')['kiro']
@@ -87,7 +82,7 @@ def test_the_registry_cards_list_every_listed_fable_name_for_a_typed_id(lambda_c
 
 def test_a_native_roles_fable_save_is_unchanged(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """No role on Kiro: the Fable save is the retention's alone, as before (no listing asked for)."""
-    _env(monkeypatch, RETAINED)
+    set_env(monkeypatch, **RETAINED)
     assert _put(lambda_context, 'fable')[0] == 200
 
 
@@ -98,7 +93,7 @@ SWITCHED_OFF = {'ENGINEERING_FABLE_RETENTION': 'inherit', 'ENGINEERING_FABLE_RET
 def test_the_registry_saves_a_kiro_roles_fable_with_the_retention_switched_off(lambda_context: Any,
                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
     """Fable on Kiro runs under Kiro's terms, outside the account's Bedrock retention: the switch never holds it."""
-    _env(monkeypatch, {**KIRO, **SWITCHED_OFF})
+    set_env(monkeypatch, **{**KIRO, **SWITCHED_OFF})
     _listed(LISTED)
     status, body = _put(lambda_context, 'fable')
     assert (status, body['model_choice']) == (200, 'fable')
@@ -106,7 +101,7 @@ def test_the_registry_saves_a_kiro_roles_fable_with_the_retention_switched_off(l
 
 def test_a_native_roles_fable_save_is_refused_with_the_retention_switched_off(lambda_context: Any,
                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, {**KIRO, 'ENGINEERING_HARNESS': 'kiro:hunter', **SWITCHED_OFF})
+    set_env(monkeypatch, **{**KIRO, 'ENGINEERING_HARNESS': 'kiro:hunter', **SWITCHED_OFF})
     _listed(LISTED)
     status, body = _put(lambda_context, 'fable')
     assert (status, "Fable needs this account's Bedrock data retention" in body.get('error', '')) == (400, True)

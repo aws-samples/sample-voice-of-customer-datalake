@@ -13,7 +13,7 @@ import boto3
 import pytest
 from agents_handler_fixtures import USER
 from agents_handler_fixtures import call as _call
-from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills
+from engineering_skills_fixtures import DELEGATED_ADMIN, engineering_skills, set_env
 from kiro_listing_fixtures import stored_listing as _listed
 
 from engineering.judgement_fable import NO_LISTED_FABLE, SEATS, SETTING_SK
@@ -32,11 +32,6 @@ RETAINED = {'ENGINEERING_FABLE_RETENTION': 'aws_review',
 def tables(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     with engineering_skills(monkeypatch):
         yield
-
-
-def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
 
 
 def _audits() -> list[tuple[str, str, str]]:
@@ -68,14 +63,14 @@ def test_a_get_after_turning_it_on_reads_the_stored_row(lambda_context: Any) -> 
 
 
 def test_with_aws_review_each_native_seat_would_run_fable(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, **RETAINED)
+    set_env(monkeypatch, **RETAINED)
     seats = _call(lambda_context, 'GET', ROUTE)[1]['seats']
     assert {seat: (shown['applies'], shown['model'], shown['reason']) for seat, shown in seats.items()} == dict.fromkeys(
         sorted(SEATS), (True, 'fable', None))
 
 
 def test_without_aws_review_each_seat_says_why_it_keeps_opus(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, ENGINEERING_MODEL_PRICES=RETAINED['ENGINEERING_MODEL_PRICES'], ENGINEERING_FABLE_RETENTION='default')
+    set_env(monkeypatch, ENGINEERING_MODEL_PRICES=RETAINED['ENGINEERING_MODEL_PRICES'], ENGINEERING_FABLE_RETENTION='default')
     seats = _call(lambda_context, 'GET', ROUTE)[1]['seats']
     assert ({shown['applies'] for shown in seats.values()},
             all('aws_review' in str(shown['reason']) for shown in seats.values())) == ({False}, True)
@@ -93,7 +88,7 @@ def _recorded_in_its_parameter(monkeypatch: pytest.MonkeyPatch, mode: str, *, st
     from engineering import model_choices
     from engineering.runtime.harness.retention_record import RetentionRecords
 
-    _env(monkeypatch, ENGINEERING_FABLE_RETENTION_PARAMETER=RECORD,
+    set_env(monkeypatch, ENGINEERING_FABLE_RETENTION_PARAMETER=RECORD,
          ENGINEERING_MODEL_PRICES=RETAINED['ENGINEERING_MODEL_PRICES'])
     if stale is None:
         monkeypatch.delenv('ENGINEERING_FABLE_RETENTION', raising=False)
@@ -140,7 +135,7 @@ def test_readiness_reads_the_models_the_setting_makes_the_seats_run(lambda_conte
     ``bedrock_models`` check asks Bedrock for; off, the cards' models as before."""
     import agents_handler
 
-    _env(monkeypatch, **RETAINED)
+    set_env(monkeypatch, **RETAINED)
     off = agents_handler._readiness_settings().run_models()
     assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
     on = agents_handler._readiness_settings().run_models()
@@ -149,7 +144,7 @@ def test_readiness_reads_the_models_the_setting_makes_the_seats_run(lambda_conte
 
 
 def test_on_kiro_a_seat_shows_the_listed_fable_or_why_not(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    set_env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
     before = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
     _listed(['claude-opus-5.5', 'claude-fable-5.2'])
     after = _call(lambda_context, 'GET', ROUTE)[1]['seats']['hunter']
@@ -163,7 +158,7 @@ def test_readiness_names_the_listed_fable_a_kiro_seat_runs_with_the_setting_on(l
     with the setting on, so the Kiro check's line names the listed Fable that seat runs; off, none is read."""
     import agents_handler
 
-    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    set_env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
     _listed(['claude-opus-5.5', 'claude-fable-5.2'])
     assert agents_handler._readiness_settings().judgement_kiro == {}
     assert _call(lambda_context, 'PUT', ROUTE, body={'on': True})[0] == 200
@@ -196,7 +191,7 @@ def test_a_failed_change_is_audited_and_answers_503(lambda_context: Any) -> None
 
 def test_a_set_whose_effect_cannot_be_read_is_said_saved(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """voc-eval2's 11:21: saved and audited, the listing's read failing after: 200 with the setting, never 503."""
-    _env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
+    set_env(monkeypatch, ENGINEERING_HARNESS='kiro:hunter', ENGINEERING_KIRO_KEY_PARAMETER='/voc/engineering-kiro/api-key')
     refused = boto3.client('dynamodb', region_name='us-east-1').exceptions.ProvisionedThroughputExceededException(
         {'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'no'}}, 'GetItem')
     with patch.object(kiro_key, 'stored_listing', side_effect=refused):

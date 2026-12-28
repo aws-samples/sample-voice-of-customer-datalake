@@ -13,6 +13,21 @@ def recorded(asked: list[dict[str, Any]], request: dict[str, Any], error: Except
 
 
 @dataclass
+class FakeEventBus:
+    """EventBridge's ``put_events`` (boto3's ``Entries`` keyword): each entry kept in ``entries``, a refused one too;
+    ``fails`` answers every entry refused (``FailedEntryCount`` 1, ``InternalFailure``)."""
+
+    fails: bool = False
+    entries: list[dict[str, Any]] = field(default_factory=list)
+
+    def put_events(self, Entries: list[dict[str, Any]]) -> dict[str, Any]:  # (boto3's keyword)
+        self.entries.extend(Entries)
+        if self.fails:
+            return {'FailedEntryCount': 1, 'Entries': [{'ErrorCode': 'InternalFailure'}]}
+        return {'FailedEntryCount': 0, 'Entries': [{'EventId': 'e-1'}]}
+
+
+@dataclass
 class FakeRows:
     """A low-level DynamoDB client's ``put_item`` and consistent ``get_item`` of one table's rows (``table``), by
     (pk, sk); ``error``: raised by a read instead of its answer."""

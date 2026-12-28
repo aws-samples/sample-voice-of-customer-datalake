@@ -11,6 +11,7 @@ from engineering.bus.senders import judge
 from engineering.runtime.coach_voice import COACH_AGENT, NOTHING_PROPOSED, say_proposal
 from engineering.runtime.launcher import VOICE_SESSION_POLICY, Launcher, RoleSession
 from engineering.runtime.test.conftest import ROLE_ARNS, RUN, FakeSts
+from engineering.test.fake_clients import FakeEventBus
 
 SOURCE = f'voc.engineering/coach/default/{RUN}'
 PROPOSED = {'schema': 'voc-msg/1', 'event_id': new_event_id(), 'ws': 'default', 'run_id': RUN, 'thread_id': 't-1',
@@ -20,21 +21,11 @@ PROPOSED = {'schema': 'voc-msg/1', 'event_id': new_event_id(), 'ws': 'default', 
 ANNOUNCEMENT = {'source': SOURCE, 'message': PROPOSED}
 
 
-class Events:
-    def __init__(self, fails: bool = False) -> None:
-        self.entries: list[dict[str, Any]] = []
-        self.fails = fails
-
-    def put_events(self, Entries: list[dict[str, Any]]) -> dict[str, Any]:  # (boto3's keyword)
-        self.entries.extend(Entries)
-        return {'FailedEntryCount': 1 if self.fails else 0, 'Entries': [{'ErrorCode': 'InternalFailure'}]}
-
-
-def _say(events: Events, sts: FakeSts, announcement: dict[str, Any] | None = ANNOUNCEMENT,
+def _say(events: FakeEventBus, sts: FakeSts, announcement: dict[str, Any] | None = ANNOUNCEMENT,
          bus: str = 'voc-engineering-test') -> tuple[dict[str, Any], list[RoleSession]]:
     sessions: list[RoleSession] = []
 
-    def client_for(session: RoleSession, region: str) -> Events:
+    def client_for(session: RoleSession, region: str) -> FakeEventBus:
         assert region == 'us-west-2'
         sessions.append(session)
         return events
@@ -45,7 +36,7 @@ def _say(events: Events, sts: FakeSts, announcement: dict[str, Any] | None = ANN
 
 
 def test_the_proposal_is_put_from_the_coachs_own_source_on_its_roles_narrowed_session():
-    events, sts = Events(), FakeSts()
+    events, sts = FakeEventBus(), FakeSts()
     said, sessions = _say(events, sts)
     (entry,) = events.entries
     assert (entry['Source'], entry['DetailType'], entry['EventBusName']) == (SOURCE, 'skill.proposed',
@@ -63,14 +54,14 @@ def test_the_proposal_is_put_from_the_coachs_own_source_on_its_roles_narrowed_se
 
 def test_nothing_proposed_no_bus_and_a_refusing_bus_are_outcomes_never_errors():
     sts = FakeSts()
-    assert _say(Events(), sts, announcement=None)[0] == {'published': False, 'reason': NOTHING_PROPOSED}
-    assert _say(Events(), sts, bus='')[0]['published'] is False
+    assert _say(FakeEventBus(), sts, announcement=None)[0] == {'published': False, 'reason': NOTHING_PROPOSED}
+    assert _say(FakeEventBus(), sts, bus='')[0]['published'] is False
     assert sts.calls == []   # (no session for nothing to say)
-    said, _ = _say(Events(fails=True), sts)
+    said, _ = _say(FakeEventBus(fails=True), sts)
     assert (said['published'], 'could not be reached' in said['reason']) == (False, True)
 
 
 def test_an_announcement_off_the_schema_is_not_put():
-    events = Events()
+    events = FakeEventBus()
     said, _ = _say(events, FakeSts(), announcement={'source': SOURCE, 'message': {**PROPOSED, 'type': 'nope'}})
     assert (said['published'], events.entries) == (False, [])

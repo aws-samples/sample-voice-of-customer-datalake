@@ -45,6 +45,12 @@ def engineering_skills(monkeypatch: pytest.MonkeyPatch) -> Generator[tuple[Any, 
             yield client, SkillStore(client, TABLE)
 
 
+def set_env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
+    """Each of ``values`` set in the environment for the test (``monkeypatch.setenv``)."""
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+
+
 def kiro_key_store(monkeypatch: pytest.MonkeyPatch, parameter: str) -> str:
     """The Kiro API key's store configured (inside ``engineering_skills``): a stack key made on moto, and the
     parameter's name and that key given to the API; the key's ARN."""

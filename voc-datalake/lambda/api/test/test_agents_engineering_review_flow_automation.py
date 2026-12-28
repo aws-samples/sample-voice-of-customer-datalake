@@ -7,21 +7,17 @@ from typing import Any
 
 from agents_handler_fixtures import call as _call
 from test_agents_engineering_agents import _seeded, _set_up, env  # noqa: F401 (env: its autouse fixture)
+from test_agents_engineering_start import review_flow
 
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
-from shared.test.test_workflow_engineering import bug_fix
 
 CODE = 'review_flow_needs_a_person'
 ENGINEERING = {'connection': 'shop', 'language': 'python', 'feedback_type': 'bug'}
 
 
 def _review_flow(lambda_context: Any) -> str:
-    definition = {**bug_fix(), 'budget': {'monthly_usd': 50},
-                  'inputs': {'pull_request': {'type': eng_runs.PULL_REQUEST_INPUT, 'required': True}}}
-    status, body = _call(lambda_context, 'POST', '/workflows', body={'definition': definition})
-    assert status == 201, body
-    return str(body['workflow']['workflow_id'])
+    return review_flow(lambda_context, budget={'monthly_usd': 50})
 
 
 def _refused(answer: tuple[int, dict], status: int) -> None:

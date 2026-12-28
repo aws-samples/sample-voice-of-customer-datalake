@@ -455,11 +455,12 @@ def test_the_start_client_waits_under_api_gateways_limit_and_never_retries() -> 
 REVIEW_INPUTS = {'pull_request': {'type': eng_runs.PULL_REQUEST_INPUT, 'required': True}}
 
 
-def _review_flow(lambda_context: Any) -> str:
-    definition = {**bug_fix(), 'inputs': REVIEW_INPUTS}
-    status, body = _call(lambda_context, 'POST', '/workflows', body={'definition': definition})
-    assert status == 201, body
-    return str(body['workflow']['workflow_id'])
+def review_flow(lambda_context: Any, **definition: Any) -> str:
+    """A saved flow that reviews a pull request (``REVIEW_INPUTS``; ``definition`` adds to bug_fix's); its id."""
+    body = {'definition': {**bug_fix(), **definition, 'inputs': REVIEW_INPUTS}}
+    status, answer = _call(lambda_context, 'POST', '/workflows', body=body)
+    assert status == 201, answer
+    return str(answer['workflow']['workflow_id'])
 
 
 def _review_body(workflow_id: str, **change: Any) -> dict[str, Any]:
@@ -472,7 +473,7 @@ def _review_body(workflow_id: str, **change: Any) -> dict[str, Any]:
 def test_a_review_run_sends_its_pull_request_and_the_connections_host_and_no_commit(
         lambda_context: Any, start: tuple[Start, str], connection: str, host: str) -> None:
     client, _ = start
-    workflow_id = _review_flow(lambda_context)
+    workflow_id = review_flow(lambda_context)
     status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id, connection=connection))
     assert status == 202, body
     sent = _sent(client)
@@ -489,7 +490,7 @@ def test_a_review_run_sends_its_pull_request_and_the_connections_host_and_no_com
 def test_a_review_runs_pull_request_off_its_rule_is_400_and_nothing_is_started(
         lambda_context: Any, start: tuple[Start, str], change: dict[str, Any]) -> None:
     client, _ = start
-    workflow_id = _review_flow(lambda_context)
+    workflow_id = review_flow(lambda_context)
     status, _ = _call(lambda_context, 'POST', PATH, body={**_review_body(workflow_id), **change})
     assert (status, client.requests) == (400, [])
 
@@ -497,8 +498,8 @@ def test_a_review_runs_pull_request_off_its_rule_is_400_and_nothing_is_started(
 def test_a_flow_that_reviews_a_pull_request_needs_one_and_another_flow_takes_none(
         lambda_context: Any, start: tuple[Start, str]) -> None:
     client, commit_flow = start
-    review_flow = _review_flow(lambda_context)
-    status, body = _call(lambda_context, 'POST', PATH, body=_body(review_flow))
+    pr_flow = review_flow(lambda_context)
+    status, body = _call(lambda_context, 'POST', PATH, body=_body(pr_flow))
     assert (status, 'this flow reviews a pull request' in body['error'], client.requests) == (400, True, [])
     status, body = _call(lambda_context, 'POST', PATH, body=_review_body(commit_flow))
     assert (status, 'pull_request is for a flow that reviews' in body['error'], client.requests) == (400, True, [])
@@ -507,7 +508,7 @@ def test_a_flow_that_reviews_a_pull_request_needs_one_and_another_flow_takes_non
 def test_a_pull_request_the_start_finds_closed_or_missing_is_409_in_its_words(lambda_context: Any,
                                                                              start: tuple[Start, str]) -> None:
     client, _ = start
-    workflow_id = _review_flow(lambda_context)
+    workflow_id = review_flow(lambda_context)
     message = 'pull request #7 of example-org/shop is merged: only an open one is reviewed'
     client.payload, client.function_error = {'errorType': 'RuntimeRefused', 'errorMessage': message}, 'Unhandled'
     status, body = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id))
@@ -518,7 +519,7 @@ def test_a_pull_request_the_start_finds_closed_or_missing_is_409_in_its_words(la
 def test_only_an_admin_acting_for_themselves_starts_a_review(lambda_context: Any, start: tuple[Start, str],
                                                              caller: dict[str, str]) -> None:
     client, _ = start
-    workflow_id = _review_flow(lambda_context)
+    workflow_id = review_flow(lambda_context)
     status, _ = _call(lambda_context, 'POST', PATH, body=_review_body(workflow_id), claims=caller)
     assert (status, client.requests) == (403, [])
 
