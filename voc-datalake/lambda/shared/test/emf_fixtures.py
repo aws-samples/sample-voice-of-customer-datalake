@@ -27,6 +27,21 @@ def emf_metric_names(stdout: str) -> set[str]:
     return names
 
 
+def emf_surface_counts(stdout: str) -> list[tuple[str, str]]:
+    """The model check's EMF lines in *stdout*, in order: ``(metric, surface)``.
+
+    A model check count (shared/model_config.py, and the product-doc extractor's own) is one EMF line with a
+    ``Surface`` dimension and one metric.
+    """
+    found: list[tuple[str, str]] = []
+    for line in stdout.splitlines():
+        if '"CloudWatchMetrics"' in line and '"Surface"' in line:
+            document = json.loads(line)
+            metric = document['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name']
+            found.append((metric, document['Surface']))
+    return found
+
+
 def cold_start_metric_names(metrics: Metrics, invoke: Callable[[], object], capsys: pytest.CaptureFixture[str]) -> set[str]:
     """The metric names *invoke* flushes as EMF when it is the FIRST call after a cold start.
 

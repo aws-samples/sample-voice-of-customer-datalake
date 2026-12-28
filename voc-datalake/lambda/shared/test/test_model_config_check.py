@@ -18,6 +18,7 @@ import pytest
 from shared import converse, model_config
 from shared.model_config import fallback_chain, get_active_model_id
 from shared.model_pick import NO_MODEL, NoModelAvailable
+from shared.test.emf_fixtures import emf_surface_counts
 from shared.test.model_config_fixtures import stored_model_config
 
 HAIKU55 = 'global.anthropic.claude-haiku-5-5'
@@ -339,13 +340,7 @@ def test_a_model_check_attribute_on_the_picks_row_is_never_read_as_verdicts(monk
 
 def _counts(capsys) -> list[tuple[str, str]]:
     """The model check's EMF lines written so far: ``(metric, surface)``."""
-    found = []
-    for line in capsys.readouterr().out.splitlines():
-        if '"CloudWatchMetrics"' in line and '"Surface"' in line:
-            document = json.loads(line)
-            metric = document['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name']
-            found.append((metric, document['Surface']))
-    return found
+    return emf_surface_counts(capsys.readouterr().out)
 
 
 def test_a_refused_call_is_counted_once_by_its_surface(monkeypatch, capsys):

@@ -8,13 +8,13 @@ a failed later read keeps the verdicts last read (ruling A).
 """
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
 import pytest
 
 from shared import model_pick
+from shared.test.emf_fixtures import emf_surface_counts
 
 from .conftest import (
     DOCUMENTS_DEFAULT_MODEL,
@@ -51,13 +51,8 @@ def _describe(extractor, wire, pending_doc, s3_event, check: object, **wired):
 
 
 def _counts(capsys) -> list[tuple[str, str]]:
-    found = []
-    for line in capsys.readouterr().out.splitlines():
-        if '"CloudWatchMetrics"' in line and '"Surface"' in line:
-            document = json.loads(line)
-            metric = document['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name']
-            found.append((metric, document['Surface']))
-    return found
+    """The model check's EMF lines written so far: ``(metric, surface)``."""
+    return emf_surface_counts(capsys.readouterr().out)
 
 
 def test_nothing_usable_fails_the_document_in_the_checks_words_with_no_model_call(
