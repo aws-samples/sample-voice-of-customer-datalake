@@ -52,7 +52,10 @@ _FORM_REPORT_TAGS = ('form_answers',)
 _VALIDATION_TAGS = ('validation_script', 'validation_results')
 # The product description in the PRD / PR-FAQ / prototype prompts (7.104.00, api/product_context.py).
 _PRODUCT_TAGS = ('product_context',)
-EVERY_TAG = (*_FIRST_TAGS, *_PROTOTYPE_TAGS, *_FORM_DRAFT_TAGS, *_FORM_REPORT_TAGS, *_VALIDATION_TAGS, *_PRODUCT_TAGS)
+# The enrichment model's name and address pass (8.00.00 G122, shared/pii_llm.py): the customer's texts.
+_PII_PASS_TAGS = ('feedback',)
+EVERY_TAG = (*_FIRST_TAGS, *_PROTOTYPE_TAGS, *_FORM_DRAFT_TAGS, *_FORM_REPORT_TAGS, *_VALIDATION_TAGS, *_PRODUCT_TAGS,
+             *_PII_PASS_TAGS)
 
 class TestEveryDataBlockTagIsFenced:
     def test_the_tag_tuple_is_exactly_this_in_this_order(self):

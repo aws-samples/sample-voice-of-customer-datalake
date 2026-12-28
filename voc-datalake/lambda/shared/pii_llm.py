@@ -103,6 +103,8 @@ def _chunks(texts: Iterable[str]) -> list[str]:
     chunks: list[str] = []
     current = ''
     for text in texts:
+        if not text.strip():
+            continue  # a blank text holds no name or address: no call for it
         for start in range(0, len(text), MAX_CALL_CHARS):
             piece = text[start:start + MAX_CALL_CHARS]
             if current and len(current) + len(piece) + 1 > MAX_CALL_CHARS:

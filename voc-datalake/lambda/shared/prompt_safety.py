@@ -61,6 +61,8 @@ DATA_BLOCK_TAGS = (
     # A project's product description (api/product_context.py ``build_product_context_block``, 7.104.00): the fields a
     # person typed or accepted from an extract of the product sources, in the PRD, PR/FAQ and prototype prompts.
     'product_context',
+    # The enrichment model's name and address pass (shared/pii_llm.py, 8.00.00 G122): the customer's texts it reads.
+    'feedback',
 )
 
 _TAG_RE = re.compile(
