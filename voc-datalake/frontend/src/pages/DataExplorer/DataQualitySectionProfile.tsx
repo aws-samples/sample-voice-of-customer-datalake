@@ -7,10 +7,10 @@
  */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import clsx from 'clsx'
 import { formatPercent } from '../../utils/numberFormat'
 import { shareOf } from '../../api/dataQualitySchema'
 import { CountRow } from './DataQualityViews'
+import PressedChoices from '../../components/PressedChoices/PressedChoices'
 import { PROFILE_FACETS, PROFILE_VALUES } from '../../api/dataQualityProfileSchema'
 import type { OverallQuality, SourceQuality } from '../../api/dataQualitySchema'
 import type { ProfileFacet, SourceProfile } from '../../api/dataQualityProfileSchema'
@@ -45,20 +45,6 @@ function ProfileRow({ label, profile, facet, strong = false }: Readonly<{
   return <CountRow label={label} counts={counts} total={profile.profiled} strong={strong} />
 }
 
-function FacetSwitch({ facet, onChange }: Readonly<{ facet: ProfileFacet; onChange: (facet: ProfileFacet) => void }>) {
-  const { t } = useTranslation('dataExplorer')
-  return (
-    <div role="group" aria-label={t('dataQuality.profile.facetGroup')} className="flex flex-wrap gap-2">
-      {PROFILE_FACETS.map((option) => (
-        <button key={option} type="button" aria-pressed={option === facet} onClick={() => onChange(option)}
-          className={clsx('btn btn-sm', option === facet ? 'btn-primary' : 'btn-secondary')}>
-          {t(FACET_LABEL_KEYS[option])}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 interface ProfileProps {
   readonly sources: readonly SourceQuality[]
   readonly overall: OverallQuality
@@ -80,7 +66,9 @@ export default function DataQualitySectionProfile({ sources, overall, sourceName
           {t('dataQuality.profile.notProfiled', { share: formatPercent(shareOf(unprofiled, overall.total), i18n.language) })}
         </p>
       )}
-      <FacetSwitch facet={facet} onChange={setFacet} />
+      <PressedChoices label={t('dataQuality.profile.facetGroup')} choices={PROFILE_FACETS} value={facet} onChange={setFacet}
+        display={(option) => t(FACET_LABEL_KEYS[option])} className="flex flex-wrap gap-2"
+        pressedClassName="btn btn-sm btn-primary" idleClassName="btn btn-sm btn-secondary" />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">{t('dataQuality.profile.tableCaption', { facet: t(FACET_LABEL_KEYS[facet]) })}</caption>

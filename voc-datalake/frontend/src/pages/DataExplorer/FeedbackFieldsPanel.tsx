@@ -10,13 +10,13 @@
  * policy column is left out where every field says `not_applicable`.
  * @module pages/DataExplorer/FeedbackFieldsPanel
  */
-import clsx from 'clsx'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import CollapsibleSection from '../../components/CollapsibleSection/CollapsibleSection'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import PressedChoices from '../../components/PressedChoices/PressedChoices'
 import {
   CATALOGUE_DATASETS, FEEDBACK_CATALOGUE_STALE_MS, catalogueKey, getFeedbackCatalogue,
 } from '../../api/feedbackCatalogueApi'
@@ -158,21 +158,6 @@ function FieldsBody({ dataset }: Readonly<{ dataset: CatalogueDataset }>) {
   return <FieldsTable catalogue={query.data} dataset={dataset} />
 }
 
-/** The dataset switch: a segmented filter (tabs-track, `aria-pressed`). */
-function DatasetSwitch({ dataset, onChange }: Readonly<{ dataset: CatalogueDataset; onChange: (next: CatalogueDataset) => void }>) {
-  const { t } = useTranslation('dataExplorer')
-  return (
-    <div className="tabs-track inline-flex" role="group" aria-label={t('fields.datasets.label')}>
-      {CATALOGUE_DATASETS.map((option) => (
-        <button key={option} type="button" aria-pressed={option === dataset} onClick={() => onChange(option)}
-          className={clsx('tab', option === dataset && 'tab-active')}>
-          {datasetLabel(t, option)}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 export default function FeedbackFieldsPanel() {
   const { t } = useTranslation('dataExplorer')
   const [open, setOpen] = useState(false)
@@ -180,7 +165,10 @@ export default function FeedbackFieldsPanel() {
   return (
     <CollapsibleSection title={t('fields.title')} open={open} onOpenChange={setOpen}>
       <div className="space-y-3">
-        <DatasetSwitch dataset={dataset} onChange={setDataset} />
+        {/* The dataset switch: a segmented filter (tabs-track, `aria-pressed`). */}
+        <PressedChoices label={t('fields.datasets.label')} choices={CATALOGUE_DATASETS} value={dataset} onChange={setDataset}
+          display={(option) => datasetLabel(t, option)} className="tabs-track inline-flex" pressedClassName="tab tab-active"
+          idleClassName="tab" />
         <p className="text-sm text-muted">{datasetDescription(t, dataset)}</p>
         <FieldsBody dataset={dataset} />
       </div>

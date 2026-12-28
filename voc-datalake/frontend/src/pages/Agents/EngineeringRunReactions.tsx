@@ -7,10 +7,9 @@
  *
  * @module pages/Agents/EngineeringRunReactions
  */
-import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import ConfirmedAction from '../../components/ConfirmedAction/ConfirmedAction'
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { ENDED_RUN_STATES, askReactions } from '../../api/engineeringReactionsApi'
 import { engineeringRunsKeys } from '../../api/engineeringRunsApi'
@@ -105,11 +104,9 @@ function Reviewers({ reactions }: Readonly<{ reactions: RunReactions }>) {
 function AskReactions({ runId, status }: Readonly<{ runId: string; status: string }>) {
   const { t } = useTranslation('agents')
   const queryClient = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
   const ended = ENDED_RUN_STATES.includes(status)
   const ask = useMutation({
     mutationFn: () => askReactions(runId),
-    onSettled: () => { setConfirming(false) },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: engineeringRunsKeys.overview(runId) }),
   })
   const failure = (): string => {
@@ -117,23 +114,14 @@ function AskReactions({ runId, status }: Readonly<{ runId: string; status: strin
     return t('engineeringRun.reactions.ask.failed', { reason: serverReason(ask.error) ?? t('engineeringRun.reactions.ask.retry') })
   }
   return (
-    <div className="space-y-1">
-      <button type="button" className="btn btn-secondary" disabled={!ended || ask.isPending}
-        aria-describedby={ended ? undefined : 'engineering-reactions-not-ended'} onClick={() => { setConfirming(true) }}>
-        {t('engineeringRun.reactions.ask.button')}
-      </button>
-      {!ended && <p id="engineering-reactions-not-ended" className="text-[13px] text-muted">{t('engineeringRun.reactions.ask.notEnded')}</p>}
-      <p role="status" className="text-[13px]">
-        {ask.isSuccess && t('engineeringRun.reactions.ask.asked')}
-        {ask.isError && failure()}
-      </p>
-      {confirming && (
-        <ConfirmModal isOpen title={t('engineeringRun.reactions.ask.confirmTitle')}
-          message={t('engineeringRun.reactions.ask.confirmMessage')} confirmLabel={t('engineeringRun.reactions.ask.confirm')}
-          cancelLabel={t('common.cancel')} variant="info" isLoading={ask.isPending}
-          onConfirm={() => { ask.mutate() }} onCancel={() => { setConfirming(false) }} />
-      )}
-    </div>
+    <ConfirmedAction mutation={ask} label={t('engineeringRun.reactions.ask.button')} buttonClassName="btn btn-secondary"
+      disabled={!ended} describedBy={ended ? undefined : 'engineering-reactions-not-ended'}
+      note={!ended && <p id="engineering-reactions-not-ended" className="text-[13px] text-muted">{t('engineeringRun.reactions.ask.notEnded')}</p>}
+      status={<>{ask.isSuccess && t('engineeringRun.reactions.ask.asked')}{ask.isError && failure()}</>}
+      confirm={{
+        title: t('engineeringRun.reactions.ask.confirmTitle'), message: t('engineeringRun.reactions.ask.confirmMessage'),
+        confirmLabel: t('engineeringRun.reactions.ask.confirm'), cancelLabel: t('common.cancel'),
+      }} />
   )
 }
 

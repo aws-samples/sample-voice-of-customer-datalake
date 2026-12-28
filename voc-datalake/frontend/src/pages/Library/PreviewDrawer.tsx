@@ -15,6 +15,7 @@ import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Download, FileText, Loader2, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import BusyIcon from '../../components/BusyIcon/BusyIcon'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { NewTabLink } from '../../components/NewTabLink/NewTabLink'
@@ -69,16 +70,6 @@ function useItemWrites(itemId: string, onDeleted: () => void) {
   return { retry, remove }
 }
 
-function RetryButton({ onRetry, retrying }: Readonly<{ onRetry: () => void; retrying: boolean }>) {
-  const { t } = useTranslation('library')
-  return (
-    <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry} disabled={retrying}>
-      {retrying ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
-      {t('preview.retry')}
-    </button>
-  )
-}
-
 /**
  * Download and Edit details. Read it again sits on the status line and Delete in its own region at the end, so a row
  * holds two buttons (docs/kiro-design-system.md rule 10).
@@ -118,7 +109,12 @@ function DrawerBody({ detail, page, onPage, canWrite, projects, onDeleted, onRel
   return (
     <>
       <StatusLine item={item} retry={canWrite && isItemRetryable(item)
-        ? <RetryButton onRetry={() => writes.retry.mutate()} retrying={writes.retry.isPending} />
+        ? (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => writes.retry.mutate()} disabled={writes.retry.isPending}>
+            <BusyIcon busy={writes.retry.isPending} Icon={RotateCcw} size={14} />
+            {t('preview.retry')}
+          </button>
+        )
         : null} />
       {writes.retry.isError ? <p role="alert" className="text-sm text-danger">{libraryFailureText(t, libraryFailure(writes.retry.error))}</p> : null}
       <Actions detail={detail} canWrite={canWrite} onEdit={() => setEditing(true)} />

@@ -12,7 +12,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
+import ConfirmedAction from '../../../components/ConfirmedAction/ConfirmedAction'
 import { apiErrorStatus } from '../../../api/apiErrorStatus'
 import { engineeringCurationApi, engineeringCurationKeys } from '../../../api/engineeringCurationApi'
 import { serverReason } from '../../../lib/errors'
@@ -54,27 +54,20 @@ function WeekRecord({ learn }: Readonly<{ learn: LearnRecord }>) {
 function StartLearn({ flow }: Readonly<{ flow: string }>) {
   const { t } = useTranslation('agents')
   const queryClient = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
   const start = useMutation({
     mutationFn: () => engineeringCurationApi.startLearn(flow),
-    onSettled: () => { setConfirming(false) },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: engineeringCurationKeys.learn(flow, '') }),
   })
   return (
-    <div className="space-y-1">
-      <button type="button" className="btn btn-secondary btn-sm" disabled={start.isPending} onClick={() => { setConfirming(true) }}>
-        {t('curation.learn.start')}
-      </button>
-      <p role="status" className="text-[13px]">
+    <ConfirmedAction mutation={start} label={t('curation.learn.start')} buttonClassName="btn btn-secondary btn-sm"
+      status={<>
         {start.isSuccess && t('curation.learn.started', { week: start.data })}
         {start.isError && t('curation.learn.refused', { reason: serverReason(start.error) ?? t('curation.retry') })}
-      </p>
-      {confirming && (
-        <ConfirmModal isOpen variant="info" title={t('curation.learn.confirmTitle')} message={t('curation.learn.confirmMessage')}
-          confirmLabel={t('curation.learn.start')} cancelLabel={t('common.cancel')} isLoading={start.isPending}
-          onConfirm={() => { start.mutate() }} onCancel={() => { setConfirming(false) }} />
-      )}
-    </div>
+      </>}
+      confirm={{
+        title: t('curation.learn.confirmTitle'), message: t('curation.learn.confirmMessage'),
+        confirmLabel: t('curation.learn.start'), cancelLabel: t('common.cancel'),
+      }} />
   )
 }
 
