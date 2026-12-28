@@ -19,6 +19,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
 import { DocumentSchema, holderOf, WRITE_ACTIONS } from './audit-row-guard';
+import { PolicyStatementSchema, StatementResourceSchema } from './policy-statement-schema';
 
 /** The model check's partition (lambda/shared/model_pick.py `CHECK_KEY`). */
 export const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';
@@ -45,10 +46,8 @@ const DENIED_ACTIONS = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Del
 /** The operators a grant holds LeadingKeys with (lib/utils/table-write-grants.ts and the hand-written statements). */
 const KEY_OPERATORS = ['ForAllValues:StringLike', 'ForAllValues:StringEquals', 'StringLike', 'StringEquals'];
 
-const StatementSchema = z.looseObject({
-  Effect: z.string().optional(),
-  Action: z.union([z.string(), z.array(z.string())]).optional(),
-  Resource: z.union([z.string(), z.array(z.unknown())]).optional(),
+const StatementSchema = PolicyStatementSchema.extend({
+  Resource: StatementResourceSchema,
   Condition: z.record(z.string(), z.unknown()).optional(),
 });
 const KeysSchema = z.looseObject({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) });

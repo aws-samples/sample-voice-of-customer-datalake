@@ -210,11 +210,15 @@ export function processingLayerOf(stack: cdk.Stack, given: lambda.ILayerVersion 
   return found;
 }
 
-/** What every daily job is given: the stack's naming, its layer, the key and voc-aggregates (its one write). */
-export interface DailyJobProps {
+/** What every Processing-stack job is given: the stack's naming, its layer and the key. */
+export interface JobWorkerProps {
   uniqueName: (baseName: string) => string;
   layer: lambda.ILayerVersion;
   kmsKey: kms.IKey;
+}
+
+/** What every daily job is given: a job's props and voc-aggregates (its one write). */
+export interface DailyJobProps extends JobWorkerProps {
   aggregatesTable: dynamodb.ITable;
 }
 

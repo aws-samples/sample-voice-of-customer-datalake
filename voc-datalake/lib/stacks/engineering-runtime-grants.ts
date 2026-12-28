@@ -30,6 +30,12 @@ function inEngineeringPartitions(role: iam.IRole, pick: (keys: EngineeringKeys) 
   return { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, pick) } };
 }
 
+/** The statement allowing `actions` on `table`, held to `pick`'s partitions ({@link inEngineeringPartitions}). */
+function partitionStatement(role: iam.IRole, sid: string, actions: string[], table: dynamodb.ITable,
+  pick: (keys: EngineeringKeys) => string): iam.PolicyStatement {
+  return new iam.PolicyStatement({ sid, actions, resources: [table.tableArn], conditions: inEngineeringPartitions(role, pick) });
+}
+
 /**
  * The spend ledger's rows (engineering/spend.py): the session store ADDs to them in the same transaction as each
  * priced write of a session (a transaction is authorised by its items' own actions), so every role that saves a
@@ -38,12 +44,8 @@ function inEngineeringPartitions(role: iam.IRole, pick: (keys: EngineeringKeys) 
  * is a statement of its own, grantBudgetWork's SpendTotals).
  */
 function grantSpendLedger(role: iam.IRole, table: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'SpendLedger',
-    actions: ['dynamodb:UpdateItem'],
-    resources: [table.tableArn],
-    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
-  }));
+  role.addToPrincipalPolicy(partitionStatement(role, 'SpendLedger', ['dynamodb:UpdateItem'], table,
+    (keys) => keys.spendPartitions));
 }
 
 /**
@@ -110,31 +112,19 @@ function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement
 export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITable, agentsTable: dynamodb.ITable): void {
   // A flow's month total, read by GetItem for its budget's alerts and the hard cap (spend.py flow_month_usd); never a
   // Query of a month.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'SpendTotals',
-    actions: ['dynamodb:GetItem'],
-    resources: [engineeringTable.tableArn],
-    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
-  }));
+  role.addToPrincipalPolicy(partitionStatement(role, 'SpendTotals', ['dynamodb:GetItem'], engineeringTable,
+    (keys) => keys.spendPartitions));
   // (8.00.00, lambda/engineering/budget_holds.py) The hard cap's holds: a month's HOLD# rows read by one Query of the
   // spend partition (a key range, never the ledger's DAY# rows), so a tick gives back the holds of runs that died
   // before their run was written. Their writes are the SpendLedger statement's UpdateItem.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'SpendHolds',
-    actions: ['dynamodb:Query'],
-    resources: [engineeringTable.tableArn],
-    conditions: inEngineeringPartitions(role, (keys) => keys.spendPartitions),
-  }));
+  role.addToPrincipalPolicy(partitionStatement(role, 'SpendHolds', ['dynamodb:Query'], engineeringTable,
+    (keys) => keys.spendPartitions));
   // The budget alerts' claims and their close (spend.py claim_alert, alert_sent), in a partition of their own: the
   // delivery role has no grant on it, and the bus's table-wide roles an explicit Deny (engineering-bus.ts
   // denyCostRows), so no other writer can make, and so mute, an alert.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'BudgetAlerts',
-    // (GetItem: a refused claim reads back the row it found, ReturnValuesOnConditionCheckFailure)
-    actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
-    resources: [engineeringTable.tableArn],
-    conditions: inEngineeringPartitions(role, (keys) => keys.budgetAlertPartitions),
-  }));
+  // (GetItem: a refused claim reads back the row it found, ReturnValuesOnConditionCheckFailure)
+  role.addToPrincipalPolicy(partitionStatement(role, 'BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+    engineeringTable, (keys) => keys.budgetAlertPartitions));
   // The administrators' engineering settings (engineering/settings.py): the hard cap's row, and since 7.58.00 and
   // 7.616.00 the roles' models and the Fable switch beside it, read at a budgeted start; since 8.00.00 the run's
   // scope's own (the deployment's partition, or any one workspace's). The Agents API writes them. GetItem only.
@@ -299,10 +289,8 @@ export function grantKiroListingReads(role: iam.IRole, agentsTable: dynamodb.ITa
  * its run's keys, and writes none.
  */
 function grantChildRuns(role: iam.IRole, table: dynamodb.ITable, workspaceBucket: s3.IBucket): void {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'RunsListRows', actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'], resources: [table.tableArn],
-    conditions: inEngineeringPartitions(role, (keys) => keys.runlistPartitions),
-  }));
+  role.addToPrincipalPolicy(partitionStatement(role, 'RunsListRows', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], table,
+    (keys) => keys.runlistPartitions));
   const picks: readonly (readonly [string, string, (keys: EngineeringKeys) => string])[] = [
     ['RestartReadsPatches', 's3:GetObject', (keys) => keys.patches],
     // 7.53.00: a Kiro agent's saved session, copied beside its seed (the child's agent session/loads it).

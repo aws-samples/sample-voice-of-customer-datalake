@@ -43,21 +43,31 @@ const PROCESSOR_DROP_COUNT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`];
  * (lambda/shared/enrichment_pending.py): `ENRICH_PENDING`, and one workspace id's `WS#{ws}#ENRICH_PENDING`. */
 export const ENRICH_PENDING_PARTITIONS = ['ENRICH_PENDING', `WS#${WORKSPACE_ID_PATTERN}#ENRICH_PENDING`] as const;
 
+/** An UpdateItem on voc-workspaces under `conditions`, asking for nothing back (`dynamodb:ReturnValues` NONE). */
+function grantWorkspacesUpdate(role: iam.IGrantable, workspacesTable: dynamodb.ITable,
+  conditions: Record<string, Record<string, unknown>>): void {
+  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:UpdateItem'],
+    resources: [workspacesTable.tableArn],
+    conditions: { ...conditions, StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } },
+  }));
+}
+
+/** {@link grantWorkspacesUpdate} of `attributes` alone, on a workspace's control partition (`WS#{one id}`). */
+function grantControlRowUpdate(role: iam.IGrantable, workspacesTable: dynamodb.ITable, attributes: string[]): void {
+  grantWorkspacesUpdate(role, workspacesTable, {
+    'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROCESSOR_DROP_COUNT_PARTITIONS },
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+  });
+}
+
 /** With the hard delete on (VocProcessingStack): the processor adds the messages it drops for a deleting workspace to
  * that workspace's drop counter, once per batch (lambda/processor/handler.py `DroppedPerWorkspace`): UpdateItem of
  * `dropped` alone, nothing returned (`dynamodb:ReturnValues` NONE), on `WS#{one id}` rows. IAM cannot pin the sort key,
  * so it reaches any row of a workspace's control partition (META, a member's row), only ever to add a `dropped`
  * number; the code writes `WSDELETE_DROPS` alone, and only while it exists. No access to the job rows (`WSDELETE`). */
 export function grantProcessorDropCount(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
-  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['dynamodb:UpdateItem'],
-    resources: [workspacesTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROCESSOR_DROP_COUNT_PARTITIONS },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PROCESSOR_DROP_COUNT_ATTRIBUTES },
-      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
-    },
-  }));
+  grantControlRowUpdate(role, workspacesTable, PROCESSOR_DROP_COUNT_ATTRIBUTES);
 }
 
 /** What a hold writes (lambda/shared/held_messages.py `HELD_ATTRIBUTES`, LOCKSTEP): the held row's key and its own
@@ -78,15 +88,7 @@ export function grantProcessorHold(role: iam.IGrantable, workspacesTable: dynamo
     resources: [workspacesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION] } },
   }));
-  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['dynamodb:UpdateItem'],
-    resources: [workspacesTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PROCESSOR_DROP_COUNT_PARTITIONS },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PROCESSOR_HOLD_ATTRIBUTES },
-      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
-    },
-  }));
+  grantControlRowUpdate(role, workspacesTable, PROCESSOR_HOLD_ATTRIBUTES);
 }
 
 export interface ProcessorRoleProps {
@@ -211,13 +213,7 @@ export const STALE_DAY_ATTRIBUTES = ['pk', 'sk', 'stale_days'];
  * job row it reached would only gain day strings). On every deployment (a cancel works whatever the hard delete flag);
  * pay per use, one write per new day per container. */
 function grantStaleDayRecord(role: iam.IGrantable, workspacesTable: dynamodb.ITable): void {
-  role.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['dynamodb:UpdateItem'],
-    resources: [workspacesTable.tableArn],
-    conditions: {
-      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION],
-        'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
-      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
-    },
-  }));
+  grantWorkspacesUpdate(role, workspacesTable, {
+    'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DELETE_JOB_PARTITION], 'dynamodb:Attributes': STALE_DAY_ATTRIBUTES },
+  });
 }

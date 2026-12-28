@@ -44,6 +44,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
 import { LOG_RETENTION } from '../utils/log-retention';
+import { tableKeyStatement } from '../utils/dynamodb-key-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import { ENGINEERING_CACHE_PREFIX, engineeringCacheWriterRoleName } from './core-buckets';
@@ -148,17 +149,8 @@ function grantClaims(role: iam.Role, props: EngineeringCacheProps): void {
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE', 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'CacheClaimsKey',
-    actions: ['kms:Decrypt', 'kms:GenerateDataKey'],
-    resources: [props.kmsKey.keyArn],
-    conditions: {
-      StringEquals: {
-        'kms:ViaService': `dynamodb.${cdk.Stack.of(role).region}.amazonaws.com`,
-        'kms:EncryptionContext:aws:dynamodb:tableName': props.engineeringTable.tableName,
-      },
-    },
-  }));
+  role.addToPrincipalPolicy(tableKeyStatement('CacheClaimsKey', ['kms:Decrypt', 'kms:GenerateDataKey'], props.kmsKey,
+    props.engineeringTable, cdk.Stack.of(role).region));
 }
 
 /** voc-engineering-cache and its role; the caller grants the invoke (the runtime's role, by name). */

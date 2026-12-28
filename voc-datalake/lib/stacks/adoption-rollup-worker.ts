@@ -41,6 +41,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
+import { projectedQuery } from '../utils/table-write-grants';
 import { createDailyJob, grantInvokeByName } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantMigrationMarkRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -76,22 +77,6 @@ export interface AdoptionRollupWorkerProps {
   workspacesTable: dynamodb.ITable;
   conversationsTable: dynamodb.ITable;
   agentsTable: dynamodb.ITable;
-}
-
-/** A projected Query: `actions` Query on `resource`, of `partitions` and `attributes` only (also the counters' daily
- *  check's listing read, aggregates-check-worker.ts). */
-export function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
-  return new iam.PolicyStatement({
-    sid,
-    actions: ['dynamodb:Query'],
-    resources: [resource],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
-      // Without it a Query that names no attribute would pass the ForAllValues test above and read whole rows.
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    },
-  });
 }
 
 /** The rollup's reads: every one a Query, each held to its partitions and attributes (or, the conversations, a count). */

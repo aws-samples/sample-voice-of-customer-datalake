@@ -65,6 +65,7 @@ import { Construct } from 'constructs';
 
 import { booleanContextFlag } from '../utils/context-flag';
 import { ENGINEERING_CI_LAYER_DIR, SIGNING_LAYER_DIR, dependencyLayer } from '../utils/dependency-layers';
+import { tableKeyStatement } from '../utils/dynamodb-key-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
@@ -446,15 +447,6 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
   }));
   // The claim rows' encryption: through DynamoDB alone (it encrypts nothing in S3), and for voc-engineering alone
   // (DynamoDB puts the table's name in the encryption context).
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'WriteClaimsKey',
-    actions: ['kms:GenerateDataKey'],
-    resources: [props.kmsKey.keyArn],
-    conditions: {
-      StringEquals: {
-        'kms:ViaService': `dynamodb.${region}.amazonaws.com`,
-        'kms:EncryptionContext:aws:dynamodb:tableName': props.engineeringTable.tableName,
-      },
-    },
-  }));
+  role.addToPrincipalPolicy(tableKeyStatement('WriteClaimsKey', ['kms:GenerateDataKey'], props.kmsKey,
+    props.engineeringTable, region));
 }

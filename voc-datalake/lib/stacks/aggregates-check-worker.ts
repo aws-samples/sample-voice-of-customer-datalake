@@ -32,7 +32,6 @@ import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
@@ -40,12 +39,13 @@ import { Construct } from 'constructs';
 import { AGGREGATES_CHECK_FUNCTION_BASE_NAME, AGGREGATES_REBUILD_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
-import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { createDailyJob, grantInvokeByName, jobLambdaCode, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { grantKeyScopedWrites, projectedQuery } from '../utils/table-write-grants';
+import {
+  createDailyJob, type DailyJobProps, grantInvokeByName, jobLambdaCode, scheduleWorker, workerRole,
+} from '../utils/worker-lambda';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
-import { projectedQuery } from './adoption-rollup-worker';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { WORKSPACE_DATE_PARTITIONS } from './workspace-export-worker';
 
@@ -83,12 +83,8 @@ const WORKSPACE_JOB_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#JOB#category_reproce
 /** The partition of voc-workspaces that lists every workspace (lambda/shared/platform_workspaces.py `LISTING_PK`). */
 const WORKSPACE_LISTING_PK = 'WORKSPACES';
 
-export interface AggregatesWorkersProps {
-  uniqueName: (baseName: string) => string;
-  layer: lambda.ILayerVersion;
-  kmsKey: kms.IKey;
+export interface AggregatesWorkersProps extends DailyJobProps {
   feedbackTable: dynamodb.ITable;
-  aggregatesTable: dynamodb.ITable;
   workspacesTable: dynamodb.ITable;
 }
 

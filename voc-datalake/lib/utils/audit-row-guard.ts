@@ -58,6 +58,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
+import { PolicyStatementSchema, StatementResourceSchema } from './policy-statement-schema';
 import { addRoleDeny } from './role-denies';
 import { PIN_FORM_LOOKUP_POLICY_ID, WORKSPACE_RESOLUTION_POLICY_ID } from './workspace-resolution-grants';
 
@@ -281,12 +282,7 @@ export function auditRowGuardFor(tables: AuditRowTables): AuditGuardOptions {
   return { tables: TABLE_KEYS.flatMap((key) => tables[key] ?? []), writers, idReplacers };
 }
 
-const StatementSchema = z.looseObject({
-  Effect: z.string().optional(),
-  Action: z.union([z.string(), z.array(z.string())]).optional(),
-  Resource: z.union([z.string(), z.array(z.unknown())]).optional(),
-  Condition: z.unknown().optional(),
-});
+const StatementSchema = PolicyStatementSchema.extend({ Resource: StatementResourceSchema });
 /** A policy document's statements, each still to be parsed (one-writer-rows.ts reads them too). */
 export const DocumentSchema = z.looseObject({ Statement: z.array(z.unknown()).optional() }).optional();
 

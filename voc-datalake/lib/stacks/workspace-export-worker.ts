@@ -86,7 +86,7 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { grantInvokeByName, type JobWorkerProps, workerRole } from '../utils/worker-lambda';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import {
   engineeringExportedAgentPartitionsOf, engineeringObjectsOf, type WorkspaceDeleteEngineering,
@@ -186,10 +186,7 @@ export const CONTROL_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`, `AUDIT#WS#${WOR
 const EXPORT_OBJECT_ACTIONS = ['s3:PutObject', 's3:PutObjectTagging', 's3:GetObject', 's3:AbortMultipartUpload',
   's3:ListMultipartUploadParts'];
 
-export interface WorkspaceExportWorkerProps {
-  uniqueName: (baseName: string) => string;
-  layer: lambda.ILayerVersion;
-  kmsKey: kms.IKey;
+export interface WorkspaceExportWorkerProps extends JobWorkerProps {
   feedbackTable: dynamodb.ITable;
   aggregatesTable: dynamodb.ITable;
   workspacesTable: dynamodb.ITable;

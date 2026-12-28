@@ -39,6 +39,7 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
+import { tableKeyStatement } from '../utils/dynamodb-key-grant';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
@@ -112,15 +113,8 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }),
   ]) role.addToPrincipalPolicy(statement);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'ProposalRowsKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [props.kmsKey.keyArn],
-    conditions: {
-      StringEquals: {
-        'kms:ViaService': `dynamodb.${cdk.Stack.of(role).region}.amazonaws.com`,
-        'kms:EncryptionContext:aws:dynamodb:tableName': table.tableName,
-      },
-    },
-  }));
+  role.addToPrincipalPolicy(tableKeyStatement('ProposalRowsKey', ['kms:Decrypt', 'kms:GenerateDataKey'], props.kmsKey,
+    table, cdk.Stack.of(role).region));
 }
 
 /**

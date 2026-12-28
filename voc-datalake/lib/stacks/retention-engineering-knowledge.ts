@@ -17,9 +17,9 @@
  * Each list held to the Python's by lambda/jobs/retention/test/test_engineering_knowledge_erasure.py.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as iam from 'aws-cdk-lib/aws-iam';
 
-import { keyScopedWriteStatement } from '../utils/table-write-grants';
+import { keyScopedWriteStatement, projectedQuery } from '../utils/table-write-grants';
 
 /** What the walk reads of a scope's connections in voc-agents (`CONNECTIONS#<scope>` / `CONNECTION#<id>`): their keys
  *  alone (engineering_knowledge.py `_LIST_READ`). */
@@ -43,20 +43,10 @@ interface KnowledgePartitions { connections: string[]; repos: string[] }
  */
 export function grantKnowledgePacks(policy: iam.ManagedPolicy, engineeringTable: dynamodb.ITable,
   agentsTable: dynamodb.ITable, partitions: KnowledgePartitions): void {
-  const query = (sid: string, table: dynamodb.ITable, leading: string[], attributes: string[]) =>
-    new iam.PolicyStatement({
-      sid,
-      actions: ['dynamodb:Query'],
-      resources: [table.tableArn],
-      conditions: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': leading },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
-        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      },
-    });
   policy.addStatements(
-    query('QueryKnowledgeConnections', agentsTable, partitions.connections, KNOWLEDGE_CONNECTION_ATTRIBUTES),
-    query('QueryKnowledgePackPeople', engineeringTable, partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES),
+    projectedQuery('QueryKnowledgeConnections', agentsTable.tableArn, partitions.connections,
+      KNOWLEDGE_CONNECTION_ATTRIBUTES),
+    projectedQuery('QueryKnowledgePackPeople', engineeringTable.tableArn, partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES),
     keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES,
       { noReturnValues: true }),
   );

@@ -66,6 +66,22 @@ export function exactReadStatement(table: dynamodb.ITable, reads: readonly Table
   });
 }
 
+/** A projected Query: a Query on `resource`, of `partitions` and `attributes` only (the adoption rollup's reads, the
+ *  counters' daily check's listing read, the retention worker's engineering reads). */
+export function projectedQuery(sid: string, resource: string, partitions: string[], attributes: string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid,
+    actions: ['dynamodb:Query'],
+    resources: [resource],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+      // Without it a Query that names no attribute would pass the ForAllValues test above and read whole rows.
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
+
 /** One Allow of `writes` on the table itself (never its indexes: a write names the table), plus the key actions. */
 function addWriteStatement(
   table: dynamodb.ITable, grantee: iam.IGrantable, writes: readonly TableWrite[],

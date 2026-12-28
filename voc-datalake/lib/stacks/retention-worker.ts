@@ -194,7 +194,7 @@ import {
 import { engineeringErasurePartitionsOf, erasureScopesOf } from '../utils/migration-default';
 import { RETENTION_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { retentionCode } from './retention-bundle';
-import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
+import { grantKeyScopedWrites, keyScopedWriteStatement, projectedQuery } from '../utils/table-write-grants';
 import { IDENTITY_PARTITIONS } from '../utils/identity-rows';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
@@ -542,23 +542,12 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     description: 'The retention worker\'s erasure of the engineering agents\' review ids and memory',
     roles: [role],
   });
-  const attributeQuery = (sid: string, table: dynamodb.ITable, partitions: string[], attributes: string[]) =>
-    new iam.PolicyStatement({
-      sid,
-      actions: ['dynamodb:Query'],
-      resources: [table.tableArn],
-      conditions: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
-        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      },
-    });
   const partitions = engineeringErasurePartitionsOf();
-  walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, partitions.issueClaims,
+  walks.addStatements(projectedQuery('QueryIssueRunClaims', agentsTable.tableArn, partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES));
   walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES, { noReturnValues: true }));
-  walks.addStatements(attributeQuery('QueryEngineeringRuns', engineeringTable, partitions.runReads,
+  walks.addStatements(projectedQuery('QueryEngineeringRuns', engineeringTable.tableArn, partitions.runReads,
     ENGINEERING_RUN_ATTRIBUTES));
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.runUpdates,
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));

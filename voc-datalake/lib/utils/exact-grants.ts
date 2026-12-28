@@ -48,6 +48,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
+import { PolicyStatementSchema } from './policy-statement-schema';
 import { withoutUnusedQualifierWildcards } from './unqualified-invoke';
 
 /** What each grant wildcard this module replaces becomes, for every role. */
@@ -98,13 +99,7 @@ const WILDCARDS = new Set<string>(Object.keys(EXACT_ACTIONS));
 const isGrantWildcard = (action: string): action is GrantWildcard => WILDCARDS.has(action);
 const INDEX_WILDCARD = '/index/*';
 
-const StatementSchema = z.looseObject({
-  Effect: z.string().optional(),
-  Action: z.union([z.string(), z.array(z.string())]).optional(),
-  Resource: z.unknown().optional(),
-  Condition: z.unknown().optional(),
-});
-type Statement = z.infer<typeof StatementSchema>;
+type Statement = z.infer<typeof PolicyStatementSchema>;
 const IndexListSchema = z.array(z.looseObject({ indexName: z.string() })).optional();
 
 const actionsOf = (statement: Statement): string[] =>
@@ -207,7 +202,7 @@ function withoutQualifierWildcards(resource: unknown, actions: readonly string[]
 function rewriteStatement(
   raw: RawStatement, needs: readonly GrantNeeds[], context: IResolveContext, root: IConstruct,
 ): Rewritten {
-  const parsed = StatementSchema.safeParse(raw);
+  const parsed = PolicyStatementSchema.safeParse(raw);
   if (!parsed.success) return { statement: raw, dynamoKms: [] };
   const statement = parsed.data;
   if ((statement.Effect ?? 'Allow') !== 'Allow' || statement.Action === undefined) return { statement: raw, dynamoKms: [] };
@@ -223,14 +218,14 @@ function rewriteStatement(
 }
 
 const usesDynamoDb = (statements: readonly unknown[]) => statements.some((raw) => {
-  const parsed = StatementSchema.safeParse(raw);
+  const parsed = PolicyStatementSchema.safeParse(raw);
   return parsed.success && (parsed.data.Effect ?? 'Allow') === 'Allow'
     && actionsOf(parsed.data).some((action) => action.startsWith('dynamodb:'));
 });
 
 /** An unconditioned Allow carrying a KMS wildcard that has DynamoDB-only actions ({@link DYNAMODB_KMS_ACTIONS}). */
 const hasDynamoKmsWildcard = (raw: unknown): boolean => {
-  const parsed = StatementSchema.safeParse(raw);
+  const parsed = PolicyStatementSchema.safeParse(raw);
   return parsed.success && (parsed.data.Effect ?? 'Allow') === 'Allow' && parsed.data.Condition === undefined
     && actionsOf(parsed.data).some((action) => isGrantWildcard(action) && DYNAMODB_KMS_ACTIONS[action] !== undefined);
 };
