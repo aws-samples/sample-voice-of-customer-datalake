@@ -21,6 +21,7 @@ from engineering.runtime.test.test_engineering_runtime_handler import (
     _handing_on_launches,
     _runs,
 )
+from engineering.test.fake_clients import RecordingGets
 from shared import tables
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, ai_mode_key
 
@@ -30,20 +31,17 @@ REAL_START_DIAL = handler._start_dial
 MODES = {'admin-1': MODE_AI_DRIVEN, 'admin-2': MODE_AI_ASSISTED}
 
 
-class Aggregates:
+class Aggregates(RecordingGets):
     """voc-aggregates as the dial reads it: one way-of-working row per person, or a read that fails."""
 
     def __init__(self, rows: dict[str, str] | None = None, *, fails: bool = False) -> None:
+        throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'GetItem')
+        super().__init__(throttled if fails else None)
         self.rows = rows or {}
-        self.fails = fails
-        self.asked: list[dict[str, Any]] = []
 
-    def get_item(self, **request: Any) -> dict[str, Any]:
-        self.asked.append(request)
-        if self.fails:
-            raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'GetItem')
+    def item(self, request: dict[str, Any]) -> dict[str, Any] | None:
         found = next((mode for sub, mode in self.rows.items() if ai_mode_key(sub) == request['Key']), None)
-        return {'Item': {'mode': found}} if found is not None else {}
+        return {'mode': found} if found is not None else None
 
 
 def _meta(run_id: str) -> dict[str, Any]:

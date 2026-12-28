@@ -10,11 +10,15 @@ from typing import Any
 
 import pytest
 
-from engineering.board.test.table import TABLE
 from engineering.knowledge.notes import Note
 from engineering.knowledge.test.fixtures import BUCKET
 from engineering.runtime.listing import LISTING_FILE, Listing, listing_body
-from engineering.runtime.test.test_engineering_understand_carry import LATER, V1_TESTS
+from engineering.runtime.test.test_engineering_understand_carry import (
+    LATER,
+    V1_TESTS,
+    drafted_at_approval,
+    waiting_at_approval,
+)
 from engineering.runtime.test.test_engineering_understand_end import (
     ADMIN,
     CONN,
@@ -26,7 +30,6 @@ from engineering.runtime.test.test_engineering_understand_end import (
     World,
     _fan_out,
     _key,
-    _meta,
     _notes,
     _task,
     world,
@@ -50,11 +53,7 @@ def _web_run(world: World, run_id: str, notes: tuple[Note, ...], listing: bytes 
              recorded: bool = True) -> None:
     """An Understand run waiting at its approval step, its web mapper done with ``notes`` and (when given) its
     listing, recorded on its task unless ``recorded`` is False; then its draft."""
-    from engineering.runtime.understand_end import DRAFTED, draft_pack
-    _meta(world, run_id, status='needs_human')
-    world.client.update_item(
-        TableName=TABLE, Key={'pk': {'S': f'WS#default#RUN#{run_id}'}, 'sk': {'S': 'META'}},
-        UpdateExpression='SET needs_human = :reason', ExpressionAttributeValues={':reason': {'S': 'flow:approval'}})
+    waiting_at_approval(world, run_id)
     _fan_out(world, (WEB,), run_id)
     notes_key = _key(WEB, 'mapper-1', run_id=run_id)
     keys = [notes_key]
@@ -64,9 +63,7 @@ def _web_run(world: World, run_id: str, notes: tuple[Note, ...], listing: bytes 
             keys.append(_listing_key(run_id))
     _task(world, 't-1', WEB, tuple(keys), agent='mapper-1', run_id=run_id)
     _notes(world, notes_key, *notes)
-    drafts = draft_pack(run_id, client=world.client, table=TABLE, workspace=world.workspace, store=world.store(),
-                        at_approval=True)
-    assert drafts.outcome == DRAFTED
+    drafted_at_approval(world, run_id)
 
 
 def _later_pack(world: World, listing: bytes | None, *, recorded: bool = True) -> dict[str, Any]:

@@ -31,13 +31,25 @@ V1_TESTS = Note('test-strategy', WEB, 'Tests sit beside the code.', (f'{WEB}/tes
 LATER = Note('convention', WEB, 'Routes are named by their path.', (f'{WEB}/src/routes/home.ts:1',), 'naming')
 
 
-def _run_at_approval(world: World, run_id: str, *web_notes: Note) -> None:
-    """An Understand run whose mappers are done, waiting at its flow's approval step, then its draft."""
-    from engineering.runtime.understand_end import DRAFTED, draft_pack
+def waiting_at_approval(world: World, run_id: str) -> None:
+    """Understand run ``run_id`` waiting at its flow's approval step."""
     _meta(world, run_id, status='needs_human')
     world.client.update_item(
         TableName=TABLE, Key={'pk': {'S': f'WS#default#RUN#{run_id}'}, 'sk': {'S': 'META'}},
         UpdateExpression='SET needs_human = :reason', ExpressionAttributeValues={':reason': {'S': 'flow:approval'}})
+
+
+def drafted_at_approval(world: World, run_id: str) -> None:
+    """Run ``run_id``'s draft at its approval step, drafted."""
+    from engineering.runtime.understand_end import DRAFTED, draft_pack
+    drafts = draft_pack(run_id, client=world.client, table=TABLE, workspace=world.workspace, store=world.store(),
+                        at_approval=True)
+    assert drafts.outcome == DRAFTED
+
+
+def _run_at_approval(world: World, run_id: str, *web_notes: Note) -> None:
+    """An Understand run whose mappers are done, waiting at its flow's approval step, then its draft."""
+    waiting_at_approval(world, run_id)
     _fan_out(world, (WEB, API), run_id)
     keys = {}
     for task_id, package, agent in (('t-1', WEB, 'mapper-1'), ('t-2', API, 'mapper-2')):
@@ -45,9 +57,7 @@ def _run_at_approval(world: World, run_id: str, *web_notes: Note) -> None:
         _task(world, task_id, package, (keys[package],), agent=agent, run_id=run_id)
     _notes(world, keys[WEB], *web_notes)
     _notes(world, keys[API], API_NOTE)
-    drafts = draft_pack(run_id, client=world.client, table=TABLE, workspace=world.workspace, store=world.store(),
-                        at_approval=True)
-    assert drafts.outcome == DRAFTED
+    drafted_at_approval(world, run_id)
 
 
 def v2_after_a_later_run(world: World) -> Any:

@@ -12,6 +12,24 @@ def recorded(asked: list[dict[str, Any]], request: dict[str, Any], error: Except
         raise error
 
 
+class RecordingGets:
+    """A table's ``get_item``: each request kept in ``asked``, then ``error`` raised when there is one, else the row
+    ``item`` finds for it answered (None: no such row)."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.asked: list[dict[str, Any]] = []
+
+    def item(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        """The row ``request`` reads (each fake's own)."""
+        raise NotImplementedError
+
+    def get_item(self, **request: Any) -> dict[str, Any]:
+        recorded(self.asked, request, self.error)
+        found = self.item(request)
+        return {} if found is None else {'Item': found}
+
+
 @dataclass
 class FakeEventBus:
     """EventBridge's ``put_events`` (boto3's ``Entries`` keyword): each entry kept in ``entries``, a refused one too;

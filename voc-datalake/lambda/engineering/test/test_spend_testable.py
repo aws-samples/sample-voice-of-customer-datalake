@@ -10,6 +10,7 @@ import pytest
 
 from engineering import spend
 from engineering.spend import MICROVM, Usage, Where, ledger_updates, month_spend
+from engineering.test.fake_clients import RecordingGets
 
 AT = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
 
@@ -70,16 +71,16 @@ def test_one_priced_model_is_its_own_total() -> None:
     assert total['ExpressionAttributeValues'][':usd'] == Decimal('2.5')
 
 
-class Total:
+class Total(RecordingGets):
     """A table holding one flow's month total, recording each GetItem."""
 
     def __init__(self, usd: Decimal | None) -> None:
+        super().__init__()
         self.usd = usd
-        self.asked: list[dict[str, Any]] = []
 
-    def get_item(self, **request: Any) -> dict[str, Any]:
-        self.asked.append(request)
-        return {} if self.usd is None else {'Item': {'usd': self.usd}}
+    def item(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        del request
+        return None if self.usd is None else {'usd': self.usd}
 
 
 @pytest.mark.parametrize(('usd', 'spent'), [(Decimal('12.5'), Decimal('12.5')), (None, Decimal(0))])
