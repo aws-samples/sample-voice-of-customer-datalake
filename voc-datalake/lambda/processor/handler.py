@@ -1004,7 +1004,7 @@ def _handled_as_existing(raw_record: dict, source_platform: str, feedback_id: st
     if _refreshable(raw_record):
         key = _stored_key(source_platform, feedback_id, scope)
         stored = load_stored_item(key['pk'], key['sk'], scope) if key is not None else None
-        if stored is None:
+        if key is None or stored is None:
             return _refresh_only_skipped(source_platform, raw_record) if refresh_only else False
         _refresh(stored, raw_record, scope)
         if not is_csv_replace(raw_record):

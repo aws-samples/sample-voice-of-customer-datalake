@@ -3,7 +3,7 @@ source alone, never the brand; a workspace's item carries the workspace's own br
 scope's re-key is done a review stored under its old brand key is still found (a resend is a duplicate, an issue's
 newer copy refreshes it), a copy's refresh is written onto its original too, and after the mark only the new key is
 read. Driven through the real ``record_handler`` against moto, with gsi4-by-feedback-id as the stack builds it."""
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
@@ -40,7 +40,7 @@ def _feedback_with_gsi4() -> Any:
 
 
 @contextmanager
-def world(answers: list[dict] | None = None) -> Iterator[tuple[Any, Any, Any]]:
+def world(answers: list[dict] | None = None) -> Generator[tuple[Any, Any, Any], None, None]:
     """``issues.world`` with a gsi4-capable voc-feedback and a voc-aggregates (the marks, a workspace's brand)."""
     with issues.world(answers) as (_, llm):
         feedback = _feedback_with_gsi4()

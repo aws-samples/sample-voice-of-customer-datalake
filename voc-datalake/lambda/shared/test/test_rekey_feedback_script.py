@@ -70,6 +70,13 @@ def _get(feedback, pk: str, sk: str) -> dict | None:
     return feedback.get_item(Key={'pk': pk, 'sk': sk}).get('Item')
 
 
+def _stored(table, pk: str, sk: str) -> dict:
+    """The item at ``pk`` / ``sk``, which the test expects to be there."""
+    item = _get(table, pk, sk)
+    assert item is not None, f'no item at {pk} / {sk}'
+    return item
+
+
 def _listed(feedback, index: str, attribute: str, value: str) -> list[str]:
     rows = feedback.query(IndexName=index, KeyConditionExpression=Key(attribute).eq(value))['Items']
     return sorted(row['pk'] for row in rows)
@@ -88,7 +95,7 @@ def test_a_dry_run_counts_and_writes_nothing(rekey, tables):
 
 def test_apply_copies_each_item_to_its_source_key_and_moves_its_index_keys(rekey, tables):
     feedback, aggregates = tables
-    original_before = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    original_before = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     report = rekey.run(feedback, aggregates, apply=True)
     assert report.marked == ['deployment', WS]
 
@@ -99,7 +106,7 @@ def test_apply_copies_each_item_to_its_source_key_and_moves_its_index_keys(rekey
     assert {name: value for name, value in copy.items() if name not in ('pk', REKEY_OF, 'rekeyed_at')} \
         == {name: value for name, value in original_before.items() if name != 'pk'}
 
-    original = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    original = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     assert original[REKEYED_TO] == {'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#d1'}
     assert not {'gsi1pk', 'gsi1sk', 'gsi4pk'} & set(original)
     # every other attribute kept: nothing deleted
@@ -113,7 +120,7 @@ def test_apply_copies_each_item_to_its_source_key_and_moves_its_index_keys(rekey
     ws_copy = _get(feedback, f'WS#{WS}#SOURCE#app_reviews_ios', 'FEEDBACK#w1')
     assert ws_copy is not None
     assert ws_copy['gsi4pk'] == f'WS#{WS}#FEEDBACK#w1'
-    assert _get(feedback, 'SOURCE#manual_import', 'FEEDBACK#d2').get(REKEY_OF) is None
+    assert _stored(feedback, 'SOURCE#manual_import', 'FEEDBACK#d2').get(REKEY_OF) is None
 
     marks = {row['pk']: row for row in aggregates.scan()['Items']}
     assert marks['FEEDBACK_REKEY']['all_scopes'] is True
@@ -141,17 +148,17 @@ def test_a_collision_leaves_both_items_and_the_scope_unmarked(rekey, tables):
     assert report.scopes['deployment'].collided == ['SOURCE#Example Air / FEEDBACK#d1 -> SOURCE#webscraper']
     assert report.unmarked == ['deployment']
     assert report.marked == [WS]
-    original = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    original = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     assert REKEYED_TO not in original
     assert original['gsi4pk'] == 'FEEDBACK#d1'
-    assert _get(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')['original_text'] == 'Late again (second copy)'
+    assert _stored(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')['original_text'] == 'Late again (second copy)'
     # the deployment unmarked: a workspace is not done through it either
     assert _get(aggregates, 'FEEDBACK_REKEY', 'MARK') is None
 
 
 def test_an_item_changed_after_the_read_is_not_copied_and_a_re_run_copies_it(rekey, tables):
     feedback, aggregates = tables
-    original = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    original = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     count = rekey.ScopeCount()
     feedback.update_item(Key={'pk': original['pk'], 'sk': original['sk']},
                          UpdateExpression='SET updated_at = :u', ExpressionAttributeValues={':u': '2026-12-29'})
@@ -160,7 +167,7 @@ def test_an_item_changed_after_the_read_is_not_copied_and_a_re_run_copies_it(rek
     assert count.copied == 0
     assert _get(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1') is None
     rekey.run(feedback, aggregates, apply=True)
-    assert _get(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')['updated_at'] == '2026-12-29'
+    assert _stored(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')['updated_at'] == '2026-12-29'
 
 
 def test_one_scope_alone(rekey, tables):
@@ -169,7 +176,7 @@ def test_one_scope_alone(rekey, tables):
     assert list(report.scopes) == [WS]
     assert report.marked == [WS]
     assert _get(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1') is None
-    assert _get(aggregates, f'WS#{WS}#FEEDBACK_REKEY', 'MARK')['all_scopes'] is False
+    assert _stored(aggregates, f'WS#{WS}#FEEDBACK_REKEY', 'MARK')['all_scopes'] is False
 
 
 def test_a_malformed_scope_is_refused_before_anything_is_read(rekey, tables):
@@ -182,10 +189,10 @@ def test_the_aggregator_counts_none_of_the_rekeys_writes(rekey, tables):
     """The stream records the transaction makes (the copy's insert, the original's change) and a later removal of
     the original are the re-key's own; the copy's own later changes and removal are counted."""
     feedback, aggregates = tables
-    before = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    before = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     rekey.run(feedback, aggregates, apply=True)
-    copy = _get(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')
-    original = _get(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
+    copy = _stored(feedback, 'SOURCE#webscraper', 'FEEDBACK#d1')
+    original = _stored(feedback, 'SOURCE#Example Air', 'FEEDBACK#d1')
     assert is_rekey_write('INSERT', copy, None)
     assert is_rekey_write('MODIFY', original, before)
     assert is_rekey_write('REMOVE', None, original)
