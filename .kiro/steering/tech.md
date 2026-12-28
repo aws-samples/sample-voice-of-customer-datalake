@@ -644,7 +644,11 @@ The deployment's shared secret (a workspace's credentials are SSM parameters ins
   rows for every writer but the named ones (`AUDIT_WRITERS` in `lib/utils/audit-row-guard.ts`); workspace deleters remove every S3 version
   on their own prefixes (`lib/utils/workspace-object-deletes.ts`); the processor and the aggregator have a role each
   (`lib/stacks/processing-roles.ts`); Cognito Plus is opt-in (`-c cognitoPlus=true`, `lib/utils/cognito-plus.ts`)
-- **Encryption**: KMS at rest, TLS in transit
+- **Encryption**: TLS in transit; at rest, the deployment's ONE customer-managed key (VocCoreStack `VocKmsKey`) for the
+  customer data stores (DynamoDB tables, the raw, import and engineering buckets, SQS, SNS, SSM SecureStrings). No
+  other key is created. CloudWatch Logs log groups and the ECR repositories keep AWS-managed encryption by the owner's
+  decision (2026-12-28): no customer-managed key where it is not strictly needed (checkov CKV_AWS_158 / CKV_AWS_136
+  are by design)
 - **IAM**: Least-privilege per Lambda
 - **Secrets**: Never hardcode; the deployment's in Secrets Manager, a workspace's in its SSM SecureString parameters
 - **DynamoDB**: On-demand billing, TTL for old data
