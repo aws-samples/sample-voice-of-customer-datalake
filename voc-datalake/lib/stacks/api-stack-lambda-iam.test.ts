@@ -464,7 +464,8 @@ describe('category access wiring', () => {
     // GET /users batch-reads every listed user's USERFLAGS row (shared/user_flags.py).
     // UpdateItem: the config_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts).
     // UpdateItem also: a workspace's own version bump after a save inside it (7.456.00). No delete.
-    // Query (8.00.00, G64): the accounts an address named, read back for an erasure (lambda/shared/identity_rows.py).
+    // Query (8.00.00, G64): the accounts an address named, read back for an erasure (lambda/shared/identity_rows.py),
+    // on the IDENTITY# partitions alone (api-users-identity-grant.test.ts).
     expect(allowedActions(apiTemplate(), 'UsersLambdaRole', 'dynamodb:', 'Aggregates'))
       .toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query',
         'dynamodb:UpdateItem']);

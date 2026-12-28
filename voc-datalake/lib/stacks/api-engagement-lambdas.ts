@@ -15,6 +15,7 @@ import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } fr
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
 import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
+import { IDENTITY_PARTITIONS } from '../utils/identity-rows';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
 } from '../utils/workspace-resolution-grants';
@@ -189,8 +190,14 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // The platform-admin route needs no new Cognito action: AdminAddUserToGroup, AdminRemoveUserFromGroup,
   // AdminListGroupsForUser and ListUsersInGroup are in the statement above.
   // (8.00.00, G64) and `IDENTITY#{hash}` / `{sub}`: which account an address named, remembered at a create and before a
-  // delete (lambda/shared/identity_rows.py); a Query reads them back for an erasure's accounts (below).
-  aggregatesTable.grant(usersRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:BatchGetItem', 'dynamodb:Query');
+  // delete (lambda/shared/identity_rows.py), put by the table-wide PutItem here.
+  aggregatesTable.grant(usersRole, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:BatchGetItem');
+  // Its one Query: those rows read back for an erasure's accounts (identity_rows.remembered, shared/erasure_accounts.py),
+  // the base table only, on the identity partitions alone.
+  usersRole.addToPolicy(new iam.PolicyStatement({
+    sid: 'QueryRememberedAccounts', actions: ['dynamodb:Query'], resources: [aggregatesTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...IDENTITY_PARTITIONS] } },
+  }));
   // (8.00.00, G79) An erasure's accounts request (lambda/shared/erasure_accounts.py, voc-retention's `accounts` phase):
   // the board pool's account of the erased address, read and deleted; no other action on that pool.
   usersRole.addToPolicy(new iam.PolicyStatement({

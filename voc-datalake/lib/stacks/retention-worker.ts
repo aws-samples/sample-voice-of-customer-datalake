@@ -195,6 +195,7 @@ import { engineeringErasurePartitionsOf, erasureScopesOf } from '../utils/migrat
 import { RETENTION_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { retentionCode } from './retention-bundle';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
+import { IDENTITY_PARTITIONS } from '../utils/identity-rows';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { BRIEFCITE_PARTITIONS } from './briefing-worker';
@@ -264,9 +265,6 @@ const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID
  */
 const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, 'PRIORITIZATION_BALLOTS',
   `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION_BALLOTS`];
-/** (8.00.00, G64) The accounts an address is remembered for (lambda/shared/identity_rows.py, written by the users API):
- *  deleted once an erasure by email's accounts phase ran (lambda/jobs/retention/accounts.py). */
-const IDENTITY_PARTITIONS = ['IDENTITY#*'];
 /**
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
  * lambda/jobs/retention/project_people.py and lineage.py): its registry of project ids, each project's own partition
