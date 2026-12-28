@@ -3,11 +3,9 @@
 from datetime import UTC, datetime
 
 import pytest
-from handler_events_fixtures import call_route
 from moto import mock_aws
-from settings_fixtures import settings_aggregates
+from settings_fixtures import settings_aggregates, settings_route
 
-from settings_handler import lambda_handler
 from shared import onboarding
 from shared.test.clock import held_now
 from shared.test.moto_tables import create_pk_sk_table
@@ -29,9 +27,7 @@ def table():
     yield from settings_aggregates()
 
 
-def _call(api_gateway_event, lambda_context, method, body=None, claims=USER):
-    return call_route(lambda_handler, api_gateway_event, lambda_context,
-                      method=method, path=PATH, body=body, claims=claims)
+_call = settings_route(PATH, USER)
 
 
 @pytest.mark.usefixtures('table')

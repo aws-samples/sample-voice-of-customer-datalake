@@ -9,10 +9,8 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-from handler_events_fixtures import call_route
-from settings_fixtures import settings_aggregates
+from settings_fixtures import settings_aggregates, settings_route
 
-from settings_handler import lambda_handler
 from shared import agent_decision_mail as mail
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.ingest_tables import scoped_calls
@@ -38,9 +36,7 @@ def email_on():
         yield
 
 
-def _call(api_gateway_event, lambda_context, method, body=None, claims=USER):
-    return call_route(lambda_handler, api_gateway_event, lambda_context, method=method, path=PATH, body=body,
-                      claims=claims)
+_call = settings_route(PATH, USER)
 
 
 @pytest.mark.usefixtures('table')

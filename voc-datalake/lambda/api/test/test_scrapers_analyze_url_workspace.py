@@ -6,8 +6,8 @@ ids and rows apart).
 """
 from __future__ import annotations
 
-import boto3
 import pytest
+from assist_worker_fixtures import stored_job
 from cross_workspace_worlds import ADA, ADA_MEMBER_ONLY, WORLDS, WS_A
 
 BODY = {'url': 'https://reviews.example.com/t'}
@@ -19,17 +19,12 @@ def world(lambda_context):
         yield built
 
 
-def _job(pk: str, job_id: str) -> dict:
-    jobs = boto3.resource('dynamodb', region_name='us-east-1').Table('jobs')
-    return jobs.get_item(Key={'pk': pk, 'sk': f'JOB#{job_id}'}, ConsistentRead=True).get('Item') or {}
-
-
 def test_the_workspaces_admin_starts_the_workspaces_own_job_and_polls_it_there(world):
     status, started = world.call('POST', '/scrapers/analyze-url', ws=WS_A, caller=ADA_MEMBER_ONLY, body=BODY)
 
     assert status == 202, started
-    assert _job(f'WS#{WS_A}#ASSIST#sub-ada', started['job_id'])['job_type'] == 'assist_analyze_url'
-    assert _job('ASSIST#sub-ada', started['job_id']) == {}
+    assert stored_job(f'WS#{WS_A}#ASSIST#sub-ada', started['job_id'])['job_type'] == 'assist_analyze_url'
+    assert stored_job('ASSIST#sub-ada', started['job_id']) == {}
     _function, payload = world.doubles['assist'].call_args.args
     assert payload['workspace_id'] == WS_A
     assert world.call('GET', f"/scrapers/jobs/{started['job_id']}", ws=WS_A, caller=ADA_MEMBER_ONLY)[0] == 200
@@ -41,7 +36,7 @@ def test_without_the_header_the_deployments_admins_start_their_own_job(world):
     refused, _ = world.call('POST', '/scrapers/analyze-url', ws=None, caller=ADA_MEMBER_ONLY, body=BODY)
 
     assert (status, refused) == (202, 403)
-    assert _job('ASSIST#sub-ada', started['job_id'])['job_type'] == 'assist_analyze_url'
+    assert stored_job('ASSIST#sub-ada', started['job_id'])['job_type'] == 'assist_analyze_url'
     _function, payload = world.doubles['assist'].call_args.args
     assert 'workspace_id' not in payload
 

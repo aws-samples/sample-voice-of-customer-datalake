@@ -11,6 +11,8 @@ default as read (409 on a concurrent change), and a change writes, in the same t
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
 
@@ -59,6 +61,22 @@ def route(api_gateway_event, lambda_context):
 
 def _stored(table: Any, **fields: Any) -> None:
     table.put_item(Item={**ROW_KEY, 'sources': [TICKETS], **fields})
+
+
+@contextmanager
+def _another_save_after_the_read(table: Any, row: dict[str, Any]) -> Iterator[None]:
+    """While the block runs, another admin's save of the profiles row (``row``) lands right after the settings API
+    reads it: the read-to-write window a save's condition must hold."""
+    real = settings_handler.get_config_item
+
+    def read_then_concurrent_save(*args: Any, **kwargs: Any) -> dict:
+        item = real(*args, **kwargs)
+        if args[1] == 'sources':
+            table.put_item(Item={**ROW_KEY, **row})
+        return item
+
+    with patch.object(settings_handler, 'get_config_item', side_effect=read_then_concurrent_save):
+        yield
 
 
 def _row(table: Any) -> dict:
@@ -164,16 +182,8 @@ class TestPut:
         """Another admin saves ``allow`` between this save's read and its write: unchanged (put) or changed
         (transaction), the write's condition fails, and nothing of this save is written."""
         _stored(table, default_pii='redact')
-        real = settings_handler.get_config_item
-
-        def read_then_concurrent_save(*args: Any, **kwargs: Any) -> dict:
-            item = real(*args, **kwargs)
-            if args[1] == 'sources':
-                table.put_item(Item={**ROW_KEY, 'sources': [], 'default_pii': 'allow', 'updated_by': 'other'})
-            return item
-
         body: dict[str, Any] = {'sources': [TICKETS]} if sent is None else {'sources': [TICKETS], 'default_pii': sent}
-        with patch.object(settings_handler, 'get_config_item', side_effect=read_then_concurrent_save):
+        with _another_save_after_the_read(table, {'sources': [], 'default_pii': 'allow', 'updated_by': 'other'}):
             status, answer = route('PUT', '/settings/sources', body=body)
         assert status == 409, answer
         assert (_row(table)['default_pii'], _row(table)['updated_by'], _audit(table)) == ('allow', 'other', [])
@@ -382,16 +392,8 @@ class TestTheListIsNeverReplacedOverAnotherSave:
         """Without base_etag (a script's call) the write's own condition holds the read-to-write window: another save
         of the profiles (the default untouched) lands meanwhile, and this one is refused."""
         _stored(table, updated_at='2026-12-01T00:00:00+00:00')
-        real = settings_handler.get_config_item
-
-        def read_then_concurrent_save(*args: Any, **kwargs: Any) -> dict:
-            item = real(*args, **kwargs)
-            if args[1] == 'sources':
-                table.put_item(Item={**ROW_KEY, 'sources': [], 'updated_at': '2026-12-01T00:00:01+00:00',
-                                     'updated_by': 'other'})
-            return item
-
-        with patch.object(settings_handler, 'get_config_item', side_effect=read_then_concurrent_save):
+        with _another_save_after_the_read(table, {'sources': [], 'updated_at': '2026-12-01T00:00:01+00:00',
+                                                  'updated_by': 'other'}):
             status, answer = route('PUT', '/settings/sources', body={'sources': [TICKETS]})
         assert status == 409, answer
         assert (_row(table)['sources'], _row(table)['updated_by']) == ([], 'other')

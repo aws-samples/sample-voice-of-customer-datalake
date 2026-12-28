@@ -2,17 +2,14 @@
 resume (moto-backed; docs/multi-workspace.md, "Export and delete"; the job: lambda/jobs/workspace_delete/)."""
 import os
 from collections.abc import Iterator
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError
-from moto import mock_aws
 from moto_helpers import invoke, rest_event
 from test_workspaces_members_routes import ADA, EDI, NOR, PAT, VIC, WS
-from workspaces_api_world import workspaces_api
+from workspace_delete_world import DeleteWorld, delete_world
 
 import workspaces_handler
 from shared import migration_mark, workspace_deletes
@@ -27,23 +24,11 @@ FAULT = ClientError({'Error': {'Code': 'ServiceException', 'Message': 'arn:aws:l
                     'Invoke')
 
 
-@dataclass
-class World:
-    workspaces: Any
-    aggregates: Any
-    invoke: MagicMock
-
-
 @pytest.fixture
-def world() -> Iterator[World]:
-    started = MagicMock()
+def world() -> Iterator[DeleteWorld]:
     # The deployment flag on (-c workspaceHardDelete=true); the flag-off tests turn it off.
-    with mock_aws(), patch.dict('os.environ', {'WORKSPACE_HARD_DELETE': 'true'}), \
-            workspaces_api({'DELETE_FUNCTION': FUNCTION, 'invoke_lambda_async': started}) as (workspaces, aggregates):
-        # The listing row a workspace's creation writes (shared/platform_workspaces.py), which the delete moves too.
-        workspaces.put_item(Item={'pk': 'WORKSPACES', 'sk': f'acme outfitters#{WS}', 'workspace_id': WS,
-                                  'name': 'Acme Outfitters', 'slug': 'acme', 'status': 'active'})
-        yield World(workspaces, aggregates, started)
+    with delete_world(FUNCTION) as built:
+        yield built
 
 
 def _call(world, lambda_context, method='POST', path=DELETE, claims=ADA, ws: str | None = WS, body=None):

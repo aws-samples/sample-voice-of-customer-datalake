@@ -18,6 +18,10 @@ WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 SCOPE: Final = WorkspaceScope(WS)
 
 LISTED = [{'label': 'Initech', 'domains': ['initech.com']}, {'label': 'Acme', 'domains': ['acme.io']}]
+#: A workspace's webscraper row naming Rival Co., and the two one-brand lists a workspace's save may send.
+RIVAL_SOURCE = [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}]
+ONLY_RIVAL = [{'label': 'Rival Co.', 'domains': []}]
+ONLY_OTHER = [{'label': 'Other', 'domains': []}]
 
 
 def _detail_review(feedback_id='i1', category='billing'):
@@ -153,8 +157,8 @@ class TestSaving:
         """7.339.00's records review: a brand dropped while a source names it would dead-letter that source's reviews
         without a word, so the save is a 409 naming the sources, and the list is kept."""
         radar, _ = tables
-        status, body, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}],
-                                             [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        status, body, _ = self._in_workspace(tables, lambda_context, ONLY_OTHER,
+                                             RIVAL_SOURCE)
 
         assert status == 409
         assert body['error'].startswith('These sources name a Radar brand this list does not hold (rival-co): '
@@ -165,8 +169,8 @@ class TestSaving:
     def test_a_malformed_stored_list_never_blocks_the_save_that_repairs_it(self, tables, lambda_context):
         """The refusal is judged on what the sources name, never on the stored list (the commit review)."""
         radar, _ = tables
-        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
-                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}],
+        status, _, _ = self._in_workspace(tables, lambda_context, ONLY_RIVAL,
+                                          RIVAL_SOURCE,
                                           stored=[{'label': 7}])
         assert status == 200
         saved = radar.get_item(Key=radar_settings_key('brands', workspace=SCOPE))['Item']['brands']
@@ -175,7 +179,7 @@ class TestSaving:
     def test_renaming_a_named_brand_is_a_new_key_so_it_is_refused_and_says_why(self, tables, lambda_context):
         status, body, _ = self._in_workspace(tables, lambda_context,
                                              [{'label': 'Rival Company', 'domains': []}, {'label': 'Other', 'domains': []}],
-                                             [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+                                             RIVAL_SOURCE)
         assert status == 409
         assert 'renaming a brand changes its key' in body['error']
 
@@ -183,29 +187,29 @@ class TestSaving:
         _, aggregates = tables
         aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'app_reviews_ios',
                                   'configs': json.dumps([{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': 'rival-co'}])})
-        status, body, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}], [])
+        status, body, _ = self._in_workspace(tables, lambda_context, ONLY_OTHER, [])
         assert status == 409
         assert 'Rival app (app_reviews_ios)' in body['error']
 
     def test_a_workspace_drops_a_brand_no_source_names(self, tables, lambda_context):
-        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
-                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        status, _, _ = self._in_workspace(tables, lambda_context, ONLY_RIVAL,
+                                          RIVAL_SOURCE)
         assert status == 200
 
     def test_a_workspace_save_writes_its_brand_guard_before_the_list(self, tables, lambda_context):
         """G225: the guard in the sources' partition holds the saved list's keys, so a source save racing this one
         cannot name the dropped brand (shared/radar_brand_guard.py)."""
         _, aggregates = tables
-        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
-                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        status, _, _ = self._in_workspace(tables, lambda_context, ONLY_RIVAL,
+                                          RIVAL_SOURCE)
         assert status == 200
         guard = aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})['Item']
         assert guard['brands'] == ['rival-co']
 
     def test_a_refused_workspace_save_writes_no_guard(self, tables, lambda_context):
         _, aggregates = tables
-        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}],
-                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        status, _, _ = self._in_workspace(tables, lambda_context, ONLY_OTHER,
+                                          RIVAL_SOURCE)
         assert status == 409
         assert 'Item' not in aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})
 
