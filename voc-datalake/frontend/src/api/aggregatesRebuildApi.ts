@@ -16,19 +16,12 @@
 import { z } from 'zod'
 import type { RequestScope } from './baseUrl'
 import { fetchApi } from './client'
+import { eachOf } from './lenientFields'
 import { post } from './requestKit'
 
 const count = z.number().int().nonnegative().catch(0)
 const optionalText = z.string().optional().catch(undefined)
 const figure = z.number().catch(0)
-
-/** A list whose rows each parse with `schema`; a row that does not is dropped, never the whole list. */
-function lenientList<T>(schema: z.ZodType<T>) {
-  return z.array(z.unknown()).catch([]).transform((rows) => rows.flatMap((row) => {
-    const parsed = schema.safeParse(row)
-    return parsed.success ? [parsed.data] : []
-  }))
-}
 
 const JOB_STATUSES = ['queued', 'running', 'completed', 'failed', 'cancelled'] as const
 type RebuildStatus = typeof JOB_STATUSES[number]
@@ -79,7 +72,7 @@ const CheckSchema = z.object({
   items: count,
   rows_checked: count,
   mismatched_rows: count,
-  mismatches: lenientList(MismatchSchema),
+  mismatches: eachOf(MismatchSchema),
   repair: z.string().nullable().optional().catch(null).transform((value) => value ?? null),
 })
 export type AggregatesCheck = z.infer<typeof CheckSchema>
@@ -119,7 +112,7 @@ const ItemChangeSchema = z.object({
 
 const ChangesSchema = z.object({
   job_id: z.string().catch(''),
-  items: lenientList(ItemChangeSchema),
+  items: eachOf(ItemChangeSchema),
   total: count,
   kept_limit: count,
   truncated: z.boolean().catch(false),

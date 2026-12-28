@@ -97,7 +97,7 @@ class ParameterReadError extends Error {
 const noErrorBody = (): undefined => undefined;
 
 /** The error type of a refused GetParameter (`ParameterNotFound`, `AccessDeniedException`, …), else its HTTP status. */
-async function errorName(response: Response): Promise<string> {
+async function ssmErrorType(response: Response): Promise<string> {
   const parsed = ssmErrorSchema.safeParse(await response.json().catch(noErrorBody));
   return parsed.success ? (parsed.data.__type.split('#').pop() ?? parsed.data.__type) : `HTTP${response.status}`;
 }
@@ -115,7 +115,7 @@ async function readParameter(name: string): Promise<string | undefined> {
     headers: { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': 'AmazonSSM.GetParameter' },
     timeoutMs: SSM_TIMEOUT_MS,
   });
-  if (!response.ok) throw new ParameterReadError(await errorName(response));
+  if (!response.ok) throw new ParameterReadError(await ssmErrorType(response));
   const answer = parameterAnswerSchema.safeParse(await response.json());
   return answer.success ? answer.data.Parameter.Value : undefined;
 }

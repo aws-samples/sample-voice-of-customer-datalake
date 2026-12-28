@@ -4,7 +4,8 @@
  * `_Sum`): exact to the millionth, unknown while nothing with calls is priced, incomplete once one day is.
  */
 import { describe, expect, it } from 'vitest'
-import { COST_PERIODS, isCostPeriod, monthSubtotals, periodRange, toUsdNumber, utcToday } from './platformCostsView'
+import { utcToday } from '../../utils/dateUtils'
+import { COST_PERIODS, isCostPeriod, monthSubtotals, periodRange, toUsdNumber } from './platformCostsView'
 
 /** `MAX_RANGE_DAYS` in shared/platform_costs.py. */
 const MAX_RANGE_DAYS = 92

@@ -8,6 +8,7 @@ import { ConverseCommand, type ConverseCommandOutput } from '@aws-sdk/client-bed
 import { meteredConverse } from './converse-stream.js';
 import { capOutputTokens } from './custom-models.js';
 import { invocationModelId, usesAdaptiveThinking } from './model-override.js';
+import { tokenCount } from '../lib/usage-meter.js';
 
 /** Output tokens an adaptive-thinking model may spend thinking before a short answer (they count against
  *  maxTokens): shared/converse.py's THINKING_HEADROOM_TOKENS. */
@@ -39,8 +40,6 @@ export function answerTokenCap(modelId: string, maxTokens: number): number {
   return capOutputTokens(modelId, maxTokens + (usesAdaptiveThinking(modelId) ? THINKING_HEADROOM_TOKENS : 0));
 }
 
-const count = (value: number | undefined): number => (typeof value === 'number' && value > 0 ? value : 0);
-
 /** One short Converse call's text and tokens: `system` and `user` to `modelId` (on the wire under the deployment's
  *  inference scope), at most `answerTokenCap` output tokens, no temperature (the utility default, Sonnet 5.5, and the
  *  other adaptive-thinking models refuse one), metered, `signal` cancelling it. */
@@ -55,7 +54,7 @@ export async function textAnswer(modelId: string, system: string, user: string, 
   const usage = output.usage;
   return {
     text: answerText(output),
-    tokens: { inputTokens: count(usage?.inputTokens), outputTokens: count(usage?.outputTokens),
-      cacheReadTokens: count(usage?.cacheReadInputTokens), cacheWriteTokens: count(usage?.cacheWriteInputTokens) },
+    tokens: { inputTokens: tokenCount(usage?.inputTokens), outputTokens: tokenCount(usage?.outputTokens),
+      cacheReadTokens: tokenCount(usage?.cacheReadInputTokens), cacheWriteTokens: tokenCount(usage?.cacheWriteInputTokens) },
   };
 }

@@ -164,3 +164,8 @@ export function formatCalendarMonth(month: string, language: string, style: 'sho
   if (!CALENDAR_MONTH.test(month)) return month
   return new Intl.DateTimeFormat(language || 'en', { month: style, year: 'numeric' }).format(parseISO(`${month}-01`))
 }
+
+/** Today in UTC, `YYYY-MM-DD`: the days the API keeps and windows are UTC days. */
+export function utcToday(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}

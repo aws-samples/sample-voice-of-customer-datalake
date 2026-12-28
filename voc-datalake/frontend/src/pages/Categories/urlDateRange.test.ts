@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  categoriesRangeHref, rangeDateParams, readUrlDateRange, releaseWindow, utcToday, withoutRange,
+  categoriesRangeHref, rangeDateParams, readUrlDateRange, releaseWindow, withoutRange,
 } from './urlDateRange'
+import { utcToday } from '../../utils/dateUtils'
 
 const TODAY = '2026-12-20'
 

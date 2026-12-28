@@ -41,7 +41,7 @@ interface BenchCases {
 }
 
 /** The list read leniently: a line off its shape is left out, never the whole list. */
-function parseList(raw: unknown): BenchCases {
+function parseBenchCases(raw: unknown): BenchCases {
   const parsed = ListSchema.safeParse(raw)
   if (!parsed.success) throw new Error('The benchmark cases were unreadable')
   const cases = parsed.data.cases.flatMap((line) => {
@@ -78,7 +78,7 @@ export const engineeringBenchCasesKeys = {
 }
 
 export const engineeringBenchCasesApi = {
-  list: async (connection: string): Promise<BenchCases> => parseList(await fetchApi<unknown>(casesPath(connection))),
+  list: async (connection: string): Promise<BenchCases> => parseBenchCases(await fetchApi<unknown>(casesPath(connection))),
   save: async (connection: string, caseId: string, change: BenchCaseChange): Promise<BenchCaseLine> =>
     parseSaved(await fetchApi<unknown>(`${casesPath(connection)}/${encodeURIComponent(caseId)}`, put(change))),
 }

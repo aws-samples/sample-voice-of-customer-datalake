@@ -22,11 +22,6 @@ export function isCostPeriod(value: string): value is CostPeriod {
 
 const DAY_MS = 86_400_000
 
-/** Today as the server names it (UTC). */
-export function utcToday(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10)
-}
-
 const dayAt = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
 const msOf = (day: string): number => Date.parse(`${day}T00:00:00Z`)
 

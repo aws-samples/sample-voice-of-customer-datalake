@@ -5,7 +5,8 @@
  */
 import { useSearchParams } from 'react-router-dom'
 import type { DateRangeParams } from '../../api/client'
-import { rangeDateParams, readUrlDateRange, utcToday, withoutRange } from './urlDateRange'
+import { utcToday } from '../../utils/dateUtils'
+import { rangeDateParams, readUrlDateRange, withoutRange } from './urlDateRange'
 import type { UrlDateRange } from './urlDateRange'
 
 export interface PageWindow {

@@ -7,7 +7,8 @@ import { z } from 'zod'
 import { parsedList } from '../../../api/schemaList'
 import type { BriefCard, CardState } from '../../../api/briefingApi'
 import type { MetricsSummary } from '../../../api/types'
-import { categoriesRangeHref, readUrlDateRange, utcToday } from '../../Categories/urlDateRange'
+import { utcToday } from '../../../utils/dateUtils'
+import { categoriesRangeHref, readUrlDateRange } from '../../Categories/urlDateRange'
 
 export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.evening'
 

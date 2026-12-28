@@ -22,7 +22,7 @@ const ERRORS_SHOWN = 3
 
 type Outcome = 'running' | 'completed' | 'completedWithErrors' | 'failed' | 'handedOff' | 'other'
 
-function outcomeOf(run: ScheduledRun): Outcome {
+function scheduledRunOutcome(run: ScheduledRun): Outcome {
   switch (run.status) {
     case 'running': return 'running'
     case 'completed': return run.errors.length > 0 ? 'completedWithErrors' : 'completed'
@@ -45,7 +45,7 @@ const LOOK: Readonly<Record<Outcome, { tone: string; Icon: LucideIcon; spin?: bo
 
 function OutcomeLabel({ run }: Readonly<{ run: ScheduledRun }>) {
   const { t } = useTranslation('settings')
-  const outcome = outcomeOf(run)
+  const outcome = scheduledRunOutcome(run)
   const { tone, Icon, spin } = LOOK[outcome]
   return (
     <span className={clsx('inline-flex items-center gap-1', tone)}>

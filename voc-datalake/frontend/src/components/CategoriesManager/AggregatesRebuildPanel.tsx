@@ -17,7 +17,8 @@ import type { AggregatesCheck, RebuildJob, RebuildRange } from '../../api/aggreg
 import { formatCount } from '../../utils/numberFormat'
 import ConfirmModal from '../ConfirmModal/ConfirmModal'
 import { CHECK_STATUS, PROGRESS } from './rebuildCopy'
-import { buildRange, utcToday } from './rebuildForm'
+import { utcToday } from '../../utils/dateUtils'
+import { buildRange } from './rebuildForm'
 import JobStatusBadge from './JobStatusBadge'
 import { useAggregatesRebuild, useStartRebuild } from './useAggregatesRebuild'
 

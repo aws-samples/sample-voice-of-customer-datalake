@@ -31,11 +31,6 @@ function dayIso(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10)
 }
 
-/** Today in UTC as `YYYY-MM-DD` (the API's days are UTC days). */
-export function utcToday(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10)
-}
-
 /** The range the URL names, or null: both days real, `from` not after `to`, `to` not after `today`, within the bound. */
 export function readUrlDateRange(params: URLSearchParams, today: string): UrlDateRange | null {
   const from = DaySchema.safeParse(params.get('from'))

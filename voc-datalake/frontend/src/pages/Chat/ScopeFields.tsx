@@ -8,7 +8,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
-import { USEFULNESS_FACET_VALUES } from '../../api/feedbackFacets'
+import { isUsefulnessFacet, USEFULNESS_FACET_VALUES } from '../../api/feedbackFacets'
 import type { UsefulnessFacet } from '../../api/feedbackFacets'
 import type { ScopeFilterKey, ScopeFilters } from '../../assistant/store/chatScopeStore'
 import { splitList } from './useScopeCount'
@@ -121,9 +121,6 @@ function CheckGroup({ field, legend, values, display, empty, filters, onChange }
     </fieldset>
   )
 }
-
-const isUsefulnessFacet = (value: string): value is UsefulnessFacet =>
-  USEFULNESS_FACET_VALUES.some((known) => known === value)
 
 export default function ScopeFields({ filters, options, onChange }: FieldsProps) {
   // The usefulness choices keep the Categories page's words (the components namespace).

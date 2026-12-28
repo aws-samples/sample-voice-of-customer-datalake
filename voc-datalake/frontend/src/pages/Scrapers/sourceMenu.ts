@@ -55,7 +55,7 @@ type PluginRole = 'reviewPage' | 'ios' | 'android' | 's3' | 'github' | 'syntheti
 
 const KIND_ROLES: Readonly<Record<ConnectorKind, PluginRole>> = { review_page: 'reviewPage', app_store: 'ios', google_play: 'android' }
 
-function roleOf(plugin: PluginManifest): PluginRole | undefined {
+function pluginRoleOf(plugin: PluginManifest): PluginRole | undefined {
   const kind = connectorsOf(plugin.id)?.kind
   if (kind !== undefined) return KIND_ROLES[kind]
   if (S3_TRIGGER_PLUGINS.includes(plugin.id)) return 's3'
@@ -95,7 +95,7 @@ const ROLE_KEYS: Readonly<Record<PluginRole, EntryKeys>> = {
 }
 
 function pluginKeys(plugin: PluginManifest): EntryKeys | undefined {
-  const role = roleOf(plugin)
+  const role = pluginRoleOf(plugin)
   return role === undefined ? undefined : ROLE_KEYS[role]
 }
 
@@ -106,7 +106,7 @@ function keysOf(id: string): EntryKeys | undefined {
 function pluginEntry(plugin: PluginManifest): SourceEntry {
   return {
     id: plugin.id, fallbackTitle: plugin.name, fallbackDescription: plugin.description ?? '', keys: pluginKeys(plugin),
-    action: { kind: 'plugin', plugin }, adminOnly: ADMIN_ONLY_ROLES.has(roleOf(plugin)),
+    action: { kind: 'plugin', plugin }, adminOnly: ADMIN_ONLY_ROLES.has(pluginRoleOf(plugin)),
   }
 }
 
@@ -147,7 +147,7 @@ function templateGroup(template: ScraperTemplate): SourceGroupId {
 function groupOf(entry: SourceEntry): SourceGroupId {
   const { action } = entry
   if (action.kind === 'plugin') {
-    const role = roleOf(action.plugin)
+    const role = pluginRoleOf(action.plugin)
     return (role === undefined ? undefined : ROLE_GROUPS[role]) ?? 'advanced'
   }
   if (action.kind === 'template') return templateGroup(action.template)
@@ -165,7 +165,7 @@ const ENTRY_ORDER: readonly string[] = [
 function orderKey(entry: SourceEntry): string {
   const { action } = entry
   if (action.kind !== 'plugin' || entry.id === BEDROCK_ENTRY_ID) return entry.id
-  const role = roleOf(action.plugin)
+  const role = pluginRoleOf(action.plugin)
   return role === undefined ? entry.id : `role:${role}`
 }
 

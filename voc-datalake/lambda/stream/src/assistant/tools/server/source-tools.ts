@@ -42,7 +42,7 @@ function redactedErrors(errors: unknown): { error_count: number; errors: string[
 }
 
 const stringOrUndefined = (value: unknown) => (typeof value === 'string' ? value : undefined);
-const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+const finiteOrZero = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 /** The client-safe view of one run row; `no_manual_run` for none (a scheduled import writes no row). */
 export function sourceRunView(source: string, row: Record<string, unknown> | undefined): Record<string, unknown> {
@@ -53,7 +53,7 @@ export function sourceRunView(source: string, row: Record<string, unknown> | und
     status: stringOrUndefined(row.status) ?? 'unknown',
     started_at: stringOrUndefined(row.started_at),
     completed_at: stringOrUndefined(row.completed_at),
-    items_found: count(row.items_found),
+    items_found: finiteOrZero(row.items_found),
     ...redactedErrors(row.errors),
   };
 }

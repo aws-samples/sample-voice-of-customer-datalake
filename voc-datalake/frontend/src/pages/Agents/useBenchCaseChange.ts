@@ -11,7 +11,8 @@ import { ApiError } from '../../lib/errors'
 import { useCurationWrite } from './useCurationWrite'
 import type { BenchCaseChange } from '../../api/engineeringBenchCasesApi'
 
-const isChanged = (error: unknown): boolean => error instanceof ApiError && error.status === 409
+/** Any 409: the case's only one says it moved since the screen read it. */
+const isConflict = (error: unknown): boolean => error instanceof ApiError && error.status === 409
 
 export function useBenchCaseChange(connection: string, onDone: () => void) {
   const queryClient = useQueryClient()
@@ -19,7 +20,7 @@ export function useBenchCaseChange(connection: string, onDone: () => void) {
     write: ({ caseId, change }: { caseId: string; change: BenchCaseChange }) =>
       engineeringBenchCasesApi.save(connection, caseId, change),
     reload: () => queryClient.invalidateQueries({ queryKey: engineeringBenchCasesKeys.list(connection) }),
-    isChanged,
+    isChanged: isConflict,
     onDone,
   })
 }

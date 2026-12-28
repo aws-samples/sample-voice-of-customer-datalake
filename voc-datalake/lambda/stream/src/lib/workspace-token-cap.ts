@@ -20,6 +20,7 @@ import { DynamoDBDocumentClient, GetCommand, UpdateCommand } from '@aws-sdk/lib-
 
 import { errorName } from './error-name.js';
 import { ApiError } from './errors.js';
+import { tokenCount, writeLine } from './usage-meter.js';
 import { WORKSPACE_ID } from './workspace-id.js';
 import { tokenDayPartition } from './workspace-keys.js';
 
@@ -101,8 +102,6 @@ export interface TokenCapDeps {
   log?: (line: string) => void;
 }
 
-const writeLine = (line: string): void => { process.stdout.write(`${line}\n`); };
-
 /** The cap and the call's workspace, when the call is one the cap holds; undefined otherwise. */
 function capped(attribution: string, deps: TokenCapDeps): CapSettings | undefined {
   if (!WORKSPACE_ID.test(attribution)) return undefined;
@@ -141,12 +140,10 @@ export async function refuseOverCap(attribution: string, deps: TokenCapDeps = {}
   throw new WorkspaceTokenCapError();
 }
 
-const count = (value: number | undefined): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
-
 /** Every token a call processed (its usage line's four counts). */
 export function tokensOf(usage: Partial<TokenUsage>): number {
-  return count(usage.inputTokens) + count(usage.outputTokens) + count(usage.cacheReadInputTokens)
-    + count(usage.cacheWriteInputTokens);
+  return tokenCount(usage.inputTokens) + tokenCount(usage.outputTokens) + tokenCount(usage.cacheReadInputTokens)
+    + tokenCount(usage.cacheWriteInputTokens);
 }
 
 /** Add a finished call's tokens to its workspace's day (counted to `attribution`, the one current when it started).

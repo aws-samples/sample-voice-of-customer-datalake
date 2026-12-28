@@ -27,11 +27,11 @@ import { platformCostsApi, platformCostsKey } from '../../api/platformCostsApi'
 import type { CostPage, CostRange, CostSum, CostSummary } from '../../api/platformCostsApi'
 import RefusalAlert from '../../workspace/RefusalAlert'
 import { PLATFORM_REFUSALS } from '../../workspace/workspaceRefusals'
-import { formatCalendarDay, formatCalendarMonth } from '../../utils/dateUtils'
+import { formatCalendarDay, formatCalendarMonth, utcToday } from '../../utils/dateUtils'
 import { formatCount } from '../../utils/numberFormat'
 import { SECTION_TITLE } from './sectionTitle'
 import {
-  COST_PERIODS, DEFAULT_COST_PERIOD, isCostPeriod, monthSubtotals, periodRange, spansMonths, toUsdNumber, utcToday,
+  COST_PERIODS, DEFAULT_COST_PERIOD, isCostPeriod, monthSubtotals, periodRange, spansMonths, toUsdNumber,
 } from './platformCostsView'
 import type { CostPeriod } from './platformCostsView'
 

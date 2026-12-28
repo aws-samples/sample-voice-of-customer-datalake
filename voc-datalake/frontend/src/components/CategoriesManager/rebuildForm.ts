@@ -25,8 +25,3 @@ export function buildRange(dateFrom: string, dateTo: string, today: string): Reb
   if (first > last || last > now || last - first + 1 > MAX_REBUILD_DAYS) return null
   return { date_from: dateFrom, date_to: dateTo }
 }
-
-/** Today in UTC, `YYYY-MM-DD` (the days the counters are kept by). */
-export function utcToday(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10)
-}

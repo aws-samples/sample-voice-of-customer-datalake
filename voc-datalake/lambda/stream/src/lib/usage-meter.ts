@@ -66,7 +66,10 @@ export function attributeFrom(claims: { readonly 'voc:workspace'?: string }): vo
   meter.attribution = attributionOf(claims['voc:workspace']?.trim() ?? '');
 }
 
-const tokenCount = (value: number | undefined): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+/** A token count as read from a call's usage: a finite positive number, else 0 (absent, NaN or negative: a count is
+ *  never below 0, as lambda/shared/usage_meter.py `_count` holds). */
+export const tokenCount = (value: number | undefined): number =>
+  (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
 
 /** The line of one call: the fields in order, the model id as sent, every token count (0 when absent). */
 export function usageLine(modelId: string, operation: MeteredOperation, usage: Partial<TokenUsage>,
@@ -85,7 +88,7 @@ export function usageLine(modelId: string, operation: MeteredOperation, usage: P
 }
 
 /** One JSON log event, raw to stdout (see the module docstring). */
-const writeLine = (line: string): void => { process.stdout.write(`${line}\n`); };
+export const writeLine = (line: string): void => { process.stdout.write(`${line}\n`); };
 
 /** Log the line of one call that answered usage, counted to `attribution` (the one current when the call started);
  *  nothing without usage. Never throws into the call. */
