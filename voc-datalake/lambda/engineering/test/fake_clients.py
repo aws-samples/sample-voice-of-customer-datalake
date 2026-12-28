@@ -56,6 +56,22 @@ class RecordingPuts:
 
 
 @dataclass
+class OnceObjects:
+    """The workspace store's create-only ``put_once`` of JSON objects: each body kept in ``objects`` by its key, a key
+    held already refused (False); a body of another content type is a wrong call (``ValueError``)."""
+
+    objects: dict[str, str] = field(default_factory=dict)
+
+    def put_once(self, key: str, body: str, content_type: str) -> bool:
+        if content_type != 'application/json':
+            raise ValueError(f'put_once of a {content_type} body: only JSON objects are written here')
+        if key in self.objects:
+            return False
+        self.objects[key] = body
+        return True
+
+
+@dataclass
 class RecordingReads:
     """The workspace store's ``read_bytes``: each (key, limit) kept in ``reads``, then ``error`` raised when there is
     one, else ``data`` answered (None: no such object)."""

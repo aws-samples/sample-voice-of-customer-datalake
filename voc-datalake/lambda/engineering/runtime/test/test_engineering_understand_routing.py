@@ -44,6 +44,15 @@ def _fan_out(world: World, packages: tuple[str, ...], added: tuple[str, ...] = (
     world.client.put_item(TableName=TABLE, Item=item)
 
 
+def calculator_mapped(world: World, *notes: Note) -> None:
+    """The run: calculator fanned out, its one mapper's ``notes`` recorded."""
+    _meta(world)
+    _fan_out(world, (CALC,))
+    key = _key(CALC, 'mapper-1')
+    _task(world, 't-1', CALC, (key,), agent='mapper-1')
+    _notes(world, key, *notes)
+
+
 def _claims(world: World, package: str) -> set[str]:
     versions = world.store().versions('default', CONN, package)
     if not versions:

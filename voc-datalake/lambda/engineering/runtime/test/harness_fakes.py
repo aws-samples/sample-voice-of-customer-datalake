@@ -284,6 +284,19 @@ class FakeBedrock:
         return {'stream': as_stream(self.converse(**request))}
 
 
+class UsageBedrock(FakeBedrock):
+    """``FakeBedrock``'s scripted replies, each with its own ``usage`` (in turn, one per call)."""
+
+    def __init__(self, answers: list[list[dict[str, Any]]], usages: list[dict[str, int]]) -> None:
+        super().__init__(answers)
+        self._usages = usages
+
+    def converse(self, **request: Any) -> dict[str, Any]:
+        answer = super().converse(**request)
+        answer['usage'] = self._usages.pop(0)
+        return answer
+
+
 def as_stream(answer: dict[str, Any]) -> list[dict[str, Any]]:
     """A Converse answer as the events ConverseStream sends for it: each block started, its content in one delta (a
     tool's input as its JSON), stopped; then the stop reason and the usage."""

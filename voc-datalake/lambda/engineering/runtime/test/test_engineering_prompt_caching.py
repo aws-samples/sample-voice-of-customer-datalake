@@ -27,7 +27,7 @@ from engineering.runtime.interface import (
 from engineering.runtime.runs import RunCaps, RunStore
 from engineering.runtime.sessions import SessionStore
 from engineering.runtime.test.conftest import RUN
-from engineering.runtime.test.harness_fakes import FakeBedrock, use, world
+from engineering.runtime.test.harness_fakes import FakeBedrock, UsageBedrock, use, world
 from engineering.runtime.test.test_engineering_sessions import KEY, SESSION, _ledger
 from engineering.spend import CACHE_READ_ROW, CACHE_WRITE_ROW, Usage, token_deltas
 from shared.model_config import AGENT_ONLY_MODEL_IDS, ALLOWED_MODEL_IDS
@@ -45,19 +45,6 @@ def _points(blocks: list[dict[str, Any]]) -> int:
 def _request_points(request: dict[str, Any]) -> tuple[int, list[int]]:
     """A request's cache points: after the system prompt, and per message."""
     return _points(request['system']), [_points(message['content']) for message in request['messages']]
-
-
-class _Usages(FakeBedrock):
-    """The scripted replies, each with its own ``usage``."""
-
-    def __init__(self, answers: list[list[dict[str, Any]]], usages: list[dict[str, int]]) -> None:
-        super().__init__(answers)
-        self._usages = usages
-
-    def converse(self, **request: Any) -> dict[str, Any]:
-        answer = super().converse(**request)
-        answer['usage'] = self._usages.pop(0)
-        return answer
 
 
 # -- which models ------------------------------------------------------------------------------------------------------
@@ -132,7 +119,7 @@ def test_the_cached_messages_helper_leaves_its_input_alone():
 
 def test_the_loop_counts_each_calls_cache_reads_and_writes_beside_its_input(tmp_path):
     w = world(tmp_path)
-    bedrock = _Usages([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
+    bedrock = UsageBedrock([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
                       [{'inputTokens': 3_000, 'outputTokens': 100, 'cacheWriteInputTokens': 2_000},
                        {'inputTokens': 500, 'outputTokens': 50, 'cacheReadInputTokens': 5_000,
                         'cacheWriteInputTokens': 400}])
@@ -144,7 +131,7 @@ def test_the_loop_counts_each_calls_cache_reads_and_writes_beside_its_input(tmp_
 
 def test_the_input_budget_judges_the_whole_prompt_the_cached_part_too(tmp_path):
     w = world(tmp_path)
-    bedrock = _Usages([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
+    bedrock = UsageBedrock([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
                       [{'inputTokens': 1_000, 'outputTokens': 10, 'cacheReadInputTokens': MAX_INPUT_TOKENS - 1_000}])
     # (a pause, as before 8.00.00 for the same conversation sent uncached)
     assert ConverseAdapter(bedrock, SONNET, cache=True).run(w.session) == 'paused'

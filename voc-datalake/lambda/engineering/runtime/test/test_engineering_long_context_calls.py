@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
 
 import pytest
 
@@ -31,7 +30,7 @@ from engineering.runtime.interface import (
 from engineering.runtime.runs import RunCaps, RunStore
 from engineering.runtime.sessions import SessionStore
 from engineering.runtime.test.conftest import RUN
-from engineering.runtime.test.harness_fakes import FakeBedrock, use, world
+from engineering.runtime.test.harness_fakes import UsageBedrock, use, world
 from engineering.runtime.test.test_engineering_sessions import KEY, SESSION, _ledger
 from engineering.spend import Usage, token_deltas
 from shared.model_prices import PRICE_LIST, past_threshold
@@ -84,22 +83,9 @@ def test_a_calls_cache_reads_and_writes_count_to_its_prompt(tmp_path):
                                     STANDARD_CACHE_WRITE: 10_000}
 
 
-class _Usages(FakeBedrock):
-    """The scripted replies, each with its own ``usage``."""
-
-    def __init__(self, answers: list[list[dict[str, Any]]], usages: list[dict[str, int]]) -> None:
-        super().__init__(answers)
-        self._usages = usages
-
-    def converse(self, **request: Any) -> dict[str, Any]:
-        answer = super().converse(**request)
-        answer['usage'] = self._usages.pop(0)
-        return answer
-
-
 def test_the_converse_loop_reports_each_calls_tokens_by_its_whole_prompt(tmp_path):
     w = world(tmp_path)
-    bedrock = _Usages([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
+    bedrock = UsageBedrock([[use('report_progress', 't1', step='reading')], [use('finish', 't2', summary='fixed')]],
                       [{'inputTokens': 10_000, 'outputTokens': 500},
                        {'inputTokens': 60_000, 'cacheReadInputTokens': 50_000, 'outputTokens': 100}])
     assert ConverseAdapter(bedrock, HAIKU).run(w.session) == 'done'

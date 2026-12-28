@@ -3,8 +3,6 @@ coach's proposed version, its base and the connection's live cases written once 
 else not measured."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 import pytest
 
 from engineering.benchmark.connection_cases import CaseStore
@@ -15,23 +13,12 @@ from engineering.runtime.benchmark_wiring import prepare_with, request_key, resu
 from engineering.skills.store import SkillStore
 from engineering.skills.test.fixtures import stricter
 from engineering.skills.test.test_store import ADMIN, CASE, CONN, WHY, WS, coach_version, shared_v1, store
+from engineering.test.fake_clients import OnceObjects
 
 __all__ = ['store']   # (the fixture, taken from the store's tests)
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
 SHA = 'c3' * 20
-
-
-@dataclass
-class _Workspace:
-    objects: dict[str, str] = field(default_factory=dict)
-
-    def put_once(self, key: str, body: str, content_type: str) -> bool:
-        assert content_type == 'application/json'
-        if key in self.objects:
-            return False
-        self.objects[key] = body
-        return True
 
 
 def _state(version: int = 1) -> State:
@@ -44,7 +31,7 @@ def test_a_coachs_version_is_prepared_with_its_base_and_the_connections_live_cas
     cases.save(WS, CONN, 'own-add-bug', expected_version=0, case=own_case(), by='admin-sub-1')
     cases.save(WS, CONN, 'own-gone', expected_version=0, case=own_case('own-gone'), by='admin-sub-1')
     cases.save(WS, CONN, 'own-gone', expected_version=1, case=None, by='admin-sub-1', reason='No longer true.')
-    workspace = _Workspace()
+    workspace = OnceObjects()
     prepared = prepare_with(store, cases, workspace, lambda _run: SHA)(_state())
     assert (prepared.not_measured, prepared.commit, prepared.failure_case) == ('', SHA, CASE)
     assert prepared.request_key == request_key(_state()) == f'ws/default/runs/{RUN}/_bench/fixer-v000001.json'
@@ -61,7 +48,7 @@ def test_a_coachs_version_is_prepared_with_its_base_and_the_connections_live_cas
 def test_a_persons_version_is_not_measured_by_the_platform(store: SkillStore) -> None:
     v1 = shared_v1(store)
     store.propose_version(WS, CONN, 'fixer', stricter(), proposer=ADMIN, reason=WHY, base=v1.ref)
-    workspace = _Workspace()
+    workspace = OnceObjects()
     prepared = prepare_with(store, CaseStore(store.client, store.table), workspace, lambda _run: SHA)(_state())
     assert prepared.not_measured == "the platform measures a coach's version only"
     assert workspace.objects == {}
@@ -73,6 +60,6 @@ def test_a_persons_version_is_not_measured_by_the_platform(store: SkillStore) ->
 def test_a_version_that_cannot_be_prepared_is_not_measured(store: SkillStore, version: int, commit: str,
                                                            why: str) -> None:
     coach_version(store)
-    prepared = prepare_with(store, CaseStore(store.client, store.table), _Workspace(), lambda _run: commit)(
+    prepared = prepare_with(store, CaseStore(store.client, store.table), OnceObjects(), lambda _run: commit)(
         _state(version))
     assert why in prepared.not_measured

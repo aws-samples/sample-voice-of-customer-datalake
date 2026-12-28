@@ -14,6 +14,7 @@ from engineering.runtime.harness.converse_loop import ConverseAdapter
 from engineering.runtime.harness.transcript import FLUSH_BYTES, MAX_TEXT, SCHEMA, Transcript
 from engineering.runtime.runs import Run, RunCaps
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBedrock, use, world
+from engineering.test.fake_clients import OnceObjects
 from engineering.workspace.layout import parse_agent_key
 
 PREFIX = artifact_prefix(RUN_ID, 'fixer-1', HARNESS_COMMIT, 1, 'transcripts')
@@ -120,18 +121,6 @@ class FakeTask:
     result_keys: tuple[str, ...]
 
 
-@dataclass
-class Bucket:
-    objects: dict[str, str] = field(default_factory=dict)
-
-    def put_once(self, key: str, body: str, content_type: str) -> bool:
-        assert content_type == 'application/json'
-        if key in self.objects:
-            return False
-        self.objects[key] = body
-        return True
-
-
 def test_the_runs_manifest_names_its_agents_sessions_models_cost_and_transcripts_and_is_indexed_once() -> None:
     agents = [
         {'sk': 'AGENT#fixer-1', 'seq': 7, 'role': 'fixer', 'task_id': 'task-1', 'task_attempt': 1,
@@ -150,7 +139,7 @@ def test_the_runs_manifest_names_its_agents_sessions_models_cost_and_transcripts
     assert body['models'] == {'global.anthropic.claude-sonnet-5-5': {'in': 1000, 'out': 200}}
     assert (body['tokens'], body['cost_usd']) == (1200, '0.0143')
     assert body['keys'] == {'transcripts': [PREFIX], 'outputs': ['a/key.diff']}
-    bucket = Bucket()
+    bucket = OnceObjects()
     key, indexed = manifest.write(bucket, built)
     assert (key, indexed) == (f'ws/default/runs/{RUN_ID}/_manifest/v0001.json', True)
     index = f'ws/default/transcripts-index/01JD3R4NZXQ7Y2W8K4M6P9FLOW/2025-11-16/{RUN_ID}.json'

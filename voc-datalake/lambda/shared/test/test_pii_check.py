@@ -150,6 +150,16 @@ def _deps(table: _Table, order: list[str],
     return pii_recheck.RecheckDeps(table, keep, requeue, 'en'), sent
 
 
+def _passing_check(stored: dict[str, Any]) -> tuple[_Table, list[tuple[Any, Any, Any]]]:
+    """A check of ``stored`` that Comprehend answers: it passes; the table and the versions kept (item, update,
+    redaction)."""
+    table, kept = _Table(stored), []
+    deps, _sent = _deps(table, [], kept)
+    with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
+        assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+    return table, kept
+
+
 class TestTheStoredItemsRecheck:
     @pytest.mark.usefixtures('comprehend_on')
     def test_a_pass_keeps_the_version_first_then_applies_the_stricter_texts_stamped_and_unmarked(self):
@@ -180,10 +190,7 @@ class TestTheStoredItemsRecheck:
     def test_the_version_is_given_the_stricter_texts_and_the_updates_own_stamp(self):
         # (8.00.00, owner's decision) The version kept first is redacted too: the writer gets the item as read, the
         # update, and the stricter texts with the very stamp the update writes.
-        table, order, kept = _Table(_item()), [], []
-        deps, _sent = _deps(table, order, kept)
-        with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
-            assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+        table, kept = _passing_check(_item())
         ((item, kwargs, redaction),) = kept
         assert item == _item()
         assert kwargs == table.updates[0]
@@ -196,10 +203,7 @@ class TestTheStoredItemsRecheck:
     def test_a_check_that_finds_nothing_new_keeps_a_true_copy(self):
         clean = _item(original_text='[NAME] says hi, [EMAIL]', problem_summary='[NAME] waits',
                       metadata={'note': 'ask [NAME]', 'seats': 5})
-        table, order, kept = _Table(clean), [], []
-        deps, _sent = _deps(table, order, kept)
-        with patch.object(pii_redaction, '_comprehend', return_value=_comprehend(fails=False)):
-            assert pii_recheck.run_recheck(KEY, Recheck('feedback_form', 'fb1'), deps) == 'passed'
+        _table, kept = _passing_check(clean)
         ((item, _kwargs, redaction),) = kept
         assert (item, redaction) == (clean, None)
 
