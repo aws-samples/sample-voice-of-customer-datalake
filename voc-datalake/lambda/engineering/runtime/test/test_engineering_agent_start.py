@@ -3,21 +3,21 @@ fake broker here), confirms the issue, forces the hard cap, and records where th
 RUNLOG# row, its feedback ids and PRD on META), each checked before anything is written."""
 from __future__ import annotations
 
-import io
-import json
-import urllib.error
-from email.message import Message
 from typing import Any
 
 import boto3
 import pytest
 
-from engineering.learning import reactions_broker
 from engineering.runtime import handler
 from engineering.runtime.interface import RuntimeRefused
-from engineering.runtime.runs import RunStore, StartReadFailed, meta_key, run_pk
-from engineering.runtime.test.broker_stub import Answer
+from engineering.runtime.runs import RunStore, StartReadFailed, run_pk
 from engineering.runtime.test.conftest import TABLE
+from engineering.runtime.test.start_broker import (
+    HeadBroker,
+    StartSuite,
+    head_request,
+    wire_broker,
+)
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0GH'
 HEAD = 'c0ffee' + '0' * 34
@@ -27,49 +27,31 @@ START = {'action': 'start_run', 'run_id': RUN, 'max_tasks': 5, 'flow': 'wf_01234
          'resolve_commit': True, 'hard_cap': True, 'budget_usd': 50.0, 'actor': 'owner-sub',
          'goal': 'Fix the bug reported in issue #7 of example-org/shop.', 'via': VIA}
 
+SUITE = StartSuite(run_id=RUN, event=START)
+_start, _meta = SUITE.start, SUITE.meta
 
-class Broker:
+
+class Broker(HeadBroker):
     """The broker's function URL: ``head`` answered with ``state`` for the issue, or a refusal ``status``."""
 
-    def __init__(self, state: str | None = 'open', status: int = 200, reason: str = '') -> None:
-        self.state, self.status, self.reason, self.sent = state, status, reason, []
-
-    def open(self, request: Any, timeout: float) -> Any:
-        del timeout
-        self.sent.append(json.loads(request.data))
-        if self.status != 200:
-            body = io.BytesIO(json.dumps({'error': self.reason}).encode())
-            raise urllib.error.HTTPError(request.full_url, self.status, 'refused', Message(), body)
-        issue = self.sent[-1]['args'].get('issue')
-        found = None if issue is None else {'number': issue, 'state': self.state}
-        return Answer(json.dumps({'result': {'commit': HEAD, 'issue': found}}).encode())
+    def found(self, args: dict[str, Any]) -> dict[str, Any]:
+        issue = args.get('issue')
+        return {'commit': HEAD, 'issue': None if issue is None else {'number': issue, 'state': self.state}}
 
 
 @pytest.fixture
 def broker(wired: Any, monkeypatch: pytest.MonkeyPatch) -> Broker:
     assert wired is not None
-    fake = Broker()
-    monkeypatch.setattr(reactions_broker, '_OPENER', fake)
-    monkeypatch.setattr(handler, '_hand_on_launch', lambda *_handed: None)
-    return fake
+    return wire_broker(monkeypatch, Broker())
 
 
 def _table() -> Any:
     return boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
 
 
-def _meta() -> dict[str, Any] | None:
-    return _table().get_item(Key=meta_key(RUN)).get('Item')
-
-
-def _start(**change: Any) -> dict[str, Any]:
-    return handler.start_handler({**START, **change}, None)
-
-
 def test_the_start_resolves_the_head_and_confirms_the_issue_through_the_broker(broker: Broker) -> None:
     assert _start() == {'run_id': RUN, 'status': 'active'}
-    assert broker.sent == [{'operation': 'head', 'args': {'connection': 'shop', 'repository': 'example-org/shop',
-                                                          'branch': 'main', 'issue': 7}}]
+    assert broker.sent == [head_request(issue=7)]
     meta = _meta()
     assert meta is not None
     assert (meta['commit'], meta['issue']['number'], meta['issue']['verified']) == (HEAD, 7, True)
@@ -78,6 +60,7 @@ def test_the_start_resolves_the_head_and_confirms_the_issue_through_the_broker(b
     assert (log['actor'], log['via']) == ('owner-sub', VIA)
 
 
+@pytest.mark.usefixtures('broker')
 @pytest.mark.parametrize(('fake', 'refusal', 'kind'), [
     (Broker(state='closed'), 'issue #7 of example-org/shop is closed', RuntimeRefused),
     (Broker(state=None), 'issue #7 is not an issue of example-org/shop', RuntimeRefused),
@@ -87,12 +70,8 @@ def test_the_start_resolves_the_head_and_confirms_the_issue_through_the_broker(b
      "the repository's head could not be read", StartReadFailed),
 ])
 def test_a_start_the_host_does_not_bear_out_is_refused_before_anything_is_written(
-        broker: Broker, monkeypatch: pytest.MonkeyPatch, fake: Broker, refusal: str, kind: type) -> None:
-    assert broker is not None
-    monkeypatch.setattr(reactions_broker, '_OPENER', fake)
-    with pytest.raises(kind, match=refusal):
-        _start()
-    assert _meta() is None
+        monkeypatch: pytest.MonkeyPatch, fake: Broker, refusal: str, kind: type) -> None:
+    assert SUITE.refused(monkeypatch, fake, kind, refusal) is None
 
 
 def test_a_start_names_its_commit_or_resolves_it_never_both(broker: Broker) -> None:
