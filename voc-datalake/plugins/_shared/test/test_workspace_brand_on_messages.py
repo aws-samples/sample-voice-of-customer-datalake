@@ -23,7 +23,7 @@ def brand_table(monkeypatch):
     monkeypatch.setattr(base_webhook, 'workspace_brand_name', workspace_brand.workspace_brand_name)
     table = MagicMock()
     table.get_item.return_value = {'Item': {'pk': f'WS#{WS}#SETTINGS#brand', 'sk': 'config', 'brand_name': 'Initech'}}
-    with patch('shared.workspace_brand.get_aggregates_table', return_value=table):
+    with patch('shared.engagement_config.get_aggregates_table', return_value=table):
         yield table
     workspace_brand._cache.clear()
 

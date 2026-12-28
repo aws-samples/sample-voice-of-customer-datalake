@@ -46,7 +46,7 @@ def world(answers: list[dict] | None = None) -> Iterator[tuple[Any, Any, Any]]:
         feedback = _feedback_with_gsi4()
         aggregates = create_pk_sk_table('test-aggregates')
         with patch.object(handler, 'feedback_table', feedback), patch.object(handler, 'aggregates_table', aggregates), \
-                patch('shared.workspace_brand.get_aggregates_table', return_value=aggregates):
+                patch('shared.engagement_config.get_aggregates_table', return_value=aggregates):
             yield feedback, llm, aggregates
 
 

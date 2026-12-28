@@ -21,7 +21,8 @@
  * - the job roles' voc-projects (the persona generator and the document jobs GetItem, Query, ConditionCheckItem: META,
  *   the partition, the project-writable check; the persona importer none, its one call a transaction of a Put and an
  *   Update) and voc-jobs (GetItem: the job's own row); voc-research-step voc-projects Query, voc-jobs GetItem;
- * - the processor voc-feedback and voc-aggregates GetItem; the aggregator voc-aggregates GetItem;
+ * - the processor voc-feedback and voc-aggregates GetItem, and (8.00.00, the feedback re-key) a Query of voc-feedback's
+ *   gsi4-by-feedback-id alone (lambda/shared/feedback_rekey.py `live_key`); the aggregator voc-aggregates GetItem;
  * - every ingestor role voc-watermarks GetItem (beside PutItem: plugins/_shared/base_ingestor.py), voc-aggregates
  *   GetItem, Query;
  * - the projects API: api-projects-tables.test.ts (its reads in VocCoreStack's policy).
@@ -140,8 +141,17 @@ describe('exact table reads in VocProcessingStack', { timeout: SYNTH_TIMEOUT_MS 
     expect(readsOn(template, 'ResearchLambdaRole', 'Jobs')).toStrictEqual(['dynamodb:GetItem']);
   });
 
+  it('gives the processor a Query of gsi4-by-feedback-id alone, never of the table or another index', () => {
+    const queries = roleStatements(template, roleIdStartingWith(template, 'ProcessingLambdaRole'))
+      .filter((statement) => statement.effect === 'Allow' && statement.actions.includes('dynamodb:Query'));
+    expect(queries.map((statement) => statement.resource)).toHaveLength(1);
+    const resource = itemAt(queries, 0).resource;
+    expect(resource).toContain('Feedback');
+    expect(resource).toContain('/index/gsi4-by-feedback-id');
+  });
+
   it.each<ReadCase>([
-    ['ProcessingLambdaRole', 'Feedback', ['dynamodb:GetItem']],
+    ['ProcessingLambdaRole', 'Feedback', ['dynamodb:GetItem', 'dynamodb:Query']],
     ['ProcessingLambdaRole', 'Aggregates', ['dynamodb:GetItem']],
     ['AggregatorLambdaRole', 'Aggregates', ['dynamodb:GetItem']],
   ])('gives %s exactly its reads on %s', (role, table, reads) => {
