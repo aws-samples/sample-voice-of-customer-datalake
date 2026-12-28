@@ -563,7 +563,7 @@ def test_the_links_registry_is_the_deployments(people):
     from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK, REVIEW_REGISTRIES_MARKER_SK
 
     assert DEPLOYMENT_LINK_REGISTRY_PK == 'DOCSHARE_IDS'
-    assert people.is_share_id(REVIEW_REGISTRIES_MARKER_SK) is False
+    assert people.is_stored_share_id(REVIEW_REGISTRIES_MARKER_SK) is False
 
 
 # ── The forms ────────────────────────────────────────────────────────────────

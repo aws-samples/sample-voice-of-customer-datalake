@@ -260,14 +260,15 @@ def test_defaults_hard_delete_sweeps_every_copy(script, deployment):
 
 def test_the_erasure_by_email_finds_the_copies_through_defaults_listing(script, deployment):
     """jobs/retention/boards.py ``workspace_page`` walks default's ``WS#{d}#FRS`` and each listed request's partition:
-    the copied request and +1 naming an address are found there, no extra listing row needed."""
+    the copied request and +1 naming an address are found there, no extra listing row needed; and (8.00.00, G83) the
+    copied board whose list audience names the address (``board_audiences.workspace_boards``), for its removal."""
     from jobs.retention.boards import workspace_page
 
     _run(script, deployment.store)
     page = workspace_page(deployment.boards, _scope(deployment), 'pat@example.net', None)
     assert {(row['pk'], row['sk']) for row in page['Items']} == {
         (f'WS#{deployment.ws}#FR#{REQUEST}', 'META'), (f'WS#{deployment.ws}#FR#{REQUEST}', 'SUP#sup_aa11'),
-        (f'WS#{deployment.ws}#FR#{EARLY}', 'META')}
+        (f'WS#{deployment.ws}#FR#{EARLY}', 'META'), (f'WS#{deployment.ws}#BOARD#{BETA}', 'META')}
     contact = workspace_page(deployment.boards, _scope(deployment), 'lee@example.com', None)
     assert [row['sk'] for row in contact['Items']] == ['META']
 

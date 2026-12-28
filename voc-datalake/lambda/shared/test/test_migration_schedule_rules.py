@@ -92,9 +92,13 @@ def test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_dail
     ``test_a_daily_window_past_its_first_invocation_waits_like_an_erasure``)."""
     handler = (repo_root() / 'lambda' / 'jobs' / 'retention' / 'handler.py').read_text(encoding='utf-8')
     take = handler.index('held = migration_hold.take(aggregates_table, state,')
-    assert handler.index('if held == migration_hold.LOCKED_OUT and starting_window:') > take
-    assert "state['skipped'] = migration_hold.SKIPPED_FOR" in handler
-    assert handler.index('return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)') > take
+    # (8.00.00) what the take leaves the invocation to answer is its own function, called right after the take
+    assert handler.index('not_now = _after_the_take(aggregates_table, context, event, state, held,') > take
+    after = handler[handler.index('def _after_the_take('):]
+    after = after[:after.index('\ndef ', 1)]
+    assert after.index('if held == migration_hold.LOCKED_OUT and starting_window:') < after.index(
+        "state['skipped'] = migration_hold.SKIPPED_FOR")
+    assert 'return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)' in after
     hold_tests = (repo_root() / 'lambda' / 'jobs' / 'retention' / 'test' / 'test_migration_hold.py').read_text('utf-8')
     for test in ('def test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued(',
                  'def test_a_daily_window_past_its_first_invocation_waits_like_an_erasure('):
@@ -144,7 +148,9 @@ def test_the_rebuild_after_cancel_reaches_only_the_workspaces_of_cancelled_delet
     run = (repo_root() / 'lambda' / 'jobs' / 'aggregates_check' / 'after_cancel.py').read_text(encoding='utf-8')
     assert "':pk': workspace_deletes.JOB_PARTITION," in run
     assert "':cancelled': workspace_deletes.CANCELLED}" in run
-    assert 'self.scope = WorkspaceScope(self.ws)' in run
+    # (8.00.00) the scope from the row's workspace id through the workspace layer's one builder (a WorkspaceScope,
+    # refusing anything but a workspace id)
+    assert 'self.scope = scope_from_message({WORKSPACE_FIELD: self.ws})' in run
     assert run.count('scope=self.scope)') == 1
     assert 'scope=None' not in run
     rebuild = (repo_root() / 'lambda' / 'jobs' / 'aggregates_check' / 'rebuild.py').read_text(encoding='utf-8')
