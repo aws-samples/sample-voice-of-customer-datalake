@@ -37,6 +37,8 @@ WRITERS: Final = {
     'lambda/shared/document_comments.py': 'put_thread lists the series (listed_series_entry, list_deployment_series)',
     'lambda/shared/document_share.py': "create_share lists the series in the link's own transaction",
     'lambda/jobs/retention/project_people.py': 'updates existing threads only (de-identification)',
+    # 8.00.00 (G117): a persona's delete marks the threads it authored author_deleted_at; it never writes a thread.
+    'lambda/shared/persona_delete.py': "updates existing threads only (a deleted persona's author_deleted_at)",
     'lambda/jobs/workspace_delete/sweeps.py': "deletes a workspace's threads only",
     # 7.200.00: a deployment project's delete (and the sweep of what older deletes left) removes a series' threads,
     # then its registry row last; it never writes a thread.

@@ -64,6 +64,8 @@ NO_WINDOW = frozenset({
     'lambda/conftest.py',                        # the tests' cache reset
     'lambda/custom_resources/source_policy_default.py',  # a new deployment's profiles row: no profile, no window
     'scripts/workspaces/migrate_copy.py',        # the migration's settings copy: leaves each profile's window out
+    'lambda/jobs/retention/silver_redaction.py',  # the Silver pass (M3b): a source's pii_llm only (PII policy only)
+    'lambda/jobs/retention/file_rewrite.py',     # names archive_mode in its docstring (a window keeps no whole file)
 })
 #: The one symbol each switched Python reader must use to reach the platform row (or the merged reader it goes
 #: through), so a reader taken back to a profile's window fails here, not only in its behaviour tests.
