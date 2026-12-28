@@ -171,13 +171,14 @@ def test_the_listing_reads_one_page_a_step_and_resumes_from_its_stored_cursor(wo
     _seed_many(world)
     calls = {'n': 0}
     ctx = _context(world)
-    real = ctx.projects.query
+    # (The listing's voc-projects view is the workspace layer's, which cannot be patched: its table's Query is.)
+    real = world.projects.query
 
     def counted(*args: Any, **kwargs: Any) -> Any:
         calls['n'] += 1
         return real(*args, **kwargs)
 
-    with patch.object(sweeps, 'PAGE', 2), patch.object(ctx.projects, 'query', counted):
+    with patch.object(sweeps, 'PAGE', 2), patch.object(world.projects, 'query', counted):
         listed, steps = _listing(ctx)
 
     expected = {pins_pk(STORED, workspace=SCOPE), pins_pk(pin_form_id(LEGACY_DOC), workspace=SCOPE),

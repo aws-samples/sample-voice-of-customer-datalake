@@ -94,7 +94,9 @@ def test_a_cancelled_deletes_held_messages_go_back_to_the_queue_and_their_rows_g
     (audit,) = world.workspaces.query(KeyConditionExpression='pk = :pk',
                                       ExpressionAttributeValues={':pk': 'AUDIT#workspace-deletes'})['Items']
     assert (audit['kind'], audit['workspace_id'], audit['replayed']) == ('held_replayed', WS, 3)
-    assert 'n' not in json.dumps(audit, default=str).replace('"kind"', '')   # counts, never a body
+    # counts, never a body (a held message's body is {"n": …}; the row's own words, ``unreadable`` among them, may
+    # hold the letter)
+    assert '"n"' not in json.dumps(audit, default=str)
 
 
 def test_the_delete_job_never_claims_a_generation_for_a_replay(world):
