@@ -3,11 +3,11 @@ and delete"): ``WorkspaceTable.batch_delete``, ``WorkspaceObjectVersions``, ``Wo
 ``WorkspaceTombstones`` and ``delete_work_pk``. Their caller is lambda/jobs/workspace_delete/."""
 from unittest.mock import MagicMock, patch
 
-import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
+from shared.test.moto_s3 import create_versioned_bucket
 from shared.test.moto_tables import create_pk_sk_table, moto_pk_sk_table
 from shared.ws_repo import (
     BATCH_WRITE_ATTEMPTS,
@@ -162,10 +162,7 @@ class TestTheBatchDelete:
 @pytest.fixture
 def bucket():
     with mock_aws():
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={'Status': 'Enabled'})
-        yield s3
+        yield create_versioned_bucket(BUCKET)
 
 
 def _every_version(s3) -> list[str]:

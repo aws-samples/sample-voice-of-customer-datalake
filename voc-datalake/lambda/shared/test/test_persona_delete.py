@@ -13,7 +13,6 @@ from collections.abc import Iterator
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import boto3
 import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
@@ -31,6 +30,7 @@ from shared.project_keys import (
     project_pk,
     project_registry_key,
 )
+from shared.test.moto_s3 import create_versioned_bucket
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
@@ -85,10 +85,7 @@ class World:
 def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
     with mock_aws():
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={'Status': 'Enabled'})
-        yield World(create_pk_sk_table('test-projects'), s3)
+        yield World(create_pk_sk_table('test-projects'), create_versioned_bucket(BUCKET))
 
 
 def _delete(world: World, project: str = PROJECT, scope: WorkspaceScope | None = None) -> int:
