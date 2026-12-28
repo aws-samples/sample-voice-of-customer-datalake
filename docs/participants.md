@@ -142,8 +142,10 @@ added, already on the list, created and rejected (with the reason). Known addres
 emailed. The tools are offered only to the administrators of the scope you are in (the `participants` pack is
 admin-only since 8.00.00): inside a workspace its admins, outside one the `admins` group, since each precheck reads
 the lists, which only they may read. They are not plan steps and not on `/mcp/global`. The read
-`list_participant_lists` is a plan think step's too since 8.00.00, as the approver (an administrator's step outside a
-workspace runs with `admins` while they still are one; inside one the workspace's admins read; [assistant-plan-mode.md](assistant-plan-mode.md)). Removing
+`list_participant_lists` is a plan think step's too since 8.00.00, as the approver, and only for an approver in
+`admins`: `participants` is an admin-only plan pack, so only an administrator approves such a step, and the conductor
+re-checks `admins` before it and stops the plan when the approver no longer is one; inside a workspace the route then
+reads its lists only for the workspace's admin ([assistant-plan-mode.md](assistant-plan-mode.md)). Removing
 people, deleting lists and sending asks stay on the page. `voc-chat-stream` invokes `voc-engagement-api` as the
 caller for them (`ENGAGEMENT_FUNCTION`).
 

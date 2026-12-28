@@ -2396,7 +2396,8 @@ Capacity: 986 WCU on the API ACL and 941 on the CloudFront ACL, under the 1,500 
 
 **WAF logs (part of the WAF opt-in, `lib/utils/waf-logging.ts`).** Each web ACL logs its traffic to its own
 CloudWatch Logs group, beside its metrics and sampled requests: `aws-waf-logs-[<prefix>-]voc-api-waf-<account>-<region>`
-in the app region (`VocApiStack`) and `aws-waf-logs-[<prefix>-]voc-frontend-waf-<account>-us-east-1`
+in the app region (`VocCoreStack`, since 8.00.00: the API ACL and its logging configuration stay in `VocApiStack`) and
+`aws-waf-logs-[<prefix>-]voc-frontend-waf-<account>-us-east-1`
 (`VocWebSearchStack`, since WAF delivers only to a group in the web ACL's own region). A record holds the action, the
 terminating rule, the labels, the client IP and country, the URI, the query string and the request headers, never
 the body. The `Authorization` and `Cookie` headers are redacted (written as `REDACTED`), so no Cognito or MCP token

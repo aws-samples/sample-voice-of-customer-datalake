@@ -341,8 +341,8 @@ runtime and MCP tokens use.
 - Think steps get the read-only server tools of their pack plus `core`. They never get web search, the plan tools,
   the user directory (`list_users`, `get_user_access`) or the import history (`list_import_runs`: `voc-plan-step` may
   not invoke the manual import API): `THINK_EXCLUDED_TOOLS` in `plan-step/think.ts`, so `voc-plan-step` has no Users
-  API grant. Since 8.00.00 they read Radar (`get_radar`), the participant lists (`list_participant_lists`) and the
-  feedback boards (`search_feature_requests`) as the approver: `voc-plan-step` invokes the Radar and engagement APIs by
+  API grant. Since 8.00.00 they read Radar (`get_radar`), the participant lists (`list_participant_lists`, only for an
+  approver in `admins`, below) and the feedback boards (`search_feature_requests`) as the approver: `voc-plan-step` invokes the Radar and engagement APIs by
   name (`PLAN_STEP_DELEGATES`, `lib/stacks/plan-step-lambda.ts`), read only, since every write to either is an approval
   card in the chat, never a plan step.
 - The board search needs what a board route knows its caller by: the app user pool's issuer and a verified email
@@ -355,10 +355,13 @@ runtime and MCP tokens use.
   account, an unverified email, a directory fault) the tool answers the model that the boards are unavailable in this
   step and calls nothing, and the step goes on without them. In a workspace the call names the plan's workspace, so
   the route reads that workspace's boards for a member only. A write step never gets the identity. The global MCP
-  server does the same for a token's minter. In `scrapers`, `settings`, `agents` (its admin-only read,
-  `get_engineering_run`) and `participants` (`list_participant_lists`, an administrator's read outside a workspace)
-  a think step reads as an admin only while the approver still is one: the conductor re-checks `admins` in Cognito before the step (a directory it cannot reach
-  stops the step), and the step's other reads of that pack then see what an administrator's chat on the page would.
+  server does the same for a token's minter. In `scrapers` and `agents` (its admin-only read, `get_engineering_run`)
+  a think step reads as an admin only while the approver still is one: the conductor re-checks `admins` in Cognito
+  before the step (a directory it cannot reach stops the step), and the step's other reads of that pack then see what
+  an administrator's chat on the page would. `settings` and `participants` (`list_participant_lists`) are admin-only
+  packs, in a workspace too: only an approver in `admins` may approve a step of theirs (`validate_plan`), and the
+  re-check before the step stops the plan when the approver no longer is one, so a think step reads the participant
+  lists only for an admin approver (inside a workspace the route reads them for the workspace's admin only).
 - `run_agent` and `cancel_agent_run` are admin-only tools, matching their routes.
 - The workspace (docs/multi-workspace.md, "Request flow"): the approval's own `X-Workspace-Id` is kept on the plan
   (`workspace_id` on its META row; none when the request names no workspace). A malformed id, an unknown or deleting
