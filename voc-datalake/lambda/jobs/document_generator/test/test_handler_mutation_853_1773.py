@@ -564,10 +564,12 @@ class TestHandleJob:
     def test_a_chain_document_is_generated_and_saved(self):
         spec = MagicMock()
         chain_type = MagicMock(return_value=spec)
-        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback='SAMPLE',
+        sample = MagicMock(review_ids=('f1',))
+        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback=sample,
                              derivation_inputs={'sources': ['s']}, feature_request_ids=())
         mocks = {
             '_chain_doc_type': chain_type,
+            '_cited': MagicMock(return_value=('CITED', {'c': 1})),
             'get_versioned_document_by_allocation': MagicMock(return_value=None),
             '_gather_context': MagicMock(return_value=gathered),
             '_product_context': MagicMock(return_value=('PCTX', True)),
@@ -596,14 +598,16 @@ class TestHandleJob:
         mocks['_generate_chain_document'].assert_called_once_with(
             ctx, spec, 'idea', 'FB', 'PE', config, 'PCTX+ORG', grounding=GROUNDED,
         )
-        mocks['_feedback_usage_fields'].assert_called_once_with('SAMPLE')
-        mocks['_feedback_corpus_fields'].assert_called_once_with('SAMPLE')
+        mocks['_feedback_usage_fields'].assert_called_once_with(sample)
+        mocks['_feedback_corpus_fields'].assert_called_once_with(sample)
+        mocks['_cited'].assert_called_once_with('CONTENT', {'a': 1}, ('f1',),
+                                                {'feedback_items_used': 3, 'input_feedback_ids': ['f1']})
         mocks['build_derivation'].assert_called_once_with(
             sources=['s'], product_context_included=True, memory_ids=['mem_1'], company_context_included=True,
         )
         mocks['_date_basis_fields'].assert_called_once_with(config)
         mocks['_document_item_fields'].assert_called_once_with(
-            PROJECT, JOB, 'idea', 'CONTENT', {'d': 1}, {'a': 1},
+            PROJECT, JOB, 'idea', 'CITED', {'d': 1}, {'c': 1},
             {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, {'date_basis': 'b'}, {'m': 1}, workspace=None,
         )
         mocks['persist_versioned_document'].assert_called_once_with(
@@ -716,7 +720,7 @@ class TestBuildSteps:
     def test_gather_stashes_steps_derivation_usage_and_basis(self):
         spec = MagicMock()
         spec.build_steps.return_value = [{'s': 1}, {'s': 2}]
-        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback='SAMPLE',
+        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback=MagicMock(review_ids=('f1', '')),
                              derivation_inputs={'sources': [], 'persona_ids': ['pe1']}, feature_request_ids=())
         allocation = MagicMock(return_value=None)
         gather = MagicMock(return_value=gathered)
@@ -746,6 +750,7 @@ class TestBuildSteps:
             call('scratch/document_jobs/job_1/steps.txt', '[{"s": 1}, {"s": 2}]'),
             call('scratch/document_jobs/job_1/derivation.txt', '{"d": 2}'),
             call('scratch/document_jobs/job_1/feedback_usage.txt', '{"u": 3, "input_feedback_ids": ["f1"]}'),
+            call('scratch/document_jobs/job_1/review_numbers.txt', '{"reviews": ["f1", ""]}'),
             call('scratch/document_jobs/job_1/date_basis.txt', '{"date_basis": "b"}'),
             call('scratch/document_jobs/job_1/methodology.txt', '{"m": 1}'),
             # No model profile in force: an empty profile record (run_step then uses the configured models).
@@ -837,6 +842,7 @@ class TestAssembleAndSave:
             '_read_derivation': MagicMock(return_value={'d': 1}),
             '_read_date_basis': MagicMock(return_value={'b': 1}),
             '_read_methodology': MagicMock(return_value={}),
+            '_read_review_numbers': MagicMock(return_value=[]),
             '_document_item_fields': MagicMock(return_value={'f': 1}),
             'persist_versioned_document': MagicMock(return_value={'document_id': 'n', 'title': 'T'}),
             '_s3': MagicMock(),
@@ -876,7 +882,8 @@ class TestAssembleAndSave:
         prefix = 'scratch/document_jobs/job_1/'
         mocks['_s3'].return_value.delete_objects.assert_called_once_with(Bucket=H.SCRATCH_BUCKET, Delete={'Objects': [
             {'Key': f'{prefix}{name}.txt'}
-            for name in ('steps', 'derivation', 'feedback_usage', 'date_basis', 'methodology', 'result_0', 'result_1')
+            for name in ('steps', 'derivation', 'feedback_usage', 'date_basis', 'methodology', 'review_numbers',
+                         'result_0', 'result_1')
         ]})
         mocks['update_job_status'].assert_called_once_with(
             PROJECT, JOB, 'completed', 100, 'complete', result={'document_id': 'n', 'title': 'T', 'u': 1},

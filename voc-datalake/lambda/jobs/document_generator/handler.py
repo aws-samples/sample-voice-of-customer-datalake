@@ -72,6 +72,7 @@ from shared.derivation import (
     build_derivation,
     derivation_source,
 )
+from shared.document_citations import cite_reviews, cited_analysis, review_numbers
 from shared.document_feedback import document_feedback_query
 from shared.document_revision import pass_llm_metadata
 from shared.document_versions import (
@@ -169,12 +170,15 @@ class FeedbackSample(NamedTuple):
     query returned. ``truncated`` is True when the model saw less than the
     filters match: either the character budget trimmed records, or the fetch hit
     its derived limit (so more matching feedback may exist than was read).
-    ``input_ids`` are the ``feedback_id`` of those records, in prompt order (#236).
+    ``input_ids`` are the ``feedback_id`` of those records, in prompt order (#236). ``review_ids`` is what each
+    review number of the prompt names (``Review N`` is ``review_ids[N - 1]``, ``''`` for a record without an id), so
+    the document's ``[Review N]`` marks resolve to its ``[fb:<id>]`` citations (shared/document_citations.py, G138).
     """
     context: str
     items_used: int
     truncated: bool
     input_ids: tuple[str, ...] = ()
+    review_ids: tuple[str, ...] = ()
 
 
 class GatheredContext(NamedTuple):
@@ -413,7 +417,8 @@ def _feedback_context(feedback_table, doc_config: dict, *, workspace: WorkspaceS
                 'char_cap_applied': char_cap_applied,
             },
         )
-    return FeedbackSample(context, items_used, truncated, tuple(input_feedback_ids(feedback_items, items_used)))
+    return FeedbackSample(context, items_used, truncated, tuple(input_feedback_ids(feedback_items, items_used)),
+                          review_numbers(feedback_items, items_used))
 
 
 def _persona_context(project_items: list, doc_config: dict) -> tuple[str, list[str]]:
@@ -912,6 +917,14 @@ def _without_corpus_ids(feedback_fields: dict) -> dict:
     stash read (which re-validates the ids separately and adds them back).
     """
     return {key: value for key, value in feedback_fields.items() if key != INPUT_FEEDBACK_IDS_FIELD}
+
+
+def _cited(content: str, analysis: dict, reviews: Sequence[str],
+           feedback_fields: Mapping[str, Any]) -> tuple[str, dict]:
+    """``(content, analysis)`` with their ``[Review N]`` marks resolved to ``[fb:<id>]`` citations of the document's
+    own reviews (``feedback_fields``' ``input_feedback_ids``), every other citation removed (G138)."""
+    allowed = feedback_fields.get(INPUT_FEEDBACK_IDS_FIELD) or ()
+    return cite_reviews(content, reviews, allowed), cited_analysis(analysis, reviews, allowed)
 
 
 def _date_basis_fields(doc_config: dict) -> dict:
@@ -2147,6 +2160,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
 
     ctx.update_progress(90, 'saving_document')
     feedback_fields = _stashed_feedback_fields(gathered.feedback)
+    content, analysis = _cited(content, analysis, gathered.feedback.review_ids, feedback_fields)
     methodology_block = _final_methodology(doc_config, gathered)
     item_fields = _document_item_fields(
         project_id, job_id, feature_idea, content,
@@ -2254,6 +2268,13 @@ def _read_feedback_usage(job_id: str) -> dict:
     return {**_without_corpus_ids(stashed), **input_feedback_fields(ids or [])}
 
 
+def _read_review_numbers(job_id: str) -> list[str]:
+    """What each review number of the prompts named, as the gather step stashed it, or ``[]`` (an execution gathered
+    before 8.00.00: its marks resolve to nothing and go)."""
+    stashed = _read_scratch_json(job_id, 'review_numbers', {}, 'review numbers').get('reviews')
+    return [one if isinstance(one, str) else '' for one in stashed] if isinstance(stashed, list) else []
+
+
 def _read_methodology(job_id: str) -> dict:
     """The methodology block the gather step stashed, or ``{}`` (an execution gathered before it: no block)."""
     return _read_scratch_json(job_id, 'methodology', {}, 'methodology')
@@ -2328,6 +2349,8 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict, *, workspace: W
         _scratch_key(job_id, 'feedback_usage'),
         _json.dumps(_stashed_feedback_fields(gathered.feedback)),
     )
+    # And for what each review number of the prompts names, which the save step resolves the marks with (G138).
+    _put_text(_scratch_key(job_id, 'review_numbers'), _json.dumps({'reviews': list(gathered.feedback.review_ids)}))
     # And for the date basis the feedback was read with (#258).
     _put_text(_scratch_key(job_id, 'date_basis'), _json.dumps(_date_basis_fields(doc_config)))
     # And for the methodology block (shared/methodology.py): what the save step stores on the document.
@@ -2400,6 +2423,7 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
     content, analysis = spec.assemble(ChainOutput(title, results))
 
     feedback_fields = _read_feedback_usage(job_id)
+    content, analysis = _cited(content, analysis, _read_review_numbers(job_id), feedback_fields)
     methodology_block = _read_methodology(job_id)
     item_fields = _document_item_fields(
         project_id, job_id, feature_idea, content, _read_derivation(job_id), analysis,
@@ -2423,6 +2447,7 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
             {'Key': _scratch_key(job_id, 'feedback_usage')},
             {'Key': _scratch_key(job_id, 'date_basis')},
             {'Key': _scratch_key(job_id, 'methodology')},
+            {'Key': _scratch_key(job_id, 'review_numbers')},
             *({'Key': _scratch_key(job_id, f'result_{i}')} for i in range(num_steps)),
         ]
         _s3().delete_objects(Bucket=SCRATCH_BUCKET, Delete={'Objects': keys})

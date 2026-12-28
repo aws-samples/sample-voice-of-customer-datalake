@@ -674,8 +674,9 @@ Any sentence of a document can be traced back to the reviews behind it, and each
 document may trace it; MCP: `documents_get` with `lineage: true`; `lambda/shared/document_lineage.py`) answers:
 
 - `sentences`: each sentence that cites reviews as `[fb:<id>]` (the citation the persona focus groups, the voice
-  transcripts and "Revise from comments" write), with `index` (its place among the document's sentences), `text` (its
-  words as a reader sees them, the citations taken out) and `feedback_ids`; at most 300 (`sentences_truncated`);
+  transcripts, "Revise from comments" and, since 8.00.00, the PR/FAQs and PRDs the generator writes carry), with
+  `index` (its place among the document's sentences), `text` (its words as a reader sees them, the citations taken
+  out) and `feedback_ids`; at most 300 (`sentences_truncated`);
 - `reviews`: each cited review in the order first cited, `resolved` to its Silver row's provenance (`source_platform`,
   `source_channel`, `source_created_at`, `processed_at`, `category`, `subcategory`, `sentiment_label`, `pii_policy`,
   `pipeline_version`, `enrichment_mode`, `updated_at`, `change_reason`; never its words, author or contact fields) and
@@ -683,8 +684,20 @@ document may trace it; MCP: `documents_get` with `lineage: true`; `lambda/shared
   folder, `raw/…/{stem}/{sha16}.json`, a legacy `{stem}.json` first; `archived: false` when the source's policy kept
   no raw copy) and `silver` (every version kept before an in-place change, `silver/{source}/{id}/…`), at most 50 keys
   each (`truncated`). Keys only: no object is read;
-- `traced_by`: `citations`, or `evidence` for a document that cites nothing inline (a PR/FAQ or PRD the generator
-  wrote): its reviews are then the ones it was written from (`input_feedback_ids`, `evidence_count`).
+- `traced_by`: `citations`, or `evidence` for a document that cites nothing inline (one written before 8.00.00, a
+  custom document, or a generated one whose sentences rest on no review): its reviews are then the ones it was written
+  from (`input_feedback_ids`, `evidence_count`).
+
+**A generated PR/FAQ or PRD cites its reviews** (8.00.00, `lambda/shared/document_citations.py`). The generator's
+prompts number the reviews they hold (`### Review 1`, …) and ask the model to end each sentence that rests on reviews
+with their numbers, `[Review 3]` or `[Review 3, 7]`; the later steps of the chain carry the marks onto the sentences
+they write from the analysis (`api/prompts/prfaq-generation.json`, `prd-generation.json`). Before the document is
+stored each mark becomes the `[fb:<id>]` citations of the reviews its numbers named in that run (the Step Functions
+path stashes what each number named, `review_numbers`, beside the step prompts). A number that names no review the
+prompts held is dropped with its mark, and a `[fb:<id>]` the model wrote itself is kept only when the document's
+`input_feedback_ids` lists it, so every cited review is one of its lineage, which an erasure reaches (D5). The same
+holds for the chain's stored step texts (`analysis`). How many sentences carry a citation is the model's judgement:
+a sentence with none is not traced.
 
 A review the caller may not see (their category and source access, in the request's workspace), one erased since and
 an unknown id all answer `{feedback_id, status: unavailable}` alike, so the read never tells that a hidden review

@@ -4,7 +4,8 @@
 ``documents_get`` with ``lineage: true``) answers, for one document the caller may view:
 
 - ``sentences``: each sentence of its text that cites reviews as ``[fb:<id>]`` (the citation the focus groups, the
-  voice transcripts and "Revise from comments" write: shared/focus_group_documents.py ``CITATION``), with its place
+  voice transcripts, "Revise from comments" and the generated PR/FAQs and PRDs write: shared/focus_group_documents.py
+  ``CITATION``, shared/document_citations.py), with its place
   among the document's sentences (``index``), its words as a reader sees them (``text``, the citations taken out) and
   the ids it cites (``feedback_ids``), in order;
 - ``reviews``: each cited review resolved, in the order first cited, to its Silver row (``voc-feedback``: its source,
@@ -20,7 +21,8 @@ for all three, so the read tells nobody that a hidden review exists. Its keys ar
 Silver roots of the review's own scope (``raw_root``; ``silver_item_prefix``), so a deployment review never names a
 workspace's object, nor one workspace another's.
 
-A document whose text cites nothing (a PR/FAQ or a PRD the generator wrote) is traced by its own lineage instead:
+A document whose text cites nothing (one generated before 8.00.00, or whose sentences rest on no review) is traced
+by its own lineage instead:
 the reviews it was written from (``input_feedback_ids``), resolved the same way. ``ids`` (a comma list, at most
 ``MAX_RESOLVED``) asks for named ids of either list; any other id is a 400.
 

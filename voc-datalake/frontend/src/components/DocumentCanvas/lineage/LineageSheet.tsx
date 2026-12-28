@@ -1,8 +1,8 @@
 /**
  * @fileoverview "Lineage": a document traced back to the lake (TENETS.md D4, docs/project-workspace.md → Lineage), in
  * the app's side sheet beside the page. Each sentence that cites reviews (`[fb:<id>]`) is shown with the reviews it
- * cites, each traced (LineageReviewItem); a document that cites nothing in its text (a generated PR/FAQ or PRD) lists
- * the reviews it was written from instead. The first read traces what the route resolves within its bounds; the
+ * cites, each traced (LineageReviewItem); a document that cites nothing in its text (a PR/FAQ or PRD generated before
+ * 8.00.00, whose sentences carry no `[fb:<id>]`) lists the reviews it was written from instead. The first read traces what the route resolves within its bounds; the
  * footer's one button, "Load more", asks for the rest (`?ids=`, useSentenceLineage).
  *
  * @module components/DocumentCanvas/lineage/LineageSheet

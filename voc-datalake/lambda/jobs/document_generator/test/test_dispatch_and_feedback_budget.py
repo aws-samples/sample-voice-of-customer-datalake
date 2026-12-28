@@ -128,7 +128,8 @@ class TestFeedbackBudget:
 
     def test_a_small_corpus_is_used_whole_and_not_truncated(self):
         sample, _ = _sample(_reviews(3))
-        assert sample == handler.FeedbackSample(sample.context, 3, False)
+        # (the reviews carry no feedback_id: no corpus ids, and each review number names nothing, in place)
+        assert sample == handler.FeedbackSample(sample.context, 3, False, (), ('', '', ''))
 
 
 class TestFeedbackUsageIsRecorded:
