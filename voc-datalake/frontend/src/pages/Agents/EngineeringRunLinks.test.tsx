@@ -20,6 +20,21 @@ const ISSUE = `https://github.com/${REPO}/issues/12`
 const PULL = `https://github.com/${REPO}/pull/7`
 const MERGE = `https://gitlab.com/${REPO}/-/merge_requests/8`
 
+const LAMBDA = join(__dirname, '../../../../lambda')
+
+/**
+ * A module-level dict literal of the server's, `NAME: Final[...] = {...}` in `module` (a path under lambda/, no .py),
+ * followed through a `NAME: Final[...] = OTHER` alias to the module it imports OTHER from: the literal is held in one
+ * place on the server, wherever that is.
+ */
+function serverDict(module: string, name: string): string {
+  const source = readFileSync(join(LAMBDA, `${module}.py`), 'utf8')
+  const assigned = new RegExp(`^${name}: Final(?:\\[[^\\n=]*\\])? = (.+)$`, 'm').exec(source)?.[1] ?? ''
+  if (assigned.startsWith('{')) return assigned
+  const from = new RegExp(`^from (\\S+) import [^\\n]*\\b${assigned}\\b`, 'm').exec(source)?.[1] ?? ''
+  return from === '' ? '' : serverDict(from.replaceAll('.', '/'), assigned)
+}
+
 function runWith(links: Record<string, unknown>) {
   return parseOverview(engineeringOverview(links)).run
 }
@@ -58,9 +73,7 @@ describe('runLinkHref', () => {
   })
 
   it('knows the host kinds the server does', () => {
-    const source = readFileSync(join(__dirname, '../../../../lambda/engineering/run_links.py'), 'utf8')
-    const hosts = /^HOSTS: Final\[Mapping\[str, str\]\] = (\{[^}]*\})$/m.exec(source)?.[1] ?? ''
-    expect(JSON.parse(hosts.replaceAll("'", '"'))).toStrictEqual(RUN_LINK_HOSTS)
+    expect(JSON.parse(serverDict('engineering/run_links', 'HOSTS').replaceAll("'", '"'))).toStrictEqual(RUN_LINK_HOSTS)
   })
 })
 
