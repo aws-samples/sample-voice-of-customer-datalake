@@ -30,7 +30,6 @@ hand-on and the clock are passed in (``Ports``), so each way out has its test (t
 from __future__ import annotations
 
 import re
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -39,8 +38,6 @@ from typing import Any, Final
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
 from engineering.runtime.harness.kiro_printed import Listing, printed_listing
 from engineering.runtime.interface import (
-    AgentRuntime,
-    AgentSpec,
     Command,
     HandedSession,
     RuntimeRefused,
@@ -48,7 +45,7 @@ from engineering.runtime.interface import (
     check_id,
     check_run_id,
 )
-from engineering.runtime.step_time import step_deadline
+from engineering.runtime.step_time import StepPorts, guarded_step, resumed_vm, step_deadline
 
 # (the listing's cap and its results' partition: the API's lock's own, one home, 15 minutes and KIRO_LISTING#)
 from shared.engineering_kiro_listing import CAP_SECONDS, listing_partition
@@ -129,21 +126,13 @@ class State:
         return f'{self.role}-0'
 
 
-@dataclass(frozen=True)
-class Ports:
-    """What a step reaches: the runtime, the role's Kiro session, the spec its VM starts with, the result's writer,
-    the hand-on to the next step, the clock and the wait between polls."""
+@dataclass(frozen=True, kw_only=True)
+class Ports(StepPorts[State]):
+    """What a step reaches beside every one-VM step's ports (step_time.py ``StepPorts``): the role's Kiro session, the
+    result's writer and the starter's notice."""
 
-    runtime: AgentRuntime
     kiro_session: Callable[[State], HandedSession]
-    spec: Callable[[State], AgentSpec]
     write: Callable[[dict[str, Any]], None]
-    hand_on: Callable[[dict[str, Any]], None]
-    argv: tuple[str, ...]
-    clock: Callable[[], float] = time.time
-    sleep: Callable[[float], None] = time.sleep
-    #: The seconds left in the function (Lambda's context), None where nothing bounds it (a local run).
-    time_left: Callable[[], float] | None = None
     #: (8.00.00) Tells the listing's starter its outcome once it ended (step 5); None tells no one.
     ended: Callable[[State, str], None] | None = None
 
@@ -215,22 +204,20 @@ def _advance(held: _Held, ports: Ports) -> str:
 def step(state: State, ports: Ports) -> dict[str, str]:
     """One step of the listing (the module docstring): ``{outcome}``, one of ``listed``, ``unread``, ``capped``,
     ``failed`` or ``handed_on``."""
-    vm = RuntimeSession(vm_id=state.vm_id, agent_id=state.agent_id, endpoint=state.endpoint) if state.vm_id else None
-    held = _Held(state=state, vm=vm)
-    try:
-        outcome = _advance(held, ports)
-    except Exception as error:  # noqa: BLE001 - never raised: a retried invoke would start a second VM
-        logger.warning('engineering: a Kiro models listing failed',
-                       extra={'listing': state.id, 'error_type': type(error).__name__})
-        if not held.written:
-            _write_failed(held.state, ports)
-        outcome = 'failed'
-    finally:
-        if held.vm is not None and not held.handed:
-            _terminate(ports.runtime, held.vm, state.id)
+    held = _Held(state=state, vm=resumed_vm(state))
+    outcome = guarded_step(held, ports, _advance, _failed, _terminate)
     if not held.handed:   # (a failure after a hand-on went through: the next step goes on with the listing)
         _tell_ended(held.state, outcome, ports)
     return {'outcome': outcome}
+
+
+def _failed(held: _Held, ports: Ports, error: Exception) -> str:
+    """A step that raised: logged, and its listing written as not run unless it was written already."""
+    logger.warning('engineering: a Kiro models listing failed',
+                   extra={'listing': held.state.id, 'error_type': type(error).__name__})
+    if not held.written:
+        _write_failed(held.state, ports)
+    return 'failed'
 
 
 def _tell_ended(state: State, outcome: str, ports: Ports) -> None:
@@ -252,9 +239,9 @@ def _write_failed(state: State, ports: Ports) -> None:
                        extra={'listing': state.id, 'error_type': type(error).__name__})
 
 
-def _terminate(runtime: AgentRuntime, vm: RuntimeSession, listing_id: str) -> None:
+def _terminate(held: _Held, ports: Ports, vm: RuntimeSession) -> None:
     try:
-        runtime.terminate(vm)
+        ports.runtime.terminate(vm)
     except Exception as error:  # noqa: BLE001 - the VM's one-hour idle timeout is the backstop
         logger.warning('engineering: a Kiro models listing\'s VM could not be ended; its idle timeout ends it',
-                       extra={'listing': listing_id, 'error_type': type(error).__name__})
+                       extra={'listing': held.state.id, 'error_type': type(error).__name__})

@@ -29,7 +29,6 @@ sessions, the stores, the hand-on and the clock are passed in (``Ports``), so ea
 """
 from __future__ import annotations
 
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
@@ -39,8 +38,6 @@ from engineering.benchmark.exchange import BenchResult, read_result
 from engineering.benchmark.gate import benchmark_run, decide
 from engineering.runtime.interface import (
     ROLES,
-    AgentRuntime,
-    AgentSpec,
     Command,
     HandedSession,
     RuntimeRefused,
@@ -48,7 +45,7 @@ from engineering.runtime.interface import (
     check_id,
     check_run_id,
 )
-from engineering.runtime.step_time import step_deadline
+from engineering.runtime.step_time import StepPorts, guarded_step, resumed_vm, step_deadline
 from engineering.skills.model import BenchmarkRun
 from shared.logging import logger
 from shared.status_words import DONE
@@ -142,25 +139,18 @@ class Prepared:
     not_measured: str = ''
 
 
-@dataclass(frozen=True)
-class Ports:
-    """What a step reaches: the runtime, the benchmark session, the VM's spec, the request's preparation, Learn's budget
-    and spend, the result's read, the record, the hand-on, the harness's argv, the clock and the wait."""
+@dataclass(frozen=True, kw_only=True)
+class Ports(StepPorts[State]):
+    """What a step reaches beside every one-VM step's ports (step_time.py ``StepPorts``): the benchmark session, the
+    request's preparation, Learn's budget and spend, the result's read and the record."""
 
-    runtime: AgentRuntime
     bench_session: Callable[[State], HandedSession]
-    spec: Callable[[State], AgentSpec]
     prepare: Callable[[State], Prepared]
     #: Why Learn's budget holds the run's benchmark ('' when it does not).
     allowed: Callable[[State], str]
     read: Callable[[State], bytes | None]
     record: Callable[[State, BenchmarkRun, str], None]
     spend: Callable[[State, int, int], None]
-    hand_on: Callable[[dict[str, Any]], None]
-    argv: tuple[str, ...]
-    clock: Callable[[], float] = time.time
-    sleep: Callable[[float], None] = time.sleep
-    time_left: Callable[[], float] | None = None
 
 
 @dataclass
@@ -279,24 +269,21 @@ def _advance(held: _Held, ports: Ports) -> str:
 def step(state: State, ports: Ports) -> dict[str, str]:
     """One step of the benchmark (the module's doc): ``{outcome}``, one of ``recorded``, ``not_measured``, ``held``,
     ``capped``, ``failed``, ``record_failed`` or ``handed_on``."""
-    vm = RuntimeSession(vm_id=state.vm_id, agent_id=state.agent_id, endpoint=state.endpoint) if state.vm_id else None
-    held = _Held(state=state, vm=vm)
-    try:
-        outcome = _advance(held, ports)
-    except Exception as error:  # noqa: BLE001 - never raised: a retried invoke would start a second VM
-        logger.warning('engineering benchmark: a step failed', extra=_extra(state, error_type=type(error).__name__))
-        outcome = FAILED
-    finally:
-        if held.vm is not None and not held.handed:
-            _terminate(ports.runtime, held.vm, state)
+    held = _Held(state=state, vm=resumed_vm(state))
+    outcome = guarded_step(held, ports, _advance, _failed, _terminate)
     if outcome == CAPPED:
         logger.warning('engineering benchmark: capped; nothing recorded', extra=_extra(state))
     return {'outcome': outcome}
 
 
-def _terminate(runtime: AgentRuntime, vm: RuntimeSession, state: State) -> None:
+def _failed(held: _Held, _ports: Ports, error: Exception) -> str:
+    logger.warning('engineering benchmark: a step failed', extra=_extra(held.state, error_type=type(error).__name__))
+    return FAILED
+
+
+def _terminate(held: _Held, ports: Ports, vm: RuntimeSession) -> None:
     try:
-        runtime.terminate(vm)
+        ports.runtime.terminate(vm)
     except Exception as error:  # noqa: BLE001 - the VM's idle timeout is the backstop
         logger.warning('engineering benchmark: its VM could not be ended; its idle timeout ends it',
-                       extra=_extra(state, error_type=type(error).__name__))
+                       extra=_extra(held.state, error_type=type(error).__name__))

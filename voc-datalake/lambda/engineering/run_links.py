@@ -247,22 +247,35 @@ def review_of(meta: Mapping[str, Any]) -> ReviewLink | None:
     """META's ``review`` (a low-level item), None when there is none or it is not the run's own repository's (its
     address is not exactly that number's in META's ``repo``, on META's ``gitlab_host`` when the run names one, the
     connection's self-managed GitLab, else on its host's own domain), or it names another instance than the run's."""
-    fields = _link_fields(meta, 'review')
-    if fields is None:
+    stored = _stored_link(meta, 'review')
+    if stored is None:
         return None
-    host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
+    fields, host, number = stored.fields, stored.host, stored.number
     repository, instance = _string(meta.get('repo')), _string(meta.get('gitlab_host'))
-    if _string(fields.get('instance')) != instance or not own_url(host, repository, 'pull_request', number, url,
-                                                                  instance):
+    if _string(fields.get('instance')) != instance or not own_url(host, repository, 'pull_request', number,
+                                                                  stored.url, instance):
         return None
     return review_link(host, repository, number, _string(fields.get('commit')), _string(fields.get('base')), instance)
 
 
-def _link_fields(meta: Mapping[str, Any], name: str) -> dict[str, Any] | None:
-    """META's ``name`` map (a low-level item's ``M``), None when it has none."""
+@dataclass(frozen=True)
+class _StoredLink:
+    """A link as META stores it: its map (a low-level item's ``M``), and the host, number and address read from it."""
+
+    fields: dict[str, Any]
+    host: str
+    number: int
+    url: str
+
+
+def _stored_link(meta: Mapping[str, Any], name: str) -> _StoredLink | None:
+    """META's ``name`` link, None when it has none."""
     raw = meta.get(name)
     fields = raw.get('M') if isinstance(raw, dict) else None
-    return fields if isinstance(fields, dict) else None
+    if not isinstance(fields, dict):
+        return None
+    return _StoredLink(fields=fields, host=_string(fields.get('host')), number=_whole(fields.get('number')),
+                       url=_string(fields.get('url')))
 
 
 def _string(value: object) -> str:
@@ -278,10 +291,10 @@ def _whole(value: object) -> int:
 def issue_of(meta: Mapping[str, Any]) -> IssueLink | None:
     """META's issue (a low-level item), None when there is none or it is not the run's own repository's (a fork run's,
     7.57.00: its upstream's, META's ``issue_repo``)."""
-    fields = _link_fields(meta, 'issue')
-    if fields is None:
+    stored = _stored_link(meta, 'issue')
+    if stored is None:
         return None
-    host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
+    fields, host, number, url = stored.fields, stored.host, stored.number, stored.url
     instance = _string(fields.get('instance'))
     if not own_url(host, _string(meta.get('issue_repo')) or _string(meta.get('repo')), 'issue', number, url,
                    instance):
