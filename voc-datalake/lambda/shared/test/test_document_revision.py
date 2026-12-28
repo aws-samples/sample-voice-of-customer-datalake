@@ -20,8 +20,7 @@ from shared import document_comments as dc
 from shared import document_revision as rev
 from shared.converse import ConverseResult
 from shared.exceptions import ConflictError, ValidationError
-from shared.test.moto_tables import create_pk_sk_table
-from shared.test.revision_fixtures import revision_answer, revision_change
+from shared.test.revision_fixtures import projects_holding, revision_answer, revision_change
 
 SERIES_ID = 'ser_' + 'c' * 24
 CONTENT = ('# Press release\n\nToday we launch **Acme Sync**, which keeps every file in step.\n\n'
@@ -37,10 +36,7 @@ MODEL = 'global.anthropic.claude-sonnet-5-5'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        projects = create_pk_sk_table('projects')
-        projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'P'})
-        projects.put_item(Item=DOCUMENT)
+    with projects_holding(DOCUMENT) as projects:
         yield projects
 
 

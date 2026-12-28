@@ -7,11 +7,10 @@ from collections.abc import Iterator
 from typing import Any, Final
 
 import pytest
-from moto import mock_aws
 
 from shared import document_history as dh
 from shared import document_revision as rev
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.revision_fixtures import projects_holding
 
 DOCUMENT: Final = {'pk': 'PROJECT#p1', 'sk': 'PRD#d1', 'document_id': 'd1', 'document_type': 'prd', 'version': 1,
                    'title': 'Launch (v1)', 'base_title': 'Launch', 'content': 'Old text', 'ai_mode': 'ai_driven'}
@@ -21,10 +20,7 @@ MODEL: Final = 'global.anthropic.claude-sonnet-5-5'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        projects = create_pk_sk_table('projects')
-        projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'P'})
-        projects.put_item(Item=DOCUMENT)
+    with projects_holding(DOCUMENT) as projects:
         yield projects
 
 
