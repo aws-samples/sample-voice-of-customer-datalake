@@ -31,11 +31,12 @@ def granted(constant: str) -> set[str]:
 
 
 def _list_body(source: Path, constant: str) -> str:
-    """The text between the brackets of ``const {constant} = [...]`` in ``source`` (LookupError: no such list)."""
+    """The text between the brackets of ``const {constant} = [...]`` in ``source`` (LookupError: no such list), its
+    whole-line ``//`` comments left out (an apostrophe in one, ``a document's``, would pair with the next quote)."""
     found = re.search(rf'const {constant} = \[(.*?)\];', source.read_text(encoding='utf-8'), re.DOTALL)
     if found is None:
         raise LookupError(f'{source.name} names no list {constant}')
-    return found.group(1)
+    return re.sub(r'^\s*//[^\n]*$', '', found.group(1), flags=re.MULTILINE)
 
 
 def worker_list(constant: str) -> set[str]:

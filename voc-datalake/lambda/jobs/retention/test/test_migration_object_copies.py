@@ -493,7 +493,9 @@ def test_the_migrating_default_is_read_once_a_phase(aws, worker_context):
         patched.setattr(handler, 'migrating_default', reads)
         handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
     assert _keys(aws) == set()
-    assert reads.call_count == 2  # once for each store phase (feedback, Radar), never once an item
+    # once for each store phase (feedback, Radar and, since 8.00.00 G65 an erasure by name's, the boards), never once
+    # an item
+    assert reads.call_count == 3
     assert {call.args[0].name for call in reads.call_args_list} == {aws['workspaces'].name}
 
 

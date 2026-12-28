@@ -65,8 +65,9 @@ class TestThePageCap:
         results = chain(payload, worker_context, invoke_mock)
         # The quarantined messages are steps since 8.00.00 (G210: the deployment's place, the workspace listing, its
         # re-walk), and the lineage pass since 7.48.00 (its registry page, the persona library, its page; since 7.93.00
-        # the registries are checked in a phase of their own, first): past the cap of two each hands over once more.
-        assert [result['status'] for result in results] == ['continued', 'continued', 'completed']
+        # the registries are checked in a phase of their own, first; since 8.00.00, G75, each project's jobs too): past
+        # the cap of two each hands over, the lineage pass twice.
+        assert [result['status'] for result in results] == ['continued', 'continued', 'continued', 'completed']
         assert (left(aws), tombstoned(aws)) == ([], names)
 
 
