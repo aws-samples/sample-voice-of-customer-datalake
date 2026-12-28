@@ -19,6 +19,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from shared.exceptions import AuthorizationError, NotFoundError, ValidationError
+from shared.test.table_doubles import RecordedReads
 from shared.test.ws_properties import PROPERTY, exactly, two_workspace_ids, workspace_ids
 from shared.workspace import (
     DELEGATED_ROLE_CAP,
@@ -41,20 +42,19 @@ META_READ = {'ConsistentRead': True, 'ProjectionExpression': '#a0, #a1, #a2, #a3
              'ExpressionAttributeNames': {'#a0': 'pk', '#a1': 'sk', '#a2': 'status', '#a3': 'name', '#a4': 'slug'}}
 
 
-class Rows:
+class Rows(RecordedReads):
     """The voc-workspaces double: rows by key; ``get_item`` answers what is stored and records the request,
     ``put_item`` records (audit), ``query`` answers one partition's rows."""
 
     def __init__(self, rows: dict[tuple[str, str], dict[str, Any]]) -> None:
+        super().__init__()
         self.rows = rows
         self.puts: list[dict[str, Any]] = []
-        self.reads: list[dict[str, Any]] = []
         self.queries: list[dict[str, Any]] = []
 
-    def get_item(self, **request: Any) -> dict[str, Any]:
-        self.reads.append(request)
-        row = self.rows.get((request['Key']['pk'], request['Key']['sk']))
-        return {} if row is None else {'Item': dict(row)}
+    def answer(self, key: dict[str, Any]) -> dict[str, Any] | None:
+        row = self.rows.get((key['pk'], key['sk']))
+        return None if row is None else dict(row)
 
     def put_item(self, **request: Any) -> None:
         self.puts.append(request['Item'])

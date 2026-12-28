@@ -11,22 +11,22 @@ from shared.prioritization_ballots import (
     merged_ballot,
     moved_key,
 )
+from shared.test.table_doubles import RecordedReads
 from shared.ws_repo import WorkspaceScope
 
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OLD, NEW = 'PRIORITIZATION', 'PRIORITIZATION_BALLOTS'
 
 
-class _Table:
+class _Table(RecordedReads):
     """A table that answers one key: the marker when ``moved``; records each read."""
 
     def __init__(self, moved: bool) -> None:
+        super().__init__()
         self.moved = moved
-        self.reads: list[dict[str, Any]] = []
 
-    def get_item(self, **request: Any) -> dict[str, Any]:
-        self.reads.append(request)
-        return {'Item': {'pk': request['Key']['pk']}} if self.moved else {}
+    def answer(self, key: dict[str, Any]) -> dict[str, Any] | None:
+        return {'pk': key['pk']} if self.moved else None
 
 
 def test_the_ballots_partition_is_its_own_in_each_scope():
