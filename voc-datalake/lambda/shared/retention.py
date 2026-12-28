@@ -201,6 +201,9 @@ ERASURE_JOB_COUNTERS: Final = ('deleted_items', 'deleted_objects', 'deleted_rada
 # workspace memberships (jobs/retention/members.py). On the job and audit rows only once above 0.
 BOARD_COUNTER: Final = 'board_items_deidentified'
 MEMBER_COUNTER: Final = 'member_rows_deidentified'
+# (8.00.00, G22/G23) Moved originals the feedback re-key left (shared/feedback_rekey.py), deleted with their copies and
+# counted apart: their review is counted once, in ``deleted_items``, by its copy.
+REKEYED_ORIGINALS_COUNTER: Final = 'deleted_rekeyed_originals'
 # Of ``deleted_items``, how many were a workspace's (``WS#{ws}#SOURCE#…``): an erasure of a person reaches them.
 WORKSPACE_ITEM_COUNTER: Final = 'deleted_workspace_items'
 # (7.337.00) Of ``deleted_radar_items``, how many were a workspace's Radar reviews (``WS#{ws}#RADAR#…``): cited by
@@ -345,7 +348,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     MEMORIES_REDACTED_COUNTER, FREE_TEXT_COUNTER, SILVER_VERSIONS_COUNTER,
                                     ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER, AUDIT_IDS_REPLACED_COUNTER,
                                     EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER, FILES_REWRITTEN_COUNTER,
-                                    JOB_RESULTS_COUNTER, PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER, PRODUCT_TEXT_COUNTER)
+                                    JOB_RESULTS_COUNTER, PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER, PRODUCT_TEXT_COUNTER,
+                                    REKEYED_ORIGINALS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

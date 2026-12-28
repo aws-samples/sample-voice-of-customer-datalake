@@ -93,6 +93,8 @@ from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
 from shared.feature_requests_store import requests_partition
+from shared.feedback_rekey import mark_key as rekey_mark_key
+from shared.feedback_rekey import moved_original_of
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.github_rest import GITHUB_NUMBER
 from shared.import_runs import LIST_PK
@@ -711,6 +713,10 @@ def _day_page(ctx: Context, cursor: Mapping[str, Any]) -> Batch:
                  IndexName=FEEDBACK_BY_DATE_INDEX, Limit=PAGE * 5)
     found = items(page)
     note(ctx, 'feedback', (str(row.get('pk')) for row in found if ctx.scope.owns(row.get('pk'))))
+    # (8.00.00, G22/G23) a re-key copy's moved original holds no index key: its partition is listed by its copy's
+    # ``rekey_of`` (gsi1 projects every attribute), so no original outlives the workspace (D5).
+    note(ctx, 'feedback', (original['pk'] for row in found
+                           if (original := moved_original_of(row)) is not None and ctx.scope.owns(original['pk'])))
     note(ctx, 'source', (item_source(row) for row in found))
     following = last_key(page)
     if following is not None:
@@ -2204,6 +2210,8 @@ def _settings(ctx: Context) -> Iterator[str]:
     yield decision_mail_partition(workspace=ctx.scope)
     # (8.00.00) the review-date backfill's mark of the workspace (shared/review_date_index.py): one row, no content.
     yield review_index_mark_key(ctx.scope)['pk']
+    # (8.00.00, G22/G23) and the feedback re-key's mark of the workspace (shared/feedback_rekey.py): one row, no content.
+    yield rekey_mark_key(ctx.scope)['pk']
 
 
 #: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).

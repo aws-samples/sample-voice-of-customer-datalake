@@ -46,9 +46,11 @@ from jobs.retention.runs import (
 from shared import raw_file_links, retention
 from shared.enrichment_pending import delete_registry_row, is_pending
 from shared.erased_items import tombstone_kind
+from shared.feedback_rekey import is_moved_original, moved_original_of
 from shared.ingest_tables import table_view
 from shared.legal_basis import legal_basis_or_legacy
 from shared.retention import (
+    REKEYED_ORIGINALS_COUNTER,
     SOURCE_FIELD,
     STORE_FEEDBACK,
     STORE_RADAR,
@@ -58,7 +60,7 @@ from shared.retention import (
 )
 from shared.retention import item_feedback_id as _feedback_id
 from shared.timestamps import now_iso
-from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WorkspaceScope, s3_prefix
+from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WorkspaceScope, s3_prefix, ws_table
 
 #: The layer's spelling (shared/ws_repo.py, whose ``workspace_tombstone_key`` the hard delete writes with: the same
 #: key for the same item, so one of the two tombstones is kept, never both).
@@ -190,6 +192,11 @@ class ItemDeleter:
                 run[WORKSPACE_RADAR_COUNTER] = int(run.get(WORKSPACE_RADAR_COUNTER) or 0) + 1
                 note_radar_workspace(run, scope.ws)
                 note_lineage_workspace(run, scope.ws)
+        elif is_moved_original(item):
+            # (8.00.00, G22/G23) An original the feedback re-key copied: its review is its copy's, whose objects, briefs
+            # and citations its copy's erasure reaches; the row alone goes, counted apart (D5: both copies erased).
+            self._delete_moved_original(item, scope)
+            return
         else:
             # Its morning-brief copies first (briefs.py): after its tombstone, before it goes, so a crash in between
             # meets it again and reaches them again.
@@ -202,6 +209,10 @@ class ItemDeleter:
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             objects += copied
             run['deleted_items'] += 1
+            # (8.00.00, G22/G23) a re-key copy's original goes with it: the review is erased under both keys (D5)
+            original = moved_original_of(item)
+            if original is not None:
+                self._delete_moved_original(original, scope)
             if is_pending(item):
                 # (8.00.00, G177) A review stored pending on a Bedrock outage: its registry row (no content) goes after
                 # it, so the re-enrich pass never reads it again (a crash between finds the review gone, and deletes it).
@@ -214,6 +225,17 @@ class ItemDeleter:
         # A workspace item's source too: the deployment's lineage pass looks up `{feedback_id}` tombstone keys, which
         # a workspace tombstone (`{ws}#{feedback_id}`) never is; the workspace's pass looks up its own.
         note_erased_source(run, item_source(item))
+
+    def _delete_moved_original(self, key: Mapping[str, Any], scope: WorkspaceScope | None) -> None:
+        """The row of a moved original (``key``: its own, or its copy's ``rekey_of``), its tombstone the copy's (the same
+        source and id); counted in ``REKEYED_ORIGINALS_COUNTER`` once, by the delete that removed it (a run meets it
+        twice: by its own match and by its copy's)."""
+        table = self._tables[STORE_FEEDBACK]
+        row_key = {'pk': str(key['pk']), 'sk': str(key['sk'])}
+        answer = table.delete_item(Key=row_key, ReturnValues='ALL_OLD') if scope is None \
+            else ws_table(scope, table).delete_item(row_key, ReturnValues='ALL_OLD')
+        if answer.get('Attributes'):
+            self._run[REKEYED_ORIGINALS_COUNTER] = int(self._run.get(REKEYED_ORIGINALS_COUNTER) or 0) + 1
 
     def _import_originals(self, item: Mapping[str, Any]) -> None:
         """The S3 import original the item came from, listed for review: since 8.00.00 (G93) the exact file its
