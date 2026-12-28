@@ -3,7 +3,7 @@ voc-projects holding the projects' META rows, voc-aggregates for the pin forms, 
 reading all three."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
@@ -27,7 +27,7 @@ class PrototypeWorld:
 
 
 @contextmanager
-def prototype_tables(monkeypatch: pytest.MonkeyPatch, name: str, projects: Iterable[str]) -> Iterator[Tables]:
+def prototype_tables(monkeypatch: pytest.MonkeyPatch, name: str, projects: Iterable[str]) -> Generator[Tables]:
     """The bucket and the pin submit API named in the environment and, inside ``mock_aws``, ``<name>-projects``
     with an empty META for each of ``projects``, ``<name>-aggregates`` and the bucket, ``projects`` reading them;
     yields (projects table, aggregates table, S3 client)."""

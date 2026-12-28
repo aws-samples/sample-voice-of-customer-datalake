@@ -4,7 +4,7 @@ A generation route answers ``methodology`` (the upstream steps it skips) and sto
 job config; a PR/FAQ / PRD reads feedback unless the body turns it off; a prototype with no
 PRD and no PR/FAQ is refused before any job (409)."""
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -17,7 +17,7 @@ SCOPE = CategoryScope(all=True, categories=frozenset())
 
 
 @contextmanager
-def generation_stubs(items: list[dict]) -> Iterator[MagicMock]:
+def generation_stubs(items: list[dict]) -> Generator[MagicMock]:
     """The projects handler's generation routes with what they reach stubbed (the category scope, the project, its
     methodology items ``items``, the feedback checks, the job, the Step Functions start); yields ``create_job``."""
     with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \

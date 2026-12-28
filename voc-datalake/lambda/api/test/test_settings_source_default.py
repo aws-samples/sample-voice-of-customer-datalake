@@ -11,7 +11,7 @@ default as read (409 on a concurrent change), and a change writes, in the same t
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import patch
@@ -64,7 +64,7 @@ def _stored(table: Any, **fields: Any) -> None:
 
 
 @contextmanager
-def _another_save_after_the_read(table: Any, row: dict[str, Any]) -> Iterator[None]:
+def _another_save_after_the_read(table: Any, row: dict[str, Any]) -> Generator[None]:
     """While the block runs, another admin's save of the profiles row (``row``) lands right after the settings API
     reads it: the read-to-write window a save's condition must hold."""
     real = settings_handler.get_config_item

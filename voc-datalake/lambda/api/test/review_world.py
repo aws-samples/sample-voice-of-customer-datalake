@@ -2,7 +2,7 @@
 pools, private project ``p1`` of ``OWNER`` on a moto voc-projects, and its PR/FAQ's first version."""
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -22,7 +22,7 @@ SHARE = '/projects/p1/documents/d1/share'
 
 
 @contextmanager
-def review_projects(monkeypatch: pytest.MonkeyPatch, members: Mapping[str, Any]) -> Iterator[Any]:
+def review_projects(monkeypatch: pytest.MonkeyPatch, members: Mapping[str, Any]) -> Generator[Any]:
     """The pools named in the environment and, inside ``mock_aws``, voc-projects holding ``p1``'s META (private,
     ``OWNER``'s, ``members``) and ``FIRST_DRAFT``; yields the table."""
     monkeypatch.setenv('BOARD_USER_POOL_ID', BOARD_POOL)

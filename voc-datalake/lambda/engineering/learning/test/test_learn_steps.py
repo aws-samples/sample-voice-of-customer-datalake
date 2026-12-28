@@ -2,7 +2,7 @@
 the run's one choice of at most three failures shared with its end, each lesson drafted once, wherever first."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
@@ -51,7 +51,7 @@ def test_a_learning_step_takes_the_runs_failures_so_far_and_drafts_each_lesson_b
 
 
 @contextmanager
-def _after_its_learn_step() -> Iterator[tuple[Any, Any, Any]]:
+def _after_its_learn_step() -> Generator[tuple[Any, Any, Any]]:
     """A run still under way whose learning step has run: its table's client, its world and the step's outcome."""
     with ended_run(status='active') as (client, workspace):
         found = _world(client, workspace)
