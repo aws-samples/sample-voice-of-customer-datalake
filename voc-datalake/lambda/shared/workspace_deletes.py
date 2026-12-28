@@ -95,7 +95,7 @@ from shared.model_pick import DEPLOYMENT_DIMENSION, deployment_of
 from shared.platform_workspaces import LISTING_PK, listing_sort_key
 from shared.request_body import reject_unknown_fields
 from shared.source_erasure import STALE_AFTER
-from shared.status_words import FAILED
+from shared.status_words import COMPLETED, FAILED, RUNNING
 from shared.update_expressions import set_clause
 from shared.workspace import ACTIVE, WorkspaceContext, audit_key, audit_sort_key, is_workspace_id
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, MIGRATING
@@ -135,8 +135,6 @@ AUDIT_PARTITION: Final = 'AUDIT#workspace-deletes'
 #: How long after ``deleting_at`` the job waits before it deletes anything (the module docstring).
 FENCE: Final = timedelta(minutes=21)
 WAITING: Final = 'waiting'
-RUNNING: Final = 'running'
-COMPLETED: Final = 'completed'
 CANCELLED: Final = 'cancelled'
 #: The phase of a job that has deleted nothing yet (the job's first phase).
 PHASE_FENCE: Final = 'fence'

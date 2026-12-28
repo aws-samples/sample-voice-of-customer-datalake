@@ -9,8 +9,12 @@ from typing import Final
 
 #: Work not started yet.
 PENDING: Final = 'pending'
+#: Work under way.
+RUNNING: Final = 'running'
 #: Work that failed.
 FAILED: Final = 'failed'
+#: Work that ran to its end (a job's ``completed``).
+COMPLETED: Final = 'completed'
 #: Work that finished.
 DONE: Final = 'done'
 #: A row or an object that is no longer there.

@@ -45,14 +45,6 @@
       "reason": "Crockford base32, the ULID alphabet, in the bus's message ids, the platform's workspace ids and an engineering run's id the agents' heartbeat mints (7.47.00): a fixed standard each module spells privately; the bus ships in the engineering functions without the platform module (7.35.00 merge), and the heartbeat ships without engineering/ (its bundle is agents/ and shared/)"
     },
     {
-      "key": "COMPLETED::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
-      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles; equal status words are not one contract"
-    },
-    {
-      "key": "RUNNING::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
-      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles"
-    },
-    {
       "key": "STEP_PREFIX|STEP_SK_PREFIX::*",
       "reason": "two tables' sort-key prefixes that read alike: an engineering run's flow step rows in voc-engineering (engineering/flow/record.py) and an agent plan's steps in voc-agents (shared/plans_store.py); different rows, different meanings, never one key space"
     },

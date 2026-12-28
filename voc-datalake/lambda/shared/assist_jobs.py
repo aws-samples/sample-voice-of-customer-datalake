@@ -65,7 +65,7 @@ from shared.logging import logger
 from shared.model_profile import payload_fields
 from shared.project_keys import ASSIST_JOB_PREFIX, job_status_pk, require_deployment
 from shared.scoped_keys import scoped_pk
-from shared.status_words import FAILED, PENDING
+from shared.status_words import COMPLETED, FAILED, PENDING, RUNNING
 from shared.tables import get_jobs_table
 from shared.workspace_config import get_scoped_item
 from shared.workspace_routing import workspace_payload
@@ -93,9 +93,6 @@ MAX_ERROR_CHARS: Final = 500
 ASSIST_WORK_STORE: Final = 'Assist work'
 #: The start of an assist's partition outside any project (``owner_pk``).
 _OWNER_PREFIX: Final = 'ASSIST#'
-
-RUNNING: Final = 'running'
-COMPLETED: Final = 'completed'
 
 # The fields a poll returns (and nothing else: config may hold the caller's input).
 VIEW_FIELDS: Final = ('job_id', 'job_type', 'status', 'created_at', 'updated_at', 'completed_at', 'error', 'result')
