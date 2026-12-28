@@ -1054,13 +1054,21 @@ def test_the_stream_consumers_decide_with_the_one_rule():
     cdk = {str(path.relative_to(repo_root())): path.read_text('utf-8') for path in (repo_root() / 'lib').rglob('*.ts')
            if not path.name.endswith('.test.ts') and 'test-support' not in path.parts}
     assert len(cdk) > 100
-    # One table with a stream (the feedback table), one consumer of it (the aggregator), and no other way to read a
-    # stream: no raw event-source mapping, no Pipe.
+    # Two tables with a stream: the feedback table, whose one consumer is the aggregator (it decides with the marker),
+    # and (8.00.00, G123, only with -c enableProjectsTtl=true) voc-projects' keys-only stream, whose one consumer, the
+    # TTL audit, is handed only DynamoDB's own TTL removals (its event filter and its handler's check), never a
+    # migration's write. Each consumer is built by the one stream source helper; no raw event-source mapping, no Pipe.
     assert {name: text.count('StreamViewType.') for name, text in cdk.items() if 'StreamViewType.' in text} == {
-        'lib/stacks/core-stack.ts': 1}
+        'lib/stacks/core-stack.ts': 2}
     assert {name: text.count('DynamoEventSource(') for name, text in cdk.items() if 'DynamoEventSource(' in text} == {
-        'lib/stacks/processing-stack-consolidated.ts': 1}
-    assert 'DynamoEventSource(feedbackT' in cdk['lib/stacks/processing-stack-consolidated.ts']
+        'lib/utils/stream-source.ts': 1}
+    assert {name: text.count('retriedStreamSource(') for name, text in cdk.items()
+            if 'retriedStreamSource(' in text and name != 'lib/utils/stream-source.ts'} == {
+        'lib/stacks/processing-stack-consolidated.ts': 1, 'lib/stacks/projects-ttl-audit.ts': 1}
+    assert 'retriedStreamSource(feedbackTable,' in cdk['lib/stacks/processing-stack-consolidated.ts']
+    ttl_audit = cdk['lib/stacks/projects-ttl-audit.ts']
+    assert 'retriedStreamSource(props.projectsTable, failures, TTL_REMOVALS_ONLY)' in ttl_audit
+    assert "eventName: lambda.FilterRule.isEqual('REMOVE')" in ttl_audit
     assert [name for name, text in cdk.items()
             if any(word in text for word in ('EventSourceMapping', 'aws-pipes', 'CfnPipe'))] == []
 
@@ -2147,8 +2155,9 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
                   if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
     moved = {SWEPT_AS.get(form.family, form.family) for form in script.families.FORMS
              if form.kind == 'moves'} | {'watermarks'}
-    # not moved (the feedback boards move since their M2 step, B5)
-    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}
+    # not moved (the feedback boards move since their M2 step, B5); (8.00.00, G177) the deployment's reviews pending
+    # on a Bedrock outage block M2 until the hourly pass empties them (a BLOCKER form): a workspace's own are swept
+    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'enrichment_pending'}
     assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering'}
     # engineering's sweeps, which M1's placing it as moving rests on (3g3-c parts 3 and 4)
     assert "Sweep('engineering'" in sweeps_source
