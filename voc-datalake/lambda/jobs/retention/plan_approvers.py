@@ -39,10 +39,12 @@ from typing import Any, Final
 
 from jobs.retention import workspaces
 from jobs.retention.copies import tombstone_record
+from jobs.retention.engineering_actors import LIVE
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared import plans_store
 from shared.agents_store import AGENTS_INDEX, META_SK
 from shared.digests import sha256_hex
+from shared.indexes import KEYS_ONLY_READ, REGISTRY_KEYS_READ
 from shared.ingest_tables import table_view
 from shared.plan_schema import is_plan_id
 from shared.project_walk import checked_ids, checked_key, merged, query_page, sort_key
@@ -56,13 +58,12 @@ __all__ = ['plans_start', 'plans_step']
 PLANS_PAGE: Final = 100
 #: The tombstone source of a deleted cap row (no content: the key's sub hashed).
 PLAN_CAP_SOURCE: Final = 'agent_plan_caps'
-_LIVE: Final = 'live'
 _HIDDEN: Final = 'hidden'
 _CAP: Final = 'cap'
-_LISTINGS: Final = {_LIVE: plans_store.CALLER_INDEX_PREFIX, _HIDDEN: plans_store.HIDDEN_INDEX_PREFIX}
-_NEXT: Final = {_LIVE: _HIDDEN, _HIDDEN: _CAP}
-_KEYS: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
-_REGISTRY_READ: Final = {'ProjectionExpression': '#rk, #rs', 'ExpressionAttributeNames': {'#rk': 'pk', '#rs': 'sk'}}
+_LISTINGS: Final = {LIVE: plans_store.CALLER_INDEX_PREFIX, _HIDDEN: plans_store.HIDDEN_INDEX_PREFIX}
+_NEXT: Final = {LIVE: _HIDDEN, _HIDDEN: _CAP}
+_KEYS: Final = KEYS_ONLY_READ
+_REGISTRY_READ: Final = REGISTRY_KEYS_READ
 _BAD_PART: Final = 'a carried plans walk is not one'
 
 
@@ -72,7 +73,7 @@ def plans_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict
     if tables.get(STORE_AGENTS) is None:
         return None
     if scope is None:
-        return {'person': 0, 'from': None, 'listing': _LIVE}
+        return {'person': 0, 'from': None, 'listing': LIVE}
     return {'from': None, 'listed': False, 'ids': []}
 
 
@@ -96,7 +97,7 @@ def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None
     agents = tables[STORE_AGENTS]
     if part['listing'] == _CAP:
         _delete_cap(run, tables['aggregates'], agents, sub, started)
-        return {'person': part['person'] + 1, 'from': None, 'listing': _LIVE}
+        return {'person': part['person'] + 1, 'from': None, 'listing': LIVE}
     # The deployment's view (``scope`` is None here): a plan's rows are keyed alike in every scope.
     rows, following = query_page(table_view(scope, agents), f"{_LISTINGS[part['listing']]}{sub}", part['from'],
                                  partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=PLANS_PAGE, **_KEYS)
@@ -172,9 +173,9 @@ def _checked_deployment_part(carried: object, subs: int) -> dict[str, Any]:
     for a part carried from 8.00.00) and where its next page starts."""
     if not isinstance(carried, Mapping) or not {'person', 'from'} <= set(carried) <= {'person', 'from', 'listing'}:
         raise ValueError(_BAD_PART)
-    person, listing = carried['person'], carried.get('listing', _LIVE)
+    person, listing = carried['person'], carried.get('listing', LIVE)
     if (not isinstance(person, int) or isinstance(person, bool) or not 0 <= person <= subs
-            or listing not in (_LIVE, _HIDDEN, _CAP)):
+            or listing not in (LIVE, _HIDDEN, _CAP)):
         raise ValueError(_BAD_PART)
     return {'person': person, 'from': checked_key(carried['from']), 'listing': listing}
 

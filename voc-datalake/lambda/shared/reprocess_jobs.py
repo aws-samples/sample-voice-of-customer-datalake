@@ -48,7 +48,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, TypedDict
+from typing import Any, Final, TypedDict
 
 from boto3.dynamodb.conditions import Key
 
@@ -57,8 +57,12 @@ from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.reprocess_slices import ReprocessSlice
+from shared.row_ids import id_check
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, reprocess_job_pk
+
+#: A workspace job's row that does not name the workspace whose partition it was read in.
+WRONG_WORKSPACE_ERROR: Final = 'The job row does not name the workspace it was read in'
 
 JOB_PK = 'JOB#category_reprocess'
 LOCK_SK = 'LOCK'
@@ -118,8 +122,7 @@ def new_worker_token() -> str:
     return uuid.uuid4().hex
 
 
-def is_job_id(value: object) -> bool:
-    return isinstance(value, str) and bool(JOB_ID_PATTERN.fullmatch(value))
+is_job_id: Final = id_check(JOB_ID_PATTERN)
 
 
 def _as_int(value: object) -> int:

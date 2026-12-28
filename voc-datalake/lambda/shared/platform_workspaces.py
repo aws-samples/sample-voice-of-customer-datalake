@@ -62,6 +62,7 @@ from shared.migration_mark import FaultyGuard, MalformedMark, mark_names, mark_n
 from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
+from shared.update_expressions import NEW_ITEM_CONDITION
 from shared.workspace import ACTIVE, audit_key, audit_sort_key, is_workspace_id, text_fields, ws_key
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS, WORKSPACE_SLUG
 from shared.workspace_plugin_settings import plugin_key
@@ -78,7 +79,7 @@ SLUG_TAKEN: Final = 'That slug is taken: choose another'
 _CROCKFORD: Final = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 _TIME_BITS: Final = 48
 _RANDOM_BITS: Final = 80
-_FRESH: Final = 'attribute_not_exists(pk)'
+_FRESH: Final = NEW_ITEM_CONDITION
 #: A transaction holds at most 100 items: the creation's six rows, a trial's audit row, and one per plugin of the
 #: deployment.
 MAX_PLUGINS_AT_CREATE: Final = 93

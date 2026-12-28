@@ -60,7 +60,8 @@ from shared import lineage_owed, project_walk, review_registries
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
-from shared.indexes import PROJECTS_BY_TYPE_INDEX
+from shared.erasure_listing import OWED_ROW_KEY
+from shared.indexes import GSI1_ROW_KEYS, PROJECTS_BY_TYPE_INDEX
 from shared.ingest_tables import table_view
 from shared.model_pick import DEPLOYMENT_DIMENSION, deployment_of
 from shared.project_keys import (
@@ -107,7 +108,7 @@ OWE_FAILED: Final = 'owe_failed'
 OWED_SOURCES: Final = 'owed_sources'
 OWED_VERSION: Final = 'owed_version'
 #: The owed row, in voc-aggregates (the worker's GetItem and PutItem there; never an ``AUDIT#`` row).
-OWED_KEY: Final = {'pk': 'JOB#retention', 'sk': 'LINEAGE_OWED'}
+OWED_KEY: Final = OWED_ROW_KEY
 #: (8.00.00, G76) On the run (and its job and audit rows): its owe failed, and its retry was queued.
 OWE_RETRY_QUEUED: Final = 'lineage_owe_retry_queued'
 MAX_OWED_RUNS: Final = 50
@@ -117,7 +118,7 @@ MAX_OWED_SOURCES: Final = 1000
 _OWE_TRIES: Final = 3
 #: What the gap check reads of ``gsi1-by-type``: the table's and the index's keys (lib/stacks/retention-worker.ts holds
 #: its Query to ``PROJECTS_INDEX_ATTRIBUTES``, a test the two together), and of a ``PROJECT_IDS`` row its key.
-INDEX_ATTRIBUTES: Final = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
+INDEX_ATTRIBUTES: Final = GSI1_ROW_KEYS
 #: A projection to the table's key (the first two of ``INDEX_ATTRIBUTES``): the index page's and the registry rows'.
 _KEYS_ONLY: Final = {'ProjectionExpression': ', '.join(f'#{name}' for name in INDEX_ATTRIBUTES[:2]),
                      'ExpressionAttributeNames': {f'#{name}': name for name in INDEX_ATTRIBUTES[:2]}}

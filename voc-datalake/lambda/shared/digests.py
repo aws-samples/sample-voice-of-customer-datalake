@@ -6,6 +6,7 @@ Python bundle, so every module can import it.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import re
 from typing import Final
@@ -17,3 +18,8 @@ SHA256_HEX_RE: Final = re.compile(r'[0-9a-f]{64}')
 def sha256_hex(text: str) -> str:
     """The 64-character lowercase hex SHA-256 of ``text`` encoded as UTF-8."""
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def checksum_header(sha256: str) -> str:
+    """A SHA-256 as hex (what an upload declares) as S3 takes it in ``x-amz-checksum-sha256``: its 32 bytes, base64."""
+    return base64.b64encode(bytes.fromhex(sha256)).decode('ascii')

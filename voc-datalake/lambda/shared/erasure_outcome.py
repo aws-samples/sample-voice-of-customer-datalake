@@ -20,6 +20,7 @@ from decimal import Decimal
 from typing import Any, Final
 
 from shared import lineage_owed
+from shared.dynamo_values import as_text, text_or_none
 
 STATUSES: Final = ('queued', 'running', 'completed', 'failed')
 JOB_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email', 'source')
@@ -49,16 +50,6 @@ def _count(job: Mapping[str, Any], name: str) -> int:
 def _flag(job: Mapping[str, Any], name: str) -> bool | None:
     value = job.get(name)
     return value if isinstance(value, bool) else None
-
-
-def _text(job: Mapping[str, Any], name: str) -> str | None:
-    value = job.get(name)
-    return value if isinstance(value, str) and value else None
-
-
-def _string(job: Mapping[str, Any], name: str) -> str:
-    value = job.get(name)
-    return value if isinstance(value, str) else ''
 
 
 def _status(job: Mapping[str, Any]) -> str:
@@ -93,23 +84,23 @@ def _kept(job: Mapping[str, Any], name: str) -> tuple[list[str], bool] | None:
 # ── Which jobs are the same erasure, and later ────────────────────────────────────────────────────────────────────
 
 def _same_scope(job: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
-    return _text(job, 'workspace_id') == _text(other, 'workspace_id')
+    return text_or_none(job.get('workspace_id')) == text_or_none(other.get('workspace_id'))
 
 
 def _same_erasure(job: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
-    return (_string(other, 'value_hash') == _string(job, 'value_hash') and _field(other) == _field(job)
-            and _text(other, 'source') == _text(job, 'source') and _same_scope(job, other))
+    return (as_text(other, 'value_hash') == as_text(job, 'value_hash') and _field(other) == _field(job)
+            and text_or_none(other.get('source')) == text_or_none(job.get('source')) and _same_scope(job, other))
 
 
 def _is_later_completed(job: Mapping[str, Any], later: Mapping[str, Any]) -> bool:
     """Whether ``later`` is a completed job of ``job``'s scope started after ``job`` ended."""
-    finished = _text(job, 'finished_at')
-    return (_status(later) == 'completed' and finished is not None and _string(later, 'created_at') > finished
+    finished = text_or_none(job.get('finished_at'))
+    return (_status(later) == 'completed' and finished is not None and as_text(later, 'created_at') > finished
             and _same_scope(job, later))
 
 
 def _email_without_source(job: Mapping[str, Any]) -> bool:
-    return _field(job) == 'email' and _text(job, 'source') is None
+    return _field(job) == 'email' and text_or_none(job.get('source')) is None
 
 
 # ── The follow-ups ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -167,7 +158,7 @@ def _run_steps(job: Mapping[str, Any]) -> list[dict[str, Any]]:
 def _email_steps(job: Mapping[str, Any], jobs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     if not _email_without_source(job):
         return []
-    projects = ([{'kind': 'deploymentProjects'}] if _text(job, 'workspace_id') is None and (
+    projects = ([{'kind': 'deploymentProjects'}] if text_or_none(job.get('workspace_id')) is None and (
         _flag(job, 'deployment_projects_walked') is not True or _flag(job, 'pins_walked') is not True) else [])
     return [*_participant_steps(job, jobs), *projects, *_directory_steps(job), *_run_steps(job)]
 
@@ -220,7 +211,7 @@ def _owed_to_operator(job: Mapping[str, Any]) -> bool:
 def _off_the_owed_row(job: Mapping[str, Any], owed_runs: Collection[str] | None) -> bool:
     """The deployment's owed row (read whole, ``owed_runs``) no longer lists this deployment job: a later run made
     its marks. Never proof for a workspace's job, nor without the row."""
-    return owed_runs is not None and _text(job, 'workspace_id') is None and _string(job, 'job_id') not in owed_runs
+    return owed_runs is not None and text_or_none(job.get('workspace_id')) is None and as_text(job, 'job_id') not in owed_runs
 
 
 def _resolve(job: Mapping[str, Any], jobs: Sequence[Mapping[str, Any]], email: Sequence[Mapping[str, Any]],
@@ -273,7 +264,7 @@ def _completed_steps(job: Mapping[str, Any], email: Sequence[dict[str, Any]],
 def _owed_step(job: Mapping[str, Any]) -> dict[str, Any]:
     code = _owed_reason(job)
     return {'kind': 'lineageOwed', **({'code': code} if code is not None else {}),
-            'reason': _text(job, 'incomplete_reason') or ''}
+            'reason': text_or_none(job.get('incomplete_reason')) or ''}
 
 
 def job_report(job: Mapping[str, Any], jobs: Sequence[Mapping[str, Any]] = (),

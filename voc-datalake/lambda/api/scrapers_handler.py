@@ -109,7 +109,7 @@ from shared.timestamps import now_iso
 from shared.url_policy import (
     PRIVATE_ADDRESS_ERROR,
     BlockedDestinationError,
-    connect_to_validated_address,
+    PinnedConnectionMixin,
     scraper_url_error,
     validate_url,
 )
@@ -184,26 +184,11 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-class _PinnedConnectionMixin:
-    """Routes `http.client`'s socket factory hook through `connect_to_validated_address`
-    (shared/url_policy.py — the one connect-time pin, also used by the ingestor).
-
-    `self.host` stays the original name, so the Host header — and for HTTPS the
-    `server_hostname` TLS wraps the pinned socket with (SNI plus certificate and
-    hostname verification) — still use it. OWASP: connect to the validated IP
-    while preserving Host, SNI and certificate verification.
-    """
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = connect_to_validated_address
-
-
-class _PinnedHTTPConnection(_PinnedConnectionMixin, http.client.HTTPConnection):
+class _PinnedHTTPConnection(PinnedConnectionMixin, http.client.HTTPConnection):
     pass
 
 
-class _PinnedHTTPSConnection(_PinnedConnectionMixin, http.client.HTTPSConnection):
+class _PinnedHTTPSConnection(PinnedConnectionMixin, http.client.HTTPSConnection):
     pass
 
 

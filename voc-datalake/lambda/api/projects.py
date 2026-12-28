@@ -34,7 +34,7 @@ from shared import (
     project_access,
     project_object_retry,
 )
-from shared.actor_stamp import stamped_actor
+from shared.actor_stamp import REQUESTED_BY_CONFIG, stamped_actor
 from shared.ai_writing import CUSTOM_DOC_TYPE
 from shared.api import (
     FEEDBACK_REQUEST_DAYS,
@@ -363,7 +363,7 @@ PERSONA_SURFACE = 'documents'
 
 # The generation filters' key for the `{sub, kind}` that started the job (shared/delete_audit.py
 # actor_from_event), so a replace run records who replaced the personas it deletes.
-REQUESTED_BY_FILTER = 'requested_by'
+REQUESTED_BY_FILTER = REQUESTED_BY_CONFIG
 
 
 def generate_persona_avatar(

@@ -38,12 +38,13 @@ from typing import TYPE_CHECKING, Any, Final
 from shared.project_access import Caller
 from shared.scoped_keys import scoped_pk
 from shared.source_keys import source_key_or_name
+from shared.ws_repo import USER_PARTITION_PREFIX
 
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
 ACCESS_PK: Final = 'CATEGORY_ACCESS'
-ACCESS_SK_PREFIX: Final = 'USER#'
+ACCESS_SK_PREFIX: Final = USER_PARTITION_PREFIX
 WILDCARD: Final = '*'
 FALLBACK_CATEGORY: Final = 'other'
 MAX_ACCESS_CATEGORIES: Final = 50

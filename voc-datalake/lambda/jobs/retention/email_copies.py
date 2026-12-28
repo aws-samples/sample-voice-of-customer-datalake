@@ -69,6 +69,7 @@ from shared.email_intake_keys import (
 from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
 from shared.ingest_tables import table_view
 from shared.raw_versions import raw_root
+from shared.row_ids import HEX32_RE
 from shared.timestamps import now_iso
 from shared.ws_repo import WATERMARK_PARTITION, WorkspaceScope
 
@@ -86,7 +87,7 @@ TOMBSTONE_STORE: Final = 'email_copies'
 #: An email item's id (email_intake/intake.py ``_item_id``: ``em_`` and 32 hex characters).
 _ITEM_ID_RE: Final = re.compile(r'\Aem_[0-9a-f]{32}\Z')
 #: A content hash as the intake keeps it (``metadata.message_hash``, text_cleanup.py ``content_hash``).
-_CONTENT_HASH_RE: Final = re.compile(r'\A[0-9a-f]{32}\Z')
+_CONTENT_HASH_RE: Final = HEX32_RE
 _RAW_COPY_SUFFIX: Final = '.eml'
 
 

@@ -11,8 +11,9 @@ import pytest
 from moto import mock_aws
 
 from shared import enrichment_pending_counts
-from shared.enrichment_pending import LEASE_SK, registry_key
+from shared.enrichment_pending import registry_key
 from shared.enrichment_pending_counts import pending_counts
+from shared.leases import LEASE_SK
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 

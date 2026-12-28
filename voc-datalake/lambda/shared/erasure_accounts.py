@@ -49,7 +49,7 @@ EVENT_KEY: Final = identity_rows.ACCOUNTS_EVENT_KEY
 #: The administrators' lease (api/users_handler.py ``ADMIN_CHANGE_LEASE``: one change to the admins at a time).
 ADMIN_CHANGE_LEASE: Final = 'admin_membership'
 PLATFORM_ADMIN_AUDIT_PK: Final = 'AUDIT#platform-admins'
-_NO_SUCH_USER: Final = 'UserNotFoundException'
+NO_SUCH_USER: Final = 'UserNotFoundException'
 
 
 def is_erasure_event(event: object) -> bool:
@@ -111,7 +111,7 @@ def _user(cognito: Any, pool: str, username: str) -> dict[str, Any] | None:
     try:
         return cognito.admin_get_user(UserPoolId=pool, Username=username)
     except ClientError as error:
-        if error.response.get('Error', {}).get('Code') == _NO_SUCH_USER:
+        if error.response.get('Error', {}).get('Code') == NO_SUCH_USER:
             return None
         raise
 
@@ -218,7 +218,7 @@ def _delete_board_account(pools: _Pools, value: str) -> int:
         pools.cognito.admin_delete_user(UserPoolId=pools.board_pool, Username=username)
     except ClientError as error:
         # Gone meanwhile counts as gone; any other error is raised (the job fails, and a rerun deletes it).
-        if error.response.get('Error', {}).get('Code') == _NO_SUCH_USER:
+        if error.response.get('Error', {}).get('Code') == NO_SUCH_USER:
             return 0
         raise
     return 1

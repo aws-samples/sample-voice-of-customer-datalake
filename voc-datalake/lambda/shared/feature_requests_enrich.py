@@ -50,6 +50,7 @@ from shared.categorization import (
 from shared.converse import converse_detailed, with_thinking_headroom
 from shared.dynamo_values import as_text
 from shared.engagement_common import conditional_write, is_id, now_iso
+from shared.enrichment_pending import ENRICHMENT_FIELD
 from shared.feature_requests_store import (
     ALREADY_THERE,
     DELETING,
@@ -71,7 +72,6 @@ from shared.ws_repo import WorkspaceScope, message_scope
 
 PROMPT_VERSION: Final = '1.0.0'
 ENRICH_JOB: Final = 'enrich_feature_request'
-ENRICHMENT_FIELD: Final = 'enrichment'
 STATUS_OK: Final = 'ok'
 STATUS_FAILED: Final = 'failed'
 #: A job's outcome for a result that was not stored because its kept version could not be written (8.00.00).

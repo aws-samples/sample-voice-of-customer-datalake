@@ -25,17 +25,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from shared.retention import FEEDBACK_SK_PREFIX
+from shared.status_words import PENDING
 from shared.ws_repo import WorkspaceScope
 
 #: The item attribute that marks it, and its one value.
 ENRICHMENT_FIELD: Final = 'enrichment'
-PENDING: Final = 'pending'
 #: The registry's partition in voc-aggregates (a workspace's: ``WS#{ws}#ENRICH_PENDING``).
 REGISTRY_PARTITION: Final = 'ENRICH_PENDING'
 #: A registry row's sort key: ``FEEDBACK#{feedback_id}`` (the item's own key is on the row, ``item_pk`` / ``item_sk``).
-REGISTRY_SORT_PREFIX: Final = 'FEEDBACK#'
-#: The re-enrich pass's lease, in the deployment's partition (jobs/category_reprocess/pending_lease.py): no registry row.
-LEASE_SK: Final = 'LEASE'
+REGISTRY_SORT_PREFIX: Final = FEEDBACK_SK_PREFIX
 
 THROTTLED: Final = 'ThrottlingException'
 UNAVAILABLE: Final = 'ServiceUnavailableException'

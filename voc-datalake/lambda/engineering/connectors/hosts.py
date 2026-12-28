@@ -21,10 +21,11 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, Protocol
 
-from engineering.connectors.reactions import PullRequestReactions
+from engineering.connectors.reactions import STATES, PullRequestReactions
 from engineering.connectors.write_policy import BrokerError, WriteRefused
-from engineering.run_links import PullRequestLink
+from engineering.run_links import COMMIT_ID, PullRequestLink
 from engineering.run_pages import RunPages
+from engineering.runtime.interface import HOST_NUMBER
 
 #: (8.00.00, G248) ``pull_requests``: a page of the repository's pull (merge) requests, a map's ``pr_pages/<n>`` shard.
 #: (8.00.00) ``pull_request_files``: a page of the changed files (with their diff) of the pull request the run reviews,
@@ -34,7 +35,7 @@ ReadKind = Literal['file', 'history', 'issue', 'pull_request', 'pull_requests', 
 CommentTarget = Literal['issue', 'pull_request']
 NO_CONNECTION: Final = 'no repository connection is configured'
 #: A full git object id (a commit or a tree: SHA-1 or SHA-256).
-OBJECT_ID: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+OBJECT_ID: Final = COMMIT_ID
 #: The git modes a pushed file may have: a file, an executable, a symbolic link (never a submodule or a tree).
 FILE_MODES: Final = frozenset({'100644', '100755', '120000'})
 
@@ -49,7 +50,7 @@ WRITE_READY_BY: Final[ContextVar[float | None]] = ContextVar('write_ready_by', d
 #: of its read-back (a read with its retry, 20 s) and a stop's undo and answer (35 s: ``gitlab.py``'s time model),
 #: 10 + 20 + 35 = 65. On the broker's 120 s, the reads before a write keep 55 s.
 WRITE_RESERVE_SECONDS: Final = 65
-_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
+_NUMBER: Final = HOST_NUMBER
 
 
 def remaining_until(context: object, now: float, margin: float) -> float | None:
@@ -246,7 +247,7 @@ class PullRequestRef:
 
 
 #: (8.00.00) A pull (merge) request's states, as a run's start reads them: only an open one is reviewed.
-PULL_REQUEST_STATES: Final = frozenset({'open', 'closed', 'merged'})
+PULL_REQUEST_STATES: Final = STATES
 
 
 @dataclass(frozen=True)

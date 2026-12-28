@@ -37,14 +37,15 @@ from typing import Final
 
 from engineering.connectors import deps_layout
 from engineering.connectors.connections import CONNECTION_ID
+from engineering.connectors.deps_layout import READY
 from engineering.connectors.identity import current_ws
 from engineering.runtime.checkout import COMMIT_RE, GIT_DIR, check_generation
+from shared.timestamps import UTC_SECOND_FORMAT
 
 CACHE_PREFIX: Final = 'engineering/cache/'
 #: The entry's bare repository, under its generation (``runtime/checkout.py`` clones ``<commit>/g<N>/repo.git``): the
 #: same name as an agent's own git directory.
 REPOSITORY_DIR: Final = GIT_DIR
-READY: Final = 'READY'
 #: One generation of the cache: an entry of the current generation is at most this old.
 GENERATION_SECONDS: Final = 14 * 86_400
 #: The previous generation's entry is used only while its manifest is younger than this (the lifecycle rule expires it
@@ -53,7 +54,7 @@ PREVIOUS_USABLE_DAYS: Final = 28
 #: The entry's one ref; HEAD points to it.
 BASE_REF: Final = 'refs/heads/voc-base'
 MANIFEST_FORMAT: Final = 2
-WRITTEN_AT_FORMAT: Final = '%Y-%m-%dT%H:%M:%SZ'
+WRITTEN_AT_FORMAT: Final = UTC_SECOND_FORMAT
 #: The most an entry may hold, all its files together: a commit whose checkout is larger is refused, saying so
 #: (the filler's time and its ephemeral storage are sized for it: lib/stacks/engineering-cache.ts).
 MAX_ENTRY_BYTES: Final = 1024 * 1024 * 1024

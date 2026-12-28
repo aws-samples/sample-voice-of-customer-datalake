@@ -48,7 +48,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.connectors.connections import CONNECTION_ID, REPOSITORY
 from engineering.connectors.issues_settings_store import (
     CURRENT,
-    PREVIOUS,
     ParameterStore,
     SecretStore,
     SettingsReadFailed,
@@ -67,6 +66,7 @@ from shared.github_rest import GITHUB_NUMBER
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.shared_secret_writes import PREVIOUS
 from shared.workspace_ids import WORKSPACE_FIELD, is_workspace_id
 from shared.workspace_plugin_store import WORKSPACE_PARAMETER_KEY_ENV, WORKSPACE_PARAMETER_PREFIX_ENV
 

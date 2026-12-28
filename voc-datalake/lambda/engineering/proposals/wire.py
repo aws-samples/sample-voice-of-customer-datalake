@@ -35,7 +35,7 @@ from engineering.agent_memory.repository import TOPICS, RepositoryEntry, Reposit
 from engineering.agent_memory.store import AgentMemoryConflict, AgentMemoryForbidden, AgentMemoryNotFound
 from engineering.knowledge.store import Actor
 from engineering.learning.retrospective import ScoreLine
-from engineering.learning.scorecard import ScorecardError
+from engineering.learning.scorecard import SCORE_COUNTS, ScorecardError
 from engineering.skills.model import Benchmark, MadeWith, Reason, Skill, SkillContent, SkillError
 from engineering.skills.store import SkillConflict, SkillForbidden, SkillNotFound, SkillRef
 
@@ -49,8 +49,6 @@ OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY)
 MAX_FIELD: Final = 64_000
 #: The review texts one lesson may cite, at most.
 MAX_REVIEW_TEXTS: Final = 50
-#: The scorecard row's counts (scorecard.py ``_COUNTS``), each a whole number.
-SCORE_COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'reposts', 'review_rounds', 'attempts', 'seconds')
 #: The repository memory entries one request carries, at most: one a topic (agent_memory/repository.py ``TOPICS``).
 MAX_REPO_ENTRIES: Final = len(TOPICS)
 #: A repository memory version's step id (the flow step's, ``str(event['step'])[:64]`` at the runtime) and commit.

@@ -52,12 +52,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.adoption import rollup_key
 from shared.adoption_rollup import MonthBuckets, months_between, project_projection
+from shared.agent_ids import RUN_SK_PREFIX
 from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX
-from shared.aws import get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
+from shared.aws import failure_code, invoke_lambda_async, is_conditional_check_failure
 from shared.concurrency import ordered_map
 from shared.conversations import ASSISTANT_KIND, USER_PARTITION_PREFIX
 from shared.dynamo_paging import count_query, iter_query
-from shared.exceptions import ConfigurationError
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.ingest_tables import table_view
 from shared.invocation_cost import instrumented_handler
@@ -68,6 +68,7 @@ from shared.platform_workspaces import LISTING_PK
 from shared.project_keys import project_pk
 from shared.project_walk import StuckQuery, query_page, registry_page
 from shared.scheduled_runs import recorded_run
+from shared.tables import env_tables
 from shared.timestamps import now_iso
 from shared.workspace_ids import ACTIVE, is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, agents_index_pk, scope_from_message
@@ -81,7 +82,7 @@ PROJECT_READERS: Final = 8
 PROJECT_CHUNK: Final = 40
 SCHEMA: Final = 1
 _AGENT_PREFIX: Final = 'AGENT#'
-_RUN_PREFIX: Final = 'RUN#'
+_RUN_PREFIX: Final = RUN_SK_PREFIX
 _TABLE_ENVS: Final = ('AGGREGATES_TABLE', 'PROJECTS_TABLE', 'WORKSPACES_TABLE', 'CONVERSATIONS_TABLE', 'AGENTS_TABLE')
 #: A hand-over's mode, and the most a day's run takes (each one moves at least one scope on).
 CONTINUE_MODE: Final = 'continue'
@@ -250,12 +251,6 @@ def _write(rollup: Rollup, scope: WorkspaceScope | None, item: dict[str, Any]) -
     return True
 
 
-def _error_code(error: Exception) -> str:
-    if isinstance(error, ClientError):
-        return str(error.response.get('Error', {}).get('Code') or 'ClientError')
-    return type(error).__name__
-
-
 def _continuation(event: dict) -> tuple[str, int] | None:
     """A hand-over's cursor (the workspace id to start from) and count, or None for a run that starts the day.
     ValueError for a hand-over that names no workspace id or a count out of range (nothing is rolled up)."""
@@ -275,7 +270,7 @@ def _deployment_left(rollup: Rollup, failed: dict[str, str]) -> tuple[bool, Bran
     except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
         logger.exception("The migration's freeze or the cut-over's mark could not be read; the deployment's adoption "
                          'figures are left')
-        failed['deployment'] = _error_code(error)
+        failed['deployment'] = failure_code(error)
         return True, None
     if closed:
         logger.info(f"The deployment's adoption figures are left: {branch_closed_because(closed)}")
@@ -293,7 +288,7 @@ def _hand_over(rollup: Rollup, scope: WorkspaceScope, count: int, failed: dict[s
         rollup.hand_over({'mode': CONTINUE_MODE, 'from': scope.ws, 'hand_overs': count})
     except (ClientError, BotoCoreError) as error:
         logger.exception('Adoption rollup could not hand over', extra={'from': scope.ws})
-        failed['hand_over'] = _error_code(error)
+        failed['hand_over'] = failure_code(error)
         return False
     logger.info('Adoption rollup handed over', extra={'from': scope.ws, 'hand_overs': count})
     return True
@@ -338,7 +333,7 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
             stored = _write(rollup, scope, item)
         except (ClientError, BotoCoreError, StuckQuery) as error:
             logger.exception('Adoption rollup of a scope failed', extra={'scope': name})
-            failed[name] = _error_code(error)
+            failed[name] = failure_code(error)
             continue
         if not stored:
             # Cut short: the last complete figures stay (the view's as_of says when they were made).
@@ -358,18 +353,9 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
     return result
 
 
-def _tables() -> dict[str, Any]:
-    names = {env: os.environ.get(env, '') for env in _TABLE_ENVS}
-    missing = [env for env, name in names.items() if not name]
-    if missing:
-        raise ConfigurationError(f"Missing table configuration: {', '.join(missing)}")
-    resource = get_dynamodb_resource()
-    return {env: resource.Table(name) for env, name in names.items()}
-
-
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
-    tables = _tables()
+    tables = env_tables(_TABLE_ENVS)
     rollup = Rollup(
         aggregates=tables['AGGREGATES_TABLE'], projects=tables['PROJECTS_TABLE'],
         workspaces=tables['WORKSPACES_TABLE'], conversations=tables['CONVERSATIONS_TABLE'],

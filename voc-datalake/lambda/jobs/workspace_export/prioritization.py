@@ -44,10 +44,12 @@ from jobs.workspace_export.pages import Page, classified_rows, items, last_key, 
 from shared.prioritization_axes import BUILTIN_AXIS_IDS, CONFIG_SK, EDITOR_SUB_FIELD, all_axis_ids, config_from_item
 from shared.prioritization_ballots import ballots_pk, is_ballot, is_moved_marker, merged_ballot, moved_key
 from shared.prioritization_keys import (
+    LEGACY_SCORES_SK,
     PRIORITIZATION_PK,
     ROW_BALLOT_WRITES_FIELD,
     ROW_FROZEN_AT_FIELD,
     ROW_SK_PREFIX,
+    USER_BALLOT_KIND,
     parse_ballot_sk,
 )
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
@@ -60,12 +62,10 @@ ENTITIES: Final = ('prioritization',)
 BALLOTS_PART: Final = 'ballots'
 #: The board's rows of a kind this release does not list: skipped, counted.
 SKIPPED: Final = 'prioritization_rows_skipped'
-#: The pre-ballot scores map's ``sk`` (api/projects_handler.py ``LEGACY_SCORES_SK``, a bundle the export cannot import).
-LEGACY_SCORES_SK: Final = 'SCORES'
 #: A room vote's reviewer as exported: its kind only (``anon:{ballot id}`` stored).
 ANON_REVIEWER: Final = 'anon'
 #: The reviewer kind of a signed-in reviewer's ballot (``user:{sub}``, exported as stored).
-_USER_KIND: Final = 'user:'
+_USER_KIND: Final = USER_BALLOT_KIND
 CONFIG_FIELDS: Final = ('pk', 'sk', 'axes', 'config_version', 'updated_at', EDITOR_SUB_FIELD)
 ROW_FIELDS: Final = ('pk', 'sk', 'row_id', 'project_id', 'document_ids', 'prototype_id', 'is_default', 'created_at',
                      'updated_at', ROW_FROZEN_AT_FIELD, LINEAGE_ACK_FIELD)

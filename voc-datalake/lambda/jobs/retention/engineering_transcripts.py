@@ -49,13 +49,16 @@ from jobs.retention.engineering_lineage import (
     runlist_partition,
 )
 from jobs.retention.members import STORE_MEMBERS
+from jobs.retention.run_lists import WINDOW_PARTITION
 from shared.agents_store import META_SK
 from shared.delete_audit import record_delete_first
 from shared.engineering_people import ENDED
+from shared.indexes import KEYS_ONLY_READ
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.project_walk import checked_key, merged, query_page, sort_key
 from shared.scoped_query import SK_EQUALS
+from shared.timestamps import second_stamp
 
 __all__ = ['DAYS_ENV', 'DEFAULT_DAYS', 'KIND', 'MODE', 'TranscriptDeleteFailed', 'handle', 'lifetime_days']
 
@@ -77,11 +80,11 @@ MAX_PENDING: Final = 500
 #: What a scope may carry and keep at most: the listing stops once ``MAX_PENDING`` are kept, after a page at most.
 _MAX_KEPT: Final = MAX_PENDING + PAGE
 MAX_GENERATIONS: Final = 200
-STATE_PK: Final = 'JOB#retention'
+STATE_PK: Final = WINDOW_PARTITION
 STATE_PREFIX: Final = 'TRANSCRIPTS#'
 _RUN: Final = {'mode': MODE}
 _BAD: Final = 'a carried engineering transcripts walk is not one'
-_LIST_READ: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
+_LIST_READ: Final = KEYS_ONLY_READ
 _META_READ: Final = {'ProjectionExpression': '#pk, #sk, #status',
                      'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#status': 'status'}}
 _PART: Final = frozenset({'pending', 'runs', 'kept', 'through', 'month', 'from', 'listed', 'at', 'young', 'checked'})
@@ -98,11 +101,6 @@ def lifetime_days(environ: Mapping[str, str]) -> int:
     if not raw.isdigit() or not 1 <= int(raw) <= MAX_DAYS:
         raise ValueError(f'{DAYS_ENV} must be a whole number of days from 1 to {MAX_DAYS}')
     return int(raw)
-
-
-def _stamp(moment: datetime) -> str:
-    """A moment as a runs list row's sort key spells a run's start (engineering/runtime/runs.py ``runlist_key``)."""
-    return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def _run_id(listed: str) -> str:
@@ -194,7 +192,7 @@ class _Walk:
         condition = sort_key('#sk > :sk', {':sk': after}) if after else {}
         rows, following = query_page(self._view, runlist_partition(scope, part['month']), part['from'], Limit=PAGE,
                                      **merged(condition, _LIST_READ))
-        limit = f'RUN#{_stamp(self._cutoff)}'
+        limit = f'RUN#{second_stamp(self._cutoff)}'
         listed = [str(row.get('sk') or '') for row in rows]
         early = [sk for sk in listed if sk.startswith('RUN#') and sk < limit]
         if len(early) < len(listed):   # (a run started past the cutoff: so is every later one)

@@ -62,6 +62,7 @@ from shared.aws import get_dynamodb_resource
 from shared.category_gate import read_categories_config
 from shared.concurrency import concurrently, ordered_map
 from shared.data_version import bump_config_version
+from shared.erasure_accounts import ADMIN_CHANGE_LEASE, PLATFORM_ADMIN_AUDIT_PK
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -115,7 +116,6 @@ FAILED_DELETE_USER = 'Failed to delete user'
 FAILED_UPDATE_PLATFORM_ADMIN = 'Failed to update platform admin membership'
 # The audit trail of platform-admin membership (voc-aggregates; the audit-row guard,
 # lib/utils/audit-row-guard.ts, lets this role put only this partition and no role change one).
-PLATFORM_ADMIN_AUDIT_PK: Final = 'AUDIT#platform-admins'
 PLATFORM_ADMIN_GRANT: Final = 'platform_admin_grant'
 PLATFORM_ADMIN_REVOKE: Final = 'platform_admin_revoke'
 # Cognito ListUsersInGroup calls GET /users makes at once. The pool has two
@@ -485,10 +485,6 @@ def _run_user_action(
     return {'success': True, 'message': message, 'username': username}
 
 
-#: The lease a change that can take an administrator or a platform admin out of service holds around its checks and
-#: its change (shared/leases.py, 8.00.00): a demotion, a disable, a delete and a platform-admin revoke. Two such
-#: changes at once (of two administrators, by two others) could otherwise both pass the last-admin check.
-ADMIN_CHANGE_LEASE: Final = 'admin_membership'
 ADMIN_CHANGE_BUSY: Final = 'Another change to the administrators is under way; nothing was changed. Try again in a moment.'
 
 

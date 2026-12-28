@@ -1150,11 +1150,11 @@ class TestTheCallerUsername:
     ])
     def test_the_job_label_falls_back_through_username_email_and_sub(self, claims, label):
         event = {'requestContext': {'authorizer': {'claims': claims}}}
-        assert settings_handler._caller_label(event) == label
+        assert settings_handler.caller_label(event) == label
 
     def test_the_job_label_of_a_malformed_claims_block_fails_closed(self):
         with pytest.raises(AuthorizationError):
-            settings_handler._caller_label({'requestContext': {'authorizer': {'claims': 'nope'}}})
+            settings_handler.caller_label({'requestContext': {'authorizer': {'claims': 'nope'}}})
 
 
 class TestContextWrites:

@@ -44,6 +44,7 @@ from shared.agent_run_decisions import RUN_NEEDS_HUMAN
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import refuse_unrecorded_delete
 from shared.exceptions import ConflictError, ValidationError
+from shared.request_body import FLAG_VALUES
 from shared.tables import configured_table, get_workspaces_table
 from shared.workspace import put_workspace_audit_row
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, agent_pk, agent_run_pk, workflow_pk, ws_table
@@ -52,7 +53,7 @@ __all__ = ['AGENT_DELETED', 'WORKFLOW_DELETED', 'delete_agent', 'delete_workflow
 
 #: The query parameter that asks for the delete for good, and the words it takes (any case; absent = the archive).
 PERMANENT_PARAM: Final = 'permanent'
-_PERMANENT_VALUES: Final = {'true': True, '1': True, 'false': False, '0': False}
+_PERMANENT_VALUES: Final = FLAG_VALUES
 #: The kinds of the records in the workspace's audit.
 AGENT_DELETED: Final = 'agent_deleted'
 WORKFLOW_DELETED: Final = 'workflow_deleted'
@@ -147,7 +148,9 @@ def delete_agent(table: Any, agent: Mapping[str, Any], *, workspace: WorkspaceSc
     return {'success': True, 'deleted': agent_id, 'runs_deleted': len(run_ids)}
 
 
-def _is_engineering_flow(workflow: Mapping[str, Any]) -> bool:
+def is_engineering_flow(workflow: Mapping[str, Any]) -> bool:
+    """A stored workflow that is an engineering flow (voc-workflow/2), which no agent runs (by its decoded top level:
+    a step's params may hold any key, so the stored text alone cannot tell)."""
     definition = workflow_schema.decode_definition(workflow.get('definition')) or {}
     return definition.get('schema') == workflow_schema.SCHEMA_V2
 
@@ -157,7 +160,7 @@ def _refuse_workflow(table: Any, workflow: Mapping[str, Any], workflow_id: str, 
         raise ConflictError('The built-in workflow cannot be deleted', code='builtin')
     if not store.is_archived_workflow(workflow):
         raise ConflictError(NOT_ARCHIVED, code='not_archived')
-    if _is_engineering_flow(workflow):
+    if is_engineering_flow(workflow):
         raise ConflictError(ENGINEERING_KEPT, code='engineering_kept')
     users = sorted(str(agent.get('name') or agent.get('agent_id'))
                    for agent in store.list_agents(table, workspace=scope) if agent.get('workflow_id') == workflow_id)

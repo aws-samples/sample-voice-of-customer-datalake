@@ -95,7 +95,6 @@ from engineering.connectors.connections import (
     write_audited,
 )
 from engineering.connectors.connections import invalid_request as _invalid
-from engineering.connectors.connections import utc_iso as _iso
 from engineering.connectors.hosts import HostBusy, HostError
 from engineering.connectors.identity import current_ws
 from engineering.connectors.issues_sync import follow_stored
@@ -107,11 +106,11 @@ from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.github_rest import GITHUB_API, GITHUB_API_VERSION, GITHUB_LOGIN
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.timestamps import utc_iso as _iso
 from shared.workspace_ids import is_workspace_id, is_workspace_slug
 
-#: The env vars: the app's own address (``https://<domain>``) and the github_issues webhook's (only when it is
-#: deployed); the token function's is ``shared.engineering_agents.APP_TOKENS_FUNCTION_ENV``.
-FRONTEND_URL_ENV: Final = 'FRONTEND_URL'
+#: The env vars: the app's own address (``https://<domain>``, run_pages.py ``FRONTEND_URL_ENV``) and the
+#: github_issues webhook's (only when it is deployed); the token function's is ``shared.engineering_agents.APP_TOKENS_FUNCTION_ENV``.
 WEBHOOK_URL_ENV: Final = 'GITHUB_APP_WEBHOOK_URL'
 #: The most GitHub Apps one engineering scope keeps (removed ones do not count).
 MAX_APPS: Final = 5

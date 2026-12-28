@@ -29,6 +29,7 @@ from typing import Any, Final
 from urllib.parse import quote
 
 from engineering.connectors.cache_layout import MAX_DEPS_FILES, EntryRefused
+from engineering.connectors.deps_layout import LOCKFILE_HASH_RE
 from engineering.connectors.registries import check_url
 from engineering.connectors.transport import dig
 
@@ -42,7 +43,7 @@ CRATES_IO_SOURCES: Final = frozenset({'registry+https://github.com/rust-lang/cra
 CRATE_FILES: Final = 'https://static.crates.io/crates/'
 CRATES_INDEX: Final = 'https://index.crates.io/'
 PYPI_JSON: Final = 'https://pypi.org/pypi/'
-_HEX64: Final = re.compile(r'[0-9a-f]{64}\Z')
+_HEX64: Final = LOCKFILE_HASH_RE
 _CRATE_NAME: Final = re.compile(r'[A-Za-z0-9_-]{1,64}\Z')
 _CRATE_VERSION: Final = re.compile(r'[0-9A-Za-z.+-]{1,64}\Z')
 #: ``name[extras]==version`` (``===`` too), an environment marker after ``;`` allowed (pip judges it at install).

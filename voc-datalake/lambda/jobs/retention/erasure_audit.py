@@ -59,15 +59,13 @@ from shared.dynamo_paging import query_all
 from shared.erasure_jobs import job_key
 from shared.migration_freeze import aware_time
 from shared.retention import JOB_WORKSPACE_FIELD
+from shared.start_outcome import STARTED
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD
 
 __all__ = ['ADDRESS_HASH', 'STARTED', 'STARTED_PK', 'address_hash', 'effective', 'erasure_runs', 'hashes',
            'same_address', 'write_started']
 
-#: A started row's ``status`` (a finished row's is ``completed`` or ``failed``) and its partition (an ``AUDIT#``
-#: partition of voc-aggregates: the audit-row guard names the worker the writer of each).
-STARTED: Final = 'started'
 STARTED_PK: Final = 'AUDIT#retention_started'
 #: The job row's time of its latest claim (runs.py ``claim_erasure_job``), and its lower-cased value's hash (7.550.00).
 CLAIMED_AT: Final = 'claimed_at'

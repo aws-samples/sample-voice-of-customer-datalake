@@ -30,6 +30,7 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from engineering.board.model import DONE
+from engineering.connectors.patches import COMMITTER
 from engineering.connectors.reactions import EDIT_WINDOW_DAYS
 from engineering.learning.reactions import Recorded
 from engineering.learning.retrospective import (
@@ -42,15 +43,14 @@ from engineering.learning.retrospective import (
     pick_to_coach,
     run_attempts,
 )
+from engineering.runtime.outputs import PLAN_TASK_ROLES
 from engineering.workspace.layout import parse_agent_key
 
 #: The share of the pull request's read files people's commits after the merge changed, from which it was heavily
 #: edited (a percentage, compared in whole numbers).
 HEAVY_EDIT_PERCENT: Final = 50
 #: The roles whose submitted patch the committer pushes (runtime/outputs.py ``submitted_patch``).
-WRITER_ROLES: Final = frozenset({'fixer', 'builder'})
-#: The role that pushes the run's commits, and the artifact kind of a submitted patch.
-COMMITTER: Final = 'committer'
+WRITER_ROLES: Final = PLAN_TASK_ROLES
 PATCHES: Final = 'patches'
 ReactionHow = Literal['pr_rejected', 'heavy_edit']
 REACTION_HOWS: Final[frozenset[FailureHow]] = frozenset({'pr_rejected', 'heavy_edit'})

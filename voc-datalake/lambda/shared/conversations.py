@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import ClientError
 
-from shared.ws_repo import conversants_pk
+from shared.ws_repo import USER_PARTITION_PREFIX, conversants_pk
 
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope, WorkspaceTable
@@ -39,8 +39,6 @@ CONVERSATION_KINDS: Final = (ASSISTANT_KIND, CHAT_KIND)
 #: The sort-key prefix of a conversation item (``sk CONV#{id}``); the partition also holds other rows.
 CONVERSATION_SK_PREFIX: Final = 'CONV#'
 
-#: The start of a person's own partition outside any workspace (the memory workers read only these).
-USER_PARTITION_PREFIX: Final = 'USER#'
 
 #: When the person's first conversation in the workspace was kept (an ISO time), the one attribute beside the key.
 #: The row carries no ``kind`` and no ``updated_at``, so it stays off ``gsi1-by-kind-updated-at``.

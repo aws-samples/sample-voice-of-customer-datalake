@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
+from shared.indexes import TABLE_KEY
 from shared.project_walk import sort_key
 
 if TYPE_CHECKING:
@@ -15,7 +16,6 @@ __all__ = ['TABLE_KEY', 'Page', 'Row', 'classified_rows', 'count_page', 'items',
            'listed_kind_page', 'only', 'sort_key', 'start', 'table_page']
 
 #: A table's key: the cursor that resumes after a row.
-TABLE_KEY: Final = ('pk', 'sk')
 
 
 @dataclass(frozen=True)

@@ -27,13 +27,13 @@ from jobs.retention.exports import CARRIED_FLAGS as EXPORTS_FLAGS
 from jobs.retention.exports import (
     ERASED_WORKSPACES,
     MARKED_AT,
-    checked_marked_at,
 )
 from jobs.retention.run_lists import job_scope
 from shared import erased_items, job_notices
 from shared.aws import is_conditional_check_failure
 from shared.brief_redaction import MARK_FIELD
 from shared.erasure_jobs import job_key, job_partition
+from shared.erasure_resolution import PARTICIPANTS_COMPLETE
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.retention import (
@@ -51,7 +51,7 @@ from shared.retention import (
     REKEY_KEY_FIELD,
 )
 from shared.retention import RETENTION_AUDIT_PK as AUDIT_PK  # (the run rows' partition, by its name here)
-from shared.timestamps import now_iso
+from shared.timestamps import iso_text, now_iso
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
@@ -119,12 +119,6 @@ PINS_WALKED: Final = 'pins_walked'
 #: (7.72.00, projects 3g2; participants.py): on the job and audit rows of every such job, the deployment's and a
 #: workspace's own (``participant_fields``), so an admin can tell which jobs to submit again.
 PARTICIPANTS_WALKED: Final = 'participants_walked'
-#: ``PARTICIPANTS_WALKED``, no participant refused (``participants_not_erased`` 0), no guard's index row left
-#: holding the address (``participant_index_rows_kept`` 0) and no malformed guard, index or saved row skipped
-#: (``participant_guards_malformed`` 0, 7.72.03: a skipped saved row may still name a person whose tail stays): the job
-#: erased every person the address named in voc-participants (that store only). The rerun rule reads it: every such erasure whose row does not say
-#: ``participants_complete: true``.
-PARTICIPANTS_COMPLETE: Final = 'participants_complete'
 #: (7.84.00, with the engineering agents) The run walks the agents' memory (``AGENT_MEMORY_DUE``, set by the handler
 #: when the phase is in its list), whether that phase ended (``AGENT_MEMORY_WALKED``), and whether it then left no
 #: account holding the address unverified (``AGENT_MEMORY_COMPLETE``, ``agent_memory_accounts_not_erased`` 0): on the
@@ -198,7 +192,7 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     waits = carried.get(LOCK_WAITS)
     if isinstance(waits, int) and not isinstance(waits, bool) and waits > 0:
         run[LOCK_WAITS] = waits
-    marked = checked_marked_at(carried.get(MARKED_AT))
+    marked = iso_text(carried.get(MARKED_AT))
     if marked is not None:
         # (8.00.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
         run[MARKED_AT] = marked

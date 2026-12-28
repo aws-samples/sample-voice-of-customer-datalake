@@ -37,7 +37,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from jobs.retention import exports, workspaces
-from jobs.retention.boards import remove_fields
+from jobs.retention.boards import NAME_FIELD, remove_fields
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, email_without_source
 from shared.retention import MEMBER_COUNTER
@@ -46,8 +46,6 @@ from shared.workspace_ids import is_workspace_id
 from shared.workspace_members import MEMBER_PREFIX as _MEMBER_SK_PREFIX
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-#: An erasure by name (``shared/retention.py`` ``ERASE_FIELDS``' ``author``): the membership's ``name`` (8.00.00).
-NAME_FIELD: Final = 'author'
 #: The tables key of voc-workspaces in ``Walk.tables``, and the tombstones' source.
 STORE_MEMBERS: Final = 'workspace_members'
 PAGE_SIZE: Final = 100

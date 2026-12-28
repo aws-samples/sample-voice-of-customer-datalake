@@ -59,7 +59,7 @@ from jobs.retention.members import STORE_MEMBERS
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
 from shared.conversations import CHAT_KIND, CONVERSATION_KINDS, CONVERSATION_SK_PREFIX, conversation_partition
-from shared.indexes import CONVERSATIONS_BY_KIND_INDEX, MEMORY_BY_STATUS_INDEX
+from shared.indexes import CONVERSATIONS_BY_KIND_INDEX, MEMORY_BY_STATUS_INDEX, REGISTRY_KEYS_READ
 from shared.ingest_tables import table_view
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.memory_store import status_partition
@@ -86,7 +86,7 @@ INDEXED_FIELD: Final = CITATIONS_INDEXED
 MEMORY_SCOPES: Final = (SCOPE_COMPANY, SCOPE_PERSONAL)
 # A Query's keys alone (not ``#p``: the layer's key condition names the partition so, shared/ws_repo.py
 # ``partition_query``).
-_KEYS: Final = {'ProjectionExpression': '#rk, #rs', 'ExpressionAttributeNames': {'#rk': 'pk', '#rs': 'sk'}}
+_KEYS: Final = REGISTRY_KEYS_READ
 _CONVERSATION: Final = {f'#c{n}': name for n, name in enumerate(('pk', 'sk', *CONVERSATION_FIELDS))}
 _MEMORY: Final = {'#p': 'pk', '#s': 'sk', '#o': 'sources', '#i': INDEXED_FIELD}
 Clock = Callable[[], datetime]

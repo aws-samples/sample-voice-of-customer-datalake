@@ -15,11 +15,11 @@ cannot answer is a note in the step's record, never an error of the run: the rec
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from engineering.connectors.dial import PERSON_NAME
 from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, call_domain
 from shared.project_access import ACTING_SUBJECT_CLAIM, AGENT_SUBJECT_PREFIX
 from shared.workspace_ids import is_workspace_id
@@ -30,7 +30,7 @@ RETRIEVE_PATH: Final = '/memory/retrieve'
 MAX_QUERY: Final = 2_000
 MAX_STATEMENT: Final = 400
 #: A person's subject (a Cognito ``sub``), as the broker's dial reads ``started_by`` (connectors/dial.py).
-_PERSON: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,127}')
+_PERSON: Final = PERSON_NAME
 
 Call = Callable[..., DomainResult]
 

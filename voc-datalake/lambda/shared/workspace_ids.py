@@ -31,6 +31,9 @@ from typing import Final
 # Standard library only as well (re): the plugin id rule, declared once.
 from shared.plugin_identity import is_valid_plugin_identifier
 
+#: The refusal's code when a workspace is not ``active`` (an ingestor's skip, the engineering module's fence).
+WORKSPACE_NOT_ACTIVE: Final = 'workspace_not_active'
+
 __all__ = [
     'ACTIVE',
     'ERASURE_REACHES',

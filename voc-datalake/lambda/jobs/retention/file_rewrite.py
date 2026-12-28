@@ -55,7 +55,7 @@ REWRITING: Final = 'rewriting'
 REWRITTEN: Final = 'rewritten'
 #: The new version's S3 metadata naming the run that rewrote it (beside the file's own).
 REWRITE_RUN_META: Final = 'erasure-rewrite-run'
-_ALREADY_THERE: Final = ('PreconditionFailed', '412')
+ALREADY_THERE: Final = ('PreconditionFailed', '412')
 _CONCURRENT: Final = ('ConditionalRequestConflict', '409')
 
 
@@ -175,7 +175,7 @@ def _put_once(s3: Any, bucket: str, key: str, body: bytes, head: Mapping[str, An
                           Metadata=head['Metadata'])
         except ClientError as error:
             code = str(error.response.get('Error', {}).get('Code'))
-            if code in _ALREADY_THERE:
+            if code in ALREADY_THERE:
                 return
             if code in _CONCURRENT and attempt == 0:
                 continue

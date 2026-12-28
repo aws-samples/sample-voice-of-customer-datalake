@@ -45,6 +45,14 @@ def json_count(value: object) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
+def value_at(row: Mapping[str, Any], path: tuple[str, ...]) -> object:
+    """The value at ``path`` of ``row`` (None where a step is missing or not a map)."""
+    value: object = row
+    for name in path:
+        value = value.get(name) if isinstance(value, Mapping) else None
+    return value
+
+
 def as_text(item: Mapping[str, Any], field: str) -> str:
     """A stored item's string attribute; '' when it is missing or not a string."""
     value = item.get(field)
@@ -65,6 +73,11 @@ def mapping_or_empty(value: object) -> Mapping[str, Any]:
 def string_list(value: object) -> list[str]:
     """A stored list's string members, in order; [] when it is not a list."""
     return [member for member in value if isinstance(member, str)] if isinstance(value, list) else []
+
+
+def dict_entries(value: object) -> list:
+    """The dict members of a stored list (anything else, or a non-list, is dropped)."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
 def mapping_list(value: object) -> list[Mapping[str, Any]]:

@@ -35,6 +35,7 @@ from engineering.flow.conductor import GATE_ROLES, Flow
 from engineering.quality_gate.text import data_block, nonce
 from engineering.rows import string_attr
 from engineering.runtime.outputs import PLAN_REVIEWER
+from shared.dynamo_values import as_text
 
 SCHEMA: Final = 'voc-step-memory/1'
 #: The ``done`` row's attribute that holds the record (a JSON string).
@@ -183,11 +184,6 @@ class StepMemory:
         }, separators=(',', ':'))
 
 
-def _text(item: Mapping[str, Any], key: str) -> str:
-    value = item.get(key)
-    return value if isinstance(value, str) else ''
-
-
 def _whole(item: Mapping[str, Any], key: str) -> int:
     value = item.get(key)
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
@@ -209,17 +205,17 @@ def decode(text: str) -> StepMemory | None:
     notes = raw.get('notes')
     return StepMemory(
         mode=str(raw['mode']),
-        agent=tuple(AgentItem(_text(a, 'scope'), _text(a, 'connection'), _text(a, 'id'), _whole(a, 'version'),
-                              _text(a, 'role'), _text(a, 'person')) for a in _objects(raw, 'agent') if _text(a, 'id')),
-        company=tuple(CompanyItem(_text(c, 'id'), _text(c, 'kind'), _text(c, 'statement')[:MAX_STATEMENT])
-                      for c in _objects(raw, 'company') if _text(c, 'statement')),
-        lessons=tuple(Lesson(_text(lesson, 'key'), _text(lesson, 'role'), _text(lesson, 'connection'),
-                             _text(lesson, 'memory_id'), _text(lesson, 'outcome'))
+        agent=tuple(AgentItem(as_text(a, 'scope'), as_text(a, 'connection'), as_text(a, 'id'), _whole(a, 'version'),
+                              as_text(a, 'role'), as_text(a, 'person')) for a in _objects(raw, 'agent') if as_text(a, 'id')),
+        company=tuple(CompanyItem(as_text(c, 'id'), as_text(c, 'kind'), as_text(c, 'statement')[:MAX_STATEMENT])
+                      for c in _objects(raw, 'company') if as_text(c, 'statement')),
+        lessons=tuple(Lesson(as_text(lesson, 'key'), as_text(lesson, 'role'), as_text(lesson, 'connection'),
+                             as_text(lesson, 'memory_id'), as_text(lesson, 'outcome'))
                       for lesson in _objects(raw, 'lessons')),
         notes=tuple(note for note in notes[:MAX_NOTES] if isinstance(note, str)) if isinstance(notes, list) else (),
-        scope=_text(raw, 'scope')[:MAX_SCOPE],
-        saved=tuple(Saved(_text(item, 'scope'), _text(item, 'id'), _whole(item, 'version'), _text(item, 'subject'),
-                          _text(item, 'outcome')[:MAX_NOTE]) for item in _objects(raw, 'saved')))
+        scope=as_text(raw, 'scope')[:MAX_SCOPE],
+        saved=tuple(Saved(as_text(item, 'scope'), as_text(item, 'id'), _whole(item, 'version'), as_text(item, 'subject'),
+                          as_text(item, 'outcome')[:MAX_NOTE]) for item in _objects(raw, 'saved')))
 
 
 def recorded(rows: Iterable[Mapping[str, Any]]) -> dict[str, StepMemory]:

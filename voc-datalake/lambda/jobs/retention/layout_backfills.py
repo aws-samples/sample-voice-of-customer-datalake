@@ -50,13 +50,16 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from jobs.retention.brief_backfill import GENERATION, START, STEP_NO
+from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared import plans_store
 from shared.agents_store import META_SK
-from shared.aws import is_conditional_check_failure
+from shared.aws import is_conditional_check_failure, put_new
 from shared.logging import logger
 from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE
 from shared.plan_schema import is_plan_id
 from shared.project_walk import checked_key, scan_page
+from shared.status_words import DONE
 from shared.timestamps import parse_iso
 from shared.workspace_ids import is_workspace_id
 
@@ -68,9 +71,6 @@ STEPS: Final = (STEP_COUNTERS, STEP_PLANS)
 PROGRESS_PK: Final = 'LAYOUTBACKFILL'
 FIRST_AT: Final = 'first_at'
 STARTED_AT: Final = 'pass_at'   # this pass's start (the stored field keeps its name)
-START: Final = 'start'
-STEP_NO: Final = 'step_no'
-DONE: Final = 'done'
 FIXED: Final = 'fixed'
 #: How long after a step's first pass started its marking pass may start (the module docstring).
 SETTLE: Final = timedelta(hours=12)
@@ -78,13 +78,10 @@ SETTLE: Final = timedelta(hours=12)
 SCAN_PAGE: Final = 500
 #: The worker's own invocations one chain may take before it stops; the next window carries on.
 MAX_GENERATIONS: Final = 2000
-GENERATION: Final = 'generation'
-STORE_AGENTS: Final = 'agents'
 
 #: A workspace's counter partition as the aggregator keys it (shared/metric_keys.py ``metric_partition``).
 _WORKSPACE_COUNTER: Final = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
 _PLAN_PREFIX: Final = plans_store.PLAN_PK_PREFIX
-_FRESH: Final = 'attribute_not_exists(pk)'
 
 Reinvoke = Callable[[dict[str, Any]], Any]
 
@@ -137,16 +134,6 @@ def _plans_page(agents: Any, start: Mapping[str, Any] | None) -> tuple[list[Any]
                      ExpressionAttributeValues={':plan': _PLAN_PREFIX, ':meta': META_SK})
 
 
-def _put_fresh(table: Any, item: Mapping[str, Any]) -> bool:
-    try:
-        table.put_item(Item=dict(item), ConditionExpression=_FRESH)
-    except ClientError as error:
-        if is_conditional_check_failure(error):
-            return False
-        raise
-    return True
-
-
 def _fix_plan(agents: Any, meta: Mapping[str, Any], now: datetime) -> bool:
     """List a plan approved in a workspace in that workspace's registry, create-only; False for a malformed id or one
     already listed."""
@@ -154,7 +141,7 @@ def _fix_plan(agents: Any, meta: Mapping[str, Any], now: datetime) -> bool:
     plan_id = str(meta.get('pk') or '').removeprefix(_PLAN_PREFIX)
     if not (is_workspace_id(ws) and is_plan_id(plan_id)):
         return False
-    return _put_fresh(agents, plans_store.registry_row(str(ws), plan_id, now.isoformat()))
+    return put_new(agents, plans_store.registry_row(str(ws), plan_id, now.isoformat()))
 
 
 STEP_TABLE: Final = {
@@ -231,7 +218,7 @@ def step(tables: Mapping[str, Any], name: str, now: datetime) -> bool:
         return False
     if ended and pass_at >= first_at + SETTLE:
         # Create-only: a mark already there (the script's, a born deployment's) stays as it is.
-        _put_fresh(tables[STORE_AGENTS], {**spec.mark, 'at': now.isoformat(), 'by': 'voc-retention'})
+        put_new(tables[STORE_AGENTS], {**spec.mark, 'at': now.isoformat(), 'by': 'voc-retention'})
         logger.info('A layout backfill is marked', extra={'step': name})
     return ended
 

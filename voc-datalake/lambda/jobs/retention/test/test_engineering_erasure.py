@@ -756,11 +756,11 @@ def test_the_memory_s_person_key_is_the_cognito_sub_a_request_signs_in_with():
     """The engineering stores' person (an ``Actor`` of kind ``person``) is built from the caller's ``subject``, the
     token's ``sub`` claim, so a memory's person partition is ``WS#default#AMEM#PERSON#<sub>``: the key the erasure
     resolves the address to."""
-    from shared.agents_engineering_knowledge_routes import _person
+    from shared.engineering_gate import person_actor
     from shared.project_access import caller_from_claims
     sub = '3f2a6c1e-0b7d-4c55-9a51-2d3e4f5a6b7c'
 
-    actor = _person(caller_from_claims({'sub': sub, 'cognito:username': 'dana'}, ['admins']))
+    actor = person_actor(caller_from_claims({'sub': sub, 'cognito:username': 'dana'}, ['admins']))
 
     assert (actor.id, actor.kind) == (sub, 'person')
     assert memory_erasure.person_partition(ENGINEERING_WORKSPACE, actor.id) == f'WS#default#AMEM#PERSON#{sub}'

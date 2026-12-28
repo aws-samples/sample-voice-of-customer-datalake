@@ -21,30 +21,29 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from shared.dynamo_values import text_or_none
+from shared.source_policy import EMAIL_METADATA_FIELDS
+
 __all__ = ['EMAIL_FIELDS', 'REPLACED_PEOPLE_FIELD', 'replaced_people_marker']
 
 #: The item's attribute naming the person fields an in-place change replaced (the feedback catalogue's entry).
 REPLACED_PEOPLE_FIELD: Final = 'replaced_person_fields'
 #: Where an erasure by ``email`` looks inside ``metadata`` (shared/retention.py ``_EMAIL_PATHS``).
-EMAIL_FIELDS: Final = ('email', 'submitter_email')
+EMAIL_FIELDS: Final = EMAIL_METADATA_FIELDS
 _PLAIN_FIELDS: Final = ('author', 'csv_row_id')
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None
 
 
 def _emails(metadata: object) -> set[str]:
     if not isinstance(metadata, Mapping):
         return set()
-    return {address.strip().lower() for name in EMAIL_FIELDS if (address := _text(metadata.get(name)))}
+    return {address.strip().lower() for name in EMAIL_FIELDS if (address := text_or_none(metadata.get(name)))}
 
 
 def _replaced(stored: Mapping[str, Any], fields: Mapping[str, Any]) -> set[str]:
     """The erasure fields whose stored value ``fields`` (the change's attributes, None = REMOVE) replaces or removes:
     a value the item held and will no longer hold."""
     found = {name for name in _PLAIN_FIELDS
-             if name in fields and _text(stored.get(name)) and _text(fields[name]) != _text(stored.get(name))}
+             if name in fields and text_or_none(stored.get(name)) and text_or_none(fields[name]) != text_or_none(stored.get(name))}
     if 'metadata' in fields and _emails(stored.get('metadata')) - _emails(fields['metadata']):
         found.add('email')
     return found

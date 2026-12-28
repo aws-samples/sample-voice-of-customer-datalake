@@ -173,7 +173,7 @@ class TokenPrice:
 
 
 #: ``TokenPrice``'s parts, in its order.
-_FIELDS: Final = ('input', 'output', 'cache_read', 'cache_write')
+TOKEN_FIELDS: Final = ('input', 'output', 'cache_read', 'cache_write')
 
 
 def _listed_prices() -> Mapping[str, TokenPrice]:
@@ -232,7 +232,7 @@ DEFAULT_LONG_CONTEXT: Final[Mapping[str, LongContextPrice]] = _listed_long_conte
 def _dearer(first: TokenPrice, second: TokenPrice) -> TokenPrice:
     """Each part the higher of the two."""
     return TokenPrice(*(max(getattr(first, part), getattr(second, part))
-                        for part in _FIELDS))
+                        for part in TOKEN_FIELDS))
 
 
 @dataclass(frozen=True)
@@ -288,7 +288,7 @@ class TokenPrices:
         listed = [*self.prices.values(),
                   *(tier.price for model, tier in self.long_context.items() if model in self.prices)]
         return TokenPrice(*(max((getattr(price, part) for price in listed), default=Decimal(0))
-                            for part in _FIELDS))
+                            for part in TOKEN_FIELDS))
 
 
 #: Tokens counted and never priced (the session store's default, the tests').
@@ -411,7 +411,7 @@ def price_read(raw: str | None) -> PriceRead | None:
 
 
 #: The ``TokenPrice`` field of each of ``TOKEN_PRICE_PARTS``.
-_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, _FIELDS, strict=True))
+_PRICE_FIELDS: Final = dict(zip(TOKEN_PRICE_PARTS, TOKEN_FIELDS, strict=True))
 
 
 def raised_by(default: TokenPrice, parts: Mapping[str, Decimal]) -> TokenPrice:

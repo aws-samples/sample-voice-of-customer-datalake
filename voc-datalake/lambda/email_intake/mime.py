@@ -29,6 +29,7 @@ from email.utils import getaddresses, parsedate_to_datetime
 from typing import Final
 
 from shared.image_limits import CONVERSE_IMAGE_FORMATS, MAX_IMAGE_BYTES
+from shared.text_clip import BLANK_RUNS_RE
 
 __all__ = [
     'Attachment',
@@ -79,7 +80,7 @@ MAX_READ_ATTACHMENTS: Final = 5
 #: ``message/rfc822`` levels an email may nest (a forward of a forward of a forward).
 MAX_NESTED_DEPTH: Final = 3
 _RFC822: Final = 'message/rfc822'
-_BLANK_RUNS_RE: Final = re.compile(r'\n{3,}')
+_BLANK_RUNS_RE: Final = BLANK_RUNS_RE
 #: A Date header more than a day in the future is not believed (the queue schema refuses it).
 _MAX_CLOCK_SKEW: Final = timedelta(days=1)
 

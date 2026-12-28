@@ -185,4 +185,4 @@ def test_each_instance_has_its_own_transport_made_once() -> None:
 def test_the_module_reaches_nothing_but_shared_url_policy() -> None:
     # (the Agents API, the broker and the cache's image each ship lambda/shared: the rule is the scrapers' own)
     assert gitlab_instance.public_addresses is url_policy.public_addresses
-    assert gitlab_instance.connect_to_validated_address is url_policy.connect_to_validated_address
+    assert issubclass(gitlab_instance.PinnedHTTPSConnection, url_policy.PinnedConnectionMixin)

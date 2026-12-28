@@ -43,7 +43,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
-from engineering.connectors.identity import current_ws
+from engineering.connectors.identity import MAPPER, current_ws
 from engineering.flow.record import ADDED, STEP_PREFIX, board_state
 from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, NoteBatch, parse_notes
 from engineering.knowledge.refresh import publish_refresh
@@ -60,7 +60,6 @@ from engineering.workspace.layout import SHA, AgentKey, parse_agent_key
 from shared.aws import is_conditional_check_failure
 from shared.logging import logger
 
-MAPPER: Final = 'mapper'
 #: The largest notes object read: a shard holds at most ``MAX_NOTES`` lines of ``MAX_LINE_BYTES`` each, and their
 #: newlines.
 MAX_NOTES_BYTES: Final = MAX_NOTES * (MAX_LINE_BYTES + 1)

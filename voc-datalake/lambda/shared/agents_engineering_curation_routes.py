@@ -35,12 +35,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_agent_runs as eng_runs
 from shared.agents_store import require_agents_table
-from shared.engineering_agents import engineering_client_and_table, require_engineering_on
+from shared.engineering_agents import engineering_client_and_table
 from shared.engineering_audit import audited
-from shared.engineering_gate import require_engineering_admin
+from shared.engineering_gate import require_engineering_on_admin
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.project_access import Caller
+from shared.repository_hosts import WEB_HOSTS
 from shared.request_body import json_object_body
 from shared.route_answers import json_response
 
@@ -53,15 +54,12 @@ CLAIM_ID: Final = re.compile(r'[0-9a-f]{16}\Z')
 NOT_SAVED: Final = 'the change could not be saved: read it again and retry'
 _STATUSES: Final = {'invalid': ValidationError, 'not_found': NotFoundError, 'forbidden': AuthorizationError,
                     'conflict': ConflictError, 'unavailable': ServiceUnavailableError}
-#: The hosts a connection's repository lives on (engineering/connectors: gitlab.com is GitLab's one host).
-WEB_HOSTS: Final = {'github': 'github.com', 'gitlab': 'gitlab.com'}
 
 app = Router()
 
 
 def _admin() -> Caller:
-    require_engineering_on()
-    return require_engineering_admin(app.current_event.raw_event)
+    return require_engineering_on_admin(app.current_event.raw_event)
 
 
 def _refused(error: Exception) -> Exception:

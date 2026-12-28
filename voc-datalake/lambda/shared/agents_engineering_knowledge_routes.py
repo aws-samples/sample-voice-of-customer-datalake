@@ -57,7 +57,7 @@ from shared.agents_store import get_agents_table
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_client_and_table as _client_and_table
 from shared.engineering_agents import require_engineering_on
-from shared.engineering_gate import require_engineering_admin
+from shared.engineering_gate import person_actor, require_engineering_admin
 from shared.engineering_scope import current_scope
 from shared.exceptions import (
     AuthorizationError,
@@ -71,6 +71,7 @@ from shared.project_access import Caller
 from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
 from shared.route_answers import json_response as _json
+from shared.route_answers import query_text
 
 __all__ = ['app']
 
@@ -99,11 +100,6 @@ def _admin() -> Caller:
     caller = caller_from_event(app.current_event.raw_event)
     require_engineering_admin(app.current_event.raw_event)
     return caller
-
-
-def _query(name: str) -> str:
-    value = (app.current_event.query_string_parameters or {}).get(name)
-    return value if isinstance(value, str) else ''
 
 
 def _connection(connection_id: str) -> str:
@@ -171,11 +167,6 @@ def _tenets() -> Any:
 def _approved_docs() -> Any:
     from engineering.knowledge.docs import ApprovedDocs, KnowledgeDocs
     return ApprovedDocs(KnowledgeDocs(_packs()), _tenets())
-
-
-def _person(caller: Caller) -> Any:
-    from engineering.knowledge.store import Actor
-    return Actor(caller.subject, 'person', admin=True)
 
 
 def _named(views: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
@@ -278,7 +269,7 @@ def approve_engineering_knowledge_version(connection_id: str, package: str, vers
     if json_object_body(app):
         raise ValidationError('the body is {}')
     from engineering.knowledge.docs import KnowledgeDocs
-    approved, rendering = _call(lambda: KnowledgeDocs(_packs()).approve(current_scope(), connection, path, number, _person(caller)),
+    approved, rendering = _call(lambda: KnowledgeDocs(_packs()).approve(current_scope(), connection, path, number, person_actor(caller)),
                                 NOT_SAVED)
     logger.info('engineering: a knowledge pack version approved', extra={
         'connection_id': connection, 'version': number, 'rendering': rendering.version if rendering else None})
@@ -305,7 +296,7 @@ def reject_engineering_knowledge_version(connection_id: str, package: str, versi
     caller = _admin()
     connection, path, number = _connection(connection_id), _package(package), _version(version)
     reason = _rejection(json_object_body(app))
-    rejected = _call(lambda: _packs().reject(current_scope(), connection, path, number, _person(caller), reason), NOT_SAVED)
+    rejected = _call(lambda: _packs().reject(current_scope(), connection, path, number, person_actor(caller), reason), NOT_SAVED)
     logger.info('engineering: a knowledge pack version rejected', extra={'connection_id': connection, 'version': number})
     return {'connection': connection, 'version': _named(_named([rejected.view()], 'approved_by'), 'rejected_by')[0]}
 
@@ -348,7 +339,6 @@ def get_engineering_tenets_version(connection_id: str, version: str):
     return _call(lambda: _tenets_version(store, connection, number))
 
 
-
 def _decided(connection_id: str, version: str, *, accept: bool) -> dict[str, Any]:
     """An administrator's decision on a tenets version (``TenetsStore.accept`` or ``.reject``, its body
     ``{expected_accepted, reason?}``), then the version as it stands."""
@@ -357,7 +347,7 @@ def _decided(connection_id: str, version: str, *, accept: bool) -> dict[str, Any
     reason, expected = _decision(json_object_body(app))
     store = _tenets()
     decide = store.accept if accept else store.reject
-    _call(lambda: decide(current_scope(), connection, number, _person(caller), reason, expected_accepted=expected), NOT_SAVED)
+    _call(lambda: decide(current_scope(), connection, number, person_actor(caller), reason, expected_accepted=expected), NOT_SAVED)
     logger.info(f'engineering: a tenets version {"accepted" if accept else "rejected"}',
                 extra={'connection_id': connection, 'version': number})
     return _call(lambda: _tenets_version(store, connection, number))
@@ -389,7 +379,7 @@ def preview_engineering_docs(connection_id: str):
     integration, text), their digest and the approval's, and a patch adding them (what a Human-driven administrator
     applies); 404 when nothing of the kind is approved yet."""
     _admin()
-    connection, kind = _connection(connection_id), _kind(_query('kind'))
+    connection, kind = _connection(connection_id), _kind(query_text(app.current_event, 'kind') or '')
     from engineering.connectors.write_policy import docs_branch
     from engineering.knowledge.render_docs import patch
     approved = _call(lambda: _approved_docs().approved(current_scope(), connection, kind))

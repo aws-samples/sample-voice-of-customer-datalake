@@ -30,6 +30,7 @@ import ipaddress
 import socket
 import time
 from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlparse
 
 from shared.logging import logger
@@ -91,6 +92,15 @@ def _is_blocked_as_written(ip: IPAddress) -> bool:
     if not ip.is_global or ip.is_multicast or ip.is_reserved:
         return True
     return isinstance(ip, ipaddress.IPv6Address) and ip.is_site_local
+
+
+def is_ip_literal(host: str) -> bool:
+    """Whether ``host`` is an IP address written as such (never a name)."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def is_blocked_ip(ip: IPAddress) -> bool:
@@ -337,3 +347,18 @@ def scraper_url_error(
         if not is_valid:
             return f'Scraper URL rejected ({url}): {error}'
     return None
+
+
+class PinnedConnectionMixin:
+    """Routes `http.client`'s socket factory hook through `connect_to_validated_address`
+    (the one connect-time pin: the scrapers API, the ingestor, a GitLab instance).
+
+    `self.host` stays the original name, so the Host header — and for HTTPS the
+    `server_hostname` TLS wraps the pinned socket with (SNI plus certificate and
+    hostname verification) — still use it. OWASP: connect to the validated IP
+    while preserving Host, SNI and certificate verification.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = connect_to_validated_address

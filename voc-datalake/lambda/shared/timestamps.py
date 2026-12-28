@@ -12,6 +12,8 @@ import re
 from datetime import UTC, date, datetime
 from typing import Final
 
+#: A UTC time to the second, as ``strftime`` writes it (``2026-12-27T12:00:00Z``).
+UTC_SECOND_FORMAT: Final = '%Y-%m-%dT%H:%M:%SZ'
 #: A calendar day as every stored ``YYYY-MM-DD`` field spells it (the shape only, not a valid date).
 ISO_DAY_RE: Final = re.compile(r'^\d{4}-\d{2}-\d{2}\Z')
 
@@ -25,6 +27,26 @@ def parse_iso(value: object) -> datetime | None:
     except ValueError:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def iso_text(value: object) -> str | None:
+    """``value`` when it is a string that reads as an ISO 8601 time, else None."""
+    return value if isinstance(value, str) and parse_iso(value) is not None else None
+
+
+def utc_iso(moment: datetime) -> str:
+    """``moment`` in UTC, ISO 8601 (``isoformat``)."""
+    return moment.astimezone(UTC).isoformat()
+
+
+def utc_micro_stamp(moment: datetime) -> str:
+    """``moment`` in UTC to the microsecond, ``Z``-suffixed (``2026-12-27T12:00:00.000000Z``)."""
+    return moment.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+
+
+def second_stamp(moment: datetime) -> str:
+    """``moment`` to the second as ``UTC_SECOND_FORMAT`` spells it (its own clock, not converted)."""
+    return moment.strftime(UTC_SECOND_FORMAT)
 
 
 def now_iso(now: datetime | None = None) -> str:

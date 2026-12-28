@@ -30,10 +30,11 @@ from botocore.exceptions import ClientError
 from jobs.retention import workspaces
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging
 from jobs.retention.engineering_lineage import STORE_AGENTS
-from shared.agent_ids import AGENT_ID_RE
+from shared.agent_ids import AGENT_ID_RE, RUN_SK_PREFIX
 from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX, MAX_EVENT_SUMMARY_CHARS, agent_key, is_run_id, listing_pk
 from shared.aws import is_conditional_check_failure
 from shared.erasure_redact import LiteralRedactor
+from shared.indexes import KEYS_ONLY_READ
 from shared.ingest_tables import table_view
 from shared.plans_store import EVENT_SK_PREFIX
 from shared.project_walk import ID_PAGE, checked_ids, checked_key, merged, query_page, sort_key
@@ -48,9 +49,9 @@ PART: Final = 'run_journals'
 DONE: Final = 'run_journals_done'
 #: The events one step reads of a journal.
 JOURNAL_PAGE: Final = 100
-_RUN_SK_PREFIX: Final = 'RUN#'
+_RUN_SK_PREFIX: Final = RUN_SK_PREFIX
 _START: Final = {'from': None, 'listed': False, 'agents': [], 'at': None, 'runs': [], 'journal_at': None}
-_KEYS: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
+_KEYS: Final = KEYS_ONLY_READ
 _EVENTS: Final = {'ProjectionExpression': '#pk, #sk, #summary',
                   'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#summary': 'summary'}}
 

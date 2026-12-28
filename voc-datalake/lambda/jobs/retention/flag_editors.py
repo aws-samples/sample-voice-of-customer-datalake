@@ -22,6 +22,7 @@ from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
 from jobs.retention import person_fields, workspaces
+from shared.indexes import REGISTRY_KEYS_READ
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, merged, query_page, sort_key
 from shared.retention import FLAG_EDITORS_COUNTER
@@ -32,7 +33,7 @@ from shared.ws_repo import WorkspaceScope
 __all__ = ['flags_start', 'flags_step']
 
 PAGE: Final = 100
-_KEYS: Final = {'ProjectionExpression': '#rk, #rs', 'ExpressionAttributeNames': {'#rk': 'pk', '#rs': 'sk'}}
+_KEYS: Final = REGISTRY_KEYS_READ
 _BAD_PART: Final = 'a carried flags walk is not one'
 
 

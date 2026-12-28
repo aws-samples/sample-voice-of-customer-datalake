@@ -30,6 +30,7 @@ from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import email_without_source
 from shared import identity_rows
 from shared.aws import is_conditional_check_failure
+from shared.dynamo_values import json_count
 from shared.retention import ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER
 from shared.timestamps import now_iso
 
@@ -58,13 +59,9 @@ def erase_accounts(run: dict[str, Any], aggregates: Any, value: str, users_funct
     answer = invoke(users_function, {identity_rows.ACCOUNTS_EVENT_KEY: {'job_id': run.get('job_id'), 'value': value}})
     if answer.get('status') != 'done':
         raise AccountsRefused('The users API did not delete the erased person\'s accounts')
-    workspaces.count(run, ACCOUNTS_DELETED_COUNTER, _count(answer.get('app_deleted')) + _count(answer.get('board_deleted')))
-    workspaces.count(run, ACCOUNTS_REFUSED_COUNTER, _count(answer.get('app_refused')))
+    workspaces.count(run, ACCOUNTS_DELETED_COUNTER, json_count(answer.get('app_deleted')) + json_count(answer.get('board_deleted')))
+    workspaces.count(run, ACCOUNTS_REFUSED_COUNTER, json_count(answer.get('app_refused')))
     identity_rows.forget(aggregates, value, [row['sub'] for row in identity_rows.remembered(aggregates, value)])
-
-
-def _count(value: object) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
 def _record(run: Mapping[str, Any], aggregates: Any) -> None:

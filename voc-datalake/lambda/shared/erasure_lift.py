@@ -32,6 +32,8 @@ from shared.agent_memory_lifts import AUDIT_KIND, lift_refusal, tombstone_sk
 from shared.api import get_caller_subject
 from shared.audit_rows import put_new_audit_row
 from shared.aws import get_cognito_idp_client, get_dynamodb_client
+from shared.engineering_agents import ENGINEERING_TABLE_ENV
+from shared.erasure_accounts import NO_SUCH_USER
 from shared.erasure_resolution import AUDIT_PK
 from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundError, ValidationError
 from shared.legal_basis import required_legal_basis
@@ -42,12 +44,10 @@ from shared.ws_repo import WorkspaceScope, scope_of
 
 __all__ = ['lift_requested']
 
-ENGINEERING_TABLE_ENV: Final = 'ENGINEERING_TABLE'
 #: An address as the erasure takes one: something@something.something, at most 254 characters, no spaces.
 _EMAIL: Final = re.compile(r'\A[^@\s]{1,64}@[^@\s]{1,189}\.[^@\s]{1,63}\Z')
 #: A Cognito ``sub`` (a UUID): the person key of the agents' memory.
-_SUB: Final = re.compile(r'\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z')
-_NO_SUCH_USER: Final = 'UserNotFoundException'
+SUB: Final = re.compile(r'\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z')
 _NO_ACCOUNT: Final = 'No account has this verified email'
 _NO_AGENTS: Final = 'The engineering agents are not on in this deployment'
 
@@ -59,13 +59,13 @@ def _verified_sub(cognito: Any, pool_id: str, email: str) -> str | None:
         try:
             user = cognito.admin_get_user(UserPoolId=pool_id, Username=spelled)
         except ClientError as error:
-            if error.response.get('Error', {}).get('Code') == _NO_SUCH_USER:
+            if error.response.get('Error', {}).get('Code') == NO_SUCH_USER:
                 continue
             raise
         attributes = {item.get('Name'): item.get('Value') for item in user.get('UserAttributes') or []}
         sub = str(attributes.get('sub') or '')
         if (str(attributes.get('email') or '').strip().lower() == address
-                and attributes.get('email_verified') == 'true' and _SUB.fullmatch(sub)):
+                and attributes.get('email_verified') == 'true' and SUB.fullmatch(sub)):
             return sub
         return None
     return None

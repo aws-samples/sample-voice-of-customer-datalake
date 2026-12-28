@@ -8,6 +8,9 @@ from __future__ import annotations
 import re
 from typing import Final
 
+#: Three or more line breaks in a row (folded to two).
+BLANK_RUNS_RE: Final = re.compile(r'\n{3,}')
+
 ELLIPSIS = '…'
 #: Any run of whitespace (newlines, tabs, repeated spaces).
 WHITESPACE_RE: Final = re.compile(r'\s+')

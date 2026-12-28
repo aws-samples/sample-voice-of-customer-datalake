@@ -51,6 +51,7 @@ from typing import Any, Final
 from jobs.workspace_export.pages import Page, items, last_key, listed_kind_page, sort_key, start
 from shared import plans_store
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
+from shared.agent_seed import WORKSPACE_SEED_SK_PREFIX
 from shared.workflow_engineering import ENGINEERING_ROLES
 from shared.ws_repo import (
     ENGINEERING_SETTINGS,
@@ -123,7 +124,7 @@ _HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
 #: The registry rows of the workspace's seed markers (shared/agent_seed.py ``marker_key``, 8.00.00: ``SEED#<automation>``,
 #: put by its own seeding or copied by the move into default from the deployment's ``AGENTSEED…``): whether a seed ran,
 #: nothing a person made, so each is skipped silently (never counted as a row of another shape).
-SEED_SK_PREFIX: Final = 'SEED#'
+SEED_SK_PREFIX: Final = WORKSPACE_SEED_SK_PREFIX
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
 _KINDS: Final[Mapping[str, _Kinds]] = {
     'AGENT': ((sort_key('#sk = :sk', {':sk': 'META'}), AGENT_FIELDS),

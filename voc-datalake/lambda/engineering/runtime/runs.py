@@ -106,6 +106,7 @@ from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.review_sentences import MAX_HASHED_SENTENCES, REVIEW_HASHES_FIELD, SENTENCE_HASH_RE
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
+from shared.write_audit import UNATTRIBUTED_SCOPE
 
 #: A person's Stop of the whole run (7.50.03): ``stop`` (each agent saves a checkpoint, then stops) or ``stop_now``.
 STOP, STOP_NOW = 'stop', 'stop_now'
@@ -113,7 +114,7 @@ STOP_MODES: Final = frozenset({STOP, STOP_NOW})
 MAX_TEXT: Final = 500
 MAX_TASKS_LIMIT: Final = 10_000
 #: Who changed a run's status when its caller named nobody (D4 keeps the gap visible rather than guessing).
-UNATTRIBUTED: Final = 'unattributed'
+UNATTRIBUTED: Final = UNATTRIBUTED_SCOPE
 #: The supervisor, as the actor of the decision points it sets.
 SUPERVISOR: Final = 'supervisor'
 #: Why the supervisor ends a run done (7.71.02), on its ``RUNLOG#`` row.

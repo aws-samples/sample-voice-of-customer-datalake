@@ -22,14 +22,14 @@ import time
 from collections.abc import Callable, Mapping, MutableMapping
 from typing import Any, Final
 
+from engineering.connectors.identity import MAPPER
 from engineering.knowledge.shards import Budget
 from engineering.runtime.harness import page_tools
 from engineering.runtime.harness.board_client import BoardRefused
 from engineering.runtime.harness.coordinator import Built, Tool, offered
 from engineering.runtime.harness.ports import HarnessPortNotWired
 
-#: The role whose shards are timed, the reads its budget closes, and the budget.
-MAPPER: Final = 'mapper'
+#: The reads the mapper's (``MAPPER``) shard budget closes, and the budget.
 SHARD_READS: Final = ('read_file', 'list_files', 'kb_query', 'kb_changed_since', 'read_skill',
                       # (8.00.00, G248: a page shard's reads)
                       page_tools.HISTORY, page_tools.PULL_REQUESTS)

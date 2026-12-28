@@ -24,7 +24,7 @@ from engineering.connectors.hosts import Unavailable
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES, ai_mode_key
 
 #: A person's subject (a Cognito ``sub``): letters, digits and ``-``; never ``agent:``, ``mcp:`` or ``plan:``.
-_PERSON: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,127}')
+PERSON_NAME: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,127}')
 #: The only stored modes that let a run push or open a pull request.
 PUSHING_MODES: Final = frozenset({MODE_AI_ASSISTED, MODE_AI_DRIVEN})
 #: The one attribute of the way-of-working row the broker reads.
@@ -46,7 +46,7 @@ class WaysOfWorking:
     def stored(self, person: str) -> str:
         """The person's stored mode (one of ``MODES``), or ``NOT_SET`` for none saved (no row, a mode outside
         ``MODES``, not a person's subject). ``mode`` reads both as Human-driven; readiness says which it is."""
-        if not _PERSON.fullmatch(person):
+        if not PERSON_NAME.fullmatch(person):
             return NOT_SET
         try:
             item = self.table.get_item(Key=ai_mode_key(person), ConsistentRead=True, ProjectionExpression='#mode',

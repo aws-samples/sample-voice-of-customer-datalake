@@ -25,9 +25,12 @@ bundles that cannot import each other; `shared/` ships with every one of them.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import Any, Protocol, TypeGuard
+from typing import Any, Final, Protocol, TypeGuard
 
 from shared.exceptions import ValidationError
+
+#: A yes/no query parameter's accepted spellings and what each means.
+FLAG_VALUES: Final = {'true': True, '1': True, 'false': False, '0': False}
 
 
 class _JsonBodyEvent(Protocol):

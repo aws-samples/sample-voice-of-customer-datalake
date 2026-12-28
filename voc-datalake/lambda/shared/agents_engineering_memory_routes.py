@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
@@ -37,14 +37,15 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.agents_store import require_agents_table
 from shared.engineering_agent_runs import connection_row
-from shared.engineering_agents import engineering_client_and_table, require_engineering_on
+from shared.engineering_agents import engineering_client_and_table
 from shared.engineering_audit import audited
-from shared.engineering_gate import require_engineering_admin
+from shared.engineering_gate import person_actor, require_engineering_on_admin
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
 from shared.logging import logger, tracer
 from shared.project_access import Caller
 from shared.request_body import json_object_body
-from shared.route_answers import json_response
+from shared.route_answers import json_response, query_text
+from shared.timestamps import utc_today
 
 __all__ = ['app']
 
@@ -60,9 +61,7 @@ app = Router()
 
 
 def _admin() -> Caller:
-    """404 while the module is off, then the engineering gate (403 for anyone but an administrator)."""
-    require_engineering_on()
-    return require_engineering_admin(app.current_event.raw_event)
+    return require_engineering_on_admin(app.current_event.raw_event)
 
 
 def _connection(connection_id: str) -> str:
@@ -109,11 +108,6 @@ def _store(caller: Caller) -> Any:
     return AgentMemoryStore(client, table, is_user=lambda person: person == caller.subject)
 
 
-def _actor(caller: Caller) -> Any:
-    from engineering.knowledge.store import Actor
-    return Actor(caller.subject, 'person', admin=True)
-
-
 def _ws() -> str:
     from engineering.connectors.identity import current_ws
     return current_ws()
@@ -153,17 +147,13 @@ def _scopes(connection: str) -> list[Any]:
     return [Scope('repository', connection), *(Scope('role', connection, role=role) for role in sorted(AGENT_ROLES))]
 
 
-def _today() -> date:
-    return datetime.now(UTC).date()
-
-
 @app.get('/agents/engineering/memory/<connection_id>')
 @tracer.capture_method(capture_response=False)
 def list_engineering_memory(connection_id: str):
     """The connection's memories, the repository's and each role's that holds any, and how many wait for review."""
     caller = _admin()
     connection = _connection(connection_id)
-    store, ws, by, today = _store(caller), _ws(), _actor(caller), _today()
+    store, ws, by, today = _store(caller), _ws(), person_actor(caller), utc_today()
     scopes = []
     for scope in _scopes(connection):
         memories = _call(lambda scope=scope: store.agent_memories(ws, scope, by=by))
@@ -175,22 +165,18 @@ def list_engineering_memory(connection_id: str):
     return {'connection': connection, 'scopes': scopes, 'pending': pending}
 
 
-def _query(name: str) -> str:
-    value = (app.current_event.query_string_parameters or {}).get(name)
-    return value if isinstance(value, str) else ''
-
-
 @app.get('/agents/engineering/memory/<connection_id>/<memory_id>')
 @tracer.capture_method(capture_response=False)
 def get_engineering_memory(connection_id: str, memory_id: str):
     """``?scope=repository|role&role=<role>`` → one memory and its every version, oldest first (D1); 404 for none."""
     caller = _admin()
     connection, number = _connection(connection_id), _memory_id(memory_id)
-    scope = _scope(connection, _query('scope'), _query('role'))
-    store, ws, by = _store(caller), _ws(), _actor(caller)
+    event = app.current_event
+    scope = _scope(connection, query_text(event, 'scope') or '', query_text(event, 'role') or '')
+    store, ws, by = _store(caller), _ws(), person_actor(caller)
     versions = _call(lambda: store.agent_memory_history(ws, scope, number, by=by))
     memory = _call(lambda: store.agent_memory(ws, scope, number, by=by))
-    return {'connection': connection, 'memory': memory_view(memory, _today()),
+    return {'connection': connection, 'memory': memory_view(memory, utc_today()),
             'versions': [version_view(version) for version in versions]}
 
 
@@ -252,12 +238,12 @@ def write_engineering_memory(connection_id: str):
                              review_by=_review_by(body))
     except AgentMemoryError as refused:
         raise ValidationError(str(refused)[:500]) from None
-    store, ws, by = _store(caller), _ws(), _actor(caller)
+    store, ws, by = _store(caller), _ws(), person_actor(caller)
     learned = _write(caller, 'agent_memory.write', {'connection': connection, 'scope': scope.kind, 'role': scope.role},
                      lambda: store.write_agent_memory(ws, scope, memory, by=by, review_texts=()))
     logger.info('engineering: a memory written by a person', extra={'connection_id': connection,
                                                                    'confirmed': learned.confirmed})
-    return json_response(201, {'connection': connection, 'memory': memory_view(learned.memory, _today()),
+    return json_response(201, {'connection': connection, 'memory': memory_view(learned.memory, utc_today()),
                                'confirmed': learned.confirmed})
 
 
@@ -274,11 +260,11 @@ def _target(connection_id: str, memory_id: str, allowed: frozenset[str], require
 def _done(caller: Caller, connection: str, scope: Any, number: str, kind: str, write: Callable[[Any, str, Any], Any],
           version: int | None = None) -> dict[str, Any]:
     """``write(store, ws, by)``, recorded in the audit with the memory's ids, and the memory as it is now."""
-    store, ws, by = _store(caller), _ws(), _actor(caller)
+    store, ws, by = _store(caller), _ws(), person_actor(caller)
     ids = {'connection': connection, 'scope': scope.kind, 'role': scope.role, 'memory_id': number, 'version': version}
     memory = _write(caller, kind, ids, lambda: write(store, ws, by))
     logger.info(f'engineering: a memory {kind.removeprefix("agent_memory.")}', extra={'connection_id': connection})
-    return {'connection': connection, 'memory': memory_view(memory, _today())}
+    return {'connection': connection, 'memory': memory_view(memory, utc_today())}
 
 
 @app.post('/agents/engineering/memory/<connection_id>/<memory_id>/approve')
@@ -337,7 +323,7 @@ def run_engineering_memory_retention(connection_id: str):
     if not isinstance(body['apply'], bool):
         raise ValidationError('apply is true or false')
     from engineering.agent_memory.retention import retention_pass
-    store, ws, by, today = _store(caller), _ws(), _actor(caller), _today()
+    store, ws, by, today = _store(caller), _ws(), person_actor(caller), utc_today()
 
     def run() -> Any:
         return retention_pass(store, ws, _scopes(connection), by=by, today=today, apply=body['apply'])

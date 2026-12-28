@@ -101,7 +101,8 @@ def recheck_message(recheck: Recheck, scope: WorkspaceScope | None) -> dict[str,
     return body
 
 
-def _text(value: object) -> str | None:
+def id_text(value: object) -> str | None:
+    """An id as a request carries it: a non-blank string of at most ``_MAX_ID_CHARS``; None for anything else."""
     return value if isinstance(value, str) and value.strip() and len(value) <= _MAX_ID_CHARS else None
 
 
@@ -110,7 +111,7 @@ def parse_recheck(body: Mapping[str, Any]) -> Recheck:
     raw = body.get(PII_RECHECK)
     if not isinstance(raw, Mapping):
         raise ValueError('pii_recheck must be an object')
-    source, feedback_id, attempt = _text(raw.get('source')), _text(raw.get('feedback_id')), raw.get('attempt', 0)
+    source, feedback_id, attempt = id_text(raw.get('source')), id_text(raw.get('feedback_id')), raw.get('attempt', 0)
     if source is None or feedback_id is None:
         raise ValueError('pii_recheck needs a source and a feedback_id')
     if isinstance(attempt, bool) or not isinstance(attempt, int) or not 0 <= attempt <= MAX_RECHECK_ATTEMPTS:

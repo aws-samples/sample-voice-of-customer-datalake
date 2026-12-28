@@ -45,6 +45,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import exports, workspaces
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import MODE_ERASE, MODE_RETENTION
+from jobs.retention.silver_history import FIELDS
 from shared import retention
 from shared.archive_keys import archive_key_stem
 from shared.feedback_partitions import item_key
@@ -63,7 +64,7 @@ PAGE_SIZE: Final = 1000
 #: The most bytes of one envelope read (a message fits 340 KiB, shared/ingest_schemas.py ``MAX_STORED_MESSAGE_BYTES``).
 MAX_BODY_BYTES: Final = 512 * 1024
 #: The erasure fields judged on the message itself (the others are judged on its key).
-_BODY_FIELDS: Final = frozenset({'author', 'csv_row_id', 'email'})
+_BODY_FIELDS: Final = FIELDS
 
 
 class QuarantineUnreadable(RuntimeError):

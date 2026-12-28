@@ -53,6 +53,7 @@ from jobs.retention import registries
 from jobs.retention.exports import erasure_holder
 from jobs.retention.runs import WAITING_FOR_MIGRATION, walk_scope
 from shared import migration_freeze, migration_lock, ops_alerts
+from shared.held_messages import HELD
 from shared.logging import logger
 
 #: How long a run waits between two tries of a held lock.
@@ -85,7 +86,6 @@ holder_id = erasure_holder
 #: (it hands over, its next invocation takes it again as its own: not a wait); another holder has it (it waits).
 #: On a daily window's audit row when it ran nothing: the lock was held through its first invocation (handler.py).
 SKIPPED_FOR: Final = WAITING_FOR_MIGRATION
-HELD: Final = 'held'
 HELD_LATE: Final = 'held_late'
 HELD_AFTER_WAIT: Final = 'held_after_wait'
 LOCKED_OUT: Final = 'locked_out'

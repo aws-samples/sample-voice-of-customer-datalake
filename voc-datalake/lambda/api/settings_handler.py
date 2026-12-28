@@ -69,6 +69,7 @@ from shared.api import (
     DAYS_NOT_AN_INTEGER_MESSAGE,
     MAX_FEEDBACK_WINDOW_DAYS,
     api_handler,
+    caller_label,
     create_api_resolver,
     get_caller_subject,
     is_admin,
@@ -1415,11 +1416,6 @@ def _reprocess_days(value: object) -> int:
     return value
 
 
-def _caller_label(event: dict) -> str:
-    """Who started a job, for the admin-only job view (username, else email, else sub)."""
-    return first_claim(event, ('cognito:username', 'username', 'email')) or get_caller_subject(event)
-
-
 @app.post("/settings/categories/reprocess")
 @tracer.capture_method
 def start_category_reprocess():
@@ -1477,7 +1473,7 @@ def _new_reprocess(table: Any, body: dict, event: dict, scope: WorkspaceScope | 
     include_manual = validate_bool(body.get('include_manual'), False, 'include_manual')
     return reprocess_jobs.start_job(
         table, mode=mode, days=job_slice.days or 0, include_manual=include_manual,
-        started_by=_caller_label(event), now=datetime.now(UTC), job_slice=job_slice,
+        started_by=caller_label(event), now=datetime.now(UTC), job_slice=job_slice,
         started_by_sub=get_caller_subject(event), **reprocess_jobs.scope_option(scope),
     )
 
@@ -1504,7 +1500,7 @@ def _resume_reprocess(table: Any, body: dict, event: dict, scope: WorkspaceScope
     try:
         return reprocess_jobs.start_job(
             table, mode=str(previous.get('mode')), days=job_slice.days or 0,
-            include_manual=previous.get('include_manual') is True, started_by=_caller_label(event),
+            include_manual=previous.get('include_manual') is True, started_by=caller_label(event),
             now=datetime.now(UTC), job_slice=job_slice,
             started_by_sub=get_caller_subject(event), resume=resume, **reprocess_jobs.scope_option(scope),
         )
@@ -2570,7 +2566,7 @@ def _put_config_row(kind: str, deployment_key: dict, scope: WorkspaceScope | Non
     reads, shared/data_version.py ``config_version_key``)."""
     table = _configured_table()
     put_config_item(table, kind, deployment_key, scope,
-                    {field: value, 'updated_at': now_iso(), 'updated_by': _caller_label(event)})
+                    {field: value, 'updated_at': now_iso(), 'updated_by': caller_label(event)})
     bump_config_version(table, scope)
 
 
@@ -2875,7 +2871,7 @@ def put_sources_route():
     kept = stored.raw_default if requested is None else requested
     setter = {'by': audit['by'], 'at': now} if audit is not None else stored.default_set
     item = {**config_key(SOURCES_KIND, SOURCES_SETTINGS_KEY, scope),
-            'sources': written, 'updated_at': now, 'updated_by': _caller_label(event),
+            'sources': written, 'updated_at': now, 'updated_by': caller_label(event),
             **({} if kept is None else {'default_pii': kept}),
             **({} if setter is None else {'default_pii_set': setter})}
     _write_sources_row(scope, item, _row_condition(stored), audit)
@@ -3033,7 +3029,7 @@ def put_email_inbox_route():
         caps = inbox.validate_caps(body)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    by = _caller_label(event)
+    by = caller_label(event)
     if scope.workspace is None:
         _configured_table().put_item(Item={**inbox.CONFIG_KEY, **caps, 'updated_at': now_iso(), 'updated_by': by})
     else:
@@ -3345,7 +3341,7 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
     item = {
         'pk': ERASURE_JOB_PK, 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': request.field,
         'value_hash': value_hash, 'legal_basis': request.legal_basis, 'deleted_items': 0,
-        'deleted_objects': 0, 'started_by': _caller_label(event), 'created_at': now.isoformat(),
+        'deleted_objects': 0, 'started_by': caller_label(event), 'created_at': now.isoformat(),
         # 7.538.00: the erasure this job runs, kept by a restart (``_continued_erasure``), else this job's own id.
         'erasure_id': _continued_erasure(request, context) or job_id,
         # 7.550.00: the value's hash as a restart's lookup compares it (an email's lower-cased); never in the view or an export.

@@ -78,6 +78,7 @@ from shared.dynamo_paging import iter_query
 from shared.engineering_scope import scoped_request
 from shared.flow_expand import recorded_expansion
 from shared.logging import logger
+from shared.timestamps import utc_micro_stamp
 
 API_SOURCE = 'voc.engineering/api'
 SIGNALS = ('save', 'pause', 'resume', 'shutdown', 'stop_now', 'restart')
@@ -318,10 +319,6 @@ def parse_steer(body: Mapping[str, Any]) -> Steer:
 def _steering(text: str, about: str) -> str:
     """The steering as the conversation keeps it (and the orchestrator reads it): the agent it is about first."""
     return f'About {about}: {text}' if about else text
-
-
-def _at(now: datetime) -> str:
-    return now.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
 
 
 #: The start function's refusals, answered as a conflict in its words (runtime/interface.py, runtime/runs.py).
@@ -580,7 +577,7 @@ class RunMonitor:
                 'tasks_closed': [str(task) for task in answer.get('tasks_closed') or []],
                 'saving': [str(agent) for agent in answer.get('saving') or []],
                 'agents': {str(k): str(v) for k, v in agents.items()} if isinstance(agents, dict) else {},
-                'at': _at(self.now())}
+                'at': utc_micro_stamp(self.now())}
 
     def origin(self, run_id: str) -> Mapping[str, str] | None:
         """The engineering agent's run the run was started for (its first ``RUNLOG#`` row's ``via``: the agent and
@@ -619,7 +616,7 @@ class RunMonitor:
             'run_id': run_id, 'by': actor.subject, 'signal': signal.name, 'agent': sent.get('agent_id')})
         # (what the supervisor did is the overview's to show: the signal was handed on, not waited for)
         return {'signal': signal.name, 'target': {'kind': target.kind, 'id': target.id}, 'attempt': signal.attempt,
-                'status': SENT, 'agents': {}, 'applied': {}, 'at': str(sent.get('at') or _at(self.now()))}
+                'status': SENT, 'agents': {}, 'applied': {}, 'at': str(sent.get('at') or utc_micro_stamp(self.now()))}
 
     def message(self, run_id: str, answer: Answer, actor: Actor) -> dict[str, Any]:
         """Publish a person's answer; answers its event and thread (the router writes it to the conversation)."""
@@ -630,7 +627,7 @@ class RunMonitor:
         if answer.to.kind == 'agent' and not self._asked(run_id, answer.to.id, answer.thread_id):
             raise MonitorError('not_found', f'agent {answer.to.id} asked no question on this thread: an answer to an '
                                             'agent replies on the thread its own question opened')
-        event_id, at = new_event_id(), _at(self.now())
+        event_id, at = new_event_id(), utc_micro_stamp(self.now())
         _publish(publisher, Message(
             event_id=event_id, ws=current_ws(), run_id=run_id, thread_id=answer.thread_id, attempt=0,
             sender=Party('human', actor.subject), to=answer.to, type='msg.answer', summary=answer.text, at=at))
@@ -665,7 +662,7 @@ class RunMonitor:
         self.open_run(run_id)
         if steer.about and all(s.agent_id != steer.about for s in self.sessions.of_run(run_id)):
             raise MonitorError('not_found', 'no such agent in this run')
-        event_id, at = new_event_id(), _at(self.now())
+        event_id, at = new_event_id(), utc_micro_stamp(self.now())
         _publish(publisher, Message(
             event_id=event_id, ws=current_ws(), run_id=run_id, thread_id=steer.thread_id, attempt=0,
             sender=Party('human', actor.subject), to=Party('conductor', run_id), type='msg.steer',

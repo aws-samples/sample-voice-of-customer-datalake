@@ -40,9 +40,10 @@ it. Load, per try: one ``ListObjectVersions`` page per 1,000 versions of one ite
 current version file, one ``GetItem`` of the source profiles, per owed version one ``DetectPiiEntities`` per text
 (one per metadata string) in a language Comprehend reads and, for an opted-in source, one model call per other
 language; one ``PutItem``, and per changed version one ``PutObject`` and one ``DeleteObjects``. Comprehend and the
-model are pay per use. IAM (lib/stacks/retention-worker.ts, retention-silver-pii.ts): the Silver reads
-(``ReadSilverHistory``), the put on the Silver prefixes (``RedactSilverVersions``), Comprehend and the model in the
-listings policy, the version listing and deletes the worker held already.
+model are pay per use. IAM (lib/stacks/retention-worker.ts, retention-object-writes.ts, retention-silver-pii.ts): the
+Silver reads (``ReadSilverHistory``, in the reads policy), the put on the Silver prefixes (``RedactSilverVersions``, in
+the role's inline ``ObjectWritesPolicy``), Comprehend and the model (``RetentionSilverPassPolicy``), the version
+listing and deletes the worker held already.
 """
 from __future__ import annotations
 
@@ -56,6 +57,8 @@ from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention.copies import tombstone_key
+from jobs.retention.engineering_transcripts import ACTOR
+from jobs.retention.file_rewrite import ALREADY_THERE
 from jobs.retention.silver_history import kept_body, versions_by_key
 from shared.aws import is_conditional_check_failure
 from shared.logging import logger
@@ -82,11 +85,9 @@ __all__ = ['MODE', 'MODEL_SURFACE', 'SilverPassOwed', 'SilverRedactionFailed', '
 
 #: The record's store and action (never content), and its actor: no person, the deployment's own rule.
 STORE: Final = 'silver'
-ACTION: Final = 'pii_silver_rewrite'
-ACTOR: Final = {'sub': 'voc-retention', 'kind': 'system'}
+ACTION: Final = MODE
 BACKOFF_SECONDS: Final = 2
 MAX_BACKOFF_SECONDS: Final = 60
-_ALREADY_THERE: Final = ('PreconditionFailed', '412')
 #: The opt-in model pass's surface: its built-in model, pinned (LOCKSTEP lib/stacks/retention-silver-pii.ts
 #: ``SILVER_PII_MODEL_IDS``, its first; pinned by lib/stacks/retention-silver-pii.test.ts).
 MODEL_SURFACE: Final = 'enrichment'
@@ -203,7 +204,7 @@ def _rewrite(s3: Any, bucket: str, prefix: str, key: str, versions: list[str], b
         s3.put_object(Bucket=bucket, Key=new_key, Body=body.encode('utf-8'), ContentType='application/json',
                       IfNoneMatch='*')
     except ClientError as error:
-        if error.response.get('Error', {}).get('Code') not in _ALREADY_THERE:
+        if error.response.get('Error', {}).get('Code') not in ALREADY_THERE:
             raise
     answer = s3.delete_objects(Bucket=bucket, Delete={
         'Objects': [{'Key': key, 'VersionId': version} for version in versions], 'Quiet': True})

@@ -60,7 +60,7 @@ from shared import retention
 from shared.export_jobs import ERASURE_HOLDER_PREFIX, hold_for_erasure, mark_erased, release_after_erasure
 from shared.retention import EXPORT_OBJECT_COUNTER
 from shared.tables import get_workspaces_table
-from shared.timestamps import parse_iso
+from shared.timestamps import iso_text, parse_iso
 from shared.workspace_ids import ERASURE_REACHES, is_workspace_id
 from shared.ws_repo import (
     WORKSPACE_FIELD,
@@ -98,12 +98,6 @@ LATE_SWEEP_SECONDS: Final = 16 * 60
 _WAIT_STEP_SECONDS: Final = 30
 #: How the wait sleeps (tests replace it).
 _sleep: Callable[[float], None] = time.sleep
-
-
-def checked_marked_at(value: object) -> str | None:
-    """A carried ``MARKED_AT`` when it is an ISO 8601 time, else None (a run without one waits from its exports
-    phase: ``_due``)."""
-    return value if isinstance(value, str) and parse_iso(value) is not None else None
 
 
 def erasure_holder(run: Mapping[str, Any]) -> str:
@@ -253,7 +247,7 @@ def _sweep(run: dict[str, Any], scope: WorkspaceScope, objects: ExportObjects, s
 def _due(run: dict[str, Any]) -> datetime:
     """When the last sweep may run: ``LATE_SWEEP_SECONDS`` after ``MARKED_AT`` (a run carried across the upgrade
     without one starts its wait now, and carries it)."""
-    marked = parse_iso(checked_marked_at(run.get(MARKED_AT)))
+    marked = parse_iso(iso_text(run.get(MARKED_AT)))
     if marked is None:
         marked = datetime.now(UTC)
         run[MARKED_AT] = marked.isoformat()

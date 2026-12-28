@@ -373,10 +373,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Stays raw by design: voc-aggregates for the DEPLOYMENT#COST and UNATTRIBUTED#COST rows (no workspace's; a
     # workspace's WS#{ws}#COST goes through ws_table) and voc-workspaces for a META's status (the control plane).
     'lambda/jobs/cost_rollup/handler.py': (0, {'Table': 2}),
-    # Stays raw by design (7.70.00): the five tables it is handed, by name; each scope's projects and its rollup item go
-    # through `table_view` (its registry and partitions, its ADOPTION#ROLLUP put), the rest are the control plane's
-    # listing (WORKSPACES), the deployment's agents and a COUNT of the assistant conversations' index, no row read.
-    'lambda/jobs/adoption_rollup/handler.py': (0, {'Table': 1}),
     # Since 7.33.00 (voc-wiki) a prototype draft reads and records its job row (get_jobs_table) and the HTML puts
     # moved to shared/prototype_versions.py and shared/prototype_drafts.py.
     # 3h-S1b: +5 accessor calls, the chain's job progress and outcome (`JobContext`, `update_job_status`).
@@ -573,8 +569,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # docs/multi-workspace.md keeps it out of the migration), like the control plane's own rows (phase 0).
     'lambda/shared/retention_defaults.py': (0, {'Table': 1}),
     'lambda/shared/source_profiles.py': (2, {'Table': 1}),
-    # Merge of main 7.09.04: +1 `Table`, `optional_aggregates_table` (the callers' own resource seam).
-    'lambda/shared/tables.py': (2, {'Table': 3}),
+    # Merge of main 7.09.04: +1 `Table`, `optional_aggregates_table` (the callers' own resource seam). 8.00.00: +1,
+    # `env_tables`, the tables a job is handed by name (the adoption rollup's five, raw by design since 7.70.00: each
+    # scope's projects and its rollup item go through `table_view`, the rest are the control plane's listing, the
+    # deployment's agents and a COUNT of the conversations' index; the daily aggregates check's three, its scope the
+    # event's), moved here from each job's handler.
+    'lambda/shared/tables.py': (2, {'Table': 4}),
     # A trial's map (7.71.00): one transaction on voc-workspaces' control plane (META's and the listing row's `trial`).
     'lambda/shared/trials.py': (0, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/user_flags.py': (3, {'Table': 1, 'batch': 1, 'meta.client': 1, 'transact': 1}),
@@ -756,8 +756,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/harness/benchmark_cmd.py': (3, {'put_object': 1}),
     # 8.00.00 (G261): a run's raised caps and their audit row in one transaction (voc-engineering, the run's scope).
     'lambda/engineering/runtime/run_caps_raise.py': (3, {'meta.client': 1, 'transact': 1}),
-    # 8.00.00 (G134, S4d): the daily check's tables by name, its scope the event's (deployment or one workspace).
-    'lambda/jobs/aggregates_check/handler.py': (2, {'Table': 1}),
     # 8.00.00 (S4d): the admin rebuild's two tables by name, in the request's scope.
     'lambda/jobs/aggregates_check/rebuild.py': (2, {'Table': 2}),
     # 8.00.00 (S4d): a recount's stored rows read in one batch in the scope it recounts (ingest_tables.table_view: the

@@ -207,11 +207,6 @@ def invalid_request(message: str) -> ConnectionRefused:
     return ConnectionRefused('invalid', message)
 
 
-def utc_iso(moment: datetime) -> str:
-    """``moment`` in UTC, ISO 8601: the connections' rows' and audit rows' times."""
-    return moment.astimezone(UTC).isoformat()
-
-
 @dataclass(frozen=True)
 class AppCredential:
     """A GitHub App's credential as a save sends it: the ids, and the private key (``repr`` leaves it out)."""

@@ -48,8 +48,10 @@ from engineering.runtime.interface import (
     check_id,
     check_run_id,
 )
+from engineering.runtime.step_time import step_deadline
 from engineering.skills.model import BenchmarkRun
 from shared.logging import logger
+from shared.status_words import DONE
 
 __all__ = ['Ports', 'Prepared', 'State', 'step']
 
@@ -71,8 +73,6 @@ TASK_ID: Final = 'benchmark'
 MAX_VERSION: Final = 999_999
 #: The comment a record carries at most (skills/model.py ``Reason``'s bound).
 MAX_COMMENT: Final = 2_000
-#: An exec that ended well (``_poll``'s, never an outcome).
-_DONE: Final = 'done'
 #: Outcomes.
 RECORDED, NOT_MEASURED, HELD, CAPPED, FAILED, RECORD_FAILED, HANDED_ON = (
     'recorded', 'not_measured', 'held', 'capped', 'failed', 'record_failed', 'handed_on')
@@ -162,11 +162,6 @@ class Ports:
     sleep: Callable[[float], None] = time.sleep
     time_left: Callable[[], float] | None = None
 
-    def deadline(self) -> float:
-        now = self.clock()
-        bound = now + STEP_SECONDS
-        return bound if self.time_left is None else min(bound, now + self.time_left() - RESERVE_SECONDS)
-
 
 @dataclass
 class _Held:
@@ -200,7 +195,7 @@ def _start(held: _Held, ports: Ports) -> str:
 
 
 def _poll(held: _Held, ports: Ports, deadline: float) -> str:
-    """'' while the exec runs and this step has time; ``capped`` past the cap; ``_DONE`` once it ended (0),
+    """'' while the exec runs and this step has time; ``capped`` past the cap; ``DONE`` once it ended (0),
     ``failed`` for any other end."""
     vm = held.vm
     if vm is None:
@@ -213,7 +208,7 @@ def _poll(held: _Held, ports: Ports, deadline: float) -> str:
             if not done.ok:
                 logger.warning('engineering benchmark: the session could not measure the version', extra=_extra(
                     held.state, exit_code=done.exit_code, timed_out=done.timed_out))
-            return _DONE if done.ok else FAILED
+            return DONE if done.ok else FAILED
         if ports.clock() - held.state.started_at >= CAP_SECONDS:
             return CAPPED
         ports.sleep(POLL_SECONDS)
@@ -266,7 +261,7 @@ def _extra(state: State, **more: Any) -> dict[str, Any]:
 
 
 def _advance(held: _Held, ports: Ports) -> str:
-    deadline = ports.deadline()
+    deadline = step_deadline(ports.clock, ports.time_left, step=STEP_SECONDS, reserve=RESERVE_SECONDS)
     if ports.clock() - held.state.started_at >= CAP_SECONDS:
         return CAPPED
     if held.vm is None:
@@ -278,7 +273,7 @@ def _advance(held: _Held, ports: Ports) -> str:
         ports.hand_on(held.state.to_event())
         held.handed = True
         return HANDED_ON
-    return _finish(held.state, ports) if polled == _DONE else polled
+    return _finish(held.state, ports) if polled == DONE else polled
 
 
 def step(state: State, ports: Ports) -> dict[str, str]:

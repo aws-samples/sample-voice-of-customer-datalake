@@ -40,7 +40,7 @@ from shared import retention
 from shared.aws import is_conditional_check_failure
 from shared.feature_boards_store import board_key, boards_partition
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
+from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX, GSI1_ROW_KEYS
 from shared.ingest_tables import scoped_calls
 from shared.participants_settings import board_audience_key
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
@@ -50,10 +50,10 @@ __all__ = ['AudienceEraser', 'AudienceKeptChanging', 'board_condition', 'is_boar
 #: A board row's partition (``BOARD#{id}``, under ``WS#{ws}#`` in a workspace) and sort key.
 _BOARD_PREFIX: Final = board_key('')['pk']
 _BOARD_SK: Final = board_key('')['sk']
-_AUDIENCE: Final = 'audience'
+AUDIENCE: Final = 'audience'
 _EMAILS: Final = 'emails'
 #: The boards' listing reads (gsi1): keys alone, as the request listing's (boards.py ``LISTING_KEYS``).
-_LISTING_KEYS: Final = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
+_LISTING_KEYS: Final = GSI1_ROW_KEYS
 PAGE_SIZE: Final = 100
 #: A board's audience changed between its read and the update: read again and tried again, at most this many times.
 MAX_TRIES: Final = 3
@@ -80,7 +80,7 @@ def board_condition(address: str) -> ConditionBase:
     boards store it)."""
     place = Attr('pk').begins_with(_BOARD_PREFIX) | (Attr('pk').begins_with(WORKSPACE_KEY_PREFIX)
                                                     & Attr('pk').contains(f'#{_BOARD_PREFIX}'))
-    return place & Attr('sk').eq(_BOARD_SK) & Attr(f'{_AUDIENCE}.{_EMAILS}').contains(address)
+    return place & Attr('sk').eq(_BOARD_SK) & Attr(f'{AUDIENCE}.{_EMAILS}').contains(address)
 
 
 def workspace_boards(table: Any, workspace: WorkspaceScope, address: str) -> tuple[list[dict[str, Any]], int]:
@@ -111,12 +111,12 @@ def _read(table: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
     """A board's keys and audience, strongly consistent; None when it is gone."""
     item = table.get_item(Key={'pk': row['pk'], 'sk': row['sk']}, ConsistentRead=True,
                           ProjectionExpression='#pk, #sk, #a',
-                          ExpressionAttributeNames={'#pk': 'pk', '#sk': 'sk', '#a': _AUDIENCE}).get('Item')
+                          ExpressionAttributeNames={'#pk': 'pk', '#sk': 'sk', '#a': AUDIENCE}).get('Item')
     return dict(item) if item else None
 
 
 def _emails(row: Mapping[str, Any]) -> list[str]:
-    audience = row.get(_AUDIENCE)
+    audience = row.get(AUDIENCE)
     emails = audience.get(_EMAILS) if isinstance(audience, Mapping) else None
     return [entry for entry in emails if isinstance(entry, str)] if isinstance(emails, list) else []
 
@@ -163,12 +163,12 @@ class AudienceEraser:
         self._aggregates.put_item(Item={
             **tombstone_record(self._run, FEATURE_REQUESTS_SOURCE, key, FEATURE_REQUESTS_SOURCE, now,
                                action='deidentified'),
-            'board_id': board_id, 'field': f'{_AUDIENCE}.{_EMAILS}',
+            'board_id': board_id, 'field': f'{AUDIENCE}.{_EMAILS}',
             **({} if place is None else {'workspace_id': place.ws})})
 
     def erase(self, row: Mapping[str, Any]) -> bool:
         """The address off the board's audience, then off its scope's sign-up row; whether the board changed."""
-        changed = _without(self._boards, {'pk': row['pk'], 'sk': row['sk']}, (_AUDIENCE, _EMAILS), self._address,
+        changed = _without(self._boards, {'pk': row['pk'], 'sk': row['sk']}, (AUDIENCE, _EMAILS), self._address,
                            lambda: _current(_read(self._boards, row)))
         if self._participants is not None:
             place = retention.item_scope(row)

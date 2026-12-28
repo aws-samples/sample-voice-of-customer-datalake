@@ -22,6 +22,7 @@ from shared import reprocess_jobs as jobs
 from shared.dynamo_values import as_count
 from shared.exceptions import ValidationError
 from shared.ingest_tables import table_view
+from shared.row_ids import id_check
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
@@ -40,8 +41,7 @@ def new_job_id(now: datetime) -> str:
     return jobs.new_job_id(now, JOB_ID_PREFIX)
 
 
-def is_job_id(value: object) -> bool:
-    return isinstance(value, str) and bool(JOB_ID_PATTERN.fullmatch(value))
+is_job_id: Final = id_check(JOB_ID_PATTERN)
 
 
 def _day(value: object, name: str) -> date:

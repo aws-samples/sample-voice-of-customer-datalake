@@ -46,7 +46,7 @@ AUDIT_PK: Final = 'AUDIT#erasure_resolutions'
 #: A workspace's record's kind in its own audit (``AUDIT#WS#{ws}``).
 AUDIT_KIND: Final = 'erasure_participants_resolved'
 #: The job row's field the worker writes (jobs/retention/runs.py ``participant_fields``).
-_COMPLETE: Final = 'participants_complete'
+PARTICIPANTS_COMPLETE: Final = 'participants_complete'
 _COUNTS: Final = (NOT_ERASED_COUNTER, INDEX_KEPT_COUNTER, GUARD_MALFORMED_COUNTER)
 _NOT_FOUND: Final = 'Erasure job not found'
 _ALREADY: Final = "This erasure's participants part is already resolved"
@@ -112,14 +112,14 @@ def resolve_participants(table: Any, workspaces_table: Any, job_id: str, *, scop
         raise NotFoundError(_NOT_FOUND)
     if job.get(RESOLUTION_FIELD) is not None:
         raise ConflictError(_ALREADY, code='already_resolved')
-    if job.get('status') != 'completed' or job.get(_COMPLETE) is not False:
+    if job.get('status') != 'completed' or job.get(PARTICIPANTS_COMPLETE) is not False:
         raise ConflictError(_NOT_RESOLVABLE, code='not_resolvable')
     resolution = _record(table, workspaces_table, job, scope, {'by': by_sub, 'at': now, 'reason': reason})
     try:
         table_view(scope, table).update_item(
             job_key(job_id, scope), UpdateExpression='SET #res = :res',
             ConditionExpression='#st = :done AND #pc = :no AND attribute_not_exists(#res)',
-            ExpressionAttributeNames={'#res': RESOLUTION_FIELD, '#st': 'status', '#pc': _COMPLETE},
+            ExpressionAttributeNames={'#res': RESOLUTION_FIELD, '#st': 'status', '#pc': PARTICIPANTS_COMPLETE},
             ExpressionAttributeValues={':res': resolution, ':done': 'completed', ':no': False})
     except ClientError as error:
         if is_conditional_check_failure(error):

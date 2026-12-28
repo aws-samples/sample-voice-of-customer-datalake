@@ -151,7 +151,7 @@ from shared.pii_check import (
 )
 from shared.pii_llm import ModelCall, enrichment_model_call, model_redacted_message, needs_model
 from shared.pii_recheck import RecheckDeps, marked_update, run_recheck, send_recheck
-from shared.pii_redaction import EntityModelFailed
+from shared.pii_redaction import WITHHELD_TEXT, EntityModelFailed
 from shared.pii_silver_rewrite import SilverRewrite, rewrite_event
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
@@ -1231,7 +1231,6 @@ def _enrichment_or_pending(raw_record: dict, scope: WorkspaceScope | None,
                           llm_result={'insights': {}, 'metadata': {'error': cause}}), True
 
 
-WITHHELD_TEXT = '[withheld]'
 
 
 def _enrichable_later(raw_record: dict, scope: WorkspaceScope | None) -> bool:

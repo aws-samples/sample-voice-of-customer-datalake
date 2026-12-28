@@ -37,6 +37,7 @@ from typing import Any, Final
 from engineering.benchmark.limits import CASE_ID, MAX_BENCHMARK_CASES
 from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.interface import RuntimeRefused
+from engineering.runtime.listing import GIT_NAME
 
 CASE_SCHEMA: Final = 'voc-bench/1'
 CASE_FILE: Final = 'case.json'
@@ -67,7 +68,6 @@ MAX_RULE: Final = 40
 MAX_FIXTURE_FILES: Final = 400
 MAX_FIXTURE_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 256 * 1024
-GIT_NAME: Final = '.git'
 
 
 class BenchmarkError(ValueError):

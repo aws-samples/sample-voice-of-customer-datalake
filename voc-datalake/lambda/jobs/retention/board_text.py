@@ -30,6 +30,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging
 from shared.aws import is_conditional_check_failure
+from shared.dynamo_values import value_at
 from shared.erasure_redact import LiteralRedactor
 from shared.feature_board_fields import TEXT_FIELD_LIMITS
 from shared.feature_requests_store import MAX_DESCRIPTION, MAX_TITLE
@@ -46,7 +47,7 @@ _LIMITS: Final = {'title': MAX_TITLE, 'description': MAX_DESCRIPTION, **TEXT_FIE
 #: The placeholders the reads' projection adds for these paths' names (``#fields`` is boards.py's own).
 PROJECTION_NAMES: Final = {f'#t_{path[-1]}': path[-1] for path in (*REQUEST_TEXT, *SUPPORT_TEXT)}
 _REQUEST_SK: Final = 'META'
-_SUPPORT_SK_PREFIX: Final = 'SUP#'
+SUPPORT_SK_PREFIX: Final = 'SUP#'
 
 
 def projection_paths() -> list[str]:
@@ -64,7 +65,7 @@ def _in_a_request_partition() -> ConditionBase:
 def candidates() -> ConditionBase:
     """The rows whose free text could hold the address: a request (its ``title`` is required) or a +1 with any text
     field, in a request partition. ``holds`` decides on each, case-insensitively."""
-    support = Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & (
+    support = Attr('sk').begins_with(SUPPORT_SK_PREFIX) & (
         Attr('customer').exists() | Attr('deal').exists() | Attr('note').exists())
     return _in_a_request_partition() & (Attr('sk').eq(_REQUEST_SK) | support)
 
@@ -81,13 +82,13 @@ class BoardText:
 
     def holds(self, row: Mapping[str, Any]) -> bool:
         """Whether any of the row's free text holds the address."""
-        return any(self._text.holds(_at(row, path)) for path in self._paths(row))
+        return any(self._text.holds(value_at(row, path)) for path in self._paths(row))
 
     def changes(self, row: Mapping[str, Any]) -> dict[tuple[str, ...], tuple[str, str]]:
         """Each text path that holds the address: its text as read and as rewritten."""
         found: dict[tuple[str, ...], tuple[str, str]] = {}
         for path in self._paths(row):
-            text = _at(row, path)
+            text = value_at(row, path)
             if isinstance(text, str) and self._text.holds(text):
                 found[path] = (text, self._text.text(text, _LIMITS.get(path[-1]))[0])
         return found
@@ -110,13 +111,6 @@ class BoardText:
         if current is not None and self.changes(current):
             raise RowKeptChanging('A board row kept changing while an address was being erased from its text')
         return False
-
-
-def _at(row: Mapping[str, Any], path: tuple[str, ...]) -> object:
-    value: object = row
-    for name in path:
-        value = value.get(name) if isinstance(value, Mapping) else None
-    return value
 
 
 def _update(table: Any, row: Mapping[str, Any], found: Mapping[tuple[str, ...], tuple[str, str]]) -> bool:

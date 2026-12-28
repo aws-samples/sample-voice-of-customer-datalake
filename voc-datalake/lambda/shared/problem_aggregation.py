@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Final
 
-from shared.dynamo_values import finite_number_in
+from shared.dynamo_values import finite_number_in, text_or_none
 from shared.problem_clustering import merge_by_similarity
 
 __all__ = [
@@ -108,20 +108,15 @@ class ProblemQuery:
         return not self.urgent_only or item.get('urgency') == URGENT
 
 
-def _text_param(params: Mapping[str, Any], name: str) -> str | None:
-    value = params.get(name)
-    return value if isinstance(value, str) and value else None
-
-
 def parse_problem_query(params: Mapping[str, Any] | None) -> ProblemQuery:
     """``category``, ``subcategory``, ``urgent=1`` and ``similarity``; ValueError on an unknown level."""
     params = params or {}
-    similarity = _text_param(params, 'similarity') or DEFAULT_SIMILARITY
+    similarity = text_or_none(params.get('similarity')) or DEFAULT_SIMILARITY
     if similarity not in SIMILARITY_LEVELS:
         raise ValueError(f'similarity must be one of {", ".join(SIMILARITY_LEVELS)}')
     return ProblemQuery(
-        category=_text_param(params, 'category'),
-        subcategory=_text_param(params, 'subcategory'),
+        category=text_or_none(params.get('category')),
+        subcategory=text_or_none(params.get('subcategory')),
         urgent_only=params.get('urgent') in ('1', 'true'),
         threshold=SIMILARITY_LEVELS[similarity],
     )

@@ -84,6 +84,7 @@ from shared.project_keys import (
 )
 from shared.project_writes import NEW_ROW_CONDITION, projects_table_name, transact_project_actions
 from shared.scoped_keys import scoped_pk
+from shared.silver_provenance import KEY_TIME_FORMAT
 from shared.timestamps import now_iso
 
 if TYPE_CHECKING:
@@ -128,7 +129,7 @@ PROJECT_EXTRACTS_PER_DAY: Final = 10
 PERSON_EXTRACTS_PER_DAY: Final = 20
 PROPOSAL_CLOSED_MESSAGE: Final = 'This proposal is closed: extract again for a new one'
 BUSY_MESSAGE: Final = 'Another change to this product description is being saved. Try again.'
-_STAMP: Final = '%Y%m%dT%H%M%S%fZ'
+_STAMP: Final = KEY_TIME_FORMAT
 _PROPOSAL_ID: Final = re.compile(r'pp_(\d{8}T\d{12}Z)_([0-9a-f]{12})')
 #: Where each transaction entry sits after the project's writable check (index 0).
 _CONTEXT_AT: Final = 1

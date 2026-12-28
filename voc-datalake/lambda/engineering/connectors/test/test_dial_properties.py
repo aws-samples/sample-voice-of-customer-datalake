@@ -9,7 +9,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from hypothesis import given
 from hypothesis import strategies as st
 
-from engineering.connectors.dial import _PERSON, PUSHING_MODES, WaysOfWorking
+from engineering.connectors.dial import PERSON_NAME, PUSHING_MODES, WaysOfWorking
 from engineering.connectors.hosts import Unavailable
 from engineering.test.fake_clients import recorded
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN, MODES, ai_mode_key
@@ -73,7 +73,7 @@ def test_what_is_not_a_person_is_human_driven_and_never_read(person: str) -> Non
     Human-driven without a read; a person's subject is read, as its own key, and nothing else is."""
     table = Table({'mode': MODE_AI_DRIVEN})
     mode = WaysOfWorking(table).mode(person)
-    if _PERSON.fullmatch(person) is None:
+    if PERSON_NAME.fullmatch(person) is None:
         assert mode == MODE_HUMAN_DRIVEN
         assert table.requests == []
     else:

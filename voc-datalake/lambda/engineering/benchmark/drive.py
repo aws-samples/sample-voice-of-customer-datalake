@@ -103,6 +103,7 @@ from engineering.benchmark.runner import CaseResult, Tools, run_case
 from engineering.runtime.caps import (
     DEFAULT_LONG_CONTEXT,
     DEFAULT_TOKEN_PRICES,
+    TOKEN_FIELDS,
     LongContextPrice,
     TokenPrice,
     TokenPrices,
@@ -140,7 +141,7 @@ US_PREMIUM: Final = Decimal('1.1')
 ENDINGS: Final = ('done', 'paused', 'failed', 'capped', 'error')
 #: How ``runner.run_case`` says this machine could not run a case's check (a full disk, a missing tool).
 MACHINE_FAILED: Final = 'the check could not run'
-_PARTS: Final = ('input', 'output', 'cache_read', 'cache_write')
+_PARTS: Final = TOKEN_FIELDS
 #: The checkout this module is in (lambda/engineering/benchmark/drive.py under voc-datalake/).
 REPOSITORY: Final = Path(__file__).resolve().parents[4]
 

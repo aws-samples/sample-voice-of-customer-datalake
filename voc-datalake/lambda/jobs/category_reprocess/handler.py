@@ -90,7 +90,6 @@ Invariants:
     and dimensions come out unchanged but whose band is missing or different
     gets a band-only update (counted as ``updated``). docs/data-quality.md.
 """
-import functools
 import json
 import os
 from collections.abc import Callable
@@ -138,6 +137,7 @@ from shared.jobs import has_time_left
 from shared.logging import logger, metrics
 from shared.model_pick import NO_MODEL, NoModelAvailable
 from shared.raw_versions import raw_root
+from shared.reprocess_jobs import WRONG_WORKSPACE_ERROR
 from shared.reprocess_lineage import AnswerRecorder, change_stamps, job_actor, job_config
 from shared.reprocess_slices import (
     ReprocessSlice,
@@ -156,10 +156,10 @@ from shared.timestamps import now_iso, parse_iso
 from shared.timestamps import utc_today as today_utc  # the walk's last day; tests patch handler.today_utc
 from shared.usage_meter import meter_service_client
 from shared.usefulness import USEFULNESS_FIELD, USEFULNESS_UNRATED, item_usefulness, stored_band
+from shared.workspace_status import workspace_active
 from shared.ws_repo import (
     WORKSPACE_FIELD,
     WorkspaceScope,
-    WorkspaceStatusCheck,
     category_pk,
     message_scope,
     partition_scope,
@@ -686,10 +686,6 @@ def _hand_over(
     invoke_lambda_async(context.function_name, event)
 
 
-#: A workspace job's row that does not name the workspace whose partition it was read in.
-WRONG_WORKSPACE_ERROR = 'The job row does not name the workspace it was read in'
-
-
 def run_job(event: dict, context: Any) -> dict:
     job_id = event.get('job_id')
     if not isinstance(job_id, str) or not jobs.is_job_id(job_id):
@@ -788,18 +784,6 @@ def flush_changes(aggregates_table: Any) -> None:
 
 #: What a workspace job's row says when it stops because its workspace is being deleted (or is gone).
 WORKSPACE_NOT_ACTIVE_ERROR = 'The workspace is being deleted: the reprocess stopped'
-
-
-@functools.cache
-def _status_check() -> WorkspaceStatusCheck:
-    """The container's status check of voc-workspaces (built on first use)."""
-    return WorkspaceStatusCheck(get_workspaces_table())
-
-
-def workspace_active(scope: WorkspaceScope) -> bool:
-    """Whether a workspace job's workspace is active (shared/ws_repo.py ``workspace_is_active``, cached per
-    container like every writer's: 300 s an active answer, 30 s a not-active one). A failed read raises."""
-    return _status_check()(scope)
 
 
 def _require_active(scope: WorkspaceScope | None) -> None:

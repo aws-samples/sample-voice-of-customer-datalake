@@ -21,7 +21,6 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``.
 """
 from __future__ import annotations
 
-import functools
 import os
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -38,24 +37,15 @@ from shared.exceptions import ConfigurationError
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.logging import logger
+from shared.reprocess_jobs import WRONG_WORKSPACE_ERROR
 from shared.tables import get_workspaces_table
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, WorkspaceStatusCheck, message_scope
+from shared.workspace_status import workspace_active
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope
 
 #: Hand over when less than this is left of the invocation (a day's recount and puts fit well inside it).
 TIME_RESERVE_MS: Final = 3 * 60 * 1000
-WRONG_WORKSPACE_ERROR: Final = 'The job row does not name the workspace it was read in'
 WORKSPACE_NOT_ACTIVE_ERROR: Final = 'The workspace is being deleted: the rebuild stopped'
 _TABLE_ENVS: Final = ('FEEDBACK_TABLE', 'AGGREGATES_TABLE')
-
-
-@functools.cache
-def _status_check() -> WorkspaceStatusCheck:
-    return WorkspaceStatusCheck(get_workspaces_table())
-
-
-def workspace_active(scope: WorkspaceScope) -> bool:
-    """Whether the workspace is active (shared/ws_repo.py ``workspace_is_active``, cached per container)."""
-    return _status_check()(scope)
 
 
 def _tables() -> tuple[Any, Any]:

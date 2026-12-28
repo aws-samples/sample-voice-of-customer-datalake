@@ -33,19 +33,16 @@ from shared.aws import get_dynamodb_resource
 from shared.dynamo_values import mapping_or_empty
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.member_notice import OUTCOME_FAILED, OUTCOME_OFF, OUTCOME_REPEAT, OUTCOME_SENT
 from shared.tables import optional_aggregates_table
 from shared.ws_repo import WorkspaceScope, event_scope
 
 METRIC: Final = 'AgentDecisionEmails'
-OUTCOME_SENT: Final = 'sent'
-OUTCOME_FAILED: Final = 'send_failed'
-OUTCOME_REPEAT: Final = 'repeat'
 OUTCOME_DAILY_LIMIT: Final = 'daily_limit'
 OUTCOME_NOT_RECIPIENT: Final = 'not_recipient'
 OUTCOME_UNCHECKED: Final = 'check_failed'
 #: The run no longer waits (or its agent moved on or is archived), the event is malformed, or email is off.
 OUTCOME_NOT_WAITING: Final = 'not_waiting'
-OUTCOME_OFF: Final = 'email_off'
 
 
 def _meter(outcome: str, count: int = 1) -> None:

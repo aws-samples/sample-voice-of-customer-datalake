@@ -30,20 +30,22 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any, Final
 
+from jobs.retention.item_walk import RECHECK
+from shared.timestamps import UTC_SECOND_FORMAT
+
 __all__ = ['KEYS', 'LATE', 'MAX_RECHECK', 'RECHECK', 'RECHECK_OVER', 'SINCE', 'after_since', 'checked',
            'listing_condition', 'noted_clean', 'stamp', 'start']
 
 #: The part's late-pass keys (the module docstring).
 SINCE: Final = 'since'
 LATE: Final = 'late'
-RECHECK: Final = 'recheck'
 RECHECK_OVER: Final = 'recheck_over'
 KEYS: Final = frozenset({SINCE, LATE, RECHECK, RECHECK_OVER})
 #: The most runs under way read clean one scope's late pass reads again (a page of the walk's own).
 MAX_RECHECK: Final = 100
 #: A walk's start as a runs list row's sort key spells a run's (engineering/runtime/runs.py ``runlist_key``).
 _STAMP: Final = re.compile(r'\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z')
-_STAMP_FORMAT: Final = '%Y-%m-%dT%H:%M:%SZ'
+_STAMP_FORMAT: Final = UTC_SECOND_FORMAT
 
 
 def stamp(clock: Callable[[], datetime]) -> str:

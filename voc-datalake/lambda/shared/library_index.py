@@ -19,6 +19,7 @@ from boto3.dynamodb.types import Binary
 
 from shared.concurrency import ordered_map
 from shared.embeddings import embed_text
+from shared.indexes import KEYS_ONLY_READ
 from shared.ingest_tables import table_view
 from shared.library_extract import Chunk
 from shared.library_keys import CHUNK_SK_PREFIX, chunk_sk, chunks_pk
@@ -34,7 +35,7 @@ MAX_PASSAGES: Final = 8
 MAX_PASSAGE_CHARS: Final = 12_000
 #: Titan calls in flight while an item is indexed (one call per passage; the worker has 15 minutes).
 EMBED_WORKERS: Final = 8
-_KEY_ONLY: Final = {'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
+_KEY_ONLY: Final = KEYS_ONLY_READ
 
 
 def _embedded(chunk: Chunk) -> bytes:

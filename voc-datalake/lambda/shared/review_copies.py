@@ -26,6 +26,7 @@ from botocore.exceptions import ClientError
 from shared import memory_reembed
 from shared import review_citations as citations
 from shared.aws import is_conditional_check_failure
+from shared.human_documents import CITED_FIELD
 from shared.ingest_tables import table_view
 from shared.review_quotes import QuoteGrams, redact
 from shared.timestamps import now_iso
@@ -37,7 +38,7 @@ CONVERSATION_FIELDS: Final = ('messages_json', 'messages', 'title', 'page_json')
 MEMORY_FIELDS: Final = ('statement',)
 #: The reviews a memory was indexed by (a string set: its index rows' keys, so the erasure of its owner's own memories
 #: deletes them too, jobs/retention/person_own_data.py).
-MEMORY_CITED: Final = 'cited_feedback_ids'
+MEMORY_CITED: Final = CITED_FIELD
 _UPDATED: Final = 'updated_at'
 #: ``mark(previous erased_evidence, removed)``: the artifact's next ``erased_evidence``.
 Mark = Callable[[object, int], dict[str, Any]]

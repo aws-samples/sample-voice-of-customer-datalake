@@ -55,6 +55,7 @@ from botocore.exceptions import ClientError
 from jobs.radar_scan.extract import Budget, ExtractContext
 from jobs.radar_scan.scan import ScanSources, scan_brand
 from jobs.radar_scan.windows import BrandWindow, brand_window, next_state
+from shared.actor_stamp import REQUESTED_BY_CONFIG
 from shared.aws import cancelled_by_condition, get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
 from shared.data_version import bump_radar_version
 from shared.exceptions import ConfigurationError
@@ -85,7 +86,7 @@ LOCK_SECONDS: Final = 16 * 60
 MIN_REMAINING_MS: Final = 90_000
 MAX_PAGE_FETCHES: Final = 5
 #: Who asked for a "Scan now" (a ``sub``; empty for a scheduled scan), on the lock while it runs and on its outcome.
-REQUESTED_BY: Final = 'requested_by'
+REQUESTED_BY: Final = REQUESTED_BY_CONFIG
 
 
 def _tables(*names: str) -> tuple[Any, ...]:

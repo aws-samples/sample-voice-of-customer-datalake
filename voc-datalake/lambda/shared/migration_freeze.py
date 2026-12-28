@@ -42,11 +42,13 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
+from shared.indexes import TABLE_KEY
+
 #: The freeze row's partition in voc-workspaces (a control-plane row, never a workspace's ``WS#…``).
 FREEZE_PARTITION: Final = 'MIGRATION#freeze'
 FREEZE_KEY: Final = {'pk': FREEZE_PARTITION, 'sk': 'freeze'}
 #: What a reader reads of the row: its keys alone (its presence is the freeze).
-FREEZE_READ_ATTRIBUTES: Final = ('pk', 'sk')
+FREEZE_READ_ATTRIBUTES: Final = TABLE_KEY
 #: The freeze row's hold (7.533.00): its end and its start, written by M3's ``run --hold`` (its one home: the script
 #: takes both names from here).
 HOLD_UNTIL: Final = 'hold_until'

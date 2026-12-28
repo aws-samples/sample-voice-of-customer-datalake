@@ -117,7 +117,7 @@ from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.prioritization_axes import CONFIG_SK, EDITOR_SUB_FIELD
 from shared.prioritization_ballots import ballots_pk
-from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
+from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, USER_BALLOT_KIND, parse_ballot_sk
 from shared.project_walk import query_page
 from shared.retention import BOARD_BALLOTS_COUNTER, BOARD_BALLOTS_NOT_ERASED_COUNTER
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
@@ -151,7 +151,7 @@ EMPTIED_FOR: Final = timedelta(days=1)
 #: The rows one step reads of a board.
 BOARD_PAGE: Final = 100
 #: A signed-in reviewer's segment of a ballot's key.
-USER_KIND: Final = 'user:'
+USER_KIND: Final = USER_BALLOT_KIND
 #: The deployment's own board is walked first by the deployment's job: the cursor's ``DEPLOYMENT`` part (the name
 #: project_people.py's walk gives its own), then ``DEPLOYMENT_DONE``.
 DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
@@ -199,7 +199,22 @@ def _board_part(carried: object) -> dict[str, Any]:
     return board_part(carried, _BAD_STATE)
 
 
-class BoardBallotEraser(PersonPhase):
+class StartRecorded:
+    """A job's ``start`` record, put before its first change and once per job (``_record`` puts it only if new)."""
+
+    _recorded: bool
+
+    def _record(self, stage: str) -> None:
+        raise NotImplementedError
+
+    def _started(self) -> None:
+        """The job's record before its first change (once per job)."""
+        if not self._recorded:
+            self._record('start')
+            self._recorded = True
+
+
+class BoardBallotEraser(StartRecorded, PersonPhase):
     """One erasure's walk of the prioritization boards (the module docstring), one step at a time."""
 
     def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], value: str, directory: Directory, *,
@@ -445,12 +460,6 @@ class BoardBallotEraser(PersonPhase):
         except ClientError as error:
             if not is_conditional_check_failure(error):
                 raise
-
-    def _started(self) -> None:
-        """The job's record before its first change (once per job)."""
-        if not self._recorded:
-            self._record('start')
-            self._recorded = True
 
     def _erase_ballot(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> bool:
         """One ballot deleted while it exists. Whether it was deleted (False: gone meanwhile, its row deleted or

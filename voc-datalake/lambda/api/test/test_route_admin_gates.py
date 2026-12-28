@@ -71,13 +71,16 @@ ENGINEERING_GATE = 'require_engineering_admin'
 # `require_engineering_admin_name` (``shared.engineering_gate``, 7.616.00): the Kiro key's and the judgement seats'
 # routes' one gate, 404 while the engineering agents are off, then `require_engineering_admin` (pinned below).
 ENGINEERING_NAME_GATE = 'require_engineering_admin_name'
+# `require_engineering_on_admin` (``shared.engineering_gate``, 8.00.00): the curation and agent memory routes' one gate,
+# 404 while the engineering agents are off, then `require_engineering_admin` (pinned below).
+ENGINEERING_ON_GATE = 'require_engineering_on_admin'
 # `require_board_scope_admin` (``shared.feature_boards_access``): the feedback boards' admin writes, the request's
 # board scope resolved first (``request_board_scope``), then an `if not scope.viewer.is_admin: raise
 # AuthorizationError` (pinned below).
 BOARD_SCOPE_GATE = 'require_board_scope_admin'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_settings_admin',
                              TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE,
-                             ENGINEERING_GATE, ENGINEERING_NAME_GATE, BOARD_SCOPE_GATE})
+                             ENGINEERING_GATE, ENGINEERING_NAME_GATE, ENGINEERING_ON_GATE, BOARD_SCOPE_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1567,6 +1570,21 @@ def test_the_engineering_name_gate_is_the_engineering_gate_after_the_agents_seam
     assert [_called_name(seam.value), _called_name(gate.value)] == ['require_engineering_on', ENGINEERING_GATE]
     assert name.value is not None
     assert ast.unparse(name.value) == 'caller.username or caller.subject'
+
+
+def test_the_engineering_on_gate_is_the_engineering_gate_after_the_agents_seam():
+    """`require_engineering_on_admin`: two unconditional statements, the engineering agents' 404 seam
+    (`require_engineering_on`), then the answer of `require_engineering_admin` on the event: a route calling it is gated
+    as one calling the engineering gate itself."""
+    functions = _module_functions(ast.parse((SHARED_DIR / 'engineering_gate.py').read_text(encoding='utf-8')))
+    body = functions[ENGINEERING_ON_GATE].body[1:]   # after its docstring
+    assert [type(stmt) for stmt in body] == [ast.Expr, ast.Return]
+    seam, gate = body
+    assert isinstance(seam, ast.Expr)
+    assert isinstance(gate, ast.Return)
+    assert gate.value is not None
+    assert [_called_name(seam.value), _called_name(gate.value)] == ['require_engineering_on', ENGINEERING_GATE]
+    assert ast.unparse(gate.value) == f'{ENGINEERING_GATE}(event)'
 
 
 def test_the_boards_two_path_gate_checks_each_path():

@@ -59,3 +59,15 @@ def require_engineering_admin_name(event: Mapping[str, Any]) -> str:
     require_engineering_on()
     caller = require_engineering_admin(event)
     return caller.username or caller.subject
+
+
+def require_engineering_on_admin(event: Mapping[str, Any]) -> Caller:
+    """404 while the module is off, then the engineering gate (403 for anyone but an administrator)."""
+    require_engineering_on()
+    return require_engineering_admin(event)
+
+
+def person_actor(caller: Caller) -> Any:
+    """An administrator acting for themselves, as the engineering knowledge and memory stores record their acts."""
+    from engineering.knowledge.store import Actor
+    return Actor(caller.subject, 'person', admin=True)

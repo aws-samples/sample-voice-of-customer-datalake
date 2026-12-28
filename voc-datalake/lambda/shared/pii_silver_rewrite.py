@@ -30,8 +30,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from shared.pii_check import PII_PENDING_SINCE_FIELD
-from shared.timestamps import parse_iso
+from shared.pii_check import PII_PENDING_SINCE_FIELD, id_text
+from shared.timestamps import iso_text
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 __all__ = ['MAX_TRIES', 'MODE', 'REWRITABLE_FIELDS', 'SilverRewrite', 'parse_rewrite', 'rewrite_event',
@@ -47,7 +47,6 @@ REWRITABLE_FIELDS: Final = frozenset({
 })
 #: The tries voc-retention makes of one request (the first and its retries, jobs/retention/silver_redaction.py).
 MAX_TRIES: Final = 6
-_MAX_ID_CHARS: Final = 512
 
 
 @dataclass(frozen=True)
@@ -87,14 +86,6 @@ def rewrite_event(rewrite: SilverRewrite, scope: WorkspaceScope | None) -> dict[
     return event
 
 
-def _name(value: object) -> str | None:
-    return value if isinstance(value, str) and value.strip() and len(value) <= _MAX_ID_CHARS else None
-
-
-def _time(value: object) -> str | None:
-    return value if isinstance(value, str) and parse_iso(value) is not None else None
-
-
 def _fields(value: object) -> tuple[str, ...] | None:
     if not isinstance(value, Sequence) or isinstance(value, str) or not value:
         return None
@@ -110,12 +101,12 @@ def parse_rewrite(event: Mapping[str, Any]) -> tuple[SilverRewrite, WorkspaceSco
     raw = event.get(_REQUEST)
     if not isinstance(raw, Mapping):
         raise ValueError('a Silver rewrite carries no request')
-    source, feedback_id = _name(raw.get('source_platform')), _name(raw.get('feedback_id'))
-    until, stamp_at, fields = _time(raw.get('until')), _time(raw.get('stamp_at')), _fields(raw.get('fields'))
+    source, feedback_id = id_text(raw.get('source_platform')), id_text(raw.get('feedback_id'))
+    until, stamp_at, fields = iso_text(raw.get('until')), iso_text(raw.get('stamp_at')), _fields(raw.get('fields'))
     since, tries = raw.get('since'), raw.get('tries', 0)
     if source is None or feedback_id is None or until is None or stamp_at is None or fields is None:
         raise ValueError('a Silver rewrite needs the item, the window end, the fields and the stamp')
-    if since is not None and _time(since) is None:
+    if since is not None and iso_text(since) is None:
         raise ValueError('a Silver rewrite window start is not a time')
     if isinstance(tries, bool) or not isinstance(tries, int) or not 0 <= tries < MAX_TRIES:
         raise ValueError('a Silver rewrite try is out of range')

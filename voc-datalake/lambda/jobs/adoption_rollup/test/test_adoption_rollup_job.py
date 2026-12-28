@@ -19,6 +19,7 @@ from jobs.adoption_rollup.handler import Rollup, RollupIncomplete, handle_event
 from shared.indexes import AGENTS_LISTING_INDEX, CONVERSATIONS_BY_KIND_INDEX
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY
+from shared.tables import env_tables
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 ACME = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -257,4 +258,4 @@ def test_the_handler_needs_every_table(monkeypatch):
     for name in ('AGGREGATES_TABLE', 'PROJECTS_TABLE', 'WORKSPACES_TABLE', 'CONVERSATIONS_TABLE', 'AGENTS_TABLE'):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(Exception, match='Missing table configuration'):
-        handler._tables()
+        env_tables(handler._TABLE_ENVS)

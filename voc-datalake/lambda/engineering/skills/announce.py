@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Final, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -31,6 +31,7 @@ from engineering.bus.schema import ID, Message, Party, fit_summary, parse
 from engineering.quality_gate.text import redact
 from engineering.skills.store import Announcement, SkillVersion
 from shared.logging import logger
+from shared.timestamps import utc_micro_stamp
 
 #: The types an administrator's decision announces here (``skills/store.py`` ``ANNOUNCED``); a proposal is not one.
 DECISIONS: Final = frozenset({'skill.accepted', 'skill.rolled_back'})
@@ -65,17 +66,13 @@ class Said:
         return out
 
 
-def _iso(at: datetime) -> str:
-    return at.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
-
-
 def decision_message(announcement: Announcement, *, run_id: str, by: str, at: datetime) -> Message:
     """The decision as a checked ``voc-msg/1`` message from the person ``by`` to the run ``run_id``: its id made from
     the change, its summary the announcement's line (credential-shaped text redacted, cut to a summary's bytes)."""
     message = Message(
         event_id=change_event_id(at, announcement.id), ws=announcement.ws, run_id=run_id, thread_id='skills',
         attempt=0, sender=Party('human', by), to=Party('run', run_id), type=announcement.type,
-        summary=fit_summary(redact(announcement.summary)), at=_iso(at))
+        summary=fit_summary(redact(announcement.summary)), at=utc_micro_stamp(at))
     return parse(message.to_dict())
 
 

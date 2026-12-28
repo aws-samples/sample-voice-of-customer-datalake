@@ -13,7 +13,8 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.enrichment_pending import LEASE_SK, REGISTRY_PARTITION
+from shared.enrichment_pending import REGISTRY_PARTITION
+from shared.leases import LEASE_SK
 
 #: How long a lease holds without a renewal (more than one invocation, 15 minutes).
 LEASE_FOR: Final = timedelta(minutes=20)

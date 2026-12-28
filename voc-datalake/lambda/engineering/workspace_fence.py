@@ -27,12 +27,13 @@ from typing import Final
 
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, current_scope
 from shared.tables import get_workspaces_table
+from shared.workspace_ids import WORKSPACE_NOT_ACTIVE
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceStatusCache, scope_from_message, workspace_is_active
 
 __all__ = ['NOT_ACTIVE_CODE', 'NOT_ACTIVE_MESSAGE', 'workspace_open']
 
 #: The refusal's code and its words, the same for every engineering writer.
-NOT_ACTIVE_CODE: Final = 'workspace_not_active'
+NOT_ACTIVE_CODE: Final = WORKSPACE_NOT_ACTIVE
 NOT_ACTIVE_MESSAGE: Final = ('This workspace is not active (it is being deleted): its engineering agents start and '
                              'write nothing more.')
 

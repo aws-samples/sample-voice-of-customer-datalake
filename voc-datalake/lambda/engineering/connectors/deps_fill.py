@@ -29,7 +29,6 @@ import hashlib
 import io
 import json
 import os
-import re
 import secrets
 import tempfile
 import threading
@@ -69,6 +68,7 @@ from engineering.connectors.deps_layout import MAX_LOCKFILE_BYTES, kind_of
 from engineering.connectors.deps_store import FUNCTION_NAME_ENV, DepsStore, LambdaHandOn, S3DepsStore, deps_event
 from engineering.connectors.lockfiles import Artifact, CrateIndex, Lockfile, Pin
 from engineering.connectors.registries import DeadlinePassed, Fetcher, HttpsFetcher, RegistryBusy
+from engineering.runtime.checkpoints import SHA
 from shared.concurrency import ordered_map
 from shared.logging import logger
 
@@ -88,7 +88,7 @@ MAX_LISTING_BYTES: Final = 64 * 1024 * 1024
 #: Directories whose lock files are someone else's (an installed or vendored package's), never a root of the repository.
 SKIPPED_DIRS: Final = frozenset({'node_modules', 'vendor', 'target', '.git', 'dist', 'build', '.venv', 'venv'})
 REFUSED: Final = 'REFUSED'
-_OBJECT_ID: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})\Z')
+_OBJECT_ID: Final = SHA
 
 
 class GitReader(Protocol):

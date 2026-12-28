@@ -32,6 +32,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared.aggregates_check import TOO_LARGE
 from shared.aws import cancelled_by_condition
 from shared.ws_repo import WorkspaceControlRows, WorkspaceScope, control_partition, control_query
 
@@ -54,7 +55,6 @@ PAGE: Final = 100
 HELD: Final = 'held'
 ALREADY_HELD: Final = 'already_held'
 NOT_CANCELLABLE: Final = 'not_cancellable'
-TOO_LARGE: Final = 'too_large'
 
 
 @dataclass(frozen=True)

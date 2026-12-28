@@ -117,7 +117,7 @@ class UnsafeURLError(ValueError):
     Deliberately NOT a `requests.RequestException`: a policy refusal is not a
     network failure, is never retried, and callers that swallow fetch errors
     must not swallow it silently. Raised from inside urllib3's connect too
-    (`_PinnedConnectionMixin`), where a `ValueError` passes through urllib3 and
+    (`_PinnedHTTPConnection`), where a `ValueError` passes through urllib3 and
     requests unwrapped.
     """
 

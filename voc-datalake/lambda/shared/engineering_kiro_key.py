@@ -39,6 +39,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_kiro_listing as listing
+from shared.artifact_ai_mode import UNKNOWN
 from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK, SettingsView, as_view
 from shared.logging import logger
@@ -104,8 +105,6 @@ def stored_listing(table: Any, *, now: int | None = None) -> dict[str, Any]:
 #: What a listing's ask answers: a start's outcome (shared/start_outcome.py: started; one under way already; not
 #: started, and why: refused, or no key); or the runtime out of reach (asking again is safe).
 UNREACHED: Final = 'unreached'
-#: The start's outcome not known (it may have handed the listing on): the lock kept until the listing ends or its cap.
-UNKNOWN: Final = 'unknown'
 
 
 class StartRefused(RuntimeError):

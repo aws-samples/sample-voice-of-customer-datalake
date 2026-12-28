@@ -51,7 +51,8 @@ MAX_COMPARED: Final = 10
 WRITER: Final = 'retrospective'
 #: Who writes a human edits row: the reactions read, trusted code.
 HUMAN_WRITER: Final = 'reactions'
-_COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'reposts', 'review_rounds', 'attempts', 'seconds')
+#: The scorecard row's counts, each a whole number (proposals/wire.py reads them by name).
+SCORE_COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'reposts', 'review_rounds', 'attempts', 'seconds')
 _RUN_KEY: Final = re.compile(r'RUN#(?P<run>[0-9A-HJKMNP-TV-Z]{26})\Z')
 HUMAN_SCHEMA: Final = 'voc-scorecard-human/1'
 HUMAN_PREFIX: Final = 'HUMAN#'
@@ -152,7 +153,7 @@ class ScorecardStore:
             'run_started_at': {'S': run.started_at[:40]}, 'run_ended_at': {'S': run.ended_at[:40]},
             'cost_usd': {'N': str(line.cost_usd)}, 'written_by': {'S': WRITER},
             'written_at': {'S': self.now().isoformat()},
-            **{name: {'N': str(getattr(line, name))} for name in _COUNTS},
+            **{name: {'N': str(getattr(line, name))} for name in SCORE_COUNTS},
             # (8.00.00) where the version came from, as its sessions recorded it: a card is sure of its scope only
             # when every run it reads names one (``VersionCard.scoped_runs``)
             **({'skill_scope': {'S': line.scope[:20]}} if line.scope else {})}

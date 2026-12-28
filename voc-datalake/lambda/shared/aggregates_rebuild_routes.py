@@ -27,9 +27,8 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import aggregates_check, reprocess_changes, reprocess_jobs
 from shared import aggregates_rebuild_jobs as rebuild_jobs
-from shared.api import get_caller_subject
+from shared.api import caller_label, get_caller_subject
 from shared.aws import invoke_lambda_async
-from shared.caller_claims import first_claim
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError
 from shared.forms_v2_draft_routes import aggregates
 from shared.logging import logger, tracer
@@ -48,11 +47,6 @@ REBUILD_FUNCTION_ENV: Final = 'AGGREGATES_REBUILD_FUNCTION'
 FAILED_CHANGES_READ: Final = 'Failed to retrieve what the reprocess changed'
 FAILED_REBUILD_START: Final = 'Failed to start the rebuild'
 FAILED_REBUILD_READ: Final = 'Failed to retrieve the rebuild'
-
-
-def _caller_label(event: dict) -> str:
-    """Who started a job, for the admins' job view (username, else email, else sub)."""
-    return first_claim(event, ('cognito:username', 'username', 'email')) or get_caller_subject(event)
 
 
 @app.get('/settings/categories/reprocess/<job_id>/changes')
@@ -83,7 +77,7 @@ def start_aggregates_rebuild():
     now = datetime.now(UTC)
     date_from, date_to = rebuild_jobs.parse_range(json_object_body(app), now.date())
     table = aggregates()
-    job = rebuild_jobs.start_job(table, date_from=date_from, date_to=date_to, started_by=_caller_label(event),
+    job = rebuild_jobs.start_job(table, date_from=date_from, date_to=date_to, started_by=caller_label(event),
                                  started_by_sub=get_caller_subject(event), now=now, scope=scope)
     if job is None:
         raise ConflictError('A rebuild or a reprocess of these counters is already queued or running')

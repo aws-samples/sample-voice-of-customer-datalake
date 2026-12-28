@@ -158,8 +158,10 @@ from shared.retention import (
     NOT_ERASED_COUNTER,
     PARTICIPANT_COUNTER,
 )
+from shared.status_words import REFUSED
 from shared.timestamps import now_iso
 from shared.workspace_ids import is_workspace_id
+from shared.write_audit import DEPLOYMENT_SCOPE
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, WorkspaceTable, scope_from_message
 
 #: The phase's name (handler.py) and voc-participants' key in the walk's tables.
@@ -168,8 +170,6 @@ STORE_PARTICIPANTS: Final = 'participants'
 SAVED_PREFIX: Final = 'PARTICIPANTS#'
 #: The saved row's string set of ``{scope}#{person id}``.
 SAVED_PEOPLE: Final = 'people'
-#: The scope part of a saved deployment person (never a workspace id: those start ``ws_``).
-DEPLOYMENT_SCOPE: Final = 'deployment'
 #: The most people a cursor carries (to erase, refused), and a final read of the saved row takes at a time.
 MAX_SAVED: Final = 500
 #: How far ahead of now a save sets the saved row's ``ttl``, and an emptied set's (voc-aggregates' TTL then removes
@@ -190,7 +190,6 @@ ASK_PAGE: Final = 100
 #: (reserved, so no source takes it: shared/source_profiles.py ``RECORD_SOURCE_IDS``).
 ASKS_SOURCE: Final = 'asks'
 _PENDING: Final = 'to_erase'
-_REFUSED: Final = 'refused'
 #: The pass's refusals that were a kept index row (counted ``participant_index_rows_kept``, the rest
 #: ``participants_not_erased``), so a retry pass takes each off its own counter.
 _KEPT: Final = 'refused_kept'
@@ -394,11 +393,11 @@ class ParticipantEraser:
         if self._address is None:
             self._run[PARTICIPANTS_WALKED] = True
             return None
-        here = dict(cursor) if cursor else {**workspaces.start(self._run, self._clock), _PENDING: [], _REFUSED: []}
+        here = dict(cursor) if cursor else {**workspaces.start(self._run, self._clock), _PENDING: [], REFUSED: []}
         if only is None and not cursor:
             here[workspaces.DEPLOYMENT_DONE] = False
         pending = checked_entries(here.get(_PENDING), only)
-        refused = checked_entries(here.get(_REFUSED), only)
+        refused = checked_entries(here.get(REFUSED), only)
         kept = checked_entries(here.get(_KEPT), only)
         if pending:
             # A person this pass already refused (found again by a re-walk of a renamed workspace) is not tried twice.
@@ -406,7 +405,7 @@ class ParticipantEraser:
             if reason is not None:
                 refused = self._refused(refused, pending[0])
                 kept = [*kept, pending[0]] if reason == INDEX_KEPT_COUNTER else kept
-            return {**here, _PENDING: pending[1:], _REFUSED: refused, **({_KEPT: kept} if kept else {})}
+            return {**here, _PENDING: pending[1:], REFUSED: refused, **({_KEPT: kept} if kept else {})}
         if only is None and here.get(workspaces.DEPLOYMENT_DONE) is not True:
             return {**here, workspaces.DEPLOYMENT_DONE: True, _PENDING: self._resolve([None])}
         following = self._workspaces_step(here, only)
@@ -462,7 +461,7 @@ class ParticipantEraser:
         workspaces.count(self._run, NOT_ERASED_COUNTER, -(len(refused) - len(kept)))
         workspaces.count(self._run, INDEX_KEPT_COUNTER, -len(kept))
         logger.info('Trying the refused participants again', extra={'refused': len(refused), 'pass': rounds + 1})
-        return {**here, _PENDING: refused, _REFUSED: [], _KEPT: [], _ROUNDS: rounds + 1}
+        return {**here, _PENDING: refused, REFUSED: [], _KEPT: [], _ROUNDS: rounds + 1}
 
     @staticmethod
     def _refused(refused: list[str], entry: str) -> list[str]:

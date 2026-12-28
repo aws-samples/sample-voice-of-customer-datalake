@@ -74,6 +74,8 @@ RUNTIME_ROLE: Final = 'runtime'
 #: The role voc-engineering-start has as a caller (7.47.00): its ``head`` operation and, since 7.52.00,
 #: ``push_approved_docs``, alone.
 START_ROLE: Final = 'start'
+#: The role that maps a repository's packages into the code knowledge base's shards (its harness tools, its end).
+MAPPER: Final = 'mapper'
 #: The agent catalog's roles, as their IAM role names spell them.
 AGENT_ROLES: Final = frozenset({
     'mapper', 'understander', 'hunter', 'fixer', 'builder', 'committer', 'commit-reviewer', 'gate-runner',

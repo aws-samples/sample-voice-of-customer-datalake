@@ -33,7 +33,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from engineering.spend import flow_total_key, keyable, ledger_pk, month_of
+from engineering.spend import ALERT_WRITER, flow_total_key, keyable, ledger_pk, month_of
 from shared.aws import (
     CONDITION_FAILED,
     TRANSACTION_CONFLICT,
@@ -42,9 +42,10 @@ from shared.aws import (
     consistent_item,
 )
 from shared.dynamo_paging import iter_query
+from shared.held_messages import HELD
+from shared.timestamps import utc_iso
 
 HOLD_PREFIX: Final = 'HOLD#'
-HELD: Final = 'held'
 RELEASED: Final = 'released'
 #: How long a hold whose run nobody lists is left to its start before the supervisor gives it back: far past a start's
 #: own time (a Lambda's 15 minutes at most), so a start under way never loses its hold.
@@ -54,7 +55,7 @@ MAX_HOLD_PAGES: Final = 10
 #: Who wrote a change, as the rows record it (D4).
 START: Final = 'runtime/start'
 SETTLE: Final = 'runtime/settle'
-REAPER: Final = 'runtime/supervisor'
+REAPER: Final = ALERT_WRITER
 
 
 @dataclass(frozen=True)
@@ -91,15 +92,11 @@ def hold_key(month: str, flow: str, run_id: str) -> dict[str, str]:
     return {'pk': ledger_pk(month), 'sk': f'{HOLD_PREFIX}{flow}#{run_id}'}
 
 
-def _iso(at: datetime) -> str:
-    return at.astimezone(UTC).isoformat()
-
-
 def take_hold(table: Any, month: str, flow: str, run_id: str, amount: Decimal, *, rev: int, now: datetime) -> Decimal:
     """Hold ``amount`` for ``run_id`` on ``flow``'s ``month``, conditional on the holds' version ``rev`` read with it,
     and answer what is held: ``amount``, or the run's own live hold when it has one already (a retry of its start).
     ``HoldRaced`` when another hold landed since the read (read again); any other AWS error raises."""
-    at = _iso(now)
+    at = utc_iso(now)
     total: dict[str, Any] = {
         'TableName': table.name, 'Key': flow_total_key(month, flow),
         'UpdateExpression': 'ADD held_usd :amount SET hold_rev = :next, hold_at = :at, hold_by = :by',
@@ -143,12 +140,12 @@ def release_hold(table: Any, month: str, flow: str, run_id: str, *, now: datetim
         'UpdateExpression': 'SET #status = :released, released_at = :at, released_by = :by',
         'ConditionExpression': '#status = :held AND amount_usd = :amount',
         'ExpressionAttributeNames': {'#status': 'status'},
-        'ExpressionAttributeValues': {':released': RELEASED, ':held': HELD, ':amount': amount, ':at': _iso(now),
+        'ExpressionAttributeValues': {':released': RELEASED, ':held': HELD, ':amount': amount, ':at': utc_iso(now),
                                       ':by': by}}
     given_back = {
         'TableName': table.name, 'Key': flow_total_key(month, flow),
         'UpdateExpression': 'ADD held_usd :given_back SET hold_at = :at, hold_by = :by',
-        'ExpressionAttributeValues': {':given_back': -amount, ':at': _iso(now), ':by': by}}
+        'ExpressionAttributeValues': {':given_back': -amount, ':at': utc_iso(now), ':by': by}}
     try:
         table.meta.client.transact_write_items(TransactItems=[{'Update': released}, {'Update': given_back}])
     except ClientError as error:

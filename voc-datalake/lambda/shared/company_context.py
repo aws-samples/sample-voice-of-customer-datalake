@@ -49,6 +49,7 @@ from shared.css_values import (  # re-exported: the token editor's ONE rule set
 )
 from shared.design_components import components_text, validate_components
 from shared.dynamo_paging import query_all
+from shared.dynamo_values import dict_entries
 from shared.exceptions import ValidationError
 from shared.ingest_tables import table_view
 from shared.logging import logger
@@ -376,11 +377,6 @@ def validate_reference_request(body: dict) -> dict:
 
 
 # ── Reads ────────────────────────────────────────────────────────────────────
-
-def dict_entries(value: object) -> list:
-    """The dict members of a stored list (anything else, or a non-list, is dropped)."""
-    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
-
 
 def get_company_context(table: Any, *, workspace: WorkspaceScope | None) -> dict:
     """Public view ``{vision, objectives, updated_at, updated_by_username}`` (the workspace's when given)."""

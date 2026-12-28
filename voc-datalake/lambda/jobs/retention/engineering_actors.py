@@ -138,6 +138,7 @@ from jobs.retention.engineering_lineage import (
     runlist_partition,
 )
 from shared.agents_store import META_SK
+from shared.dynamo_values import value_at
 from shared.engineering_people import ENDED, PERSON_PREFIX
 from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
@@ -180,7 +181,7 @@ PAGE: Final = 100
 _LISTED: Final = re.compile(r'\ARUN#[^#\x00-\x1f]{1,64}#([0-9A-HJKMNP-TV-Z]{26})\Z')
 _PART: Final = frozenset({'scope', 'month', 'from', 'listed', 'runs', 'stage', 'at'})
 #: (7.500.00) The part's mark of a run under way being read past its META (True only; a 7.499.00 part has none).
-_LIVE: Final = 'live'
+LIVE: Final = 'live'
 #: (7.589.00) The person's runs and sources (engineering_citations.py ``person_state``), once read: carried.
 CITES: Final = 'cites'
 #: (7.582.00) What the walk does with the first listed run (the module docstring); its objects' state in ``objects``.
@@ -309,13 +310,13 @@ def actors_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
 
 def _next_run(part: dict[str, Any]) -> dict[str, Any]:
     """The part for the listed run after the first (read from its META, in ``detect``)."""
-    return {**{name: value for name, value in part.items() if name not in (_LIVE, REACHED_OBJECTS)},
+    return {**{name: value for name, value in part.items() if name not in (LIVE, REACHED_OBJECTS)},
             'runs': part['runs'][1:], 'stage': 0, 'at': None, _MODE: DETECT}
 
 
 def _reached(part: dict[str, Any], walked: str, run_id: str) -> dict[str, Any]:
     """The part that deletes the first listed run's objects (its children read first)."""
-    return {**{name: value for name, value in part.items() if name != _LIVE}, 'stage': 0, 'at': None, _MODE: REACHED_OBJECTS,
+    return {**{name: value for name, value in part.items() if name != LIVE}, 'stage': 0, 'at': None, _MODE: REACHED_OBJECTS,
             REACHED_OBJECTS: {'children': False, 'from': None, 'prefixes': engineering_objects.run_prefixes(walked, run_id),
                       'after': None, 'held': False}}
 
@@ -337,9 +338,9 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
     rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
                                  **merged(sort_key(SK_BEGINS, {':sk': prefix}),
                                           engineering_messages.READ if conversation else _ROW_READ))
-    if part.get(_LIVE) or mode == DETECT:
+    if part.get(LIVE) or mode == DETECT:
         if _page_names(rows, conversation, people, text):
-            if not part.get(_LIVE):
+            if not part.get(LIVE):
                 return _reached(part, walked, run_id)
             _count_under_way(run, part)
             return _next_run(part)
@@ -355,7 +356,7 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
     # way read clean is noted for the scope's late pass (8.00.00, G71: engineering_late.py).
     if stage < len(ROW_PREFIXES):
         return {**part, 'stage': stage + 1, 'at': None}
-    return _next_run(engineering_late.noted_clean(part) if part.get(_LIVE) else part)
+    return _next_run(engineering_late.noted_clean(part) if part.get(LIVE) else part)
 
 
 def _count_under_way(run: dict[str, Any], part: Mapping[str, Any]) -> None:
@@ -378,7 +379,7 @@ def _live_meta_step(run: dict[str, Any], tables: Mapping[str, Any], walked: str,
     if citing:
         _count_under_way(run, part)
         return _next_run(part)
-    return {**part, 'stage': 1, 'at': None, _LIVE: True, _MODE: DETECT} if people else _next_run(part)
+    return {**part, 'stage': 1, 'at': None, LIVE: True, _MODE: DETECT} if people else _next_run(part)
 
 
 def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked: str, part: dict[str, Any],
@@ -407,7 +408,7 @@ def _meta_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked
     # person, so a rerun reads it again and finishes (the list row's update then misses on its marker). Cleared
     # the other way, a rerun would read the META's marker and never match the list row again.
     list_row = {'pk': runlist_partition(walked, part['month']), 'sk': listed,
-                PARENT: {'by': _value_at(meta, _PARENT_BY)}}
+                PARENT: {'by': value_at(meta, _PARENT_BY)}}
     _clear(run, view, list_row, (_PARENT_BY,), people, started)
     _clear(run, view, meta, META_PATHS, people, started)
     return {**part, 'stage': 1, 'at': None}
@@ -501,14 +502,6 @@ def _ended(view: Any, walked: str, run_id: str) -> bool:
     return bool(rows) and rows[0].get('status') in ENDED
 
 
-def _value_at(row: Mapping[str, Any], path: tuple[str, ...]) -> object:
-    """The value at ``path`` of ``row`` (None where a step is missing or not a map)."""
-    value: object = row
-    for name in path:
-        value = value.get(name) if isinstance(value, Mapping) else None
-    return value
-
-
 def _erased_value(value: object, people: Collection[str]) -> str | None:
     """What ``value`` becomes when it names the person: one of their subs, the marker; the board's ``human:<sub>``,
     ``human:`` and the marker; None for any other value (another person's, an agent's, the runtime's)."""
@@ -523,7 +516,7 @@ def _erased_value(value: object, people: Collection[str]) -> str | None:
 
 def _names(row: Mapping[str, Any], paths: tuple[tuple[str, ...], ...], people: Collection[str]) -> bool:
     """Whether any of ``paths`` of ``row`` names the person (``_erased_value``'s match)."""
-    return any(_erased_value(_value_at(row, path), people) is not None for path in paths)
+    return any(_erased_value(value_at(row, path), people) is not None for path in paths)
 
 
 def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[tuple[str, ...], ...],
@@ -532,7 +525,7 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], paths: tuple[
     (``started`` called first; each counted; a row whose value differs, or that is gone, is left)."""
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
     for path in paths:
-        value = _value_at(row, path)
+        value = value_at(row, path)
         marker = _erased_value(value, people)
         if marker is None:
             continue
@@ -571,16 +564,16 @@ def _clear_message(run: dict[str, Any], view: Any, row: Mapping[str, Any], peopl
 def _checked(carried: object, scopes: Sequence[str]) -> dict[str, Any]:
     """A carried part, checked (the module docstring's cursor; ``scope`` an index into ``scopes``, the run's in the
     walk's scope: ``actor_scopes``); ValueError otherwise."""
-    if not isinstance(carried, Mapping) or frozenset(carried) - {_LIVE, _MODE, REACHED_OBJECTS, CITES,
+    if not isinstance(carried, Mapping) or frozenset(carried) - {LIVE, _MODE, REACHED_OBJECTS, CITES,
                                                                   *engineering_late.KEYS} != _PART:
         raise ValueError(_BAD_PART)
     late = engineering_late.checked(carried, _LISTED, _BAD_PART)   # (8.00.00, G71)
     mode = carried.get(_MODE, DETECT if carried['stage'] == 0 else CLEAR)   # (a part from before 7.582.00)
     if mode not in _MODES or (mode == REACHED_OBJECTS) != (REACHED_OBJECTS in carried) or (
-            mode == REACHED_OBJECTS and (_LIVE in carried or not carried['runs'] or engineering_late.LATE in late)):
+            mode == REACHED_OBJECTS and (LIVE in carried or not carried['runs'] or engineering_late.LATE in late)):
         raise ValueError(_BAD_PART)   # (the late pass reaches no run's objects: it only reads)
     index, stage, runs = carried['scope'], carried['stage'], carried['runs']
-    if _LIVE in carried and (carried[_LIVE] is not True or stage == 0 or not runs):
+    if LIVE in carried and (carried[LIVE] is not True or stage == 0 or not runs):
         raise ValueError(_BAD_PART)   # (only a run under way read past its META carries it)
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(scopes):
         raise ValueError(_BAD_PART)
@@ -593,7 +586,7 @@ def _checked(carried: object, scopes: Sequence[str]) -> dict[str, Any]:
         raise ValueError(_BAD_PART)
     return {'scope': index, 'month': checked_month(carried['month'], _BAD_PART), 'from': checked_key(carried['from']),
             'listed': carried['listed'], 'runs': list(runs), 'stage': stage, 'at': checked_key(carried['at']),
-            **({_LIVE: True} if _LIVE in carried else {}), _MODE: mode, **late,
+            **({LIVE: True} if LIVE in carried else {}), _MODE: mode, **late,
             **({CITES: engineering_citations.checked_state(carried[CITES])} if CITES in carried else {}),
             **({REACHED_OBJECTS: _checked_objects(carried[REACHED_OBJECTS], scopes[index],
                                                   str(runs[0]).rsplit('#', 1)[-1])} if mode == REACHED_OBJECTS

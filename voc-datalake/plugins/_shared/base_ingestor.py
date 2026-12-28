@@ -61,6 +61,7 @@ from shared.quarantine import quarantine_message
 from shared.run_rows import scheduled_run_partition, scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
 from shared.workspace_credentials import MalformedCredentials
+from shared.workspace_ids import WORKSPACE_NOT_ACTIVE
 from shared.workspace_plugins import workspaces_with_plugin
 from shared.workspaces_native import workspaces_native
 from shared.ws_repo import (
@@ -250,9 +251,6 @@ def fan_out_once(plugin_id: str, event: Mapping) -> None:
         metrics.add_metric(name="IngestFanOutFailures", unit="Count", value=1)
 
 
-#: The reason a run in a workspace that is not active is refused with (``run_in_workspace``); an S3-triggered plugin
-#: reads it to hand a late upload to the workspace's delete (_shared/late_uploads.py, 8.00.00 G108).
-WORKSPACE_NOT_ACTIVE = "workspace_not_active"
 
 
 def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]) -> dict:

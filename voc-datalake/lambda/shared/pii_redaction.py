@@ -47,6 +47,9 @@ from botocore.config import Config
 from shared.logging import logger, metrics
 from shared.usage_meter import meter_service_client
 
+#: What stands in for a text no policy lets be kept.
+WITHHELD_TEXT: Final = '[withheld]'
+
 __all__ = [
     'EntityModelFailed',
     'comprehend_language',

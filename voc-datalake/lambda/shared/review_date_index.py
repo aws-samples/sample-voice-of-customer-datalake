@@ -34,7 +34,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.batch_get import batch_get_all
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT, review_date_partition
-from shared.indexes import FEEDBACK_BY_REVIEW_DATE_INDEX
+from shared.indexes import FEEDBACK_BY_REVIEW_DATE_INDEX, TABLE_KEY
 from shared.logging import logger
 from shared.scoped_query import query_partition
 from shared.tables import get_aggregates_table
@@ -55,7 +55,7 @@ MAX_WINDOW_DAYS: Final = 3660
 #: Keys of one index page: its keys only are projected, so a page holds far more than a full row's.
 _PAGE_LIMIT: Final = 1000
 #: The table keys a row needs to be read back.
-_TABLE_KEYS: Final = ('pk', 'sk')
+_TABLE_KEYS: Final = TABLE_KEY
 
 #: What this container read of the marks, by scope ('' the deployment's): ``(not-ready-until, ready)``.
 _ready: dict[str, tuple[float, bool]] = {}

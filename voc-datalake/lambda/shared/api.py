@@ -15,6 +15,7 @@ from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConf
 
 from shared import deployment_freeze, deployment_freeze_routes, http_cache
 from shared.app_clients import require_app_client
+from shared.caller_claims import first_claim
 from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_override import redact_category_overrides
 from shared.deployment_freeze import DeploymentMoving
@@ -363,6 +364,11 @@ def get_caller_subject(event: dict) -> str:
     if sub:
         return sub
     raise AuthorizationError('Caller identity could not be determined')
+
+
+def caller_label(event: dict) -> str:
+    """Who started a job, for the admins' job view (username, else email, else sub)."""
+    return first_claim(event, ('cognito:username', 'username', 'email')) or get_caller_subject(event)
 
 
 def is_admin(event: dict) -> bool:

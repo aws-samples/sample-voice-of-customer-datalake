@@ -44,8 +44,10 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from jobs.workspace_export.zip_stream import BadEntryName, entry_name
+from shared.aggregates_check import TOO_LARGE
 from shared.carried_values import count_of
 from shared.design_assets import SVG_TYPE
+from shared.status_words import GONE
 from shared.ws_repo import WorkspaceScope, s3_prefix
 
 __all__ = ['ENTITY', 'MAX_OBJECT_BYTES', 'ObjectsState', 'entry_for', 'manifest_section', 'stored']
@@ -88,10 +90,8 @@ _STORED_EXTENSIONS: Final = frozenset({
     'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'epub', 'jar', 'gz', 'tgz',
 })
 
-TOO_LARGE: Final = 'too_large'
 TOO_SLOW: Final = 'too_slow'
 BAD_NAME: Final = 'bad_name'
-GONE: Final = 'gone'
 _REASONS: Final = {
     TOO_LARGE: 'Larger than 3 GiB: too large to copy within one invocation of the export job.',
     TOO_SLOW: 'Too slow to copy within one invocation of the export job at the rate this export measured.',

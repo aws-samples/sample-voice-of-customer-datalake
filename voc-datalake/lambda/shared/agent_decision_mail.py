@@ -38,11 +38,11 @@ from shared.exceptions import AuthorizationError, ValidationError
 from shared.ingest_tables import scoped_calls
 from shared.request_body import require_known_change
 from shared.scoped_query import iter_partition
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import USER_PARTITION_PREFIX, WorkspaceScope
 
 #: The deployment's partition, and the part of a workspace's (``WS#{ws}#AGENTMAIL``).
 AGENT_MAIL_PK: Final = 'AGENTMAIL'
-PREFERENCE_PREFIX: Final = 'USER#'
+PREFERENCE_PREFIX: Final = USER_PARTITION_PREFIX
 SENT_PREFIX: Final = 'SENT#'
 DAY_PREFIX: Final = 'DAY#'
 #: Set to ``ENABLED_VALUE`` on the settings API by the CDK with ``-c emailFrom`` only (lib/stacks/api-data-lambdas.ts).

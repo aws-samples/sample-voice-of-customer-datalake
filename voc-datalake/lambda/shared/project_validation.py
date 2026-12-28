@@ -31,7 +31,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from shared.actor_stamp import stamped_actor
+from shared.actor_stamp import NO_ACTOR, stamped_actor
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
@@ -50,8 +50,6 @@ from shared.ws_repo import WorkspaceScope
 PLAN_TYPE: Final = VALIDATION_PLAN_TYPE
 RUN_TYPE: Final = VALIDATION_RUN_TYPE
 REPORT_TYPE: Final = VALIDATION_REPORT_TYPE
-#: The block's ``updated_by`` when the write names no actor (as before: empty, never invented).
-_NO_ACTOR: Final = {'sub': '', 'kind': ''}
 
 CRITERION_ID: Final = re.compile(r'c[0-9a-f]{6}')
 TASK_ID: Final = re.compile(r't[0-9a-f]{6}')
@@ -199,7 +197,7 @@ def _write_block(table: Any, project_id: str, stored: Mapping[str, Any], changes
                  actor: Mapping[str, str], reason: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
     revision = int(stored.get('revision') or 0)
     block = {**stored, **changes, 'revision': revision + 1, 'updated_at': now_iso(),
-             'updated_by': stamped_actor(actor, fallback=_NO_ACTOR),
+             'updated_by': stamped_actor(actor, fallback=NO_ACTOR),
              'reason': reason}
     names = {**PROJECT_WRITABLE_ATTRIBUTE_NAMES, '#validation': _BLOCK}
     values: dict[str, Any] = {**PROJECT_WRITABLE_ATTRIBUTE_VALUES, ':block': to_dynamo(block)}

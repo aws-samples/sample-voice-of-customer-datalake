@@ -24,10 +24,11 @@ from typing import Any, Final
 from engineering.learning.retrospective import VERSION_LABEL
 from engineering.learning.scorecard import ScorecardError, score_pk
 from engineering.rows import amount_attr, get_row, run_rows_between, string_attr
+from shared.agent_ids import RUN_SK_PREFIX
 
 #: The learning loop's outcomes one report lists (the loop takes at most three failures a run to the coach).
 MAX_LEARNED: Final = 20
-_RUN: Final = 'RUN#'
+_RUN: Final = RUN_SK_PREFIX
 #: The counts compared, as the scorecard row names them.
 _COUNTS: Final = ('tasks_done', 'tasks_failed', 'needs_human', 'attempts')
 NOT_WRITTEN: Final = "this run's scorecard is not written yet"

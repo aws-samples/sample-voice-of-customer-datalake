@@ -103,13 +103,9 @@ def end_marker(name: str) -> str:
     return f'<!-- catalogue:{name}:end -->'
 
 
-def _cell(text: str) -> str:
-    return text.replace('|', '\\|').replace('\n', ' ')
-
-
 def _row(entry: dict[str, Any]) -> str:
     flags = [*(['always'] if entry['always_present'] else []), *(['key'] if entry['key'] else [])]
-    cells = [f"`{entry['name']}`", entry['type'], _cell(entry['meaning']), ', '.join(entry['set_by']), entry['pii'],
+    cells = [f"`{entry['name']}`", entry['type'], feedback_catalogue.table_cell(entry['meaning']), ', '.join(entry['set_by']), entry['pii'],
              ', '.join(f'`{value}`' for value in entry.get('values', [])), ' '.join(flags)]
     return f"| {' | '.join(cells)} |"
 

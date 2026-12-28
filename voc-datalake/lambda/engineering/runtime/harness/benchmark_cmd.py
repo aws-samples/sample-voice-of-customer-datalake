@@ -42,6 +42,7 @@ from engineering.benchmark.exchange import (
 )
 from engineering.benchmark.process import MAX_WHY, Executor, Outcome, open_to_group, printable
 from engineering.benchmark.runner import CaseView, run_suite
+from engineering.runtime.harness.runner_client import ENV
 from engineering.runtime.harness.skills import Skill
 from engineering.runtime.harness.tools import Runs
 
@@ -49,7 +50,6 @@ from engineering.runtime.harness.tools import Runs
 EVALS: Final = '/opt/voc/evals'
 #: Where a benchmark's copies are made: the session's ``/work``, which ``code`` may reach (the ``work`` group's).
 SCRATCH_BASE: Final = '/work/bench'
-ENV: Final = '/usr/bin/env'
 EXIT_FAILED: Final = 1
 
 

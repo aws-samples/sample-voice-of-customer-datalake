@@ -26,10 +26,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.connectors.issues_sync import PLUGIN
 from shared.model_fallback import error_code
+from shared.shared_secret_writes import CURRENT
 from shared.workspace_ids import credentials_parameter_name
 
-CURRENT: Final = 'AWSCURRENT'
-PREVIOUS: Final = 'AWSPREVIOUS'
 #: The shared secret's limit (shared/aws.py SECRET_STRING_MAX_BYTES) and a standard-tier parameter's.
 SECRET_MAX_BYTES: Final = 65536
 PARAMETER_MAX_BYTES: Final = 4096

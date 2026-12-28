@@ -31,13 +31,14 @@ from shared.feature_requests_store import (
     get_request,
     has_requests,
 )
+from shared.request_body import FLAG_VALUES
 from shared.ws_repo import WorkspaceScope
 
 # Under API Gateway's 29 s cut, leaving room for the count and the board delete after the loop.
 DELETE_BUDGET_SECONDS: Final = 20.0
 DELETE_PAGE: Final = 100
 BOARD_NOT_EMPTY: Final = 'board_not_empty'
-_WITH_REQUESTS_VALUES: Final = {'true': True, '1': True, 'false': False, '0': False}
+_WITH_REQUESTS_VALUES: Final = FLAG_VALUES
 
 
 @dataclass(frozen=True)

@@ -169,6 +169,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.focus_group_documents import FOCUS_GROUP_TYPE
+from shared.http_statuses import NOT_FOUND_MESSAGE
 from shared.human_documents import HUMAN_DOC_TYPES
 from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
@@ -179,6 +180,7 @@ from shared.prioritization_ballots import ballots_moved, ballots_pk, board_ballo
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
     BALLOT_TRANSACT_ROW_INDEX,
+    LEGACY_SCORES_SK,
     PRIORITIZATION_PK,
     ROW_BALLOT_WRITES_FIELD,
     ROW_FROZEN_AT_FIELD,
@@ -572,7 +574,7 @@ NOT_PER_WORKSPACE_YET_CODE: Final = project_request_scope.NOT_PER_WORKSPACE_YET_
 
 
 #: The answer to a path no route of the projects API matches.
-UNKNOWN_ROUTE: Final = 'Not found'
+UNKNOWN_ROUTE: Final = NOT_FOUND_MESSAGE
 
 
 def not_per_workspace_yet(method: str, template: str) -> str:
@@ -1942,7 +1944,6 @@ def _delete_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope |
 # The pre-ballot item: one map of document_id -> score, written by every
 # reviewer. Read through (INVARIANT: nothing looks lost) and migrated away entry
 # by entry on first write, so there is no migration script to run.
-LEGACY_SCORES_SK = 'SCORES'
 
 REVIEWER_KIND_USER = 'user'
 

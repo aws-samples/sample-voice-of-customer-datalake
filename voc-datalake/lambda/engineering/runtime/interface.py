@@ -19,6 +19,8 @@ from engineering.connectors.identity import AGENT_ROLES as ROLES
 from engineering.connectors.identity import DEFAULT_WORKSPACE as DEFAULT_ENGINEERING_SCOPE
 from engineering.connectors.identity import WORKSPACE_ENV, current_ws
 
+#: An issue's or a pull request's number on a repository host (the broker's hosts, the harness's handed numbers).
+HOST_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
 MAX_ID_LENGTH: Final = 63
 #: An AgentCore session lives at most 8 hours (its runtime's ``maxLifetime``): no agent and no command outlives it
 #: without a continuation (the supervisor's, at 7 h 30 by default: ``caps.Timings.pause_after``).

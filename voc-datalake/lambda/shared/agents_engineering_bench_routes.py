@@ -32,12 +32,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_gate import require_engineering_admin
 from shared.exceptions import ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
+from shared.http_statuses import NOT_FOUND_MESSAGE
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
 
 __all__ = ['app']
 
-NOT_FOUND: Final = 'Not found'
+NOT_FOUND: Final = NOT_FOUND_MESSAGE
 UNREACHABLE: Final = "the connection's benchmark cases could not be read or saved: retry"
 BODY: Final = '{expected_version, case: {record, files}, reason?} or {expected_version, retired: true, reason?}'
 _ERRORS: Final = {'invalid': ValidationError, 'not_found': NotFoundError, 'conflict': ConflictError}

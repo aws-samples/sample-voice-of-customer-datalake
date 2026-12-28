@@ -29,10 +29,9 @@ from datetime import datetime
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
-from botocore.exceptions import ClientError
 
 from shared import mcp_global_tokens as gt
-from shared.aws import is_conditional_check_failure
+from shared.aws import put_new
 from shared.batch_get import BATCH_GET_MAX_KEYS, batch_get_all
 from shared.exceptions import ServiceError
 from shared.logging import logger
@@ -87,17 +86,6 @@ def pointer_for(row: Mapping[str, Any]) -> dict[str, str] | None:
         return None
 
 
-def _put_fresh(table: Any, item: Mapping[str, Any]) -> bool:
-    """A create-only put; False when the row is there already (written meanwhile: nothing overwritten)."""
-    try:
-        table.put_item(Item=dict(item), ConditionExpression=_FRESH)
-    except ClientError as error:
-        if is_conditional_check_failure(error):
-            return False
-        raise
-    return True
-
-
 def _present(table: Any, pointers: list[dict[str, str]]) -> set[str]:
     """The sort keys of the pointers already there (one consistent BatchGetItem per 100, failing closed)."""
     if not pointers:
@@ -121,7 +109,7 @@ def _index_page(table: Any, page: list[dict], found: IndexPass) -> None:
             continue
         if found.written >= MAX_POINTERS_PER_PASS:
             found.left += 1
-        elif _put_fresh(table, pointer):
+        elif put_new(table, pointer, _FRESH):
             found.written += 1
 
 
@@ -134,8 +122,8 @@ def index_pass(table: Any, subject: str, now: datetime) -> IndexPass:
         found.rows.extend(row for row in page if row.get('created_by') == subject)
         _index_page(table, page, found)
     if found.left == 0:
-        _put_fresh(table, {**MARK_KEY, 'completed_at': now.isoformat(), 'token_rows': found.token_rows,
-                           'skipped_malformed': found.skipped_malformed, 'by': 'voc-mcp-tokens-api'})
+        put_new(table, {**MARK_KEY, 'completed_at': now.isoformat(), 'token_rows': found.token_rows,
+                        'skipped_malformed': found.skipped_malformed, 'by': 'voc-mcp-tokens-api'}, _FRESH)
         found.complete = True
         logger.info('The MCP tokens creator index is complete', extra={
             'token_rows': found.token_rows, 'pointers_written': found.written,

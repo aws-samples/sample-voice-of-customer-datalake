@@ -48,6 +48,7 @@ from engineering.runtime.interface import (
     check_id,
     check_run_id,
 )
+from engineering.runtime.step_time import step_deadline
 
 # (the listing's cap and its results' partition: the API's lock's own, one home, 15 minutes and KIRO_LISTING#)
 from shared.engineering_kiro_listing import CAP_SECONDS, listing_partition
@@ -146,13 +147,6 @@ class Ports:
     #: (8.00.00) Tells the listing's starter its outcome once it ended (step 5); None tells no one.
     ended: Callable[[State, str], None] | None = None
 
-    def deadline(self) -> float:
-        """When this step stops polling: ``STEP_SECONDS`` from now, or sooner, so its last call, the VM's end or the
-        hand-on, and the row still fit in the function's time (``RESERVE_SECONDS``)."""
-        now = self.clock()
-        bound = now + STEP_SECONDS
-        return bound if self.time_left is None else min(bound, now + self.time_left() - RESERVE_SECONDS)
-
 
 def _result(state: State, listing: Listing, now: float) -> dict[str, Any]:
     """The one row a listing writes, in the running scope's results' partition: its names, when, the pinned CLI and
@@ -195,7 +189,7 @@ class _Held:
 def _advance(held: _Held, ports: Ports) -> str:
     """The step's work, each change kept in ``held`` as it happens (so ``step`` ends the VM it started): its outcome."""
     listing: Listing | None
-    deadline = ports.deadline()   # (from the step's start: the VM's start and hand-over count against it)
+    deadline = step_deadline(ports.clock, ports.time_left, step=STEP_SECONDS, reserve=RESERVE_SECONDS)   # (from the step's start: the VM's start and hand-over count against it)
     if ports.clock() - held.state.started_at >= CAP_SECONDS:
         listing = Listing(models=(), unread=CAPPED)
     else:

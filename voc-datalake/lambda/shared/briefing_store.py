@@ -49,17 +49,17 @@ from shared.request_body import reject_unknown_fields
 from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import ISO_DAY_RE
 from shared.update_expressions import set_clause
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import USER_PARTITION_PREFIX, WorkspaceScope
 
 BRIEF_PK_PREFIX: Final = 'BRIEF#'
 ORG_PK_PREFIX: Final = 'BRIEFORG#'
 SUBSCRIBERS_PK: Final = 'BRIEFSUB'
-SUBSCRIBER_SK_PREFIX: Final = 'USER#'
+SUBSCRIBER_SK_PREFIX: Final = USER_PARTITION_PREFIX
 #: The partition of voc-retention's backfill row of the citation index (module docstring).
 INDEX_PK: Final = 'BRIEFINDEX'
 #: A workspace's one brief partition (``WS#{ws}#BRIEF``) and the sort-key prefixes of its four kinds of row.
 WORKSPACE_PART: Final = 'BRIEF'
-READER_SK_PREFIX: Final = 'USER#'
+READER_SK_PREFIX: Final = USER_PARTITION_PREFIX
 ORG_SK_PREFIX: Final = 'ORG#'
 WORKSPACE_SUBSCRIBER_SK_PREFIX: Final = 'SUB#'
 PREFERENCES_SK_PREFIX: Final = 'PREF#'

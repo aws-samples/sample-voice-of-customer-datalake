@@ -38,6 +38,7 @@ from shared import agent_run_decisions as decisions
 from shared import plans_store as ps
 from shared.agent_runs_scope import run_scope
 from shared.aws import get_dynamodb_resource
+from shared.dynamo_values import string_list
 from shared.e2e_tag import with_test_run_tag
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
@@ -238,10 +239,6 @@ def _record_result(agent_id: str, run_id: str, node: Node, result: dict) -> None
             )
 
 
-def _ordered_ids(value: Any) -> list[str]:
-    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
-
-
 def _pick_next(graph: WorkflowGraph, queue: list[str], done: set[str]) -> Node | None:
     """The next queued node to run: one whose forward predecessors all ran.
 
@@ -279,8 +276,8 @@ def _next_after(agent: dict, run: dict, graph: WorkflowGraph, node: Node, outcom
     loop_rounds = dict(run.get('loop_rounds') or {})
     if outcome in FAILING_OUTCOMES and count_round:
         _count_round(agent, run, graph, node, loop_rounds)
-    done = {*_ordered_ids(run.get('done_nodes')), node.id}
-    queue = [n for n in _ordered_ids(run.get('pending_nodes')) if n != node.id]
+    done = {*string_list(run.get('done_nodes')), node.id}
+    queue = [n for n in string_list(run.get('pending_nodes')) if n != node.id]
     successors = graph.next_nodes(node.id, outcome)
     if not successors and outcome in FAILING_OUTCOMES:
         # No fail path, so "another round" could not run: the payload names no loop.

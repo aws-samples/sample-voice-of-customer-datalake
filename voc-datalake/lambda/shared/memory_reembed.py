@@ -28,7 +28,7 @@ from shared.aws import get_sqs_client, is_conditional_check_failure
 from shared.embeddings import embed_text
 from shared.ingest_tables import table_view
 from shared.logging import logger, metrics
-from shared.memory_store import encode_embedding
+from shared.memory_store import MEMORY_SK_PREFIX, encode_embedding
 from shared.scoped_keys import named_in
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
 
@@ -37,7 +37,7 @@ __all__ = ['KIND_REEMBED', 'process', 'reembed_message', 'request']
 KIND_REEMBED: Final = 'reembed'
 QUEUE_ENV: Final = 'MEMORY_EXTRACT_QUEUE_URL'
 #: A memory's sort key, and the part of its partition key that every memory partition holds (shared/memory_store.py).
-_MEMORY_PREFIX: Final = 'MEM#'
+_MEMORY_PREFIX: Final = MEMORY_SK_PREFIX
 
 
 def reembed_message(key: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any]:

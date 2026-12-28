@@ -21,7 +21,7 @@ PLAN_ACTOR_KIND: Final = 'plan'
 PLAN_ID_FIELD: Final = 'plan_id'
 #: A job config's field naming who asked for the job (its route's caller), for the rows the job writes.
 REQUESTED_BY_CONFIG: Final = 'requested_by'
-_NO_ACTOR: Final = {'sub': '', 'kind': ''}
+NO_ACTOR: Final = {'sub': '', 'kind': ''}
 
 
 def _bounded(value: object) -> str:
@@ -44,5 +44,5 @@ def stored_actor(value: object) -> dict[str, str] | None:
     started before its route recorded it)."""
     if not isinstance(value, Mapping):
         return None
-    stamped = stamped_actor({str(key): field for key, field in value.items()}, fallback=_NO_ACTOR)
+    stamped = stamped_actor({str(key): field for key, field in value.items()}, fallback=NO_ACTOR)
     return stamped if stamped['sub'] and stamped['kind'] else None

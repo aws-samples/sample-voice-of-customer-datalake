@@ -26,13 +26,17 @@ shared/url_policy.py only: the Agents API, the broker and the cache image all sh
 from __future__ import annotations
 
 import http.client
-import ipaddress
 import re
 from collections.abc import Callable
 from typing import Any, Final
 from urllib.parse import urlsplit
 
-from shared.url_policy import BlockedDestinationError, connect_to_validated_address, public_addresses
+from shared.url_policy import (
+    BlockedDestinationError,
+    PinnedConnectionMixin,
+    is_ip_literal,
+    public_addresses,
+)
 
 #: The instance a connection that names none reaches (every connection saved before 8.00.00).
 DEFAULT_HOST: Final = 'gitlab.com'
@@ -85,21 +89,13 @@ def _address_of(text: str) -> str:
     return name
 
 
-def _is_ip_address(name: str) -> bool:
-    try:
-        ipaddress.ip_address(name)
-    except ValueError:
-        return False
-    return True
-
-
 def parse_host(value: object) -> str:
     """The instance ``value`` names, as stored (a lower-case DNS name), or ``HostRefused`` saying why it is not one
     (the module's rule, without the resolution: ``require_public``)."""
     if not isinstance(value, str) or not value.strip():
         raise _refused('is text')
     name = _address_of(value.strip().lower())
-    if _is_ip_address(name):
+    if is_ip_literal(name):
         raise _refused('is an IP address')
     # (a special-use name is named so even with one label: ``localhost``)
     if any(name == suffix or name.endswith(f'.{suffix}') for suffix in RESERVED_SUFFIXES):
@@ -141,11 +137,7 @@ def require_public(host: str,
         raise HostRefused(f'{_FIELD} {host} could not be resolved: check its name') from None
 
 
-class PinnedHTTPSConnection(http.client.HTTPSConnection):
+class PinnedHTTPSConnection(PinnedConnectionMixin, http.client.HTTPSConnection):
     """``http.client``'s HTTPS connection whose socket goes through url_policy's ``connect_to_validated_address``: one
     lookup, every answer public, the peer checked. ``self.host`` stays the name, so the ``Host`` header, SNI and the
     certificate's check use it (api/scrapers_handler.py's pin, for one host)."""
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = connect_to_validated_address

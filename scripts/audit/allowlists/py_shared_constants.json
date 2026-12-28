@@ -45,16 +45,8 @@
       "reason": "Crockford base32, the ULID alphabet, in the bus's message ids, the platform's workspace ids and an engineering run's id the agents' heartbeat mints (7.47.00): a fixed standard each module spells privately; the bus ships in the engineering functions without the platform module (7.35.00 merge), and the heartbeat ships without engineering/ (its bundle is agents/ and shared/)"
     },
     {
-      "key": "ACCESS_SK_PREFIX|READER_SK_PREFIX|SUBSCRIBER_SK_PREFIX|USER_PARTITION_PREFIX::*",
-      "reason": "five unrelated keys that happen to start with the user namespace: a conversations partition, a briefing subscriber row, a workspace brief partition's reader rows (8.00.00, shared/briefing_store.py), a category-access row and a member's voc-workspaces inverse row (the workspace layer builds it to delete it, shared/ws_repo.py WorkspaceControlRows)"
-    },
-    {
       "key": "COMPLETED::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
       "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles; equal status words are not one contract"
-    },
-    {
-      "key": "FAILED::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
-      "reason": "assist jobs and workspace deletes are separate job kinds with their own lifecycles"
     },
     {
       "key": "RUNNING::lambda/shared/assist_jobs.py,lambda/shared/workspace_deletes.py",
@@ -173,10 +165,6 @@
       "reason": "the stop reasons that are a model declining (7.607.00): shared/product_extract_model.py keeps the one home for the product extract; the harness's Converse loop runs in the engineering images, which ship without shared/product_extract_model.py (test_engineering_images.py SHIPPED_SHARED), so it keeps its own copy; test_engineering_model_fallback.py test_the_harnesss_refusals_are_the_product_extracts holds the two equal"
     },
     {
-      "key": "PENDING::lambda/engineering/run_requests.py,lambda/shared/assist_jobs.py",
-      "reason": "an engineering run request waiting for an administrator (engineering/run_requests.py, 7.53.00) and an assist job its worker has not claimed yet (shared/assist_jobs.py, voc-jobs): the same word for two lifecycles whose states move apart (a request is confirmed, declined or expired; a job runs, then completes or fails)"
-    },
-    {
       "key": "FORM_LOOKUP_PREFIX|_FORM_PREFIX::lambda/api/feedback_form_handler.py,lambda/shared/trial_pause.py,lambda/shared/ws_repo.py",
       "reason": "the same text in two key spaces: a form's own row in its forms partition (FORM#{id}, which the handler's list and a trial's pause, shared/trial_pause.py 7.71.00, read with begins_with) and a workspace form's public-id lookup row in voc-workspaces (ws_repo.py); a change to one must not move the other"
     },
@@ -197,10 +185,6 @@
       "reason": "a Documents Library item's slug guard, a sort key inside one library partition of voc-projects (shared/library_keys.py, 7.62.00), and a workspace's slug guard, a partition of voc-workspaces (shared/ws_repo.py): the same word in two tables, separate keys and lifecycles"
     },
     {
-      "key": "FEEDBACK_BY_DATE_POSITION|INDEX_ATTRIBUTES|LISTING_KEYS::lambda/jobs/retention/boards.py,lambda/jobs/retention/registries.py,lambda/shared/indexes.py",
-      "reason": "what the retention worker's IAM lets its registries check read of voc-projects' gsi1-by-type (jobs/retention/registries.py, 7.93.00; held to lib/stacks/retention-worker.ts PROJECTS_INDEX_ATTRIBUTES by a test), what it lets a workspace's own erasure read of voc-feature-requests' listing (jobs/retention/boards.py LISTING_KEYS, 7.506.00; held to lib/stacks/retention-board-grants.ts BOARD_LISTING_ATTRIBUTES), and a voc-feedback row's key and gsi1-by-date position, the workspace export's resume key and the reprocess day walk's cursor (shared/indexes.py FEEDBACK_BY_DATE_POSITION, 7.94.00): the three tables name their keys and gsi1's alike, three tables and three rules that move apart"
-    },
-    {
       "key": "MODES|TRIES_AGAIN::lambda/engineering/runtime/restart.py,lambda/engineering/runtime/run_signals.py",
       "reason": "the same two words in two vocabularies: how a person starts a child run of an ended run (engineering/runtime/restart.py MODES, 7.51.00: a Resume inherits its done steps, a Restart starts over) and the two agent signals a task that ended needing a person answers with ENDED_AT_A_PERSON (engineering/runtime/run_signals.py TRIES_AGAIN, 7.104.00; a subset of AGENT_SIGNALS); a run's restart modes and an agent's signals move apart"
     },
@@ -217,16 +201,28 @@
       "reason": "control characters, cut by views_thread.py and by codekb's text (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; two unrelated rules that happen to share a class (KB-2, 7.207.00)"
     },
     {
-      "key": "FREEZE_READ_ATTRIBUTES|TABLE_KEY::lambda/jobs/workspace_export/pages.py,lambda/shared/migration_freeze.py",
-      "reason": "the migration's freeze row's read projection (shared/migration_freeze.py, held to its IAM grant by a LOCKSTEP test) and the export's page keys (jobs/workspace_export/pages.py): the same two key names by coincidence of two contracts whose rules move apart (3h-M3s-1)"
-    },
-    {
       "key": "DEPLOYMENT_VOICE_PLACE|SCRATCH_PREFIX::*",
       "reason": "the deployment's voice scratch place: jobs/retention/voice_scratch.py keeps its own copy so the retention worker does not import shared/voice_sessions.py's graph (persona grounding, product sources, SigV4) at its cold start; held equal by test_voice_scratch_erasure.py's test_the_places (LOCKSTEP), train 58's landing review"
     },
     {
       "key": "SAFE_METHODS|_READS::lambda/engineering/connectors/transport.py,lambda/shared/engineering_workspace.py",
       "reason": "(8.00.00) the same two HTTP methods for two rules that move apart: transport.py's are the requests a lost answer may retry (the repository hosts' clients, stdlib only, beside no shared/ import), engineering_workspace.py's are the methods whose workspace membership is read from the warm cache rather than the table"
+    },
+    {
+      "key": "CLAIM_ID|_FENCE::lambda/engineering/runtime/harness/main.py,lambda/shared/agents_engineering_curation_routes.py",
+      "reason": "(8.00.00) a session's fence nonce as the harness reads it back from VOC_FENCE (runtime/harness/main.py, quality_gate/text.py nonce) and a knowledge claim's id (knowledge/notes.py Note.id, read by the curation routes): 16 hex digits by coincidence of two rules that move apart; the harness ships in the engineering images (test_engineering_images.py SHIPPED), which carry no lambda/shared module but those of SHIPPED_SHARED, so it keeps its own copy"
+    },
+    {
+      "key": "ID_SCHEMA|_TEXT::lambda/engineering/runtime/harness/tools.py,lambda/shared/mcp_global_kit.py",
+      "reason": "(8.00.00) a plain string property of a harness tool's input schema (runtime/harness/tools.py) and the global MCP server's id property (shared/mcp_global_kit.py ID_SCHEMA, whose rule lives in the server's instructions): the same JSON Schema by coincidence of two tool catalogues; the harness ships in the engineering images (test_engineering_images.py SHIPPED), which carry no lambda/shared module but those of SHIPPED_SHARED, so it keeps its own copy"
+    },
+    {
+      "key": "PLAIN_NAME|STEP_ID::lambda/engineering/runtime/outputs.py,lambda/shared/memory_run_notes.py",
+      "reason": "(8.00.00) a gate record's plain names as the harness writes them (runtime/outputs.py, read back by quality_gate/record.py) and a flow step's id as a run note names it (shared/memory_run_notes.py, shared/workflow_engineering.py's step ids): one shape for two names whose rules move apart; outputs.py ships in the engineering images (test_engineering_images.py SHIPPED), which carry no lambda/shared module but those of SHIPPED_SHARED, so it keeps its own copy"
+    },
+    {
+      "key": "TIME_FORMAT|UTC_SECOND_FORMAT::lambda/engineering/connectors/deps_layout.py,lambda/shared/timestamps.py",
+      "reason": "(8.00.00) a UTC time to the second: shared/timestamps.py UTC_SECOND_FORMAT is the one home (the checkout cache's READY and the retention worker's late runs read it); the dependency cache's layout, connectors/deps_layout.py, ships in the engineering images (test_engineering_images.py SHIPPED), which carry no lambda/shared module but those of SHIPPED_SHARED, so deps_layout keeps its own copy (SHIPPED_CONNECTORS); engineering/connectors/test/test_engineering_deps_layout_time.py holds the two equal"
     }
   ]
 }

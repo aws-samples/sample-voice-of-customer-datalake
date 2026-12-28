@@ -25,11 +25,10 @@ account is gone (participants.py ``add_saved``, ``take_off_saved``, ``expire_sav
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Final
+from typing import Any
 
 from botocore.exceptions import ClientError
 
@@ -38,13 +37,10 @@ from jobs.retention.participants import SAVED_PEOPLE, add_saved, expire_saved, g
 from jobs.retention.runs import job_scope
 from shared import identity_rows
 from shared.digests import sha256_hex
+from shared.erasure_accounts import NO_SUCH_USER
 from shared.erasure_jobs import job_partition
+from shared.erasure_lift import SUB
 from shared.ingest_tables import table_view
-
-#: A Cognito ``sub`` (a UUID): the person key of the agents' memory and of a signed-in reviewer's ballot.
-SUB: Final = re.compile(r'\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z')
-#: Cognito's answer for a username or alias that names no account.
-_NO_SUCH_USER: Final = 'UserNotFoundException'
 
 
 @dataclass(frozen=True)
@@ -81,7 +77,7 @@ def _account(client: Any, pool_id: str, username: str) -> Account | None:
     try:
         user = client.admin_get_user(UserPoolId=pool_id, Username=username)
     except ClientError as error:
-        if error.response.get('Error', {}).get('Code') == _NO_SUCH_USER:
+        if error.response.get('Error', {}).get('Code') == NO_SUCH_USER:
             return None
         raise
     attributes = {a.get('Name'): a.get('Value') for a in user.get('UserAttributes') or []}

@@ -34,6 +34,8 @@ from botocore.exceptions import ClientError
 from engineering.connectors.identity import current_ws
 from engineering.rows import KindedError, string_attr
 from shared.aws import is_conditional_check_failure
+from shared.status_words import PENDING
+from shared.timestamps import second_stamp
 
 
 def queue_pk() -> str:
@@ -42,7 +44,6 @@ def queue_pk() -> str:
 
 
 SK_PREFIX: Final = 'REQ#'
-PENDING: Final = 'pending'
 CONFIRMED: Final = 'confirmed'
 DECLINED: Final = 'declined'
 EXPIRED: Final = 'expired'
@@ -77,10 +78,6 @@ def _key(request_id: str) -> dict[str, Any]:
     return {'pk': {'S': queue_pk()}, 'sk': {'S': f'{SK_PREFIX}{request_id}'}}
 
 
-def _stamp(at: datetime) -> str:
-    return at.strftime('%Y-%m-%dT%H:%M:%SZ')
-
-
 def _same_run_now(row: Mapping[str, Any], wanted: NewRequest) -> bool:
     return (row['agent_id'], row['issue'], row['prd']) == (wanted.agent_id, wanted.issue, dict(wanted.prd or {}) or None)
 
@@ -97,7 +94,7 @@ class RunRequests:
         """A stored row as the API answers it (``expired`` for a pending one past its time)."""
         status = string_attr(item, 'status')
         expires = string_attr(item, 'expires_at')
-        if status == PENDING and expires and expires <= _stamp(self.now()):
+        if status == PENDING and expires and expires <= second_stamp(self.now()):
             status = EXPIRED
         issue = item.get('issue', {}).get('N') if isinstance(item.get('issue'), Mapping) else None
         prd = string_attr(item, 'prd')
@@ -139,7 +136,7 @@ class RunRequests:
         item: dict[str, Any] = {
             **_key(wanted.request_id), 'request_id': {'S': wanted.request_id}, 'agent_id': {'S': wanted.agent_id},
             'agent_name': {'S': wanted.agent_name[:200]}, 'status': {'S': PENDING},
-            'requested_at': {'S': _stamp(now)}, 'expires_at': {'S': _stamp(now + timedelta(hours=EXPIRES_HOURS))},
+            'requested_at': {'S': second_stamp(now)}, 'expires_at': {'S': second_stamp(now + timedelta(hours=EXPIRES_HOURS))},
             'via': {'S': wanted.via}, 'requested_for': {'S': wanted.requested_for}}
         if wanted.issue is not None:
             item['issue'] = {'N': str(wanted.issue)}
@@ -161,7 +158,7 @@ class RunRequests:
         status = DECISIONS.get(decision)
         if status is None:
             raise RequestError('invalid', 'a request is confirmed or declined')
-        now = _stamp(self.now())
+        now = second_stamp(self.now())
         try:
             self.client.update_item(
                 TableName=self.table, Key=_key(request_id),

@@ -14,4 +14,6 @@ __all__ = ['AGENT_ID_RE', 'RUN_ID_RE', 'WORKFLOW_ID_RE']
 
 AGENT_ID_RE: Final = re.compile(r'ag_[0-9a-f]{12}')
 WORKFLOW_ID_RE: Final = re.compile(r'wf_[0-9a-f]{12}')
+#: A run's sort-key prefix (``RUN#{run_id}``).
+RUN_SK_PREFIX: Final = 'RUN#'
 RUN_ID_RE: Final = re.compile(r'ar_[0-9a-f]{12,20}')

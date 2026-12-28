@@ -67,7 +67,6 @@ from engineering.connectors.connections import (
     partition,
     partition_rows,
 )
-from engineering.connectors.connections import utc_iso as _iso
 from shared.concurrency import ordered_map
 from shared.engineering_scope import current_scope, workspace_id_of_scope
 from shared.github_rest import GITHUB_NUMBER, parse_repo
@@ -76,6 +75,7 @@ from shared.github_rest import setting_entries as _entries
 from shared.logging import logger
 from shared.model_fallback import error_code
 from shared.plugin_capabilities import github_app_sign_in_plugin
+from shared.timestamps import utc_iso as _iso
 from shared.workspace_ids import WORKSPACE_FIELD
 
 #: The engineering agents' issues source: the plugin whose ingestor signs in with a GitHub App

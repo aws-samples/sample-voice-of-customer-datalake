@@ -26,6 +26,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.connectors.cache import CacheFailed
 from engineering.connectors.cache_layout import EntryFile, EntryRefused
 from engineering.workspace.store import WRITE_BACKOFF_S, WRITE_TRIES, read_refusal
+from shared.digests import checksum_header
 
 #: The event of a dependency fill (``cache.lambda_handler`` routes it on its ``mode``).
 DEPS_MODE: Final = 'deps'
@@ -51,10 +52,6 @@ class DepsStore(Protocol):
     def put_bytes(self, key: str, body: bytes, content_type: str = 'application/octet-stream') -> bool:
         """``body`` written to ``key`` create-only with its sha256; False when the key was taken."""
         ...
-
-
-def _checksum(sha256: str) -> str:
-    return base64.b64encode(bytes.fromhex(sha256)).decode('ascii')
 
 
 @dataclass(frozen=True)
@@ -100,11 +97,11 @@ class S3DepsStore:
         def put() -> None:
             with open(path, 'rb') as body:
                 self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch='*',
-                                   ChecksumAlgorithm='SHA256', ChecksumSHA256=_checksum(sha256))
+                                   ChecksumAlgorithm='SHA256', ChecksumSHA256=checksum_header(sha256))
         return self._created(put)
 
     def put_bytes(self, key: str, body: bytes, content_type: str = 'application/octet-stream') -> bool:
-        checksum = _checksum(hashlib.sha256(body).hexdigest())
+        checksum = checksum_header(hashlib.sha256(body).hexdigest())
         return self._created(lambda: self.s3.put_object(
             Bucket=self.bucket, Key=key, Body=body, IfNoneMatch='*', ContentType=content_type,
             ChecksumAlgorithm='SHA256', ChecksumSHA256=checksum))

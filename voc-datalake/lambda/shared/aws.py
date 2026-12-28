@@ -18,6 +18,7 @@ from shared.concurrency import MAX_IN_FLIGHT_READS
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.exceptions import ServiceUnavailableError, TooManyRequestsError, ValidationError
 from shared.logging import logger
+from shared.update_expressions import NEW_ITEM_CONDITION
 
 # Module-level clients for connection reuse across invocations
 _dynamodb_resource = None
@@ -70,6 +71,25 @@ S3_CONDITIONAL_WRITE_CONFLICTS: Final = frozenset({'PreconditionFailed', 'Condit
 # A missing key as a role with no `s3:ListBucket` is told it: a denial, spelled per operation as above
 # (`head_object` a bare '403'; `is_unlisted_missing_s3_object`).
 _S3_UNLISTED_MISSING_CODES: Final = S3_MISSING_KEY_CODES | frozenset({'403', 'AccessDenied', 'Forbidden'})
+
+
+def put_new(table: Any, item: Mapping[str, Any], condition: str = NEW_ITEM_CONDITION) -> bool:
+    """A create-only put; False when the row is there already (written meanwhile: nothing overwritten)."""
+    try:
+        table.put_item(Item=dict(item), ConditionExpression=condition)
+    except ClientError as error:
+        if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
+
+
+def failure_code(error: Exception) -> str:
+    """A failure's name in a job's counts: an AWS ``ClientError``'s code (``ClientError`` when it names none), else the
+    exception's class name."""
+    if isinstance(error, ClientError):
+        return str(error.response.get('Error', {}).get('Code') or 'ClientError')
+    return type(error).__name__
 
 
 def _s3_error_code(error: Exception) -> str:

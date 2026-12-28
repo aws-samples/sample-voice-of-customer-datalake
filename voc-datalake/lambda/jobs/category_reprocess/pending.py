@@ -71,7 +71,9 @@ from shared.feedback_dimensions import category_product, reinfer_dimensions
 from shared.ingest_tables import ScopedUpdates, table_view
 from shared.jobs import has_time_left
 from shared.logging import logger, metrics
+from shared.pii_redaction import WITHHELD_TEXT
 from shared.source_profiles import PII_SUMMARY_ONLY, SUMMARY_ONLY_DROPPED_FIELDS
+from shared.status_words import FAILED, GONE, REFUSED
 from shared.tables import get_workspaces_table
 from shared.timestamps import now_iso
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
@@ -87,18 +89,13 @@ MAX_GENERATIONS: Final = 24
 #: The actor and the reason of the pass's writes (``updated_by``, ``change_reason``, the Silver version's).
 ACTOR: Final = {'sub': 'enrichment_retry', 'kind': 'job'}
 REASON: Final = silver_provenance.REASON_ENRICHMENT_RETRY
-#: What a ``summary_only`` review stores as its text when the model gave no summary (the processor's ``WITHHELD_TEXT``).
-WITHHELD_TEXT: Final = '[withheld]'
 #: The deployment's place in a cursor (a workspace's is its id).
 DEPLOYMENT: Final = ''
 
 #: One row's outcome.
 ENRICHED: Final = 'enriched'
-GONE: Final = 'gone'
 ALREADY_ENRICHED: Final = 'already_enriched'
 NO_TEXT: Final = 'no_text'
-FAILED: Final = 'failed'
-REFUSED: Final = 'refused'
 OUTCOMES: Final = (ENRICHED, GONE, ALREADY_ENRICHED, NO_TEXT, FAILED, REFUSED)
 
 

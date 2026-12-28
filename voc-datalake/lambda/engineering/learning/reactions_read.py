@@ -45,6 +45,7 @@ from engineering.run_links import run_pull_request
 from engineering.runtime.runs import ENDED
 from shared.aws import unqualified_function_arn as unqualified
 from shared.logging import logger
+from shared.status_words import RECORDED
 
 #: Every schedule's name starts so (the runtime's grant is on this prefix in its group): ``<prefix><run id>``.
 SCHEDULE_PREFIX: Final = 'voc-eng-reactions-'
@@ -52,8 +53,6 @@ SCHEDULE_PREFIX: Final = 'voc-eng-reactions-'
 MIN_DELAY_DAYS: Final = 1
 MAX_DELAY_DAYS: Final = 30
 DEFAULT_DELAY_DAYS: Final = 3
-#: The runtime's answer to a read, by its outcome.
-RECORDED: Final = 'recorded'
 NO_PULL_REQUEST: Final = 'no_pull_request'
 NOT_ENDED: Final = 'not_ended'
 NO_RUN: Final = 'no_run'

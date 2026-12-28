@@ -149,14 +149,15 @@ END_MARKER: Final = '<!-- catalogue:end -->'
 MOCK_PATH: Final = Path(__file__).resolve().parents[2] / 'frontend' / 'mock-feedback-catalogue.json'
 
 
-def _cell(text: str) -> str:
+def table_cell(text: str) -> str:
+    """``text`` as one cell of a markdown table (its bars escaped, one line)."""
     return text.replace('|', '\\|').replace('\n', ' ')
 
 
 def _row(entry: dict[str, Any]) -> str:
     values = ', '.join(f'`{value}`' for value in entry.get('values', []))
     flags = ' '.join(flag for flag, on in (('always', entry['always_present']), ('key', entry['key'])) if on)
-    return (f"| `{entry['name']}` | {entry['type']} | {_cell(entry['meaning'])} | {', '.join(entry['set_by'])} "
+    return (f"| `{entry['name']}` | {entry['type']} | {table_cell(entry['meaning'])} | {', '.join(entry['set_by'])} "
             f"| {entry['pii']} | {entry['under_redact']} / {entry['under_summary_only']} | {values} | {flags} |")
 
 

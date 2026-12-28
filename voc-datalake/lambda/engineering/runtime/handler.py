@@ -198,7 +198,7 @@ from engineering.runtime.supervisor import (
     stop_or_keep_lost,
 )
 from engineering.runtime.tenets_end import draft_tenets_at_end
-from engineering.runtime.triage_end import copy_triage_at_end
+from engineering.runtime.triage_end import WRITER, copy_triage_at_end
 from engineering.runtime.understand_end import draft_pack_at_end
 from engineering.settings import read_hard_cap, scope_settings
 from engineering.skills.templates import bundled
@@ -2846,7 +2846,7 @@ def kiro_models_action(event: Mapping[str, Any]) -> dict[str, Any]:
 
 #: (8.00.00) This function's base name and the inbox router's (the stack's naming: ``[<prefix>-]<base>-<account>-
 #: <region>``, lib/utils/naming.ts; lib/utils/function-names.ts ENGINEERING_ROUTER_FUNCTION_BASE_NAME).
-RUNTIME_BASE_NAME: Final = 'voc-engineering-runtime'
+RUNTIME_BASE_NAME: Final = WRITER
 ROUTER_BASE_NAME: Final = 'voc-engineering-router'
 
 

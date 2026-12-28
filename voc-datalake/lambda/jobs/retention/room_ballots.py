@@ -30,9 +30,11 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
+from jobs.retention.board_ballots import SOURCE, StartRecorded
 from jobs.retention.board_partitions import BALLOTS, next_part, start_part
 from jobs.retention.copies import tombstone_record
 from jobs.retention.members import STORE_MEMBERS
+from jobs.retention.project_people import DEPLOYMENT
 from jobs.retention.runs import MODE_ERASE, job_scope
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
@@ -41,18 +43,14 @@ from shared.prioritization_keys import PRIORITIZATION_PK, ROOM_BALLOT_ID_RE, ROO
 from shared.project_walk import query_page
 from shared.retention import BALLOT_FIELD, BOARD_BALLOTS_COUNTER
 from shared.scoped_keys import scoped_pk
+from shared.status_words import RECORDED
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['RoomBallotEraser', 'applies']
 
-#: The tombstones' source and partition (``AUDIT#tombstone#prioritization``), as the signed-in ballots' walk's.
-SOURCE: Final = 'prioritization'
 #: The rows one step reads of one board.
 BOARD_PAGE: Final = 100
-#: The cursor's part of the deployment's own board, and its mark once walked.
-_DEPLOYMENT: Final = 'deployment'
-_RECORDED: Final = 'recorded'
 _BAD_STATE: Final = 'The room ballots erasure was handed an unreadable cursor'
 
 
@@ -61,7 +59,7 @@ def applies(run: Mapping[str, Any]) -> bool:
     return run.get('mode') == MODE_ERASE and run.get('field') == BALLOT_FIELD and not run.get('source')
 
 
-class RoomBallotEraser:
+class RoomBallotEraser(StartRecorded):
     """One step at a time (``step``), from the start (no cursor) to None once every board is walked."""
 
     def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], value: str,
@@ -78,21 +76,21 @@ class RoomBallotEraser:
         if not cursor:
             here: dict[str, Any] = workspaces.start(self._run, self._clock)
             if only is None:
-                here[_DEPLOYMENT] = {}
+                here[DEPLOYMENT] = {}
             return here
         here = dict(cursor)
-        self._recorded = here.get(_RECORDED) is True
+        self._recorded = here.get(RECORDED) is True
         moved = self._walk(here, only)
-        return None if moved is None else {**moved, **({_RECORDED: True} if self._recorded else {})}
+        return None if moved is None else {**moved, **({RECORDED: True} if self._recorded else {})}
 
     def _walk(self, here: dict[str, Any], only: str | None) -> dict[str, Any] | None:
-        if _DEPLOYMENT in here:
-            if only is not None or not isinstance(here[_DEPLOYMENT], Mapping):
+        if DEPLOYMENT in here:
+            if only is not None or not isinstance(here[DEPLOYMENT], Mapping):
                 raise ValueError(_BAD_STATE)
-            moved = self._board_page(None, here[_DEPLOYMENT])
+            moved = self._board_page(None, here[DEPLOYMENT])
             if moved is not None:
-                return {**here, _DEPLOYMENT: moved}
-            rest = {name: value for name, value in here.items() if name != _DEPLOYMENT}
+                return {**here, DEPLOYMENT: moved}
+            rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
             return {**rest, **workspaces.listing_start(self._clock()), workspaces.DEPLOYMENT_DONE: True}
         if only is None and here.get(workspaces.DEPLOYMENT_DONE) is not True:
             raise ValueError(_BAD_STATE)
@@ -131,11 +129,6 @@ class RoomBallotEraser:
                 raise
             return False
         return True
-
-    def _started(self) -> None:
-        if not self._recorded:
-            self._record('start')
-            self._recorded = True
 
     def _finish(self) -> None:
         if self._recorded:

@@ -25,7 +25,6 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``.
 """
 from __future__ import annotations
 
-import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -37,15 +36,15 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import aggregates_check as results
 from shared.aggregates_recount import day_items, mismatches, recount_day, stored_rows
-from shared.aws import get_dynamodb_resource, invoke_lambda_async
+from shared.aws import failure_code, invoke_lambda_async
 from shared.dynamo_paging import iter_query
-from shared.exceptions import ConfigurationError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import branch_closed_because, deployment_branch_closed
 from shared.platform_workspaces import LISTING_PK
 from shared.scheduled_runs import recorded_run
+from shared.tables import env_tables
 from shared.workspace_ids import ACTIVE, is_workspace_id
 from shared.ws_repo import WorkspaceScope, scope_from_message
 
@@ -119,12 +118,6 @@ def check_scope(check: Check, scope: WorkspaceScope | None, day: str) -> dict[st
                                rows_checked=len(plan.targets), found=found)
 
 
-def _error_code(error: Exception) -> str:
-    if isinstance(error, ClientError):
-        return str(error.response.get('Error', {}).get('Code') or 'ClientError')
-    return type(error).__name__
-
-
 def _scopes(check: Check, failed: dict[str, str]) -> list[WorkspaceScope | None]:
     """The scopes of the run: every active workspace, after the deployment unless its branch is closed (or unread)."""
     try:
@@ -132,7 +125,7 @@ def _scopes(check: Check, failed: dict[str, str]) -> list[WorkspaceScope | None]
     except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
         logger.exception("The migration's freeze or the cut-over's mark could not be read; the deployment's counters "
                          'are not checked')
-        failed['deployment'] = _error_code(error)
+        failed['deployment'] = failure_code(error)
         closed = True
     if closed and 'deployment' not in failed:
         logger.info(f"The deployment's counters are not checked: {branch_closed_because(closed)}")
@@ -166,7 +159,7 @@ def _check_one(check: Check, scope: WorkspaceScope | None, day: str, tally: _Tal
         results.write_result(check.aggregates, scope, item)
     except (ClientError, BotoCoreError) as error:
         logger.exception('The aggregates check of a scope failed', extra={'scope': name, 'day': day})
-        tally.failed[name] = _error_code(error)
+        tally.failed[name] = failure_code(error)
         return
     tally.checked += 1
     if item['status'] == results.MISMATCH:
@@ -207,18 +200,9 @@ def handle_event(event: dict[str, Any], check: Check) -> dict[str, Any]:
     return {'day': day, 'handed_over': handed_over, **tally.counts()}
 
 
-def _tables() -> dict[str, Any]:
-    names = {env: os.environ.get(env, '') for env in _TABLE_ENVS}
-    missing = [env for env, name in names.items() if not name]
-    if missing:
-        raise ConfigurationError(f"Missing table configuration: {', '.join(missing)}")
-    resource = get_dynamodb_resource()
-    return {env: resource.Table(name) for env, name in names.items()}
-
-
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
-    tables = _tables()
+    tables = env_tables(_TABLE_ENVS)
     check = Check(
         feedback=tables['FEEDBACK_TABLE'], aggregates=tables['AGGREGATES_TABLE'], workspaces=tables['WORKSPACES_TABLE'],
         remaining=lambda: context.get_remaining_time_in_millis() / 1000,

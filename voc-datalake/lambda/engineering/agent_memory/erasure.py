@@ -46,6 +46,7 @@ from botocore.exceptions import ClientError
 from engineering.rows import get_row
 from engineering.rows import text_value as _text
 from shared.agent_memory_lifts import TOMBSTONE_PK, next_tombstone_sk, tombstone_sks
+from shared.company_context import REFERENCE_SK_PREFIX
 from shared.delete_audit import AUDIT_PK
 from shared.digests import sha256_hex
 from shared.ids import is_key_collision
@@ -65,7 +66,7 @@ COUNT: Final = 'count'
 DEIDENTIFY: Final = 'deidentify'
 DELETE: Final = 'delete'
 _PHASES: Final = frozenset({COUNT, DEIDENTIFY, DELETE})
-_REF_PREFIX: Final = 'REF#'
+_REF_PREFIX: Final = REFERENCE_SK_PREFIX
 #: What every memory partition's key holds (``WS#<ws>#AMEM#…``), a ``REF#`` row's ``partition`` among them.
 _MEMORY: Final = '#AMEM#'
 #: This run's de-identified id (``erased-`` and 16 hexadecimal digits).

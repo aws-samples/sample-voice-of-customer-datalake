@@ -44,11 +44,12 @@ from engineering.rows import amount_attr
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX, run_branch
 from shared.github_rest import GITHUB_LOGIN
 from shared.logging import logger
+from shared.repository_hosts import WEB_HOSTS
 
 #: Each host kind's own web domain (``connectors/gitlab_api.py`` ``GITLAB_HOST`` for GitLab, held to it by a test); a
 #: GitLab link on a self-managed instance (8.00.00, G256) names that instance itself (its record's ``instance``, the
 #: connection's own as the broker or the run's start wrote it, never the host's answer).
-HOSTS: Final[Mapping[str, str]] = {'github': 'github.com', 'gitlab': 'gitlab.com'}
+HOSTS: Final[Mapping[str, str]] = WEB_HOSTS
 LinkKind = Literal['issue', 'pull_request']
 #: Where a number sits under the repository's address, per host kind and link kind.
 _SEGMENTS: Final[Mapping[str, Mapping[LinkKind, str]]] = {
@@ -69,8 +70,9 @@ _REPOSITORIES: Final[Mapping[str, re.Pattern[str]]] = {
 }
 #: A branch as the record keeps it: printable ASCII without spaces, at most 255 characters.
 _BRANCH: Final = re.compile(r'[\x21-\x7e]{1,255}')
-#: (8.00.00) A full git object id, a review's head commit (hosts.OBJECT_ID's rule; hosts imports this module).
-_COMMIT: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+#: (8.00.00) A full git object id (SHA-1 or SHA-256), a review's head commit; the repository hosts' rule too
+#: (connectors/hosts.py OBJECT_ID, which imports it from here).
+COMMIT_ID: Final = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 #: The pull request's row in the run's writes' partition, and its ``op``.
 PULL_REQUEST_SK: Final = 'PULL_REQUEST'
 PULL_REQUEST_OP: Final = 'pull_request'
@@ -235,7 +237,7 @@ def review_link(host: str, repository: str, number: int, commit: str, base: str,
     object id, a base branch off the rule, an instance on GitHub or off ``gitlab_instance.py``'s rule)."""
     if not _repository_ok(host, repository) or not valid_number(number) or link_domain(host, instance) is None:
         return None
-    if not (_COMMIT.fullmatch(commit) and _BRANCH.fullmatch(base)):
+    if not (COMMIT_ID.fullmatch(commit) and _BRANCH.fullmatch(base)):
         return None
     return ReviewLink(host=host, number=number, url=link_url(host, repository, 'pull_request', number, instance),
                       commit=commit, base=base, instance=instance)

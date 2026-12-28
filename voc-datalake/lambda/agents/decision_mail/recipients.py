@@ -24,16 +24,16 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.agent_decision_mail import language_of
 from shared.aws import get_cognito_idp_client
+from shared.briefing_store import USER_POOL_ENV
 from shared.dynamo_values import text_field
 from shared.exceptions import ConfigurationError, ValidationError
 from shared.logging import logger
 from shared.ops_alerts import normalize_email
 from shared.project_access import ADMIN_GROUP
 from shared.request_workspace import current_role
+from shared.workspace import WORKSPACE_ADMIN
 from shared.ws_repo import WorkspaceScope
 
-USER_POOL_ENV: Final = 'USER_POOL_ID'
-WORKSPACE_ADMIN: Final = 'admin'
 _GROUPS_PAGE: Final = 60
 
 

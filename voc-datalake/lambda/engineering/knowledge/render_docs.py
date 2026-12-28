@@ -33,6 +33,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from engineering.connectors.deps_layout import LOCKFILE_HASH_RE
 from engineering.connectors.write_policy import TENETS_PATH
 from engineering.runtime.checkpoints import SHA
 from engineering.runtime.outputs import NOTE_KINDS, TENETS_SCHEMA
@@ -44,7 +45,7 @@ DOCS_DIR: Final = 'docs/agents'
 INDEX_PATH: Final = f'{DOCS_DIR}/index.md'
 REPOSITORY_PATH: Final = f'{DOCS_DIR}/repository.md'
 #: A rendering's digest as a request names it: a sha256, hex.
-DIGEST: Final = re.compile(r'[0-9a-f]{64}\Z')
+DIGEST: Final = LOCKFILE_HASH_RE
 #: The root package's path (knowledge/workspaces.py ``ROOT``, which a test holds equal), here so this module imports
 #: no store.
 ROOT: Final = '.'

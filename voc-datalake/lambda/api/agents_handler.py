@@ -156,6 +156,7 @@ from shared import (
 )
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
+from shared.agents_delete import is_engineering_flow
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.api import api_handler, create_api_resolver, validate_int
@@ -408,13 +409,6 @@ def _sees_archived(caller: Caller, context: WorkspaceContext | None = None) -> b
     return _admin(caller, context)
 
 
-def _engineering_flow(workflow: Mapping[str, Any]) -> bool:
-    """A stored workflow that is an engineering flow (voc-workflow/2), which no agent runs (by its decoded top level:
-    a step's params may hold any key, so the stored text alone cannot tell)."""
-    definition = workflow_schema.decode_definition(workflow.get('definition')) or {}
-    return definition.get('schema') == workflow_schema.SCHEMA_V2
-
-
 def _require_workflow(workflow_id: str, *, engineering: bool = False, context: WorkspaceContext | None = None) -> None:
     """A workflow an agent body names must exist in the request's scope and be of the agent's kind (400, it is a
     field of the request): an engineering flow for an engineering agent (its ``engineering`` settings, 7.47.00), an
@@ -422,10 +416,10 @@ def _require_workflow(workflow_id: str, *, engineering: bool = False, context: W
     workflow = _find_workflow(workflow_id, context=context)
     if workflow is None:
         raise ValidationError('workflow_id does not name a workflow')
-    if _engineering_flow(workflow) and not engineering:
+    if is_engineering_flow(workflow) and not engineering:
         raise ValidationError('an engineering flow is not run by an agent without engineering settings: pick an '
                               'agents workflow, or give the agent its engineering settings')
-    if engineering and not _engineering_flow(workflow):
+    if engineering and not is_engineering_flow(workflow):
         raise ValidationError('an engineering agent runs an engineering flow: pick one')
 
 
@@ -2679,7 +2673,8 @@ def _engineering_github() -> tuple[Any, Any, Caller]:
     connections, caller = _connection_store()
     from engineering.connectors.connections import PARAMETER_KEY_ENV, PARAMETER_PREFIX_ENV
     from engineering.connectors.forks import Forks
-    from engineering.connectors.github_apps import FRONTEND_URL_ENV, WEBHOOK_URL_ENV, GitHubApps
+    from engineering.connectors.github_apps import WEBHOOK_URL_ENV, GitHubApps
+    from engineering.run_pages import FRONTEND_URL_ENV
 
     apps = GitHubApps(_agents_table(), _ssm_client, os.environ.get(PARAMETER_PREFIX_ENV, ''),
                       os.environ.get(PARAMETER_KEY_ENV, ''), connections, _invoke_app_tokens,

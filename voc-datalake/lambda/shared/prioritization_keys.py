@@ -24,8 +24,9 @@ then writes ``MOVED``. Until that marker exists every reader and deleter reaches
 what an in-place partial save would have stored. A row and its ballots still go together: the row delete's one
 transaction names both partitions.
 """
-import re
 from typing import Final
+
+from shared.row_ids import HEX32_RE
 
 PRIORITIZATION_PK: Final = 'PRIORITIZATION'
 #: (8.00.00, G164) The board's ballots' own partition (a workspace's: ``WS#{ws}#PRIORITIZATION_BALLOTS``), and its done
@@ -33,11 +34,15 @@ PRIORITIZATION_PK: Final = 'PRIORITIZATION'
 PRIORITIZATION_BALLOTS_PK: Final = 'PRIORITIZATION_BALLOTS'
 BALLOTS_MOVED_SK: Final = 'MOVED'
 BALLOT_SK_PREFIX: Final = 'BALLOT#'
+#: A signed-in reviewer's segment of a ballot's key (``user:{sub}``).
+USER_BALLOT_KIND: Final = 'user:'
 #: A room vote's reviewer kind (``anon:{ballot_id}``, api/ballots_handler.py ``REVIEWER_KIND_ANON``) and its ballot id's
 #: shape: 32 lowercase hex characters (``BALLOT_ID_BYTES`` 16, ``secrets.token_hex``). An erasure by ``ballot_id``
 #: (8.00.00, G85; jobs/retention/room_ballots.py) takes one of that shape only.
 ROOM_BALLOT_KIND: Final = 'anon'
-ROOM_BALLOT_ID_RE: Final = re.compile(r'\A[0-9a-f]{32}\Z')
+ROOM_BALLOT_ID_RE: Final = HEX32_RE
+#: The pre-axes scores row of the Prioritization partition, read back for old data only.
+LEGACY_SCORES_SK: Final = 'SCORES'
 ROW_SK_PREFIX: Final = 'ROW#'
 # A project's row count (8.00.00, shared/prioritization_row_counts.py): ``ROWCOUNT#{project_id}`` / ``rows``. Never
 # ``ROW#``-prefixed, so no row reader takes it for a row.

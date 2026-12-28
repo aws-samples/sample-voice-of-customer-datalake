@@ -12,6 +12,7 @@ import pytest
 
 from jobs.adoption_rollup import handler as adoption
 from jobs.cost_rollup import handler as cost
+from shared import tables
 from shared.test.off_the_role import as_the_test
 from shared.test.scheduled_run_support import (
     AGGREGATES,
@@ -55,7 +56,7 @@ def _adoption(monkeypatch) -> Generator[tuple[Any, Observed]]:
         monkeypatch.setenv(f'{name.upper()}_TABLE', name)
     with moto_aggregates(*ADOPTION_TABLES) as (resource, aggregates):
         rolled = _ReadAsTheTest(aggregates, lambda: DONE)
-        with patch.object(adoption, 'get_dynamodb_resource', return_value=resource), \
+        with patch.object(tables, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(adoption, 'handle_event', side_effect=rolled):
             yield aggregates, rolled
 

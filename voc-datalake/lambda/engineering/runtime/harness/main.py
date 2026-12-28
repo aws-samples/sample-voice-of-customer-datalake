@@ -106,7 +106,7 @@ from engineering.runtime.harness.tool_server import SessionFiles, serve, waiter
 from engineering.runtime.harness.tools import MAX_CHECKS, MAX_PATCH_BYTES, AgentContext, Runs, ToolBox, progress_line
 from engineering.runtime.harness.transcript import FLUSH_SECONDS, Transcript
 from engineering.runtime.harness.workspace import Workspace
-from engineering.runtime.interface import check_id
+from engineering.runtime.interface import HOST_NUMBER, check_id
 from engineering.runtime.outputs import PATCH_READERS, is_submitted_patch
 
 CHECKOUT_ROOT: Final = '/work/repo'
@@ -125,7 +125,7 @@ PULL_REQUEST_ENV: Final = 'VOC_PULL_REQUEST'
 #: (8.00.00) The number of the pull request the run reviews, as the brief has it (``TaskBrief.review``), handed to the
 #: tool server the same way, for the PR reviewer's ``post_comment``.
 REVIEW_ENV: Final = 'VOC_REVIEW'
-_HANDED_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
+_HANDED_NUMBER: Final = HOST_NUMBER
 #: (7.71.03) The host writes the session made before (its checkpoint's), handed to the tool server the same way
 #: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on Kiro counts them.
 HOST_WRITES_ENV: Final = 'VOC_HOST_WRITES'

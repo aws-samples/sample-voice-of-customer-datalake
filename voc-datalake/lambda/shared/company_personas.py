@@ -23,6 +23,8 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.dynamo_values import dict_entries
+from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, listed_ids
@@ -93,14 +95,10 @@ def without_copier(provenance: dict) -> dict:
 
 #: The corpus: every review the generation read (at most 500 ids). A reader whose category or source access is
 #: limited gets none of it: checking each id would cost one read per id on every list.
-CORPUS_FIELD: Final = 'input_feedback_ids'
+CORPUS_FIELD: Final = INPUT_FEEDBACK_IDS_FIELD
 #: The shown id lists a reader gets filtered to the reviews they may open (each at most a few dozen ids).
 SHOWN_ID_FIELDS: Final = ('source_feedback_ids', EVIDENCE_FEEDBACK_IDS_FIELD)
 QUOTES_FIELD: Final = 'quotes'
-
-
-def _entries(value: object) -> list[dict]:
-    return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
 
 
 def _quote_source(quote: Mapping[str, Any]) -> str:
@@ -112,8 +110,8 @@ def shown_evidence_ids(persona: Mapping[str, Any]) -> set[str]:
     """Every review id a library persona shows (not its corpus): its cited and sample ids, its quotes' sources and its
     evidence refreshes' ids."""
     named = {one for field in SHOWN_ID_FIELDS for one in listed_ids(persona.get(field))}
-    named |= {_quote_source(quote) for quote in _entries(persona.get(QUOTES_FIELD))} - {''}
-    for update in _entries(persona.get(EVIDENCE_UPDATES_FIELD)):
+    named |= {_quote_source(quote) for quote in dict_entries(persona.get(QUOTES_FIELD))} - {''}
+    for update in dict_entries(persona.get(EVIDENCE_UPDATES_FIELD)):
         named |= set(listed_ids(update.get('feedback_ids')))
     return named
 
@@ -133,11 +131,11 @@ def without_hidden_evidence(persona: Mapping[str, Any], visible: Collection[str]
             shown[field] = [one for one in listed_ids(shown[field]) if one in visible]
     if QUOTES_FIELD in shown:
         quoted = {'', *visible}
-        shown[QUOTES_FIELD] = [quote for quote in _entries(shown[QUOTES_FIELD]) if _quote_source(quote) in quoted]
+        shown[QUOTES_FIELD] = [quote for quote in dict_entries(shown[QUOTES_FIELD]) if _quote_source(quote) in quoted]
     if EVIDENCE_UPDATES_FIELD in shown:
         shown[EVIDENCE_UPDATES_FIELD] = [
             {**update, 'feedback_ids': [one for one in listed_ids(update.get('feedback_ids')) if one in visible]}
-            for update in _entries(shown[EVIDENCE_UPDATES_FIELD])]
+            for update in dict_entries(shown[EVIDENCE_UPDATES_FIELD])]
     return shown
 
 

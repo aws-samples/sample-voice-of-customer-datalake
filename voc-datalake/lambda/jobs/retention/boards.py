@@ -95,6 +95,8 @@ from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
 
 from jobs.retention import board_audiences, board_text, boards_rekey, exports, workspaces
+from jobs.retention.board_audiences import AUDIENCE
+from jobs.retention.board_text import SUPPORT_SK_PREFIX
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace
 from shared import retention
@@ -103,7 +105,7 @@ from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE, erasure_reaches_boards
 from shared.feature_requests_store import erased_support_id, request_key, request_pk, requests_partition, write_meta
-from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
+from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX, GSI1_ROW_KEYS
 from shared.retention import BOARD_COUNTER, FREE_TEXT_COUNTER, REKEY_KEY_FIELD
 from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso
@@ -127,7 +129,6 @@ PAGE_SIZE: Final = 100
 MAX_TRIES: Final = 3
 #: The length of an erasure's secret (runs.py ``take_rekey_key``: ``secrets.token_bytes(32)``, 7.538.00).
 _SECRET_BYTES: Final = 32
-_SUPPORT_SK_PREFIX: Final = 'SUP#'
 # The request row's sort key, as its store writes it.
 _REQUEST_SK: Final = request_key('_')['sk']
 # What a request row stores about its reporter (REMOVEd); a +1 is re-keyed instead (boards_rekey.py).
@@ -135,13 +136,11 @@ _REPORTER_FIELDS: Final = ('reporter_email', 'reporter_name')
 #: A customer contact's address (shared/feature_board_fields.py ``EMAIL_FIELDS``): a +1's own field, a request's in
 #: its ``fields`` map; stored normalised (lower-cased).
 _CONTACT: Final = 'contact_email'
-#: A board's audience (a list board's addresses: board_audiences.py), read by the Scan for its board rows.
-_AUDIENCE: Final = 'audience'
 _PROJECTION: Final = ('pk', 'sk', 'request_id', 'support_id', 'created_at', 'email', 'reporter_email', _CONTACT,
                        _REPORTER_NAME, _SUPPORTER_NAME)
 #: What a named workspace's walk reads of the request listing (gsi1): the table's and the index's keys alone (LOCKSTEP
 #: with lib/stacks/retention-board-grants.ts ``BOARD_LISTING_ATTRIBUTES``, whose IAM refuses any other attribute).
-LISTING_KEYS: Final = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
+LISTING_KEYS: Final = GSI1_ROW_KEYS
 # The listing cursor a workspace page was read from: a hand-over mid-page reads that page again (idempotent: a request's
 # tombstone is put only if new, and a row already changed no longer matches).
 _PAGE_START: Final = 'from'
@@ -166,11 +165,11 @@ def erase_filter(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | No
         if copy is not None:
             own = own | Attr('pk').begins_with(request_pk('', workspace=copy))
         return own & ((Attr('sk').eq(_REQUEST_SK) & Attr(_REPORTER_NAME).eq(value))
-                      | (Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & Attr(_SUPPORTER_NAME).eq(value)))
+                      | (Attr('sk').begins_with(SUPPORT_SK_PREFIX) & Attr(_SUPPORTER_NAME).eq(value)))
     spellings = _spellings(value)
     request = Attr('sk').eq(_REQUEST_SK) & (Attr('reporter_email').is_in(spellings)
                                             | Attr(f'fields.{_CONTACT}').is_in(spellings))
-    support = Attr('sk').begins_with(_SUPPORT_SK_PREFIX) & (Attr('email').is_in(spellings)
+    support = Attr('sk').begins_with(SUPPORT_SK_PREFIX) & (Attr('email').is_in(spellings)
                                                             | Attr(_CONTACT).is_in(spellings))
     # (8.00.00, G83) and a board whose list audience names the address (board_audiences.py)
     return request | support | board_audiences.board_condition(spellings[0])
@@ -190,7 +189,7 @@ def _matching(value: str, field: str = ERASE_FIELD, copy: WorkspaceScope | None 
 def _read_projection() -> dict[str, Any]:
     """What every read of a board row projects: the keys and ids, the addresses, a board's audience (8.00.00, G83), and
     (8.00.00, G90) the free text."""
-    names = {f'#{name}': name for name in (*_PROJECTION, _AUDIENCE)}
+    names = {f'#{name}': name for name in (*_PROJECTION, AUDIENCE)}
     return {'ProjectionExpression': ', '.join([*names, '#fields.#contact', *board_text.projection_paths()]),
             'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT,
                                          **board_text.PROJECTION_NAMES}}
@@ -294,14 +293,14 @@ def listing_position(page: dict[str, Any], _item: dict[str, Any]) -> dict[str, A
 
 
 def _kind(row: Mapping[str, Any]) -> str:
-    return _REQUEST_SK if row.get('sk') == _REQUEST_SK else _SUPPORT_SK_PREFIX
+    return _REQUEST_SK if row.get('sk') == _REQUEST_SK else SUPPORT_SK_PREFIX
 
 
 def _item_id(row: Mapping[str, Any]) -> str:
     """The request id (META) or the old support id (a +1): the raw folder's name (never a tombstone's)."""
     if _kind(row) == _REQUEST_SK:
         return boards_rekey.request_id_of(row)
-    return str(row.get('support_id') or str(row['sk']).removeprefix(_SUPPORT_SK_PREFIX))
+    return str(row.get('support_id') or str(row['sk']).removeprefix(SUPPORT_SK_PREFIX))
 
 
 def raw_folder(row: Mapping[str, Any]) -> str | None:
@@ -319,7 +318,7 @@ def raw_folder(row: Mapping[str, Any]) -> str | None:
 
 
 def is_support(row: Mapping[str, Any]) -> bool:
-    return _kind(row) == _SUPPORT_SK_PREFIX
+    return _kind(row) == SUPPORT_SK_PREFIX
 
 
 def _place(row: Mapping[str, Any]) -> dict[str, str]:

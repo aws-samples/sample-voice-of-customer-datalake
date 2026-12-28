@@ -4,7 +4,7 @@ Provides centralized table access with connection reuse.
 """
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import lru_cache
 from typing import Any
 
@@ -34,6 +34,16 @@ def cached_table(resource: Any, name: str) -> Any:
     voc-feature-requests); ``cache_clear()`` resets it between tests.
     """
     return resource.Table(name)
+
+
+def env_tables(envs: Iterable[str]) -> dict[str, Any]:
+    """Each table the variables ``envs`` name, by variable; ``ConfigurationError`` naming every one unset."""
+    names = {env: os.environ.get(env, '') for env in envs}
+    missing = [env for env, name in names.items() if not name]
+    if missing:
+        raise ConfigurationError(f"Missing table configuration: {', '.join(missing)}")
+    resource = get_dynamodb_resource()
+    return {env: resource.Table(name) for env, name in names.items()}
 
 
 #: The environment variable naming voc-jobs.

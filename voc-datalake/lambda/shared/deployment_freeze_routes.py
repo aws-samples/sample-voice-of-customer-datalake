@@ -66,6 +66,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from shared.deployment_freeze import ROUTE_MOVED, ROUTE_MOVED_EVEN, ROUTE_SHARED
+from shared.model_pick import AGGREGATES_TABLE_BASE_NAME
 
 #: What the resolver's middleware imports; the tables and their kinds are read by
 #: lambda/api/test/test_freeze_route_inventory.py.
@@ -353,7 +354,7 @@ def _place(reason: str, table: str, family: str, *routes: str, flow: str = '', r
     return dict.fromkeys(routes, Placement(reason, table, family, flow, removal, message))
 
 
-_AGG: Final = 'voc-aggregates'
+_AGG: Final = AGGREGATES_TABLE_BASE_NAME
 _PARTICIPANTS: Final = 'voc-participants'
 _SPLIT_PER_WORKSPACE: Final = ("the participants and their asks are split per workspace since 8.00.00: a request "
                                 "naming a workspace acts on that workspace's rows, one naming none on the deployment's "

@@ -37,7 +37,6 @@ finalize, shared/voice_transcripts.py) both go through it.
 """
 from __future__ import annotations
 
-import base64
 import os
 import re
 import secrets
@@ -62,6 +61,7 @@ from shared.aws import (
     is_conditional_check_failure,
     is_missing_s3_object,
 )
+from shared.digests import checksum_header
 from shared.dynamo_values import text_or_none
 from shared.exceptions import ConfigurationError, ServiceUnavailableError, ValidationError
 from shared.ingest_tables import table_view
@@ -346,11 +346,6 @@ def file_read_counters(subject: str, now: datetime) -> tuple[Counter]:
     return (Counter(person_counter_key(_PERSON_FILE_READS_PREFIX, subject, now),
                     MAX_PERSON_FILE_READS_PER_DAY, 'rate_limited',
                     f'You can have at most {MAX_PERSON_FILE_READS_PER_DAY} files read a day. Try again tomorrow.'),)
-
-
-def checksum_header(sha256: str) -> str:
-    """A SHA-256 as hex (what an upload declares) as S3 takes it in ``x-amz-checksum-sha256``: its 32 bytes, base64."""
-    return base64.b64encode(bytes.fromhex(sha256)).decode('ascii')
 
 
 def new_doc_id() -> str:

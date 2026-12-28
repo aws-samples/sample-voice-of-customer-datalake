@@ -71,6 +71,7 @@ from shared.api import matched_route_key
 from shared.audit_rows import put_new_audit_row
 from shared.aws import get_dynamodb_resource
 from shared.delete_audit import actor_from_event
+from shared.deployment_freeze import WRITE_METHODS
 from shared.logging import logger, metrics
 from shared.raw_versions import UNKNOWN_VERSION
 from shared.silver_provenance import SYSTEM_ACTOR
@@ -85,8 +86,6 @@ __all__ = ['middleware', 'record_scoped_write']
 WRITE_KIND: Final = 'write'
 #: The deployment's write audit partitions: ``AUDIT#write#{YYYY-MM-DD}``.
 DEPLOYMENT_AUDIT_PREFIX: Final = 'AUDIT#write#'
-#: The methods that write.
-WRITE_METHODS: Final = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
 #: Route arguments that are capabilities, not ids: never written (a review link's id lets its holder in).
 CAPABILITY_ARGS: Final = frozenset({'share_id'})
 #: The ``scope`` of a deployment's row whose request resolved the deployment, or resolved nothing.

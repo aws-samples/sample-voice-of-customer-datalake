@@ -17,7 +17,6 @@ this one. A slug that cannot be read leaves the line out (logged): the pull requ
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -30,6 +29,7 @@ from engineering.connectors.write_policy import WriteRefused
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, current_scope
 from shared.logging import logger
 from shared.tables import get_workspaces_table
+from shared.text_clip import BLANK_RUNS_RE
 from shared.workspace_ids import is_workspace_id, is_workspace_slug
 from shared.ws_repo import WORKSPACE_FIELD, scope_from_message, workspace_slug
 
@@ -44,7 +44,7 @@ REPORT_LINE: Final = 'The run\'s pull request report (built when the run ends, f
 #: How every broker's line starts: a line of the agent's text that starts so is dropped (the broker writes its own).
 REPORT_LINE_START: Final = REPORT_LINE.split('(', 1)[0].rstrip()
 #: Three line breaks or more in a row: one blank line between paragraphs is enough (Markdown reads no more).
-_BLANK_RUNS: Final = re.compile(r'\n{3,}')
+_BLANK_RUNS: Final = BLANK_RUNS_RE
 #: Why an agent's text that names this deployment's web app is refused.
 APP_NAMED: Final = ("A pull request's text does not name this deployment's web app: the broker adds the run's report "
                     'link itself, below your description.')
