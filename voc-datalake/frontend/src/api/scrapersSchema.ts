@@ -165,13 +165,13 @@ const ScraperLogEntrySchema = z.object({
   ...runOutcomeFields,
 })
 
-/** Make the declared run-log contract true for one wire response: the runs that parse, their count as listed.
+/** Make the declared run-log contract true for one wire response: the runs that parse, in the order listed.
  * Total: a non-object response, or one with no list, is no run. */
-export function normalizeScraperLogs(raw: unknown): { logs: ScraperLogEntry[]; count: number } {
+export function normalizeScraperLogs(raw: unknown): { logs: ScraperLogEntry[] } {
   const body = z.object({ logs: z.array(z.unknown()).catch([]) }).catch({ logs: [] }).parse(raw)
   const logs = body.logs.flatMap((row) => {
     const parsed = ScraperLogEntrySchema.safeParse(row)
     return parsed.success ? [parsed.data] : []
   })
-  return { logs, count: logs.length }
+  return { logs }
 }

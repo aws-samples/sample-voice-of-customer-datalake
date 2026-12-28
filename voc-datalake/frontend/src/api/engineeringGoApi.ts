@@ -18,8 +18,6 @@ import { isRecord } from '../lib/typeGuards'
 export interface RunGo {
   /** Given now; false when a go was given already (who gave it and when stay on the server's record). */
   created: boolean
-  /** (8.00.00) The committing step it is for; null for the whole run's go. */
-  step: string | null
   /** (8.00.00) A step's go resumed the run waiting at it; false for the whole run's go. */
   resumed: boolean
 }
@@ -32,7 +30,6 @@ function parseGo(raw: unknown): RunGo {
   if (!isRecord(go) || typeof go.by !== 'string') throw new Error('The go was unreadable')
   return {
     created: go.created === true,
-    step: typeof go.step === 'string' && go.step !== '' ? go.step : null,
     resumed: isRecord(raw) && raw.resumed === true,
   }
 }

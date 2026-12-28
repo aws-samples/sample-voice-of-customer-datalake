@@ -140,7 +140,7 @@ export const PUBLIC_WIDGET_ORIGIN = '*';
  * more than the answers already do (AWS: "Enabling CORS for a REST API resource",
  * https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html).
  */
-export function browserPreflight(origin: string): apigateway.CorsOptions {
+function browserPreflight(origin: string): apigateway.CorsOptions {
   return {
     allowOrigins: [origin],
     allowMethods: apigateway.Cors.ALL_METHODS,

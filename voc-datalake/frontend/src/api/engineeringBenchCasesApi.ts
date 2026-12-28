@@ -36,7 +36,6 @@ const ListSchema = z.object({
 })
 
 interface BenchCases {
-  connection: string
   cases: BenchCaseLine[]
   maxLive: number
 }
@@ -49,7 +48,7 @@ function parseList(raw: unknown): BenchCases {
     const read = CaseLineSchema.safeParse(line)
     return read.success ? [read.data] : []
   })
-  return { connection: parsed.data.connection, cases, maxLive: parsed.data.max_live }
+  return { cases, maxLive: parsed.data.max_live }
 }
 
 const SavedSchema = z.object({ case: CaseLineSchema })

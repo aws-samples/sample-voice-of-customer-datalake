@@ -43,10 +43,9 @@ export const RETENTION_FAILURES_SLUG = 'retention-failures';
 /** How long a failure record stays (the header: an erasure's record holds the erased value). */
 export const RETENTION_FAILURE_RECORD_HOURS = 1;
 
-/** The failure queue and the managed policy that holds the worker's send to it. */
+/** The failure queue that holds the worker's failed jobs (the send to it held by a managed policy of `host`). */
 export interface RetentionFailureRecord {
   queue: sqs.Queue;
-  policy: iam.ManagedPolicy;
 }
 
 /** The failure queue (its logical id `<worker>Failures…`) and the role's send, on that queue alone, in `host`. Not
@@ -69,7 +68,7 @@ export function createRetentionFailureRecord(worker: Construct, host: iam.Manage
   host.addStatements(new iam.PolicyStatement({
     sid: 'RetentionFailureRecords', actions: ['sqs:SendMessage'], resources: [queue.queueArn],
   }));
-  return { queue, policy: host };
+  return { queue };
 }
 
 /** The worker's async invoke settings: no retry, the age above, the failure record as its on-failure destination,

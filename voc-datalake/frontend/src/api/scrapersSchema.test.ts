@@ -163,7 +163,7 @@ describe('normalizeScraperLogs (Settings → Logs → Scraper runs)', () => {
     const listed = ['https://example.com/reviews/private', 'https://example.com/account/reviews']
     const logs = normalizeScraperLogs({ logs: [{ ...ROW, skipped_by_robots: listed, skipped_by_robots_count: 3 }], count: 1 })
 
-    expect(logs).toStrictEqual({ logs: [{ ...ROW, skipped_by_robots: listed, skipped_by_robots_count: 3 }], count: 1 })
+    expect(logs).toStrictEqual({ logs: [{ ...ROW, skipped_by_robots: listed, skipped_by_robots_count: 3 }] })
   })
 
   it('reads a run that skipped none (the server sends no field) as no skips', () => {
@@ -178,13 +178,13 @@ describe('normalizeScraperLogs (Settings → Logs → Scraper runs)', () => {
       'not a row',
     ] })
 
-    expect(logs.count).toBe(1)
+    expect(logs.logs).toHaveLength(1)
     expect(logs.logs[0]).toMatchObject({ skipped_by_robots: ['https://example.com/a'], skipped_by_robots_count: 0, pages_scraped: 2 })
   })
 
   it('reads a non-object response or a missing list as no run', () => {
     for (const garbage of [null, undefined, 'Internal Server Error', 42, { logs: 'nope' }]) {
-      expect(normalizeScraperLogs(garbage)).toStrictEqual({ logs: [], count: 0 })
+      expect(normalizeScraperLogs(garbage)).toStrictEqual({ logs: [] })
     }
   })
 })

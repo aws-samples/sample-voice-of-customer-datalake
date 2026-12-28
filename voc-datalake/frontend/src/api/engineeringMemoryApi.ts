@@ -124,7 +124,6 @@ export interface NewMemory extends MemoryPlace {
 }
 
 export const engineeringMemoryKeys = {
-  all: () => ['engineering-memory'] as const,
   connection: (connection: string) => ['engineering-memory', connection] as const,
   detail: (connection: string, memoryId: string) => ['engineering-memory', connection, memoryId] as const,
 }

@@ -177,7 +177,6 @@ const LOGS_CASES: EndpointCase[] = [
         pages_scraped: 10, items_found: 40, errors: [], skipped_by_robots: ['https://example.com/private'],
         skipped_by_robots_count: 1,
       }],
-      count: 1,
     },
     url: `${API}/logs/scraper/scraper-123?days=7&limit=10`,
     returnsResponse: true,

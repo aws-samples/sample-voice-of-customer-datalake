@@ -54,7 +54,7 @@ describe('the connections\' credential fields', () => {
 describe('a run\'s go', () => {
   it('is posted empty and read as given now or already', async () => {
     routeFetchApi({ [`POST /agents/engineering/${RUN}/go`]: () => ({ go: { by: 'person:sub', at: '2026-11-20T10:00:00Z', created: false } }) })
-    expect(await engineeringGoApi.give(RUN)).toStrictEqual({ created: false, step: null, resumed: false })
+    expect(await engineeringGoApi.give(RUN)).toStrictEqual({ created: false, resumed: false })
     expect(sentFetchApiBody(`/agents/engineering/${RUN}/go`, 'POST')).toStrictEqual({})
   })
 
@@ -62,7 +62,7 @@ describe('a run\'s go', () => {
     routeFetchApi({ [`POST /agents/engineering/${RUN}/go`]: () => ({
       go: { by: 'person:sub', at: '2026-11-20T10:00:00Z', created: true, step: 'commit' }, resumed: true,
     }) })
-    expect(await engineeringGoApi.give(RUN, 'commit')).toStrictEqual({ created: true, step: 'commit', resumed: true })
+    expect(await engineeringGoApi.give(RUN, 'commit')).toStrictEqual({ created: true, resumed: true })
     expect(sentFetchApiBody(`/agents/engineering/${RUN}/go`, 'POST')).toStrictEqual({ step: 'commit' })
   })
 
