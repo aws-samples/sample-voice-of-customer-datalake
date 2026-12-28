@@ -15,12 +15,9 @@ from moto import mock_aws
 from aggregator import handler
 from aggregator.test.test_removal_run import _item, _raw, _rows
 from aggregator.test.test_workspace_records import _apply, _in_workspace
+from aggregator.test.test_workspace_status import OTHER, WS, skipped_in_a_coalesced_run, status_checked_workspaces
 from shared.stale_counter_days import StaleDayRecorder, read_stale_days, stale_days_key
 from shared.test.moto_tables import create_pk_sk_table
-from shared.ws_repo import WorkspaceStatusCheck
-
-WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 
 @pytest.fixture
@@ -29,10 +26,7 @@ def tables(monkeypatch):
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         aggregates = create_pk_sk_table('agg-stale', resource)
-        workspaces = create_pk_sk_table('workspaces-stale', resource)
-        workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'deleting'})
-        workspaces.put_item(Item={'pk': f'WS#{OTHER}', 'sk': 'META', 'status': 'active'})
-        monkeypatch.setattr(handler, 'workspace_active', WorkspaceStatusCheck(workspaces))
+        workspaces = status_checked_workspaces(monkeypatch, resource, 'workspaces-stale')
         monkeypatch.setattr(handler, 'note_stale_days', StaleDayRecorder(workspaces))
         yield aggregates, workspaces
 
@@ -40,13 +34,8 @@ def tables(monkeypatch):
 def test_each_skipped_records_day_is_recorded_in_a_coalesced_batch(tables):
     aggregates, workspaces = tables
     first, second = _item(1, date='2026-12-01'), _item(2, date='2026-12-03')
-    records = [_raw('INSERT', 1, new=_in_workspace(first, WS)), _raw('INSERT', 2, new=_in_workspace(second, WS))]
-
-    response, names = _apply(aggregates, records)
-
-    assert response == {'batchItemFailures': []}
-    assert _rows(aggregates) == []
-    assert names.count(handler.INACTIVE_WORKSPACE_METRIC) == 2
+    skipped_in_a_coalesced_run(aggregates, [_raw('INSERT', 1, new=_in_workspace(first, WS)),
+                                            _raw('INSERT', 2, new=_in_workspace(second, WS))])
     assert read_stale_days(workspaces, WS) == {'2026-12-01', '2026-12-03'}
 
 

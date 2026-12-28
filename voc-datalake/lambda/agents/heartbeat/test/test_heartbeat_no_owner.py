@@ -10,7 +10,8 @@ from unittest.mock import patch
 from agents.heartbeat import engineering
 from agents.heartbeat import handler as hb
 from agents.heartbeat.test import test_heartbeat_engineering as eng
-from agents.heartbeat.test.test_heartbeat import NOW, _agent, _context, _review, _stored_agent, _tick_env
+from agents.heartbeat.test.test_heartbeat import NOW, _agent, _context, _review, _stored_agent
+from agents.heartbeat.test.tick_env import tick_env
 from shared import agents_store as store
 
 
@@ -20,7 +21,7 @@ def _owner_removed(env, agent_id: str) -> None:
 
 class TestAnAgentOnWithNoOwner:
     def test_it_is_skipped_named_before_its_trigger_is_read(self):
-        with _tick_env() as env:
+        with tick_env() as env:
             agent = _agent(env, triggers=[{'kind': 'schedule', 'every': '12h'}])
             _owner_removed(env, agent['agent_id'])
 
@@ -33,7 +34,7 @@ class TestAnAgentOnWithNoOwner:
             assert ('active_run_id' in stored, env.sfn.start_execution.call_count) == (False, 0)
 
     def test_new_reviews_are_not_read_again_every_tick(self):
-        with _tick_env() as env:
+        with tick_env() as env:
             agent = _agent(env)
             _owner_removed(env, agent['agent_id'])
             for name in ('a', 'b', 'c'):
@@ -61,7 +62,7 @@ class TestAnAgentOnWithNoOwner:
             assert _stored_agent(env, agent['agent_id'])['last_skip_reason'] == hb.NO_OWNER
 
     def test_it_runs_again_once_it_has_an_owner(self):
-        with _tick_env() as env:
+        with tick_env() as env:
             agent = _agent(env, triggers=[{'kind': 'schedule', 'every': '12h'}])
             _owner_removed(env, agent['agent_id'])
             assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.NO_OWNER: 1}

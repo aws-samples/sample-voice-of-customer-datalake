@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError
 
-from aggregator.test.aggregator_fixtures import conditional_check_failure
+from aggregator.test.aggregator_fixtures import conditional_check_failure, stream_record
 
 pytestmark = pytest.mark.real_watermark
 
@@ -86,19 +86,9 @@ def test_a_malformed_date_writes_nothing(mock_table):
 @patch('aggregator.handler.process_new_feedback', MagicMock(return_value=True))
 @patch('aggregator.handler.lower_earliest_date')
 def test_an_insert_lowers_the_watermark_before_the_counters(mock_lower, sample_feedback_item):
-    from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import DynamoDBRecord
-
     from aggregator.handler import record_handler
 
-    record = DynamoDBRecord({
-        'eventID': 'evt-1',
-        'eventName': 'INSERT',
-        'dynamodb': {'NewImage': {
-            'pk': {'S': sample_feedback_item['pk']},
-            'sk': {'S': sample_feedback_item['sk']},
-            'date': {'S': sample_feedback_item['date']},
-        }},
-    })
-    record_handler(record)
+    record_handler(stream_record('INSERT', event_id='evt-1', new={
+        key: sample_feedback_item[key] for key in ('pk', 'sk', 'date')}))
 
     mock_lower.assert_called_once_with('2025-01-15')

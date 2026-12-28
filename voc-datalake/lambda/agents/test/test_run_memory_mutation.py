@@ -135,17 +135,23 @@ class TestTheJournalIsExactLines:
 
 @pytest.mark.usefixtures('agent_store')
 class TestTheQueuedMessage:
-    @pytest.mark.usefixtures('queue_env')
-    def test_a_completed_run_sends_exactly_kind_ref_text_and_agent_id(self, sqs, warning):
-
-        assert run_memory.enqueue_finished_run(AGENT_ID, RUN_ID, 'completed') is True
-
+    @staticmethod
+    def _sent_exactly(sqs: MagicMock, **extra: str) -> None:
+        """The one message sent: the run's kind, ref, journal text and agent id, then ``extra``, in that order."""
         sqs.send_message.assert_called_once_with(QueueUrl=QUEUE_URL, MessageBody=json.dumps({
             'kind': 'agent_run',
             'ref': RUN_ID,
             'text': f'{HEADER}\n[node_started] Reading feedback\n[node_finished] Wrote the PRD',
             'agent_id': AGENT_ID,
+            **extra,
         }))
+
+    @pytest.mark.usefixtures('queue_env')
+    def test_a_completed_run_sends_exactly_kind_ref_text_and_agent_id(self, sqs, warning):
+
+        assert run_memory.enqueue_finished_run(AGENT_ID, RUN_ID, 'completed') is True
+
+        self._sent_exactly(sqs)
         warning.assert_not_called()
 
     @pytest.mark.usefixtures('queue_env')
@@ -156,13 +162,7 @@ class TestTheQueuedMessage:
 
         assert run_memory.enqueue_finished_run(AGENT_ID, RUN_ID, 'completed') is True
 
-        sqs.send_message.assert_called_once_with(QueueUrl=QUEUE_URL, MessageBody=json.dumps({
-            'kind': 'agent_run',
-            'ref': RUN_ID,
-            'text': f'{HEADER}\n[node_started] Reading feedback\n[node_finished] Wrote the PRD',
-            'agent_id': AGENT_ID,
-            'workspace_id': WORKSPACE.ws,
-        }))
+        self._sent_exactly(sqs, workspace_id=WORKSPACE.ws)
 
     @pytest.mark.usefixtures('queue_env')
     def test_a_deployment_run_names_no_workspace(self, sqs):

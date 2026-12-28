@@ -10,8 +10,6 @@ as before. A count that reads a day before the scope's ``source_counters_from`` 
 """
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -19,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 from agents.heartbeat import handler as hb
 from agents.heartbeat import sourced_threshold as sourced
+from agents.heartbeat.test.tick_env import tick_env
 from shared import agents_store as store
 from shared.test.agents_fixtures import CATEGORIES, AgentsEnv, agent_body, agents_env
 from shared.ws_repo import WorkspaceScope
@@ -226,16 +225,8 @@ class TestTheReadCap:
         assert warning.call_args.args[0] == 'Threshold over sources reads its first buckets only'
 
 
-@contextmanager
-def _tick_env() -> Generator[AgentsEnv, None, None]:
-    with agents_env() as env, patch.object(hb, 'FEEDBACK_TABLE', env.feedback.name), \
-            patch.object(hb, 'AGGREGATES_TABLE', env.aggregates.name), \
-            patch.object(hb, 'get_dynamodb_resource', return_value=env.resource):
-        yield env
-
-
 def test_a_tick_records_the_partial_count_on_the_run_it_starts():
-    with _tick_env() as env:
+    with tick_env() as env:
         _world(env)
         _counts_from(env, YESTERDAY)
         fields = store.normalize_agent(agent_body(

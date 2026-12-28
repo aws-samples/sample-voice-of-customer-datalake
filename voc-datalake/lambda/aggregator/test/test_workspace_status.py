@@ -22,29 +22,39 @@ OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 ITEMS = [_item(n) for n in range(1, 5)]
 
 
+def status_checked_workspaces(monkeypatch, resource, name: str):
+    """voc-workspaces named ``name`` with ``WS`` deleting and ``OTHER`` active, the aggregator's status check reading
+    it (the real ``WorkspaceStatusCheck``)."""
+    workspaces = create_pk_sk_table(name, resource)
+    workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'deleting'})
+    workspaces.put_item(Item={'pk': f'WS#{OTHER}', 'sk': 'META', 'status': 'active'})
+    monkeypatch.setattr(handler, 'workspace_active', WorkspaceStatusCheck(workspaces))
+    return workspaces
+
+
+def skipped_in_a_coalesced_run(aggregates, records: list) -> None:
+    """``records`` (each of a workspace that is not active) applied in one coalesced run: none fails, no counter
+    moves, each is counted as skipped."""
+    response, names = _apply(aggregates, records)
+    assert response == {'batchItemFailures': []}
+    assert _rows(aggregates) == []
+    assert names.count(handler.INACTIVE_WORKSPACE_METRIC) == len(records)
+
+
 @pytest.fixture
 def tables(monkeypatch):
     """voc-aggregates, and voc-workspaces with ``WS`` deleting and ``OTHER`` active, through the real check."""
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         aggregates = create_pk_sk_table('agg-status', resource)
-        workspaces = create_pk_sk_table('workspaces-status', resource)
-        workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'deleting'})
-        workspaces.put_item(Item={'pk': f'WS#{OTHER}', 'sk': 'META', 'status': 'active'})
-        monkeypatch.setattr(handler, 'workspace_active', WorkspaceStatusCheck(workspaces))
-        yield aggregates, workspaces
+        yield aggregates, status_checked_workspaces(monkeypatch, resource, 'workspaces-status')
 
 
 class TestARecordOfAWorkspaceThatIsNotActive:
     def test_moves_no_counter_in_a_coalesced_run(self, tables):
         aggregates, _workspaces = tables
-        records = [_raw('INSERT', n, new=_in_workspace(item, WS)) for n, item in enumerate(ITEMS)]
-
-        response, names = _apply(aggregates, records)
-
-        assert response == {'batchItemFailures': []}
-        assert _rows(aggregates) == []
-        assert names.count(handler.INACTIVE_WORKSPACE_METRIC) == len(ITEMS)
+        skipped_in_a_coalesced_run(aggregates, [_raw('INSERT', n, new=_in_workspace(item, WS))
+                                                for n, item in enumerate(ITEMS)])
 
     def test_moves_no_counter_on_the_one_record_path(self, tables):
         aggregates, _workspaces = tables
