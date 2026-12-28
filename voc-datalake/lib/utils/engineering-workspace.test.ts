@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { contextRecordReads } from '../test-support/deployed-record-specs';
 import { processingSynths } from '../test-support/engineering-template';
+import { LooseTemplateResourceSchema } from '../test-support/template-resources';
 import {
   ANY_WORKSPACE_ID as ONE, CDK_HANDLERS, DEFAULT_SCOPE as OLD_SCOPE, DocumentSchema, ENGINEERING_WORKSPACE_VARIABLE as ENV,
   defaultScopeAllows, inlinePolicySizesByRole, mappedBack, statementName, withoutDefaultTwins,
@@ -103,8 +104,6 @@ describe("a construct's scope, from its app's context", () => {
 
 // ── The processing stack with the flag ───────────────────────────────────────────────────────────────────────────
 
-const ResourceSchema = z.looseObject({ Type: z.string(), Properties: z.record(z.string(), z.unknown()).optional() });
-
 // Without the hard delete (on by default), whose own grants for the scope's delete workspace-delete-worker.test.ts
 // pins: every difference here must be the scope's id alone.
 const template = processingSynths({
@@ -112,7 +111,7 @@ const template = processingSynths({
   scoped: { engineeringAgents: true, workspaceHardDelete: false, engineeringWorkspace: WORKSPACE_ID },
 });
 const resourcesOf = (synthesized: Template) => Object.entries(synthesized.toJSON().Resources ?? {})
-  .map(([id, resource]) => ({ id, ...ResourceSchema.parse(resource) }));
+  .map(([id, resource]) => ({ id, ...LooseTemplateResourceSchema.parse(resource) }));
 
 /** Every policy document of the template, by resource id: identity policies, roles' inline ones, bucket policies. */
 function documents(synthesized: Template): { id: string; document: z.infer<typeof DocumentSchema> }[] {

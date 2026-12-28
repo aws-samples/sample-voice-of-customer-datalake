@@ -13,6 +13,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { LooseTemplateResourceSchema } from '../lib/test-support/template-resources';
+
 import { defined } from '../lib/test-support/guards';
 
 const SCRIPT = path.resolve(__dirname, 'convert-template.mjs');
@@ -155,10 +157,9 @@ describe('convert-template.mjs', () => {
 });
 
 // The lossless compaction (scripts/compact-template.mjs), run by the converter on every workshop template.
-const LooseResource = z.looseObject({ Type: z.string(), Properties: z.record(z.string(), z.unknown()).optional() });
 const CompactedSchema = z.object({
   Metadata: z.unknown().optional(),
-  Resources: z.record(z.string(), LooseResource),
+  Resources: z.record(z.string(), LooseTemplateResourceSchema),
   Outputs: z.record(z.string(), z.looseObject({ Value: z.unknown(), Export: z.object({ Name: z.unknown() }).optional() })).optional(),
 });
 
