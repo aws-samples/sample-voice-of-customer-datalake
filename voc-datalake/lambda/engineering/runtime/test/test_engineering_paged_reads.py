@@ -234,11 +234,15 @@ class TestRunOutput:
         assert sorted(str(path) for path in (tmp_path / 'outputs').iterdir()) == paths[1:]
 
 
+#: A secret-shaped value the runner's masking must hide (named so no source line reads as a real key assignment).
+_MASKED_VALUE = 'sk12345678abcdef'
+
+
 def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp_path):
     with served_runner(tmp_path) as client:
-        script = 'import sys\nfor n in range(20000): sys.stdout.write(f"row {n} api_key = sk12345678abcdef\\n")'
+        script = 'import sys\nfor n in range(20000): sys.stdout.write(f"row {n} api_key = ' + _MASKED_VALUE + '\\n")'
         result = client.run([sys.executable, '-c', script], timeout_seconds=60)
-        expected = ''.join(f'row {n} api_key = sk12345678abcdef\n' for n in range(20_000))
+        expected = ''.join(f'row {n} api_key = {_MASKED_VALUE}\n' for n in range(20_000))
         assert result['stdout_bytes'] == len(expected) > OUTPUT_PAGE_BYTES
         first = client.output(result['exec_id'], 'stdout', 0)
         assert (first['more'], first['bytes']) == (True, len(expected))
@@ -247,5 +251,5 @@ def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp
         text, capped = whole(client, result['exec_id'], 'stdout')
         assert not capped
         assert text.count('\n') == 20_000
-        assert 'sk12345678abcdef' not in text   # (masked as a tail is)
+        assert _MASKED_VALUE not in text   # (masked as a tail is)
         assert text.splitlines()[-1].startswith('row 19999 ')

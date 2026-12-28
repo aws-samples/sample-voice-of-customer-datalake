@@ -33,7 +33,7 @@ export const CDN_SIGNING_KEY_PARAMETER_PATH = 'voc/cdn/signing-key';
 export const DESIGN_INTEGRATIONS_PARAMETER_PATH = 'voc/design/integrations';
 /** (8.00.00, G79) The deployment's digest key's path (32 random bytes, hex: the HMAC key a short-lived row names a
  *  person's address by, lambda/shared/deployment_digest.py), minted once by the `CdnSigningKeys` custom resource. */
-export const DIGEST_KEY_PARAMETER_PATH = 'voc/digest/key';
+export const DIGEST_PARAMETER_PATH = 'voc/digest/key';
 /** The environment variable a holder of the digest key reads its name from (shared/deployment_digest.py). */
 export const DIGEST_KEY_PARAMETER_ENV = 'DIGEST_KEY_PARAMETER';
 
@@ -56,7 +56,7 @@ export function deploymentParameterName(prefixedPath: string): string {
 /** (8.00.00, G79) The digest key's name, from the deployment's `prefixed` (the same in every stack of the app: the
  *  readers in VocApiStack and VocProcessingStack name it without a cross-stack reference). */
 export function digestKeyParameterName(prefixed: (name: string) => string): string {
-  return deploymentParameterName(prefixed(DIGEST_KEY_PARAMETER_PATH));
+  return deploymentParameterName(prefixed(DIGEST_PARAMETER_PATH));
 }
 
 /** The parameter `name`'s ARN in `stack`'s account and region. */

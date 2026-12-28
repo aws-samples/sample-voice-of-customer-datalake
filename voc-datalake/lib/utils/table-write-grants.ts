@@ -22,7 +22,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 /** The DynamoDB item writes a role can be granted. */
 export type TableWrite = 'PutItem' | 'UpdateItem' | 'DeleteItem' | 'BatchWriteItem';
 /** The DynamoDB reads a role can be granted one by one (8.00.00, G148): the ones its code calls on that table. */
-export type TableRead = 'GetItem' | 'Query' | 'BatchGetItem' | 'ConditionCheckItem' | 'Scan' | 'DescribeTable';
+export type TableRead = 'GetItem' | 'Query' | 'BatchGetItem' | 'ConditionCheckItem' | 'Scan';
 
 /** What `grantReadWriteData` adds on the table's KMS key for a write (aws-dynamodb perms.ts KEY_WRITE_ACTIONS). */
 const KEY_WRITE_ACTIONS = ['kms:Encrypt', 'kms:ReEncrypt*', 'kms:GenerateDataKey*'] as const;
