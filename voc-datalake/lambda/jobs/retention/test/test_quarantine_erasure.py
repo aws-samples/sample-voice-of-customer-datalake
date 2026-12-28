@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from jobs.retention import handler, quarantine
-from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows
+from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, version_count
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
 from jobs.retention.test.test_project_erasure import _list_workspace
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, WS_TWO
@@ -40,9 +40,10 @@ def _keep(aws, item_id: str, *, ws: str | None = None, source: str = 'web', at: 
     return quarantine_message(aws['s3'], BUCKET, message, 'InvalidMessageContents', CONNECTOR, scope, now=at)
 
 
-def _versions(aws, key: str) -> int:
-    page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix=key)
-    return len(page.get('Versions', [])) + len(page.get('DeleteMarkers', []))
+def _erased(aws, context: Any, field: str, value: str, **row: Any) -> None:
+    """The deployment's erasure job by ``field`` (``row``: its source), run: it completes."""
+    assert handler.handle_event(erasure_job(aws, JOB_ID, field, value, legal_basis=BASIS, **row),
+                                context)['status'] == 'completed'
 
 
 def _listed(aws, *workspaces: str) -> None:
@@ -60,8 +61,8 @@ class TestARetentionWindow:
         result = handler.handle_event({'mode': 'retention'}, worker_context)
 
         assert result['status'] == 'completed'
-        assert [_versions(aws, key) for key in gone] == [0, 0, 0]
-        assert [_versions(aws, key) for key in kept] == [1, 1, 1]
+        assert [version_count(aws, key) for key in gone] == [0, 0, 0]
+        assert [version_count(aws, key) for key in kept] == [1, 1, 1]
         assert result['deleted_objects'] == 3
 
 
@@ -73,12 +74,9 @@ class TestAnErasureByEmail:
         # A version hidden behind a delete marker is reached too.
         aws['s3'].delete_object(Bucket=BUCKET, Key=mine[0])
 
-        result = handler.handle_event(erasure_job(aws, JOB_ID, 'email', JANE_EMAIL, legal_basis=BASIS),
-                                      worker_context)
-
-        assert result['status'] == 'completed'
-        assert [_versions(aws, key) for key in mine] == [0, 0]
-        assert [_versions(aws, key) for key in others] == [1, 1]
+        _erased(aws, worker_context, 'email', JANE_EMAIL)
+        assert [version_count(aws, key) for key in mine] == [0, 0]
+        assert [version_count(aws, key) for key in others] == [1, 1]
         job, audit = erasure_rows(aws, JOB_ID)
         assert job['deleted_objects'] == audit['deleted_objects'] == 2
 
@@ -91,10 +89,7 @@ class TestAnErasureByEmail:
                                              'status': 'completed', 'workspace_id': ws})
         _keep(aws, 'b', ws=WS, metadata={'email': JANE_EMAIL})
 
-        result = handler.handle_event(erasure_job(aws, JOB_ID, 'email', JANE_EMAIL, legal_basis=BASIS),
-                                      worker_context)
-
-        assert result['status'] == 'completed'
+        _erased(aws, worker_context, 'email', JANE_EMAIL)
         statuses = [aws['aggregates'].get_item(Key={'pk': f'WS#{ws}#JOB#export', 'sk': EXPORT_ID})['Item']['status']
                     for ws in (WS, WS_TWO)]
         assert statuses == ['erased', 'completed']
@@ -106,33 +101,26 @@ class TestTheOtherFields:
         mine = _keep(aws, 'a', author='Jane Doe')
         workspace = _keep(aws, 'a', ws=WS, author='Jane Doe')
 
-        result = handler.handle_event(erasure_job(aws, JOB_ID, 'author', 'Jane Doe', legal_basis=BASIS),
-                                      worker_context)
-
-        assert result['status'] == 'completed'
-        assert (_versions(aws, mine), _versions(aws, workspace)) == (0, 1)
+        _erased(aws, worker_context, 'author', 'Jane Doe')
+        assert (version_count(aws, mine), version_count(aws, workspace)) == (0, 1)
 
     def test_an_erasure_by_source_id_is_judged_on_the_key_and_its_source(self, aws, worker_context):
         mine = _keep(aws, '12345', source='tickets')
         kept = [_keep(aws, '12345', source='web'), _keep(aws, '123456', source='tickets')]
 
-        result = handler.handle_event(erasure_job(aws, JOB_ID, 'source_id', '12345', legal_basis=BASIS,
-                                                  source='tickets'), worker_context)
-
-        assert result['status'] == 'completed'
-        assert _versions(aws, mine) == 0
-        assert [_versions(aws, key) for key in kept] == [1, 1]
+        _erased(aws, worker_context, 'source_id', '12345', source='tickets')
+        assert version_count(aws, mine) == 0
+        assert [version_count(aws, key) for key in kept] == [1, 1]
 
     def test_a_named_workspaces_erasure_by_csv_row_reaches_its_own_place_only(self, aws, worker_context):
         mine = _keep(aws, 'r1', ws=WS, source='tickets', csv_row_id='row-7')
         kept = [_keep(aws, 'r1', ws=WS_TWO, source='tickets', csv_row_id='row-7'),
                 _keep(aws, 'r1', source='tickets', csv_row_id='row-7')]
 
-        result = handler.handle_event(_named_job(aws, 'csv_row_id', 'row-7', source='tickets'), worker_context)
-
-        assert result['status'] == 'completed'
-        assert _versions(aws, mine) == 0
-        assert [_versions(aws, key) for key in kept] == [1, 1]
+        assert handler.handle_event(_named_job(aws, 'csv_row_id', 'row-7', source='tickets'),
+                                    worker_context)['status'] == 'completed'
+        assert version_count(aws, mine) == 0
+        assert [version_count(aws, key) for key in kept] == [1, 1]
 
 
 class TestAWholeSourceErasure:
@@ -140,12 +128,9 @@ class TestAWholeSourceErasure:
         mine = [_keep(aws, 'a', source='tickets'), _keep(aws, 'b', source='tickets', at=OLD)]
         kept = [_keep(aws, 'c', source='web'), _keep(aws, 'a', ws=WS, source='tickets')]
 
-        result = handler.handle_event(erasure_job(aws, JOB_ID, 'source', 'tickets', legal_basis=BASIS,
-                                                  source='tickets'), worker_context)
-
-        assert result['status'] == 'completed'
-        assert [_versions(aws, key) for key in mine] == [0, 0]
-        assert [_versions(aws, key) for key in kept] == [1, 1]
+        _erased(aws, worker_context, 'source', 'tickets', source='tickets')
+        assert [version_count(aws, key) for key in mine] == [0, 0]
+        assert [version_count(aws, key) for key in kept] == [1, 1]
 
 
 class TestWhatItCannotJudge:
@@ -159,7 +144,7 @@ class TestWhatItCannotJudge:
         assert result['status'] == 'failed'
         assert erasure_rows(aws, JOB_ID)[0]['error'] == ('Run failed (QuarantineUnreadable): '
                                                          + quarantine.QuarantineUnreadable.what_to_do)
-        assert _versions(aws, key) == 1
+        assert version_count(aws, key) == 1
 
     def test_a_key_of_no_quarantines_shape_is_left(self, aws, worker_context):
         put_moved_windows(aws['aggregates'], [{'id': 'web', 'retention_days': 30, 'retention_legal_basis': BASIS}])
@@ -167,7 +152,7 @@ class TestWhatItCannotJudge:
         aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=b'by hand')
 
         assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'completed'
-        assert _versions(aws, key) == 1
+        assert version_count(aws, key) == 1
 
 
 class TestTheKeys:
@@ -183,4 +168,4 @@ class TestTheKeys:
     def test_the_same_message_dropped_again_writes_nothing_new(self, aws):
         first, again = _keep(aws, 'a'), _keep(aws, 'a')
         assert first == again
-        assert _versions(aws, first) == 1
+        assert version_count(aws, first) == 1

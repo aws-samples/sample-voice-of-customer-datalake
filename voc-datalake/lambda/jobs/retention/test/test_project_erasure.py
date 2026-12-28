@@ -236,6 +236,22 @@ def _erase_by_email(aws, context, value: str = REVIEWER, job_id: str = JOB_ID) -
     return handler.handle_event(erasure_job(aws, job_id, 'email', value, legal_basis=BASIS), context)
 
 
+#: The flags a projects cursor, a workspace's or the deployment's, carries once its last walks are done (from the
+#: documents library to the agents' run journals): with its own, the cursor of a finished walk.
+LAST_WALKS_DONE: Final = {'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True,
+                          'series_rechecked': True, 'run_journals_done': True}
+
+
+def erased_while_rows_keep_changing(aws, context: Any, eraser: type) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The deployment's erasure of the reviewer, every ``eraser`` write refused (a row that keeps changing): the job
+    fails after ``MAX_TRIES`` writes; its job and audit rows."""
+    with patch.object(eraser, '_write', return_value=False) as write:
+        result = _erase_by_email(aws, context)
+    assert result['status'] == 'failed'
+    assert write.call_count == deidentify.MAX_TRIES
+    return erasure_rows(aws, JOB_ID)
+
+
 @contextmanager
 def scans_of(aws) -> Generator[list[str]]:
     """Every Scan the job sends to voc-projects, by table name (the handler's resource shares this client)."""
@@ -597,11 +613,7 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
 
     def test_a_row_that_keeps_changing_raises_and_the_job_reads_failed(self, aws, worker_context):
         _seed(aws)
-        with patch.object(project_people.ProjectPeopleEraser, '_write', return_value=False) as write:
-            result = _erase_by_email(aws, worker_context)
-        assert result['status'] == 'failed'
-        assert write.call_count == deidentify.MAX_TRIES
-        job, audit = erasure_rows(aws, JOB_ID)
+        job, audit = erased_while_rows_keep_changing(aws, worker_context, project_people.ProjectPeopleEraser)
         assert (job['status'], job['error'], audit['error']) == ('failed', 'Run failed (RowKeptChanging)',
                                                                  'Run failed (RowKeptChanging)')
 
@@ -855,9 +867,7 @@ class TestTheWalkHandsOver:
         ({'links_done': True, 'ids': [LIVE], 'part': 'personas'}, 'personas'),
         ({'links_done': True, 'registry_done': True}, 'library'),
         ({'links_done': True, 'registry_done': True, 'library': True}, 'documents_library'),
-        ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
-          'pin_forms_done': True, 'pin_form_ids_done': True, 'series_rechecked': True, 'run_journals_done': True},
-         'done'),
+        ({'links_done': True, 'registry_done': True, 'library': True, **LAST_WALKS_DONE}, 'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.state(at) == state

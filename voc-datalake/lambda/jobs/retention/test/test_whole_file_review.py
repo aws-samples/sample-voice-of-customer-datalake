@@ -110,6 +110,25 @@ def _paste_id(n: int = 0) -> str:
     return f'manual-{UPLOAD_JOB}-{n}'
 
 
+def csv_row_erased_in_workspace(aws, worker_context) -> str:
+    """A workspace's CSV upload holding row ``row-7``'s item, once the workspace's erasure by that row deleted the
+    item (one): the upload's key."""
+    upload = _put(aws, f'{WS_RAW}csv_upload/{DAY}/{UPLOAD_JOB}.csv')
+    _ws_item(aws, 'c1', 'tickets', upload, csv_row_id='row-7')
+    assert _run(worker_context, _workspace_job(aws, 'csv_row_id', 'row-7'))[0] == 1
+    return upload
+
+
+def paste_erased_by_source_id(aws, worker_context) -> str:
+    """The deployment's paste file of two items, once the deployment's erasure by the first one's source id deleted
+    it alone (one item, no object): the file's key."""
+    paste = _put(aws, _paste_key('raw/'))
+    _pasted(aws, paste)
+    _pasted(aws, paste, 1)
+    assert _run(worker_context, _deployment_job(aws, 'source_id', _paste_id())) == (1, 0)
+    return paste
+
+
 def _erasure_run(field: str, source: str | None = None) -> dict[str, Any]:
     return {'mode': MODE_ERASE, 'field': field, 'source': source, 'deleted_objects': 0, 'deleted_items': 0,
             'deleted_radar_items': 0, 'erased_sources': [], 'review_files': [], 'review_files_more': False}
@@ -150,9 +169,7 @@ def test_an_erasure_by_source_id_in_a_workspace_lists_its_csv_upload_for_review(
 
 
 def test_an_erasure_by_csv_row_in_a_workspace_lists_its_csv_upload_for_review(aws, worker_context):
-    upload = _put(aws, f'{WS_RAW}csv_upload/{DAY}/{UPLOAD_JOB}.csv')
-    _ws_item(aws, 'c1', 'tickets', upload, csv_row_id='row-7')
-    assert _run(worker_context, _workspace_job(aws, 'csv_row_id', 'row-7'))[0] == 1
+    upload = csv_row_erased_in_workspace(aws, worker_context)
     assert _after(aws, upload, WORKSPACE_JOBS) == (True, [upload])
 
 
@@ -212,10 +229,7 @@ def test_an_erasure_by_author_in_a_workspace_lists_its_paste_file_for_review(aws
 
 
 def test_an_erasure_by_source_id_lists_a_deployment_paste_file_for_review(aws, worker_context):
-    paste = _put(aws, _paste_key('raw/'))
-    _pasted(aws, paste)
-    _pasted(aws, paste, 1)
-    assert _run(worker_context, _deployment_job(aws, 'source_id', _paste_id())) == (1, 0)
+    paste = paste_erased_by_source_id(aws, worker_context)
     assert _after(aws, paste) == (True, [paste])
     assert _audit_review(aws) == [paste]
 

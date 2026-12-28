@@ -51,6 +51,15 @@ def _edit(aws: Any, admin: str, sub: str) -> None:
     ai_mode.set_ai_mode(aws['aggregates'], sub=sub, changes={'ai_mode': ai_mode.MODE_HUMAN_DRIVEN}, actor_sub=admin)
 
 
+def _avery_edited_ada(aws: Any, pool: Any) -> tuple[str, str]:
+    """Two admins' accounts, Avery (the erased address) and Blake (another), once Avery edited Ada's flags: their
+    subs."""
+    avery = _account(pool, ADDRESS, username='avery')
+    blake = _account(pool, OTHER_ADDRESS, username='blake')
+    _edit(aws, avery, ADA)
+    return avery, blake
+
+
 class TestTheWritesListTheEditor:
     def test_each_write_puts_the_editor_row_and_edited_key_reads_it_back(self, aws):
         _edit(aws, 'sub-admin', ADA)
@@ -81,9 +90,7 @@ class TestTheErasure:
         assert _job(aws).get(FLAG_EDITORS_COUNTER) == 4
 
     def test_a_row_saved_since_by_another_admin_keeps_them(self, aws, pool, worker_context):
-        avery = _account(pool, ADDRESS, username='avery')
-        blake = _account(pool, OTHER_ADDRESS, username='blake')
-        _edit(aws, avery, ADA)
+        avery, blake = _avery_edited_ada(aws, pool)
         user_flags.set_flags(aws['aggregates'], sub=ADA, username='user-ada', changes={'memory_reviewer': False},
                              actor_sub=blake)
 
@@ -95,9 +102,7 @@ class TestTheErasure:
         assert _job(aws).get(FLAG_EDITORS_COUNTER) == 1
 
     def test_another_admin_s_edits_are_left_and_a_rerun_finds_nothing(self, aws, pool, worker_context):
-        avery = _account(pool, ADDRESS, username='avery')
-        blake = _account(pool, OTHER_ADDRESS, username='blake')
-        _edit(aws, avery, ADA)
+        _, blake = _avery_edited_ada(aws, pool)
         _edit(aws, blake, BOB)
         _erase(aws, worker_context)
 

@@ -41,6 +41,19 @@ def _end_row(run_id: str, value: str, *, started: str, finished: str, complete: 
             **({erasure_audit.ADDRESS_HASH: sha256_hex(value.strip().lower())} if address else {})}
 
 
+def _old_run(aws: dict[str, Any], **extra: Any) -> None:
+    """The earlier run, of the address in upper case, on 2026-12-01, that did not complete the engineering runs
+    (``extra``: its job id, ``address``: ``_end_row``)."""
+    aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
+                                             finished='2026-12-01T09:05:00+00:00', complete=False, **extra))
+
+
+def _later_complete_walk(aws: dict[str, Any], value: str = LOWER, started: str = NOW.isoformat()) -> None:
+    """A later erasure of ``value`` that completed the engineering runs, ending now (begun ``started``)."""
+    aws['aggregates'].put_item(Item=_end_row('r_later', value, started=started, finished=NOW.isoformat(),
+                                             complete=True))
+
+
 def _job_row(aws: dict[str, Any], job_id: str, **fields: Any) -> None:
     aws['aggregates'].put_item(Item={**job_key(job_id, None), 'job_id': job_id, 'status': 'running', **fields})
 
@@ -78,9 +91,7 @@ class TestAnEarlierErasureInAnotherCase:
     """G72: "Ada@Example.com" erased first, "ada@example.com" now."""
 
     def test_its_run_is_the_persons_by_its_address_hash(self, aws):
-        aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
-                                                 finished='2026-12-01T09:05:00+00:00', complete=False,
-                                                 job_id=OLD_JOB))
+        _old_run(aws, job_id=OLD_JOB)
         run = {'run_id': 'r_now', 'value_hash': sha256_hex(LOWER), erasure_audit.ADDRESS_HASH: sha256_hex(LOWER),
                'erased_sources': ['app']}
 
@@ -90,9 +101,7 @@ class TestAnEarlierErasureInAnotherCase:
         assert sorted(state['sources']) == ['app', 'web']
 
     def test_a_run_before_8_01_is_matched_by_its_job_rows_restart_hash(self, aws):
-        aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
-                                                 finished='2026-12-01T09:05:00+00:00', complete=False,
-                                                 job_id=OLD_JOB, address=False))
+        _old_run(aws, job_id=OLD_JOB, address=False)
         _job_row(aws, OLD_JOB, restart_hash=sha256_hex(LOWER))
         run = {'run_id': 'r_now', 'value_hash': sha256_hex(LOWER), erasure_audit.ADDRESS_HASH: sha256_hex(LOWER)}
 
@@ -100,9 +109,7 @@ class TestAnEarlierErasureInAnotherCase:
 
     def test_a_run_before_7_550_with_no_restart_hash_is_not(self, aws):
         """Named in the module docstring: its job row kept no hash of the address."""
-        aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
-                                                 finished='2026-12-01T09:05:00+00:00', complete=False,
-                                                 job_id=OLD_JOB, address=False))
+        _old_run(aws, job_id=OLD_JOB, address=False)
         _job_row(aws, OLD_JOB)
         run = {'run_id': 'r_now', 'value_hash': sha256_hex(LOWER), erasure_audit.ADDRESS_HASH: sha256_hex(LOWER)}
 
@@ -111,9 +118,7 @@ class TestAnEarlierErasureInAnotherCase:
     def test_its_ids_settle_with_a_later_complete_walk_of_the_other_case(self, aws):
         """The earlier run did not complete the engineering runs; a later one of the address in the other case did,
         having started after it ended: the earlier run's tombstones are settled (before 8.00.00 they were not)."""
-        aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
-                                                 finished='2026-12-01T09:05:00+00:00', complete=False,
-                                                 job_id=OLD_JOB, address=False))
+        _old_run(aws, job_id=OLD_JOB, address=False)
         _job_row(aws, OLD_JOB, restart_hash=sha256_hex(LOWER))
         aws['aggregates'].put_item(Item=_end_row('r_later', LOWER, started='2026-12-02T09:00:00+00:00',
                                                  finished='2026-12-02T09:05:00+00:00', complete=True))
@@ -121,8 +126,7 @@ class TestAnEarlierErasureInAnotherCase:
         assert _lineage(aws)._unsettled({'r_old'}, 'default') == set()
 
     def test_a_walk_of_another_address_settles_nothing(self, aws):
-        aws['aggregates'].put_item(Item=_end_row('r_old', UPPER, started='2026-12-01T09:00:00+00:00',
-                                                 finished='2026-12-01T09:05:00+00:00', complete=False))
+        _old_run(aws)
         aws['aggregates'].put_item(Item=_end_row('r_later', 'bo@example.com', started='2026-12-02T09:00:00+00:00',
                                                  finished='2026-12-02T09:05:00+00:00', complete=True))
 
@@ -141,36 +145,27 @@ class TestARunKilledBeforeItsAuditRow:
     def test_while_it_may_still_run_its_ids_stay(self, aws):
         _started_row(aws, 'r_killed', KILLED_JOB, LOWER, '2026-12-27T11:40:00+00:00')
         _job_row(aws, KILLED_JOB, claimed_at=(NOW - timedelta(minutes=10)).isoformat())
-        aws['aggregates'].put_item(Item=_end_row('r_later', LOWER, started=NOW.isoformat(),
-                                                 finished=NOW.isoformat(), complete=True))
+        _later_complete_walk(aws)
 
         assert _lineage(aws)._unsettled({'r_killed'}, 'default') == {'r_killed'}
 
-    def test_past_its_bound_a_complete_walk_that_started_after_settles_it(self, aws):
+    @pytest.mark.parametrize(('value', 'after_claim', 'unsettled'), [
+        pytest.param(UPPER, erasure_audit.INVOCATION_LIMIT + timedelta(minutes=1), set(),
+                     id='a_complete_walk_that_started_after_settles_it'),
+        # It may have walked before the killed run's last deletes.
+        pytest.param(LOWER, timedelta(minutes=5), {'r_killed'}, id='a_walk_that_started_before_the_bound_does_not'),
+    ])
+    def test_past_its_bound(self, aws, value: str, after_claim: timedelta, unsettled: set[str]):
         _started_row(aws, 'r_killed', KILLED_JOB, LOWER, '2026-12-27T11:00:00+00:00')
         claimed = NOW - timedelta(minutes=40)
         _job_row(aws, KILLED_JOB, claimed_at=claimed.isoformat())
-        later = (claimed + erasure_audit.INVOCATION_LIMIT + timedelta(minutes=1)).isoformat()
-        aws['aggregates'].put_item(Item=_end_row('r_later', UPPER, started=later, finished=NOW.isoformat(),
-                                                 complete=True))
+        _later_complete_walk(aws, value, started=(claimed + after_claim).isoformat())
 
-        assert _lineage(aws)._unsettled({'r_killed'}, 'default') == set()
-
-    def test_past_its_bound_a_walk_that_started_before_the_bound_does_not(self, aws):
-        """It may have walked before the killed run's last deletes."""
-        _started_row(aws, 'r_killed', KILLED_JOB, LOWER, '2026-12-27T11:00:00+00:00')
-        claimed = NOW - timedelta(minutes=40)
-        _job_row(aws, KILLED_JOB, claimed_at=claimed.isoformat())
-        early = (claimed + timedelta(minutes=5)).isoformat()
-        aws['aggregates'].put_item(Item=_end_row('r_later', LOWER, started=early, finished=NOW.isoformat(),
-                                                 complete=True))
-
-        assert _lineage(aws)._unsettled({'r_killed'}, 'default') == {'r_killed'}
+        assert _lineage(aws)._unsettled({'r_killed'}, 'default') == unsettled
 
     def test_a_job_row_gone_leaves_it_unbounded(self, aws):
         _started_row(aws, 'r_killed', KILLED_JOB, LOWER, '2026-12-01T11:00:00+00:00')
-        aws['aggregates'].put_item(Item=_end_row('r_later', LOWER, started=NOW.isoformat(),
-                                                 finished=NOW.isoformat(), complete=True))
+        _later_complete_walk(aws)
 
         assert _lineage(aws)._unsettled({'r_killed'}, 'default') == {'r_killed'}
 

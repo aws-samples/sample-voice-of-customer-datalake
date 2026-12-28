@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback
-from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS
+from jobs.retention.test.conftest import BUCKET, put_feedback
+from jobs.retention.test.test_file_rewrite import erase_pat
+from jobs.retention.test.test_workspace_erasure import WS
 from shared import retention
 
 ORIGINAL: Final = 'raw/s3_import/2026/12/01/surveys__q4/0123456789abcdef.csv'
@@ -22,19 +22,13 @@ def _put(aws: dict[str, Any], key: str) -> None:
     aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=b'id,text\n1,Late again\n')
 
 
-def _erase(aws: dict[str, Any], context: Any) -> dict[str, Any]:
-    handler.handle_event(erasure_job(aws, JOB_ID, 'author', 'Pat', legal_basis=BASIS), context)
-    job, _ = erasure_rows(aws, JOB_ID)
-    return job
-
-
 def test_an_item_naming_its_original_lists_that_file_alone(aws, worker_context):
     _put(aws, ORIGINAL)
     _put(aws, NEIGHBOUR)
     put_feedback(aws, 'r1', 'S3 - surveys', author='Pat', import_run_id=RUN_ID,
                  import_file_uri=f's3://{BUCKET}/{ORIGINAL}')
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert job['files_needing_review']['keys'] == [ORIGINAL]
 
@@ -43,7 +37,7 @@ def test_an_item_stored_before_lists_the_originals_folder(aws, worker_context):
     _put(aws, ORIGINAL)
     put_feedback(aws, 'r1', 'S3 - surveys', author='Pat')
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert job['files_needing_review']['keys'] == ['raw/s3_import/']
 

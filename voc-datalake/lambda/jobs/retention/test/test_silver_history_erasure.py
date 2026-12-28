@@ -12,12 +12,18 @@ import json
 from typing import Any
 from unittest.mock import patch
 
-from boto3.dynamodb.conditions import Key
-
 from jobs.retention import handler
 from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job, put_feedback
 from jobs.retention.test.test_named_workspace_erasure import _job
-from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, _items, put_workspace_feedback
+from jobs.retention.test.test_workspace_erasure import (
+    BASIS,
+    JOB_ID,
+    WS,
+    _items,
+    _tombstones,
+    _versions,
+    put_workspace_feedback,
+)
 from jobs.retention.test.test_workspace_index_walk import _meta, _no_scan
 from shared.silver_people import REPLACED_PEOPLE_FIELD
 
@@ -42,16 +48,6 @@ def _base(feedback_id: str, ws: str | None = None) -> dict[str, str]:
     """A kept item's keys, id and source, the deployment's or ``ws``'s."""
     pk = 'SOURCE#web' if ws is None else f'WS#{ws}#SOURCE#web'
     return {'pk': pk, 'sk': f'FEEDBACK#{feedback_id}', 'feedback_id': feedback_id, 'source_platform': 'web'}
-
-
-def _versions(aws, prefix: str) -> list[str]:
-    page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix=prefix)
-    return sorted(entry['Key'] for entry in [*page.get('Versions', []), *page.get('DeleteMarkers', [])])
-
-
-def _tombstones(aws, source: str = 'web') -> dict[str, dict]:
-    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(f'AUDIT#tombstone#{source}'))['Items']
-    return {str(row['sk']): row for row in rows}
 
 
 def _corrected(aws) -> tuple[str, str]:

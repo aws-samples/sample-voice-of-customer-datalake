@@ -135,6 +135,17 @@ def _rows(eng: Mapping[str, Any], run_id: str) -> dict[str, dict[str, Any]]:
     return {str(row['sk']): row for row in found}
 
 
+def left_under_way(aws: Mapping[str, Any], eng: Mapping[str, Any], context: Any, run_id: str) -> None:
+    """The deployment's erasure of the address completes and leaves the run under way as it was, counted: the job
+    says the engineering runs are not complete."""
+    before = _rows(eng, run_id)
+
+    assert _erase(aws, context)['status'] == 'completed'
+
+    assert _rows(eng, run_id) == before
+    assert (_job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, False)
+
+
 #: Where the runtime records a person on a run, and the attributes that name them there.
 _PERSON_PLACES: Final = (('META', ('started_by', 'stop_requested_by')), ('RUNLOG#', ('actor',)),
                          ('TASKLOG#', ('actor',)), ('TASK#', ('updated_by', 'lease_agent')), ('GO#', ('by',)),
@@ -230,12 +241,7 @@ class TestARunUnderWay:
         dana = _account(engineering, ADDRESS, username='dana')
         store = _started(engineering, RUN_LIVE, dana)
         store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 60)
-        before = _rows(engineering, RUN_LIVE)
-
-        assert _erase(aws, worker_context)['status'] == 'completed'
-
-        assert _rows(engineering, RUN_LIVE) == before
-        assert (_job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, False)
+        left_under_way(aws, engineering, worker_context, RUN_LIVE)
         assert CLEARED not in _job(aws)
 
     def test_once_it_ends_a_rerun_reaches_it(self, aws, engineering, worker_context):

@@ -26,10 +26,9 @@ from boto3.dynamodb.conditions import Key
 
 from engineering.agent_memory import erasure as memory_erasure
 from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
-from jobs.retention import agent_memory, runs
-from jobs.retention.directory import cognito_directory
+from jobs.retention import agent_memory
 from jobs.retention.test import test_engineering_erasure as erasure
-from jobs.retention.test.test_engineering_erasure import ADDRESS, BASIS, ENGINEERING_TABLE, JOB_ID, _account
+from jobs.retention.test.test_engineering_erasure import ADDRESS, BASIS, ENGINEERING_TABLE, _account
 from shared.delete_audit import AUDIT_PK
 
 engineering = erasure.engineering   # (voc-engineering, voc-agents and the user pool: the fixture)
@@ -117,10 +116,7 @@ def test_the_store_s_one_go_call_does_the_same(engineering):
 def test_the_retention_phase_hands_the_position_over_and_finishes(aws, engineering):
     sub = _account(engineering, ADDRESS)
     own = _seed(engineering, sub)
-    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
-           'started_by_sub': 'sub-admin'}
-    tables = {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}
-    directory = cognito_directory(engineering['cognito'], engineering['pool'])
+    run, tables, directory = erasure.memory_erasure_job(aws, engineering)
 
     carried: list[dict[str, Any]] = []
     with patch.object(memory_erasure, 'ROW_PAGE', 1):

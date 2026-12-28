@@ -64,6 +64,13 @@ def raw_keys(aws: dict[str, Any]) -> set[str]:
     return {entry['Key'] for entry in page.get('Versions', [])}
 
 
+def version_count(aws: dict[str, Any], prefix: str) -> int:
+    """How many versions and delete markers the raw bucket holds under ``prefix`` (a key: its own and any longer
+    key's)."""
+    page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix=prefix)
+    return len(page.get('Versions', [])) + len(page.get('DeleteMarkers', []))
+
+
 def erasure_job(aws: dict[str, Any], job_id: str, field: str, value: str, **row: Any) -> dict[str, Any]:
     """A queued erasure job row (its ``row`` fields, None left out), and the invoke event that runs it."""
     item = {'pk': ERASURE_JOB_PK, 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': field,
@@ -83,9 +90,14 @@ class DeploymentJobs:
         return erasure_job(aws, self.job_id, field, value, legal_basis=self.basis, source=source)
 
 
+def deployment_job_row(aws: dict[str, Any], job_id: str) -> dict[str, Any]:
+    """The deployment's erasure job row ``job_id`` (``JOB#erasure``)."""
+    return aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': job_id})['Item']
+
+
 def erasure_rows(aws: dict[str, Any], job_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """``(job row, the one audit row)`` after a run."""
-    job = aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': job_id})['Item']
+    job = deployment_job_row(aws, job_id)
     audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']
     assert len(audits) == 1
     return job, audits[0]

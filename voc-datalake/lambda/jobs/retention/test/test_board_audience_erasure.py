@@ -10,38 +10,26 @@ In moto, through the handler.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
 from typing import Any, Final
 from unittest.mock import patch
 
-import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import boards, handler
 from jobs.retention.test.conftest import erasure_job
 from jobs.retention.test.test_named_workspace_erasure import _job
+from jobs.retention.test.test_participant_erasure import people
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS
 from shared.feature_boards_store import board_key, boards_partition
-from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.participants_settings import board_audience_key
 from shared.retention import BOARD_COUNTER
-from shared.test.moto_tables import create_table_with_gsi1
 from shared.ws_repo import WorkspaceScope
+
+__all__ = ['people']  # voc-participants (the sign-up rows), the handler pointed at it
 
 ADDRESS: Final = 'rhea@example.com'
 OTHER: Final = 'kai@example.com'
-PARTICIPANTS_TABLE: Final = 'test-participants'
-
-
-@pytest.fixture
-def people(aws) -> Iterator[Any]:
-    """voc-participants (the sign-up rows), the handler pointed at it."""
-    region = aws['aggregates'].meta.client.meta.region_name
-    table = create_table_with_gsi1(boto3.resource('dynamodb', region_name=region), PARTICIPANTS_TABLE,
-                                   PARTICIPANTS_LISTING_INDEX)
-    with patch.object(handler, 'PARTICIPANTS_TABLE', PARTICIPANTS_TABLE):
-        yield table
 
 
 def _board(table: Any, place: WorkspaceScope | None, board_id: str, emails: list[str]) -> dict[str, str]:

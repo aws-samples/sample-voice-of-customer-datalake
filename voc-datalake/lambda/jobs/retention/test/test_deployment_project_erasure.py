@@ -33,6 +33,7 @@ from jobs.retention.test.test_project_erasure import (
     DEP_LIVE,
     DEP_MEMBER,
     DEP_OWNER,
+    LAST_WALKS_DONE,
     LEAD,
     LIVE,
     OTHER_REVIEWER,
@@ -576,9 +577,7 @@ class TestTheDeploymentsWalkHandsOver:
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True,
           'series_rechecked': True}, 'run_journals'),
-        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True,
-          'series_rechecked': True, 'run_journals_done': True}, 'done'),
+        ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True, **LAST_WALKS_DONE}, 'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state

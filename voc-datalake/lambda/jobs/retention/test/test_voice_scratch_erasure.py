@@ -14,7 +14,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from jobs.retention import handler, voice_scratch
-from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback
+from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback, version_count
 from jobs.retention.test.test_workspace_erasure import put_workspace_feedback
 from shared import voice_sessions
 from shared.retention import VOICE_SCRATCH_COUNTER
@@ -46,11 +46,6 @@ def _session(aws, prefix: str, session: str, cited: list[str] | None, *, parts: 
     return folder
 
 
-def _versions(aws, prefix: str) -> int:
-    page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix=prefix)
-    return len(page.get('Versions', [])) + len(page.get('DeleteMarkers', []))
-
-
 def _erase(aws, context) -> dict[str, Any]:
     return handler.handle_event(erasure_job(aws, JOB_ID, 'email', JANE['email'], legal_basis='GDPR art. 17'),
                                 context)
@@ -73,8 +68,8 @@ class TestTheDeploymentsScratch:
         result = _erase(aws, worker_context)
 
         assert result['status'] == 'completed'
-        assert _versions(aws, gone) == 0
-        assert [_versions(aws, folder) for folder in kept] == [6, 6]
+        assert version_count(aws, gone) == 0
+        assert [version_count(aws, folder) for folder in kept] == [6, 6]
         job, audit = erasure_rows(aws, JOB_ID)
         assert (job[VOICE_SCRATCH_COUNTER], audit[VOICE_SCRATCH_COUNTER]) == (1, 1)
 
@@ -86,7 +81,7 @@ class TestTheDeploymentsScratch:
         with patch.object(voice_scratch, 'PAGE_SIZE', 2):
             assert _erase(aws, worker_context)['status'] == 'completed'
 
-        assert (_versions(aws, kept), _versions(aws, gone)) == (8, 0)
+        assert (version_count(aws, kept), version_count(aws, gone)) == (8, 0)
 
 
 
@@ -95,7 +90,7 @@ class TestWithoutTheSwitch:
         put_feedback(aws, 'f1', metadata=JANE)
         folder = _session(aws, 'scratch/voice/', CITES_JANE, ['f1'])
         assert _erase(aws, worker_context)['status'] == 'completed'
-        assert _versions(aws, folder) == 6
+        assert version_count(aws, folder) == 6
         assert VOICE_SCRATCH_COUNTER not in erasure_rows(aws, JOB_ID)[0]
 
 
@@ -111,8 +106,8 @@ class TestAWorkspacesScratch:
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
-        assert _versions(aws, gone) == 0
-        assert [_versions(aws, folder) for folder in kept] == [6, 6, 6]
+        assert version_count(aws, gone) == 0
+        assert [version_count(aws, folder) for folder in kept] == [6, 6, 6]
         assert erasure_rows(aws, JOB_ID)[0][VOICE_SCRATCH_COUNTER] == 1
 
 
@@ -130,7 +125,7 @@ class TestFailingClosed:
         assert result['status'] == 'failed'
         assert erasure_rows(aws, JOB_ID)[0]['error'] == ('Run failed (VoiceEvidenceUnreadable): '
                                                          + voice_scratch.VoiceEvidenceUnreadable.what_to_do)
-        assert _versions(aws, later) == 6   # (a rerun once it is fixed reaches it)
+        assert version_count(aws, later) == 6   # (a rerun once it is fixed reaches it)
 
     def test_evidence_that_cannot_be_read_fails_the_job_named(self, aws, worker_context):
         put_feedback(aws, 'f1', metadata=JANE)

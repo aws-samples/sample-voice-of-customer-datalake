@@ -3,7 +3,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, days_ago
+from jobs.retention.test.conftest import BUCKET, days_ago, version_count
 from shared.digests import sha256_hex
 from shared.test.source_profile_fixtures import put_moved_windows
 
@@ -26,11 +26,6 @@ def _ids(aws) -> set[str]:
     return {item['feedback_id'] for item in aws['feedback'].scan()['Items']}
 
 
-def _versions(aws, key: str) -> int:
-    page = aws['s3'].list_object_versions(Bucket=BUCKET, Prefix=key)
-    return len(page.get('Versions', [])) + len(page.get('DeleteMarkers', []))
-
-
 def _profiles(aws, *profiles: dict) -> None:
     """The profiles, and their windows in the platform's row, which the run reads (7.133.00)."""
     aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': list(profiles)})
@@ -49,7 +44,7 @@ def test_retention_deletes_only_old_items_of_retained_sources_and_every_raw_vers
     result = handler.handle_event({'mode': 'retention'}, worker_context)
     assert (result['status'], result['deleted_items'], result['deleted_objects']) == ('completed', 1, 1)
     assert _ids(aws) == {'fresh', 'web_old'}
-    assert _versions(aws, old_key) == 0
+    assert version_count(aws, old_key) == 0
     [audit] = _audit(aws)
     assert (audit['mode'], audit['deleted_items'], audit['cutoffs']) == ('retention', 1, {'tickets': days_ago(30)})
 
@@ -72,9 +67,9 @@ def test_retention_deletes_both_raw_layouts_of_an_item_with_every_version(aws, w
                                     ExpressionAttributeValues={':u': f's3://{BUCKET}/{versions[1]}'})
     result = handler.handle_event({'mode': 'retention'}, worker_context)
     assert (result['status'], result['deleted_items'], result['deleted_objects']) == ('completed', 1, 3)
-    assert _versions(aws, legacy) == 0
-    assert _versions(aws, folder) == 0
-    assert _versions(aws, sibling) == 1
+    assert version_count(aws, legacy) == 0
+    assert version_count(aws, folder) == 0
+    assert version_count(aws, sibling) == 1
 
 
 def test_retention_with_no_retained_source_deletes_nothing_but_audits(aws, worker_context):
@@ -105,7 +100,7 @@ def test_whole_upload_and_foreign_archives_are_never_deleted(aws, worker_context
         's3_raw_uri': f's3://{BUCKET}/raw/csv_upload/2026/01/01/job.csv'})
     result = handler.handle_event({'mode': 'retention'}, worker_context)
     assert (result['deleted_items'], result['deleted_objects']) == (1, 0)
-    assert _versions(aws, 'raw/csv_upload/2026/01/01/job.csv') == 1
+    assert version_count(aws, 'raw/csv_upload/2026/01/01/job.csv') == 1
 
 
 def _erasure_job(aws, field: str, value: str, source: str | None = None, status: str = 'queued') -> None:

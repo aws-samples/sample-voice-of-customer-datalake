@@ -27,7 +27,7 @@ from engineering.workspace.layout import encode_package
 from engineering.workspace.store import WorkspaceStore
 from jobs.retention import engineering_knowledge, handler
 from jobs.retention.test import test_engineering_erasure as erasure
-from jobs.retention.test.people_records_support import matches, named, recorded
+from jobs.retention.test.people_records_support import matches, named, partition_of, recorded
 from jobs.retention.test.test_engineering_actor_erasure import CLEARED, ERASED, dana_and_oscar
 from jobs.retention.test.test_engineering_erasure import (
     ADDRESS,
@@ -176,24 +176,30 @@ class TestTheDeploymentsErasure:
         assert [op for op, _ in on_connections]
         assert {op for op, _ in on_connections} == {'Query'}
         for op, request in on_repos:
-            assert matches(_partition(request), repos), request
+            assert matches(partition_of(request), repos), request
             assert named(request) <= person_attributes, named(request)
             assert request.get('ReturnValues', 'NONE') == 'NONE'
             assert op == 'UpdateItem' or request['Select'] == 'SPECIFIC_ATTRIBUTES'
         for _op, request in on_connections:
-            assert matches(_partition(request), connections), request
+            assert matches(partition_of(request), connections), request
             assert named(request) <= connection_reads, named(request)
             assert request['Select'] == 'SPECIFIC_ATTRIBUTES'
+
+
+def _a_third_version(engineering: Mapping[str, Any]) -> tuple[str, PackStore]:
+    """The deployment's packs (``_packs``) with an agent's version 3 on the live connection, to reject: the rejecter
+    (Oscar) and the store."""
+    dana, oscar = dana_and_oscar(engineering)
+    _packs(engineering, 'default', dana, oscar)
+    _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
+    return oscar, PackStore(engineering['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)
 
 
 class TestARejectionsReason:
     """(8.00.00, G90's rule on K3c's walk) The free text a rejection keeps: the address goes, the rest stays."""
 
     def test_the_address_leaves_the_reason_on_the_version_and_its_log_row(self, aws, engineering, worker_context):
-        dana, oscar = dana_and_oscar(engineering)
-        _packs(engineering, 'default', dana, oscar)
-        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)
-        _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
+        oscar, store = _a_third_version(engineering)
         typed = f'Asked by {ADDRESS.upper()}: too broad, see {ADDRESS}.'
         store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), typed)
         v3, logged = f'{COUNTER}#000003', f'KPACKLOG#{encode_package(PACKAGE)}#000003#rejected'
@@ -212,10 +218,7 @@ class TestARejectionsReason:
 
     def test_a_rerun_finds_nothing_left_to_rewrite(self, aws, engineering, worker_context):
         from jobs.retention.test.test_engineering_erasure import SECOND_JOB
-        dana, oscar = dana_and_oscar(engineering)
-        _packs(engineering, 'default', dana, oscar)
-        store = PackStore(engineering['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)
-        _version(engineering, 'default', LIVE, 3, 'agent-01JE0000000000000000000003', 'agent', base_version=1)
+        oscar, store = _a_third_version(engineering)
         store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), f'Ask {ADDRESS}')
         _erase(aws, worker_context)
         once = _rows(engineering, 'default', LIVE)
@@ -241,14 +244,6 @@ class TestAWorkspacesOwnErasure:
         assert {connection: _rows(engineering, 'default', connection)
                 for connection in (LIVE, REMOVED)} == before['default']
         assert workspace_job_row(aws)[CLEARED] == len(DANA_ON)
-
-
-def _partition(request: Mapping[str, Any]) -> str:
-    """The partition a request names: its key's, or the value its key condition is given (``:p``)."""
-    key = request.get('Key')
-    if key:
-        return str(key['pk']['S'])
-    return str((request.get('ExpressionAttributeValues') or {}).get(':p', {}).get('S', ''))
 
 
 def test_the_walk_s_lists_are_the_grants_and_the_store_s():

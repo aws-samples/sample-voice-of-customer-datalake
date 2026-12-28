@@ -40,7 +40,7 @@ from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WOR
 from engineering.knowledge.store import Actor
 from engineering.runtime import runs as engineering_runs
 from jobs.retention import agent_memory, engineering_lineage, engineering_objects, handler, runs
-from jobs.retention.directory import cognito_directory
+from jobs.retention.directory import Directory, cognito_directory
 from jobs.retention.participants import SAVED_PEOPLE
 from jobs.retention.test.conftest import erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_participant_erasure import _erase as erase_by_email
@@ -454,6 +454,16 @@ def _remember_small_pull_requests(engineering: Mapping[str, Any], person: str) -
         by=Actor(person, 'person'), review_texts=())
 
 
+def memory_erasure_job(aws: Mapping[str, Any], engineering: Mapping[str, Any]
+                       ) -> tuple[dict[str, Any], dict[str, Any], Directory]:
+    """An admin's erasure job by email, as the agent memory phase gets it: its run, its tables (voc-aggregates and
+    voc-engineering) and the user pool's directory."""
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+           'started_by_sub': 'sub-admin'}
+    tables = {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}
+    return run, tables, cognito_directory(engineering['cognito'], engineering['pool'])
+
+
 def _seed_memories(engineering: Mapping[str, Any]) -> tuple[str, str]:
     """Dana (the address's account) and Oscar, each with a memory of their own; Dana also confirmed a repository
     memory (a row naming her in another scope). Their subs."""
@@ -535,10 +545,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
     def test_a_hand_over_after_the_lookup_erases_the_carried_person_even_once_the_account_is_gone(
             self, aws, engineering):
         dana, _oscar = _seed_memories(engineering)
-        run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
-               'started_by_sub': 'sub-admin'}
-        tables = {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}
-        directory = cognito_directory(engineering['cognito'], engineering['pool'])
+        run, tables, directory = memory_erasure_job(aws, engineering)
         cursor = agent_memory.AgentMemoryEraser(run, tables, ADDRESS, directory,
                                                 client=engineering['client']).step(None)
         assert cursor is not None

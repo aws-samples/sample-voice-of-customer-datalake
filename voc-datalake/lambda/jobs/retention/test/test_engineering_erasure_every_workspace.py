@@ -25,7 +25,7 @@ from jobs.retention import agent_memory, engineering_lineage, engineering_scopes
 from jobs.retention.directory import cognito_directory
 from jobs.retention.engineering_actors import ERASED_ACTOR
 from jobs.retention.test import test_engineering_erasure as base
-from jobs.retention.test.conftest import put_feedback
+from jobs.retention.test.conftest import deployment_job_row, put_feedback
 from jobs.retention.test.test_engineering_erasure import ADDRESS, _account, _erase, _rows
 from jobs.retention.test.test_engineering_erasure_scopes import _left_under, _remember, _to_the_end
 from jobs.retention.test.test_named_workspace_erasure import _job, _job_row
@@ -38,7 +38,6 @@ from shared.retention import (
     ENGINEERING_ACTORS_COUNTER,
     ENGINEERING_MARK_COUNTER,
     ENGINEERING_OBJECTS_COUNTER,
-    ERASURE_JOB_PK,
 )
 
 #: voc-engineering, voc-agents, a user pool and voc-eng-workspace, the handler pointed at them.
@@ -105,10 +104,6 @@ def _meta(engineering_tables: dict[str, Any], key: dict[str, str]) -> dict[str, 
     return engineering_tables['engineering'].get_item(Key=key)['Item']
 
 
-def _deployment_job(aws: dict[str, Any]) -> dict[str, Any]:
-    return aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': JOB_ID})['Item']
-
-
 def _assert_reached(aws, engineering_tables, dana, metas, manifests, scope: str) -> None:
     assert _meta(engineering_tables, metas[scope])['started_by'] == ERASED_ACTOR, scope
     assert _left_under(aws, scope) == {manifests[scope]: 1}, scope
@@ -141,7 +136,7 @@ class TestTheDeploymentsErasure:
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
-        job = _deployment_job(aws)
+        job = deployment_job_row(aws, JOB_ID)
         assert (job[ENGINEERING_ACTORS_COUNTER], job[ENGINEERING_OBJECTS_COUNTER], job[ENGINEERING_MARK_COUNTER],
                 job[AGENT_MEMORY_COUNTER]) == (3, 3, 2, 1)
 
@@ -156,7 +151,7 @@ class TestTheDeploymentsErasure:
         assert invocations > 1
         for scope in SCOPES:
             _assert_reached(aws, engineering, dana, metas, manifests, scope)
-        job = _deployment_job(aws)
+        job = deployment_job_row(aws, JOB_ID)
         assert (job['status'], job[ENGINEERING_ACTORS_COUNTER], job[ENGINEERING_MARK_COUNTER]) == ('completed', 3, 2)
 
     def test_the_default_workspaces_id_among_its_scopes_is_walked_once(self, aws, engineering, worker_context):
@@ -169,7 +164,7 @@ class TestTheDeploymentsErasure:
 
         for scope in SCOPES:
             _assert_reached(aws, engineering, dana, metas, manifests, scope)
-        assert _deployment_job(aws)[ENGINEERING_ACTORS_COUNTER] == 3
+        assert deployment_job_row(aws, JOB_ID)[ENGINEERING_ACTORS_COUNTER] == 3
 
     def test_every_engineering_call_over_the_workspaces_is_one_the_grants_allow(self, aws, engineering,
                                                                                worker_context):

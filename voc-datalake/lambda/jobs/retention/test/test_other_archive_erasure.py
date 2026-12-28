@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any, Final
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, put_feedback, raw_keys
+from jobs.retention.test.conftest import BUCKET, erasure_job, put_feedback, raw_keys
+from jobs.retention.test.test_file_rewrite import erase_pat
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS
 
 DIGEST: Final = '0123456789abcdef'
@@ -24,18 +25,12 @@ def _put(aws: dict[str, Any], *keys: str) -> None:
         aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=b'{}')
 
 
-def _erase(aws: dict[str, Any], context: Any) -> dict[str, Any]:
-    handler.handle_event(erasure_job(aws, JOB_ID, 'author', 'Pat', legal_basis=BASIS), context)
-    job, _ = erasure_rows(aws, JOB_ID)
-    return job
-
-
 def test_every_recorded_folder_and_its_legacy_key_go_with_the_item(aws, worker_context):
     _put(aws, FIRST, LATER, LEGACY_LATER, SOMEONE_ELSE)
     put_feedback(aws, 'r1', 'web', author='Pat', s3_raw_uri=f's3://{BUCKET}/{FIRST}',
                  also_archived_on={'web/2026/12/02', 'web/2026/12/03'})
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert raw_keys(aws) == {SOMEONE_ELSE}
     assert job['deleted_objects'] == 3
@@ -45,7 +40,7 @@ def test_an_item_with_no_own_archive_still_takes_its_recorded_folders(aws, worke
     _put(aws, LATER)
     put_feedback(aws, 'r1', 'web', author='Pat', also_archived_on={'web/2026/12/02'})
 
-    _erase(aws, worker_context)
+    erase_pat(aws, worker_context)
 
     assert raw_keys(aws) == set()
 
@@ -68,6 +63,6 @@ def test_an_item_past_the_cap_lists_its_sources_folder(aws, worker_context):
     _put(aws, FIRST, SOMEONE_ELSE)
     put_feedback(aws, 'r1', 'web', author='Pat', s3_raw_uri=f's3://{BUCKET}/{FIRST}', archived_more=True)
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert job['files_needing_review']['keys'] == ['raw/web/']

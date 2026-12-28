@@ -37,6 +37,7 @@ from jobs.retention.test.test_project_erasure import (
     _tables,
     _walk_to_the_end,
     deployment_project,
+    erased_while_rows_keep_changing,
 )
 from jobs.retention.test.test_workspace_erasure import JOB_ID, WS, WS_TWO, _tombstones, _versions
 from jobs.test.client_params import record_params, table_name
@@ -294,11 +295,7 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
 
     def test_a_pin_that_keeps_changing_fails_the_job(self, aws, worker_context):
         _seed(aws)
-        with patch.object(pins.PinReplyEraser, '_write', return_value=False) as write:
-            result = _erase_by_email(aws, worker_context)
-        assert result['status'] == 'failed'
-        assert write.call_count == deidentify.MAX_TRIES
-        job, audit = erasure_rows(aws, JOB_ID)
+        job, audit = erased_while_rows_keep_changing(aws, worker_context, pins.PinReplyEraser)
         assert (job['error'], audit['error']) == ('Run failed (RowKeptChanging)',) * 2
 
     def test_a_reply_landing_between_the_read_and_the_write_is_caught_by_the_reread(self, aws, worker_context):

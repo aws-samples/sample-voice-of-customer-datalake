@@ -8,15 +8,14 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
-from moto import mock_aws
 
 from shared import brief_redaction as redaction
 from shared import briefing_citations as citations
 from shared import briefing_store as store
 from shared.brief_index_writes import index_existing, indexed_write
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 NOW: Final = datetime(2026, 10, 17, 9, 0, tzinfo=UTC)
@@ -28,13 +27,7 @@ TEXT: Final = 'The checkout page froze every single time I tried to pay'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        resource = boto3.resource('dynamodb', region_name='us-east-1')
-        yield resource.create_table(
-            TableName='aggregates', BillingMode='PAY_PER_REQUEST',
-            KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-            AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                                  {'AttributeName': 'sk', 'AttributeType': 'S'}])
+    yield from moto_pk_sk_table('aggregates')
 
 
 def trending(*ids: str, title: str = 'Checkout complaints rise', body: str = '') -> dict[str, Any]:

@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from jobs.retention import handler, runs
-from jobs.retention.test.conftest import erasure_job, put_feedback
+from jobs.retention.test.conftest import deployment_job_row, erasure_job, put_feedback
 from shared import retention
 from shared.retention import ERASURE_JOB_PK
 from shared.source_erasure import STALE_AFTER
@@ -26,10 +26,6 @@ OLD: Final = STALE_AFTER + timedelta(minutes=10)
 
 def _ago(delta: timedelta) -> str:
     return (datetime.now(UTC) - delta).isoformat()
-
-
-def _job(aws: dict[str, Any]) -> dict[str, Any]:
-    return aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': JOB_ID})['Item']
 
 
 def _set_job(aws: dict[str, Any], **fields: str) -> None:
@@ -59,7 +55,7 @@ def _walk(run: dict[str, Any], context: Any) -> handler.Walk:
 
 
 def _moved_within_a_minute(aws: dict[str, Any]) -> bool:
-    moved = datetime.fromisoformat(str(_job(aws)['progress_at']))
+    moved = datetime.fromisoformat(str(deployment_job_row(aws, JOB_ID)['progress_at']))
     return datetime.now(UTC) - moved < timedelta(minutes=1)
 
 
@@ -68,7 +64,7 @@ def test_a_hand_over_moves_the_job_row_even_when_the_throttle_would_skip_it(aws,
     assert handler._hand_over(_walk(run, worker_context), handler.PHASE_ITEMS, None)['status'] == 'continued'
     assert invoke_mock.call_count == 1
     assert _moved_within_a_minute(aws)
-    assert _job(aws)['phase'] == handler.PHASE_ITEMS
+    assert deployment_job_row(aws, JOB_ID)['phase'] == handler.PHASE_ITEMS
 
 
 def test_a_hand_over_unchanged_without_a_wait_moves_the_job_row_too(aws, worker_context, invoke_mock):
@@ -78,7 +74,7 @@ def test_a_hand_over_unchanged_without_a_wait_moves_the_job_row_too(aws, worker_
     assert result['status'] == 'continued'
     assert invoke_mock.call_count == 1
     assert _moved_within_a_minute(aws)
-    assert 'waiting_for' not in _job(aws)
+    assert 'waiting_for' not in deployment_job_row(aws, JOB_ID)
 
 
 def test_a_finished_job_row_is_never_moved_by_a_hand_over(aws):
@@ -100,7 +96,7 @@ def test_a_hand_over_that_finds_its_job_stalled_runs_nothing_and_fails_it_by_nam
     put_feedback(aws, 'hit', author='Jane')
     result = handler.handle_event(_handed_over(aws, OLD), worker_context)
     assert result['status'] == 'failed'
-    job = _job(aws)
+    job = deployment_job_row(aws, JOB_ID)
     assert job['status'] == 'failed'
     assert str(job['error']).startswith('Run failed (JobStalled): ')
     assert job['deleted_items'] == 0
@@ -112,7 +108,7 @@ def test_a_hand_over_whose_job_moved_within_the_hour_runs_on(aws, worker_context
     put_feedback(aws, 'hit', author='Jane')
     result = handler.handle_event(_handed_over(aws, timedelta(minutes=20)), worker_context)
     assert result['status'] == 'completed'
-    assert _job(aws)['status'] == 'completed'
+    assert deployment_job_row(aws, JOB_ID)['status'] == 'completed'
     assert aws['feedback'].get_item(Key={'pk': 'SOURCE#web', 'sk': 'FEEDBACK#hit'}).get('Item') is None
     assert invoke_mock.call_count == 0
 

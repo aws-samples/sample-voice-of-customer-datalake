@@ -85,6 +85,15 @@ def _email_item(stores: dict[str, Any], *, address: str | None = ADDRESS, ws: st
         put_workspace_feedback(stores, ws, item_id, 'email_intake', metadata=metadata, author=AUTHOR)
 
 
+def _workspace_item_with_both_originals(stores: dict[str, Any]) -> None:
+    """A listed workspace's email item with its own original (``inbound-raw/ws/<ws>/``) and the shared one of
+    before (``inbound-raw/``)."""
+    _list_workspace(stores, WS, 'Alpha')
+    _email_item(stores, ws=WS)
+    _put(stores, INBOUND, f'inbound-raw/ws/{WS}/{ITEM_ID}/message.eml')
+    _put(stores, INBOUND, f'inbound-raw/{ITEM_ID}/message.eml')
+
+
 def _erase(stores: dict[str, Any], context: Any, field: str = 'email', value: str = ADDRESS) -> dict[str, Any]:
     return handler.handle_event(erasure_job(stores, JOB_ID, field, value, legal_basis=BASIS), context)
 
@@ -131,10 +140,7 @@ class TestTheItemPath:
 
     def test_a_workspace_items_own_original_and_its_shared_one_of_before_go_for_the_deployments_job(
             self, stores, worker_context):
-        _list_workspace(stores, WS, 'Alpha')
-        _email_item(stores, ws=WS)
-        _put(stores, INBOUND, f'inbound-raw/ws/{WS}/{ITEM_ID}/message.eml')
-        _put(stores, INBOUND, f'inbound-raw/{ITEM_ID}/message.eml')
+        _workspace_item_with_both_originals(stores)
         _put(stores, INBOUND, f'inbound-raw/ws/{WS_TWO}/{ITEM_ID}/message.eml')
 
         _erase(stores, worker_context)
@@ -142,10 +148,7 @@ class TestTheItemPath:
         assert _keys(stores, INBOUND) == {f'inbound-raw/ws/{WS_TWO}/{ITEM_ID}/message.eml'}
 
     def test_a_workspaces_own_job_lists_the_shared_original_and_deletes_its_own(self, stores, worker_context):
-        _list_workspace(stores, WS, 'Alpha')
-        _email_item(stores, ws=WS)
-        _put(stores, INBOUND, f'inbound-raw/ws/{WS}/{ITEM_ID}/message.eml')
-        _put(stores, INBOUND, f'inbound-raw/{ITEM_ID}/message.eml')
+        _workspace_item_with_both_originals(stores)
 
         # (by author: no META, so the job Scans its own items, test_named_workspace_erasure.py)
         handler.handle_event(_named_job(stores, 'author', AUTHOR), worker_context)

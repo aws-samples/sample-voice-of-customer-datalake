@@ -29,16 +29,15 @@ from jobs.retention import engineering_messages
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.test_engineering_actor_erasure import (
     CLEARED,
-    COMPLETE,
     ERASED,
     ERASED_ON_THE_BOARD,
     NOVEMBER,
     RUN_ENDED,
     RUN_LIVE,
-    UNDER_WAY,
     _rows,
     _started,
     dana_and_oscar,
+    left_under_way,
 )
 from jobs.retention.test.test_engineering_erasure import ADDRESS, ENGINEERING_TABLE, _erase
 from jobs.retention.test.test_radar_people_fields import _job
@@ -114,12 +113,7 @@ class TestARunUnderWay:
         dana, oscar = dana_and_oscar(engineering)
         _started(engineering, RUN_LIVE, oscar)
         _said(engineering, RUN_LIVE, 1, dana, 'Please hold on')
-        before = _rows(engineering, RUN_LIVE)
-
-        assert _erase(aws, worker_context)['status'] == 'completed'
-
-        assert _rows(engineering, RUN_LIVE) == before
-        assert (_job(aws).get(UNDER_WAY), _job(aws).get(COMPLETE)) == (1, False)
+        left_under_way(aws, engineering, worker_context, RUN_LIVE)
 
 
 def test_the_message_rule_alone():

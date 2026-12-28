@@ -7,28 +7,20 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
-import boto3
 import pytest
 from moto import mock_aws
 
 from jobs.retention.memory_sources import memory_cited_ids
+from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 WS = WorkspaceScope('ws_01JD0000000000000000000000')
 
 
-def _table(name: str) -> Any:
-    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName=name, BillingMode='PAY_PER_REQUEST',
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                              {'AttributeName': 'sk', 'AttributeType': 'S'}])
-
-
 @pytest.fixture
 def tables() -> Iterator[dict[str, Any]]:
     with mock_aws():
-        yield {'memory': _table('memory'), 'conversations': _table('conversations'), 'agents': _table('agents')}
+        yield {name: create_pk_sk_table(name) for name in ('memory', 'conversations', 'agents')}
 
 
 def _session(sources: list[Any], pk: str = 'MEM#user#alice') -> dict[str, Any]:

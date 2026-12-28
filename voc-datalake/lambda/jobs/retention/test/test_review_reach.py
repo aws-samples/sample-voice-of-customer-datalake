@@ -186,6 +186,15 @@ class TestMemories:
         assert len(citations.citations(aws['aggregates'], citations.MEMORIES, 'f1', scope=None)) == 1
 
 
+def _assert_own_job_reaches_only(aws, copies, context: Any, mine: dict, theirs: dict) -> None:
+    """The workspace's own erasure of Jane completes, redacts its own conversation (``mine``) and only it."""
+    assert handler.handle_event(workspace_job(aws, 'email', JANE['email']), context)['status'] == 'completed'
+
+    assert 'groceries' not in _conversation(copies, mine)['messages_json']
+    assert 'groceries' in _conversation(copies, theirs)['messages_json']
+    assert workspace_job_row(aws)[CONVERSATIONS_REDACTED_COUNTER] == 1
+
+
 class TestWorkspaces:
     def test_the_deployments_erasure_reaches_a_workspaces_copies_in_its_own_index(self, aws, copies, worker_context):
         _list_workspace(aws, WS, 'Alpha')
@@ -202,12 +211,7 @@ class TestWorkspaces:
         theirs = _session(copies, 'USER#bob')
         _index_everything(copies, aws)
 
-        assert handler.handle_event(workspace_job(aws, 'email', JANE['email']), worker_context)['status'] == (
-            'completed')
-
-        assert 'groceries' not in _conversation(copies, mine)['messages_json']
-        assert 'groceries' in _conversation(copies, theirs)['messages_json']
-        assert workspace_job_row(aws)[CONVERSATIONS_REDACTED_COUNTER] == 1
+        _assert_own_job_reaches_only(aws, copies, worker_context, mine, theirs)
 
     def test_a_workspaces_own_erasure_indexes_its_conversations_saved_since_the_last_pass(self, aws, copies,
                                                                                          worker_context):
@@ -226,12 +230,7 @@ class TestWorkspaces:
         events.register('provide-client-params.dynamodb.Query',
                         lambda params, **_: indexes.append(str(params.get('IndexName', ''))))
 
-        assert handler.handle_event(workspace_job(aws, 'email', JANE['email']), worker_context)['status'] == (
-            'completed')
-
-        assert 'groceries' not in _conversation(copies, mine)['messages_json']
-        assert 'groceries' in _conversation(copies, theirs)['messages_json']
-        assert workspace_job_row(aws)[CONVERSATIONS_REDACTED_COUNTER] == 1
+        _assert_own_job_reaches_only(aws, copies, worker_context, mine, theirs)
         assert 'gsi1-by-kind-updated-at' not in indexes
 
     def test_the_workspace_pass_reads_only_what_changed_since_the_kinds_last_passes(self, aws):

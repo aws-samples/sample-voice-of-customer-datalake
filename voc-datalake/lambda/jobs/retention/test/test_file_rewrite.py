@@ -34,7 +34,8 @@ def _item(aws: dict[str, Any], key: str = UPLOAD) -> None:
     put_feedback(aws, 'r1', 'csv_reviews', author='Pat', s3_raw_uri=f's3://{BUCKET}/{key}')
 
 
-def _erase(aws: dict[str, Any], context: Any) -> dict[str, Any]:
+def erase_pat(aws: dict[str, Any], context: Any) -> dict[str, Any]:
+    """The deployment's erasure by author of ``Pat``, run: its job row."""
     handler.handle_event(erasure_job(aws, JOB_ID, 'author', 'Pat', legal_basis=BASIS), context)
     job, _ = erasure_rows(aws, JOB_ID)
     return job
@@ -51,7 +52,7 @@ def test_the_upload_is_rewritten_without_the_erased_row_and_every_old_version_go
                              Metadata={'source_id': 'csv_reviews'})
     _item(aws)
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert _body(aws, UPLOAD) == b'id,author,text\n2,Ann,Fine\n'
     assert len(_versions(aws, UPLOAD)) == 1
@@ -71,7 +72,7 @@ def test_a_file_where_no_record_holds_the_value_is_listed_as_before(aws, worker_
     aws['s3'].put_object(Bucket=BUCKET, Key=UPLOAD, Body=b'id,text\n1,Late again\n')
     _item(aws)
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert job['files_needing_review']['keys'] == [UPLOAD]
     assert _body(aws, UPLOAD) == b'id,text\n1,Late again\n'
@@ -83,7 +84,7 @@ def test_a_kind_it_does_not_read_is_listed_as_before(aws, worker_context):
     aws['s3'].put_object(Bucket=BUCKET, Key=original, Body=b'PK\x03\x04 Pat')
     _item(aws, original)
 
-    job = _erase(aws, worker_context)
+    job = erase_pat(aws, worker_context)
 
     assert original in job['files_needing_review']['keys']
 

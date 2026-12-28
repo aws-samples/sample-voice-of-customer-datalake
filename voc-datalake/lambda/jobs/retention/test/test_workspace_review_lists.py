@@ -25,20 +25,11 @@ from jobs.retention.review_lists import (
 )
 from jobs.retention.test.test_whole_file_review import (
     BASIS,
-    DAY,
     JOB_ID,
-    UPLOAD_JOB,
     WORKSPACE_JOBS,
     WS,
-    WS_RAW,
-    _deployment_job,
-    _paste_id,
-    _paste_key,
-    _pasted,
-    _put,
-    _run,
-    _workspace_job,
-    _ws_item,
+    csv_row_erased_in_workspace,
+    paste_erased_by_source_id,
 )
 from shared.retention import JOB_WORKSPACE_FIELD
 
@@ -85,17 +76,24 @@ LISTS = {'files_needing_review': {'count': 1, 'keys': [FILE], 'more': False},
          runs.HOLDING_RUNS: {'count': 1, 'keys': [CHILD], 'more': False}}
 
 
+def _counts_only(aggregates: MagicMock, lists_in: str) -> dict[str, Any]:
+    """The deployment's audit row ``aggregates`` was given, checked: the lists' counts alone, where the keys are
+    (``lists_in``), no key of them; the row."""
+    deployment = aggregates.put_item.call_args.kwargs['Item']
+    assert {name: deployment[name] for name in COUNTS} == COUNTS
+    assert deployment[REVIEW_LISTS_IN] == lists_in
+    assert not any(key in str(deployment) for key in (FILE, DOC, CHILD))
+    return deployment
+
+
 class TestAWorkspacesJob:
     def test_the_deployment_row_has_the_counts_and_the_workspace_row_the_keys(self) -> None:
         aggregates, workspaces = MagicMock(), MagicMock()
 
         _write(aggregates, workspaces, _workspace_run())
 
-        deployment = aggregates.put_item.call_args.kwargs['Item']
-        assert {name: deployment[name] for name in COUNTS} == COUNTS
-        assert deployment[REVIEW_LISTS_IN] == LISTS_IN_WORKSPACE_AUDIT
+        deployment = _counts_only(aggregates, LISTS_IN_WORKSPACE_AUDIT)
         assert deployment['workspace_id'] == WS
-        assert not any(key in str(deployment) for key in (FILE, DOC, CHILD))
         workspaces.put_item.assert_called_once_with(Item={
             'pk': WORKSPACE_AUDIT, 'sk': f'{STARTED}#r1', 'kind': KIND, 'run_id': 'r1', 'status': 'completed',
             'job_id': JOB_ID, 'mode': 'erase', 'field': 'csv_row_id', 'legal_basis': BASIS, 'started_at': STARTED,
@@ -141,10 +139,7 @@ class TestTheWorkspaceRowCannotBeWritten:
         with patch.object(review_lists.registries, 'emit') as emit, pytest.raises(ReviewListsNotRecorded):
             _write(aggregates, table, _workspace_run())
 
-        deployment = aggregates.put_item.call_args.kwargs['Item']
-        assert {name: deployment[name] for name in COUNTS} == COUNTS
-        assert deployment[REVIEW_LISTS_IN] == LISTS_ON_JOB_ROW
-        assert not any(key in str(deployment) for key in (FILE, DOC, CHILD))
+        _counts_only(aggregates, LISTS_ON_JOB_ROW)
         emit.assert_called_once_with(review_lists.registries.FAILED_METRIC, 'ReviewListsNotRecorded')
 
 
@@ -162,10 +157,7 @@ class TestTheDeploymentsRun:
 
 class TestThroughTheHandler:
     def test_a_workspaces_erasure_lists_its_upload_in_its_own_audit(self, aws, worker_context) -> None:
-        upload = _put(aws, f'{WS_RAW}csv_upload/{DAY}/{UPLOAD_JOB}.csv')
-        _ws_item(aws, 'c1', 'tickets', upload, csv_row_id='row-7')
-
-        assert _run(worker_context, _workspace_job(aws, 'csv_row_id', 'row-7'))[0] == 1
+        upload = csv_row_erased_in_workspace(aws, worker_context)
 
         audit = _deployment_audit(aws)
         assert audit['files_needing_review'] == {'count': 1, 'more': False}
@@ -180,11 +172,7 @@ class TestThroughTheHandler:
         assert job['files_needing_review']['keys'] == [upload]
 
     def test_a_deployment_erasure_keeps_its_keys_on_its_own_row(self, aws, worker_context) -> None:
-        paste = _put(aws, _paste_key('raw/'))
-        _pasted(aws, paste)
-        _pasted(aws, paste, 1)
-
-        assert _run(worker_context, _deployment_job(aws, 'source_id', _paste_id())) == (1, 0)
+        paste = paste_erased_by_source_id(aws, worker_context)
 
         audit = _deployment_audit(aws)
         assert audit['files_needing_review'] == {'count': 1, 'keys': [paste], 'more': False}
