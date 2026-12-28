@@ -460,13 +460,17 @@ class TestStepInitialize:
                       return_value=('PERS', ['a'])) as personas, \
                 patch('research_step_handler._selected_documents_context',
                       return_value=('DOCS', [{'document_id': 'd', 'role': 'reference'}])) as documents, \
-                patch('research_step_handler._web_search_context', return_value=('WEB', ['q'])) as web:
+                patch('research_step_handler._web_search_context', return_value=('WEB', ['q'])) as web, \
+                patch('research_step_handler._inherited_board_requests', return_value=False) as inherited:
             config = {'selected_persona_ids': ['a'], 'selected_document_ids': ['d', 'e']}
             result = _initialize(config)
 
         personas.assert_called_once_with(table, P, J, ['a'], workspace=None)
         documents.assert_called_once_with(table, P, J, ['d', 'e'], workspace=None)
         web.assert_called_once_with(P, J, config, 'STATS', workspace=None)
+        # (8.00.00) a config that names no board-requests flag inherits it from the personas and documents it read
+        inherited.assert_called_once_with(config, table, P, ['a'], [{'document_id': 'd', 'role': 'reference'}],
+                                          workspace=None)
         assert (result['personas_context'], result['documents_context']) == ('PERS', 'DOCS')
         assert (result['web_context'], result['web_search_queries']) == ('WEB', ['q'])
         assert result['derivation'] == build_derivation(

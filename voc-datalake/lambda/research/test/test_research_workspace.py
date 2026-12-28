@@ -107,8 +107,10 @@ def test_the_initialize_step_reads_its_runs_scope(ws, lambda_context, no_company
     assert (result['feedback_count'], result['web_context']) == (len(REVIEWS), 'WEB')
     scope = {_scope(ws)}
     assert stores.scopes() == {'feedback': scope, 'labels': scope, 'status': scope}
+    # The selected personas' read, the selected documents' read and (8.00.00) the board-requests flag's inheritance
+    # from what they read (a config naming no flag): each of the run's own project partition.
     assert [c.kwargs for c in stores.projects.query.call_args_list] == [
-        {'KeyConditionExpression': Key('pk').eq(_pk(ws))}] * 2
+        {'KeyConditionExpression': Key('pk').eq(_pk(ws))}] * 3
     assert no_company_knowledge.call_args.kwargs['workspace'] == _scope(ws)
 
 

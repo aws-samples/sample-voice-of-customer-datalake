@@ -384,15 +384,19 @@ class TestWhatReachesTheQueue:
         _serve(mock_s3, b"id,text\n1,A\n2,B\n")
         mock_s3.head_object.return_value = {"ContentLength": 17}
 
-        assert ingestor.process_file("bucket", DATA_CSV) == 2
+        with patch.object(handler.uuid, "uuid4", return_value="run-1"):
+            assert ingestor.process_file("bucket", DATA_CSV) == 2
 
         mock_s3.head_object.assert_called_once_with(Bucket="bucket", Key=DATA_CSV)
         mock_s3.get_object.assert_called_once_with(Bucket="bucket", Key=DATA_CSV)
+        # (8.00.00, G93) each row names its file's import run (no original kept here, so no import_file_uri)
         ingestor.send_to_queue.assert_called_once_with([
             {"id": "1", "channel": "csv_import", "url": "", "text": "A", "rating": None,
-             "created_at": "", "author": "", "source_platform_override": "S3 - surveys", "_normalized": True},
+             "created_at": "", "author": "", "source_platform_override": "S3 - surveys", "_normalized": True,
+             "import_run_id": "run-1"},
             {"id": "2", "channel": "csv_import", "url": "", "text": "B", "rating": None,
-             "created_at": "", "author": "", "source_platform_override": "S3 - surveys", "_normalized": True},
+             "created_at": "", "author": "", "source_platform_override": "S3 - surveys", "_normalized": True,
+             "import_run_id": "run-1"},
         ])
 
     @pytest.mark.parametrize(("rows", "batches"), [(99, [99]), (100, [100]), (101, [100, 1])])
