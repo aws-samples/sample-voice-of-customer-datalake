@@ -146,7 +146,7 @@ const updateLambdaS3References = (template) => {
     if (Type === 'AWS::Lambda::LayerVersion') {
       Properties.Content.S3Bucket = { Ref: 'AssetBucket' };
       Properties.Content.S3Key = createS3KeyRef(Properties.Content.S3Key);
-    } else if (Type === 'AWS::Lambda::Function' && !Properties.Code?.ZipFile) {
+    } else if (Type === 'AWS::Lambda::Function' && !Properties.Code?.ZipFile && !Properties.Code?.ImageUri) {
       Properties.Code.S3Bucket = { Ref: 'AssetBucket' };
       Properties.Code.S3Key = createS3KeyRef(Properties.Code.S3Key);
     }

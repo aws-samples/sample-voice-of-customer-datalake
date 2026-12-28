@@ -204,6 +204,14 @@ describe('convert-template.mjs compaction: Fn::Join as Fn::Sub', () => {
     for (const [id, fragment] of Object.entries(fragments)) expect(valueOf(converted, id), id).toStrictEqual(fragment);
   });
 
+  it('leaves a container-image Lambda\'s code alone: no S3 bucket or key beside its ImageUri (cfn-lint W2533)', () => {
+    const code = { ImageUri: 'example.dkr.ecr.example.amazonaws.com/repo:tag' };
+    const converted = convertStack({
+      Resources: { Fn: { Type: 'AWS::Lambda::Function', Properties: { PackageType: 'Image', Code: code } } },
+    });
+    expect(converted.Resources.Fn?.Properties?.Code).toStrictEqual(code);
+  });
+
   it('names the asset prefix inline in a Lambda code key', () => {
     const converted = convertStack({ Resources: { Fn: { Type: 'AWS::Lambda::Function', Properties: { Code: { S3Bucket: 'cdk-assets', S3Key: 'abc.zip' } } } } });
     expect(converted.Resources.Fn?.Properties?.Code).toStrictEqual({ S3Bucket: { Ref: 'AssetBucket' }, S3Key: { 'Fn::Sub': '${AssetPrefix}abc.zip' } });
