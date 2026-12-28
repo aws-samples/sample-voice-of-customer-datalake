@@ -1923,7 +1923,8 @@ inspect one. `lib/utils/python-lambda-asset.test.ts` checks every bundling comma
 event deploys, with `-c protectData=false -c mcpReservedConcurrency=0 -c workspaceHardDelete=false -c workshop=true
 -c engineeringAgents=false -c voicePersonas=false -c workspacesNative=true` and the workshop's model pin, then
 `scripts/convert-template.mjs` makes them portable (asset bucket and prefix as parameters, the synth's region and
-account as pseudo parameters) and writes them to `Workshop/static/cfn/`. `scripts/workshop-artifacts.test.ts` pins
+account as pseudo parameters) and writes them to the generated (gitignored) Workshop folder, under static/cfn.
+`scripts/workshop-artifacts.test.ts` pins
 those flags. The engineering agents and the voice personas stay out of a workshop: the agents' cache is a
 container image in the CDK bootstrap image repository (and their harness images are pushed by an operator), the voice
 relay reads its code from the CDK bootstrap bucket, and a Workshop account is not CDK-bootstrapped.
