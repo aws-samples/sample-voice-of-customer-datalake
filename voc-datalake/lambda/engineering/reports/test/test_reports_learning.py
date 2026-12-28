@@ -12,6 +12,7 @@ from engineering.board.test.table import TABLE, engineering_table
 from engineering.reports.learning import NO_EARLIER, NOT_WRITTEN, improved, learned
 from engineering.reports.render import render_markdown
 from engineering.reports.requests import MAX_COMMIT_REPORTS, end_of_run_requests, gate_head, goal_request
+from engineering.reports.test.report_fixtures import goal_report
 
 WS, CONN = 'default', 'conn-harbor'
 EARLIER, RUN = '01JC0000000000000000000000', '01JD0000000000000000000000'
@@ -72,15 +73,10 @@ def test_the_same_versions_previous_run_is_the_last_run(client: Any) -> None:
 
 def test_a_goal_reports_markdown_says_both(client: Any) -> None:
     _score(client, 'fixer@2', RUN, 2, 0, '0.75')
-    report = {'level': 'goal', 'subject': RUN, 'version': 1, 'run_id': RUN,
-              'run': {'goal': 'g', 'repo': 'r', 'flow': 'f', 'status': 'done'}, 'tasks': {'by_state': {}},
-              'cost': {'events': 0, 'microvm_seconds': 0, 'input_tokens': 0, 'output_tokens': 0, 'usd': '0',
-                       'budget': None},
-              'time': {'started_at': '', 'ended_at': '', 'seconds': None}, 'agents': [],
-              'findings': {'total': 0, 'skipped_lines': 0, 'by_severity': {}, 'top': []}, 'flow': None,
-              'learned': [{'failure': 't-1#1#no_go', 'proposed_version': 4, 'coach': 'proposed',
-                           'memory_id': 'amem_1', 'lesson': 'drafted'}],
-              'improved': improved(client, TABLE, WS, RUN, CONN, [('fixer', 'fixer@2')])}
+    report = goal_report(RUN, 'done',
+                         learned=[{'failure': 't-1#1#no_go', 'proposed_version': 4, 'coach': 'proposed',
+                                   'memory_id': 'amem_1', 'lesson': 'drafted'}],
+                         improved=improved(client, TABLE, WS, RUN, CONN, [('fixer', 'fixer@2')]))
     markdown = render_markdown(report)
     assert '### What the agents learned' in markdown
     assert 'proposed v4' in markdown

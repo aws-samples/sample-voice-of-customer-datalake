@@ -20,6 +20,7 @@ from engineering.reports.build import gather
 from engineering.reports.facts import FactsReader
 from engineering.reports.handler import UNREAD_GATE, Reports, handler
 from engineering.reports.store import ReportError
+from engineering.reports.test.report_fixtures import goal_report
 from engineering.rows import LAUNCH_HOLD
 from engineering.workspace.store import WorkspaceStore
 
@@ -149,14 +150,9 @@ def test_a_report_shows_the_runs_flow_step_by_step_with_its_platform_steps(run: 
 
 def test_a_report_says_where_the_flow_waits_for_a_person() -> None:
     from engineering.reports.render import render_markdown
-    report = {'level': 'goal', 'subject': RUN, 'version': 1, 'run_id': RUN,
-              'run': {'goal': 'g', 'repo': 'r', 'flow': 'f', 'status': 'needs_human'}, 'tasks': {'by_state': {}},
-              'cost': {'usd': '0', 'input_tokens': 0, 'output_tokens': 0, 'microvm_seconds': 0, 'events': 0,
-                       'budget': None},
-              'time': {'started_at': '', 'ended_at': '', 'seconds': None}, 'agents': [],
-              'findings': {'total': 0, 'skipped_lines': 0, 'by_severity': {}, 'top': []},
-              'flow': {'revision': 1, 'outcome': 'needs_human', 'at': 'approval', 'reason': 'a person decides',
-                       'steps': [{'step': 'approval', 'type': 'end', 'title': '', 'status': 'human', 'reason': ''}]}}
+    report = goal_report(RUN, 'needs_human', flow={
+        'revision': 1, 'outcome': 'needs_human', 'at': 'approval', 'reason': 'a person decides',
+        'steps': [{'step': 'approval', 'type': 'end', 'title': '', 'status': 'human', 'reason': ''}]})
     markdown = render_markdown(report)
     assert 'Revision 1: waiting at a person at `approval` (`a person decides`)' in markdown
     assert '| `approval` | `end` | `human` | - |' in markdown
