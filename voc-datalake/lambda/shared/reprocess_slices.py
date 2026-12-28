@@ -5,7 +5,7 @@ The slice a category-reprocess job replays (TENETS.md D3): which reviews it read
 
 * ``sources``    — up to 50 source ids (``source_platform``); absent = every source.
   Matched on each item's ``source_platform`` in the Scan's filter, never on its
-  partition: a review with a brand name is stored under ``SOURCE#{brand_name}``.
+  partition: before 8.00.00 a review with a brand name was stored under ``SOURCE#{brand_name}``.
 * ``categories`` — up to 50 stored category names; absent = every category.
 * ``days``       — the platform window (0 = all time), OR
 * ``date_from`` / ``date_to`` — ``YYYY-MM-DD``, inclusive, either may be left open.
@@ -50,6 +50,7 @@ from boto3.dynamodb.conditions import Attr, ConditionBase
 
 from shared.api import ALL_TIME_DAYS
 from shared.feedback import DATE_BASIS_IMPORTED, DATE_BASIS_REVIEW, basis_date
+from shared.feedback_rekey import REKEYED_TO
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_DATE_POSITION
 from shared.retention import FEEDBACK_SK_PREFIX
 from shared.scoped_query import query_partition
@@ -240,7 +241,8 @@ def read_filter(job_slice: ReprocessSlice, window: tuple[str | None, str | None]
     A review-date window is not pushed down (its fallback to ``date`` cannot be
     expressed); ``admits`` applies it.
     """
-    conditions: list[ConditionBase] = [Attr('sk').begins_with(FEEDBACK_SK_PREFIX)]
+    # (8.00.00) never a moved original of the feedback re-key: its copy is the review (shared/feedback_rekey.py)
+    conditions: list[ConditionBase] = [Attr('sk').begins_with(FEEDBACK_SK_PREFIX), Attr(REKEYED_TO).not_exists()]
     if scope is None:
         conditions.append(~Attr('pk').begins_with(WORKSPACE_KEY_PREFIX))
     if job_slice.sources:
@@ -268,9 +270,9 @@ def read_page(
     answers only ``WS#{ws}#…`` rows. A workspace's job reads this way only where its day walk cannot start
     (``read_day_page``, the module docstring).
 
-    Sources are matched on ``source_platform``, never on the partition: the processor stores an item under
-    ``SOURCE#{brand_name}`` when it has a brand name, so a Query of ``SOURCE#{source}`` would skip it (the
-    retention job matches sources the same way).
+    Sources are matched on ``source_platform``, never on the partition: before 8.00.00 the processor stored an item
+    under ``SOURCE#{brand_name}`` when it had a brand name, so a Query of ``SOURCE#{source}`` would skip one not yet
+    copied to its new key (shared/feedback_rekey.py; the retention job matches sources the same way).
     """
     kwargs: dict[str, Any] = {'Limit': page_size, 'FilterExpression': read_filter(job_slice, window, scope)}
     if cursor:

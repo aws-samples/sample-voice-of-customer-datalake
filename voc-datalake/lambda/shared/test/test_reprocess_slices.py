@@ -125,10 +125,12 @@ class TestReadPage:
         assert table.scan.call_args.kwargs['ExclusiveStartKey'] == cursor
 
     def test_the_filter_always_keeps_to_feedback_rows(self):
-        """Feedback rows of the deployment: `sk` FEEDBACK#…, and `pk` never a workspace's (WS#…)."""
+        """Feedback rows of the deployment: `sk` FEEDBACK#…, never a re-key's moved original (8.00.00: its copy is the
+        review), and `pk` never a workspace's (WS#…)."""
         condition = slices.read_filter(slices.ReprocessSlice(), (None, None))
-        assert _names(condition) == {'sk', 'pk'}
-        assert condition == Attr('sk').begins_with('FEEDBACK#') & ~Attr('pk').begins_with('WS#')
+        assert _names(condition) == {'sk', 'rekeyed_to', 'pk'}
+        assert condition == (Attr('sk').begins_with('FEEDBACK#') & Attr('rekeyed_to').not_exists()
+                             & ~Attr('pk').begins_with('WS#'))
 
     def test_a_workspace_item_is_never_in_a_slice(self):
         workspace_item = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#web', 'source_platform': 'web',

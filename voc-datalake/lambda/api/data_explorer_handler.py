@@ -95,6 +95,7 @@ from shared.feedback_category import (
 )
 from shared.feedback_field_edits import EDITABLE_FIELDS, FieldEdits, field_edits
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition, item_key
+from shared.feedback_rekey import mirror_quietly
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.ingest_tables import ScopedUpdates
 from shared.logging import logger, tracer
@@ -600,8 +601,9 @@ def _located_item(table, feedback_id: str, source_platform: str,
     """`(key, item)` of the record: tried at its source's partition first, else found by id; in *scope*'s
     partitions only (`WS#{ws}#SOURCE#…`, `WS#{ws}#FEEDBACK#…`), so another place's id is not found.
 
-    The editor sends `source_platform` back with the record, but a branded review lives under
-    `SOURCE#{brand_name}` (the processor's partition), so that key alone would answer 404 for it.
+    The editor sends `source_platform` back with the record: since 8.00.00 a review's key (shared/feedback_partitions.py
+    `item_key`). One stored before under `SOURCE#{brand_name}` and not yet copied by the re-key is found by its id,
+    and so is the copy of one moved (gsi4 lists the copy, never its moved original: shared/feedback_rekey.py).
     """
     view = ScopedUpdates(scope, table)
     if source_platform:
@@ -780,6 +782,8 @@ def save_feedback():
         if not view.get_item(Key=key, ConsistentRead=True).get('Item'):
             raise NotFoundError('Feedback not found') from None
         raise
+    # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
+    mirror_quietly(table, scope, key, aggregates=get_aggregates_table(), read=item)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator (the workspace's own).
     bump_data_version(get_aggregates_table(), scope)
     return {'success': True, 'message': 'Feedback updated'}

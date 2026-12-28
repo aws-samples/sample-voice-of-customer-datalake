@@ -57,6 +57,8 @@ __all__ = [
     'live_key',
     'mark_key',
     'mirror_original',
+    'mirror_quietly',
+    'mirror_update',
     'moved_original_of',
     'one_per_review',
     'rekey_done',
@@ -236,35 +238,76 @@ def _index_missing(error: ClientError) -> bool:
         code == 'ResourceNotFoundException' and FEEDBACK_BY_ID_INDEX in str(details.get('Message', '')))
 
 
+#: What a mirror never writes onto an original: its key, the index keys (the copy's alone) and the two re-key marks
+#: (``rekey_of`` is the copy's; the original keeps its own ``rekeyed_to`` and ``rekeyed_at``).
+_NOT_MIRRORED: Final = frozenset({'pk', 'sk', *INDEX_ATTRIBUTES, REKEY_OF, REKEYED_TO, REKEYED_AT})
+
+
+def mirror_update(original_key: Mapping[str, str], copy: Mapping[str, Any],
+                  original: Mapping[str, Any]) -> dict[str, Any]:
+    """The ``update_item`` (boto3 shape) that makes ``original`` hold what ``copy`` holds: every attribute of the copy
+    but ``_NOT_MIRRORED`` SET, every other attribute the original has and the copy does not REMOVEd; only while the
+    original is still the copy's (its ``rekeyed_to``). An UpdateItem, never a put: no writer needs a PutItem for it."""
+    names: dict[str, str] = {'#to': REKEYED_TO, '#tpk': 'pk'}
+    values: dict[str, Any] = {':tpk': copy['pk']}
+    sets: list[str] = []
+    for index, (name, value) in enumerate(sorted((n, v) for n, v in copy.items() if n not in _NOT_MIRRORED)):
+        names[f'#m{index}'], values[f':m{index}'] = name, value
+        sets.append(f'#m{index} = :m{index}')
+    removed = sorted(name for name in original if name not in _NOT_MIRRORED and name not in copy)
+    for index, name in enumerate(removed):
+        names[f'#r{index}'] = name
+    expression = ' '.join(part for part in (
+        f"SET {', '.join(sets)}" if sets else '',
+        f"REMOVE {', '.join(f'#r{index}' for index in range(len(removed)))}" if removed else '') if part)
+    return {'Key': dict(original_key), 'UpdateExpression': expression,
+            'ConditionExpression': 'attribute_exists(pk) AND #to.#tpk = :tpk',
+            'ExpressionAttributeNames': names, 'ExpressionAttributeValues': values}
+
+
 def mirror_original(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *,
                     aggregates: Any = None, read: Mapping[str, Any] | None = None) -> bool:
     """An in-place change of a copy written onto its original too, until the scope is done (the module docstring):
-    the copy read again (strongly consistent) and put at its original's key with every attribute but its index keys,
-    ``rekey_of``'s place taken by ``rekeyed_to``; only while that original is still the copy's (a condition), never
-    creating one. True when written; False for an item that is no copy, a scope done, or an original gone.
-    ``read``: the item as its writer read it, when it holds it: no copy, nothing read (the common case). Idempotent:
-    a writer may call it again after a failure to bring the original level."""
+    the copy and its original read again (strongly consistent) and the original updated to hold every attribute of
+    the copy but its key, its index keys and the copy's ``rekey_of`` (``mirror_update``); only while that original is
+    still the copy's (a condition), never creating one. True when written; False for an item that is no copy, a scope
+    done, or an original gone or moved elsewhere. ``read``: the item as its writer read it, when it holds it: no
+    copy, nothing read (the common case). Idempotent: a writer may call it again after a failure."""
     if read is not None and not is_rekey_copy(read):
         return False
     if rekey_done(scope, table=aggregates):
         return False
-    copy = _view_get(table, scope, copy_key, ConsistentRead=True)
+    key = {'pk': str(copy_key['pk']), 'sk': str(copy_key['sk'])}
+    copy = _view_get(table, scope, key, ConsistentRead=True)
     original_key = moved_original_of(copy) if copy is not None else None
     if copy is None or original_key is None:
         return False
-    original = {name: value for name, value in copy.items() if name not in INDEX_ATTRIBUTES and name != REKEY_OF}
-    original.update(original_key)
-    original[REKEYED_TO] = {'pk': copy['pk'], 'sk': copy['sk']}
-    condition = {'ConditionExpression': 'attribute_exists(pk) AND #to.#tpk = :tpk',
-                 'ExpressionAttributeNames': {'#to': REKEYED_TO, '#tpk': 'pk'},
-                 'ExpressionAttributeValues': {':tpk': copy['pk']}}
+    original = _view_get(table, scope, original_key, ConsistentRead=True)
+    if original is None:
+        return False
+    update = mirror_update(original_key, copy, original)
+    if not update['UpdateExpression']:
+        return False
     try:
         if scope is not None:
-            ws_table(scope, table).put_item(original, **condition)
+            ws_table(scope, table).update_item(update.pop('Key'), **update)
         else:
-            table.put_item(Item=original, **condition)
+            table.update_item(**update)
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False
         raise
     return True
+
+
+def mirror_quietly(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *, aggregates: Any = None,
+                   read: Mapping[str, Any] | None = None) -> bool:
+    """``mirror_original`` for a writer whose own change has landed and must stand (a person's edit, a linked file): a
+    failure is logged, never raised; the original then holds the change from before (no reader takes it: its copy is
+    the review), and the next change of the copy, or the scope's done mark, closes it."""
+    try:
+        return mirror_original(table, scope, copy_key, aggregates=aggregates, read=read)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('[FEEDBACK REKEY] a change of a copy was not written onto its original',
+                       extra={'error': type(error).__name__})
+        return False

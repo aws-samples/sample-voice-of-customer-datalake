@@ -68,6 +68,7 @@ from shared.feedback_category import (
 )
 from shared.feedback_dimensions import apply_dimension_edit
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition
+from shared.feedback_rekey import mirror_quietly
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.ingest_tables import ScopedUpdates, table_view
 from shared.logging import logger, tracer
@@ -187,6 +188,9 @@ def set_feedback_category(feedback_id: str):
     # The review as it was, kept first (TENETS.md D1): no edit lands without it.
     keep_before_edit(item, edit, kwargs, workspace=workspace)
     updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
+    # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
+    mirror_quietly(feedback_table, workspace, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates_table,
+                   read=item)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator.
     bump_data_version(aggregates_table, workspace)
 
@@ -238,6 +242,9 @@ def set_feedback_dimensions(feedback_id: str):
     # The review as it was, kept first (TENETS.md D1): no edit lands without it.
     keep_before_edit(item, edit, kwargs, workspace=workspace)
     updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
+    # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
+    mirror_quietly(feedback_table, workspace, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates_table,
+                   read=item)
     bump_data_version(aggregates_table, workspace)
     return {
         'success': True,

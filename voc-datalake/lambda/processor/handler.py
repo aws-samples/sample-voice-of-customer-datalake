@@ -115,7 +115,7 @@ from shared.feedback_partitions import (
     item_key,
     urgency_partition,
 )
-from shared.feedback_rekey import live_key, mirror_original
+from shared.feedback_rekey import live_key, mirror_original, mirror_quietly
 from shared.idempotency import (
     IdempotencyAlreadyInProgressError,
     get_idempotency_config,
@@ -1029,10 +1029,7 @@ def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
         return
     key = _linked_key(raw_record.get('source_platform', 'unknown'), feedback_id_of(raw_record), scope)
     _link_reupload(raw_record, key, scope)
-    try:
-        _mirror(key, scope)
-    except (ClientError, BotoCoreError) as error:
-        logger.warning('A linked file was not mirrored onto the original', extra={'error_type': type(error).__name__})
+    mirror_quietly(feedback_table, scope, key, aggregates=aggregates_table)
 
 
 def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) -> None:

@@ -127,6 +127,7 @@ from shared.dimension_config import load_dimensions_config
 from shared.enrichment_pending import is_pending
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS
 from shared.feedback_dimensions import category_product, reinfer_dimensions
+from shared.feedback_rekey import is_rekey_copy, mirror_quietly
 from shared.ingest_tables import ScopedUpdates
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
@@ -538,6 +539,11 @@ def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dic
         silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields,
                                               scope=scope)
     feedback_table.update_item(**update)
+    # A re-key copy's change reaches its original too until the scope's re-key is done (shared/feedback_rekey.py; the
+    # read pages skip a moved original, so the copy alone is reprocessed). Its version is already kept: it stands.
+    if is_rekey_copy(item):
+        raw_feedback, aggregates = _tables()
+        mirror_quietly(raw_feedback, scope, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates, read=item)
     log = _CHANGES.get()
     if log is not None:
         # (8.00.00, G135) the job's old/new comparison: recorded once the update landed (shared/reprocess_changes.py).
