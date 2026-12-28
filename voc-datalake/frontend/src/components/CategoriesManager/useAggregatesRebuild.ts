@@ -5,26 +5,20 @@
  *
  * @module components/CategoriesManager/useAggregatesRebuild
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { aggregatesRebuildApi, isTerminalRebuild, rebuildStateKey } from '../../api/aggregatesRebuildApi'
 import type { RebuildRange } from '../../api/aggregatesRebuildApi'
-import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
-import { scopedKey, useConfigScope } from '../../workspace/configScope'
+import { useConfigScope } from '../../workspace/configScope'
+import { useScopeJob } from './useScopeJob'
 
 const POLL_INTERVAL_MS = 3_000
 /** The notice's `job_type` (lambda/shared/aggregates_rebuild_jobs.py JOB_TYPE). */
 const REBUILD_JOB_TYPE = 'aggregates_rebuild'
 
 export function useAggregatesRebuild() {
-  const scope = useConfigScope()
-  useRealtimeJobRefresh({ jobType: REBUILD_JOB_TYPE }, [rebuildStateKey()])
-  return useQuery({
-    queryKey: scopedKey(rebuildStateKey(), scope),
-    queryFn: () => aggregatesRebuildApi.getState(scope),
-    refetchInterval: (query) => {
-      const job = query.state.data?.job
-      return job != null && !isTerminalRebuild(job) ? realtimePollInterval(POLL_INTERVAL_MS) : false
-    },
+  return useScopeJob({
+    jobType: REBUILD_JOB_TYPE, rootKey: rebuildStateKey(), read: aggregatesRebuildApi.getState, pollMs: POLL_INTERVAL_MS,
+    moving: (state) => state.job != null && !isTerminalRebuild(state.job),
   })
 }
 

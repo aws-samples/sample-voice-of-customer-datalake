@@ -10,11 +10,11 @@
  *
  * @module components/CategoriesManager/useReprocessJob
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { isTerminalJob, latestReprocessJobKey, reprocessApi } from '../../api/reprocessApi'
 import type { ReprocessJob, ReprocessRequest } from '../../api/reprocessApi'
-import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
+import { useScopeJob } from './useScopeJob'
 
 /** How often a running job is re-read (slower while push is live: its end arrives as a notice). */
 const POLL_INTERVAL_MS = 2_000
@@ -25,15 +25,9 @@ const REPROCESS_JOB_TYPE = 'category_reprocess'
 /** The latest job of the editor's scope, polled while it is still moving, and re-read at once when it ends
  *  (docs/realtime.md). */
 export function useLatestJob() {
-  const scope = useConfigScope()
-  useRealtimeJobRefresh({ jobType: REPROCESS_JOB_TYPE }, [latestReprocessJobKey()])
-  return useQuery({
-    queryKey: scopedKey(latestReprocessJobKey(), scope),
-    queryFn: () => reprocessApi.getLatest(scope),
-    refetchInterval: (query) => {
-      const job = query.state.data
-      return job != null && !isTerminalJob(job) ? realtimePollInterval(POLL_INTERVAL_MS) : false
-    },
+  return useScopeJob({
+    jobType: REPROCESS_JOB_TYPE, rootKey: latestReprocessJobKey(), read: reprocessApi.getLatest, pollMs: POLL_INTERVAL_MS,
+    moving: (job) => job != null && !isTerminalJob(job),
   })
 }
 

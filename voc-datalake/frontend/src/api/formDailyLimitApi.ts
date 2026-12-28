@@ -10,6 +10,7 @@
 import { z } from 'zod'
 import { fetchApi } from './client'
 import { post } from './requestKit'
+import { definedField } from '../utils/definedField'
 import type { DailyLimit } from '../pages/FeedbackForms/model/formsV2'
 
 const count = z.number().int().positive()
@@ -24,8 +25,8 @@ export const dailyLimitSchema = z.object({
   set_at: z.string().optional().catch(undefined),
 }).transform((view): DailyLimit => ({
   limit: view.limit, default: view.default, highest: view.highest, raised: view.raised,
-  ...(view.set_by === undefined ? {} : { set_by: view.set_by }),
-  ...(view.set_at === undefined ? {} : { set_at: view.set_at }),
+  ...definedField('set_by', view.set_by),
+  ...definedField('set_at', view.set_at),
 }))
 
 const answer = z.object({ daily_limit: dailyLimitSchema })
