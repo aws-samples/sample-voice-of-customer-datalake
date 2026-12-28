@@ -18,12 +18,12 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Self
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
-from boto3.dynamodb.conditions import ConditionExpressionBuilder
+from boto3.dynamodb.conditions import ConditionBase, ConditionExpressionBuilder
 
-from jobs.retention import handler
+from jobs.retention import handler, item_walk, silver_history
 from jobs.retention.copies import ItemDeleter
 from jobs.retention.test.conftest import days_ago, erasure_rows, put_feedback
 from jobs.retention.test.test_named_workspace_erasure import _audit, _job, _job_row
@@ -38,6 +38,17 @@ JANE = 'Jane Doe'
 JANE_EMAIL = 'jane@example.com'
 SCAN_COUNTER = 'workspace_item_scans'
 REPO = Path(__file__).resolve().parents[5]
+
+
+def _erasure_filter(field: str, value: str, source: str | None, scope: WorkspaceScope | None) -> ConditionBase:
+    """The filter a walk of voc-feedback sends: the erasure's own (``retention.erase_filter``) and (8.00.00, G95), for
+    a field a correction can replace, the items whose kept Silver versions alone may hold the value
+    (jobs/retention/silver_history.py ``candidates``), as handler.py ``_store_pass`` and item_walk.py join them."""
+    condition = retention.erase_filter(field, value, source, retention.STORE_FEEDBACK, scope)
+    if field not in silver_history.FIELDS:
+        return condition
+    history = silver_history.SilverHistory({}, None, '', None, field, value, source, scope)
+    return condition | history.candidates()
 
 
 def _meta(aws, ws: str = WS, created_days_ago: int | None = 5) -> None:
@@ -200,8 +211,8 @@ class TestEachFieldIsFoundByIndex:
             by_id = list(queries.sent)
 
         scope = WorkspaceScope(WS)
-        expected = {'author': retention.erase_filter('author', JANE, None, retention.STORE_FEEDBACK, scope),
-                    'source_id': retention.erase_filter('source_id', 's2', 'tickets', retention.STORE_FEEDBACK, scope)}
+        expected = {'author': _erasure_filter('author', JANE, None, scope),
+                    'source_id': _erasure_filter('source_id', 's2', 'tickets', scope)}
         assert by_author
         assert by_id
         for field, sent in (('author', by_author), ('source_id', by_id)):
@@ -494,9 +505,10 @@ class TestFallbacksKeepTheScan:
 
 
 class TestACorruptHitIsSkipped:
-    def test_a_hit_under_a_ws_key_naming_no_workspace_is_skipped_and_counted(self, aws, worker_context):
-        """(8.00.00, G97) An index hit whose table key starts ``WS#`` but names no workspace is never read through the
-        workspace layer (which would refuse it and fail the job): it is left, counted, and the walk goes on."""
+    def test_a_row_under_a_ws_key_naming_no_workspace_is_never_a_hit_and_stays(self, aws, worker_context):
+        """(8.00.00, G97) A row whose table key starts ``WS#`` but names no workspace, filed under the workspace's own
+        day: the index read's filter holds the job to ``WS#{ws}#`` keys (shared/retention.py ``_workspace_items``), so
+        it is never a hit, never read through the workspace layer (which would refuse it and fail the job), and left."""
         _meta(aws)
         good = _put(aws, WS, 'web', 'g1', author=JANE)
         day = days_ago(1)
@@ -507,10 +519,27 @@ class TestACorruptHitIsSkipped:
         with _no_scan():
             result = handler.handle_event(_job(aws, 'author', JANE), worker_context)
 
-        assert (result['status'], result['deleted_workspace_items'], result['unscoped_rows_skipped']) == (
-            'completed', 1, 1)
+        assert (result['status'], result['deleted_workspace_items']) == ('completed', 1)
         assert good not in _items(aws)
         assert ('WS#not-a-workspace#SOURCE#web', 'FEEDBACK#bad') in _items(aws)
+
+    def test_a_hit_under_a_ws_key_naming_no_workspace_is_skipped_and_counted(self):
+        """(8.00.00, G97) Should an index ever answer such a hit, the walk hands its key on unread
+        (item_walk.py ``_names_no_workspace``) and the handler's page wrapper skips and counts it
+        (``_without_unscoped_rows``): it is never erased and the job goes on."""
+        bad = {'pk': 'WS#not-a-workspace#SOURCE#web', 'sk': 'FEEDBACK#bad'}
+        view = MagicMock()
+        walk = item_walk.IndexWalk(view=view, read=lambda _cursor: {'Items': [bad]},
+                                   position_of=lambda _page, _hit: {}, matches=lambda _row: True,
+                                   recheck_read=lambda _cursor: {'Items': []})
+        run: dict[str, Any] = {}
+
+        with patch.object(handler.registries, 'emit') as emit:
+            page = handler._without_unscoped_rows(run, walk.page(None))
+
+        view.get_item.assert_not_called()
+        assert (page['Items'], page['ScannedCount'], run[retention.UNSCOPED_ROW_COUNTER]) == ([], 1, 1)
+        emit.assert_called_once_with(handler.UNSCOPED_ROWS_METRIC, 'unscoped_row')
 
 
 class TestTheDeploymentStillScans:
@@ -524,7 +553,7 @@ class TestTheDeploymentStillScans:
         assert queries.sent == []
         table, condition, cursor = scans.call_args_list[0].args
         assert (table.name, cursor) == (handler.FEEDBACK_TABLE, None)
-        expected = retention.erase_filter('author', JANE, 'tickets', retention.STORE_FEEDBACK)
+        expected = _erasure_filter('author', JANE, 'tickets', None)
         # A builder of its own each (its placeholders count up across calls).
         assert ConditionExpressionBuilder().build_expression(condition) == \
             ConditionExpressionBuilder().build_expression(expected)

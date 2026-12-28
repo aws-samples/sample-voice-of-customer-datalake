@@ -36,6 +36,8 @@ KEY = 'raw/web/2026/01/01/r1.json'
 FEEDBACK = Attr('sk').begins_with('FEEDBACK#') & ~Attr('pk').begins_with('WS#')
 # Every feedback row, a workspace's included: an erasure by email and a retention window.
 EVERY_FEEDBACK = Attr('sk').begins_with('FEEDBACK#')
+# (8.00.00, G65) An erasure by name matches an item's author or a form response's submitter name, exactly.
+JANE = Attr('author').eq('Jane') | Attr('metadata.submitter_name').eq('Jane')
 ITEM: Final = {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#r1', 'source_id': 'r1', 's3_raw_uri': f's3://{BUCKET}/{KEY}'}
 
 
@@ -87,7 +89,7 @@ class TestFiltersAreExact:
 
     def test_an_author_matches_by_equality_in_the_deployment_only(self) -> None:
         # A display name is not one person everywhere: a workspace's Jane is another person.
-        assert erase_filter('author', 'Jane', None) == FEEDBACK & Attr('author').eq('Jane')
+        assert erase_filter('author', 'Jane', None) == FEEDBACK & JANE
 
     @pytest.mark.parametrize('field', ['source_id', 'csv_row_id'])
     def test_an_id_matches_by_equality_in_the_deployment_only(self, field: str) -> None:
@@ -96,11 +98,11 @@ class TestFiltersAreExact:
             (FEEDBACK & Attr(field).eq('12345')) & Attr('source_platform').eq('tickets'))
 
     def test_a_source_scopes_the_erasure(self) -> None:
-        expected = (FEEDBACK & Attr('author').eq('Jane')) & Attr('source_platform').eq('tickets')
+        expected = (FEEDBACK & JANE) & Attr('source_platform').eq('tickets')
         assert erase_filter('author', 'Jane', 'tickets') == expected
 
     def test_an_empty_source_does_not_scope(self) -> None:
-        assert erase_filter('author', 'Jane', '') == FEEDBACK & Attr('author').eq('Jane')
+        assert erase_filter('author', 'Jane', '') == FEEDBACK & JANE
 
     def test_a_whole_source_erasure_stays_the_deployments(self) -> None:
         assert erase_filter('source', 'web', 'web') == FEEDBACK & Attr('source_platform').eq('web')
