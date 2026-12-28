@@ -87,6 +87,13 @@ def _build(android: ModuleType, secret: dict[str, str] | None = None, execution_
         return android.AndroidAppReviewsIngestor(SCOPE, execution_id=execution_id)
 
 
+def budgeted_app(android: ModuleType, budget: Any, **app: Any) -> tuple[Any, Any]:
+    """ACME's ingestor on ``budget``, and its first app's config with ``app``'s fields over it."""
+    ingestor = _build(android, ACME)
+    ingestor.budget = budget
+    return ingestor, android.AndroidAppConfig(**{**vars(ingestor.app_configs[0]), **app})
+
+
 def _apps(*entries: dict[str, Any]) -> dict[str, str]:
     return {"configs": json.dumps(list(entries))}
 

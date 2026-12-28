@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import sys
-import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -15,10 +14,9 @@ import pytest
 from engineering.runtime.harness import command_output
 from engineering.runtime.harness.command_output import Outputs, head_and_tail, whole
 from engineering.runtime.harness.read_pages import MAX_PAGE_BYTES, MAX_PAGE_LINES, page, page_arguments, page_note
-from engineering.runtime.harness.runner_client import RunnerClient
 from engineering.runtime.harness.tools import ToolBox
-from engineering.runtime.test.harness_fakes import FakeRunner, World, opened, world
-from engineering.runtime.unit_runner import OUTPUT_PAGE_BYTES, Runner, serve
+from engineering.runtime.test.harness_fakes import FakeRunner, World, opened, served_runner, world
+from engineering.runtime.unit_runner import OUTPUT_PAGE_BYTES
 
 LONG = ''.join(f'line {n}\n' for n in range(1, 2_501))
 
@@ -237,14 +235,7 @@ class TestRunOutput:
 
 
 def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp_path):
-    for part in ('home', 'secrets', 'repo'):
-        (tmp_path / part).mkdir()
-    runner = Runner(str(tmp_path), sandbox=False, secrets_dir=str(tmp_path / 'secrets'),
-                    agent_home=str(tmp_path / 'home'))
-    server = serve('127.0.0.1', 0, runner, 'agent')
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        client = RunnerClient(f'http://127.0.0.1:{server.server_address[1]}', sleep=lambda _s: time.sleep(0.02))
+    with served_runner(tmp_path) as client:
         script = 'import sys\nfor n in range(20000): sys.stdout.write(f"row {n} api_key = sk12345678abcdef\\n")'
         result = client.run([sys.executable, '-c', script], timeout_seconds=60)
         expected = ''.join(f'row {n} api_key = sk12345678abcdef\n' for n in range(20_000))
@@ -258,6 +249,3 @@ def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp
         assert text.count('\n') == 20_000
         assert 'sk12345678abcdef' not in text   # (masked as a tail is)
         assert text.splitlines()[-1].startswith('row 19999 ')
-    finally:
-        server.shutdown()
-        server.server_close()

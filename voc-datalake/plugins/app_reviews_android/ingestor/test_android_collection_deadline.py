@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from test_app_reviews_android_handler_mutation import ACME, _build, android  # noqa: F401 (android: a fixture)
+from test_app_reviews_android_handler_mutation import ACME, _build, android, budgeted_app  # noqa: F401 (android: a fixture)
 
 from _shared import app_reviews_parts as parts
 from _shared.app_reviews_utils import StoppedForTime
@@ -31,9 +31,7 @@ def pages(per_page: int, last: int | None = None):
 
 def collected(android, budget: parts.RunBudget, *, per_page: int = 200, last: int | None = None,  # noqa: F811
               **app):
-    ingestor = _build(android, ACME)
-    ingestor.budget = budget
-    config = android.AndroidAppConfig(**{**vars(ingestor.app_configs[0]), **app})
+    ingestor, config = budgeted_app(android, budget, **app)
     calls, reviews = pages(per_page, last)
     with patch.object(sys.modules["play_client"], "reviews", reviews):
         return ingestor._collect_reviews_for_app(config), calls

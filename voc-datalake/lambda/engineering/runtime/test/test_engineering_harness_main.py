@@ -30,8 +30,6 @@ from engineering.runtime.harness.ports import HarnessPortNotWired, PendingHarnes
 from engineering.runtime.harness.role_tools import PatchNotJudged
 from engineering.runtime.harness.runner_client import RunnerClient
 from engineering.runtime.harness.tool_server import SessionFiles, crash_checkpoint, sync_notes
-from engineering.runtime.liveness import judge
-from engineering.runtime.ports import Lease
 from engineering.runtime.test.conftest import BUCKET
 from engineering.runtime.test.harness_fakes import (
     BRIEF,
@@ -43,6 +41,7 @@ from engineering.runtime.test.harness_fakes import (
     use,
     world,
 )
+from engineering.runtime.test.supervised_clock import judge_second
 from engineering.runtime.test.test_engineering_caps import SESSION as SUPERVISED
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner
 from engineering.runtime.test.test_engineering_images import (
@@ -722,12 +721,7 @@ def test_a_model_call_longer_than_the_stall_rule_does_not_get_its_task_stopped(t
             now[0] += 1
             if (now[0] - phase) % harness_main.HEARTBEAT_SECONDS == 0:
                 harness_main.beat(board, IDS, wait if reported else None)
-            lease = Lease(task_id='task-1', agent_id='fixer-1', renewed_at=board.renewed_at,
-                          last_progress_at=board.progress_at)
-            verdict = judge(supervised[0], lease, int(now[0]), timings)
-            if verdict in ('ask_state', 'clear_ask'):
-                supervised[0] = replace(supervised[0], asked_at=int(now[0]) if verdict == 'ask_state' else None)
-            verdicts.append(verdict)
+            judge_second(board, now[0], timings, supervised, verdicts)
 
     cut = {'output': {'message': {'role': 'assistant', 'content': [
         {'text': 'I will now wri'}, use('write_file', 'cut-1', path='src/from_a_cut_reply.py', text='cut')]}},

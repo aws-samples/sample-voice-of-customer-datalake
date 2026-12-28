@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Iterator
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -19,9 +18,8 @@ from engineering.runtime.harness import main as harness_main
 from engineering.runtime.harness import stream
 from engineering.runtime.harness.converse_loop import ConverseAdapter, ModelTimedOut
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
-from engineering.runtime.liveness import judge
-from engineering.runtime.ports import Lease
 from engineering.runtime.test.harness_fakes import FakeBedrock, as_stream, checkpoints, use, world
+from engineering.runtime.test.supervised_clock import judge_second
 from engineering.runtime.test.test_engineering_caps import SESSION as SUPERVISED
 from engineering.runtime.test.test_engineering_harness_main import IDS, ClockedBoard
 
@@ -198,12 +196,7 @@ def test_a_reply_that_streams_longer_than_the_stall_rule_never_gets_its_task_sto
             now[0] += 1
             if now[0] % harness_main.HEARTBEAT_SECONDS == 0:
                 harness_main.beat(board, IDS, wait)
-            lease = Lease(task_id='task-1', agent_id='fixer-1', renewed_at=board.renewed_at,
-                          last_progress_at=board.progress_at)
-            verdict = judge(supervised[0], lease, int(now[0]), timings)
-            if verdict in ('ask_state', 'clear_ask'):
-                supervised[0] = replace(supervised[0], asked_at=int(now[0]) if verdict == 'ask_state' else None)
-            verdicts.append(verdict)
+            judge_second(board, now[0], timings, supervised, verdicts)
 
     class LongReply(FakeBedrock):
         def converse_stream(self, **request: Any) -> dict[str, Any]:

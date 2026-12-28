@@ -20,9 +20,10 @@ from _shared.test.test_app_reviews_utils_mutation import (  # (obs: the module's
     _App,
     _format,
     _ingestor,
+    _two_workspaces,
     obs,  # noqa: F401
 )
-from _shared.test.workspace_fixtures import OTHER_SCOPE, SCOPE, WS
+from _shared.test.workspace_fixtures import SCOPE, WS
 from shared.ws_repo import ws_table
 
 APP = SimpleNamespace(name="MyApp")
@@ -136,9 +137,7 @@ class TestTheScope:
 
     def test_a_workspaces_cursor_is_its_own(self):
         shared = FakeWatermarks()
-        here, there = _ingestor(), _ingestor(scope=OTHER_SCOPE)
-        for ingestor, scope in ((here, SCOPE), (there, OTHER_SCOPE)):
-            ingestor.watermarks_table = ws_table(scope, shared, key="source")
+        here, there = _two_workspaces(shared)
         app = _App("A", True, "id-a")
         backfill.save_cursor(here.set_watermark, "A", PLACE, None)
         assert f"WS#{WS}#test_source#A_backfill" in shared.values

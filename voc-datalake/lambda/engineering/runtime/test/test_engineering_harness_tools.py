@@ -3,7 +3,6 @@ import json
 import os
 import sys
 import threading
-import time
 
 import pytest
 
@@ -14,8 +13,7 @@ from engineering.runtime.harness.runner_client import RunnerClient
 from engineering.runtime.harness.status import StatusReport
 from engineering.runtime.harness.tools import as_data
 from engineering.runtime.harness.workspace import WRITTEN_DIRECTORY_MODE, WRITTEN_MODE, OutsideCheckout, Workspace
-from engineering.runtime.test.harness_fakes import opened, world
-from engineering.runtime.unit_runner import Runner, serve
+from engineering.runtime.test.harness_fakes import opened, served_runner, world
 
 
 @pytest.mark.parametrize('path', ['/etc/passwd', '../home/x', 'src/../../x', '.git/config', 'src/.GIT/x', '',
@@ -170,21 +168,10 @@ def test_an_unknown_tool_is_refused_as_a_result(tmp_path):
 
 
 def test_the_runner_client_runs_a_command_from_the_checkout_through_the_real_runner(tmp_path):
-    (tmp_path / 'home').mkdir()
-    (tmp_path / 'secrets').mkdir()
-    (tmp_path / 'repo').mkdir()
-    runner = Runner(str(tmp_path), sandbox=False, secrets_dir=str(tmp_path / 'secrets'),
-                    agent_home=str(tmp_path / 'home'))
-    server = serve('127.0.0.1', 0, runner, 'agent')
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        client = RunnerClient(f'http://127.0.0.1:{server.server_address[1]}', sleep=lambda _s: time.sleep(0.02))
+    with served_runner(tmp_path) as client:
         result = client.run([sys.executable, '-c', 'import os; print(os.getcwd())'], timeout_seconds=30)
-        assert (result['exit_code'], result['stdout_tail'].strip()) == (0, os.path.realpath(tmp_path / 'repo'))
-        assert 'state' not in result
-    finally:
-        server.shutdown()
-        server.server_close()
+    assert (result['exit_code'], result['stdout_tail'].strip()) == (0, os.path.realpath(tmp_path / 'repo'))
+    assert 'state' not in result
 
 
 def test_a_file_with_two_links_is_never_read_nor_put_in_a_patch(tmp_path):

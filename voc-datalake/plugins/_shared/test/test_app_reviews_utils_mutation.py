@@ -488,6 +488,14 @@ def _ingestor(execution_id: str | None = None, scope: WorkspaceScope = SCOPE, **
         return _Ingestor(scope, execution_id=execution_id)
 
 
+def _two_workspaces(shared: FakeWatermarks) -> tuple[_Ingestor, _Ingestor]:
+    """WS's ingestor and OTHER_WS's, each reading and writing its own watermarks in the one table ``shared``."""
+    here, there = _ingestor(), _ingestor(scope=OTHER_SCOPE)
+    for ingestor, scope in ((here, SCOPE), (there, OTHER_SCOPE)):
+        ingestor.watermarks_table = ws_table(scope, shared, key="source")
+    return here, there
+
+
 def _scoped_mock_table(ingestor: _Ingestor, name: str) -> MagicMock:
     """Install a MagicMock as *ingestor*'s table *name*, seen through its workspace as the real one is."""
     table = MagicMock()
@@ -552,9 +560,7 @@ class TestFetchNewItems:
 
     def test_an_apps_watermarks_in_two_workspaces_do_not_collide(self):
         shared = FakeWatermarks()
-        here, there = _ingestor(), _ingestor(scope=OTHER_SCOPE)
-        for ingestor, scope in ((here, SCOPE), (there, OTHER_SCOPE)):
-            ingestor.watermarks_table = ws_table(scope, shared, key="source")
+        here, there = _two_workspaces(shared)
         # WS's scheduled run collects A and C and stamps their last run in WS only.
         assert [item["app"] for item in here.fetch_new_items()] == ["A", "C"]
         assert set(shared.values) == {f"WS#{WS}#test_source#{app}_{key}"

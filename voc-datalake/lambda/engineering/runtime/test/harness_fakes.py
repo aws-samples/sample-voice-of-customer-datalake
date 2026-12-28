@@ -4,17 +4,23 @@ from __future__ import annotations
 import copy
 import json
 import os
-from collections.abc import Callable, Sequence
+import threading
+import time
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from engineering.board.store import MAX_LINE, BoardError
 from engineering.runtime.checkpoints import agent_prefix, artifact_prefix
 from engineering.runtime.harness.interface import AgentSession
 from engineering.runtime.harness.ports import Direction, InboxMessage, SkillAnswer, TaskBrief
+from engineering.runtime.harness.runner_client import RunnerClient
 from engineering.runtime.harness.status import StatusReport
 from engineering.runtime.harness.tools import AgentContext, ToolBox
 from engineering.runtime.harness.workspace import Workspace
+from engineering.runtime.unit_runner import Runner, serve
 
 RUN_ID = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
 #: The task's commit: its checkpoints and patches go under it.
@@ -282,6 +288,22 @@ class FakeBedrock:
     def converse_stream(self, **request: Any) -> dict[str, Any]:
         """(8.00.00) ``converse``'s answer (a subclass's too) sent as ConverseStream's events (``as_stream``)."""
         return {'stream': as_stream(self.converse(**request))}
+
+
+@contextmanager
+def served_runner(root: Path) -> Generator[RunnerClient]:
+    """A client of a real unit runner (unsandboxed) of ``root``, its ``home`` and ``secrets`` beside the ``repo``
+    checkout, all made under ``root``; the runner's server shut down after."""
+    for part in ('home', 'secrets', 'repo'):
+        (root / part).mkdir()
+    runner = Runner(str(root), sandbox=False, secrets_dir=str(root / 'secrets'), agent_home=str(root / 'home'))
+    server = serve('127.0.0.1', 0, runner, 'agent')
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield RunnerClient(f'http://127.0.0.1:{server.server_address[1]}', sleep=lambda _s: time.sleep(0.02))
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 class UsageBedrock(FakeBedrock):
