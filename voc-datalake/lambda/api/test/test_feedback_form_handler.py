@@ -3,6 +3,7 @@ Tests for feedback_form_handler.py - /feedback-forms/* endpoints.
 """
 import json
 import re
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -14,10 +15,20 @@ from moto import mock_aws
 from moto_helpers import pk_sk_table
 
 from shared import forms_v2 as fv2
+from shared.feedback_partitions import source_partition
 from shared.form_submission_cap import FORM_DAILY_LIMIT_MESSAGE
 from shared.test.source_profile_fixtures import no_source_profiles
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
+
+
+@pytest.fixture(autouse=True)
+def _rekey_not_done() -> Iterator[None]:
+    """The deployment's feedback re-key is not done (8.00.00, shared/feedback_rekey.py): a form's reads take its brand's
+    partition beside ``SOURCE#feedback_form``, the period these brand tests are about. Patched, so the mocked
+    ``aggregates_table.get_item`` answers the form's read alone, never the re-key mark's."""
+    with patch('shared.feedback_rekey.rekey_done', return_value=False):
+        yield
 
 WIDGET_SOURCE = Path(__file__).resolve().parents[1] / 'static' / 'feedback-widget.js'
 
@@ -799,10 +810,10 @@ class TestFormStatsNeverReportsAZeroItDidNotMeasure:
 
         assert response['statusCode'] == 200
         assert body['stats']['total_submissions'] == 1
-        assert (
-            _queried_partition(fake_table.query.call_args.kwargs)
-            == 'SOURCE#Acme Classic'
-        )
+        # Since 8.00.00 the source's own partition first, then, until the re-key is done, the form's brand partition.
+        assert [
+            _queried_partition(call.kwargs) for call in fake_table.query.call_args_list
+        ] == ['SOURCE#feedback_form', 'SOURCE#Acme Classic']
 
     @patch('feedback_form_handler.aggregates_table')
     def test_the_form_is_read_once_per_stats_request(
@@ -879,13 +890,13 @@ class TestSubmissionsStayInThePartitionTheStatsReadQueries:
         assert submit_response['statusCode'] == 200
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
-        # The processor writes pk = SOURCE#<brand_name> (lambda/processor/handler.py).
+        # Since 8.00.00 the processor writes pk = SOURCE#<source_platform> (shared/feedback_partitions.py), never the brand.
         stored = {
             'feedback_id': enqueued['id'],
             'rating': enqueued['rating'],
             'source_channel': enqueued['source_channel'],
         }
-        partition = f"SOURCE#{enqueued['brand_name']}"
+        partition = source_partition(None, enqueued['source_platform'])
 
         with patch(
             'feedback_form_handler.feedback_table',
@@ -1050,7 +1061,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == 'Acme Original'
-        # The processor writes pk = SOURCE#<brand_name> (lambda/processor/handler.py).
+        # A submission stored before 8.00.00, under pk = SOURCE#<brand_name>: the anchored brand keeps it reachable
+        # until the re-key moves it (the brand partition is read beside SOURCE#feedback_form until the mark).
         partition = f"SOURCE#{enqueued['brand_name']}"
         stored_submission = {
             'feedback_id': enqueued['id'],
