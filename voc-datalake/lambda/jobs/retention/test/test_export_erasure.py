@@ -477,7 +477,9 @@ def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocat
     _marked(run, 1)
     budget = iter([True] * 6)
     assert exports.clear(run, aws['s3'], BUCKET, aws['aggregates'], lambda: next(budget, False)) is False
-    assert exports.pending(run) == [WS]
+    # (8.00.00) the workspaces still to clear are rows, the run carrying only that it has some (exports.py ``NOTED``)
+    assert exports.pending(run) is True
+    assert noted_workspaces(aws['aggregates'], run) == [WS]
     lock = aws['aggregates'].get_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK'})['Item']
     assert 'released_at' not in lock
 
@@ -486,7 +488,7 @@ def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocat
     _race_leftovers(aws)
     assert exports.clear(carried, aws['s3'], BUCKET, aws['aggregates'], lambda: True) is True
     assert _versions(aws, f'ws/{WS}/exports/') == []
-    assert exports.pending(carried) == []
+    assert exports.pending(carried) is False
 
 
 def test_the_first_close_of_each_workspace_moves_the_wait(aws):

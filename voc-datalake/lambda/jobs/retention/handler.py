@@ -1036,10 +1036,12 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
     def scan(at: dict | None) -> dict:
         page = _without_unscoped_rows(run, _scan_page(table, condition, at))
+        if named:
+            # Before the Silver split (G95), which erases a candidate's kept versions: the whole page is checked, the
+            # candidates with the matches, so a row outside the workspace fails the job before anything is erased.
+            _only_in_workspace(str(named), page)
         if history is not None:
             page = history.split(page)
-        if named:
-            _only_in_workspace(str(named), page)
         return page
 
     return _erase_pages(walk, phase, cursor, scan, tombstones, erase)
