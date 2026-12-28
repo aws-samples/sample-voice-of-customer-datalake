@@ -69,9 +69,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Final, Literal, TypedDict, Unpack
 
 from botocore.exceptions import ClientError
@@ -79,8 +78,8 @@ from botocore.exceptions import ClientError
 from engineering.bus.schema import WS
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.knowledge.store import Actor
+from engineering.rows import RoleStore, get_row, transact_or_refuse
 from engineering.rows import create_only as _put
-from engineering.rows import get_row, transact_or_refuse
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
 from engineering.runtime.harness.skills import SKILLS, skill_label
@@ -101,7 +100,6 @@ from engineering.workspace.layout import CONNECTION
 from shared.dynamo_paging import query_all
 from shared.ids import is_key_collision
 from shared.model_config import ALLOWED_MODEL_IDS
-from shared.timestamps import utc_now
 
 PROPOSED, ACCEPTED, REJECTED = 'proposed', 'accepted', 'rejected'
 #: The log events beside the statuses: a rollback's new version, a promoted version's source, a recorded benchmark.
@@ -530,14 +528,9 @@ def _found(item: dict[str, Any] | None) -> dict[str, Any]:
 
 
 @dataclass(frozen=True)
-class SkillStore:
-    #: A low-level DynamoDB client on ``voc-engineering``.
-    client: Any
-    table: str
-    now: Callable[[], datetime] = utc_now
-
-    def _key(self, ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
-        return {'pk': {'S': _pk(ws, connection, role)}, 'sk': {'S': sk}}
+class SkillStore(RoleStore):
+    def partition(self, ws: str, connection: str, role: str) -> str:
+        return _pk(ws, connection, role)
 
     def _current(self, ws: str, connection: str, role: str) -> int:
         head = get_row(self.client, self.table, self._key(ws, connection, role, HEAD)) or {}

@@ -28,7 +28,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
 from typing import Any, Final
 
 from engineering.bus.schema import ID, ULID
@@ -44,8 +43,7 @@ from engineering.learning.retrospective import (
     is_role_scope,
     run_attempts,
 )
-from engineering.rows import amount_attr, get_row, put_once, string_attr
-from shared.timestamps import utc_now
+from engineering.rows import RoleStore, amount_attr, get_row, put_once, string_attr
 
 FAIL_PREFIX: Final = 'FAIL#'
 TAKEN_PREFIX: Final = 'TAKEN#'
@@ -115,14 +113,9 @@ def _failure(item: dict[str, Any]) -> LateFailure | None:
 
 
 @dataclass(frozen=True)
-class LateReactions:
-    #: A low-level DynamoDB client on ``voc-engineering``.
-    client: Any
-    table: str
-    now: Callable[[], datetime] = utc_now
-
-    def _key(self, ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
-        return {'pk': {'S': late_pk(ws, connection, role)}, 'sk': {'S': sk}}
+class LateReactions(RoleStore):
+    def partition(self, ws: str, connection: str, role: str) -> str:
+        return late_pk(ws, connection, role)
 
     def carry(self, ws: str, connection: str, origin: str, failure: FailedAttempt, read_at: str) -> bool:
         """``failure`` (a people's reaction failure of run ``origin``, which its ``RETRO#coach`` does not name) as a

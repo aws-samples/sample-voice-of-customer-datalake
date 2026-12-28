@@ -4,6 +4,8 @@ reader of numbered rows, and what every store shares."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -12,6 +14,7 @@ from botocore.exceptions import ClientError
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import count_query, query_all
 from shared.ids import is_key_collision
+from shared.timestamps import utc_now
 
 #: How far below its cursor a reader of numbered rows re-reads (the conversation, an inbox): more than the messages of
 #: a run in flight at once, since two writers may commit their numbers out of order.
@@ -146,6 +149,25 @@ def transact_or_refuse(client: Any, items: Sequence[Mapping[str, Any]], refused:
         if not any(is_key_collision(exc, put_index=i) for i in range(len(items))):
             raise
         raise refused from exc
+
+
+@dataclass(frozen=True)
+class RoleStore:
+    """What a store of one role's rows on a connection shares (skills/store.py ``SkillStore``,
+    learning/late_reactions.py ``LateReactions``): the client, the table, the clock, and a row's key in the role's
+    partition, which each store's ``partition`` names."""
+
+    #: A low-level DynamoDB client on ``voc-engineering``.
+    client: Any
+    table: str
+    now: Callable[[], datetime] = utc_now
+
+    def partition(self, ws: str, connection: str, role: str) -> str:
+        """The partition key of ``role``'s rows on ``connection`` in ``ws``."""
+        raise NotImplementedError
+
+    def _key(self, ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
+        return {'pk': {'S': self.partition(ws, connection, role)}, 'sk': {'S': sk}}
 
 
 class KindedError(Exception):
