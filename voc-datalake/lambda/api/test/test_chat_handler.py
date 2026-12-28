@@ -136,8 +136,9 @@ class TestCrossUserIsolation:
             'updated_at': '2026-01-01T00:00:00Z',
         }
 
-        def get_item_side_effect(Key):
-            # Only return the item when the pk matches user A's
+        def get_item_side_effect(Key, **_options):
+            # Only return the item when the pk matches user A's (a delete's existence check, 8.00.00 G115, reads it
+            # with ConsistentRead and a projection)
             if Key.get('pk') == user_a_pk:
                 return {'Item': user_a_item}
             return {}  # user B's query returns nothing

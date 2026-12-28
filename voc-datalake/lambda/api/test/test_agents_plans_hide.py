@@ -50,7 +50,9 @@ def test_removing_a_finished_plan_takes_it_off_the_list_and_keeps_it(env, lambda
     assert (status, body['plan']['plan_id'], body['plan']['status']) == (200, removed, 'cancelled')
     assert _listed(lambda_context) == [kept]
     meta = ps.get_meta(env.agents, removed) or {}
-    assert (meta.get('hidden_by'), 'gsi1pk' in meta, bool(meta.get('hidden_at'))) == ('user-sub', False, True)
+    # Off the approver's list, onto their hidden listing (8.00.00, G69: so an erasure of the approver finds it).
+    assert (meta.get('hidden_by'), meta.get('gsi1pk'), bool(meta.get('hidden_at'))) == (
+        'user-sub', f'{ps.HIDDEN_INDEX_PREFIX}user-sub', True)
     assert len(ps.get_steps(env.agents, removed)) == len(fixture_plan()['steps'])
     assert call(lambda_context, 'GET', f'/agents/plans/{removed}')[0] == 200
 

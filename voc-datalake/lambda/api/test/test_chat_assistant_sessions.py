@@ -462,7 +462,12 @@ class TestTheRoutesMatchARealApiGatewayProxyEvent:
         assert deleted == (200, {'success': True})
         assert gone[0] == 404
         assert gone[1]['message'] == chat_handler.CONVERSATION_NOT_FOUND
-        assert table.items == {}
+        # Only the delete's record stays (8.00.00, G115: recorded before the delete runs), naming the conversation
+        # and holding none of it.
+        [(key, record)] = table.items.items()
+        assert key[0] == 'AUDIT#delete'
+        assert (record['kind'], record['target']['conversation_id']) == ('conversation', 'conv_1')
+        assert 'Churn deep-dive' not in str(record)
 
     def test_the_legacy_save_is_reached_through_the_router(
         self, table, api_gateway_event, lambda_context,
