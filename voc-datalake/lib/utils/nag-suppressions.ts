@@ -170,7 +170,7 @@ export const bedrockAgreementSuppressions: NagAck[] = [
 export const marketplaceSuppressions: NagAck[] = [
   {
     id: 'AwsSolutions-IAM5',
-    reason: 'AWS Marketplace subscription APIs (ViewSubscriptions, Subscribe) do not support resource-level permissions - required for Bedrock model EULA acceptance. API-stack grants (lib/stacks/api-marketplace.ts) narrow Subscribe to the image model listing with an aws-marketplace:ProductId condition (ViewSubscriptions has no condition key); the Bedrock model-access provider subscribes to the allowlisted model listings it enables',
+    reason: 'AWS Marketplace subscription APIs (ViewSubscriptions, Subscribe) do not support resource-level permissions - required for Bedrock model EULA acceptance. every grant narrows Subscribe with an aws-marketplace:ProductId condition to the listings of the models it subscribes (lib/utils/marketplace-product-ids.ts: the image model for the API stack, the agreed models for the model-access provider, Fable for its retention resource; ViewSubscriptions has no condition key)',
     findings: ['Resource::*'],
   },
 ];

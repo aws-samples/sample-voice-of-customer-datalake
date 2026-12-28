@@ -13,7 +13,9 @@
  * - with `webSearchModels` (an enabled plugin reads with them, 7.42.00), one agreement per OpenAI GPT model of the
  *   web search surface in the host region too, best effort like every other; without it, none;
  * - the image agreement and the provider keep the logical ids deployed since 5.45.00, so the image
- *   agreement keeps its ServiceToken (CloudFormation refuses to change one).
+ *   agreement keeps its ServiceToken (CloudFormation refuses to change one);
+ * - (8.00.00 security) aws-marketplace:Subscribe is held by aws-marketplace:ProductId to the listings of the agreed
+ *   models alone, ViewSubscriptions in a statement of its own.
  *
  * Where the app hosts it (VocCoreStack, with or without VocWebSearchStack) is pinned by
  * lib/app-region.test.ts.
@@ -26,6 +28,7 @@ import { z } from 'zod';
 import { BedrockModelAgreements } from './bedrock-access-stack';
 import { byCodeUnit } from '../utils/compare';
 import { ALLOWED_FOUNDATION_MODEL_IDS, IMAGE_MODEL_ID, IMAGE_MODEL_REGION } from '../utils/model-allowlist';
+import { marketplaceProductIdsOf } from '../utils/marketplace-product-ids';
 import { WEB_SEARCH_MODELS, WEB_SEARCH_REGION } from '../utils/web-search-models';
 
 /** `cdk.CustomResource` renders as this type. */
@@ -50,6 +53,29 @@ function agreementsTemplate(retry?: string, webSearchModels?: boolean): Template
   const stack = new cdk.Stack(app, 'Host', { env: { account: '111111111111', region: HOST_REGION } });
   BedrockModelAgreements.addTo(stack, 'ImageModelAccess', { retry, webSearchModels });
   return Template.fromStack(stack);
+}
+
+const StatementSchema = z.looseObject({
+  Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown(), Condition: z.unknown().optional(),
+});
+const PolicySchema = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(StatementSchema) }) }) });
+
+/** Every statement naming an aws-marketplace action, in every policy of `template`. */
+function marketplaceStatements(template: Template): z.infer<typeof StatementSchema>[] {
+  return Object.values(template.findResources('AWS::IAM::Policy'))
+    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement)
+    .filter((statement) => [statement.Action].flat().some((action) => action.startsWith('aws-marketplace:')));
+}
+
+/** The Marketplace statements a role that subscribes to `modelIds` alone holds. */
+function heldTo(modelIds: readonly string[]): z.infer<typeof StatementSchema>[] {
+  return [
+    { Action: 'aws-marketplace:ViewSubscriptions', Effect: 'Allow', Resource: '*' },
+    {
+      Action: 'aws-marketplace:Subscribe', Effect: 'Allow', Resource: '*',
+      Condition: { 'ForAnyValue:StringEquals': { 'aws-marketplace:ProductId': marketplaceProductIdsOf(modelIds) } },
+    },
+  ];
 }
 
 const isWebSearchModel = (modelId: string): boolean => WEB_SEARCH_MODELS.some((model) => model === modelId);
@@ -126,5 +152,22 @@ describe('the web search surface\'s OpenAI GPT models (webSearchModels)', () => 
   it('the control: none without an enabled plugin that reads with them', () => {
     expect(agreementsOf(agreementsTemplate()).filter((a) => isWebSearchModel(a.modelId))).toStrictEqual([]);
     expect(agreementsOf(agreementsTemplate(undefined, false)).filter((a) => isWebSearchModel(a.modelId))).toStrictEqual([]);
+  });
+});
+
+describe('the Marketplace subscription it may make (8.00.00 security)', () => {
+  it('holds Subscribe to the image model\'s and every allowlisted Claude model\'s listing', () => {
+    expect(marketplaceStatements(agreementsTemplate()))
+      .toStrictEqual(heldTo([IMAGE_MODEL_ID, ...ALLOWED_FOUNDATION_MODEL_IDS]));
+  });
+
+  it('adds the web search models\' listings only while they are agreed', () => {
+    expect(marketplaceStatements(agreementsTemplate(undefined, true)))
+      .toStrictEqual(heldTo([IMAGE_MODEL_ID, ...ALLOWED_FOUNDATION_MODEL_IDS, ...WEB_SEARCH_MODELS]));
+  });
+
+  it('names one product id per agreed model, none twice', () => {
+    const ids = marketplaceProductIdsOf([IMAGE_MODEL_ID, ...ALLOWED_FOUNDATION_MODEL_IDS, ...WEB_SEARCH_MODELS]);
+    expect(ids).toHaveLength(1 + ALLOWED_FOUNDATION_MODEL_IDS.length + WEB_SEARCH_MODELS.length);
   });
 });

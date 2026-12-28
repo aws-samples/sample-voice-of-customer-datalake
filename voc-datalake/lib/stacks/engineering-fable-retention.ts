@@ -50,6 +50,7 @@ import { ModelAgreementRetrySchema } from './bedrock-access-stack';
 import { BEDROCK_SDK_LAYER_DIR, dependencyLayer } from '../utils/dependency-layers';
 import { inferenceScopeOf } from '../utils/inference-scope';
 import { AGENT_ONLY_MODEL_IDS, toFoundationModelId } from '../utils/model-allowlist';
+import { marketplaceProductIdsOf, marketplaceSubscriptionStatements } from '../utils/marketplace-product-ids';
 import { stackCustomModels } from '../utils/custom-models';
 import { voiceSettings } from '../utils/voice-personas';
 import { WEB_SEARCH_MODELS } from '../utils/web-search-models';
@@ -384,10 +385,10 @@ function grantRetention(handler: lambda.Function, setMode: boolean): void {
     handler.addToRolePolicy(new iam.PolicyStatement({
       sid: 'FableModelAgreement', actions: AGREEMENT_ACTIONS, resources: ['*'], conditions: inRegion,
     }));
-    handler.addToRolePolicy(new iam.PolicyStatement({
-      sid: 'FableModelSubscription', actions: ['aws-marketplace:ViewSubscriptions', 'aws-marketplace:Subscribe'],
-      resources: ['*'],
-    }));
+    // Subscribe only to Fable's listing (aws-marketplace:ProductId); ViewSubscriptions has no condition key.
+    const statements = marketplaceSubscriptionStatements(marketplaceProductIdsOf([FABLE_MODEL_ID]),
+      { view: 'FableModelSubscriptionView', subscribe: 'FableModelSubscription' });
+    for (const statement of statements) handler.addToRolePolicy(statement);
   }
   acknowledgeNag(handler, [{
     id: 'AwsSolutions-IAM5',

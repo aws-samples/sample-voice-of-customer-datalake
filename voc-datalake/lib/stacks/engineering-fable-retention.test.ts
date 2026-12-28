@@ -37,7 +37,8 @@ const FABLE_RETENTION_PARAMETER = '/voc/engineering-fable/retention-mode';
 const RETENTION_ACTIONS = ['bedrock:GetAccountDataRetention', 'bedrock:PutAccountDataRetention'];
 const AGREEMENT_ACTIONS = ['bedrock:ListFoundationModelAgreementOffers', 'bedrock:CreateFoundationModelAgreement',
   'bedrock:GetFoundationModelAvailability'];
-const MARKETPLACE_ACTIONS = ['aws-marketplace:ViewSubscriptions', 'aws-marketplace:Subscribe'];
+/** (8.00.00 security) Subscribe held to Fable's listing alone (the model card's "Marketplace product ID"). */
+const FABLE_PRODUCT = { 'ForAnyValue:StringEquals': { 'aws-marketplace:ProductId': ['prod-m733do2vrmi3o'] } };
 const IN_REGION = { StringEquals: { 'aws:RequestedRegion': 'us-east-1' } };
 const DOCS = path.join(__dirname, '..', '..', '..', 'docs', 'deployment.md');
 
@@ -213,7 +214,9 @@ describe('the Bedrock data retention resource', { timeout: SYNTH_TIMEOUT_MS }, (
     expect(handlerStatements(on.template)).toStrictEqual([
       expect.objectContaining({ Effect: 'Allow', Action: RETENTION_ACTIONS, Resource: '*', Condition: IN_REGION }),
       expect.objectContaining({ Effect: 'Allow', Action: AGREEMENT_ACTIONS, Resource: '*', Condition: IN_REGION }),
-      expect.objectContaining({ Effect: 'Allow', Action: MARKETPLACE_ACTIONS, Resource: '*' }),
+      { Sid: 'FableModelSubscriptionView', Effect: 'Allow', Action: 'aws-marketplace:ViewSubscriptions', Resource: '*' },
+      { Sid: 'FableModelSubscription', Effect: 'Allow', Action: 'aws-marketplace:Subscribe', Resource: '*',
+        Condition: FABLE_PRODUCT },
     ]);
   });
 

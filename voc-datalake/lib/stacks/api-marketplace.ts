@@ -11,6 +11,7 @@ import { acknowledgeNag } from '../utils/nag-ack';
 import type { IConstruct } from 'constructs';
 import { IMAGE_MODEL_MARKETPLACE_PRODUCT_ID, imageModelArn } from '../utils/model-allowlist';
 import { bedrockAgreementSuppressions, marketplaceSuppressions } from '../utils/nag-suppressions';
+import { marketplaceSubscriptionStatements } from '../utils/marketplace-product-ids';
 import { mantleInferenceStatement } from '../utils/web-search-models';
 
 /**
@@ -28,17 +29,9 @@ import { mantleInferenceStatement } from '../utils/web-search-models';
  * ViewSubscriptions, so that read-only List action stays on `*` unconditioned.
  */
 export function grantMarketplaceSubscription(principal: iam.IGrantable & IConstruct): void {
-  principal.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['aws-marketplace:ViewSubscriptions'],
-    resources: ['*'],
-  }));
-  principal.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
-    actions: ['aws-marketplace:Subscribe'],
-    resources: ['*'],
-    conditions: {
-      'ForAnyValue:StringEquals': { 'aws-marketplace:ProductId': [IMAGE_MODEL_MARKETPLACE_PRODUCT_ID] },
-    },
-  }));
+  for (const statement of marketplaceSubscriptionStatements([IMAGE_MODEL_MARKETPLACE_PRODUCT_ID])) {
+    principal.grantPrincipal.addToPrincipalPolicy(statement);
+  }
   acknowledgeNag(principal, marketplaceSuppressions);
 }
 

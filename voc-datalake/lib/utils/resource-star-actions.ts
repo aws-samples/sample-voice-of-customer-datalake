@@ -91,7 +91,8 @@ export const RESOURCE_STAR_ACTIONS: Readonly<Record<string, ResourceStarGrant>> 
   'servicequotas:ListServiceQuotas': { reason: `Read-only Bedrock quota listing for the Settings model test and capacity views; the action ${NO_RESOURCE_TYPE}` },
   'aws-marketplace:ViewSubscriptions': { reason: `Bedrock model EULA check; the action ${NO_RESOURCE_TYPE}` },
   'aws-marketplace:Subscribe': {
-    reason: `Bedrock model EULA acceptance; the action ${NO_RESOURCE_TYPE}. API-stack grants add an aws-marketplace:ProductId condition (lib/stacks/api-marketplace.ts)`,
+    reason: `Bedrock model EULA acceptance; the action ${NO_RESOURCE_TYPE}. Every grant holds it to the listings of the models it subscribes with aws-marketplace:ProductId, the condition key the Bedrock model-access guide documents for Subscribe (lib/utils/marketplace-product-ids.ts)`,
+    requiredConditionKeys: ['aws-marketplace:ProductId'],
   },
   'bedrock:GetFoundationModelAvailability': { reason: MODEL_AGREEMENT },
   'bedrock:ListFoundationModelAgreementOffers': { reason: MODEL_AGREEMENT },

@@ -29,6 +29,7 @@ import { Construct } from 'constructs';
 import { z } from 'zod';
 import { ALLOWED_FOUNDATION_MODEL_IDS, IMAGE_MODEL_ID, IMAGE_MODEL_REGION } from '../utils/model-allowlist';
 import { WEB_SEARCH_MODELS, WEB_SEARCH_REGION } from '../utils/web-search-models';
+import { marketplaceProductIdsOf, marketplaceSubscriptionStatements } from '../utils/marketplace-product-ids';
 import { acknowledgeNag } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, bedrockAgreementSuppressions, marketplaceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 
@@ -258,7 +259,10 @@ export class BedrockModelAgreements extends Construct {
 
   private constructor(scope: Construct, id: string, options: ModelAgreementOptions) {
     super(scope, id);
-    const agreements = new ModelAgreementProvider(this, options.retry);
+    const webSearchModels = options.webSearchModels === true ? WEB_SEARCH_MODELS : [];
+    // Subscribe is held to the listings of the models agreed below, and to no other Marketplace product.
+    const productIds = marketplaceProductIdsOf([IMAGE_MODEL_ID, ...REQUIRED_MODELS, ...webSearchModels]);
+    const agreements = new ModelAgreementProvider(this, productIds, options.retry);
     agreements.agree(this, 'ImageModelAgreement', IMAGE_MODEL_ID, IMAGE_MODEL_REGION);
     // Where the app runs. Passed as a property rather than read by the handler, so the
     // template states it.
@@ -266,11 +270,9 @@ export class BedrockModelAgreements extends Construct {
     REQUIRED_MODELS.forEach((modelId, index) => {
       agreements.agree(this, `ClaudeModelAgreement${index}`, modelId, appRegion);
     });
-    if (options.webSearchModels === true) {
-      WEB_SEARCH_MODELS.forEach((modelId, index) => {
-        agreements.agree(this, `WebSearchModelAgreement${index}`, modelId, WEB_SEARCH_REGION);
-      });
-    }
+    webSearchModels.forEach((modelId, index) => {
+      agreements.agree(this, `WebSearchModelAgreement${index}`, modelId, WEB_SEARCH_REGION);
+    });
   }
 }
 
@@ -284,7 +286,8 @@ export class BedrockModelAgreements extends Construct {
 class ModelAgreementProvider {
   private readonly serviceToken: string;
 
-  constructor(host: Construct, private readonly retry?: string) {
+  /** `productIds`: the Marketplace listings of the models this provider agrees (lib/utils/marketplace-product-ids.ts). */
+  constructor(host: Construct, productIds: readonly string[], private readonly retry?: string) {
 
     // Lambda function to fetch offer token and create agreement
     const modelAgreementLambda = new lambda.Function(host, 'ModelAgreementLambda', {
@@ -310,11 +313,11 @@ class ModelAgreementProvider {
       resources: ['*'],
     }));
 
-    // AWS Marketplace permissions required for Bedrock model subscriptions
-    modelAgreementLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['aws-marketplace:ViewSubscriptions', 'aws-marketplace:Subscribe'],
-      resources: ['*'],
-    }));
+    // AWS Marketplace permissions required for Bedrock model subscriptions: Subscribe only to the agreed models'
+    // listings (aws-marketplace:ProductId), ViewSubscriptions (no condition key) apart.
+    for (const statement of marketplaceSubscriptionStatements(productIds)) {
+      modelAgreementLambda.addToRolePolicy(statement);
+    }
 
     // Create a custom resource provider
     const modelAgreementProvider = new cr.Provider(host, 'ModelAgreementProvider', {
