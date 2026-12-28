@@ -428,7 +428,12 @@ describe('cdk-nag acknowledgements', () => {
       // Together 214 + 1 - 2 + 6 = 219 (the two groups' merge), then 227 once every 8.00.00 group was merged (A, B, C,
       // D: counted on the merged synth at test time, the streams' own counts above being per branch); each one's
       // reason is held to MIN_REASON_LENGTH by acknowledgeNag and by the reasonless check above.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 227, used: 227 });
+      // 227 -> 239 (8.00.00, the K wave merged): voc-retention's rewrite of a whole-file original it reaches (G90,
+      // retention-whole-files.ts: the five whole-file folders of raw/ and four of one workspace id's, nine findings),
+      // its version deletes of an email original (retention-email-copies.ts, the inbox's inbound-raw/*), its own
+      // failure queue's SQS3 (G101/G119, retention-invoke.ts), and the logs API's queue-peek kms:Decrypt, in its
+      // VocCoreStack policy since 8.00.00 (api-logs-diagnostics.ts), acknowledged there.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 239, used: 239 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

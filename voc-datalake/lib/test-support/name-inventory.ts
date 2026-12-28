@@ -36,6 +36,7 @@ const NAME_PROPERTIES = [
   'BucketName', // AWS::S3::Bucket
   'ClientName', // AWS::Cognito::UserPoolClient
   'DesignParameterName', // Custom::CdnSigningKeys — the design-tool tokens' SSM parameter its handler copies into (core-cdn-signing.ts)
+  'DigestParameterName', // Custom::CdnSigningKeys — the deployment's digest key, the SSM parameter its handler mints once (G79)
   'Domain', // AWS::Cognito::UserPoolDomain — the hosted-UI prefix
   'FunctionName', // AWS::Lambda::Function
   'IdentityPoolName', // AWS::Cognito::IdentityPool

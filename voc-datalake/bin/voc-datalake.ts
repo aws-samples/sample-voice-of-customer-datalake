@@ -103,6 +103,11 @@ const env = {
   region: appRegion(process.env.CDK_DEFAULT_REGION),
 };
 
+// CloudFormation takes a template body of at most 1,000,000 characters, and VocProcessingStack passed CDK's 80% warning
+// with 8.00.00 (816,802 with every feature on). The app is capped at five stacks, so every template is written without
+// indentation: the same resources and the same canonical template (app-baseline.test.ts), about a third fewer characters.
+const suppressTemplateIndentation = true;
+
 // ============================================
 // Stack 0: VocWebSearchStack — the us-east-1 AI-enablement stack
 // ============================================
@@ -191,6 +196,7 @@ function buildWebSearchStack(): VocWebSearchStack | undefined {
   const webSearchStack = new VocWebSearchStack(app, stackId('VocWebSearchStack'), {
     env: { account: env.account, region: 'us-east-1' },
     deploymentPrefix,
+    suppressTemplateIndentation,
     // Unconditionally true, matching what the model-access half required when
     // it was its own us-east-1 stack. CDK only emits the SSM cross-region
     // machinery when the regions actually differ, so this only *permits* it.
@@ -245,6 +251,7 @@ function buildCoreStack(webSearchStack: VocWebSearchStack | undefined, workspace
   const coreStack = new VocCoreStack(app, stackId('VocCoreStack'), {
     env,
     deploymentPrefix,
+    suppressTemplateIndentation,
     // Only the opt-in WAF reads from VocWebSearchStack; SSM-backed only when the app region is not us-east-1.
     crossRegionReferences: deployWaf && env.region !== 'us-east-1',
     frontendWebAclArn: webSearchStack?.frontendWebAclArn,
@@ -291,6 +298,7 @@ function buildIngestionStack(coreStack: VocCoreStack): VocIngestionStack {
   const ingestionStack = new VocIngestionStack(app, stackId('VocIngestionStack'), {
     env,
     deploymentPrefix,
+    suppressTemplateIndentation,
     description: 'VoC Data Lake - Ingestion Layer (Lambda, EventBridge, SQS) (uksb-0q2jyqfvlm)(tag:VocIngestionStack)',
     watermarksTable: coreStack.watermarksTable,
     aggregatesTable: coreStack.aggregatesTable,
@@ -317,6 +325,7 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
   const processingStack = new VocProcessingStack(app, stackId('VocProcessingStack'), {
     env,
     deploymentPrefix,
+    suppressTemplateIndentation,
     crossRegionReferences: webSearchCrossRegion,
     description: 'VoC Data Lake - Processing Layer (Lambda, Bedrock, Step Functions) (uksb-0q2jyqfvlm)(tag:VocProcessingStack)',
     feedbackTable: coreStack.feedbackTable,
@@ -385,6 +394,7 @@ function buildApiStack(coreStack: VocCoreStack, ingestionStack: VocIngestionStac
   const apiStack = new VocApiStack(app, stackId('VocApiStack'), {
     env,
     deploymentPrefix,
+    suppressTemplateIndentation,
     crossRegionReferences: webSearchCrossRegion,
     description: 'VoC Data Lake - API & Frontend (API Gateway, Lambda, S3 Deploy) (uksb-0q2jyqfvlm)(tag:VocApiStack)',
     feedbackTable: coreStack.feedbackTable,

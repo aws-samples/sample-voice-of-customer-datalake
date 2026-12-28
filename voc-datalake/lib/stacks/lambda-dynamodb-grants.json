@@ -33,6 +33,8 @@
       },
       "grants": {
         "VocCoreStack/AgentsTable78E0948F": [
+          "dynamodb:BatchWriteItem",
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
@@ -55,7 +57,8 @@
           "dynamodb:GetItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ]
       },
       "any_table": []
@@ -194,7 +197,8 @@
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
-          "dynamodb:Query"
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
         ],
         "VocCoreStack/FeatureRequestsTable08A3D6C3": [
           "dynamodb:Query"
@@ -239,6 +243,9 @@
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
+        "FEATURE_REQUESTS_TABLE": [
+          "VocCoreStack/FeatureRequestsTable08A3D6C3"
+        ],
         "FEEDBACK_TABLE": [
           "VocCoreStack/FeedbackTableF528636C"
         ],
@@ -253,6 +260,9 @@
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
+          "dynamodb:Query"
+        ],
+        "VocCoreStack/FeatureRequestsTable08A3D6C3": [
           "dynamodb:Query"
         ],
         "VocCoreStack/FeedbackTableF528636C": [
@@ -301,7 +311,9 @@
       },
       "grants": {
         "VocCoreStack/AggregatesTable0F8EFB12": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
         ],
         "VocCoreStack/FeatureRequestsTable08A3D6C3": [
           "dynamodb:BatchGetItem",
@@ -1046,6 +1058,7 @@
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
+          "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
@@ -2456,6 +2469,20 @@
       },
       "any_table": []
     },
+    "VocProcessingStack/ProjectsTtlAuditRoleDA89A36A": {
+      "entries": [
+        {
+          "file": "lambda/jobs/projects_ttl_audit/handler.py",
+          "handler": "lambda_handler"
+        }
+      ],
+      "tables": {},
+      "grants": {},
+      "any_table": [
+        "dynamodb:ListStreams",
+        "dynamodb:PutItem"
+      ]
+    },
     "VocProcessingStack/RadarScanWorkerRadarScanRole1720C731": {
       "entries": [
         {
@@ -2480,6 +2507,7 @@
           "dynamodb:PutItem"
         ],
         "VocCoreStack/RadarTableA2D64F1A": [
+          "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
@@ -2580,6 +2608,9 @@
         "FEEDBACK_TABLE": [
           "VocCoreStack/FeedbackTableF528636C"
         ],
+        "JOBS_TABLE": [
+          "VocCoreStack/JobsTable1970BC16"
+        ],
         "MEMORY_TABLE": [
           "VocCoreStack/MemoryTable77C28B76"
         ],
@@ -2598,7 +2629,11 @@
       },
       "grants": {
         "VocCoreStack/AgentsTable78E0948F": [
+          "dynamodb:DeleteItem",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
           "dynamodb:Query",
+          "dynamodb:Scan",
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
@@ -2638,6 +2673,10 @@
           "dynamodb:Query",
           "dynamodb:Scan"
         ],
+        "VocCoreStack/JobsTable1970BC16": [
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
+        ],
         "VocCoreStack/MemoryTable77C28B76": [
           "dynamodb:DeleteItem",
           "dynamodb:GetItem",
@@ -2666,6 +2705,7 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/WatermarksTable48C36C42": [
+          "dynamodb:BatchGetItem",
           "dynamodb:DeleteItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [

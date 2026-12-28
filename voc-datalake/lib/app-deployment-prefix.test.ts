@@ -286,19 +286,25 @@ describe('a prefixed deployment', () => {
       .toStrictEqual([]);
   });
 
-  it('lets a scheduled ingestor invoke only functions of this deployment: its own (the tick\'s fan-out) and the GitHub Apps\' token function', () => {
+  it('lets a scheduled ingestor invoke only functions of this deployment: its own (the tick\'s fan-out), the GitHub Apps\' token function and the workspace delete job', () => {
     const inventory = nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`));
     const functionPrefix = 'AWS::Lambda::Function FunctionName = ';
     const arnOf = (name: string) => `arn:aws:lambda:${SYNTH_REGION}:${SYNTH_ACCOUNT}:function:${name.slice(functionPrefix.length)}`;
     const created = inventory.physicalNames.filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-voc-ingestor-`))
       .map(arnOf);
+    const processing = nameInventory(prefixed.template(`${PREFIX}-VocProcessingStack`)).physicalNames;
+    const processingFunctions = (base: string) =>
+      processing.filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-${base}-`)).map(arnOf);
     // The github_issues ingestor's token function (the engineering agents, on by default), VocProcessingStack's.
-    const tokens = nameInventory(prefixed.template(`${PREFIX}-VocProcessingStack`)).physicalNames
-      .filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-voc-engineering-app-tokens-`)).map(arnOf);
+    const tokens = processingFunctions('voc-engineering-app-tokens');
     expect(tokens).toHaveLength(1);
+    // (8.00.00, G108) The S3-triggered ingestor's hand-over of a late upload to the workspace's delete job (the hard
+    // delete, on by default), VocProcessingStack's.
+    const deletes = processingFunctions('voc-workspace-delete');
+    expect(deletes).toHaveLength(1);
     const invoked = inventory.policyResources.filter((resource) => resource.includes(':function:'));
     expect(invoked.length).toBeGreaterThan(0);
-    expect(invoked.filter((resource) => ![...created, ...tokens].includes(resource))).toStrictEqual([]);
+    expect(invoked.filter((resource) => ![...created, ...tokens, ...deletes].includes(resource))).toStrictEqual([]);
   });
 
   it('synthesizes with zero warnings', () => {
