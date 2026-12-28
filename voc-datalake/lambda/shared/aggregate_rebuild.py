@@ -55,7 +55,20 @@ RowKey = tuple[str, str]  # (pk, sk): the deployment's spelling of the pk, a dat
 
 
 @dataclass
-class Plan:
+class CounterRewrite:
+    """What a counter rebuild compares and what its conditional writes did, shared by the feedback aggregates'
+    `Plan` and Radar's (scripts/retention/rebuild_radar_counters.py `RadarPlan`): each row's target and what the Scan
+    read of it, then per counter family the rows written, already right, zeroed, and the rows a live write moved."""
+    targets: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
+    existing: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
+    written: Counter = field(default_factory=Counter)
+    unchanged: Counter = field(default_factory=Counter)
+    zeroed: Counter = field(default_factory=Counter)
+    conflicted: list[RowKey] = field(default_factory=list)
+
+
+@dataclass
+class Plan(CounterRewrite):
     """What the recount found, and what the writes did."""
     #: The counters recounted: the deployment's (None), or one workspace's.
     scope: WorkspaceScope | None = None
@@ -72,13 +85,7 @@ class Plan:
     recent_items: int = 0
     newest_processed_at: str | None = None
     dates: set[str] = field(default_factory=set)
-    targets: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
-    existing: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
     untouched_existing_dates: set[str] = field(default_factory=set)
-    written: Counter = field(default_factory=Counter)
-    unchanged: Counter = field(default_factory=Counter)
-    zeroed: Counter = field(default_factory=Counter)
-    conflicted: list[RowKey] = field(default_factory=list)
     watermark_written: bool = False
     #: The day the per-source counters are whole from, when this run lowered it (`write_source_counters_from`).
     source_counters_from: str | None = None

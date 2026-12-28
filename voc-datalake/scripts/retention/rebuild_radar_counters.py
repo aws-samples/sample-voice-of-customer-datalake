@@ -34,7 +34,6 @@ Usage:
 """
 import argparse
 import sys
-from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -46,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from retention_common import is_conditional_failure
 
 from operator_common import scan_all, stack_output, workspace_arg
+from shared.aggregate_rebuild import CounterRewrite
 from shared.data_version import bump_radar_version
 from shared.radar_keys import owned_row
 from shared.radar_store import (
@@ -63,11 +63,9 @@ RADAR_PREFIX = 'RADAR#'
 COUNT = 'count'
 SENTIMENT_SUM = 'sentiment_sum'
 
-RowKey = tuple[str, str]  # (the deployment's spelling of the counter's pk, day)
-
 
 @dataclass
-class RadarPlan:
+class RadarPlan(CounterRewrite):
     """What the recompute found, and what the writes did."""
     #: The counters rebuilt: the deployment's (None), or one workspace's (``--workspace``).
     scope: WorkspaceScope | None = None
@@ -78,12 +76,6 @@ class RadarPlan:
     undated: int = 0
     #: (8.00.00) A second stored copy of one review, which the store counted nowhere (``NOT_COUNTED_FIELD``, G227).
     copies: int = 0
-    targets: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
-    existing: dict[RowKey, dict[str, Any]] = field(default_factory=dict)
-    written: Counter = field(default_factory=Counter)
-    unchanged: Counter = field(default_factory=Counter)
-    zeroed: Counter = field(default_factory=Counter)
-    conflicted: list[RowKey] = field(default_factory=list)
     version_bumped: bool = False
     #: A workspace's partitions already named in its owner list this run (one put each, not one per row).
     named: set[str] = field(default_factory=set)
