@@ -376,6 +376,21 @@ naming each collided key; a re-run copies what changed, and a collision is the o
 on 8.00.00 or later stored nothing under an old key: its review-date mark says `born`
 (`lib/stacks/review-index-seed.ts`), which counts as every scope done.
 
+**Running it** (an existing deployment, once, after the 8.00.00 deploy has finished, VocProcessingStack included, and
+not while a workspace's hard delete runs; as the operator, with read and write on voc-feedback and voc-aggregates):
+
+```bash
+cd voc-datalake
+.venv/bin/python scripts/retention/rekey_feedback.py                    # dry run: per scope, what it would copy
+.venv/bin/python scripts/retention/rekey_feedback.py --apply            # every scope, then the marks
+.venv/bin/python scripts/retention/rekey_feedback.py --scope <ws id> --apply   # or one scope (deployment | <ws id>)
+.venv/bin/python scripts/retention/rekey_feedback.py                    # verify: 0 under an old key, every scope marked
+```
+
+It costs one strongly consistent Scan of voc-feedback and, per copied item, one transaction of two writes; safe to
+interrupt and re-run. A deployment moving into `default` may run it before or after the move (the move copies both
+rows); after the move, `--scope default` re-keys default if the deployment's mark had no `all_scopes`.
+
 **Until a scope's mark exists** (each warm Lambda reads it at most every 5 minutes; `rekey_done`):
 
 - a point read that finds nothing at the new key looks the review up by its id on gsi4, which lists the copy, never a
