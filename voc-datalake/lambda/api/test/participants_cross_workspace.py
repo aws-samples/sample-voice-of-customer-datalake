@@ -90,7 +90,7 @@ def participants_world(lambda_context: Any) -> Generator[World]:
             'PARTICIPANTS_TABLE': 'participants', 'FEATURE_REQUESTS_TABLE': 'requests', 'PROJECTS_TABLE': 'projects',
             'APP_USER_POOL_ID': 'us-east-1_AppPool1', 'BOARD_USER_POOL_ID': 'us-east-1_BoardPool1',
             'FRONTEND_URL': 'https://voc.example.com', 'EMAIL_FROM': 'noreply@voc.example.com',
-            'ENGAGEMENT_FUNCTION': 'voc-engagement-api'}))
+            'ENGAGEMENT_FUNCTION': 'voc-engagement-api', 'RETENTION_FUNCTION': 'voc-retention'}))
         projects, aggregates = _tables('projects', 'aggregates')
         engagement_config._table.cache_clear()
         stack.callback(engagement_config._table.cache_clear)
@@ -98,13 +98,19 @@ def participants_world(lambda_context: Any) -> Generator[World]:
                                   return_value=boto3.resource('dynamodb', region_name='us-east-1')))
         stack.enter_context(patch('shared.engagement_config.get_aggregates_table', return_value=aggregates))
         stack.enter_context(patch('shared.participants_ask_routes.get_aggregates_table', return_value=aggregates))
+        # (8.00.00, G103) a person's erasure starts voc-retention's boards erasure of their address: its job row in
+        # the scope's own erasure partition, its async start a double.
+        stack.enter_context(patch('shared.participants_routes.get_aggregates_table', return_value=aggregates))
+        retention = MagicMock(name='retention_invoke')
+        stack.enter_context(patch('shared.participants_routes.invoke_lambda_async', retention))
         stack.enter_context(patch('shared.engagement_identity.get_projects_table', return_value=projects))
         invoke = MagicMock(name='invoke')
         stack.enter_context(patch('shared.participants_send.invoke_lambda_async', invoke))
         # (the suite's events carry no API Gateway host: an ask's links are built from this base)
         stack.enter_context(patch('shared.participants_ask_routes._api_base',
                                   return_value='https://api.example.com/v1'))
-        yield World(call=_caller(engagement_handler, lambda_context), doubles={'cognito': cognito, 'invoke': invoke})
+        yield World(call=_caller(engagement_handler, lambda_context), doubles={'cognito': cognito, 'invoke': invoke,
+                                                                   'retention_invoke': retention})
 
 
 #: A delete's record (shared/delete_audit.py): the deployment's audit partition, its target naming the workspace.
