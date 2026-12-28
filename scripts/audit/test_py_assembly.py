@@ -98,7 +98,16 @@ class TestIntrinsics:
     def test_exports_map_an_export_name_to_its_resource(self) -> None:
         assembly = Assembly({'Core': {'Resources': {}, 'Outputs': {
             'O': {'Value': {'Fn::GetAtt': ['T1', 'Arn']}, 'Export': {'Name': 'Core:T1Arn'}}}}}, {})
-        assert assembly.exports() == {'Core:T1Arn': 'Core/T1'}
+        assert assembly.exports() == {'Core:T1Arn': 'Core/T1', 'b-Core:T1Arn': 'Core/T1'}   # and the gated spelling
+
+    def test_a_gated_import_finds_the_default_synths_output_and_back(self) -> None:
+        """A gated-only resource imports ``b-<stack>:...``; the merged templates keep the default synth's output of the
+        same logical id (``<stack>:...``), and a gated-only output names its own prefixed export."""
+        assembly = Assembly({'Core': {'Resources': {}, 'Outputs': {
+            'O': {'Value': {'Fn::GetAtt': ['T1', 'Arn']}, 'Export': {'Name': 'Core:T1Arn'}},
+            'S': {'Value': {'Fn::GetAtt': ['T1', 'StreamArn']}, 'Export': {'Name': 'b-Core:T1Stream'}}}}}, {})
+        value = [{'Fn::ImportValue': 'b-Core:T1Arn'}, {'Fn::ImportValue': 'Core:T1Stream'}]
+        assert sorted(refs(value, 'Processing', assembly.exports())) == ['Core/T1', 'Core/T1']
 
 
 def test_the_synth_mirrors_the_cdk_test_helper() -> None:

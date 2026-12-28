@@ -136,7 +136,10 @@ class Assembly:
         return self.templates.get(stack, {}).get('Resources', {}).get(logical, {})
 
     def exports(self) -> dict[str, str]:
-        """Export name -> "<stack>/<logicalId>" of the resource its value names (computed once)."""
+        """Export name -> "<stack>/<logicalId>" of the resource its value names (computed once). The gated synth's
+        resources, merged in, import by its prefixed names (``b-VocCoreStack:...``) where the merged outputs keep the
+        default synth's (``VocCoreStack:...``) for an output both synths have: each name is known in both spellings,
+        so a gated-only role (voc-projects-ttl-audit, ``-c enableProjectsTtl=true``) places its grants on its tables."""
         if self._exports is not None:
             return self._exports
         found: dict[str, str] = {}
@@ -146,6 +149,9 @@ class Assembly:
                 if isinstance(name, str):
                     for rid in refs(output.get('Value'), stack, {}):
                         found[name] = rid
+        gated = f'{GATED_PREFIX}-'
+        for name, rid in list(found.items()):
+            found.setdefault(name.removeprefix(gated) if name.startswith(gated) else f'{gated}{name}', rid)
         self._exports = found
         return found
 
