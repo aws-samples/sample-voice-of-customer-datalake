@@ -18,7 +18,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError
-from shared.test.ws_properties import PROPERTY, EmptiedAfter, exactly, moto_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
+from shared.test.ws_properties import PROPERTY, EmptiedAfter, exactly
 from shared.workspace import WorkspaceContext
 from shared.workspace_members import (
     ALREADY_MEMBER,

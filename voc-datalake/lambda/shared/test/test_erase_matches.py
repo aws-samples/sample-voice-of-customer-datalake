@@ -16,7 +16,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from shared import retention
-from shared.test.ws_properties import PROPERTY, EmptiedAfter, moto_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
+from shared.test.ws_properties import PROPERTY, EmptiedAfter
 from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'

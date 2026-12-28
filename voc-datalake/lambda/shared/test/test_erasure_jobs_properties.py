@@ -32,7 +32,8 @@ from shared.erasure_jobs import (
 )
 from shared.retention import ERASURE_JOB_PK
 from shared.source_erasure import STALE_AFTER
-from shared.test.ws_properties import KEY_PARTS, PROPERTY, moto_pk_sk_table, workspace_ids
+from shared.test.moto_tables import moto_pk_sk_table
+from shared.test.ws_properties import KEY_PARTS, PROPERTY, workspace_ids
 from shared.ws_repo import WorkspaceScope
 
 JOBS = ('er_000000000001', 'er_000000000002', 'er_000000000003')

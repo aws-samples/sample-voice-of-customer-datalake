@@ -1,12 +1,14 @@
 """moto-backed DynamoDB tables in this app's key shapes, for tests that need
 DynamoDB to really evaluate a condition expression (a mock cannot refuse a write).
 
-Call these inside an active ``moto.mock_aws()`` context.
+Call these inside an active ``moto.mock_aws()`` context (``moto_pk_sk_table`` opens its own).
 """
+from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from moto import mock_aws
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import ProjectionTypeDef
@@ -42,6 +44,13 @@ def create_pk_sk_table(table_name: str, resource=None, *, index: dict[str, Any] 
         BillingMode='PAY_PER_REQUEST',
         **extra,
     )
+
+
+def moto_pk_sk_table(name: str) -> Iterator[Any]:
+    """A fixture's body (``yield from`` it): inside its own ``mock_aws()``, one table keyed ``pk`` / ``sk``
+    (``create_pk_sk_table``), yielded."""
+    with mock_aws():
+        yield create_pk_sk_table(name)
 
 
 def _create_pk_sk_table_with_index(table_name: str, resource, index: str, hash_key: str, range_key: str):

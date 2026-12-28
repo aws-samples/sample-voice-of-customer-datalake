@@ -45,7 +45,8 @@ from shared.export_jobs import (
     record_progress,
 )
 from shared.source_erasure import STALE_AFTER
-from shared.test.ws_properties import CROCKFORD, PROPERTY, EmptiedAfter, exactly, moto_pk_sk_table, workspace_ids
+from shared.test.moto_tables import moto_pk_sk_table
+from shared.test.ws_properties import CROCKFORD, PROPERTY, EmptiedAfter, exactly, workspace_ids
 from shared.ws_repo import WorkspaceScope, ws_table
 
 #: Each generated run's own workspace number (the module's one moto table serves every run).
