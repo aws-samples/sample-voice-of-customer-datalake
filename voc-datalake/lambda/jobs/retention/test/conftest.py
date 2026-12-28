@@ -30,6 +30,7 @@ RADAR_TABLE = handler.RADAR_TABLE or 'test-radar'
 PROJECTS_TABLE = handler.PROJECTS_TABLE or 'test-projects'
 FEATURE_REQUESTS_TABLE = handler.FEATURE_REQUESTS_TABLE or 'test-feature-requests'
 WORKSPACES_TABLE = handler.WORKSPACES_TABLE or 'test-workspaces'
+JOBS_TABLE = handler.JOBS_TABLE or 'test-jobs'
 
 
 NOBODY_POOL = 'us-east-1_NoAccounts'
@@ -112,6 +113,9 @@ def aws():
         feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
         # With its listing-by-id index, as core-stack.ts: the walk of every workspace pages it (8.00.00, W7b).
         workspaces = create_workspaces_table_with_listing_index(WORKSPACES_TABLE, resource)
+        # voc-jobs (8.00.00, G75): both lineage passes read each project's jobs partition (lineage_jobs.py), so every
+        # erasure here walks it, empty unless a test puts a persona job there (test_lineage_fields.py).
+        jobs = create_pk_sk_table(JOBS_TABLE, resource)
         with patch.object(handler, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(handler, 'get_s3_client', return_value=s3), \
                 patch.object(handler, 'RAW_DATA_BUCKET', BUCKET), \
@@ -119,6 +123,7 @@ def aws():
                 patch.object(handler, 'PROJECTS_TABLE', PROJECTS_TABLE), \
                 patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE), \
                 patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE), \
+                patch.object(handler, 'JOBS_TABLE', JOBS_TABLE), \
                 patch.object(handler, 'CONVERSATIONS_TABLE', ''), patch.object(handler, 'MEMORY_TABLE', ''), \
                 patch.object(handler, 'USER_POOL_ID', NOBODY_POOL), \
                 patch.object(handler, 'get_cognito_idp_client', return_value=NobodyDirectory()):
@@ -129,7 +134,7 @@ def aws():
             # (test_board_ballots.py's ``pool``, the engineering tests' ``engineering``); one with no pool patches
             # ``USER_POOL_ID`` empty.
             yield {'feedback': feedback, 'aggregates': aggregates, 'radar': radar, 'projects': projects, 's3': s3,
-                   'feature_requests': feature_requests, 'workspaces': workspaces}
+                   'feature_requests': feature_requests, 'workspaces': workspaces, 'jobs': jobs}
 
 
 @pytest.fixture(autouse=True)
