@@ -46,10 +46,15 @@ def _row(world: Any, row: dict[str, Any]) -> dict[str, Any]:
     return world.memory.get_item(Key={'pk': row['pk'], 'sk': row['sk']}, ConsistentRead=True)['Item']
 
 
-def _redact(world: Any, row: dict[str, Any]) -> None:
-    review = QuoteGrams.of(FEEDBACK_ID, quote_grams(FEEDBACK_ID, [QUOTE]))
-    assert review_copies.redact_memory(world.memory, {'pk': row['pk'], 'sk': row['sk']}, review,
+def _redact_with(world: Any, row: dict[str, Any], feedback_id: str, quote: str) -> object:
+    """The memory ``row`` redacted of review ``feedback_id``'s ``quote``: what ``redact_memory`` answered."""
+    review = QuoteGrams.of(feedback_id, quote_grams(feedback_id, [quote]))
+    return review_copies.redact_memory(world.memory, {'pk': row['pk'], 'sk': row['sk']}, review,
                                        lambda _previous, removed: {'count': removed}, scope=None)
+
+
+def _redact(world: Any, row: dict[str, Any]) -> None:
+    assert _redact_with(world, row, FEEDBACK_ID, QUOTE)
 
 
 class TestTheErasureQueuesIt:
@@ -62,9 +67,7 @@ class TestTheErasureQueuesIt:
 
     def test_a_redaction_that_took_nothing_out_queues_nothing(self, world):
         row = _memory(world)
-        review = QuoteGrams.of('fb_other', quote_grams('fb_other', ['words that are nowhere in the memory at all']))
-        review_copies.redact_memory(world.memory, {'pk': row['pk'], 'sk': row['sk']}, review,
-                                    lambda _previous, removed: {'count': removed}, scope=None)
+        _redact_with(world, row, 'fb_other', 'words that are nowhere in the memory at all')
         assert 'embedding' in _row(world, row)
         assert world.queued() == []
 

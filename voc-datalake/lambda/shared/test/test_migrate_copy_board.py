@@ -9,7 +9,9 @@ edit's base). Default's hard delete sweeps that partition whole and the erasure 
 no row is listed. A row form the partition does not have refuses the step. The script is loaded by path."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -50,15 +52,20 @@ def script():
     yield from migrate_copy_script()
 
 
-@pytest.fixture
-def deployment(script):
-    """voc-aggregates holding the board and two rows of other families; default holds the board's project (the
+def _claimed_deployment(script, rows: list[dict[str, Any]]) -> Iterator[SimpleNamespace]:
+    """A fixture's body (``yield from``): voc-aggregates holding ``rows``, default holding the board's project (the
     projects step ran: its claim names default)."""
-    deployments = copy_deployment(script, [*ROWS, *LEFT])
+    deployments = copy_deployment(script, rows)
     dep = next(deployments)
     dep.store = replace(dep.store, project_claim=lambda project: dep.ws if project == PROJECT else None)
     yield dep
     next(deployments, None)
+
+
+@pytest.fixture
+def deployment(script):
+    """voc-aggregates holding the board and two rows of other families, its project claimed by default."""
+    yield from _claimed_deployment(script, [*ROWS, *LEFT])
 
 
 _run = step_runner(STEP, HOLDER)
@@ -212,11 +219,7 @@ def moved_deployment(script):
     """The board as an 8.00.00 deployment holds it once its ballots moved: rows and setup in ``PRIORITIZATION``, the
     ballots and the done marker in ``PRIORITIZATION_BALLOTS``."""
     board = [row for row in ROWS if not str(row['sk']).startswith('BALLOT#')]
-    deployments = copy_deployment(script, [*board, *OWN_BALLOTS, *LEFT])
-    dep = next(deployments)
-    dep.store = replace(dep.store, project_claim=lambda project: dep.ws if project == PROJECT else None)
-    yield dep
-    next(deployments, None)
+    yield from _claimed_deployment(script, [*board, *OWN_BALLOTS, *LEFT])
 
 
 def test_the_ballots_partition_and_its_marker_move_to_defaults_as_they_are(script, moved_deployment):
