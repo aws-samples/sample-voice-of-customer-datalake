@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import boto3
 import pytest
+from aws_lambda_powertools.utilities.batch.exceptions import BatchProcessingError
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
@@ -82,15 +83,35 @@ def test_a_container_writes_a_day_once_for_a_burst_of_records(tables):
     assert read_stale_days(workspaces, WS) == {'2026-12-01'}
 
 
+def _throttled() -> ClientError:
+    """The stale-day write refused, as DynamoDB throttles it."""
+    return ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'UpdateItem')
+
+
 def test_a_failed_write_fails_the_record_so_the_stream_retries_it(tables):
     aggregates, workspaces = tables
-    throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'UpdateItem')
+    throttled = _throttled()
     record = _raw('INSERT', 1, new=_in_workspace(_item(1, date='2026-12-01'), WS))
 
-    with patch.object(workspaces, 'update_item', side_effect=throttled):
-        response, _names = _apply(aggregates, [record])
+    # A batch whose every record failed is raised, for the stream to redeliver it (Powertools'
+    # raise_on_entire_batch_failure, as the handler's own test of a wholly failed batch pins).
+    with patch.object(workspaces, 'update_item', side_effect=throttled), \
+            pytest.raises(BatchProcessingError, match='ProvisionedThroughputExceededException'):
+        _apply(aggregates, [record])
 
-    assert response == {'batchItemFailures': [{'itemIdentifier': '1001'}]}
     # The retry writes it: the failed day was never remembered.
     assert _apply(aggregates, [record])[0] == {'batchItemFailures': []}
     assert read_stale_days(workspaces, WS) == {'2026-12-01'}
+
+
+def test_a_failed_write_fails_only_its_own_record_in_a_batch(tables):
+    aggregates, workspaces = tables
+    throttled = _throttled()
+    skipped = _raw('INSERT', 1, new=_in_workspace(_item(1, date='2026-12-01'), WS))
+    counted = _raw('INSERT', 2, new=_in_workspace(_item(2, date='2026-12-01'), OTHER))
+
+    with patch.object(workspaces, 'update_item', side_effect=throttled):
+        response, _names = _apply(aggregates, [skipped, counted])
+
+    assert response == {'batchItemFailures': [{'itemIdentifier': '1001'}]}
+    assert {row['pk'].split('#METRIC#')[0] for row in _rows(aggregates)} == {f'WS#{OTHER}'}

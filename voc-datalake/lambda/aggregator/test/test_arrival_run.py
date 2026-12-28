@@ -143,12 +143,12 @@ def test_a_bulk_import_batch_writes_the_same_aggregates_in_three_transactions_in
     # (transactions, aggregate-row writes, transactions touching METRIC#daily_total).
     before = (len(one.sent), _aggregate_row_writes(one), _hot_row_transactions(one))
     after = (len(joint.sent), _aggregate_row_writes(joint), _hot_row_transactions(joint))
-    # 3 profile rows per arrival (rating, sentiment, length) and (8.00.00, G226) its source's category and
-    # sentiment pair
-    assert before == (100, 1239, 100)
+    # 3 profile rows per arrival (rating, sentiment, length), (8.00.00, G226) its source's category and
+    # sentiment pair, and (8.00.00 per workspace) its source's subcategory, for the 34 arrivals with one
+    assert before == (100, 1273, 100)
     # (8.00.00, G226: each arrival's source, category and sentiment pair is a row of its own, so the batch's distinct
-    # rows no longer fit two transactions.)
-    assert after == (3, 186, 3)
+    # rows no longer fit two transactions; 8.00.00 per workspace: plus the 3 sources' subcategory rows.)
+    assert after == (3, 189, 3)
     assert all(len(items) <= 100 for items in joint.sent)
 
 
