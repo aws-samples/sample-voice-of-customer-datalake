@@ -36,8 +36,8 @@ from jobs.retention.test.test_engineering_actor_erasure import (
     RUN_LIVE,
     _rows,
     _started,
+    assert_left_under_way,
     dana_and_oscar,
-    left_under_way,
 )
 from jobs.retention.test.test_engineering_erasure import ADDRESS, ENGINEERING_TABLE, _erase
 from jobs.retention.test.test_radar_people_fields import _job
@@ -113,7 +113,7 @@ class TestARunUnderWay:
         dana, oscar = dana_and_oscar(engineering)
         _started(engineering, RUN_LIVE, oscar)
         _said(engineering, RUN_LIVE, 1, dana, 'Please hold on')
-        left_under_way(aws, engineering, worker_context, RUN_LIVE)
+        assert_left_under_way(aws, engineering, worker_context, RUN_LIVE)
 
 
 def test_the_message_rule_alone():

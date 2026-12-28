@@ -10,7 +10,12 @@ import pytest
 from engineering.codekb.languages import LANGUAGES, PACKAGES
 from engineering.runtime import unit_runner
 from engineering.runtime.egress import REGISTRY_HOSTS
-from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, _imports, _parses_on_the_images_python
+from engineering.runtime.test.test_engineering_images import (
+    DATALAKE,
+    IMAGES,
+    _imports,
+    assert_parses_on_the_images_python,
+)
 
 #: How the validate hooks run the KB's check: on the harness's own Python, which the binding was installed for.
 KB_CHECK = f'{unit_runner.PYTHON} -I /opt/voc/kb.py check'
@@ -110,7 +115,7 @@ def test_the_dev_requirements_pin_the_kb_wheels_the_images_install():
 
 @pytest.mark.parametrize('path', KB_SHIPPED, ids=_id)
 def test_what_the_images_run_of_the_kb_parses_on_the_images_python(path):
-    _parses_on_the_images_python(path)
+    assert_parses_on_the_images_python(path)
 
 
 def _binding_imports(path: Path) -> set[str]:

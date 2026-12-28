@@ -22,8 +22,8 @@ from engineering.connectors.test.test_app_tokens import (
     APP_ID,
     PREFIX,
     FakeGitHub,
+    assert_refused_before_any_read,
     claims,
-    refused_before_any_read,
     tokens,
 )
 from shared.engineering_scope import SCOPE_FIELD, use_scope
@@ -73,7 +73,7 @@ def test_the_request_parses_to_the_app_its_url_and_the_urls_workspace():
     {'action': 'move_hook', 'app_id': APP_ID, SCOPE_FIELD: WS},
 ])
 def test_any_other_address_or_shape_is_refused_before_anything_is_read(event: dict[str, Any]) -> None:
-    refused_before_any_read(event)
+    assert_refused_before_any_read(event)
 
 
 @pytest.mark.parametrize('scope', [OTHER_WS, 'default'])

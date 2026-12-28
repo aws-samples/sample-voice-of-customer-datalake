@@ -135,7 +135,7 @@ def _rows(eng: Mapping[str, Any], run_id: str) -> dict[str, dict[str, Any]]:
     return {str(row['sk']): row for row in found}
 
 
-def left_under_way(aws: Mapping[str, Any], eng: Mapping[str, Any], context: Any, run_id: str) -> None:
+def assert_left_under_way(aws: Mapping[str, Any], eng: Mapping[str, Any], context: Any, run_id: str) -> None:
     """The deployment's erasure of the address completes and leaves the run under way as it was, counted: the job
     says the engineering runs are not complete."""
     before = _rows(eng, run_id)
@@ -241,7 +241,7 @@ class TestARunUnderWay:
         dana = _account(engineering, ADDRESS, username='dana')
         store = _started(engineering, RUN_LIVE, dana)
         store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 60)
-        left_under_way(aws, engineering, worker_context, RUN_LIVE)
+        assert_left_under_way(aws, engineering, worker_context, RUN_LIVE)
         assert CLEARED not in _job(aws)
 
     def test_once_it_ends_a_rerun_reaches_it(self, aws, engineering, worker_context):

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -112,8 +113,10 @@ def test_a_start_takes_a_kiro_roles_fable_once_the_listing_names_one(monkeypatch
 
 def test_a_start_with_no_fable_on_kiro_reads_no_listing(monkeypatch: pytest.MonkeyPatch):
     _set(monkeypatch, KIRO)
-    monkeypatch.setattr(handler, '_kiro_listed', _unread)
+    listing = Mock(side_effect=_unread)
+    monkeypatch.setattr(handler, '_kiro_listed', listing)
     handler._refuse_native('sol', {'fixer': 'opus'}, '')
+    listing.assert_not_called()
 
 
 def test_a_runs_fable_with_roles_on_both_harnesses_needs_both(monkeypatch: pytest.MonkeyPatch):

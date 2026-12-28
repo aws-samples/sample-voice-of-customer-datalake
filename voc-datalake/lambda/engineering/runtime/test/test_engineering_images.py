@@ -63,14 +63,14 @@ def _shipped_id(path: Path) -> str:
 IMAGE_PYTHON = (3, 15)
 
 
-def _parses_on_the_images_python(path: Path) -> None:
+def assert_parses_on_the_images_python(path: Path) -> None:
     """``path`` parses as the images' Python reads it (``feature_version``: nothing newer than 3.15 passes)."""
     ast.parse(path.read_text(), feature_version=IMAGE_PYTHON)
 
 
 @pytest.mark.parametrize('path', SHIPPED, ids=_shipped_id)
 def test_what_the_images_run_parses_on_the_images_python(path):
-    _parses_on_the_images_python(path)
+    assert_parses_on_the_images_python(path)
 
 
 def test_the_images_python_takes_what_the_older_system_pythons_refused(tmp_path):
@@ -79,7 +79,7 @@ def test_the_images_python_takes_what_the_older_system_pythons_refused(tmp_path)
     sample = tmp_path / 'sample.py'
     sample.write_text('from typing import override\ntype Pair = tuple[int, int]\n'
                       'def f[T](value: T) -> T:\n    return value\nx = f"{"a".upper()}"\n')
-    _parses_on_the_images_python(sample)
+    assert_parses_on_the_images_python(sample)
     with pytest.raises(SyntaxError):
         ast.parse(sample.read_text(), feature_version=(3, 11))
 
