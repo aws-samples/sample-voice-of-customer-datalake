@@ -59,7 +59,8 @@ function StartLearn({ flow }: Readonly<{ flow: string }>) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: engineeringCurationKeys.learn(flow, '') }),
   })
   return (
-    <ConfirmedAction mutation={start} label={t('curation.learn.start')} buttonClassName="btn btn-secondary btn-sm"
+    <ConfirmedAction onConfirm={(done) => { start.mutate(undefined, { onSettled: done }) }} isPending={start.isPending}
+      label={t('curation.learn.start')} buttonClassName="btn btn-secondary btn-sm"
       status={<>
         {start.isSuccess && t('curation.learn.started', { week: start.data })}
         {start.isError && t('curation.learn.refused', { reason: serverReason(start.error) ?? t('curation.retry') })}

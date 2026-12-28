@@ -114,7 +114,8 @@ function AskReactions({ runId, status }: Readonly<{ runId: string; status: strin
     return t('engineeringRun.reactions.ask.failed', { reason: serverReason(ask.error) ?? t('engineeringRun.reactions.ask.retry') })
   }
   return (
-    <ConfirmedAction mutation={ask} label={t('engineeringRun.reactions.ask.button')} buttonClassName="btn btn-secondary"
+    <ConfirmedAction onConfirm={(done) => { ask.mutate(undefined, { onSettled: done }) }} isPending={ask.isPending}
+      label={t('engineeringRun.reactions.ask.button')} buttonClassName="btn btn-secondary"
       disabled={!ended} describedBy={ended ? undefined : 'engineering-reactions-not-ended'}
       note={!ended && <p id="engineering-reactions-not-ended" className="text-[13px] text-muted">{t('engineeringRun.reactions.ask.notEnded')}</p>}
       status={<>{ask.isSuccess && t('engineeringRun.reactions.ask.asked')}{ask.isError && failure()}</>}
