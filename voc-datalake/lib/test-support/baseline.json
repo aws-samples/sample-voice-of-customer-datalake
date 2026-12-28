@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "2359c3bf1a28aea2631c3a9270ec50f903f2665b7df3e096b4ff2b72ba7b165c",
+      "templateSha256": "ab7f2b803aa54eefd29521622f559db81fcbd17b1721047c1a9b83d6367419d9",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -436,7 +436,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "909d18ccd9ce9c2f1c707580d9b785d11a5bb304c8cdf1f0cb5056913c71433c",
+      "templateSha256": "ba500ca63a51771ad65d8aacc2172a6621c90a4eddc2640d0f5f7c56176cede8",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
