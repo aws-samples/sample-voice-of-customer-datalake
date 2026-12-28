@@ -602,7 +602,8 @@ def test_the_quarantine_is_listed_and_read_as_the_workspaces_own_objects():
     s3.seed(key, b'{"message": {}}')
     page = reader.list_page(None)
     assert [listed.key for listed in page.objects] == [key]
-    assert reader.open(key) is not None
+    opened = reader.open(key)
+    assert opened is not None
 
 
 def test_a_listing_that_returns_another_workspaces_key_is_refused():

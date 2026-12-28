@@ -114,7 +114,8 @@ def test_only_a_roles_lesson_is_learned_through_the_writer(client: Recording) ->
 
 def test_a_scorecard_through_the_writer_is_written_once(client: Recording) -> None:
     store = ProposingScorecardStore(client.client, TABLE, writer=_writer(client.client))
-    assert (store.write(RUN_RECORD, LINE), store.write(RUN_RECORD, LINE)) == (True, False)
+    first, again = store.write(RUN_RECORD, LINE), store.write(RUN_RECORD, LINE)
+    assert (first, again) == (True, False)
     assert store.version_card(WS, CONN, 'fixer', 'fixer@1').tasks_done == 2
     human = {'changes_requested': 1, 'people_commits_after_merge': 2, 'reverted': True}
     assert store.write_human(RUN_RECORD, 'fixer', 'fixer@1', '2026-11-19T09:00:00Z', **human) is True
@@ -160,12 +161,14 @@ def test_the_runtime_asks_the_named_function_and_else_the_writers_own_code(
     fake = LambdaClient(WRITTEN)
     monkeypatch.setattr(proposal_stores, '_lambda_client', lambda: fake)
     monkeypatch.setenv(FUNCTION_ENV, 'voc-engineering-proposals')
-    assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
-        RUN_RECORD, LINE) is True
+    through_the_function = ProposingScorecardStore(
+        client.client, TABLE, writer=proposal_writer(client, TABLE)).write(RUN_RECORD, LINE)
+    assert through_the_function is True
     assert len(fake.requests) == 1
     assert client.writes == []
     monkeypatch.delenv(FUNCTION_ENV)
-    assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
-        RUN_RECORD, LINE) is True
+    in_process = ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
+        RUN_RECORD, LINE)
+    assert in_process is True
     assert len(fake.requests) == 1
     assert [name for name, _request in client.writes] == ['put_item']

@@ -559,7 +559,8 @@ class TestInvokeBedrockLlm:
         instruction.assert_called_once_with(None)
         # (its model step walks the data path: never refused by the check, only re-ordered and counted; and (8.00.00)
         # a model not ready or a read timeout is raised as an outage, retried like a throttle)
-        assert enrich.call_args.kwargs.pop('converse_fn') is raised
+        passed_converse = enrich.call_args.kwargs.pop('converse_fn')
+        assert passed_converse is raised
         outages.assert_called_once()
         (converse_fn,), _ = outages.call_args
         assert (converse_fn.func, converse_fn.args, converse_fn.keywords) == (

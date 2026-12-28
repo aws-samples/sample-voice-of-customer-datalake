@@ -37,7 +37,7 @@ def test_the_candidates_loop_sends_only_uncached_converse_requests_the_meter_pri
     card = run_suite([CASES[SLUG]], SkillCandidate(FIXER, lambda _case: model))
     assert card.results[0].passed, card.results[0].why
     assert (model.streamed, len(model.requests) > 1) == (0, True)
-    assert [_unpriced_fields(request) for request in model.requests] == [[] for _request in model.requests]
+    assert [_unpriced_fields(request) for request in model.requests] == [[]] * len(model.requests)
 
 
 def test_the_meter_has_no_streamed_call_so_a_streamed_send_never_goes_unreserved() -> None:
