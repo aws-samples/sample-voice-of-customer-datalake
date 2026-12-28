@@ -17,6 +17,7 @@ import os
 import sys
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,28 @@ def one_table_backfill(argv: list[str] | None, *, description: str, table: str, 
 
     name = args[f'{table}_table']
     return boto3.session.Session(region_name=args['region']).resource('dynamodb').Table(name), bool(args['apply'])
+
+
+@dataclass
+class ListingCounts:
+    """What a listing backfill counted (a script's report adds what it read): ``listed``, each row it put (or, dry,
+    would put); ``present``, those already there (its conditional put refused); ``left``, those it does not list."""
+    listed: int = 0
+    present: int = 0
+    left: int = 0
+
+    def count_put(self, put: bool) -> None:
+        """One row listed (``put``: the conditional put wrote it, or the run is dry) or found already there."""
+        if put:
+            self.listed += 1
+        else:
+            self.present += 1
+
+    def summary(self, found: str, left: str, *, apply: bool) -> str:
+        """The run's one line: ``found`` (what it read, counted), then the counts, ``left`` naming what it left."""
+        verb = 'listed' if apply else 'would be listed'
+        return (f'{found}; {self.listed} {verb}; {self.present} already listed; {self.left} {left}'
+                + ('' if apply else '; dry run'))
 
 
 @contextmanager

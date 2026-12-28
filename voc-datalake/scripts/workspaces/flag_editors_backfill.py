@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
-from operator_common import one_table_backfill, scan_all
+from operator_common import ListingCounts, one_table_backfill, scan_all
 from shared.ai_mode import AI_MODE_SK
 from shared.aws import put_new
 from shared.user_flags import CONFIG_SK, USERFLAGS_PREFIX, editor_row
@@ -44,15 +44,11 @@ FLAG_SORT_KEYS = (CONFIG_SK, AI_MODE_SK)
 
 
 @dataclass
-class Report:
+class Report(ListingCounts):
+    """The counts (``ListingCounts``): ``listed`` editor rows, ``present`` already there (a write since 8.00.00, or
+    an earlier run), ``left`` a self-edit or an ``updated_by`` that is not a sub."""
     #: The flag rows read that name an editor.
     stamped: int = 0
-    #: Each one's editor row put (or, dry, that would be).
-    listed: int = 0
-    #: Already listed (a write since 8.00.00, or an earlier run): the condition refused the put.
-    present: int = 0
-    #: A self-edit, or an ``updated_by`` that is not a sub: left, counted.
-    left: int = 0
 
 
 def _stamped_rows(table: Any) -> Iterator[dict[str, Any]]:
@@ -89,13 +85,7 @@ def run(table: Any, *, apply: bool) -> Report:
         if editor is None:
             report.left += 1
             continue
-        if not apply:
-            report.listed += 1
-            continue
-        if _put(table, editor_row(editor, sub, str(row['sk']))):
-            report.listed += 1
-        else:
-            report.present += 1
+        report.count_put(not apply or _put(table, editor_row(editor, sub, str(row['sk']))))
     return report
 
 
@@ -103,9 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     table, apply = one_table_backfill(argv, table='aggregates', writes='the editor rows',
                                       description='List who edited each flag row before 8.00.00, for the erasure')
     report = run(table, apply=apply)
-    verb = 'listed' if apply else 'would be listed'
-    print(f'{report.stamped} flag rows naming an editor; {report.listed} {verb}; {report.present} already listed; '
-          f'{report.left} left (a self-edit or not a sub)' + ('' if apply else '; dry run'))
+    print(report.summary(f'{report.stamped} flag rows naming an editor', 'left (a self-edit or not a sub)', apply=apply))
     return 0
 
 

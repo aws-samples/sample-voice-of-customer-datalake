@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
-from operator_common import one_table_backfill, scan_all
+from operator_common import ListingCounts, one_table_backfill, scan_all
 from shared.prototype_pins import PIN_SK_PREFIX, is_pin_form_id, list_pin_form
 from shared.workspace_ids import WORKSPACE_ID_TEXT
 from shared.ws_repo import WorkspaceScope
@@ -46,15 +46,11 @@ _PINS_PARTITION = re.compile(rf'(?:WS#(?P<ws>{WORKSPACE_ID_TEXT})#)?PINS#(?P<for
 
 
 @dataclass
-class Report:
+class Report(ListingCounts):
+    """The counts (``ListingCounts``): ``listed`` registry rows, ``present`` already there (a pin since 8.00.00, or an
+    earlier run), ``left`` a partition of no pin form's shape."""
     #: The distinct pin forms found holding pins.
     forms: int = 0
-    #: Each one's registry row put (or, dry, that would be).
-    listed: int = 0
-    #: Already listed (a pin since 8.00.00, or an earlier run).
-    present: int = 0
-    #: A partition of no pin form's shape: left, counted.
-    left: int = 0
 
 
 def _pin_partitions(table: Any) -> Iterator[str]:
@@ -88,14 +84,8 @@ def run(table: Any, *, apply: bool) -> Report:
             report.left += 1
             continue
         report.forms += 1
-        if not apply:
-            report.listed += 1
-            continue
         scope, form = found
-        if list_pin_form(table, form, workspace=scope):
-            report.listed += 1
-        else:
-            report.present += 1
+        report.count_put(not apply or list_pin_form(table, form, workspace=scope))
     return report
 
 
@@ -103,9 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     table, apply = one_table_backfill(argv, table='aggregates', writes='the registry rows',
                                       description="List every pin form holding pins in its scope's pin form registry")
     report = run(table, apply=apply)
-    verb = 'listed' if apply else 'would be listed'
-    print(f'{report.forms} pin forms holding pins; {report.listed} {verb}; {report.present} already listed; '
-          f'{report.left} partitions of no pin form left' + ('' if apply else '; dry run'))
+    print(report.summary(f'{report.forms} pin forms holding pins', 'partitions of no pin form left', apply=apply))
     return 0
 
 
