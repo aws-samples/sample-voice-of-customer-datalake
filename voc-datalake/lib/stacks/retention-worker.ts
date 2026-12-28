@@ -209,6 +209,7 @@ import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantArchiveWrites, writeObjectWritesAfterDefault } from './retention-object-writes';
 import { grantWholeFileRewrites } from './retention-whole-files';
+import { createImportRewriteRole, REWRITE_ROLE_ENV } from './retention-import-rewrite';
 import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
 import {
@@ -690,9 +691,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (8.00.00) The role's Denies, in a policy of their own attached to this role alone: the inline policy keeps every
   // delete and put, and with the guards' Denies beside them (the audit rows', the one-writer rows') it would pass the
   // size at which CDK splits it. The guards write theirs here (lib/utils/audit-row-guard.ts `guardDeniesIn`); a Deny
-  // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows; no row links
-  // an item to its file): no code deletes them, a run lists their folder for review (lambda/shared/retention.py), so
-  // IAM refuses it too.
+  // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows): no path of
+  // this role deletes one, so IAM refuses it too; (8.00.00, G91, the owner's answer of 2026-12-28) the Deny is narrowed
+  // to everyone but the rewrite path, which reaches them through a role of its own (retention-import-rewrite.ts).
   // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.) The
   // plugin config history guard's Deny goes here too (lib/utils/history-row-guard.ts), not in a policy of its own:
   // with the engineering agents the role attaches 10 managed policies (its nine and VocCoreStack's `jobs` publish
@@ -930,6 +931,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.00.00, G91, G92: retention-whole-files.ts)
+  // (8.00.00, G91) a workspace's S3 import originals, rewritten through a role of their own (the Deny above)
+  const importRewriteRole = createImportRewriteRole(worker, role, rawDataBucket, kmsKey);
   // (8.00.00, M3b) A passed pii_check recheck's window rewrites each kept Silver version (its put above) once it is
   // checked strictly on its own text: Comprehend and, for a `pii_llm` source, the enrichment surface's pinned model, in
   // a policy of their own (retention-silver-pii.ts).
@@ -946,6 +949,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
 
   const fn = createRetentionFunction(worker, props, { functionName, usersFunctionName, role, migration,
     code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment, silverPiiEnvironment: silverPass.environment });
+  fn.addEnvironment(REWRITE_ROLE_ENV, importRewriteRole.roleArn);
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy);

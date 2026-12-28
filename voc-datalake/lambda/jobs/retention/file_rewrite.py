@@ -10,8 +10,14 @@ records left out and its state, no content; the run's ``files_rewritten``). A fi
 listed as before: a kind it does not read (an XLSX), one too large to read in one invocation (``MAX_REWRITE_BYTES``),
 text it cannot judge, one where no record holds the value (the item's row named it by a derived id: its content is
 still there for an admin to remove), a retention window's run (there is no value: a window keeps no whole file for
-its source anyway, shared/source_policy.py ``archive_mode``), and one IAM keeps from the worker (a workspace's S3
-import originals and their migration copies, lib/stacks/retention-worker.ts ``DenyWorkspaceImportOriginalDeletes``).
+its source anyway, shared/source_policy.py ``archive_mode``), and a workspace's S3 import original (or its migration
+copy) when the worker has no rewrite role to reach it through (``REWRITE_ROLE_ENV`` unset).
+
+A workspace's S3 import originals (``ws/{ws}/raw/s3_import/``; one file holds many people's rows) are kept from every
+other delete of the worker by IAM (lib/stacks/retention-worker.ts ``DenyWorkspaceImportOriginalDeletes``, the owner's
+answer of 2026-12-28: the Deny narrowed to everyone but this path). So such a file is rewritten through the rewrite
+role alone (lib/stacks/retention-import-rewrite.ts): assumed by the worker for the run, it may read, put and delete
+versions only there. Every S3 call of that file's rewrite goes through it, none through the worker's own client.
 
 The raw lake is write-once (a put sends ``If-None-Match``, which the bucket policy requires), so the rewrite goes, in
 order, each step safe to repeat after a crash or a hand-over (the run's own tombstone says where it is):
@@ -27,9 +33,12 @@ the file is gone (step 3 on), else starts again from step 1 (the same bytes: the
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+import os
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from jobs.retention import copies, workspaces
@@ -56,6 +65,13 @@ REWRITTEN: Final = 'rewritten'
 #: The new version's S3 metadata naming the run that rewrote it (beside the file's own).
 REWRITE_RUN_META: Final = 'erasure-rewrite-run'
 ALREADY_THERE: Final = ('PreconditionFailed', '412')
+#: The role a workspace's S3 import originals are rewritten through (the module docstring), its ARN in the worker's
+#: environment (lib/stacks/retention-worker.ts); empty: such a file stays listed for review.
+REWRITE_ROLE_ENV: Final = 'IMPORT_REWRITE_ROLE_ARN'
+#: STS's shortest session: one invocation's rewrites (a run hands over before its 15-minute ceiling).
+SESSION_SECONDS: Final = 900
+#: The session's name: the run it rewrites for, in CloudTrail (STS allows 64 characters).
+SESSION_PREFIX: Final = 'voc-retention-rewrite-'
 _CONCURRENT: Final = ('ConditionalRequestConflict', '409')
 
 
@@ -67,11 +83,15 @@ def work_key(key: str, run_id: str) -> str:
 class FileRewriter:
     """One run's rewrites of the whole files it reaches (the module docstring), counting into ``run``."""
 
-    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, aggregates: Any, value: str) -> None:
+    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, aggregates: Any, value: str,
+                 originals: Callable[[str], Any | None] | None = None) -> None:
         self._run, self._s3, self._bucket, self._aggregates = run, s3, bucket, aggregates
         self._value = value
         #: The keys this invocation already settled (rewritten, or found not rewritable): asked once each.
         self._settled: dict[str, bool] = {}
+        #: The S3 client of the rewrite role for a run id (``rewrite_role_s3``), None without one; asked once.
+        self._originals = originals or rewrite_role_s3
+        self._originals_s3: list[Any | None] = []
 
     def rewrite(self, key: str, source: str) -> bool:
         """Whether the file at ``key`` (of ``source``'s items) is rewritten without the erased records, now or by an
@@ -88,41 +108,50 @@ class FileRewriter:
         rooted, scope = _root_scope(key)
         if not rooted or not self._bucket or not key.endswith(REWRITABLE_EXTENSIONS):
             return False
-        if scope is not None and retention.copy_kept_by_iam(key, scope):
-            return False   # a workspace's S3 import original: IAM keeps it (the module docstring)
+        s3 = self._client_for(key, scope)
+        if s3 is None:
+            return False   # a workspace's S3 import original, and no rewrite role to reach it (the module docstring)
         record_key = copies.tombstone_key(source, _record_id(run, key), scope)
         state = self._aggregates.get_item(Key=record_key, ConsistentRead=True).get('Item') or {}
         if state.get('state') == REWRITTEN:
             return True
-        new = self._new_bytes(key, state)
+        new = self._new_bytes(s3, key, state)
         if new is None:
             return False
         body, removed, head = new
         self._record(source, key, scope, REWRITING, removed)
         working = work_key(key, run['run_id'])
-        _put_once(self._s3, self._bucket, working, body, head)
-        retention.delete_key_versions(self._s3, self._bucket, key)
-        _put_once(self._s3, self._bucket, key, body, head)
-        retention.delete_key_versions(self._s3, self._bucket, working)
+        _put_once(s3, self._bucket, working, body, head)
+        retention.delete_key_versions(s3, self._bucket, key)
+        _put_once(s3, self._bucket, key, body, head)
+        retention.delete_key_versions(s3, self._bucket, working)
         self._record(source, key, scope, REWRITTEN, removed)
         workspaces.count(run, FILES_REWRITTEN_COUNTER)
         return True
 
-    def _new_bytes(self, key: str, state: Mapping[str, Any]) -> tuple[bytes, int, dict[str, Any]] | None:
+    def _client_for(self, key: str, scope: WorkspaceScope | None) -> Any | None:
+        """The worker's own client, or for a workspace's S3 import original the rewrite role's (None without one)."""
+        if scope is None or not retention.copy_kept_by_iam(key, scope):
+            return self._s3
+        if not self._originals_s3:
+            self._originals_s3.append(self._originals(str(self._run['run_id'])))
+        return self._originals_s3[0]
+
+    def _new_bytes(self, s3: Any, key: str, state: Mapping[str, Any]) -> tuple[bytes, int, dict[str, Any]] | None:
         """The rewritten bytes, the records left out and the head the new version takes (the file's type and
         metadata, with the run's id): from the file while it is there, else (a repeat past step 2) from the work copy;
         None when there is nothing the run may rewrite."""
-        head = _head(self._s3, self._bucket, key)
+        head = _head(s3, self._bucket, key)
         if head is None:
             working = work_key(key, self._run['run_id'])
-            kept = _head(self._s3, self._bucket, working) if state.get('state') == REWRITING else None
+            kept = _head(s3, self._bucket, working) if state.get('state') == REWRITING else None
             if kept is None:
                 return None
-            return _read(self._s3, self._bucket, working), int(state.get('rows_removed') or 0), kept
+            return _read(s3, self._bucket, working), int(state.get('rows_removed') or 0), kept
         if int(head.get('ContentLength') or 0) > MAX_REWRITE_BYTES:
             return None
         extension = '.' + key.rpartition('.')[2].lower()
-        rewritten = without_rows(_read(self._s3, self._bucket, key), extension, self._value,
+        rewritten = without_rows(_read(s3, self._bucket, key), extension, self._value,
                                  str(self._run.get('field')))
         if rewritten is None or rewritten[1] == 0:
             return None
@@ -134,6 +163,19 @@ class FileRewriter:
         record = copies.tombstone_record(self._run, source, _record_id(self._run, key), TOMBSTONE_STORE, now_iso(),
                                          scope, action='rewrite')
         self._aggregates.put_item(Item={**record, 'key': key, 'rows_removed': removed, 'state': state})
+
+
+def rewrite_role_s3(run_id: str) -> Any | None:
+    """An S3 client of the rewrite role (``REWRITE_ROLE_ENV``), its session named for the run; None without one."""
+    role = os.environ.get(REWRITE_ROLE_ENV, '')
+    if not role:
+        return None
+    credentials = boto3.client('sts').assume_role(
+        RoleArn=role, RoleSessionName=(SESSION_PREFIX + run_id)[:64], DurationSeconds=SESSION_SECONDS)['Credentials']
+    # SigV4, as the worker's own client (shared/aws.py ``get_s3_client``: the raw bucket is KMS-encrypted).
+    return boto3.client('s3', config=Config(signature_version='s3v4'), aws_access_key_id=credentials['AccessKeyId'],
+                        aws_secret_access_key=credentials['SecretAccessKey'],
+                        aws_session_token=credentials['SessionToken'])
 
 
 def _record_id(run: Mapping[str, Any], key: str) -> str:

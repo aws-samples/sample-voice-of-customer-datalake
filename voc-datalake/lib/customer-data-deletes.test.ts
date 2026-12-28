@@ -389,7 +389,9 @@ const RAW_BUCKET_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   // The kept Silver versions of an edited item (lambda/shared/silver_provenance.py): copies of customer data.
   'silver/': ['silver/webscraper/abc/20260101T000000000000Z-0a0b0c0d.json'],
   // A tenant workspace's bronze and Silver history (docs/multi-workspace.md): its copies of customer data.
-  'ws/*/raw/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/webscraper/2026/01/01/abc/0123456789abcdef.json'],
+  // (8.00.00, G91) and its S3 import originals: one file holds many people's rows.
+  'ws/*/raw/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/webscraper/2026/01/01/abc/0123456789abcdef.json',
+    'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/s3_import/2026/01/01/surveys/0123456789abcdef.csv'],
   'ws/*/silver/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/silver/webscraper/abc/20260101T000000000000Z-0a0b0c0d.json'],
   // A workspace's export (docs/multi-workspace.md "Export and delete"): a derived copy of its feedback and members.
   'ws/*/exports/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/exports/ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/workspace-export.zip',
@@ -425,6 +427,10 @@ const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, strin
   // whole-source erasure never deletes there, in code: lambda/shared/retention.py `reaches_workspaces`).
   'ws/*/raw/': {
     [RETENTION_ROLE]: 'an erasure by email or a retention window reaches every raw version of a workspace\'s matching item',
+    // (8.00.00, G91, the owner's answer of 2026-12-28) assumable by voc-retention alone, whose own role may not delete
+    // the originals (DenyWorkspaceImportOriginalDeletes): lib/stacks/retention-import-rewrite.ts.
+    'VocProcessingStack/RetentionWorkerImportRewriteRole': 'an erasure by a value rewrites a workspace\'s S3 import '
+      + 'original without the erased records: the new version put, every old version deleted, after its tombstone',
     [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/, after the items\' tombstones',
   },
   'ws/*/silver/': {

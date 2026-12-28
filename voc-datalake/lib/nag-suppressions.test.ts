@@ -433,7 +433,10 @@ describe('cdk-nag acknowledgements', () => {
       // its version deletes of an email original (retention-email-copies.ts, the inbox's inbound-raw/*), its own
       // failure queue's SQS3 (G101/G119, retention-invoke.ts), and the logs API's queue-peek kms:Decrypt, in its
       // VocCoreStack policy since 8.00.00 (api-logs-diagnostics.ts), acknowledged there.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 239, used: 239 });
+      // 239 -> 240 (8.00.00, G91, the owner's answer of 2026-12-28): the rewrite role of a workspace's S3 import
+      // originals, its reads, puts and version deletes of one workspace id's `ws/{id}/raw/s3_import/*`
+      // (retention-import-rewrite.ts), one finding.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 240, used: 240 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

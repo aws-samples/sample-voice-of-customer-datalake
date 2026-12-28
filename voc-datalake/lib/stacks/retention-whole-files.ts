@@ -11,7 +11,8 @@
  *
  * The places: the whole-file folders below the deployment's `raw/` and one workspace id's `ws/{id}/raw/`
  * (`WHOLE_FILE_FOLDERS`; never `ws/*`), and the deployment's S3 import originals; never a workspace's (the worker may not
- * delete them, `DenyWorkspaceImportOriginalDeletes`, so it never rewrites one). `manual_import/` holds a paste's file
+ * delete them, `DenyWorkspaceImportOriginalDeletes`: since 8.00.00 it rewrites one through its rewrite role alone,
+ * retention-import-rewrite.ts). `manual_import/` holds a paste's file
  * beside the pasted reviews' per-item archives, which the read reaches too (only the code picks the paste's file). The
  * read in the listings policy (reads only), the put in the role's inline policy with the worker's other writes.
  */

@@ -117,10 +117,79 @@ def test_a_retention_windows_run_never_rewrites(aws):
     assert _body(aws, UPLOAD) == BODY
 
 
-def test_a_workspaces_import_original_is_kept_by_iam_and_never_rewritten(aws):
-    key = f'ws/{WS}/raw/s3_import/2026/12/01/surveys/0123456789abcdef.csv'
-    aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=BODY)
-    rewriter = file_rewrite.FileRewriter({'mode': 'erase', 'field': 'author', 'run_id': 'r'}, aws['s3'], BUCKET,
-                                         aws['aggregates'], 'Pat')
-    assert rewriter.rewrite(key, 'S3 - surveys') is False
-    assert _body(aws, key) == BODY
+IMPORT_ORIGINAL: Final = f'ws/{WS}/raw/s3_import/2026/12/01/surveys/0123456789abcdef.csv'
+ERASE_PAT: Final = {'mode': 'erase', 'field': 'author', 'run_id': 'abcdef012345', 'job_id': JOB_ID,
+                    'legal_basis': BASIS}
+
+
+class _Recording:
+    """An S3 client that records the keys of the calls made through it (``Bucket`` and ``Key`` / ``Prefix``)."""
+
+    def __init__(self, client: Any) -> None:
+        self._client, self.keys = client, []
+
+    def __getattr__(self, name: str) -> Any:
+        method = getattr(self._client, name)
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            if name == 'get_paginator':
+                return _RecordingPaginator(method(*args), self.keys)
+            self.keys.append(kwargs.get('Key') or kwargs.get('Prefix'))
+            return method(*args, **kwargs)
+        return call
+
+
+class _RecordingPaginator:
+    """A paginator whose ``paginate`` calls record their ``Prefix`` into the client's keys (a version listing)."""
+
+    def __init__(self, paginator: Any, keys: list[Any]) -> None:
+        self._paginator, self._keys = paginator, keys
+
+    def paginate(self, **kwargs: Any) -> Any:
+        self._keys.append(kwargs.get('Prefix'))
+        return self._paginator.paginate(**kwargs)
+
+
+def test_a_workspaces_import_original_is_rewritten_through_the_rewrite_role_alone(aws):
+    """The owner's answer of 2026-12-28 (G91): the worker's own role may not delete a workspace's S3 import originals
+    (``DenyWorkspaceImportOriginalDeletes``), so every call of their rewrite goes through the rewrite role's client.
+    On the old code the file was kept and listed, whatever the role."""
+    aws['s3'].put_object(Bucket=BUCKET, Key=IMPORT_ORIGINAL, Body=BODY, ContentType='text/csv')
+    worker, rewrite_role = _Recording(aws['s3']), _Recording(aws['s3'])
+    asked: list[str] = []
+
+    def originals(run_id: str) -> Any:
+        asked.append(run_id)
+        return rewrite_role
+
+    rewriter = file_rewrite.FileRewriter(ERASE_PAT, worker, BUCKET, aws['aggregates'], 'Pat', originals)
+
+    assert rewriter.rewrite(IMPORT_ORIGINAL, 'S3 - surveys') is True
+    assert rewriter.rewrite(f'ws/{WS}/raw/s3_import/other.csv', 'S3 - surveys') is False   # no such file
+    assert _body(aws, IMPORT_ORIGINAL) == b'id,author,text\n2,Ann,Fine\n'
+    assert len(_versions(aws, IMPORT_ORIGINAL)) == 1
+    assert asked == ['abcdef012345']   # one session for the invocation
+    assert worker.keys == []
+    assert IMPORT_ORIGINAL in rewrite_role.keys
+    assert file_rewrite.work_key(IMPORT_ORIGINAL, 'abcdef012345') in rewrite_role.keys
+
+
+def test_without_a_rewrite_role_a_workspaces_import_original_stays_listed(aws, monkeypatch):
+    monkeypatch.delenv(file_rewrite.REWRITE_ROLE_ENV, raising=False)
+    aws['s3'].put_object(Bucket=BUCKET, Key=IMPORT_ORIGINAL, Body=BODY)
+    worker = _Recording(aws['s3'])
+    rewriter = file_rewrite.FileRewriter(ERASE_PAT, worker, BUCKET, aws['aggregates'], 'Pat')
+
+    assert rewriter.rewrite(IMPORT_ORIGINAL, 'S3 - surveys') is False
+    assert _body(aws, IMPORT_ORIGINAL) == BODY
+    assert worker.keys == []
+
+
+def test_the_rewrite_role_session_is_assumed_from_the_environment_for_the_run(aws, monkeypatch):
+    monkeypatch.setenv(file_rewrite.REWRITE_ROLE_ENV, 'arn:aws:iam::123456789012:role/rewrite')   # moto: any ARN
+    aws['s3'].put_object(Bucket=BUCKET, Key=IMPORT_ORIGINAL, Body=BODY)
+
+    client = file_rewrite.rewrite_role_s3('abcdef012345')
+
+    assert client is not None
+    assert client.get_object(Bucket=BUCKET, Key=IMPORT_ORIGINAL)['Body'].read() == BODY
