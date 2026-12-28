@@ -1202,7 +1202,6 @@
     }
   },
   "voice": {
-    "talk": "Parler",
     "talkTo": "Parler à {{name}} à voix haute",
     "consent": {
       "title": "Parler à {{name}}",

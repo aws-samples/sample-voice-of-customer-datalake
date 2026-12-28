@@ -1162,7 +1162,6 @@
     }
   },
   "voice": {
-    "talk": "話す",
     "talkTo": "{{name}} と音声で話す",
     "consent": {
       "title": "{{name}} と話す",

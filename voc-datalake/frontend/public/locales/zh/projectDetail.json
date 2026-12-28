@@ -1162,7 +1162,6 @@
     }
   },
   "voice": {
-    "talk": "语音对话",
     "talkTo": "与 {{name}} 语音对话",
     "consent": {
       "title": "与 {{name}} 对话",

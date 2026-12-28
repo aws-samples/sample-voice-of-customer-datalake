@@ -1260,7 +1260,6 @@
     }
   },
   "voice": {
-    "talk": "Rozmawiaj",
     "talkTo": "Porozmawiaj głosowo z {{name}}",
     "consent": {
       "title": "Rozmowa z {{name}}",

@@ -1162,7 +1162,6 @@
     }
   },
   "voice": {
-    "talk": "Sprechen",
     "talkTo": "Mit {{name}} per Sprache sprechen",
     "consent": {
       "title": "Mit {{name}} sprechen",
