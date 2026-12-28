@@ -14,6 +14,7 @@ The routes stay in cross_workspace_pending.py: in production they act deployment
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Callable, Generator, Iterator
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -121,6 +122,9 @@ def world(lambda_context, monkeypatch) -> Iterator[World]:
     with mock_aws():
         table = pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
         workspaces = pk_sk_table('workspaces')
+        # voc-aggregates, empty (no access row: every category): a citing document's create reads the caller's
+        # category scope there (8.00.00, a hand-written PR/FAQ or PRD's cited_feedback_ids).
+        pk_sk_table(os.environ['AGGREGATES_TABLE'])
         _seed(table, workspaces)
         monkeypatch.setattr(request_workspace, 'cached_table', lambda *_: workspaces)
         monkeypatch.setattr(projects, 'projects_table', table)

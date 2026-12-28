@@ -1485,13 +1485,17 @@ class TestCreateDocument:
     @pytest.mark.parametrize('document_type', ['prd', 'prfaq'])
     def test_a_hand_written_prfaq_or_prd_joins_its_series_as_the_creators_draft(self, document_type):
         table = MagicMock()
+        visible = MagicMock(name='visible')
         with patch.object(projects, 'projects_table', table), \
+                patch.object(projects, '_visible_feedback', return_value=visible) as visible_of, \
                 patch.object(projects, 'create_human_document', return_value={'document_id': 'd1'}) as create:
             result = projects.create_document('proj-1', {'title': 'T', 'document_type': document_type},
                                               creator_sub='sub-1', workspace=None)
         assert result == {'success': True, 'document': {'document_id': 'd1'}}
+        # (8.00.00) with the reviews the caller may see in the document's scope, for its cited_feedback_ids
         create.assert_called_once_with(table, 'proj-1', document_type, {'title': 'T', 'document_type': document_type},
-                                       creator_sub='sub-1', workspace=None)
+                                       creator_sub='sub-1', workspace=None, visible=visible)
+        visible_of.assert_called_once_with(None, None)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
