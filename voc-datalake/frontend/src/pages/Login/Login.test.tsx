@@ -365,6 +365,13 @@ describe('Login', () => {
       expect(mockConfirmPassword).not.toHaveBeenCalled()
     })
 
+    it('refuses a reset password shorter than 15 characters without calling the service, as the first login does', async () => {
+      const user = await requestResetCode()
+      await confirmReset(user, 'fourteen-chars', 'fourteen-chars')
+      expect(await screen.findByText('Password must be at least 15 characters')).toBeInTheDocument()
+      expect(mockConfirmPassword).not.toHaveBeenCalled()
+    })
+
     it('resets the password with the code, then asks the user to sign in', async () => {
       mockConfirmPassword.mockResolvedValue({})
       const user = await requestResetCode()

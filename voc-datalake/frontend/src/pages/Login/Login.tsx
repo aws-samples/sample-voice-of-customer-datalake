@@ -239,17 +239,20 @@ export default function Login() {
     }
   }
 
+  /** Why a new password and its confirmation may not go to Cognito yet (it enforces the policy too), or null. */
+  const newPasswordError = (): string | null => {
+    if (newPassword !== confirmNewPassword) return t('errors.passwordsDoNotMatch')
+    if (newPassword.length < APP_PASSWORD_MIN_LENGTH) return t('errors.passwordTooShort')
+    return null
+  }
+
   const handleNewPassword = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
 
-    if (newPassword !== confirmNewPassword) {
-      setError(t('errors.passwordsDoNotMatch'))
-      return
-    }
-
-    if (newPassword.length < APP_PASSWORD_MIN_LENGTH) {
-      setError(t('errors.passwordTooShort'))
+    const invalid = newPasswordError()
+    if (invalid !== null) {
+      setError(invalid)
       return
     }
 
@@ -293,8 +296,9 @@ export default function Login() {
     e.preventDefault()
     setError(null)
 
-    if (newPassword !== confirmNewPassword) {
-      setError(t('errors.passwordsDoNotMatch'))
+    const invalid = newPasswordError()
+    if (invalid !== null) {
+      setError(invalid)
       return
     }
 
