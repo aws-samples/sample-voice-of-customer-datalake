@@ -1007,11 +1007,14 @@ How it works:
   the directory is the deployment's, and any signal would tell the workspace's admins about a deployment account; the
   deployment's own erasure owns that case. What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member"). Run again every erasure whose row says `board_ballots_complete: false`. The
   table's point-in-time recovery keeps the deleted rows for up to 35 days, as for every erasure. **An erasure by email
-  finished on 7.09.05 or earlier never reached the ballots**: run it again. If the person's user was deleted, or their email
-  changed, before any erasure reached the ballots (a user delete removes none), the erasure finds no account and no
-  saved sub: it reads `board_ballots_complete: true`, yet their `user:<sub>` ballots stay. An
-  operator finds them by hand (on each board, the ballots whose sub names no account: `aws cognito-idp list-users
-  --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them. Without a user pool (`USER_POOL_ID`
+  finished on 7.09.05 or earlier never reached the ballots**: run it again. A user delete removes no ballot, but since
+  8.00.00 an erasure by the address still finds a deleted account's sub (the users API remembers it, "The person's
+  accounts" below) and deletes its `user:<sub>` ballots. It finds no account and no saved sub only for an account
+  deleted before 8.00.00 or in the Cognito console, or one whose email an operator changed there before
+  `scripts/retention/remember_identities.py` ran: it then reads `board_ballots_complete: true`, and that account's
+  `user:<sub>` ballots stay. Such a ballot holds no address, only the scores and the sub of an account
+  that is gone, so nothing in it names the person; no script lists them (the owner's decision of 2026-12-28, G64).
+  Without a user pool (`USER_POOL_ID`
   empty) the phase does not apply; every build hands the worker the pool. Erasures by author, source id,
   CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
   deployment erasure that names a person. Not reached: the setup's `updated_by` after the
