@@ -48,6 +48,8 @@ WRITERS: Final = frozenset({
     'lambda/shared/product_sources.py',
     # 8.00.00: a persona's saved revision (in the version partition) and its edit's next revision.
     'lambda/shared/persona_history.py',
+    # 8.00.00 (G100): a deleted project's tombstone record of the objects S3 refused (its META, while it is one).
+    'lambda/shared/project_object_retry.py',
 })
 #: The writers some of whose project rows the scan cannot read (a row built in a helper and handed on by name, a
 #: field set through a spread, a constant or item assignment; 7.619.00), each with the run-time tests that run it and

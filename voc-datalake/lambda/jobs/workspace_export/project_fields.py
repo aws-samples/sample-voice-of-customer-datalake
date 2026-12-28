@@ -64,6 +64,12 @@ test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer w
 * ``s3_key``, ``tokens`` (8.00.00): what the product document extractor (lambda/product_doc_extractor/handler.py)
   stores beside a project's rows that is no project row's: its log context's object key, which the static view reads
   as stored, and the workspace's daily token count on its voc-aggregates row (shared/workspace_token_cap.py);
+* a deleted project's tombstone record of the objects S3 refused (8.00.00, G100, shared/project_object_retry.py):
+  ``objects_left`` (counts by kind: ``prototypes``, ``product_docs``, ``avatars``, which the static view reads as
+  names), ``objects_left_at``, ``objects_retried_at``, ``objects_cleared_at``, and its placeholders ``left`` and
+  ``at``; the export reads no deleted project's rows;
+* ``check`` (8.00.00, G121): the placeholder (``#check``) of a voice session row's owed name-and-address check
+  (shared/voice_transcripts.py), which the static view reads as a name; no project row stores it;
 * the verification fixtures' plumbing (``verification_*``, ``fixture_id``, ``baseline_row``, ``capability``,
   ``operation``, ``row_ids``, ``schema``, ``scorable_prd``, ``slot``, ``tested_sha``: lambda/api/
   verification_fixture_provider.py, the deployment's own test fixtures, never in a workspace).
@@ -101,6 +107,14 @@ EXCLUDED: Final = frozenset({
     'product_sources_rev',
     # Its update-expression placeholder, and the extractor's log context key and token count (8.00.00, no project row).
     'rev', 's3_key', 'tokens',
+    # (8.00.00, G100) A deleted project's tombstone: what S3 refused of its objects, by kind (counts only), and when it
+    # was recorded, retried or cleared (shared/project_object_retry.py); the export reads no deleted project's rows.
+    # ``left`` and ``at`` are that module's update-expression placeholders, the kinds the delete's count map's keys.
+    'objects_left', 'objects_left_at', 'objects_retried_at', 'objects_cleared_at', 'left', 'at',
+    'prototypes', 'product_docs', 'avatars',
+    # (8.00.00, G121) A voice session row's owed name-and-address check: its placeholder (``#check``, the
+    # shared/pii_check.py ``PII_CHECK_FIELD`` of the session's own row, no project row).
+    'check',
 })
 
 EXPORTED: Final = frozenset({
