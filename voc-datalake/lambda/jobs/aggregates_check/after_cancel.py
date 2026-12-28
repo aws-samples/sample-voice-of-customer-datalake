@@ -38,7 +38,7 @@ from shared import stale_counter_days, workspace_deletes
 from shared.aws import invoke_lambda_async
 from shared.logging import logger, metrics
 from shared.workspace_ids import ACTIVE, is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, workspace_status
+from shared.ws_repo import WORKSPACE_FIELD, scope_from_message, workspace_status
 
 MODE: Final = 'after_cancel'
 #: The tries of one window before the rebuild needs an operator.
@@ -136,7 +136,7 @@ class _Rebuild:
     def __init__(self, workspaces: Any, aggregates: Any, row: Mapping[str, Any], context: Any, now: datetime) -> None:
         self.workspaces, self.aggregates, self.row, self.context, self.now = workspaces, aggregates, row, context, now
         self.ws = str(row['sk'])
-        self.scope = WorkspaceScope(self.ws)
+        self.scope = scope_from_message({WORKSPACE_FIELD: self.ws})
         self.state = workspace_deletes.rebuild_state(row.get(workspace_deletes.COUNTERS_REBUILD_FIELD)) or {}
 
     def _save(self, **changes: Any) -> str:

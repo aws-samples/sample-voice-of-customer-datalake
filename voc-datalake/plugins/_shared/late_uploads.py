@@ -17,15 +17,14 @@ from __future__ import annotations
 import os
 from typing import Final
 
-from shared.aws import get_dynamodb_resource, invoke_lambda_async
-from shared.ingest_tables import ingest_table
+from _shared.base_ingestor import workspaces_table
+from shared.aws import invoke_lambda_async
 from shared.late_uploads import late_upload_event
 from shared.logging import logger, metrics
 from shared.ws_repo import DELETING, WorkspaceScope, workspace_status
 
 #: The delete job's name (lib/stacks/ingestion-late-uploads.ts), only where the hard delete is built.
 DELETE_FUNCTION: Final = os.environ.get("DELETE_FUNCTION", "")
-WORKSPACES_TABLE: Final = os.environ.get("WORKSPACES_TABLE", "")
 #: The statuses whose late objects are the delete's: deleting, or no ``META`` (None) once the delete swept it.
 _HANDED_STATUSES: Final = (DELETING, None)
 
@@ -37,7 +36,7 @@ def hand_late_uploads(scope: WorkspaceScope, objects: int) -> bool:
         return False
     # Uncached and strongly consistent: the refusal read the status through a container's cache (30 s when not
     # active), and a cancelled delete is active again. The role's META read is held to these attributes.
-    status = workspace_status(ingest_table(None, get_dynamodb_resource(), WORKSPACES_TABLE).table, scope)
+    status = workspace_status(workspaces_table(), scope)
     if status not in _HANDED_STATUSES:
         return False
     invoke_lambda_async(DELETE_FUNCTION, late_upload_event(scope.ws, objects))

@@ -49,7 +49,7 @@ def test_each_workspace_s_run_is_started_inside_that_workspace(monkeypatch):
             raise ClientError({'Error': {'Code': 'TooManyRequestsException', 'Message': 'slow down'}}, 'Invoke')
 
     monkeypatch.setattr(base_ingestor, 'WORKSPACES_TABLE', 'voc-workspaces')
-    monkeypatch.setattr(base_ingestor, '_workspaces_table', object)
+    monkeypatch.setattr(base_ingestor, 'workspaces_table', object)
     monkeypatch.setattr(base_ingestor, 'workspaces_with_plugin', lambda _table, _plugin: [WS, OTHER_WS])
     monkeypatch.setattr(base_ingestor, 'workspace_active', workspace_active)
     monkeypatch.setattr(base_ingestor, 'invoke_self', invoke_self)

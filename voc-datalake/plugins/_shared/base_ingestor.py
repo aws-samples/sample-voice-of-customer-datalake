@@ -87,7 +87,7 @@ from .source_policy_gate import keeps_redacted_messages, policy_messages, raw_ar
 from .sqs_utils import MessagesSetAside, send_messages_to_queue
 
 # The ingestor handlers import the Powertools singletons from here.
-__all__ = ["BaseIngestor", "logger", "metrics", "run_in_workspace", "tracer"]
+__all__ = ["BaseIngestor", "logger", "metrics", "run_in_workspace", "tracer", "workspaces_table"]
 
 # Configuration from environment
 WATERMARKS_TABLE = os.environ.get("WATERMARKS_TABLE", "")
@@ -157,7 +157,7 @@ def fan_out_tick(plugin_id: str) -> dict:
     if not WORKSPACES_TABLE:
         raise ConfigurationError("The scheduled tick needs WORKSPACES_TABLE")
     # (invoke_self refuses to run without AWS_LAMBDA_FUNCTION_NAME: each workspace's invoke then counts as failed.)
-    workspaces = workspaces_with_plugin(_workspaces_table(), plugin_id)
+    workspaces = workspaces_with_plugin(workspaces_table(), plugin_id)
     failed = skipped = 0
     for ws in workspaces:
         message = {WORKSPACE_FIELD: ws}
@@ -180,9 +180,10 @@ def fan_out_tick(plugin_id: str) -> dict:
             "skipped": skipped}
 
 
-def _workspaces_table() -> object:
+def workspaces_table() -> object:
     """voc-workspaces, the control plane (not a data-path table): read only for the tick's ``PLUGIN#`` partition and
-    a workspace's ``META`` status."""
+    a workspace's ``META`` status (the run's cached check, and a late upload's fresh read: _shared/late_uploads.py).
+    The ingestors' one opening of it."""
     return ingest_table(None, get_dynamodb_resource(), WORKSPACES_TABLE).table
 
 
@@ -195,7 +196,7 @@ def _deployment_frozen() -> BranchClosed | None:
     if not WORKSPACES_TABLE:
         raise ConfigurationError(
             "A deployment-wide run needs WORKSPACES_TABLE to read the migration's freeze or the mark")
-    return deployment_branch_closed(_workspaces_table(), read_freeze=deployment_frozen)
+    return deployment_branch_closed(workspaces_table(), read_freeze=deployment_frozen)
 
 
 def workspace_active(scope: WorkspaceScope) -> bool:
@@ -207,7 +208,7 @@ def workspace_active(scope: WorkspaceScope) -> bool:
     if not WORKSPACES_TABLE:
         raise ConfigurationError("A run in a workspace needs WORKSPACES_TABLE to read the workspace's status")
     if _status_check is None:
-        _status_check = WorkspaceStatusCheck(_workspaces_table())
+        _status_check = WorkspaceStatusCheck(workspaces_table())
     return _status_check(scope)
 
 

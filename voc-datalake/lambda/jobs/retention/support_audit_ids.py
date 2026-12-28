@@ -53,7 +53,7 @@ from shared.ingest_tables import DeploymentTable
 from shared.project_walk import checked_key, query_page
 from shared.retention import AUDIT_IDS_REPLACED_COUNTER, UNSCOPED_ROW_COUNTER
 from shared.timestamps import now_iso
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 __all__ = ['PAGE', 'REPLACED_ATTRIBUTES', 'SupportAuditIds', 'applies']
 
@@ -109,7 +109,7 @@ class SupportAuditIds:
         if self._only is not None and ws != self._only:
             return   # a workspace's own erasure: its own records only (D8)
         try:
-            scope = WorkspaceScope(ws) if ws is not None else None
+            scope = scope_from_message({WORKSPACE_FIELD: ws}) if ws is not None else None
         except ValueError:
             workspaces.count(self._run, UNSCOPED_ROW_COUNTER)
             return

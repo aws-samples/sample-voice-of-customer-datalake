@@ -324,7 +324,11 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Merge of main 7.09.04: -1 accessor call.
     # 8.00.00 (G232): +1 transaction, a composed row and its project's row count in one (the board's partition, the
     # request's scope: _board_pk).
-    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 11, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 4, 'transact': 3}),
+    # 8.00.00 (G179): +1 get_aggregates_table, a job's config records its requester's way of working
+    # (shared/artifact_ai_mode.py requester_mode: USERFLAGS#{sub}, a person's row, every workspace's, as the memory
+    # API's +1 of the owner's decision of 2026-12-26). (G100) +1 get_projects_table, the handle a deleted project's
+    # objects retry is given: shared/project_object_retry.py reads and writes it only through table_view(scope, …).
+    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 17, 'meta.client': 4, 'transact': 3}),
     'lambda/api/radar_handler.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # Both paths since the S3 import learned workspaces: its object calls name `ws/{ws}/…` keys built from the
     # resolved scope (`_bucket_key`, ws_repo.s3_prefix); its run rows go through shared/s3_import_runs.py's views.
@@ -385,7 +389,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 8.00.00 (G123): voc-projects' TTL removals, recorded in the deployment's AUDIT#delete whichever scope's row the
     # TTL removed (a workspace's named by its id in the record): table-wide by design, as the TTL is.
     'lambda/jobs/projects_ttl_audit/handler.py': (0, {'get_projects_table': 1}),
-    'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1}),
+    # 8.00.00 (G71): +1 transaction, the scan's LAST with its requester and the check that the lock still names them
+    # (_put_last); both keys the scope's own (scan_key); the deployment's view (DeploymentTable) has no transaction.
+    'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1, 'meta.client': 1, 'transact': 1}),
     'lambda/jobs/retention/boards.py': (3, {'raw/': 1}),
     'lambda/jobs/retention/boards_rekey.py': (3, {'meta.client': 1, 'transact': 1}),
     # 7.582.00: the erasure's version deletes of a reached engineering run's objects in voc-eng-workspace, the
@@ -405,6 +411,31 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (8.00.00, W7b item 6) the citation walk's Query of voc-conversations' kind index, which spans every scope by
     # design (keys only): each conversation found is then read and indexed through its own scope's view.
     'lambda/jobs/retention/review_backfill.py': (3, {'ingest_table(None)': 1}),
+    # 8.00.00 (G66, G67): an email's copies rows of its sender address, a batch read on the scope's view
+    # (table_view: WorkspaceTable checks each key in a workspace; DeploymentTable the deployment's own).
+    'lambda/jobs/retention/email_copies.py': (3, {'batch': 1}),
+    # 8.00.00 (G70): the knowledge walk reads voc-engineering's connections and voc-agents' connection lists as the
+    # deployment's whichever job walks them, as engineering_actors.py: each partition names its walked scope itself
+    # (engineering_actors.actor_scopes), so no workspace's view can hold them.
+    'lambda/jobs/retention/engineering_knowledge.py': (3, {'ingest_table(None)': 2}),
+    # 8.00.00 (G124): the transcripts' expiry reads voc-engineering's runs as engineering_actors.py does (its
+    # partitions name their scope) and deletes transcript versions in voc-eng-workspace, the engineering agents' own
+    # bucket, which no workspace layer reaches (as engineering_objects.py), each page's AUDIT#delete row first.
+    'lambda/jobs/retention/engineering_transcripts.py': (3, {'delete_objects': 1, 'ingest_table(None)': 1}),
+    # 8.00.00 (G91): a whole-file original rewritten without the erased records, put once beside its old version
+    # (If-None-Match), its key under the item's own raw root in its scope (raw_root).
+    'lambda/jobs/retention/file_rewrite.py': (3, {'put_object': 1}),
+    # 8.00.00 (G95): a kept Silver version of an erased item deleted by its version ids, each tombstoned first; its
+    # prefix the item's own (silver_item_prefix in its scope).
+    'lambda/jobs/retention/silver_history.py': (3, {'delete_objects': 1}),
+    # 8.00.00 (the owner's decision of 2026-12-27, the pii_check window): a Silver version re-redacted once its check
+    # passed, the redacted one put beside it (If-None-Match), then the old one's versions deleted; the prefix the
+    # item's own (silver_item_prefix in its scope).
+    'lambda/jobs/retention/silver_redaction.py': (3, {'delete_objects': 1, 'put_object': 1}),
+    # 8.00.00 (G104): voc-feature-requests' AUDIT#delete partition read as the deployment's, where every scope's +1
+    # delete records are written (a workspace's named in its target); a record's workspace twin in voc-workspaces is
+    # updated by its own key (delete_audit.workspace_twin), and a workspace's own job keeps to its records.
+    'lambda/jobs/retention/support_audit_ids.py': (3, {'DeploymentTable': 1}),
     # A trial's end (7.71.00): voc-workspaces for the trial, its plugin rows and audit rows (the control plane); its
     # forms go through ws_table (shared/trial_pause.py).
     'lambda/jobs/trial_expiry/handler.py': (0, {'Table': 1}),
@@ -529,6 +560,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # -2 (7.558.00): its two link loops move to participants_lists.py (now `link_while_project_stands`).
     # 8.00.00 (participants per workspace): its 19 accessor calls take the request's scope.
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1}),
+    # 8.00.00 (G103): a person's erasure by id first starts the boards erasure of their stored address; the handle goes
+    # to shared/participant_supports.py, whose job row is keyed by the request's resolved context (scoped_job_row).
+    'lambda/shared/participants_routes.py': (3, {'get_aggregates_table': 1}),
     # (feature_requests_routes.py, feature_requests_promote.py: none since 8.00.00, the promote takes the board's scope.)
     # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.

@@ -49,8 +49,7 @@ def world(monkeypatch):
     monkeypatch.setattr(late_uploads, "DELETE_FUNCTION", DELETE_FUNCTION)
     monkeypatch.setattr(late_uploads, "workspace_status",
                         MagicMock(side_effect=lambda _table, scope: statuses.get(scope.ws)))
-    monkeypatch.setattr(late_uploads, "ingest_table", MagicMock())
-    monkeypatch.setattr(late_uploads, "get_dynamodb_resource", MagicMock())
+    monkeypatch.setattr(late_uploads, "workspaces_table", MagicMock())
     handed = MagicMock()
     monkeypatch.setattr(late_uploads, "invoke_lambda_async", handed)
     with offline_ingestor_construction(), patch.object(handler, "s3_client") as s3, \
