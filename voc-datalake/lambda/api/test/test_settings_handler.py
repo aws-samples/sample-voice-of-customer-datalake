@@ -84,7 +84,9 @@ class TestResolvedProblems:
             'Item': {
                 'pk': 'SETTINGS#resolved_problems',
                 'sk': 'config',
-                'resolved': {'delivery|general|late orders': {'resolved_at': '2026-07-01T00:00:00+00:00'}},
+                # A day ago: a fixed date ages past RESOLVED_PROBLEMS_TTL_DAYS (180) and is filtered out (#159).
+                'resolved': {'delivery|general|late orders': {
+                    'resolved_at': (datetime.now(UTC) - timedelta(days=1)).isoformat()}},
             }
         }
 

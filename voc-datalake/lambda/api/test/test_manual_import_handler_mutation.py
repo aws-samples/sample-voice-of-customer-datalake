@@ -1079,7 +1079,10 @@ class TestJsonUpload(_WiredUploads):
             Body=json.dumps({'job_id': FIXED_UUID, 'items': items, 'uploaded_at': NOW_ISO, 'uploaded_by': 'test-user-id'}),
             ContentType='application/json',
             IfNoneMatch='*',
-            Metadata={'connector': 'json_upload', 'connector-version': 'unknown'},
+            # (8.00.00, G92) the metadata names the source its rows are filed under, as a CSV upload's does, so a
+            # whole-source erasure finds the file even when no item points at it
+            Metadata={'uploaded_by': 'test-user-id', 'source_id': 'manual_import', 'connector': 'json_upload',
+                      'connector-version': 'unknown'},
         )
         assert body == {'success': True, 'imported_count': 2, 'total_items': 2, 's3_uri': f's3://{BUCKET}/{key}'}
         entries = self.sqs.send_message_batch.call_args.kwargs['Entries']

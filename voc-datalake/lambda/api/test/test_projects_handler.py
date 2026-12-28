@@ -205,8 +205,10 @@ class TestDeleteProjectEndpoint:
         )
 
         assert body['success'] is True
+        # (8.00.00, G100) and the request's resolved membership, None for the deployment's: a re-sweep of the objects
+        # S3 refused runs on the assist twin in that scope
         mock_delete_project.assert_called_once_with('proj-123', workspace=None,
-                                                    actor={'sub': 'test-user-id', 'kind': 'admin'})
+                                                    actor={'sub': 'test-user-id', 'kind': 'admin'}, source=None)
 
 
 class TestPersonaCRUDEndpoints:

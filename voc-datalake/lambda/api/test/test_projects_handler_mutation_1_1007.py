@@ -125,7 +125,8 @@ THIN_ROUTES = [
     ('POST', '/projects/p1/chat-context', {'other': 1}, None,
      'get_project_chat_context', ('p1', [], ADMIN), WSM),
     ('PUT', '/projects/p1', BODY, None, 'update_project', ('p1', BODY), WS),
-    ('DELETE', '/projects/p1', None, None, 'delete_project', ('p1',), {**WS, 'actor': ACTOR}),
+    # (8.00.00, G100: and the request's resolved membership, ``source``, for the re-sweep of refused objects)
+    ('DELETE', '/projects/p1', None, None, 'delete_project', ('p1',), {**WS, 'actor': ACTOR, 'source': None}),
     ('PUT', '/projects/p1/visibility', BODY, None, 'set_project_visibility', ('p1', BODY), WS),
     ('GET', '/projects/p1/members', None, None, 'get_project_members', ('p1', ADMIN), WSM),
     ('GET', '/projects/p1/members/candidates', None, {'q': 'ad'}, 'search_member_candidates',

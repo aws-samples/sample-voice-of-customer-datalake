@@ -446,7 +446,17 @@ class TestTheActiveTokenCap:
 
 
 class TestWhatAMintWrites:
-    def test_the_row_and_the_answer(self, world):
+    """What a mint itself writes and logs, on a deployment whose creator index is complete (8.00.00, G113: until its
+    mark exists, the mint's count of the minter's tokens runs the index's own pass, test_mcp_tokens_creator_index.py,
+    which writes the mark and logs it)."""
+
+    @pytest.fixture
+    def indexed(self, world):
+        world.projects.put_item(Item=dict(mcp_creator_index.MARK_KEY))
+        return world
+
+    def test_the_row_and_the_answer(self, indexed):
+        world = indexed
         with patch.object(h, '_now', return_value=T0), handler_info(h.logger) as info:
             minted = world.mint('alice', name='laptop', scope='write', project_id=GAMMA, expires_in_days=7)
         expires_at = (T0 + timedelta(days=7)).isoformat()
@@ -483,7 +493,8 @@ class TestWhatAMintWrites:
                                      extra={'token_id': minted['token_id'], 'scope': 'write', 'pinned': True,
                                             'in_workspace': False})
 
-    def test_an_admin_row_records_it_and_an_unpinned_mint_logs_pinned_false(self, world):
+    def test_an_admin_row_records_it_and_an_unpinned_mint_logs_pinned_false(self, indexed):
+        world = indexed
         with handler_info(h.logger) as info:
             minted = world.mint('root', name='r', scope='read')
         row = _row(world, minted['token_id'])
@@ -497,7 +508,8 @@ class TestWhatAMintWrites:
         table = MagicMock()
         table.name = 'projects'
         table.query.return_value = {'Items': []}
-        with patch.object(h, '_now', return_value=T0):
+        # (the index's mark seen by this warm container: no pass, so no mark put)
+        with patch.object(h, '_now', return_value=T0), patch.dict(h._index_state, {'complete': True}):
             status, _ = _mock_table_call('POST', '/connect/tokens', table, lambda_context,
                                          body={'name': 'x', 'scope': 'read'})
         assert status == 200
