@@ -50,14 +50,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
-# one_off_cli (beside this script), which puts `scripts/` and `lambda/` on the path for the imports below.
+# ballots_cli (beside this script), which puts `scripts/` and `lambda/` on the path for the imports below.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import one_off_cli
+import ballots_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from operator_common import stack_output, workspace_arg
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.dynamo_paging import iter_query
@@ -74,8 +73,6 @@ AUDIT_KIND: Final = 'prioritization_ballot'
 MOVE_REASON: Final = 'moved: copy verified'
 #: The record id's first part, so a move's record never takes the key of an orphan's removal of the same ballot.
 MOVE_RECORD: Final = 'moved'
-#: The core stack's output naming voc-aggregates (core-stack.ts).
-TABLE_OUTPUT: Final = 'AggregatesTableName'
 _KEY: Final = ('pk', 'sk')
 
 
@@ -238,10 +235,6 @@ def summary(moves: list[Move], *, applied: bool) -> str:
     return '\n'.join(lines)
 
 
-def _workspace(value: str | None) -> WorkspaceScope | None:
-    return None if value is None else workspace_arg(value)
-
-
 def listed_workspaces(workspaces_table: Any) -> list[WorkspaceScope]:
     """Every workspace the platform lists (voc-workspaces' ``WORKSPACES``, by id, paged)."""
     scopes: list[WorkspaceScope] = []
@@ -255,39 +248,25 @@ def listed_workspaces(workspaces_table: Any) -> list[WorkspaceScope]:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n')[0])
-    parser.add_argument('--region', help='the AWS region (else the configured one)')
-    parser.add_argument('--stack', default='VocCoreStack', help=f'the core stack, whose {TABLE_OUTPUT} names the table')
-    parser.add_argument('--aggregates-table', help='the voc-aggregates table (else the stack output)')
+    parser = ballots_cli.parser((__doc__ or '').split('\n\n')[0], apply_help='move the ballots')
     parser.add_argument('--workspaces-table',
                         help='voc-workspaces: listed with --all; a workspace\'s records copied there')
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--workspace', help="a workspace's board (its id, ws_…); else the deployment's")
     scope.add_argument('--all', action='store_true', help="the deployment's board and every listed workspace's")
-    parser.add_argument('--apply', action='store_true', help='move the ballots (default: dry run)')
-    parser.add_argument('--operator', help='with --apply: who runs it, the records\' actor (an id, never an email)')
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    try:
-        workspace = _workspace(args.workspace)
-        actor = one_off_cli.operator_actor(args.operator) if args.apply else None
-    except (argparse.ArgumentTypeError, ValueError) as error:
-        parser.error(str(error))
+    workspace, actor = ballots_cli.board_and_actor(parser, args)
     if args.all and not args.workspaces_table:
         parser.error('--all lists the workspaces from voc-workspaces: pass --workspaces-table')
     if args.workspaces_table:
         os.environ['WORKSPACES_TABLE'] = args.workspaces_table   # (shared/delete_audit.py: a record's workspace copy)
 
-    import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
-
-    session = boto3.session.Session(region_name=args.region)
-    name = args.aggregates_table or stack_output(
-        session.client('cloudformation'), args.stack, TABLE_OUTPUT, 'pass --aggregates-table')
-    table = session.resource('dynamodb').Table(name)
+    session, table = ballots_cli.aggregates_session(args)
     if args.all:
         scopes: list[WorkspaceScope | None] = [
             None, *listed_workspaces(session.resource('dynamodb').Table(args.workspaces_table))]

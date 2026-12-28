@@ -38,8 +38,8 @@ before it writes its ``META`` (scripts/project_bundle/importer.py), so such a pr
 its tombstone (``fence``) would stop the import; pass the flag only when no import runs. A project whose delete is
 still running is swept alike (both are idempotent; the delete's records, or the sweep's, are the ones written first).
 
-How to run it (a dry run; then ``--apply --operator ID``), and where its table comes from: the shared command line's
-docstring (scripts/projects/one_off_cli.py).
+Run it as every one-off project script runs (a dry run, then ``--apply --operator ID``); one_off_cli's docstring
+(scripts/projects/one_off_cli.py) says how, and how it finds voc-projects.
 """
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ def summary(leftovers: list[Leftovers], apply: bool, include_missing_meta: bool 
 
 #: The sweep's own options, after one_off_cli.COMMON_OPTIONS (``--operator`` among them).
 OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
-    ('--apply', {'action': 'store_true', 'help': 'remove what the dry run lists, each recorded'}),
+    one_off_cli.apply_option('remove what the dry run lists, each recorded'),
     ('--include-missing-meta', {'action': 'store_true', 'help': 'also remove what the registries name for a project '
                                 'with no META at all (never while a project bundle import runs)'}),
 )

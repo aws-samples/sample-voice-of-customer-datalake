@@ -118,9 +118,7 @@ def summary(found: Found, apply: bool, operator: str | None = None) -> str:
 #: The core stack's output naming voc-participants (core-stack.ts).
 PARTICIPANTS_OUTPUT: Final = 'ParticipantsTableName'
 #: The options the script adds to one_off_cli.COMMON_OPTIONS.
-OPTIONS: Final = (
-    ('--apply', {'action': 'store_true', 'help': 'remove the links, each list\'s or person\'s project_ids first'}),
-)
+OPTIONS: Final = (one_off_cli.apply_option('remove the links, each list\'s or person\'s project_ids first'),)
 
 
 def participants_name(options: argparse.Namespace, cloudformation: Any, projects_name: str) -> str:

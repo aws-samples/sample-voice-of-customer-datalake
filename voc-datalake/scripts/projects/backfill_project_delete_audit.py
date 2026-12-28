@@ -105,7 +105,7 @@ def summary(missing: list[tuple[str, dict[str, Any]]], apply: bool, written: int
 
 
 #: ``--apply``, the one option the backfill adds to one_off_cli.COMMON_OPTIONS.
-OPTIONS: Final = (('--apply', {'action': 'store_true', 'help': 'write the missing rows, marked as backfilled'}),)
+OPTIONS: Final = (one_off_cli.apply_option('write the missing rows, marked as backfilled'),)
 
 
 def _act(table: Any, options: argparse.Namespace) -> str:

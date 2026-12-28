@@ -175,7 +175,7 @@ def summary(report: Report, apply: bool) -> str:
 
 
 OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
-    ('--apply', {'action': 'store_true', 'help': 'delete what the dry run lists, each recorded first'}),
+    one_off_cli.apply_option('delete what the dry run lists, each recorded first'),
 )
 DESCRIPTION: Final = 'Delete the per-project MCP tokens 3.00.00 retired, each recorded.'
 #: The command line (one_off_cli ``parse``: ``--apply`` needs a valid ``--operator``): the tests' handle on it.

@@ -48,6 +48,12 @@ COMMON_OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
 )
 
 
+def apply_option(help_text: str) -> tuple[str, dict[str, Any]]:
+    """A script's ``--apply`` (its options name it: ``parse`` reads it), a flag whose ``help_text`` says what it
+    writes; without it the script is a dry run."""
+    return '--apply', {'action': 'store_true', 'help': help_text}
+
+
 def parse(description: str, options: tuple[tuple[str, dict[str, Any]], ...], argv: list[str] | None) -> argparse.Namespace:
     """``COMMON_OPTIONS`` and ``options`` (one of them ``--apply``) read from ``argv``; the table name defaults to the
     ``PROJECTS_TABLE`` environment; ``--apply`` without a valid ``--operator`` stops here, before any read."""

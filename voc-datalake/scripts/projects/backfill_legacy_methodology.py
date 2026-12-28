@@ -134,8 +134,7 @@ def act(table: Any, args: argparse.Namespace) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    return one_off_cli.main(DESCRIPTION, (('--apply', {'action': 'store_true', 'help': 'mark them (default: dry run)'}),),
-                            argv, act)
+    return one_off_cli.main(DESCRIPTION, (one_off_cli.apply_option('mark them (default: dry run)'),), argv, act)
 
 
 if __name__ == '__main__':

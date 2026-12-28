@@ -6,10 +6,9 @@ from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
-from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import create_pk_sk_table, partition_items
 from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
@@ -36,11 +35,11 @@ def _board(table: Any, pk: str) -> None:
 
 
 def _sks(table: Any, pk: str) -> set[str]:
-    return {item['sk'] for item in table.query(KeyConditionExpression=Key('pk').eq(pk))['Items']}
+    return {item['sk'] for item in partition_items(table, pk)}
 
 
 def _audit(table: Any) -> list[dict]:
-    return table.query(KeyConditionExpression=Key('pk').eq('AUDIT#delete'))['Items']
+    return partition_items(table, 'AUDIT#delete')
 
 
 def test_the_dry_run_lists_the_ballots_no_row_describes_and_writes_nothing(script, table):

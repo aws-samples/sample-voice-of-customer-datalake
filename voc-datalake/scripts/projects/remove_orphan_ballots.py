@@ -27,21 +27,19 @@ run), then ``--apply --operator ID``; the table is ``--aggregates-table``, else 
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-# one_off_cli (beside this script), which puts `scripts/` and `lambda/` on the path for the imports below.
+# ballots_cli (beside this script), which puts `scripts/` and `lambda/` on the path for the imports below.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import one_off_cli
+import ballots_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from operator_common import stack_output, workspace_arg
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.dynamo_paging import iter_query
@@ -53,8 +51,6 @@ from shared.ws_repo import WorkspaceScope
 #: The delete record's kind, and why the sweep deleted each ballot.
 AUDIT_KIND: Final = 'prioritization_ballot'
 SWEEP_REASON: Final = 'orphaned ballot: no row describes it (scripts/projects/remove_orphan_ballots.py)'
-#: The core stack's output naming voc-aggregates (core-stack.ts).
-TABLE_OUTPUT: Final = 'AggregatesTableName'
 
 
 @dataclass(frozen=True)
@@ -155,31 +151,12 @@ def summary(sweep: Sweep, *, applied: bool) -> str:
     return '\n'.join(lines)
 
 
-def _workspace(value: str | None) -> WorkspaceScope | None:
-    return None if value is None else workspace_arg(value)
-
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n')[0])
-    parser.add_argument('--region', help='the AWS region (else the configured one)')
-    parser.add_argument('--stack', default='VocCoreStack', help=f'the core stack, whose {TABLE_OUTPUT} names the table')
-    parser.add_argument('--aggregates-table', help='the voc-aggregates table (else the stack output)')
+    parser = ballots_cli.parser((__doc__ or '').split('\n\n')[0], apply_help='delete the orphaned ballots')
     parser.add_argument('--workspace', help="a workspace's board (its id, ws_…); else the deployment's")
-    parser.add_argument('--apply', action='store_true', help='delete the orphaned ballots (default: dry run)')
-    parser.add_argument('--operator', help='with --apply: who runs it, the records\' actor (an id, never an email)')
     args = parser.parse_args(argv)
-    try:
-        workspace = _workspace(args.workspace)
-        actor = one_off_cli.operator_actor(args.operator) if args.apply else None
-    except (argparse.ArgumentTypeError, ValueError) as error:
-        parser.error(str(error))
-
-    import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
-
-    session = boto3.session.Session(region_name=args.region)
-    name = args.aggregates_table or stack_output(
-        session.client('cloudformation'), args.stack, TABLE_OUTPUT, 'pass --aggregates-table')
-    table = session.resource('dynamodb').Table(name)
+    workspace, actor = ballots_cli.board_and_actor(parser, args)
+    _, table = ballots_cli.aggregates_session(args)
     sweep = find_orphans(table, workspace)
     if actor is not None:
         remove_orphans(table, workspace, sweep, actor)
