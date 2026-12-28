@@ -112,8 +112,12 @@ TEST_PATH_GLOBS: tuple[str, ...] = (
 #   job's interpreter, to the `Runtime.PYTHON_3_*` the stacks deploy. Without it
 #   a bump to either side leaves CI green while testing an interpreter no Lambda
 #   runs.
+#
+# test_mcp_tokens_sweep.py — (8.00.00, G111) the hard delete's sweep of a workspace's MCP credentials
+#   (jobs/workspace_delete/mcp_tokens.py): every credential of the workspace goes, its audit trail stays.
 EXPLICIT_TEST_PATHS: tuple[str, ...] = (
     'lambda/shared/test/test_python_runtime_lockstep.py',
+    'lambda/jobs/workspace_delete/test/test_mcp_tokens_sweep.py',
 )
 
 # `test_mcp_gate_audit.py` covers THIS file and needs no entry above: it matches
@@ -259,6 +263,8 @@ MODULE_FLOORS: dict[str, int] = {
     'test_mcp_tokens_secret_scanning': 4,
     'test_mcp_gate_audit': 29,
     'test_python_runtime_lockstep': 4,
+    # 8.00.00 (G111): the hard delete's MCP credentials sweep.
+    'test_mcp_tokens_sweep': 6,
     # MCP OAuth sign-in (5.63.00, docs/mcp.md "OAuth sign-in").
     'test_global_mcp_oauth_e2e': 18,
     'test_mcp_oauth_facade': 51,

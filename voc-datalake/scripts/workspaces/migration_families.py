@@ -228,6 +228,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # the review-date backfill's mark (shared/review_date_index.py, 8.00.00): the deployment's own, kept; default's
     # copies are keyed by M2 (migrate_copy.py ``_filled_indexes``) and default gets its own mark from the backfill
     *_forms(_AGG, KEPT, 'platform', 'REVIEW_INDEX'),
+    # (8.00.00, G113) the layout backfills' progress, one row per step (jobs/retention/layout_backfills.py): the
+    # deployment's own control rows (keys, times and counts, no person's data), never moved; the marks they lead to
+    # are voc-agents' (shared/plans_store.py)
+    *_forms(_AGG, KEPT, 'layout_backfills', 'LAYOUTBACKFILL'),
     # the migration lock (shared/migration_lock.py, 7.316.00): the migration's own control row, never moved
     *_forms(_AGG, KEPT, 'migration_lock', 'MIGRATION#lock'),
     # the leases around a check and its write (shared/leases.py, 8.00.00): the administrators' changes, the shared
