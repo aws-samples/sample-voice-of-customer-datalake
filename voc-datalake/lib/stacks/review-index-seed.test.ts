@@ -13,8 +13,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import type { IamStatement } from '../test-support/iam-statements';
 import {
-  aggregatesTableId, allowedSeedActions, CREATION_SEED_ACTIONS, expectAggregatesKeyOnly, expectNonWriterAuditDeny,
-  expectOneMarkSeed, inlineFunctions, policyStatements, repoFile,
+  aggregatesTableId, allowedSeedActions, allowingAction, CREATION_SEED_ACTIONS, expectAggregatesKeyOnly,
+  expectInlineBornMark, expectNonWriterAuditDeny, expectOneMarkSeed, policyStatements, repoFile,
 } from '../test-support/inline-seed';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
@@ -39,9 +39,7 @@ function feedbackTableId(template: Template): string {
 }
 
 const seedStatements = (): IamStatement[] => policyStatements(core, SEED_PREFIX);
-const actionsOf = (statement: IamStatement): string[] => [statement.Action].flat();
-const allows = () => seedStatements().filter((statement) => statement.Effect === 'Allow');
-const allowing = (action: string) => allows().filter((statement) => actionsOf(statement).includes(action));
+const allowing = (action: string): IamStatement[] => allowingAction(seedStatements(), action);
 
 describe("a born deployment's review-date index mark (8.00.00: written at its creation, never on an update)", () => {
   it.each([['the default synth', () => core], ['the switched synth', () => switched]])(
@@ -54,10 +52,7 @@ describe("a born deployment's review-date index mark (8.00.00: written at its cr
   );
 
   it('runs the shared Python handler inline, within the inline ceiling', () => {
-    const source = repoFile('lambda', 'custom_resources', 'born_mark.py');
-    const functions = inlineFunctions(core, SEED_PREFIX);
-    expect(functions.map((fn) => [fn.Code.ZipFile, fn.Handler])).toStrictEqual([[source, 'index.handler']]);
-    expect(source.length).toBeLessThanOrEqual(4096);
+    expectInlineBornMark(core, SEED_PREFIX);
   });
 
   it('names the mark the review-date readers read', () => {

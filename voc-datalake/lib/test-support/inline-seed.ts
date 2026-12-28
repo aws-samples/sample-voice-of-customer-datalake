@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { AUDIT_DENY_WRITE_SID } from '../utils/audit-row-guard';
 import { byCodeUnit } from '../utils/compare';
 import { appVersion } from '../utils/connector-version';
-import { IamPolicySchema, type IamStatement, statementActions } from './iam-statements';
+import { type IamStatement, policyStatementsUnder, statementActions } from './iam-statements';
 
 const InlineFunctionSchema = z.object({
   Properties: z.object({ Code: z.object({ ZipFile: z.string().optional() }), Handler: z.string() }),
@@ -80,6 +80,20 @@ export function allowedSeedActions(statements: readonly IamStatement[]): string[
     .filter((action) => !action.startsWith('logs:')).sort(byCodeUnit);
 }
 
+/** Of `statements`, the Allows whose actions include `action`. */
+export function allowingAction(statements: readonly IamStatement[], action: string): IamStatement[] {
+  return statements.filter((statement) => statement.Effect === 'Allow' && statementActions(statement).includes(action));
+}
+
+/** The seed's functions (logical ids starting with `idPrefix`) are one: the shared born-mark handler
+ *  (lambda/custom_resources/born_mark.py), inline, within the inline ceiling (4,096 characters). */
+export function expectInlineBornMark(template: Template, idPrefix: string): void {
+  const source = repoFile('lambda', 'custom_resources', 'born_mark.py');
+  expect(inlineFunctions(template, idPrefix).map((fn) => [fn.Code.ZipFile, fn.Handler]))
+    .toStrictEqual([[source, 'index.handler']]);
+  expect(source.length).toBeLessThanOrEqual(4096);
+}
+
 /** The properties of every `AWS::Lambda::Function` of `template` whose logical id starts with `idPrefix`. */
 export function inlineFunctions(template: Template, idPrefix: string): z.infer<typeof InlineFunctionSchema>['Properties'][] {
   return Object.entries(template.findResources('AWS::Lambda::Function'))
@@ -106,9 +120,7 @@ function aggregatesTableKeyId(template: Template): string {
 
 /** Every statement of the `AWS::IAM::Policy` resources whose logical id starts with `idPrefix` (a seed's role). */
 export function policyStatements(template: Template, idPrefix: string): IamStatement[] {
-  return Object.entries(template.findResources('AWS::IAM::Policy'))
-    .filter(([id]) => id.startsWith(idPrefix))
-    .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement);
+  return policyStatementsUnder(template, 'AWS::IAM::Policy', idPrefix);
 }
 
 /** Of `statements`, the Allows that name a `kms:` action are some, each on the aggregates table's key alone. */

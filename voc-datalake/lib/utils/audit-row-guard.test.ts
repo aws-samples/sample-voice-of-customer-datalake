@@ -9,7 +9,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { IamPolicySchema, statementsByRole, type IamStatement } from '../test-support/iam-statements';
+import { globMatches, IamPolicySchema, statementsByRole, type IamStatement } from '../test-support/iam-statements';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
@@ -27,19 +27,15 @@ const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
 const WORKSPACE_AUDIT_PATTERN = `WS#ws_${'?'.repeat(26)}#AUDIT#*`;
 const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*', WORKSPACE_AUDIT_PATTERN] } };
 
-/** IAM's StringLike on one key: `*` any run, `?` one character. */
-const iamLike = (pattern: string, key: string): boolean => new RegExp(`^${pattern
-  .replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`).test(key);
-
 describe('the workspace audit partition (7.106.00)', () => {
   it('a workspace accept\'s audit key is an audit key the guard names, and no other workspace row is', () => {
     // lambda/shared/product_proposals.py audit_pk(workspace=WorkspaceScope(ws)), pinned on the Python side too
     // (lambda/shared/test/test_product_proposals.py).
     const key = 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context';
-    expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => iamLike(p, key))).toBe(true);
+    expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
     for (const other of ['WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'AUDIX#x',
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#web#AUDIT#x']) {
-      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => iamLike(p, other)))
+      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, other)))
         .toBe(false);
     }
   });
@@ -220,7 +216,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     const own = z.object({ 'ForAnyValue:StringNotLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) })
       .parse(deny.Condition)['ForAnyValue:StringNotLike']['dynamodb:LeadingKeys'];
     const deniedPut = (key: string) => AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
-      .some((pattern) => iamLike(pattern, key)) && !own.some((pattern) => iamLike(pattern, key));
+      .some((pattern) => globMatches(pattern, key)) && !own.some((pattern) => globMatches(pattern, key));
     for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default',
       'AUDIT#model_check', 'AUDIT#erasure_resolutions', 'AUDIT#write#2026-12-27']) {
       expect(deniedPut(key), key).toBe(false);
@@ -229,7 +225,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context', 'WS#ws_short#AUDIT#source_default',
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#x#AUDIT#source_default']) {
       expect(deniedPut(key) || !AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
-        .some((pattern) => iamLike(pattern, key)), key).toBe(true);
+        .some((pattern) => globMatches(pattern, key)), key).toBe(true);
     }
     expect(deniedPut('AUDIT#retention')).toBe(true);
     expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);

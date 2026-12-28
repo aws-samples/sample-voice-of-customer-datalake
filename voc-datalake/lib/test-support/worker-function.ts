@@ -62,6 +62,20 @@ export function workerSettings(template: Template, logicalIdPrefix: string): {
   return { sizing: [properties.MemorySize, properties.Timeout, properties.ReservedConcurrentExecutions], invokeConfigs };
 }
 
+const OnFailureConfigSchema = z.object({ Properties: z.object({
+  FunctionName: z.object({ Ref: z.string() }),
+  DestinationConfig: z.object({ OnFailure: z.object({ Destination: z.unknown() }) }).optional(),
+}) });
+
+/** The on-failure destination of each async invoke config of the function with logical id `functionId` (undefined for
+ *  a config that names none). */
+export function onFailureDestinations(template: Template, functionId: string): unknown[] {
+  return Object.values(template.findResources('AWS::Lambda::EventInvokeConfig'))
+    .map((resource) => OnFailureConfigSchema.parse(resource).Properties)
+    .filter((config) => config.FunctionName.Ref === functionId)
+    .map((config) => config.DestinationConfig?.OnFailure.Destination);
+}
+
 /** The worker's single lambda:InvokeFunction statement, on itself by an unqualified colon-form ARN. */
 export function expectSelfInvokeOnly(statements: readonly NormalizedStatement[], functionPrefix: string): void {
   const invokes = statements.filter((s) => s.actions.includes('lambda:InvokeFunction'));

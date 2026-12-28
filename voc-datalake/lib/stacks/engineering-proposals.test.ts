@@ -4,12 +4,13 @@
  * partitions (a skill's update the counter alone), deletes nothing, reads a workspace's status (the writers' fence)
  * and is invoked by the runtime alone; the runtime's role reads those partitions and writes none of them.
  */
-import { Match, type Template } from 'aws-cdk-lib/assertions';
+import type { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { count, engineeringOnStack, functionEnv, runtimeStack } from '../test-support/engineering-runtime-fixture';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
+import { policiesAttachedTo } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import {
@@ -29,10 +30,7 @@ type Statement = z.infer<typeof StatementSchema>;
 
 /** Every statement of the policies (inline and managed) attached to the role whose logical id contains `roleId`. */
 function statementsOf(template: Template, roleId: string): Statement[] {
-  const attached = { Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]) } };
-  return [...Object.values(template.findResources('AWS::IAM::Policy', attached)),
-    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy', attached))]
-    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+  return policiesAttachedTo(template, roleId).flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement);
 }
 
 const actionsOf = (statement: Statement): string[] => [statement.Action].flat().map(String);

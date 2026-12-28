@@ -4,10 +4,11 @@
  * check at all (no aggregates table in its environment or its role): a run keeps the model its start chose
  * (lambda/engineering/runtime/model_check_start.py).
  */
-import { Match } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 
-import { EnvSchema, count, engineeringOnStack, policyText } from '../test-support/engineering-runtime-fixture';
+import {
+  AGGREGATES_TABLE_ARN, EnvSchema, engineeringOnStack, policyText, roleStatementCount,
+} from '../test-support/engineering-runtime-fixture';
 
 describe('the model check at an engineering run\'s start', () => {
   const on = engineeringOnStack();
@@ -18,12 +19,9 @@ describe('the model check at an engineering run\'s start', () => {
     ?.Properties?.Environment).Variables);
 
   it('lets a start read the check\'s row alone: one GetItem on its partition', () => {
-    expect(count(on.template, 'AWS::IAM::Policy', {
-      Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('EngineeringStartRole') }]),
-      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
-        Sid: 'StartReadsTheModelCheck', Action: 'dynamodb:GetItem',
-        Resource: { 'Fn::GetAtt': [Match.stringLikeRegexp('^Aggregates'), 'Arn'] },
-        Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['SETTINGS#model_check'] } } })]) },
+    expect(roleStatementCount(on.template, 'EngineeringStartRole', {
+      Sid: 'StartReadsTheModelCheck', Action: 'dynamodb:GetItem', Resource: AGGREGATES_TABLE_ARN,
+      Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['SETTINGS#model_check'] } },
     })).toBe(1);
   });
 

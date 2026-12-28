@@ -13,15 +13,13 @@ import { z } from 'zod';
 
 import { apiTemplate, apiTemplateEngineeringOff, policyStatementsOf } from '../test-support/api-stack-template';
 import { corePolicyIdsOf, corePolicyStatementsOf, coreTemplateOf } from '../test-support/core-held-policies';
+import { MANAGED_POLICIES_PER_ROLE, managedPoliciesPerRole } from '../test-support/managed-policies';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { HISTORY_POLICY_ID_PREFIX } from '../utils/history-row-guard';
 import { AGENTS_ENGINEERING_POLICY_ID } from './api-assistant-lambdas';
 import { coreStackOf } from './api-core-policies';
 import { WORKSPACE_JOBS_POLICY_ID } from './api-workspace-export';
-
-/** IAM's default quota of managed policies attached to one role. */
-const MANAGED_POLICIES_PER_ROLE = 10;
 
 /** The statements each VocCoreStack policy holds for the two roles, by Sid. */
 const AGENTS_CORE_SIDS = ['BoardPersonActions', 'EngineeringReadinessIssuesSource', 'EngineeringReadinessModels',
@@ -45,22 +43,6 @@ function inlineSids(template: Template, role: string): string[] {
   const [entry] = Object.entries(template.findResources('AWS::IAM::Policy')).filter(([id]) => id.startsWith(`${role}DefaultPolicy`));
   expect(entry, `no default policy for ${role}`).toBeDefined();
   return entry === undefined ? [] : sidsOf(PolicySidsSchema.parse(entry[1]).Properties.PolicyDocument.Statement);
-}
-
-const RoleSchema = z.object({ Properties: z.object({ ManagedPolicyArns: z.array(z.unknown()).optional() }) });
-const PolicyRolesSchema = z.object({ Properties: z.object({ Roles: z.array(z.object({ Ref: z.string() })).optional() }) });
-
-/** How many managed policies each role of `template` attaches: its own `ManagedPolicyArns` and the stack's policies that
- *  name it in their `Roles`. */
-function managedPoliciesPerRole(template: Template): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const [id, role] of Object.entries(template.findResources('AWS::IAM::Role'))) {
-    counts.set(id, RoleSchema.parse(role).Properties.ManagedPolicyArns?.length ?? 0);
-  }
-  for (const policy of Object.values(template.findResources('AWS::IAM::ManagedPolicy'))) {
-    for (const { Ref } of PolicyRolesSchema.parse(policy).Properties.Roles ?? []) counts.set(Ref, (counts.get(Ref) ?? 0) + 1);
-  }
-  return counts;
 }
 
 describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOUT_MS }, () => {

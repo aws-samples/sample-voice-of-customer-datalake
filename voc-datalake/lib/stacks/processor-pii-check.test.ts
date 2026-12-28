@@ -4,23 +4,14 @@
  * DetectPiiEntities and queues the stored item's recheck on its own processing queue. Without either the check could
  * never run, and the record would stay pattern-only, as before 8.00.00.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
-import type { Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
 
-import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
+import { processingTemplateBeforeAll } from '../test-support/processing-stack-fixture';
 import { recordAt } from '../test-support/guards';
 import { roleStatements } from '../test-support/iam-statements';
-import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 
-const state: { template: Template | undefined } = { template: undefined };
-beforeAll(() => {
-  state.template = synthProcessingTemplate();
-}, SYNTH_TIMEOUT_MS);
-const template = (): Template => {
-  if (!state.template) throw new Error('template not synthesized');
-  return state.template;
-};
+const template = processingTemplateBeforeAll();
 
 describe('the processor can run a record\'s owed name and address check', () => {
   const statements = () => roleStatements(template(), 'ProcessingLambdaRole', { byIdPrefix: true });

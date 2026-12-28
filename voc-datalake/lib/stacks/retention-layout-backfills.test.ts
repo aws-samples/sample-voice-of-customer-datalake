@@ -6,17 +6,14 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { z } from 'zod';
 
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { IamPolicySchema, isAttachedToRole, statementActions } from '../test-support/iam-statements';
+import { MANAGED_POLICIES_PER_ROLE, managedPoliciesPerRole } from '../test-support/managed-policies';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION, PLAN_META_SCAN_ATTRIBUTES } from './retention-layout-backfills';
-
-/** IAM's default quota of managed policies attached to one role. */
-const MANAGED_POLICIES_PER_ROLE = 10;
 
 let engineering: Template;
 let plain: Template;
@@ -25,19 +22,12 @@ beforeAll(() => {
   plain = synthProcessingTemplate({ withIndexes: true, context: { ...ENGINEERING_OFF, voicePersonas: false } });
 }, SYNTH_TIMEOUT_MS * 2);
 
-const RoleSchema = z.object({ Properties: z.object({ ManagedPolicyArns: z.array(z.unknown()).optional() }) });
-const PolicyRolesSchema = z.object({ Properties: z.object({ Roles: z.array(z.object({ Ref: z.string() })).optional() }) });
-
 const retentionRole = (template: Template): string => findWorkerFunction(template, 'voc-retention-').Role['Fn::GetAtt'][0];
 
-/** The managed policies the role attaches: its own `ManagedPolicyArns` (the stacks' shared ones) and every policy of
- *  the template that names it in its `Roles`. */
-function managedPolicyCount(template: Template, role: string): number {
-  const own = RoleSchema.parse(template.findResources('AWS::IAM::Role')[role]).Properties.ManagedPolicyArns?.length ?? 0;
-  const naming = Object.values(template.findResources('AWS::IAM::ManagedPolicy'))
-    .filter((policy) => (PolicyRolesSchema.parse(policy).Properties.Roles ?? []).some(({ Ref }) => Ref === role));
-  return own + naming.length;
-}
+/** The managed policies the role attaches ({@link managedPoliciesPerRole}); a role the template lacks counts as
+ *  over every quota. */
+const managedPolicyCount = (template: Template, role: string): number =>
+  managedPoliciesPerRole(template).get(role) ?? Number.POSITIVE_INFINITY;
 
 /** Each statement of the role on voc-agents with `action`, with the logical id of the policy that holds it. */
 function agentsStatements(template: Template, action: string): { policy: string; statement: unknown }[] {

@@ -6,7 +6,7 @@
  * asserted, so a shape drift fails loudly instead of matching nothing.
  */
 import { expect } from 'vitest';
-import type { Template } from 'aws-cdk-lib/assertions';
+import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import { AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE_SID } from '../utils/audit-row-guard';
 import { byCodeUnit } from '../utils/compare';
@@ -75,6 +75,25 @@ export const SLUG_GUARD_READ_CONDITION = {
   StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
   Null: { 'dynamodb:Attributes': 'false' },
 } as const;
+
+/** The condition of a person's way of working read (the engineering broker's `WaysOfWorking`, the start's
+ *  `StartReadsTheWayOfWorking`): GetItem of the people's flag partitions held to a row's `mode` and its key, a
+ *  projection required. */
+export const WAY_OF_WORKING_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USERFLAGS#*'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'mode'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+} as const;
+
+/** The condition of the workspaces' listing read: a Query of the `WORKSPACES` partition alone. */
+export const WORKSPACES_LISTING_CONDITION = { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } } as const;
+
+/** The conditions of `statements`' Queries on voc-workspaces (a resource naming `Workspaces`). */
+export function workspacesQueryConditions(
+  statements: readonly { actions: readonly string[]; resource: string; condition: unknown }[]): unknown[] {
+  return statements.filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'))
+    .map((s) => s.condition);
+}
 
 const AUDIT_ROW_GUARD_SIDS: ReadonlySet<string> = new Set([AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID,
   AUDIT_DENY_OTHER_PARTITION_SID, HISTORY_DENY_SID, ONE_WRITER_ROW_DENY_SID]);
@@ -177,6 +196,35 @@ export function statementsByRole(synthed: { readonly stackNames: readonly string
 }
 
 const RoleRefSchema = z.object({ Ref: z.string() });
+
+/** Every statement of `template`'s inline policies (`AWS::IAM::Policy`), the guards' Denies included. */
+export function inlinePolicyStatements(template: Template): IamStatement[] {
+  return Object.values(template.findResources('AWS::IAM::Policy'))
+    .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+}
+
+/** The policies, inline and managed (CDK moves a long inline one's overflow into those), attached to the role whose
+ *  logical id matches `roleIdPattern`; each still to be parsed. */
+export function policiesAttachedTo(template: Template, roleIdPattern: string): unknown[] {
+  const attached = { Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleIdPattern) }]) } };
+  return [...Object.values(template.findResources('AWS::IAM::Policy', attached)),
+    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy', attached))];
+}
+
+/** Every statement of `template`'s policies of `type` whose logical id starts with `idPrefix` (a construct's: its
+ *  role's inline policy, its managed ones). */
+export function policyStatementsUnder(template: Template, type: 'AWS::IAM::Policy' | 'AWS::IAM::ManagedPolicy',
+  idPrefix: string): IamStatement[] {
+  return Object.entries(template.findResources(type)).filter(([id]) => id.startsWith(idPrefix))
+    .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement);
+}
+
+/** The key part of each of a bucket statement's resources, after the bucket's ARN (`/prefix/*`); a resource of
+ *  another shape as its JSON. */
+export function objectKeysOf(statement: IamStatement): string[] {
+  return [statement.Resource].flat()
+    .map((resource) => /"(\/[^"]*)"\]\]\}$/.exec(JSON.stringify(resource))?.[1] ?? JSON.stringify(resource));
+}
 
 /** A statement's actions as a list (`Action` may be a single string). */
 export function statementActions(statement: IamStatement): string[] {

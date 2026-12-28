@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { API_ASYNC_FAILURES_QUEUE_BASE_NAME } from './dlq-alarms';
 import { apiTemplate } from '../test-support/api-stack-template';
 import { statementActions } from '../test-support/iam-statements';
-import { attachedStatements } from '../test-support/worker-function';
+import { attachedStatements, onFailureDestinations } from '../test-support/worker-function';
 import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -37,14 +37,6 @@ const ASYNC_INVOKED = [
 /** How the Core queue's ARN appears in this template: `...:sqs:<region>:<account>:voc-api-async-failures-...`. */
 const QUEUE_ARN_FRAGMENT = `:${API_ASYNC_FAILURES_QUEUE_BASE_NAME}-`;
 
-const EventInvokeConfigSchema = z.object({
-  Properties: z.object({
-    FunctionName: z.object({ Ref: z.string() }),
-    DestinationConfig: z.object({
-      OnFailure: z.object({ Destination: z.unknown() }),
-    }).optional(),
-  }),
-});
 const FunctionRoleSchema = z.object({
   Properties: z.object({ Role: z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) }) }),
 });
@@ -73,12 +65,9 @@ describe('async invocation failure destination', () => {
 
   it.each(ASYNC_INVOKED)('routes a failed async invocation of %s to it', (constructId) => {
     const fnId = onlyFunctionId(constructId);
-    const configs = Object.values(apiTemplate().findResources('AWS::Lambda::EventInvokeConfig'))
-      .map((resource) => EventInvokeConfigSchema.parse(resource).Properties)
-      .filter((c) => c.FunctionName.Ref === fnId);
-    expect(configs, `${constructId} EventInvokeConfig`).toHaveLength(1);
-    expect(JSON.stringify(itemAt(configs, 0).DestinationConfig?.OnFailure.Destination))
-      .toContain(QUEUE_ARN_FRAGMENT);
+    const destinations = onFailureDestinations(apiTemplate(), fnId);
+    expect(destinations, `${constructId} EventInvokeConfig`).toHaveLength(1);
+    expect(JSON.stringify(itemAt(destinations, 0))).toContain(QUEUE_ARN_FRAGMENT);
   });
 
   it.each(ASYNC_INVOKED)('lets %s send to that queue — and only send', (constructId) => {

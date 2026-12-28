@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { allowedWithConditions } from '../test-support/iam-statements';
+import {
+  allowedWithConditions, WORKSPACES_LISTING_CONDITION, workspacesQueryConditions,
+} from '../test-support/iam-statements';
 import { recordAt } from '../test-support/guards';
 import {
   PENDING_ENRICHMENT_EVENT, PENDING_ENRICHMENT_RATE, PENDING_ENRICHMENT_SCHEDULE_BASE_NAME,
@@ -76,10 +78,7 @@ describe('the pass reaches the registry\'s partitions only', () => {
   });
 
   it('reads the workspaces\' listing partition only', () => {
-    const listing = statements.filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'));
-    expect(listing.map((s) => s.condition)).toStrictEqual([
-      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
-    ]);
+    expect(workspacesQueryConditions(statements)).toStrictEqual([WORKSPACES_LISTING_CONDITION]);
   });
 
   it('holds no PutItem on voc-aggregates: rows are the processor\'s to put', () => {

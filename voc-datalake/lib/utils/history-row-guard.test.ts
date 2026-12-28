@@ -12,7 +12,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
-import { IamPolicySchema, type IamStatement } from '../test-support/iam-statements';
+import { globMatches, IamPolicySchema, type IamStatement } from '../test-support/iam-statements';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp } from '../test-support/synth-app';
 import { guardDeniesIn } from './audit-row-guard';
 import { byCodeUnit } from './compare';
@@ -36,17 +36,22 @@ const DENIED: Record<string, string[]> = {
   DeleteOnly: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
 };
 
-/** IAM's StringLike on one key: `*` any run, `?` one character. */
-const iamLike = (pattern: string, key: string): boolean => new RegExp(`^${pattern
-  .replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`).test(key);
+/** The actions, sorted, of each history Deny in the first customer-managed policy whose logical id starts with
+ *  `idPrefix`. */
+function historyDeniesIn(template: Template, idPrefix: string): string[][] {
+  const [, written] = Object.entries(template.findResources('AWS::IAM::ManagedPolicy'))
+    .find(([id]) => id.startsWith(idPrefix)) ?? [];
+  return IamPolicySchema.parse(written).Properties.PolicyDocument.Statement
+    .filter((s) => s.Sid === HISTORY_DENY_SID).map((s) => [s.Action].flat().sort(byCodeUnit));
+}
 
 describe('the history partition pattern', () => {
   it('matches any one workspace\'s history partition and nothing beside it', () => {
     // lambda/shared/ws_repo.py plugin_config_history_pk(WorkspaceScope(ws)).
-    expect(iamLike(HISTORY_PARTITION_PATTERN, 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PLUGIN_CONFIG#HISTORY')).toBe(true);
+    expect(globMatches(HISTORY_PARTITION_PATTERN, 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PLUGIN_CONFIG#HISTORY')).toBe(true);
     for (const other of ['WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PLUGIN_CONFIG', 'WS#ws_short#PLUGIN_CONFIG#HISTORY',
       'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#x#PLUGIN_CONFIG#HISTORY', 'PLUGIN_CONFIG#HISTORY']) {
-      expect(iamLike(HISTORY_PARTITION_PATTERN, other), other).toBe(false);
+      expect(globMatches(HISTORY_PARTITION_PATTERN, other), other).toBe(false);
     }
   });
 });
@@ -236,11 +241,7 @@ describe('applyHistoryRowGuard (one app)', () => {
     new iam.ManagedPolicy(stack, 'Writes', { statements: [new iam.PolicyStatement({
       actions: ['dynamodb:UpdateItem'], resources: [table.tableArn] })] });
     applyHistoryRowGuard(app, table);
-    const policies = Template.fromStack(stack).findResources('AWS::IAM::ManagedPolicy');
-    const [, written] = Object.entries(policies).find(([id]) => id.startsWith('Writes')) ?? [];
-    const statements = IamPolicySchema.parse(written).Properties.PolicyDocument.Statement;
-    expect(statements.filter((s) => s.Sid === HISTORY_DENY_SID).map((s) => [s.Action].flat().sort(byCodeUnit)))
-      .toStrictEqual([ALL_WRITES]);
+    expect(historyDeniesIn(Template.fromStack(stack), 'Writes')).toStrictEqual([ALL_WRITES]);
   });
 
   it('a role whose guards\' Denies have a policy of their own gets the Deny there, and no history policy', () => {
@@ -254,11 +255,7 @@ describe('applyHistoryRowGuard (one app)', () => {
     const [, roleResource] = Object.entries(Template.fromStack(stack).findResources('AWS::IAM::Role'))
       .find(([id]) => id.startsWith('OwnDeniesRole')) ?? [];
     expect(RoleSchema.parse(roleResource).Properties.ManagedPolicyArns).toBeUndefined();
-    const [, written] = Object.entries(Template.fromStack(stack).findResources('AWS::IAM::ManagedPolicy'))
-      .find(([id]) => id.startsWith('OwnDeniesRoleDeniesPolicy')) ?? [];
-    const statements = IamPolicySchema.parse(written).Properties.PolicyDocument.Statement;
-    expect(statements.filter((s) => s.Sid === HISTORY_DENY_SID).map((s) => [s.Action].flat().sort(byCodeUnit)))
-      .toStrictEqual([ALL_WRITES]);
+    expect(historyDeniesIn(Template.fromStack(stack), 'OwnDeniesRoleDeniesPolicy')).toStrictEqual([ALL_WRITES]);
   });
 
   it('does nothing without the table', () => {

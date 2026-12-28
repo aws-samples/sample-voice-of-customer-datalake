@@ -11,11 +11,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
-  IamPolicySchema, dynamodbStatementsOn, isAttachedToRole, roleStatements, statementActions,
+  IamPolicySchema, type IamStatement, dynamodbStatementsOn, isAttachedToRole, roleStatements, statementActions,
 } from '../test-support/iam-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
+import { attachedStatements, expectSelfInvokeOnly, findWorkerFunction, workerSettings } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
   AGENTS_ON_PARTITIONS, MCP_TOKEN_ATTRIBUTES, MCP_TOKEN_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS,
@@ -114,13 +114,15 @@ describe('the hard delete is built by default; only -c workspaceHardDelete=false
   });
 });
 
+/** The feedback processor's inline statements (the audit-row guard's Denies left out). */
+function processorStatements(on: Template): IamStatement[] {
+  return attachedStatements(on, findWorkerFunction(on, 'voc-feedback-processor-').Role['Fn::GetAtt'][0]);
+}
+
 /** The feedback processor's writes on voc-workspaces, and its WORKSPACE_HARD_DELETE. */
 function processorDropCount(on: Template): { env: unknown; statements: unknown[] } {
   const processor = findWorkerFunction(on, 'voc-feedback-processor-');
-  const statements = Object.values(on.findResources('AWS::IAM::Policy'))
-    .map((resource) => IamPolicySchema.parse(resource).Properties)
-    .filter((properties) => isAttachedToRole(properties, processor.Role['Fn::GetAtt'][0]))
-    .flatMap((properties) => properties.PolicyDocument.Statement)
+  const statements = processorStatements(on)
     .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow' && JSON.stringify(statement.Resource).includes('Workspaces')
       && [...statementActions(statement)].some((action) => /PutItem|UpdateItem|DeleteItem|BatchWriteItem/.test(action)))
     .map((statement) => ({ actions: [...statementActions(statement)].sort(byCodeUnit), condition: statement.Condition }));
@@ -166,11 +168,7 @@ describe('the feedback processor with the hard delete built', () => {
   });
 
   it('(8.00.00, G107) reaches the job rows only by a ConditionCheckItem of WSDELETE, which reads and writes nothing', () => {
-    const processor = findWorkerFunction(template, 'voc-feedback-processor-');
-    const checks = Object.values(template.findResources('AWS::IAM::Policy'))
-      .map((resource) => IamPolicySchema.parse(resource).Properties)
-      .filter((properties) => isAttachedToRole(properties, processor.Role['Fn::GetAtt'][0]))
-      .flatMap((properties) => properties.PolicyDocument.Statement)
+    const checks = processorStatements(template)
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes(DELETE_JOB_PARTITION))
       .map((statement) => ({ actions: [...statementActions(statement)], condition: statement.Condition }));
     expect(checks).toStrictEqual([{ actions: ['dynamodb:ConditionCheckItem'],

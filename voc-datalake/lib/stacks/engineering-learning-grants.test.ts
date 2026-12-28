@@ -11,7 +11,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { describe, expect, it } from 'vitest';
 
 import { pkSkTable } from '../test-support/api-stack-fixture';
-import { IamPolicySchema, statementActions } from '../test-support/iam-statements';
+import { inlinePolicyStatements, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
 import { RECALL_MEMORY_PARTITIONS, grantLearningTables } from './engineering-learning-grants';
 import { REPOSITORY_MEMORY_PARTITIONS } from './engineering-proposals';
@@ -21,8 +21,7 @@ function statements(): IamStatement[] {
   const stack = new cdk.Stack(new cdk.App(), 'LearningGrants', { env: { account: '111111111111', region: 'us-east-1' } });
   const role = new iam.Role(stack, 'Role', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
   grantLearningTables(role, pkSkTable(stack, 'Engineering'));
-  return Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'))
-    .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+  return inlinePolicyStatements(Template.fromStack(stack));
 }
 
 const keys = (partitions: string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } });

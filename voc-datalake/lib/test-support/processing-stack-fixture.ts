@@ -13,7 +13,7 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as kms from 'aws-cdk-lib/aws-kms';
 
-import { expect } from 'vitest';
+import { beforeAll, expect } from 'vitest';
 import { z } from 'zod';
 
 import { VocProcessingStack } from '../stacks/processing-stack-consolidated';
@@ -22,6 +22,7 @@ import { addGsi1 } from './api-stack-fixture';
 import { fixtureBucket, fixtureQueue, fixtureRealtime } from './fixture-resources';
 import { itemAt, valueAt } from './guards';
 import { sharedTemplate } from './shared-template';
+import { SYNTH_TIMEOUT_MS } from './synth-app';
 
 /** How a suite varies the processing stack. */
 interface ProcessingOptions {
@@ -35,6 +36,19 @@ interface ProcessingOptions {
 /** The stack's template, synthesized once per run for these options and shared by every file (shared-template.ts). */
 export function synthProcessingTemplate(options: ProcessingOptions = {}): Template {
   return sharedTemplate('processing-stack', options, () => buildProcessingTemplate(options));
+}
+
+/** The default processing template, synthesized in a beforeAll of the calling suite (or describe block): the returned
+ *  reader, called in a case, gives it (and throws when the beforeAll has not run). */
+export function processingTemplateBeforeAll(): () => Template {
+  const state: { template: Template | undefined } = { template: undefined };
+  beforeAll(() => {
+    state.template = synthProcessingTemplate();
+  }, SYNTH_TIMEOUT_MS);
+  return () => {
+    if (!state.template) throw new Error('template not synthesized');
+    return state.template;
+  };
 }
 
 function buildProcessingTemplate(options: ProcessingOptions): Template {

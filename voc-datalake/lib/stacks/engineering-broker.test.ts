@@ -16,7 +16,7 @@ import {
 import { byCodeUnit } from '../utils/compare';
 import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import {
-  FREEZE_REFUSAL_READS, freezeRefusalReadsOf, isAuditRowGuardStatement,
+  FREEZE_REFUSAL_READS, freezeRefusalReadsOf, isAuditRowGuardStatement, WAY_OF_WORKING_READ_CONDITION,
 } from '../test-support/iam-statements';
 
 const template = processingSynths({
@@ -215,14 +215,7 @@ describe('the engineering broker', () => {
   it('reads a person\'s way of working from the aggregates table\'s flag partitions only', () => {
     const modes = brokerStatements(template('on')).find((statement) => statement.Sid === 'WaysOfWorking');
     // Of that row, only its mode (and its key), by a projection: never the whole item or another attribute.
-    expect(modes).toMatchObject({
-      Effect: 'Allow', Action: 'dynamodb:GetItem',
-      Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USERFLAGS#*'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'mode'] },
-        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      },
-    });
+    expect(modes).toMatchObject({ Effect: 'Allow', Action: 'dynamodb:GetItem', Condition: WAY_OF_WORKING_READ_CONDITION });
     expect(JSON.stringify(modes?.Resource)).toContain('Aggregates');
   });
 

@@ -10,7 +10,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { itemAt } from '../test-support/guards';
-import { IamPolicySchema, statementActions, statementsByRole, type IamStatement } from '../test-support/iam-statements';
+import { inlinePolicyStatements, statementActions, statementsByRole, type IamStatement } from '../test-support/iam-statements';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from './compare';
 import { grantKeyScopedWrites } from './table-write-grants';
@@ -43,8 +43,7 @@ describe('applyOneWriterRowGuard (one stack)', () => {
     const role = new iam.Role(stack, roleId, { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
     grant(table, role);
     applyOneWriterRowGuard(app, oneWriterRowsFor({ aggregatesTable: table }));
-    return Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'))
-      .flatMap((policy) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+    return inlinePolicyStatements(Template.fromStack(stack));
   }
   it('denies a table-wide writer every write on the model check\'s partition', () => {
     expectTheDeny(deny(guarded((table, role) => table.grant(role, 'dynamodb:PutItem'))));

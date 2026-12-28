@@ -14,7 +14,9 @@ import { join } from 'node:path';
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Template } from 'aws-cdk-lib/assertions';
-import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
+import {
+  processingTemplateBeforeAll, stateMachineDefinition, synthProcessingTemplate,
+} from '../test-support/processing-stack-fixture';
 import { isRecord, itemAt, recordAt } from '../test-support/guards';
 import {
   IamPolicySchema, WORKSPACE_STATUS_READ_CONDITION, allowedActions, allowedWithConditions, roleStatements,
@@ -457,14 +459,7 @@ describe('category reprocess worker', () => {
 });
 
 describe('the aggregator stream source keeps what it gives up on (#253)', () => {
-  const state: { template: Template | undefined } = { template: undefined };
-  beforeAll(() => {
-    state.template = synthProcessingTemplate();
-  }, SYNTH_TIMEOUT_MS);
-  const template = (): Template => {
-    if (!state.template) throw new Error('template not synthesized');
-    return state.template;
-  };
+  const template = processingTemplateBeforeAll();
 
   /** The mapping's Properties (records only — scalars are read off it directly). */
   const streamMappingProps = (): Record<string, unknown>[] => {

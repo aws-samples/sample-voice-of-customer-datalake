@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import { apiTemplateAllPlugins, policyStatementsOf, rolePermissionsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { WORKSPACES_LISTING_CONDITION, workspacesQueryConditions } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { CORE_LAMBDA_LOG_GROUPS, peekedQueueNamesOf, queueNamesOf } from './api-logs-diagnostics';
@@ -138,10 +139,7 @@ describe('the logs API peeks the failure queues', () => {
 
 describe('System → Environment counts the reviews waiting for their enrichment (8.00.00)', () => {
   it('reads the workspaces\' listing partition alone, to count each active workspace\'s', () => {
-    const listing = policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
-      .filter((s) => s.actions.includes('dynamodb:Query') && s.resource.includes('Workspaces'));
-    expect(listing.map((s) => s.condition)).toStrictEqual([
-      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
-    ]);
+    expect(workspacesQueryConditions(policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')))
+      .toStrictEqual([WORKSPACES_LISTING_CONDITION]);
   }, SYNTH_TIMEOUT_MS);
 });

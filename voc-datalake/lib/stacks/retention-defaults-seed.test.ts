@@ -15,8 +15,8 @@ import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import type { IamStatement } from '../test-support/iam-statements';
 import {
-  aggregatesTableId, expectAggregatesKeyOnly, expectNonWriterAuditDeny, expectOneSeed, inlineFunctions, policyStatements,
-  repoFile,
+  aggregatesTableId, allowingAction, expectAggregatesKeyOnly, expectNonWriterAuditDeny, expectOneSeed, inlineFunctions,
+  policyStatements, repoFile,
 } from '../test-support/inline-seed';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
@@ -45,7 +45,7 @@ const aggregatesId = (): string => aggregatesTableId(born);
 const seedStatements = (): IamStatement[] => policyStatements(born, `${SEED_ID}Lambda`);
 const actionsOf = (statement: IamStatement): string[] => [statement.Action].flat();
 const allows = () => seedStatements().filter((statement) => statement.Effect === 'Allow');
-const allowing = (action: string) => allows().filter((statement) => actionsOf(statement).includes(action));
+const allowing = (action: string): IamStatement[] => allowingAction(seedStatements(), action);
 
 describe("a born deployment's platform retention defaults (3h-S12a: written, never inferred)", () => {
   it('is one resource of the core stack with the switch on, naming the aggregates table and this release', () => {

@@ -106,6 +106,17 @@ export function count(template: Template, type: string, properties?: Record<stri
   return Object.keys(template.findResources(type, properties ? { Properties: properties } : undefined)).length;
 }
 
+/** How many inline policies of the role whose logical id matches `roleId` hold a statement like `statement`. */
+export function roleStatementCount(template: Template, roleId: string, statement: Record<string, unknown>): number {
+  return count(template, 'AWS::IAM::Policy', {
+    Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]),
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike(statement)]) },
+  });
+}
+
+/** voc-aggregates' ARN, as a statement's `Resource` names it. */
+export const AGGREGATES_TABLE_ARN = { 'Fn::GetAtt': [Match.stringLikeRegexp('^Aggregates'), 'Arn'] };
+
 export const EnvSchema = z.object({ Variables: z.record(z.string(), z.unknown()) });
 
 /** A function's environment variables, by its name. */

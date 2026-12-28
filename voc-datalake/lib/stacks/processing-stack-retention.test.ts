@@ -72,6 +72,12 @@ const allowedIn = (resource: unknown) => ManagedPolicySchema.parse(resource).Pro
   .filter((statement) => statement.Effect === 'Allow').flatMap((statement) => [statement.Action].flat());
 /** A policy document's size as IAM counts it (test-support/policy-size.ts). */
 const resolvedSize = resolvedPolicySize;
+/** The size of what IAM would count as the role's own inline policy: its policy, any part CDK split off it and its
+ *  object writes' policy. */
+const ownPolicySize = (synthesized: Template): number => [...Object.entries(synthesized.findResources('AWS::IAM::Policy')),
+  ...Object.entries(synthesized.findResources('AWS::IAM::ManagedPolicy'))]
+  .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy|ObjectWritesPolicy)/.test(id))
+  .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
 /** Any overflow policy CDK split off the role's own (none may exist: it would move statements of its choosing). */
 const overflowPolicies = (synthesized: Template) => Object.keys(synthesized.findResources('AWS::IAM::ManagedPolicy'))
   .filter((id) => id.startsWith('RetentionWorkerRetentionRoleOverflow'));
@@ -897,10 +903,7 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
   it('keeps every delete and put in the role\'s own inline policy, the managed ones reading and updating only', () => {
     const managed = retentionManaged(engineering);
     // What the role's own policy would hold, the part CDK split off included (none may be: 10,240 characters).
-    const inline = [...Object.entries(engineering.findResources('AWS::IAM::Policy')),
-      ...Object.entries(engineering.findResources('AWS::IAM::ManagedPolicy'))]
-      .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy|ObjectWritesPolicy)/.test(id))
-      .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
+    const inline = ownPolicySize(engineering);
     // (8.00.00: and the role's Denies, `<role>DeniesPolicy`: the guards' and the import originals', no Allow.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
@@ -936,10 +939,7 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
   it('keeps the role\'s inline policy under its size quota (10,240 characters once its ARNs resolve)', () => {
     for (const [build, synthesized] of [['default', template], ['engineering', engineering]] as const) {
       // The role's own policy and any part CDK split off it: what IAM would count as its inline policy.
-      const size = [...Object.entries(synthesized.findResources('AWS::IAM::Policy')),
-        ...Object.entries(synthesized.findResources('AWS::IAM::ManagedPolicy'))]
-        .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy|ObjectWritesPolicy)/.test(id))
-        .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
+      const size = ownPolicySize(synthesized);
       expect(size, `${build}: ${size} of 10240`).toBeLessThan(10240);
     }
   });

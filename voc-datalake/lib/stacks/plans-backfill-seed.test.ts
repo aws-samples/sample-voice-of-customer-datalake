@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { IamPolicySchema, type IamStatement } from '../test-support/iam-statements';
 import {
-  allowedSeedActions, CREATION_SEED_ACTIONS, expectOneMarkSeed, inlineFunctions, repoFile,
+  allowedSeedActions, CREATION_SEED_ACTIONS, expectInlineBornMark, expectOneMarkSeed, inlineFunctions, repoFile,
 } from '../test-support/inline-seed';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
@@ -56,10 +56,7 @@ describe("a born deployment's plans backfill mark (written at its creation, neve
   });
 
   it('runs the Python handler inline, within the inline ceiling', () => {
-    const source = repoFile('lambda', 'custom_resources', 'born_mark.py');
-    const functions = inlineFunctions(switched, SEED_PREFIX);
-    expect(functions.map((fn) => [fn.Code.ZipFile, fn.Handler])).toStrictEqual([[source, 'index.handler']]);
-    expect(source.length).toBeLessThanOrEqual(4096);
+    expectInlineBornMark(switched, SEED_PREFIX);
   });
 
   it('names the mark the plans store reads', () => {

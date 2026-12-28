@@ -17,7 +17,7 @@ import {
 import { WORKSPACE_EXPORT_MAX_EVENT_AGE_MINUTES } from './workspace-export-worker';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { IamPolicySchema, isAttachedToRole, statementActions } from '../test-support/iam-statements';
-import { findWorkerFunction, workerSettings } from '../test-support/worker-function';
+import { findWorkerFunction, onFailureDestinations, workerSettings } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { itemAt } from '../test-support/guards';
 
@@ -26,10 +26,6 @@ beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); }, 
 
 const QueueSchema = z.object({ Properties: z.object({
   QueueName: z.unknown(), KmsMasterKeyId: z.unknown(), MessageRetentionPeriod: z.number(),
-}) });
-const InvokeConfigSchema = z.object({ Properties: z.object({
-  FunctionName: z.object({ Ref: z.string() }),
-  DestinationConfig: z.object({ OnFailure: z.object({ Destination: z.unknown() }) }).optional(),
 }) });
 
 /** The one queue whose logical id starts with the worker's `Failures` construct. */
@@ -71,11 +67,7 @@ describe('voc-retention\'s invoke settings', () => {
     const [queueId] = failureQueue();
     const functionId = Object.keys(template.findResources('AWS::Lambda::Function'))
       .filter((logicalId) => logicalId.startsWith('RetentionWorkerRetention'));
-    const destinations = Object.values(template.findResources('AWS::Lambda::EventInvokeConfig'))
-      .map((resource) => InvokeConfigSchema.parse(resource).Properties)
-      .filter((config) => config.FunctionName.Ref === itemAt(functionId, 0))
-      .map((config) => config.DestinationConfig?.OnFailure.Destination);
-    expect(destinations).toStrictEqual([{ 'Fn::GetAtt': [queueId, 'Arn'] }]);
+    expect(onFailureDestinations(template, itemAt(functionId, 0))).toStrictEqual([{ 'Fn::GetAtt': [queueId, 'Arn'] }]);
   });
 
   it('sends to it from the role\'s migration policy (no new managed policy: IAM\'s ten per role), its only SQS action anywhere but G101\'s re-embedding (G119)', () => {
