@@ -529,9 +529,10 @@ class TestThePinRow:
         table.put_item.side_effect = [ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'PutItem'),
                                       None]
         item = {'pk': 'a', 'form_id': FORM, 'created_at': NOW_ISO}
-        pins.put_pin(table, item, workspace=WorkspaceScope('ws_' + 'a' * 26))
+        ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'  # (a workspace id: Crockford base32 in capitals, shared/workspace_ids.py)
+        pins.put_pin(table, item, workspace=WorkspaceScope(ws))
         first, second = table.put_item.call_args_list
-        assert first.kwargs['Item']['pk'] == f"WS#ws_{'a' * 26}#PIN_FORM_IDS"
+        assert first.kwargs['Item']['pk'] == f'WS#{ws}#PIN_FORM_IDS'
         assert second == call(Item=item, ConditionExpression='attribute_not_exists(sk)')
 
     def test_another_failure_of_the_listing_stores_no_pin(self):

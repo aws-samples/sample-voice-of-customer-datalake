@@ -44,20 +44,22 @@ def test_with_the_function_named_the_alarm_also_sums_its_lambda_errors_and_dropp
     alarm = _retention_alarm(OPS_ALERTS_RETENTION_FUNCTION=FUNCTION)
     service = [{'Name': 'Deployment', 'Value': DEPLOYMENT}, {'Name': 'service', 'Value': 'voc-retention'}]
     function = [{'Name': 'FunctionName', 'Value': FUNCTION}]
+    # The worker's own lines (with G97's skipped unscoped rows), then G119's Lambda metrics.
     assert _stats(alarm) == [('VoC', 'RetentionRunFailed', service), ('VoC', 'RetentionLineageOwed', service),
+                             ('VoC', 'RetentionUnscopedRowsSkipped', service),
                              ('AWS/Lambda', 'Errors', function), ('AWS/Lambda', 'AsyncEventsDropped', function)]
-    assert alarm['Metrics'][-1]['Expression'] == 'SUM([m0,m1,m2,m3])'
+    assert alarm['Metrics'][-1]['Expression'] == 'SUM([m0,m1,m2,m3,m4])'
     assert {metric['MetricStat']['Stat'] for metric in alarm['Metrics'] if 'MetricStat' in metric} == {'Sum'}
     assert (alarm['Threshold'], alarm['EvaluationPeriods'], alarm['TreatMissingData']) == (0, 1, 'notBreaching')
-    assert ops_alerts.billed_metric_count([alarm]) == 4
+    assert ops_alerts.billed_metric_count([alarm]) == 5
     assert len(alarm['AlarmDescription']) <= 1024
 
 
 def test_without_the_function_named_it_reads_the_worker_s_own_lines_alone():
     alarm = _retention_alarm()
-    assert [metric for _namespace, metric, _dimensions in _stats(alarm)] == ['RetentionRunFailed',
-                                                                              'RetentionLineageOwed']
-    assert ops_alerts.billed_metric_count([alarm]) == 2
+    assert [metric for _namespace, metric, _dimensions in _stats(alarm)] == [
+        'RetentionRunFailed', 'RetentionLineageOwed', 'RetentionUnscopedRowsSkipped']
+    assert ops_alerts.billed_metric_count([alarm]) == 3
 
 
 def test_the_counted_only_queues_are_lockstepped_with_the_stack():

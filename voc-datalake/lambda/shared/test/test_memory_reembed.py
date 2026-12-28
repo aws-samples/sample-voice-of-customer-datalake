@@ -89,11 +89,14 @@ class TestTheExtractorEmbedsIt:
         assert reembed.process(message, world.memory, workspace=None) == 'embedded'
 
         stored = _row(world, row)
-        assert store.decode_embedding(stored.get('embedding')) == fake_vector(stored['statement'])
+        # The store keeps a vector as float32 (memory_store.encode_embedding): the same vector, as stored.
+        assert store.decode_embedding(stored.get('embedding')) == store.decode_embedding(
+            store.encode_embedding(fake_vector(stored['statement'])))
         embedded.assert_called_once_with(stored['statement'])
         store.clear_pool_cache()
-        recalled = store.retrieve(world.memory, 'how fast are refunds', caller_sub='sub-user', include_personal=False,
-                                  k=8, now=NOW + timedelta(days=1), workspace=None)
+        # A query in the memory's own words (the fake embedder counts shared words; the placeholder adds three).
+        recalled = store.retrieve(world.memory, 'do customers want faster refunds', caller_sub='sub-user',
+                                  include_personal=False, k=8, now=NOW + timedelta(days=1), workspace=None)
         assert [one['statement'] for one in recalled] == [stored['statement']]
 
     def test_a_memory_embedded_meanwhile_or_gone_is_left(self, world, embedded):

@@ -511,7 +511,8 @@ class TestTheManifestCountsEachDocumentOnce:
         _, summaries = _export(ex, world)
         for summary in summaries:
             pid = summary['project_id']
-            expected: dict[str, int] = dict.fromkeys(('prd', 'prfaq', 'prototypes', 'documents'), 0)
+            # The sections in their one order (shared/document_sections.py SECTION_ORDER: PR/FAQ first since G184).
+            expected: dict[str, int] = dict.fromkeys(('prfaq', 'prd', 'prototypes', 'documents'), 0)
             for row in world['rows']:
                 if row['pk'] == f'PROJECT#{pid}' and row['sk'].startswith(DOCUMENT_PREFIXES) and not _credential(row):
                     if 'document_type' in row:
