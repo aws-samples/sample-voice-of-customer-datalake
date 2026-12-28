@@ -366,16 +366,11 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
     def _walk(self, here: dict[str, Any], only: str | None, people: list[str]) -> dict[str, Any] | None:
         if DEPLOYMENT in here:
             return self._deployment_step(here, only)
-        if only is None and here.get(DEPLOYMENT_DONE) is not True:
-            # The deployment's cursor names neither its board nor its end: walking on would skip that board.
-            raise ValueError("a deployment's cursor names neither the deployment's board nor its end")
-        page = workspaces.checked_page(self._run, here)
-        if not page:
-            if here.get('listing_done') or self._workspaces is None:
-                self._finish(people)
-                return None
-            return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
-        return workspaces.page_step(here, page, here.get('at') or {}, self._scope_step)
+        # A deployment's cursor that names neither its board nor its end is refused: walking on would skip that board.
+        return workspaces.workspaces_walk(self._run, here, only, self._workspaces, self._clock, self._scope_step,
+                                          lambda: self._finish(people),
+                                          bad_state="a deployment's cursor names neither the deployment's board nor "
+                                                    'its end')
 
     def _deployment_step(self, here: dict[str, Any], only: str | None) -> dict[str, Any]:
         """One page of the deployment's own board; once it is walked, the cursor without its ``deployment`` part, the

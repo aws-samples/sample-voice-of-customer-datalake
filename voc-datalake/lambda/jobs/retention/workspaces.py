@@ -173,6 +173,24 @@ def page_step(here: Mapping[str, Any], page: list[str], at: Any,
     return {**here, 'ws': page[1:], 'at': {}} if moved is None else {**here, 'at': moved}
 
 
+def workspaces_walk(run: dict[str, Any], here: Mapping[str, Any], only: str | None, listing: Any,
+                    clock: Callable[[], datetime], step: Callable[[WorkspaceScope, Any], dict[str, Any] | None],
+                    finish: Callable[[], None], *, bad_state: str) -> dict[str, Any] | None:
+    """One step of a walk's workspaces, once the deployment's own part is done (``DEPLOYMENT_DONE``; a job that names
+    a workspace, ``only``, has no such part): ``step`` on the carried page's first workspace (``page_step``), the
+    listing's next page once the page is empty, and ``finish()`` then None once the listing is done or there is no
+    listing (``listing`` None). A deployment's cursor without that flag is refused (ValueError ``bad_state``)."""
+    if only is None and here.get(DEPLOYMENT_DONE) is not True:
+        raise ValueError(bad_state)
+    page = checked_page(run, here)
+    if page:
+        return page_step(here, page, here.get('at') or {}, step)
+    if here.get('listing_done') or listing is None:
+        finish()
+        return None
+    return listing_page(run, listing, here, clock())
+
+
 def projects_keys(scope: WorkspaceScope | None) -> tuple[str, str]:
     """The cursor's names for where the scope's list of projects is, and whether it is done: a workspace's registry
     (``registry``, ``registry_done``), the deployment's (``projects_from``, ``projects_done``)."""

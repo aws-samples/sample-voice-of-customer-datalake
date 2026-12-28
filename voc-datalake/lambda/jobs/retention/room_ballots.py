@@ -86,15 +86,8 @@ class RoomBallotEraser(StartRecorded):
             if only is not None or not isinstance(here[DEPLOYMENT], Mapping):
                 raise ValueError(_BAD_STATE)
             return workspaces.deployment_moved(here, self._board_page(None, here[DEPLOYMENT]), self._clock)
-        if only is None and here.get(workspaces.DEPLOYMENT_DONE) is not True:
-            raise ValueError(_BAD_STATE)
-        page = workspaces.checked_page(self._run, here)
-        if not page:
-            if here.get('listing_done') or self._workspaces is None:
-                self._finish()
-                return None
-            return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
-        return workspaces.page_step(here, page, here.get('at') or {}, self._board_page)
+        return workspaces.workspaces_walk(self._run, here, only, self._workspaces, self._clock, self._board_page,
+                                          self._finish, bad_state=_BAD_STATE)
 
     def _board_page(self, scope: WorkspaceScope | None, at: Mapping[str, Any]) -> dict[str, Any] | None:
         """One strongly consistent page of the scope's board, each ballot of the id deleted: its partition, then (8.00.00,
