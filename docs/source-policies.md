@@ -1358,8 +1358,10 @@ What the worker does:
    (`lambda/jobs/retention/orphan_uploads.py`, one listing page and each current file's head a step) and deletes
    every version of each upload whose S3 metadata names the source, no item pointing at it (all its rows refused,
    its links expired, a confirm sent twice, a workspace's upload of before 7.109.00), with its copy in a migrating
-   default; a JSON upload whose head names no source (one of before 8.00.00) is listed for review; another source's
-   is left. The archives named before 3.06.00 (a sanitised or truncated id) are under `raw/<source>/` and go with this
+   default; a JSON upload whose head names no source (one of before 8.00.00) is judged by the source the one-off
+   sweep `scripts/retention/attribute_json_uploads.py` recorded for it (`UPLOAD_SOURCE` / its key in voc-aggregates:
+   its import run's `source_id`, else the one source of the items pointing at it; dry run by default, `--apply` to
+   write the records, never a delete), and listed for review when it has no record; another source's is left. The archives named before 3.06.00 (a sanitised or truncated id) are under `raw/<source>/` and go with this
    sweep too.
 4. **Lineage.** It marks the personas and documents that cited a deleted review (see above).
 5. **Progress.** While it runs, the job row carries `deleted_items`, `deleted_objects`,

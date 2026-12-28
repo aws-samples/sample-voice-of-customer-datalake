@@ -11,14 +11,22 @@ This phase (``orphan_uploads``, after ``raw``) walks the scope's upload folders 
 and ``raw/json_upload/``, a workspace's own job its ``ws/{ws}/raw/…``) a listing page at a time, reads each current
 file's head, and deletes every version of each file whose S3 metadata names the erased source (``source_id``: every
 CSV upload's, and a JSON upload's since 8.00.00; api/manual_import_handler.py), with its copy in the migrating default
-(``delete_whole_upload_copy``). A JSON upload whose head names no source (one of before 8.00.00) cannot be told to be
-this source's: it is listed in ``files_needing_review``, never deleted. Another source's file is left as it is, and so
-is a CSV upload whose head names none (no release kept one so: only a file put there by hand).
+(``delete_whole_upload_copy``). A JSON upload whose head names no source (one of before 8.00.00) is judged by the
+source the operator's one-off sweep recorded for it (scripts/retention/attribute_json_uploads.py: its import run's
+``source_id``, else the one source of the items pointing at it), one GetItem of ``UPLOAD_SOURCE`` / ``<its key>`` in
+voc-aggregates (``recorded_source``); one with no record is listed in ``files_needing_review``, never deleted. Another
+source's file is left as it is, and so is a CSV upload whose head names none (no release kept one so: only a file put
+there by hand).
+
+The record's partition is the deployment's, keyed by the file's whole key (``ws/{ws}/raw/json_upload/…`` for a
+workspace's): a job reads only the record of a key it is judging in its own folders, and the record holds that key and a
+source id, never a row's content. A record outlives the file it names (the worker deletes no aggregates row of it): a
+key is never written twice (write-once uploads named by their job id), so a stale record is never read for another file.
 
 One step reads one listing page (up to 1,000 versions) and heads each current key in it; the cursor is the folder's
 index and the listing's last key (``KeyMarker``), so a hand-over resumes after it (a deleted file is not listed again).
-IAM: the raw bucket's ListBucketVersions and deletes the worker holds already, and GetObject of the upload folders
-(the head; lib/stacks/retention-whole-files.ts).
+IAM: the raw bucket's ListBucketVersions and deletes the worker holds already, GetObject of the upload folders
+(the head; lib/stacks/retention-whole-files.ts), and voc-aggregates GetItem (held already: table-wide).
 """
 from __future__ import annotations
 
@@ -30,7 +38,7 @@ from shared import retention
 from shared.raw_versions import raw_root
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['PHASE', 'OrphanUploads', 'applies']
+__all__ = ['LEDGER_PK', 'PHASE', 'OrphanUploads', 'applies', 'ledger_row', 'named_source', 'recorded_source']
 
 PHASE: Final = 'orphan_uploads'
 #: The CSV / JSON upload folders below a scope's raw root (shared/retention.py ``_WHOLE_UPLOAD_PREFIXES``).
@@ -40,6 +48,10 @@ UPLOAD_FOLDERS: Final = ('csv_upload/', 'json_upload/')
 JSON_FOLDER: Final = UPLOAD_FOLDERS[1]
 #: The S3 metadata key a writer names the upload's source in.
 SOURCE_META: Final = 'source_id'
+#: (G92) The partition of voc-aggregates the legacy sweep records a JSON upload's source in, one row a file (sk: its key).
+LEDGER_PK: Final = 'UPLOAD_SOURCE'
+#: How the sweep told a file's source: its import run's row, or the one source of the items pointing at it.
+LEDGER_BASES: Final = frozenset({'import_run', 'items'})
 _PAGE: Final = 1000
 
 
@@ -51,8 +63,9 @@ def applies(run: Mapping[str, Any]) -> bool:
 class OrphanUploads:
     """One whole-source run's walk of its scope's upload folders (the module docstring), one page a step."""
 
-    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, copy: WorkspaceScope | None) -> None:
-        self._run, self._s3, self._bucket = run, s3, bucket
+    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, copy: WorkspaceScope | None,
+                 aggregates: Any = None) -> None:
+        self._run, self._s3, self._bucket, self._aggregates = run, s3, bucket, aggregates
         self._scope = job_scope(run)
         # The migrating default whose copy of each deployment upload goes with it (none for a workspace's own job).
         self._copy = copy if self._scope is None else None
@@ -79,13 +92,14 @@ class OrphanUploads:
         return {'folder': index + 1, 'after': ''}
 
     def _judge(self, key: str) -> None:
-        """One current upload: deleted (every version, and its copy) when its head names the erased source; listed
-        when it names none; left when it names another."""
-        named = _named_source(self._s3, self._bucket, key)
-        if named is None:
-            if f'/{JSON_FOLDER}' in f'/{key}':
-                note_review_file(self._run, key)   # a JSON upload of before 8.00.00: maybe this source's
-            return
+        """One current upload: deleted (every version, and its copy) when its head, or for a JSON upload whose head
+        names none its sweep's record, names the erased source; listed when neither names one; left otherwise."""
+        named = named_source(self._s3, self._bucket, key)
+        if named is None and f'/{JSON_FOLDER}' in f'/{key}':
+            named = recorded_source(self._aggregates, key)
+            if named is None:
+                note_review_file(self._run, key)   # a JSON upload of before 8.00.00 the sweep did not attribute
+                return
         if named != self._source:
             return
         self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key, self._scope)
@@ -94,7 +108,24 @@ class OrphanUploads:
                                                                                self._copy)
 
 
-def _named_source(s3: Any, bucket: str, key: str) -> str | None:
+def recorded_source(aggregates: Any, key: str) -> str | None:
+    """The source the legacy sweep recorded for the upload at ``key`` (``LEDGER_PK`` / ``key``), None without one
+    (or without the table: a caller that passes none)."""
+    if aggregates is None:
+        return None
+    item = aggregates.get_item(Key={'pk': LEDGER_PK, 'sk': key}, ConsistentRead=True).get('Item') or {}
+    named = item.get('source_id')
+    return named if isinstance(named, str) and named else None
+
+
+def ledger_row(key: str, source_id: str, basis: str, recorded_at: str) -> dict[str, str]:
+    """The sweep's record that the upload at ``key`` is ``source_id``'s, told by ``basis`` (``LEDGER_BASES``)."""
+    if basis not in LEDGER_BASES or not source_id or not key:
+        raise ValueError(f'not a ledger row: {basis!r}')
+    return {'pk': LEDGER_PK, 'sk': key, 'source_id': source_id, 'basis': basis, 'recorded_at': recorded_at}
+
+
+def named_source(s3: Any, bucket: str, key: str) -> str | None:
     """The source an upload's head names, None when it names none ('' as none) or the object is gone meanwhile."""
     head = retention.object_head(s3, bucket, key)
     named = (head or {}).get('Metadata', {}).get(SOURCE_META)

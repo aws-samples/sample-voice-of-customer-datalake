@@ -2,13 +2,15 @@
 
 On the old code a CSV / JSON upload no item pointed at (its rows all refused, its links expired, a confirm sent twice)
 stayed under ``csv_upload/`` / ``json_upload/`` after its source's whole-source erasure. Now the ``orphan_uploads``
-phase deletes each one whose S3 metadata names the erased source, every version; leaves another source's; and lists a
-JSON upload whose head names no source (one of before 8.00.00).
+phase deletes each one whose S3 metadata names the erased source, every version; leaves another source's; and judges a
+JSON upload whose head names no source (one of before 8.00.00) by the legacy sweep's record, listing it without one.
 """
 from __future__ import annotations
 
 from typing import Any, Final
 from unittest.mock import patch
+
+import pytest
 
 from jobs.retention import handler, orphan_uploads
 from jobs.retention.test.conftest import BUCKET, erasure_job, erasure_rows, raw_keys
@@ -79,3 +81,41 @@ def test_only_a_whole_source_erasure_walks_it():
     assert orphan_uploads.applies({'mode': 'erase', 'field': 'source', 'source': 'tickets'})
     assert not orphan_uploads.applies({'mode': 'erase', 'field': 'email', 'source': 'tickets'})
     assert not orphan_uploads.applies({'mode': 'retention'})
+
+
+def test_a_headless_json_upload_the_sweep_recorded_as_the_sources_goes_and_anothers_stays(aws, worker_context):
+    """(G92) The legacy sweep's record (scripts/retention/attribute_json_uploads.py) decides a headless JSON upload:
+    on the old code both stayed listed for review."""
+    others = f'raw/json_upload/{DAY}/job-5.json'
+    _put(aws, HEADLESS_JSON, None, versions=2)
+    _put(aws, others, None)
+    for key, source in ((HEADLESS_JSON, 'tickets'), (others, 'surveys')):
+        aws['aggregates'].put_item(Item=orphan_uploads.ledger_row(key, source, 'import_run', '2026-12-28T00:00:00Z'))
+
+    handler.handle_event(erasure_job(aws, JOB_ID, 'source', 'tickets', legal_basis=BASIS, source='tickets'),
+                         worker_context)
+
+    job, _ = erasure_rows(aws, JOB_ID)
+    assert (raw_keys(aws), 'files_needing_review' in job, job['deleted_objects']) == ({others}, False, 1)
+
+
+def test_a_record_never_decides_a_file_whose_head_names_a_source(aws):
+    """The head wins: a record naming the erased source does not delete another source's named file."""
+    _put(aws, NAMED_JSON, 'surveys')
+    aws['aggregates'].put_item(Item=orphan_uploads.ledger_row(NAMED_JSON, 'tickets', 'items', '2026-12-28T00:00:00Z'))
+    run = _run()
+    walker = orphan_uploads.OrphanUploads(run, aws['s3'], BUCKET, None, aws['aggregates'])
+
+    cursor = walker.step(None)
+    while cursor is not None:
+        cursor = walker.step(cursor)
+
+    assert (raw_keys(aws), run['deleted_objects']) == ({NAMED_JSON}, 0)
+
+
+def test_a_ledger_row_takes_only_a_known_basis_and_a_source():
+    assert orphan_uploads.ledger_row('k', 's', 'items', 't') == {
+        'pk': 'UPLOAD_SOURCE', 'sk': 'k', 'source_id': 's', 'basis': 'items', 'recorded_at': 't'}
+    for bad in (('k', 's', 'guess'), ('k', '', 'items'), ('', 's', 'items')):
+        with pytest.raises(ValueError, match='not a ledger row'):
+            orphan_uploads.ledger_row(*bad, 't')

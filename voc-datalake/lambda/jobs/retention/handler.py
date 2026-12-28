@@ -1695,7 +1695,8 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_RAW: _sweep_raw,
     PHASE_ORPHAN_UPLOADS: lambda walk, cursor: _step_walk(
         walk, PHASE_ORPHAN_UPLOADS, cursor,
-        orphan_uploads.OrphanUploads(walk.run, walk.s3, RAW_DATA_BUCKET, _migration_copy(walk)).step),
+        orphan_uploads.OrphanUploads(walk.run, walk.s3, RAW_DATA_BUCKET, _migration_copy(walk),
+                                     walk.aggregates).step),
     PHASE_LINEAGE: _mark_lineage,
     PHASE_REGISTRIES: _check_registries,
     PHASE_BRIEF_CITATIONS: lambda walk, cursor: _step_walk(
