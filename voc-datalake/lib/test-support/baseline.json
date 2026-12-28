@@ -436,14 +436,14 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "c4168540ca0028730cf98e6e9e237d558cca7e5e865a9ac18093ce20bf7fdac1",
+      "templateSha256": "82695085f36833b445db095b612122924a136044da489a5d735181436f140402",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
-          "AWS::ECR::Repository RepositoryName = voc-eng-java-kms-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-node-kms-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-python-kms-<AWS::AccountId>-<AWS::Region>",
-          "AWS::ECR::Repository RepositoryName = voc-eng-rust-kms-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-java-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-node-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-python-<AWS::AccountId>-<AWS::Region>",
+          "AWS::ECR::Repository RepositoryName = voc-eng-rust-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::EventBus Name = voc-engineering-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",
           "AWS::Events::Rule Name = voc-agent-heartbeat-schedule-<AWS::AccountId>-<AWS::Region>",
