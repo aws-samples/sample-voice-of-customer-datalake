@@ -11,7 +11,7 @@ import pytest
 from moto import mock_aws
 
 from shared import review_date_index as index
-from shared.test.moto_tables import create_pk_sk_table, gsi
+from shared.test.moto_tables import create_pk_sk_table, gsi, moto_pk_sk_table
 from shared.time_budget import WalkBudget
 from shared.ws_repo import WorkspaceScope
 
@@ -66,8 +66,7 @@ def test_the_marks_are_one_row_per_scope():
 
 @pytest.fixture
 def aggregates():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates-review-index')
+    yield from moto_pk_sk_table('voc-aggregates-review-index')
 
 
 class Clock:

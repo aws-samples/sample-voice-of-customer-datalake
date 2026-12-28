@@ -8,13 +8,12 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from moto import mock_aws
 
 from shared import ingest_tables, participants_intake, participants_store
 from shared.participants_intake import collect_people
 from shared.participants_settings import settings_key
 from shared.participants_store import REASON_EXTERNAL
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.test_participant_settings_workspace import closed_to_outsiders_in_a
 from shared.ws_repo import WorkspaceScope
 
@@ -39,8 +38,7 @@ class _Recorded:
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('voc-participants')
+    yield from moto_pk_sk_table('voc-participants')
 
 
 @pytest.fixture

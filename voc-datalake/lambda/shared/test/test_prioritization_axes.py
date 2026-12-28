@@ -3,11 +3,10 @@ from decimal import Decimal
 from typing import Any, ClassVar
 
 import pytest
-from moto import mock_aws
 
 from shared import prioritization_axes as axes_mod
 from shared.exceptions import ConflictError, ValidationError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 def _axis(axis_id: str, weight: Any = 10, *, direction='higher_better', archived=False, label=None):
@@ -203,8 +202,7 @@ class TestPublicAxes:
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
 
 
 class TestWriteConfig:

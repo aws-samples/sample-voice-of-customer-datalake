@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import pytest
 from boto3.dynamodb.conditions import Key
-from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'conversations' / 'backfill_conversants.py'
@@ -27,8 +26,7 @@ def backfill():
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('conversations')
+    yield from moto_pk_sk_table('conversations')
 
 
 def _seed(table) -> None:

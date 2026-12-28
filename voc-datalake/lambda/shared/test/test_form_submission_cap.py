@@ -6,11 +6,10 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from moto import mock_aws
 
 from shared import form_submission_cap as cap
 from shared.exceptions import TooManyRequestsError, ValidationError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 NOW = datetime(2026, 12, 26, 9, 30, tzinfo=UTC)
 #: A form that keeps the default limit, and one an admin raised (as DynamoDB hands it back: a Decimal).
@@ -20,8 +19,7 @@ RAISED = {cap.LIMIT_ATTRIBUTE: Decimal(25_000), cap.SET_BY_ATTRIBUTE: 'sub-ad', 
 
 @pytest.fixture
 def aggregates():
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
 
 
 def _count(table, form_id: str, now: datetime = NOW) -> int:

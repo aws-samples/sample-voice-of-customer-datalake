@@ -9,7 +9,7 @@ import pytest
 from moto import mock_aws
 
 from shared import workspace_deletes as deletes
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace_credentials import delete_parameters, list_parameter_names
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -18,8 +18,7 @@ OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def _now() -> datetime:

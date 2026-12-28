@@ -6,15 +6,13 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-import boto3
 import pytest
-from moto import mock_aws
 
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
 from shared import briefing_subscription as subscription
 from shared.project_access import Caller
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 A = WorkspaceScope('ws_01M9ARCS2EFQAKPB5HH2WG2Q6T')
@@ -25,8 +23,7 @@ ANA = Caller(subject='sub-ana', username='ana')
 @pytest.fixture
 def table(monkeypatch):
     monkeypatch.setenv('ALLOWED_ORIGIN', 'https://voc.example.com')
-    with mock_aws():
-        yield create_pk_sk_table('aggregates', boto3.resource('dynamodb', region_name='us-east-1'))
+    yield from moto_pk_sk_table('aggregates')
 
 
 def test_subscribing_in_a_workspace_writes_only_its_rows_and_links_to_it(table):

@@ -6,14 +6,12 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, Final
 
-import boto3
 import pytest
-from moto import mock_aws
 
 from shared import document_share as ds
 from shared.project_keys import deployment_link_registry_key, review_link_key, review_link_registry_key
 from shared.test.migrate_scripts import loaded_script
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
 
@@ -32,8 +30,7 @@ def command():
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-projects', boto3.resource('dynamodb', region_name='us-east-1'))
+    yield from moto_pk_sk_table('test-projects')
 
 
 def _seed(table: Any) -> dict[str, dict[str, str]]:

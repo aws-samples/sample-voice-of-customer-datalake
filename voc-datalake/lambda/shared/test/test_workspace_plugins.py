@@ -3,9 +3,8 @@ from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace_plugins import PLUGIN_PARTITION_PREFIX, plugin_partition, workspaces_with_plugin
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -15,8 +14,7 @@ THIRD_WS = 'ws_3MZ7N2K4P6Q8R0S1T2V3W4X5Y6'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def _enable(table, plugin_id: str, *workspaces: str) -> None:

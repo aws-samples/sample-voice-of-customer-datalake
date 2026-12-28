@@ -10,7 +10,6 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 import pytest
-from moto import mock_aws
 
 from shared.participants_intake import collect_people
 from shared.participants_settings import (
@@ -23,7 +22,7 @@ from shared.participants_settings import (
 from shared.participants_store import REASON_EXTERNAL, upsert_person
 from shared.scoped_keys import scoped_pk
 from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -40,8 +39,7 @@ def _pk_sk(key: Mapping[str, str]) -> tuple[str, str]:
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-participants')
+    yield from moto_pk_sk_table('voc-participants')
 
 
 # ---- the form ----

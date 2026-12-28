@@ -4,11 +4,10 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from moto import mock_aws
 
 from shared import feedback_partitions as partitions
 from shared.batch_get import BATCH_GET_ATTEMPTS
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.trial_state import PAUSED_AT, TRIAL
 from shared.workspace import WorkspaceContext
 from shared.ws_repo import (
@@ -206,8 +205,7 @@ def _scan_every_page(repo, **kwargs) -> tuple[list[str], list[dict]]:
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-feedback')
+    yield from moto_pk_sk_table('voc-feedback')
 
 
 class TestWorkspaceTable:

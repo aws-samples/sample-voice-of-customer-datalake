@@ -31,10 +31,9 @@ from unittest.mock import MagicMock, call
 import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import reprocess_jobs as jobs
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.reprocess_jobs_fixtures import NOW
 from shared.test.reprocess_jobs_fixtures import present as _present
 from shared.test.reprocess_jobs_fixtures import start as _start
@@ -54,8 +53,7 @@ OTHER_FAILURE = ClientError(
 
 @pytest.fixture(scope='module')
 def _moto_table():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates-reprocess-mutation')
+    yield from moto_pk_sk_table('test-aggregates-reprocess-mutation')
 
 
 @pytest.fixture

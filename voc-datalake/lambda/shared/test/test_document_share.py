@@ -10,7 +10,6 @@ import hashlib
 from datetime import UTC, datetime
 
 import pytest
-from moto import mock_aws
 
 from shared import document_share as ds
 from shared.document_comments import comments_pk
@@ -22,7 +21,7 @@ from shared.review_share_audience import (
     share_key,
     share_key_id,
 )
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 NOW = 1_800_000_000
 SERIES = {'series_id': 'ser_' + 'a' * 24, 'document_type': 'prfaq', 'base_title': 'Launch'}
@@ -42,8 +41,7 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 def _index_key(project_id='p1'):

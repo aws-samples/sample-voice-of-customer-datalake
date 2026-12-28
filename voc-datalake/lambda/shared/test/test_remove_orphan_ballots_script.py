@@ -6,9 +6,8 @@ from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
-from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table, partition_items
+from shared.test.moto_tables import moto_pk_sk_table, partition_items
 from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
@@ -24,8 +23,7 @@ def script():
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _board(table: Any, pk: str) -> None:

@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import project_writes
 from shared.project_writes import (
@@ -12,7 +11,7 @@ from shared.project_writes import (
     put_project_item_and_increment,
 )
 from shared.test.clock import frozen_clock
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 META_KEY = {'pk': 'PROJECT#p1', 'sk': 'META'}
 CHILD_KEY = {'pk': 'PROJECT#p1', 'sk': 'DOC#new'}
@@ -22,8 +21,7 @@ CHILD_KEY = {'pk': 'PROJECT#p1', 'sk': 'DOC#new'}
 def projects_table():
     # One moto table for the module: creating a table costs ~0.8 s per test,
     # and every test here writes the same two keys, which _empty_table clears.
-    with mock_aws():
-        yield create_pk_sk_table('test-project-writes')
+    yield from moto_pk_sk_table('test-project-writes')
 
 
 @pytest.fixture(autouse=True)

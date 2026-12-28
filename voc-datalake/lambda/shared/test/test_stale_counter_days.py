@@ -10,11 +10,10 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from moto import mock_aws
 
 from shared import stale_counter_days as stale
 from shared import workspace_deletes
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -22,8 +21,7 @@ OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 @pytest.fixture
 def workspaces() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def test_the_row_sits_beside_the_delete_job_rows_lockstep_with_workspace_deletes():

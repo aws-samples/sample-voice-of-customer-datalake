@@ -8,20 +8,18 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY, MIGRATED_TO, MalformedMark
 from shared.platform_workspaces import create_default, migrating_default, new_workspace_id
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 AT = '2026-12-08T13:00:00+00:00'
 
 
 @pytest.fixture(name='workspaces')
 def workspaces_table() -> Iterator:
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def _set_status(workspaces, ws: str, status: str) -> None:

@@ -16,12 +16,11 @@ from typing import Any
 
 import pytest
 from boto3.dynamodb.conditions import Key
-from moto import mock_aws
 
 from shared import document_comments as dc
 from shared.document_review import run_review
 from shared.project_keys import comments_pk, project_pk
-from shared.test.moto_tables import create_pk_sk_table, partition_items
+from shared.test.moto_tables import moto_pk_sk_table, partition_items
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -34,8 +33,7 @@ DOCUMENT = {'document_id': 'doc_1', 'version': 1, 'content': 'Parcels arrive lat
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-projects-test')
+    yield from moto_pk_sk_table('voc-projects-test')
 
 
 def _name(scope) -> str:

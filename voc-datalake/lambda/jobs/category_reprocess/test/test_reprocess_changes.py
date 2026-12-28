@@ -10,12 +10,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from jobs.category_reprocess import handler
 from jobs.category_reprocess.test.test_handler import feedback_item
 from shared import reprocess_changes as changes
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -26,8 +25,7 @@ BEFORE = {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'feedback_id': 'f1', 'source_
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
 
 
 def test_labels_are_kept_before_and_after_and_a_reviews_words_are_only_named():

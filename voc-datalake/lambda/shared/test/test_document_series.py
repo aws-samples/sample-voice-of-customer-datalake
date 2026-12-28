@@ -6,11 +6,10 @@ series id, the commentable-type gate, the document lookup and ``plain_text``.
 import re
 
 import pytest
-from moto import mock_aws
 
 from shared import document_series as series
 from shared.exceptions import NotFoundError, ValidationError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 def _doc(document_id, *, document_type='prfaq', base='Launch', version=1, content='Body'):
@@ -22,8 +21,7 @@ def _doc(document_id, *, document_type='prfaq', base='Launch', version=1, conten
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 # ── series_id / series_of ───────────────────────────────────────────────────

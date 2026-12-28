@@ -5,10 +5,9 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from moto import mock_aws
 
 from shared import agents_on
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 A = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA'
 B = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB'
@@ -17,8 +16,7 @@ C = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PC'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('agents')
+    yield from moto_pk_sk_table('agents')
 
 
 def test_a_marked_workspace_is_listed_once_with_its_latest_since(table):

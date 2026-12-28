@@ -7,11 +7,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 import pytest
-from moto import mock_aws
 
 from shared import prototype_pins
 from shared.prototype_pins import MAX_PINS_LISTED, list_pins, list_pins_page, new_pin_id, pin_key
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 FORM: Final = prototype_pins.pin_form_id('proto_1')
@@ -21,8 +20,7 @@ START: Final = datetime(2026, 12, 1, tzinfo=UTC)
 
 @pytest.fixture
 def aggregates() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
 
 
 def _stored(table: Any, count: int, *, workspace: WorkspaceScope | None = None, status: str = 'open') -> list[str]:

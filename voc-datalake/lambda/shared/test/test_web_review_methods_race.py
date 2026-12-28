@@ -10,10 +10,9 @@ from typing import Any, Final
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared.ingest_tables import DeploymentTable
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.web_review_methods import (
     REVISION_FIELD,
     SAVE_ATTEMPTS,
@@ -36,8 +35,7 @@ def at(minutes: int) -> str:
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 class RaceOnFirstRead:

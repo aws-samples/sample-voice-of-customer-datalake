@@ -15,12 +15,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from agents.decision_mail import handler, message, recipients, request
 from shared import agent_decision_mail as mail
 from shared import agents_store, outbound_mail
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 AGENT_ID = 'ag_0123456789ab'
@@ -70,8 +69,7 @@ def _row(username: str, sub: str, *, language: str = 'en', site: str = SITE) -> 
 
 @pytest.fixture
 def aggregates():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 @pytest.fixture

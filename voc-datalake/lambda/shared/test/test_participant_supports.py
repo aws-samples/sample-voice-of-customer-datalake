@@ -12,12 +12,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
-from moto import mock_aws
 
 from shared import participant_supports
 from shared.digests import sha256_hex
 from shared.exceptions import ConfigurationError, ConflictError, ServiceError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace import WorkspaceContext
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -28,8 +27,7 @@ ADDRESS = 'Rhea@Example.com'
 @pytest.fixture
 def aggregates(monkeypatch) -> Any:
     monkeypatch.setenv(participant_supports.RETENTION_FUNCTION_ENV, 'voc-retention-test')
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _context() -> WorkspaceContext:

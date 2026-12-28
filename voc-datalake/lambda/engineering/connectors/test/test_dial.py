@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from engineering.connectors.broker import Broker, NotNow
 from engineering.connectors.dial import WaysOfWorking
@@ -14,13 +13,12 @@ from engineering.connectors.hosts import Unavailable
 from engineering.connectors.identity import Caller
 from engineering.connectors.test.fakes import BRANCH, RUN, STARTER, TREE, FakeHost, FakeLedger, connector
 from shared.ai_mode import set_ai_mode
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 @pytest.mark.parametrize('mode', ['human_driven', 'ai_assisted', 'ai_driven'])

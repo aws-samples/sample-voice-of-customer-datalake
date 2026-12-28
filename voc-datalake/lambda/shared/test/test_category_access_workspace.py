@@ -6,13 +6,12 @@ B; and a request that names no workspace reads the deployment's row as before. A
 from __future__ import annotations
 
 import pytest
-from moto import mock_aws
 
 from shared import category_access as ca
 from shared import category_gate
 from shared.api import clear_categories_cache
 from shared.project_access import Caller
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -23,8 +22,7 @@ SUB = 'sub-ren'
 @pytest.fixture
 def table():
     clear_categories_cache()
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
     clear_categories_cache()
 
 

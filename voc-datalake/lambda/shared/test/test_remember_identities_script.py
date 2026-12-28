@@ -8,10 +8,9 @@ from types import SimpleNamespace
 from typing import Any, Final
 
 import pytest
-from moto import mock_aws
 
 from shared import identity_rows
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'remember_identities.py'
@@ -27,8 +26,7 @@ def script():
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _user(username: str, **attributes: str) -> dict[str, Any]:

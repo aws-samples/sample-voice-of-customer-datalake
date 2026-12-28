@@ -3,10 +3,9 @@ writes are really evaluated (a mock cannot refuse a write)."""
 from datetime import timedelta
 
 import pytest
-from moto import mock_aws
 
 from shared import reprocess_jobs as jobs
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.reprocess_jobs_fixtures import NOW
 from shared.test.reprocess_jobs_fixtures import present as _present
 from shared.test.reprocess_jobs_fixtures import start as _start
@@ -14,8 +13,7 @@ from shared.test.reprocess_jobs_fixtures import start as _start
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates-reprocess')
+    yield from moto_pk_sk_table('test-aggregates-reprocess')
 
 
 def _started(table, now=NOW, **overrides) -> dict:

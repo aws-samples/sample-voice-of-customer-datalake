@@ -7,12 +7,11 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import design_references as dr
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
 from shared.model_pick import NO_MODEL, NoModelAvailable
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 class _Resp(requests.Response):
@@ -63,8 +62,7 @@ def _stored(table, ref_id='ref_0123456789ab') -> dict:
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _ref(table, ref_id='ref_0123456789ab', **attrs):

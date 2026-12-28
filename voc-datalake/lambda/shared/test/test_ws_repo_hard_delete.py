@@ -8,7 +8,7 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import create_pk_sk_table, moto_pk_sk_table
 from shared.ws_repo import (
     BATCH_WRITE_ATTEMPTS,
     MAX_BATCH_WRITE_ITEMS,
@@ -304,8 +304,7 @@ class TestTheVersionedObjectDelete:
 
 @pytest.fixture
 def control():
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def _rows(table) -> set[tuple[str, str]]:

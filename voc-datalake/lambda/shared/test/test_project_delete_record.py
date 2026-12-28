@@ -8,7 +8,6 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from moto import mock_aws
 
 from shared.project_delete_record import (
     UNKNOWN_DELETE_TIME,
@@ -16,7 +15,7 @@ from shared.project_delete_record import (
     project_delete_recorded,
     record_missing_project_delete,
 )
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 META = {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'status': 'deleted',
         'deletion_started_at': '2026-11-20T10:00:00+00:00', 'deleted_at': '2026-11-20T10:00:00+00:00'}
@@ -25,8 +24,7 @@ ADMIN = {'sub': 'admin-sub-1', 'kind': 'admin'}
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 def _rows(table: Any) -> list[dict]:

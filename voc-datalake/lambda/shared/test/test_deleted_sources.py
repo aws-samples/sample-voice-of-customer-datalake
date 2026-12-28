@@ -3,10 +3,9 @@ from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared.deleted_sources import MAX_DELETED_SOURCES, DeletedSource, mark_citing_documents
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 NOW = '2026-11-03T12:00:00+00:00'
 PK = 'PROJECT#p1'
@@ -14,8 +13,7 @@ PK = 'PROJECT#p1'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 def _put(table, sk: str, **fields) -> None:

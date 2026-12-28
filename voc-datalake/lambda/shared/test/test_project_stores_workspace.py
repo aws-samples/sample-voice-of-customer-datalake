@@ -37,7 +37,7 @@ from shared.project_access import Caller
 from shared.project_keys import NotPerWorkspaceError, document_keys, personas_index_pk, project_pk, project_type_pk
 from shared.project_tables import iter_project_rows
 from shared.scoped_query import query_partition
-from shared.test.moto_tables import create_pk_sk_table, create_projects_table_with_type_index
+from shared.test.moto_tables import create_projects_table_with_type_index, moto_pk_sk_table
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -53,8 +53,7 @@ BY_TYPE = 'gsi1-by-type'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-projects-test')
+    yield from moto_pk_sk_table('voc-projects-test')
 
 
 def _pk(scope) -> str:

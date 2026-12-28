@@ -2,21 +2,19 @@
 from unittest.mock import MagicMock
 
 import pytest
-from moto import mock_aws
 
 from shared import category_access as ca
 from shared import category_gate
 from shared.api import clear_categories_cache
 from shared.exceptions import AuthorizationError
 from shared.project_access import ACTING_SUBJECT_CLAIM, Caller
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 @pytest.fixture
 def table():
     clear_categories_cache()
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
     clear_categories_cache()
 
 

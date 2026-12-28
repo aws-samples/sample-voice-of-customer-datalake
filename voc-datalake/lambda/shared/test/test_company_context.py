@@ -1,16 +1,14 @@
 """moto-backed tests for shared/company_context.py: reads and prompt blocks against a real
 DynamoDB table (validation and exact wording live in test_company_context_mutation.py)."""
 import pytest
-from moto import mock_aws
 
 from shared import company_context as cc
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _objective(**overrides):

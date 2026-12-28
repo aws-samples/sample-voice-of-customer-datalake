@@ -9,9 +9,8 @@ import sys
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py'
@@ -28,8 +27,7 @@ def quiet(monkeypatch):
 
 @pytest.fixture
 def aggregates():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 def _run(table, *, plugin: str = 'webscraper', started: datetime, status: str = 'running', pk: str | None = None):

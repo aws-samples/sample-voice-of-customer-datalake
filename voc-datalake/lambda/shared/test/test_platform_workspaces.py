@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared.exceptions import ConflictError, ValidationError
 from shared.platform_workspaces import (
@@ -22,7 +21,7 @@ from shared.platform_workspaces import (
     new_workspace_id,
     parse_new_workspace,
 )
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace import is_workspace_id
 from shared.workspace_ids import RESERVED_WORKSPACE_SLUGS
 
@@ -34,8 +33,7 @@ ACME = NewWorkspace(name='Acme Outfitters', slug='acme')
 
 @pytest.fixture
 def table() -> Iterator:
-    with mock_aws():
-        yield create_pk_sk_table('workspaces')
+    yield from moto_pk_sk_table('workspaces')
 
 
 def _partition(table, pk):

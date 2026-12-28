@@ -9,11 +9,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from moto import mock_aws
 
 from shared import held_messages
 from shared.held_messages import HeldMessage
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace_deletes import job_key
 from shared.ws_repo import WorkspaceScope
 
@@ -26,8 +25,7 @@ BODY = json.dumps({'id': 'rev-1', 'source_platform': 'webscraper', 'text': 'The 
 
 @pytest.fixture
 def workspaces() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-workspaces')
+    yield from moto_pk_sk_table('test-workspaces')
 
 
 def _job(workspaces, status: str, phase: str = 'fence', ws: str = WS) -> None:

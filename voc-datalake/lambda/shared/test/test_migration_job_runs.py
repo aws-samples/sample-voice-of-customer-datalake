@@ -8,11 +8,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from moto import mock_aws
 
 from shared import scheduled_runs as runs
 from shared.test.migrate_scripts import loaded_script
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py'
@@ -26,8 +25,7 @@ def quiet():
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 def _row(table, sk: str, started: datetime, ends_by: datetime, *, ended: datetime | None = None,

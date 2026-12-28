@@ -11,9 +11,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from moto import mock_aws
 
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py'
@@ -35,8 +34,7 @@ def quiet():
 
 @pytest.fixture
 def history():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 class _Bucket:

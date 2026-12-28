@@ -8,11 +8,10 @@ from datetime import date
 from typing import Any, Final
 
 import pytest
-from moto import mock_aws
 
 from briefing.launches import scope_launches
 from shared.release_watch import CARD_RECENT_DAYS, release_window
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
 TODAY: Final = date(2026, 12, 20)
@@ -35,8 +34,7 @@ def _decision(table: Any, project_id: str, doc_id: str, launched_at: str | None,
 
 @pytest.fixture
 def projects() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 def test_a_public_projects_launch_in_the_window_is_one(projects):

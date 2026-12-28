@@ -6,11 +6,10 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
-from moto import mock_aws
 
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.platform_workspaces import LISTING_PK, NewWorkspace, create_workspace, listing_sort_key
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.trial_state import (
     DEFAULT_TRIAL_DAYS,
     NewTrial,
@@ -40,8 +39,7 @@ PACK = {'forms': ['workshop', 'micro_feedback'], 'categories': True, 'playbooks'
 
 @pytest.fixture
 def table() -> Iterator:
-    with mock_aws():
-        yield create_pk_sk_table('workspaces')
+    yield from moto_pk_sk_table('workspaces')
 
 
 def _create(table, *, days=30, ws=WS, name='Acme Trial', slug='acme-trial'):

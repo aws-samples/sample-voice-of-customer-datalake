@@ -8,11 +8,10 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
-from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.test_migrate_cutover_mark import VERIFIED, MarkingStore, _kinds, _run
 from shared.test.test_migrate_cutover_run import (  # noqa: F401  (run_script: a fixture, taken by name)
     HOLDER,
@@ -23,8 +22,7 @@ from shared.test.test_migrate_cutover_run import (  # noqa: F401  (run_script: a
 
 @pytest.fixture(name='workspaces')
 def workspaces_table() -> Iterator:
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def test_the_freezes_delete_refuses_while_a_mark_exists_and_keeps_the_row(script, workspaces):

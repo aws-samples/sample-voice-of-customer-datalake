@@ -8,11 +8,10 @@ from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import migration_lock as lock
 from shared.source_erasure import STALE_AFTER
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 ME, OTHER = 'erasure-run-1', 'migration-m2-page'
@@ -20,8 +19,7 @@ ME, OTHER = 'erasure-run-1', 'migration-m2-page'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 def _row(table):

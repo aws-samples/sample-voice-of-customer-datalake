@@ -9,7 +9,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import (
@@ -19,7 +18,7 @@ from shared.migration_mark import (
     branch_skip,
     deployment_branch_closed,
 )
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 DEFAULT_WS = 'ws_01M9ARCS2EFQAKPB5HH2WG2Q6T'
 THROTTLED = ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow'}}, 'GetItem')
@@ -30,8 +29,7 @@ MARK_READ = {'Key': MARK_KEY, 'ConsistentRead': True, 'ProjectionExpression': '#
 
 @pytest.fixture(name='workspaces')
 def workspaces_table() -> Iterator:
-    with mock_aws():
-        yield create_pk_sk_table('voc-workspaces')
+    yield from moto_pk_sk_table('voc-workspaces')
 
 
 def _reads(table: MagicMock) -> list[dict]:

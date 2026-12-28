@@ -12,12 +12,11 @@ from datetime import UTC, datetime
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import document_comments as dc
 from shared.aws import is_conditional_check_failure
 from shared.exceptions import ValidationError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 SERIES_ID = 'ser_' + 'a' * 24
 DOCUMENT = {'document_id': 'd2', 'version': 2}
@@ -26,8 +25,7 @@ MEMBER = dc.user_author('member-sub', 'Mia Member')
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('projects')
+    yield from moto_pk_sk_table('projects')
 
 
 def _item(*, author=MEMBER, text='A comment', anchor=None, share_id=''):

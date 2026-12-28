@@ -6,13 +6,11 @@ from collections.abc import Iterator
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
-import boto3
 import pytest
-from moto import mock_aws
 
 from shared import project_object_retry as retry
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, project_meta_key
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.workspace import WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
@@ -24,8 +22,7 @@ TWIN: Final = 'voc-projects-assist'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        yield create_pk_sk_table('test-projects', boto3.resource('dynamodb', region_name='us-east-1'))
+    yield from moto_pk_sk_table('test-projects')
 
 
 @pytest.fixture

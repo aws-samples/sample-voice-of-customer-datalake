@@ -12,11 +12,10 @@ from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import scheduled_runs as runs
 from shared.test.migrate_scripts import loaded_script
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.repo_paths import repo_root
 
 NOW = datetime(2026, 12, 6, 14, 0, tzinfo=UTC)
@@ -26,8 +25,7 @@ ENDED = NOW + timedelta(minutes=2)
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('voc-aggregates')
+    yield from moto_pk_sk_table('voc-aggregates')
 
 
 def _rows(table) -> list[dict]:

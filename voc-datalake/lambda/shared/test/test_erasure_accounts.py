@@ -13,12 +13,11 @@ from unittest.mock import patch
 
 import pytest
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import erasure_accounts, identity_rows
 from shared.digests import sha256_hex
 from shared.exceptions import ConflictError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 APP: Final = 'us-east-1_App'
 BOARD: Final = 'us-east-1_Board'
@@ -62,8 +61,7 @@ class _Pools:
 
 @pytest.fixture
 def aggregates() -> Any:
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _job(aggregates: Any, **row: Any) -> None:
