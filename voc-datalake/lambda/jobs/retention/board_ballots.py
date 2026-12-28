@@ -152,9 +152,6 @@ EMPTIED_FOR: Final = timedelta(days=1)
 BOARD_PAGE: Final = 100
 #: A signed-in reviewer's segment of a ballot's key.
 USER_KIND: Final = USER_BALLOT_KIND
-#: The deployment's own board is walked first by the deployment's job: the cursor's ``DEPLOYMENT`` part (the name
-#: project_people.py's walk gives its own), then ``DEPLOYMENT_DONE``.
-DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
 #: The route a setup is listed by on the job's review list (a workspace's under ``ws/{ws}/``), as a product
 #: description is (project_people.py): a label kept without its editor's sub that matches the person's name.
 SETUP_ROUTE: Final = 'prioritization/config'
