@@ -47,6 +47,13 @@ def _guard(table: WorkspaceTable) -> dict:
     return table.get_item(brand_guard_key(SCOPE), ConsistentRead=True).get('Item') or {}
 
 
+def _saving_rival_co_is_refused(table: WorkspaceTable) -> None:
+    """A webscraper list naming the brand ``rival-co`` is refused as a brand removed (a 409)."""
+    with pytest.raises(ConflictError) as raised:
+        save_configs(table, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
+    assert str(raised.value) == BRAND_REMOVED
+
+
 class TestTheSourceSave:
     def test_a_list_naming_no_brand_adds_no_check(self):
         assert brand_guard_check(SCOPE, _list(None, None)) is None
@@ -72,9 +79,7 @@ class TestTheSourceSave:
     def test_a_brand_the_guard_dropped_is_a_409_and_nothing_is_written(self, table):
         """The race G225 closes: the route checked the list before an admin's drop landed; the guard refuses."""
         table.put_item({**brand_guard_key(SCOPE), 'brands': ['other'], 'rev': 'r1'})
-        with pytest.raises(ConflictError) as raised:
-            save_configs(table, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
-        assert str(raised.value) == BRAND_REMOVED
+        _saving_rival_co_is_refused(table)
         assert read_config_row(table, 'webscraper') is None
 
     def test_a_list_naming_no_brand_saves_whatever_the_guard_holds(self, table):
@@ -144,9 +149,7 @@ class TestTheBrandListSave:
     def test_after_a_drop_a_source_naming_the_brand_cannot_be_saved(self, table):
         guard_brand_list(table, {'rival-co', 'other'}, set())
         guard_brand_list(table, {'other'}, {'rival-co', 'other'})
-        with pytest.raises(ConflictError) as raised:
-            save_configs(table, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
-        assert str(raised.value) == BRAND_REMOVED
+        _saving_rival_co_is_refused(table)
 
     def test_a_guard_with_no_readable_rev_never_locks_the_list(self, table):
         table.put_item({**brand_guard_key(SCOPE), 'brands': ['other']})
