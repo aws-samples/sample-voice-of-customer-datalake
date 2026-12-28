@@ -12,6 +12,9 @@
     // read as text by lambda/api/test/test_widget_config_type_lockstep.py and feedbackFormTypes.test.ts.
     "src/api/feedbackFormsV2Types.ts!",
     "scripts/fix-i18n.mjs",
+    // Run by test-api.sh (and by hand) to sign a test user in over SRP; its test is run by validate.sh with node.
+    "scripts/cognito-id-token.mjs",
+    "scripts/cognito-id-token.test.mjs",
     "scripts/i18n-check.test.mjs",
     "scripts/set-nested.test.mjs",
     "scripts/fix-i18n-helpers.test.mjs",

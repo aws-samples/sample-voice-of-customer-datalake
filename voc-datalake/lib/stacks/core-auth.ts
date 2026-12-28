@@ -175,8 +175,12 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   // User Pool Client
   const userPoolClient = userPool.addClient('VocWebClient', {
     userPoolClientName: ctx.uniqueName('voc-web-client'),
-    // `user` = the choice-based USER_AUTH flow, which passkey sign-in uses.
-    authFlows: { userPassword: true, userSrp: true, user: true },
+    // `userSrp` = the SPA's password sign-in (Amplify's default USER_SRP_AUTH, and the scripts' SRP helper
+    // frontend/scripts/cognito-id-token.mjs); `user` = the choice-based USER_AUTH flow, which passkey sign-in uses.
+    // No USER_PASSWORD_AUTH (8.00.00): nothing signs in with it, and AWS recommends SRP, which "doesn't send any
+    // passwords over the network" (docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html).
+    // The pool's PASSWORD first factor still admits USER_AUTH's plain PASSWORD challenge: Cognito does not split it.
+    authFlows: { userSrp: true, user: true },
     oAuth: {
       flows: {
         authorizationCodeGrant: true,

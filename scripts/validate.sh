@@ -258,6 +258,7 @@ def tsc  frontend,frontend-static           "knip --production: frontend"       
 def tsc  stream,stream-static               "knip: stream Lambda"                'cd "$STREAM" && npx knip --no-progress'
 def tsc  stream,stream-static               "knip --production: stream Lambda"   'cd "$STREAM" && npx knip --no-progress --config "$KNIP_PROD" --production --strict'
 def tsc  frontend,frontend-static           "node: frontend i18n script tests"   'cd "$FRONTEND" && node scripts/i18n-check.test.mjs && node --test scripts/set-nested.test.mjs scripts/fix-i18n-helpers.test.mjs'
+def tsc  frontend,frontend-static           "node: SRP sign-in script tests"     'cd "$FRONTEND" && node --test scripts/cognito-id-token.test.mjs'
 # Every key the source uses exists in English, and no locale misses/adds keys (untranslated values only warn).
 def tsc  frontend,frontend-static           "node: frontend i18n audit"          'cd "$FRONTEND" && { out="$(node scripts/i18n-check.mjs)" || { printf "%s\n" "$out"; exit 1; }; }'
 # Every fetchApi call site in the SPA has a dev-mock route that answers it (frontend/mock-coverage.json).

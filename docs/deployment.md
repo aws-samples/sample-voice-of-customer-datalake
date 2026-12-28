@@ -2320,6 +2320,18 @@ protection first; the KMS key is scheduled for deletion with
 `aws kms schedule-key-deletion`), or deploy the new copy with a different
 `-c deploymentPrefix=<prefix>`, which gives every resource a new name.
 
+### App sign-in flows
+
+The web app client (`lib/stacks/core-auth.ts`) allows `ALLOW_USER_SRP_AUTH` (the password sign-in, Amplify's
+default), `ALLOW_USER_AUTH` (choice-based sign-in, which passkeys use) and `ALLOW_REFRESH_TOKEN_AUTH`. Since 8.00.00 it
+no longer allows the plain-password `ALLOW_USER_PASSWORD_AUTH`: SRP proves the password without sending it, and AWS
+recommends it over the plain flow
+([Cognito: authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)).
+`aws cognito-idp initiate-auth --auth-flow USER_PASSWORD_AUTH` is therefore refused; a script that needs an id token
+runs `node frontend/scripts/cognito-id-token.mjs <UserPoolId> <UserPoolClientId> <username>` with the password in
+`VOC_TEST_PASS` (Amplify's SRP in Node; `scripts/test-api.sh` does this). The pool's `PASSWORD` first factor covers
+both the plain and the SRP challenge of `USER_AUTH`, and Cognito cannot allow one without the other.
+
 ### Passkeys
 
 The app user pool offers **opt-in passkeys** (WebAuthn): after sign-in the app
@@ -2367,8 +2379,9 @@ and no email codes, so the flag adds no cost.
   Check this once on your deployment before you rely on it: Cognito documents that people cannot turn a factor off
   themselves while MFA is required, and the administrator's call is the recovery path. Turning the flag off and
   deploying is the fallback that always works.
-- **Scripted sign-ins.** `scripts/test-api.sh` and the production e2e suite sign in with a password alone, so they
-  cannot sign in to a deployment that requires MFA.
+- **Scripted sign-ins.** `scripts/test-api.sh` (SRP, through `frontend/scripts/cognito-id-token.mjs`) and the
+  production e2e suite (the sign-in page) sign in with a password alone, so they cannot sign in to a deployment that
+  requires MFA.
 - **The board pool is unchanged** (an emailed code; Cognito refuses required MFA there), and so is everything a board
   or review-link visitor sees.
 - cdk-nag's `AwsSolutions-COG2` passes on the app pool, so its acknowledgement is withdrawn there with the flag on.

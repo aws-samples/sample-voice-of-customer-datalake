@@ -40,10 +40,16 @@ describe('app user pool passkeys', () => {
     expect(onlyProperties(template, 'AWS::Cognito::UserPool', APP_POOL).WebAuthnRelyingPartyID).toStrictEqual(siteDomain);
   });
 
-  it('gives the web client the USER_AUTH flow, keeping password and SRP sign-in', () => {
+  it('gives the web client SRP and the USER_AUTH flow, never plain-password sign-in (8.00.00)', () => {
+    // The SPA signs in with SRP or USER_AUTH (frontend/src/services/auth.ts); the scripts use SRP too
+    // (frontend/scripts/cognito-id-token.mjs). No client of the app pool may offer a plain-password flow.
     expect(onlyProperties(template, 'AWS::Cognito::UserPoolClient', APP_CLIENT).ExplicitAuthFlows).toStrictEqual(
-      ['ALLOW_USER_PASSWORD_AUTH', 'ALLOW_USER_SRP_AUTH', 'ALLOW_USER_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'],
+      ['ALLOW_USER_SRP_AUTH', 'ALLOW_USER_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'],
     );
+    for (const client of Object.values(template.findResources('AWS::Cognito::UserPoolClient'))) {
+      expect(client.Properties.ExplicitAuthFlows ?? []).not.toContain('ALLOW_USER_PASSWORD_AUTH');
+      expect(client.Properties.ExplicitAuthFlows ?? []).not.toContain('ALLOW_ADMIN_USER_PASSWORD_AUTH');
+    }
   });
 
   it('names no localhost OAuth URL in a production deployment', () => {

@@ -729,8 +729,10 @@ All Lambdas use ARM64 (Graviton) architecture for better price/performance.
 ### Post-Deployment API Validation
 
 **ALWAYS validate API endpoints after deployment** using the test script (`voc-datalake/scripts/test-api.sh`). It
-signs in as `VOC_TEST_USER` (default `deployment-test`) with `VOC_TEST_PASS` (required) and reads the endpoints from
-the stacks in the credentials' region:
+signs in as `VOC_TEST_USER` (default `deployment-test`) with `VOC_TEST_PASS` (required) over SRP
+(`voc-datalake/frontend/scripts/cognito-id-token.mjs`, so `npm install` in `frontend/` first: the web client allows no
+plain-password `USER_PASSWORD_AUTH` flow since 8.00.00) and reads the endpoints from the stacks in the credentials'
+region:
 
 ```bash
 # From voc-datalake/: run full API validation (includes the streaming API at {api}/chat/stream)
@@ -751,9 +753,8 @@ PASSWORD="Example!2025"
 # ✅ CORRECT - single quotes prevent expansion
 PASSWORD='Example!2025'
 
-# ✅ CORRECT - for AWS CLI auth-parameters with special chars
-aws cognito-idp initiate-auth \
-  --auth-parameters 'USERNAME=user,PASSWORD=Pass!word123'
+# ✅ CORRECT - read a password into the environment without echo or history (never put one on a command line)
+read -rs VOC_TEST_PASS && export VOC_TEST_PASS
 ```
 
 ### Manual Streaming API Test
@@ -765,19 +766,17 @@ conversation history. For a prefixed deployment, the stacks are `<prefix>-VocCor
 
 ```bash
 # Get endpoints from CloudFormation
+USER_POOL_ID=$(aws cloudformation describe-stacks --stack-name VocCoreStack \
+  --query 'Stacks[0].Outputs[?OutputKey==`UserPoolId`].OutputValue' --output text)
 CLIENT_ID=$(aws cloudformation describe-stacks --stack-name VocCoreStack \
   --query 'Stacks[0].Outputs[?OutputKey==`UserPoolClientId`].OutputValue' --output text)
 API_URL=$(aws cloudformation describe-stacks --stack-name VocApiStack \
   --query 'Stacks[0].Outputs[?OutputKey==`ApiEndpoint`].OutputValue' --output text)
 
-# Get Cognito token. The password is your test user's own, from the environment: never commit one.
-# Note: Create test user first with aws cognito-idp admin-create-user
-TOKEN=$(aws cognito-idp initiate-auth \
-  --client-id "$CLIENT_ID" \
-  --auth-flow USER_PASSWORD_AUTH \
-  --auth-parameters "USERNAME=deployment-test,PASSWORD=$VOC_TEST_PASS" \
-  --query 'AuthenticationResult.IdToken' \
-  --output text)
+# Get a Cognito id token over SRP (the web client allows no plain-password flow). The password is your test user's
+# own, read from VOC_TEST_PASS: never commit one, never pass it as an argument.
+# Note: Create test user first with aws cognito-idp admin-create-user, and sign in once in the web app to set its password
+TOKEN=$(node voc-datalake/frontend/scripts/cognito-id-token.mjs "$USER_POOL_ID" "$CLIENT_ID" deployment-test)
 
 # Test streaming API — expect RUN_STARTED, CUSTOM assistant.context, TEXT_MESSAGE_* events, RUN_FINISHED
 curl -N -X POST "${API_URL%/}/chat/stream" \
