@@ -15,6 +15,7 @@ from shared.project_delete_record import (
     project_delete_recorded,
     record_missing_project_delete,
 )
+from shared.test.delete_record_refusals import delete_record_rows
 from shared.test.moto_tables import moto_pk_sk_table
 
 META = {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'status': 'deleted',
@@ -27,15 +28,11 @@ def table() -> Iterator[Any]:
     yield from moto_pk_sk_table('projects')
 
 
-def _rows(table: Any) -> list[dict]:
-    return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
-
-
 def test_a_missing_row_is_written_once_with_the_deletes_own_time(table):
     assert record_missing_project_delete(table, 'p1', META, actor=ADMIN, reason='late') is True
     assert record_missing_project_delete(table, 'p1', META, actor=ADMIN, reason='late') is False
     assert [(row['sk'], row['deleted_at'], row['reason'], row['actor'], 'recorded_at' in row)
-            for row in _rows(table)] == [('project#p1', META['deleted_at'], 'late', ADMIN, True)]
+            for row in delete_record_rows(table)] == [('project#p1', META['deleted_at'], 'late', ADMIN, True)]
 
 
 def test_a_row_under_its_own_key_counts_whatever_the_window(table):
@@ -58,7 +55,7 @@ def test_an_older_row_in_the_finish_window_counts_and_one_outside_does_not(table
 def test_a_meta_with_no_usable_time_writes_unknown_not_a_guess(table):
     meta = {key: value for key, value in META.items() if key != 'deleted_at'}
     assert record_missing_project_delete(table, 'p1', meta, actor=ADMIN, reason='late') is True
-    assert [row['deleted_at'] for row in _rows(table)] == [UNKNOWN_DELETE_TIME]
+    assert [row['deleted_at'] for row in delete_record_rows(table)] == [UNKNOWN_DELETE_TIME]
 
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -91,14 +88,14 @@ def test_a_workspace_projects_missing_row_is_written_once_under_its_own_key_nami
     meta = {**META, 'pk': f'WS#{WS}#PROJECT#p1'}
     assert (_workspace_record(table, meta), _workspace_record(table, meta)) == (True, False)
     assert [(row['sk'], row['target'], row['deleted_at'], row['reason'], 'recorded_at' in row)
-            for row in _rows(table) if row['sk'] != 'project#p1'] == [
+            for row in delete_record_rows(table) if row['sk'] != 'project#p1'] == [
         (f'project#{WS}#p1', {'project_id': 'p1', 'workspace': WS}, META['deleted_at'], 'late', True)]
 
 
 def test_a_workspace_projects_meta_with_no_usable_time_writes_unknown(table):
     meta = {key: value for key, value in META.items() if key != 'deleted_at'}
     assert _workspace_record(table, meta) is True
-    assert [row['deleted_at'] for row in _rows(table)] == [UNKNOWN_DELETE_TIME]
+    assert [row['deleted_at'] for row in delete_record_rows(table)] == [UNKNOWN_DELETE_TIME]
 
 
 @pytest.mark.parametrize(('value', 'expected'), [

@@ -19,9 +19,9 @@ from moto import mock_aws
 from shared import leases
 from shared.shared_secret_writes import LEASE_NAME
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import repo_root, scoped_script
+from shared.test.repo_paths import repo_script, scoped_script
 
-_SCRIPT = repo_root() / 'scripts' / 'plugins' / 'orphan_secret_keys.py'
+_SCRIPT = repo_script('plugins', 'orphan_secret_keys.py')
 SECRET = 'voc-datalake/api-credentials'
 PLUGINS = ['webscraper', 'app_reviews_ios', 'github_issues']
 STORED = {

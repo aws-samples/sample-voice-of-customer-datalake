@@ -52,6 +52,11 @@ def refused_delete_records() -> Any:
     return patch('shared.delete_audit._put_new', side_effect=throttled_put())
 
 
+def delete_record_rows(table: Any) -> list[dict[str, Any]]:
+    """Every delete record of ``table``, whole, read strongly consistent (a scan: the rows' own order)."""
+    return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == DELETE_RECORDS_PK]
+
+
 def delete_records(table: Any) -> list[tuple[str, str]]:
     """Every delete record of ``table``, as ``(kind, sk)`` pairs in order."""
     rows = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': DELETE_RECORDS_PK})['Items']

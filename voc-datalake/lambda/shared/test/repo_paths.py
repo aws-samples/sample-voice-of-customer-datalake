@@ -40,6 +40,11 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
+def repo_script(*parts: str) -> Path:
+    """The standalone script at ``voc-datalake/scripts/<parts>``, to load with ``scoped_script``."""
+    return repo_root().joinpath('scripts', *parts)
+
+
 def cdk_model_allowlist_source() -> str:
     """The CDK model allowlist, the TypeScript side of several Python pins."""
     return (repo_root() / 'lib' / 'utils' / 'model-allowlist.ts').read_text(encoding='utf-8')

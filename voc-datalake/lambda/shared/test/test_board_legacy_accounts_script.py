@@ -20,9 +20,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared.test.repo_paths import repo_root, scoped_script
+from shared.test.repo_paths import repo_script, scoped_script
 
-_SCRIPT = repo_root() / 'scripts' / 'ops' / 'board_legacy_accounts.py'
+_SCRIPT = repo_script('ops', 'board_legacy_accounts.py')
 POOL = 'us-east-1_board'
 BEFORE = datetime(2026, 10, 29, tzinfo=UTC)
 

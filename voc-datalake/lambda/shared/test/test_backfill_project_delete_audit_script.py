@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from moto import mock_aws
 
+from shared.test.delete_record_refusals import delete_record_rows
 from shared.test.moto_tables import create_projects_table_with_type_index
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -50,10 +51,6 @@ def table() -> Iterator[Any]:
         yield projects
 
 
-def _audits(table: Any) -> list[dict]:
-    return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
-
-
 def test_the_dry_run_lists_the_finished_deletes_with_no_row_and_writes_nothing(table):
     before = table.scan(ConsistentRead=True)['Items']
     missing, written = backfill.run(table, apply=False)
@@ -65,7 +62,7 @@ def test_the_dry_run_lists_the_finished_deletes_with_no_row_and_writes_nothing(t
 def test_apply_writes_each_missing_row_marked_as_backfilled_by_the_operator(table):
     lines: list[str] = []
     _missing, written = backfill.run(table, apply=True, operator=OPERATOR, report=lines.append)
-    rows = {row['sk']: row for row in _audits(table) if row['sk'] in ('project#gone', 'project#timeless')}
+    rows = {row['sk']: row for row in delete_record_rows(table) if row['sk'] in ('project#gone', 'project#timeless')}
     assert (written, lines) == (2, ['gone: recorded', 'timeless: recorded'])
     assert [(rows[sk]['reason'], rows[sk]['actor'], 'recorded_at' in rows[sk]) for sk in sorted(rows)] == [
         (backfill.BACKFILL_REASON, {'sub': OPERATOR, 'kind': 'operator'}, True)] * 2
@@ -78,7 +75,7 @@ def test_apply_touches_no_project_and_no_other_row(table):
     before = [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] != 'AUDIT#delete']
     backfill.run(table, apply=True, operator=OPERATOR, report=lambda _line: None)
     assert [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] != 'AUDIT#delete'] == before
-    assert sorted(row['sk'] for row in _audits(table)) == [
+    assert sorted(row['sk'] for row in delete_record_rows(table)) == [
         '2026-11-20T10:02:00+00:00#0123abcd', 'project#gone', 'project#kept', 'project#timeless']
 
 

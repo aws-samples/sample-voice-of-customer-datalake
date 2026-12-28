@@ -14,6 +14,7 @@ from unittest.mock import patch
 import pytest
 from moto import mock_aws
 
+from shared.test.delete_record_refusals import delete_record_rows
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -52,10 +53,6 @@ def _keys(table: Any, *, audit: bool = False) -> list[tuple[str, str]]:
     return sorted((row['pk'], row['sk']) for row in rows if (row['pk'] == 'AUDIT#delete') == audit)
 
 
-def _audits(table: Any) -> list[dict]:
-    return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
-
-
 def test_the_dry_run_counts_the_retired_rows_by_scope_and_writes_nothing(table):
     before = table.scan(ConsistentRead=True)['Items']
     report = retired.run(table, apply=False)
@@ -72,7 +69,7 @@ def test_apply_deletes_exactly_the_retired_rows(table):
 
 def test_each_delete_is_recorded_with_ids_only_never_a_hash_or_a_key(table):
     retired.run(table, apply=True, operator=OPERATOR)
-    audits = _audits(table)
+    audits = delete_record_rows(table)
     targets = sorted(sorted(row['target'].items()) for row in audits)
     digest = retired._record_ids(retired.RetiredRow({'pk': 'MCPTOKEN#p1', 'sk': f'HASH#{SECRET_HASH}'}, None, None))
     assert targets == sorted([[('token_id', 'tok_old1')], [('row_digest', digest['row_digest'])],
@@ -88,10 +85,10 @@ def test_each_delete_is_recorded_with_ids_only_never_a_hash_or_a_key(table):
 
 def test_a_second_run_finds_nothing_and_writes_nothing(table):
     retired.run(table, apply=True, operator=OPERATOR)
-    audits = _audits(table)
+    audits = delete_record_rows(table)
     report = retired.run(table, apply=True, operator=OPERATOR)
     assert (report.found, report.deleted, report.records_written) == ({}, 0, 0)
-    assert _audits(table) == audits
+    assert delete_record_rows(table) == audits
 
 
 def test_a_run_stopped_after_a_record_writes_no_second_one(table):
@@ -105,7 +102,7 @@ def test_a_run_stopped_after_a_record_writes_no_second_one(table):
                                reason=retired.RECORD_REASON)
     report = retired.run(table, apply=True, operator=OPERATOR)
     assert (report.deleted, report.records_written, report.already_recorded) == (3, 2, 1)
-    assert len(_audits(table)) == 3
+    assert len(delete_record_rows(table)) == 3
 
 
 def test_nothing_is_deleted_when_its_record_cannot_be_written(table):
