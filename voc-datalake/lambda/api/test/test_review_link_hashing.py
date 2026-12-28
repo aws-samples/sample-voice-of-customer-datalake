@@ -14,20 +14,13 @@ from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from review_world import BOARD_POOL, FIRST_DRAFT, OWNER, SHARE, review_projects
 
 from shared import document_share
 from shared.project_keys import comments_pk
 from shared.review_share_audience import share_key, share_key_id
-from shared.test.moto_tables import create_pk_sk_table
 
-BOARD_POOL = 'us-east-1_boardpool'
-APP_POOL = 'us-east-1_testpool'
-OWNER = {'sub': 'owner-sub', 'email': 'owner@corp.example', 'name': 'Olive Owner'}
-DOC = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1', 'document_id': 'd1', 'document_type': 'prfaq', 'version': 1,
-       'title': 'Launch (v1)', 'base_title': 'Launch', 'content': 'First draft of the launch.',
-       'created_at': '2026-10-01T00:00:00+00:00'}
-SHARE = '/projects/p1/documents/d1/share'
+DOC = FIRST_DRAFT
 LEGACY_ID = 'shr_' + '7' * 32
 
 
@@ -52,13 +45,7 @@ class _Reads:
 
 @pytest.fixture
 def table(monkeypatch) -> Iterator[Any]:
-    monkeypatch.setenv('BOARD_USER_POOL_ID', BOARD_POOL)
-    monkeypatch.setenv('APP_USER_POOL_ID', APP_POOL)
-    with mock_aws():
-        projects = create_pk_sk_table('projects')
-        projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'P',
-                                'owner_sub': 'owner-sub', 'visibility': 'private', 'members': {}})
-        projects.put_item(Item=DOC)
+    with review_projects(monkeypatch, {}) as projects:
         yield projects
 
 

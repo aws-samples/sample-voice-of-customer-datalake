@@ -4,6 +4,8 @@ A generation route answers ``methodology`` (the upstream steps it skips) and sto
 job config; a PR/FAQ / PRD reads feedback unless the body turns it off; a prototype with no
 PRD and no PR/FAQ is refused before any job (409)."""
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -14,9 +16,10 @@ from shared.category_access import CategoryScope
 SCOPE = CategoryScope(all=True, categories=frozenset())
 
 
-def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any], items: list[dict]):
-    from projects_handler import lambda_handler
-    event = api_gateway_event(method='POST', path=path, path_params={'project_id': 'p1'}, body=body)
+@contextmanager
+def generation_stubs(items: list[dict]) -> Iterator[MagicMock]:
+    """The projects handler's generation routes with what they reach stubbed (the category scope, the project, its
+    methodology items ``items``, the feedback checks, the job, the Step Functions start); yields ``create_job``."""
     with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
             patch('projects_handler._require_project_exists'), \
             patch('projects_handler._methodology_items', return_value=items), \
@@ -27,6 +30,13 @@ def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any], it
             patch('projects_handler.boto3.client', return_value=MagicMock()), \
             patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': 'arn:sm:research',
                                       'DOCUMENT_STATE_MACHINE_ARN': ''}):
+        yield create_job
+
+
+def _call(api_gateway_event, lambda_context, path: str, body: dict[str, Any], items: list[dict]):
+    from projects_handler import lambda_handler
+    event = api_gateway_event(method='POST', path=path, path_params={'project_id': 'p1'}, body=body)
+    with generation_stubs(items) as create_job:
         response = lambda_handler(event, lambda_context)
     config = create_job.call_args.args[3] if create_job.call_args else None
     return response['statusCode'], json.loads(response['body']), config

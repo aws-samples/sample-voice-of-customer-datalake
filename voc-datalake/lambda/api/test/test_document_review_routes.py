@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from review_world import BOARD_POOL, FIRST_DRAFT, OWNER, SHARE, review_projects
 
 from shared import document_share
 from shared.converse import ConverseResult
@@ -21,19 +21,13 @@ from shared.test.delete_record_refusals import delete_records, refusing_delete_r
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
-BOARD_POOL = 'us-east-1_boardpool'
-APP_POOL = 'us-east-1_testpool'
-OWNER = {'sub': 'owner-sub', 'email': 'owner@corp.example', 'name': 'Olive Owner'}
 EDITOR = {'sub': 'editor-sub', 'email': 'ed@corp.example', 'name': 'Ed Editor'}
 VIEWER = {'sub': 'viewer-sub', 'email': 'vi@corp.example', 'name': 'Vi Viewer'}
 STRANGER = {'sub': 'stranger-sub', 'email': 'st@corp.example'}
-V1 = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d1', 'document_id': 'd1', 'document_type': 'prfaq', 'version': 1,
-      'title': 'Launch (v1)', 'base_title': 'Launch', 'content': 'First draft of the launch.',
-      'created_at': '2026-10-01T00:00:00+00:00'}
+V1 = FIRST_DRAFT
 V2 = {**V1, 'sk': 'PRFAQ#d2', 'document_id': 'd2', 'version': 2, 'title': 'Launch (v2)',
       'content': 'Second draft of the launch.', 'created_at': '2026-10-02T00:00:00+00:00'}
 COMMENTS = '/projects/p1/documents/d1/comments'
-SHARE = '/projects/p1/documents/d1/share'
 
 
 def _reviewer(email='rev@partner.example', *, pool=BOARD_POOL, verified='true'):
@@ -43,15 +37,8 @@ def _reviewer(email='rev@partner.example', *, pool=BOARD_POOL, verified='true'):
 
 @pytest.fixture
 def table(monkeypatch) -> Iterator:
-    monkeypatch.setenv('BOARD_USER_POOL_ID', BOARD_POOL)
-    monkeypatch.setenv('APP_USER_POOL_ID', APP_POOL)
-    with mock_aws():
-        projects = create_pk_sk_table('projects')
-        projects.put_item(Item={
-            'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'P', 'owner_sub': 'owner-sub',
-            'visibility': 'private',
-            'members': {'editor-sub': {'role': 'editor'}, 'viewer-sub': {'role': 'viewer'}}})
-        projects.put_item(Item=V1)
+    members = {'editor-sub': {'role': 'editor'}, 'viewer-sub': {'role': 'viewer'}}
+    with review_projects(monkeypatch, members) as projects:
         projects.put_item(Item=V2)
         projects.put_item(Item={**V1, 'sk': 'DOC#c1', 'document_id': 'c1', 'document_type': 'custom'})
         with ExitStack() as stack:
@@ -480,7 +467,6 @@ def aggregates(request):
     """
     request.getfixturevalue('table')
     from shared import ai_mode
-    from shared.test.moto_tables import create_pk_sk_table
 
     rows = create_pk_sk_table('aggregates')
 
@@ -852,7 +838,6 @@ def _revise_job(**overrides):
 @pytest.fixture
 def jobs(request):
     """The jobs table the PUT reads the pass from (the moto world of ``table``, with ``documents``)."""
-    from shared.test.moto_tables import create_pk_sk_table
 
     request.getfixturevalue('documents')
     rows = create_pk_sk_table('jobs')

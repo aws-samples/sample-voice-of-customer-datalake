@@ -7,27 +7,16 @@ from unittest.mock import patch
 
 import pytest
 from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
+from test_methodology_routes import SCOPE, generation_stubs
 
 from shared import decision_records
-from shared.category_access import CategoryScope
-
-SCOPE = CategoryScope(all=True, categories=frozenset())
 
 
 def _config(api_gateway_event, lambda_context, path: str, body: dict[str, Any], *, autonomous: bool) -> dict:
     from projects_handler import lambda_handler
     event = api_gateway_event(method='POST', path=path, path_params={'project_id': 'p1'}, body=body)
     with patch('projects_handler._inherits_board_requests', return_value=autonomous), \
-            patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
-            patch('projects_handler._require_project_exists'), \
-            patch('projects_handler._methodology_items', return_value=[]), \
-            patch('projects_handler.ensure_research_feedback'), \
-            patch('projects_handler.ensure_document_feedback'), \
-            patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
-            patch('projects_handler.invoke_lambda_async'), \
-            patch('projects_handler.boto3.client'), \
-            patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': 'arn:sm:research',
-                                      'DOCUMENT_STATE_MACHINE_ARN': ''}):
+            generation_stubs([]) as create_job:
         response = lambda_handler(event, lambda_context)
     assert response['statusCode'] == 200, json.loads(response['body'])
     return create_job.call_args.args[3]

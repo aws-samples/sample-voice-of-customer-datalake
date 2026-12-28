@@ -25,7 +25,7 @@ from test_decision_routes_workspace import world as decision_world
 from test_project_routes_workspace import BEA, ED, NOW, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, World, _rows
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
-from world_parts import refusing_reads
+from world_parts import assert_no_workspace_before_any_read, refusing_reads
 
 import projects_handler
 from shared import category_gate, document_lineage, document_lineage_routes, persona_grounding_routes
@@ -114,12 +114,8 @@ def test_the_lineage_route_is_a_threaded_family_with_its_isolation_cases():
 @pytest.mark.parametrize(('claims', 'ws'), [(ED, WS_B), (OTTO, WS_A), (DAN, WS_A)],
                          ids=['another-workspaces-header', 'a-non-member', 'the-deployments-admins'])
 def test_an_outsider_gets_the_404_of_no_workspace_before_any_read(world, bucket, claims, ws):
-    before = _rows(world.table)
-    with _no_reads():
-        answers = {_call(world, claims, P_A, each) == (404, {'success': False, 'error': 'Workspace not found'})
-                   for each in (ws, WS_NONE)}
-    assert answers == {True}
-    assert _rows(world.table) == before
+    assert_no_workspace_before_any_read(lambda header: _call(world, claims, P_A, header), (ws, WS_NONE),
+                                        _no_reads(), lambda: _rows(world.table))
     assert bucket.prefixes == []
 
 

@@ -40,6 +40,7 @@ from board_scope import deployment_board
 from botocore.exceptions import ClientError
 
 from shared import project_gate as _gate_module
+from shared.prioritization_ballots import merged_ballot
 
 PARTITION = 'PRIORITIZATION'
 #: (8.00.00, G164) Where a ballot is written: the ballots' own partition (shared/prioritization_ballots.py).
@@ -250,10 +251,7 @@ class FakeAggregatesTable(ConditionalFakeTable):
         """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition over one written
         before in the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
         sort_key = f'BALLOT#{row_id}#user:{subject}'
-        old, new = self.items.get((PARTITION, sort_key)), self.items.get((BALLOTS_PARTITION, sort_key))
-        if old is None and new is None:
-            return None
-        return {**(old or {}), **(new or {})}
+        return merged_ballot(self.items.get((PARTITION, sort_key)), self.items.get((BALLOTS_PARTITION, sort_key)))
 
     def ballot(self, row_id, subject) -> dict:
         """The stored ballot; failing here names the missing record."""

@@ -30,7 +30,7 @@ from test_decision_routes_workspace import world as decision_world
 from test_project_routes_workspace import BEA, ED, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, World, _rows
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
-from world_parts import refusing_reads
+from world_parts import assert_no_workspace_before_any_read, refusing_reads
 
 import projects_handler
 from shared import persona_grounding, persona_grounding_routes
@@ -139,12 +139,8 @@ def test_every_threaded_grounding_route_has_its_isolation_case():
 def _assert_the_404_of_no_workspace_before_any_read(world: World, name: str, claims: dict, ws: str) -> None:
     """``claims`` naming ``ws`` get, for A's project, the answer of a workspace id naming no workspace: nothing read
     (``_no_reads``), nothing written."""
-    before = _rows(world.table)
-    with _no_reads():
-        answers = {_call(world, name, claims, P_A, each) == (404, {'success': False, 'error': 'Workspace not found'})
-                   for each in (ws, WS_NONE)}
-    assert answers == {True}
-    assert _rows(world.table) == before
+    assert_no_workspace_before_any_read(lambda header: _call(world, name, claims, P_A, header), (ws, WS_NONE),
+                                        _no_reads(), lambda: _rows(world.table))
 
 
 @pytest.mark.parametrize('name', sorted(ROUTES))
