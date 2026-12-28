@@ -563,7 +563,8 @@ before deploying over 7.09.05 or earlier.
   1,057,239 bytes): the converter writes them compact, compacts them losslessly (`scripts/compact-template.mjs`:
   joins as one `Fn::Sub`, implied `DependsOn`, default deletion policies, short export names, unused metadata), and
   stops the build when one is past the limit (a warning at 90 %). It no longer writes an S3 code location beside a
-  container-image Lambda's image.
+  container-image Lambda's image, no longer reads digits of a CDK export name's hash as the account (which broke the
+  imports of VocCoreStack's exports), and fails the build when an import names no converted stack's export.
 
 ### Security
 
@@ -602,6 +603,20 @@ before deploying over 7.09.05 or earlier.
   pinned to the vetted public addresses.
 - **A project-pinned MCP token** gets no feedback form tools, and its feedback reads leave out the stored contact
   fields. Agent decision emails are sent only from `-c emailFrom` and re-check each person in Cognito first.
+- **Marketplace subscriptions are held to named listings.** The Bedrock model-agreement provider (VocCoreStack) and the
+  Fable data-retention resource (VocProcessingStack) may subscribe the account only to the Marketplace products of
+  the models they agree to (`aws-marketplace:ProductId`, `lib/utils/marketplace-product-ids.ts`), never to any
+  product; every `aws-marketplace:Subscribe` must carry that condition.
+- **CORS preflights answer the site's own origin** (with `Vary: Origin`); only the feedback widget's four public
+  routes, which run on customers' own sites, still answer `*`. `.kiro/steering/structure.md` lists every
+  unauthenticated route with its caller, its control and its preflight origin.
+- **No plain-password sign-in on the web app client.** It keeps SRP, choice-based sign-in (passkeys) and refresh;
+  `scripts/test-api.sh` signs in over SRP with `frontend/scripts/cognito-id-token.mjs` (the password read from
+  `VOC_TEST_PASS`, never put on a command line) ([deployment.md → App sign-in flows](docs/deployment.md#app-sign-in-flows)).
+- **App passwords need at least 15 characters** (was 8), with MFA on or off, as NIST SP 800-63B-4 asks of a
+  single-factor password; the sign-in page (new password, reset password) and Account → Change password check it too.
+- Log groups and the ECR repositories keep AWS-managed encryption by decision: the deployment's one customer-managed
+  key stays for the customer data stores, and no other key is managed.
 
 ### Upgrade notes
 
@@ -776,6 +791,17 @@ before deploying over 7.09.05 or earlier.
   bucket's access), `WriteAuditFailures`, `AggregatesMismatch`, `PiiCheckPending`, `FeedbackStoredUnenriched` and
   `RetentionUnscopedRowsSkipped`. Outside us-east-1, the old `CustomCrossRegionExport…` log groups stay: give them a
   retention or delete them.
+- **Sign-in scripts:** `scripts/test-api.sh` and any script of yours that ran `aws cognito-idp initiate-auth
+  --auth-flow USER_PASSWORD_AUTH` against the web client are refused after this deploy. Run `npm install` in
+  `voc-datalake/frontend` and use `node frontend/scripts/cognito-id-token.mjs <UserPoolId> <UserPoolClientId>
+  <username>` with the password in `VOC_TEST_PASS` (test-api.sh does this itself).
+- **Passwords:** existing passwords shorter than 15 characters keep working; Cognito checks the policy only when a
+  password is set, changed or reset. The `deployment-test` user needs a password of 15 or more characters the next
+  time it is set; the e2e users (32) and the bootstrapped `admin`'s temporary password (16) already meet it. To make
+  everyone move now, reset their passwords from Administration → Users.
+- **Adding a model:** a new allowlisted model also needs its Marketplace product id in
+  `voc-datalake/lib/utils/marketplace-product-ids.ts` (from the model's card in the Bedrock user guide), or the synth
+  fails.
 
 ## [7.09.05] - 2026-12-24
 
