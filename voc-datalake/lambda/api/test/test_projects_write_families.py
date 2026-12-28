@@ -93,6 +93,8 @@ ELSEWHERE: Final = {
     **dict.fromkeys(('PARTICIPANTS', 'SETTINGS'), "voc-participants (the project links' deletes: api-projects-participant-links.ts)"),
     **dict.fromkeys(('RADARSCAN', 'RADARSCAN#', 'RADAR_OWNED'), "voc-radar: the Radar API's"),
     'CONVERSANTS': f'voc-conversations: {_OTHER_API}',
+    # (8.00.00, G77) shared/prototype_pins.py list_pin_form: put by the feedback forms API before a form's first pin
+    'PIN_FORM_IDS': f'voc-aggregates (the pin form registry): {_OTHER_API}',
     **dict.fromkeys(('WS#', 'USER#', 'SLUG#', 'SLUG#default', 'WORKSPACES', 'FORM#', 'MIGRATION#freeze', 'MIGRATION#mark'), 'voc-workspaces (the workspace-resolution and pin-form lookup policies)'),
 }
 

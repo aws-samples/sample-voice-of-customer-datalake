@@ -253,6 +253,7 @@ WORKERS: dict[str, str] = {
     'jobs/document_merger': STARTED_BY_AN_AUDITED_ROUTE,
     'jobs/persona_generator': f'{STARTED_BY_AN_AUDITED_ROUTE}; a replaced persona is recorded in AUDIT#delete',
     'jobs/persona_importer': STARTED_BY_AN_AUDITED_ROUTE,
+    'jobs/projects_ttl_audit': "it writes only the AUDIT#delete record of each row DynamoDB's TTL removed (G123)",
     'jobs/radar_scan': "other brands' reviews, kept apart, each with its write-once raw copy",
     'jobs/retention': 'a tombstone per deleted item and an AUDIT#retention row per run',
     'jobs/trial_expiry': "each pause audited in the workspace's AUDIT#WS#",

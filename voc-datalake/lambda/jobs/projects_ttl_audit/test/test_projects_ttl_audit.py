@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from aws_lambda_powertools.utilities.batch.exceptions import BatchProcessingError
 from moto import mock_aws
 
 from jobs.projects_ttl_audit import handler
@@ -104,10 +105,23 @@ def test_any_other_record_writes_nothing(table, lambda_context, raw):
 
 def test_a_failed_write_is_the_items_failure_so_the_source_retries_it(lambda_context):
     failing = MagicMock()
+    failing.put_item.side_effect = [None, RuntimeError('throttled')]
+    written = _record(f'DOCSHARE#{SHARE}', 'META', event_id='e-8')
+    removal = _record(f'DCRATE#{SHARE}#abc', '2026-12-01', event_id='e-9')
+
+    with patch.object(handler, 'get_projects_table', return_value=failing):
+        answer = handler.lambda_handler({'Records': [written, removal]}, lambda_context)
+
+    assert answer == {'batchItemFailures': [{'itemIdentifier': 'e-9'}]}
+
+
+def test_a_batch_whose_every_write_failed_is_raised_for_the_source_to_retry(lambda_context):
+    """Powertools' whole-batch failure (raise_on_entire_batch_failure): the invocation fails, the event source retries
+    the batch and bisects it."""
+    failing = MagicMock()
     failing.put_item.side_effect = RuntimeError('throttled')
     removal = _record(f'DOCSHARE#{SHARE}', 'META', event_id='e-9')
 
-    with patch.object(handler, 'get_projects_table', return_value=failing):
-        answer = handler.lambda_handler({'Records': [removal]}, lambda_context)
-
-    assert answer == {'batchItemFailures': [{'itemIdentifier': 'e-9'}]}
+    with patch.object(handler, 'get_projects_table', return_value=failing), \
+            pytest.raises(BatchProcessingError, match='throttled'):
+        handler.lambda_handler({'Records': [removal]}, lambda_context)
