@@ -265,6 +265,25 @@ objects keep the keys below without a prefix. Only the workspace layer, `lambda/
 
 ## API Endpoints
 
+### Unauthenticated routes (all of them)
+
+Every other route carries an authorizer: the Cognito app pool, the board authorizer (app pool + board pool:
+`/feature-requests/*`, `/review/*`) or the MCP token authorizer (`/mcp/global`). The lists below are the review gate
+(`INTENTIONALLY_PUBLIC_ROUTES`, `INTENTIONALLY_PUBLIC_OAUTH_ROUTES` and `INTENTIONALLY_PUBLIC_WEBHOOK_ROUTES` in
+`lib/test-support/api-stack-template.ts`; a route left off fails `api-stack.test.ts`).
+
+| Routes | Called by | What holds them | CORS preflight |
+|--------|-----------|-----------------|----------------|
+| `GET /feedback-forms/{id}/config`, `GET …/iframe`, `POST …/submit`, `POST …/events` | the feedback widget on customers' own sites; a prototype's pin widget (`Origin: null`) | the form id, per-method throttles, the gateway's body models (Feedback Forms below) | `*` (`PUBLIC_WIDGET_ORIGIN`) |
+| `GET /voting-sessions/{session_id}/config`, `POST …/submit` | the SPA's ballot page (`/vote/:sessionId`) | the unguessable session, its cap and expiry, 20 rps / 40 | the site's origin |
+| `POST /unsubscribe` | the SPA's `/unsubscribe` page | the emailed token (hash only stored), 5 rps / 10 | the site's origin |
+| `POST /webhooks/{plugin}`, `POST /webhooks/{plugin}/{ws}` (only for an enabled plugin with a webhook: `github_issues`) | the provider's servers | the provider's signature (HMAC), 10 rps / 20 | none |
+| `GET /.well-known/oauth-protected-resource` (+ `/mcp/global`), `GET /.well-known/oauth-authorization-server`, `GET /.well-known/openid-configuration`, `POST /oauth/register`, `GET /oauth/authorize`, `GET /oauth/callback`, `POST /oauth/token`, `POST /oauth/revoke` | native MCP clients (Kiro, Claude Code, Cursor); a browser reaches `authorize` and `callback` only by navigation | per-method throttles; nothing stored but single-use relay rows; a token counts only after the person's consent (`lib/stacks/api-mcp-oauth.ts`, docs/mcp.md → OAuth sign-in, Global MCP below) | none |
+
+Since 8.00.00 every other preflight answers the site's origin (`https://<frontend>`, `*` only under
+`-c environment=dev`, the API Lambdas' `ALLOWED_ORIGIN`) with `Vary: Origin` (`browserPreflight`,
+`lib/stacks/api-gateway.ts`; `lib/stacks/api-stack-cors-origins.test.ts`).
+
 ### Metrics (metrics_handler.py)
 | Method | Path | Description |
 |--------|------|-------------|
@@ -627,7 +646,7 @@ embeddable widget calls from the customer's own site.
 > proxy without `defaultMethodOptions` defaults to `AuthorizationType: NONE`,
 > which is how form update/delete and submission reads were once public.
 > `api-stack.test.ts` asserts the handler and stack stay in step, and that only
-> the four public routes are unauthenticated.
+> the four public form routes are unauthenticated (the API's whole list: API Endpoints → Unauthenticated routes).
 
 > **Who may do what** (8.00.00; docs/feedback-forms.md → Access to form management, tests in
 > `lambda/api/test/test_feedback_form_access.py`): outside a workspace any signed-in user creates a form (and is its

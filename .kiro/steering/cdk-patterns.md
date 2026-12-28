@@ -144,8 +144,9 @@ throttles on the public routes, ERROR-level execution logs, an access log). Rout
 ```typescript
 const integration = new apigateway.LambdaIntegration(apiLambda);
 // No defaultCorsPreflightOptions: it puts a MOCK OPTIONS on every path-only parent too.
-// Add a preflight only where a browser method lives (addBrowserPreflight in api-gateway.ts).
-const items = addBrowserPreflight(api.root.addResource('items'));
+// Add a preflight only where a browser method lives (addBrowserPreflight in api-gateway.ts), answering the
+// site's origin (gateway.sitePreflight); only the feedback widget's public routes use gateway.widgetPreflight ('*').
+const items = addBrowserPreflight(api.root.addResource('items'), gateway.sitePreflight);
 items.addMethod('GET', integration, authMethodOptions);
 ```
 
