@@ -27,6 +27,7 @@ from engineering.connectors.deps_store import S3DepsStore, deps_event
 from engineering.connectors.lockfiles import Lockfile
 from engineering.connectors.registries import DeadlinePassed, Digests, RegistryBusy
 from engineering.connectors.test.fill_claims import FakeClaims
+from engineering.test.fake_clients import RecordingPuts
 
 CONNECTION = 'conn-1'
 NOW = 1_800_000_000.0
@@ -363,19 +364,16 @@ def test_the_store_writes_create_only_with_the_sha256_and_reads_a_missing_key_as
 
 
 def test_every_put_is_create_only_with_its_sha256_and_a_stat_reads_s3s_checksum_back() -> None:
-    sent: list[dict[str, Any]] = []
     checksum = base64.b64encode(hashlib.sha256(b'tarball').digest()).decode()
 
-    class Recording:
-        def put_object(self, **kwargs: Any) -> None:
-            sent.append({key: value for key, value in kwargs.items() if key != 'Body'})
-
+    class Recording(RecordingPuts):
         def head_object(self, **kwargs: Any) -> dict[str, Any]:
             assert kwargs['ChecksumMode'] == 'ENABLED'
             return {'ContentLength': 7, 'ChecksumSHA256': checksum}
 
-    store = S3DepsStore(Recording(), 'voc-raw-test')
+    client = Recording()
+    store = S3DepsStore(client, 'voc-raw-test')
     store.put_bytes('k', b'tarball', 'application/json')
-    assert sent == [{'Bucket': 'voc-raw-test', 'Key': 'k', 'IfNoneMatch': '*', 'ContentType': 'application/json',
-                     'ChecksumAlgorithm': 'SHA256', 'ChecksumSHA256': checksum}]
+    assert client.sent == [{'Bucket': 'voc-raw-test', 'Key': 'k', 'IfNoneMatch': '*', 'ContentType': 'application/json',
+                            'ChecksumAlgorithm': 'SHA256', 'ChecksumSHA256': checksum}]
     assert store.stat('k') == EntryFile('k', 7, _hash(b'tarball'))

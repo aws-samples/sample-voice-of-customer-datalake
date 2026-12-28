@@ -115,6 +115,12 @@ def client(api: FakeGitHub, clock: Clock | None = None) -> GitHubHost:
     return GitHubHost(lambda _: credential(), api, clock=clock or Clock())
 
 
+def read_pull_requests_only(api: FakeGitHub) -> None:
+    """``api`` minted one token, for reading the repository's pull requests, and was sent one GET alone."""
+    assert api.scopes() == [{'repositories': ['refund-service'], 'permissions': {'pull_requests': 'read'}}]
+    assert [method for method, _path in api.calls()] == ['GET']
+
+
 def decode(part: str) -> Any:
     return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
 

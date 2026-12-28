@@ -14,7 +14,7 @@ from engineering.connectors.hosts import InvalidTarget, PullRequestState, pull_r
 from engineering.connectors.test.gitlab_fakes import FakeGitLab, P
 from engineering.connectors.test.gitlab_fakes import client as gitlab_client
 from engineering.connectors.test.scripted_hosts import answer
-from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, client
+from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, client, read_pull_requests_only
 from engineering.runtime.harness.broker_client import READ_KINDS
 from engineering.runtime.outputs import MAX_FILE_PATCH, PULL_REQUEST_FILES_PAGE
 
@@ -49,8 +49,7 @@ def test_github_reads_a_page_of_a_pull_requests_changed_files_with_a_pull_reques
     assert first == {'path': 'src/new.py', 'previous_path': 'src/old.py', 'status': 'renamed', 'additions': 1,
                      'deletions': 1, 'patch': '@@ -1 +1 @@\n-a\n+b', 'patch_cut': False}
     assert (len(second['patch']), second['patch_cut'], second['previous_path']) == (MAX_FILE_PATCH, True, None)
-    assert api.scopes() == [{'repositories': ['refund-service'], 'permissions': {'pull_requests': 'read'}}]
-    assert [method for method, _path in api.calls()] == ['GET']
+    read_pull_requests_only(api)
 
 
 @pytest.mark.parametrize(('target', 'cursor'), [('.', None), ('src', None), ('7', 'page-2'), ('7', '0')])

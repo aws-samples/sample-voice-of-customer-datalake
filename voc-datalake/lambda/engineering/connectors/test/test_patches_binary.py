@@ -6,7 +6,6 @@ from __future__ import annotations
 import base64
 import zlib
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
@@ -28,6 +27,7 @@ from engineering.connectors.patches import (
 )
 from engineering.connectors.test.fakes import FakeHost
 from engineering.connectors.test.test_patches import BASES, CREATE, DELETE, KEY, MODIFY, PNG, submission, varint
+from engineering.test.fake_clients import RecordingReads
 from engineering.workspace.store import ObjectTooLarge
 
 ENCODED = 'A binary file of the patch is not encoded the way git encodes it.'
@@ -50,27 +50,12 @@ def b85_line(chunk: bytes, lead: bytes | None = None) -> bytes:
     return (lead or letter.encode()) + base64.b85encode(chunk, pad=True)
 
 
-@dataclass
-class Workspace:
-    """The workspace store's one read the reader makes: the patch, or what the store raised."""
-
-    patch: bytes | None = None
-    error: Exception | None = None
-    reads: list[tuple[str, int]] = field(default_factory=list)
-
-    def read_bytes(self, key: str, limit: int) -> bytes | None:
-        self.reads.append((key, limit))
-        if self.error is not None:
-            raise self.error
-        return self.patch
-
-
 def reader(workspace: Any) -> WorkspacePatches:
     return WorkspacePatches(workspace, FakeHost(files=dict(BASES)).file_at)
 
 
 def contents(patch: bytes, **overrides: Any) -> Any:
-    return reader(Workspace(patch)).contents(submission(**overrides))
+    return reader(RecordingReads(patch)).contents(submission(**overrides))
 
 
 def changes(patch: bytes) -> list[tuple[str, str, bytes | None]]:
@@ -235,18 +220,18 @@ def test_a_literal_inflates_to_exactly_its_size(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_the_reader_reads_the_caller_s_key_up_to_the_patch_bound() -> None:
-    workspace = Workspace(MODIFY)
+    workspace = RecordingReads(MODIFY)
     assert reader(workspace).contents(submission()).changed_paths == ('src/refund.py',)
     assert workspace.reads == [(KEY, 6 * MB)]
 
 
 def test_a_patch_over_its_bound_is_refused_naming_the_bound() -> None:
-    patches_ = reader(Workspace(error=ObjectTooLarge('big')))
+    patches_ = reader(RecordingReads(error=ObjectTooLarge('big')))
     assert reason_of(lambda: patches_.contents(submission())) == 'The patch is over 6 MB.'
 
 
 def test_a_lost_connection_to_the_workspace_is_unavailable_saying_retry() -> None:
-    patches_ = reader(Workspace(error=BotoCoreError()))
+    patches_ = reader(RecordingReads(error=BotoCoreError()))
     with pytest.raises(Unavailable) as caught:
         patches_.contents(submission())
     assert caught.value.reason == 'The workspace could not be read; retry.'

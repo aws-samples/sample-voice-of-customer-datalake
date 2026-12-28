@@ -54,6 +54,7 @@ from engineering.connectors.cache_layout import (
 )
 from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoConnection
 from engineering.connectors.test.fill_claims import FakeClaims
+from engineering.test.fake_clients import RecordingPuts
 
 CONNECTION = 'conn-1'
 COMMIT = 'c' * 40
@@ -706,18 +707,13 @@ def test_the_store_reads_ready_by_head_and_writes_it_create_only(aws: Any, tmp_p
 
 
 def test_each_upload_sends_its_sha256_for_s3_to_check(tmp_path: Any) -> None:
-    sent: list[dict[str, Any]] = []
-
-    class Recording:
-        def put_object(self, **kwargs: Any) -> None:
-            sent.append({key: value for key, value in kwargs.items() if key != 'Body'})
-
+    client = RecordingPuts()
     path = tmp_path / 'pack'
     path.write_bytes(b'pack bytes')
     digest = hashlib.sha256(b'pack bytes')
-    S3EntryStore(Recording(), BUCKET).upload('k', str(path), digest.hexdigest())
-    assert sent == [{'Bucket': BUCKET, 'Key': 'k', 'ChecksumAlgorithm': 'SHA256',
-                     'ChecksumSHA256': base64.b64encode(digest.digest()).decode()}]
+    S3EntryStore(client, BUCKET).upload('k', str(path), digest.hexdigest())
+    assert client.sent == [{'Bucket': BUCKET, 'Key': 'k', 'ChecksumAlgorithm': 'SHA256',
+                            'ChecksumSHA256': base64.b64encode(digest.digest()).decode()}]
 
 
 def test_a_ready_write_meeting_another_in_flight_is_tried_again_not_taken_as_existing() -> None:

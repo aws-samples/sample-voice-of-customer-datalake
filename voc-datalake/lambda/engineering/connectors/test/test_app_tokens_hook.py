@@ -18,7 +18,14 @@ from engineering.connectors.app_tokens import AppTokensRefused, parse_request
 from engineering.connectors.connections import app_key_parameter
 from engineering.connectors.test.app_keys import pem
 from engineering.connectors.test.scripted_hosts import answer
-from engineering.connectors.test.test_app_tokens import APP_ID, PREFIX, FakeGitHub, claims, tokens
+from engineering.connectors.test.test_app_tokens import (
+    APP_ID,
+    PREFIX,
+    FakeGitHub,
+    claims,
+    refused_before_any_read,
+    tokens,
+)
 from shared.engineering_scope import SCOPE_FIELD, use_scope
 
 WS = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
@@ -66,10 +73,7 @@ def test_the_request_parses_to_the_app_its_url_and_the_urls_workspace():
     {'action': 'move_hook', 'app_id': APP_ID, SCOPE_FIELD: WS},
 ])
 def test_any_other_address_or_shape_is_refused_before_anything_is_read(event: dict[str, Any]) -> None:
-    with patch.object(app_tokens, 'app_tokens', side_effect=AssertionError('read')) as built, \
-            pytest.raises(AppTokensRefused):
-        app_tokens.lambda_handler(event, None)
-    built.assert_not_called()
+    refused_before_any_read(event)
 
 
 @pytest.mark.parametrize('scope', [OTHER_WS, 'default'])

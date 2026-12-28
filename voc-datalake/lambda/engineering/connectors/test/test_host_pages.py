@@ -14,7 +14,7 @@ from engineering.connectors import handler as connector_handler
 from engineering.connectors.hosts import InvalidTarget
 from engineering.connectors.test.gitlab_fakes import FakeGitLab, P
 from engineering.connectors.test.gitlab_fakes import client as gitlab_client
-from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, answer, client
+from engineering.connectors.test.test_github import API_HOST, REPO, FakeGitHub, answer, client, read_pull_requests_only
 from engineering.connectors.transport import MAX_PULL_REQUEST_BODY, last_page
 from engineering.knowledge.shards import Budget
 from engineering.runtime.harness.broker_client import READ_KINDS
@@ -69,8 +69,7 @@ def test_github_reads_a_page_of_pull_requests_oldest_first_with_a_pull_requests_
     assert (len(second['body']), second['body_cut']) == (MAX_PULL_REQUEST_BODY, True)
     assert 'casey@' not in page.content   # (no author's address is handed to an agent)
     # Read only: a token for reading pull requests, nothing else.
-    assert api.scopes() == [{'repositories': ['refund-service'], 'permissions': {'pull_requests': 'read'}}]
-    assert [method for method, _path in api.calls()] == ['GET']
+    read_pull_requests_only(api)
 
 
 def test_github_names_this_page_the_last_when_no_next_page_follows() -> None:

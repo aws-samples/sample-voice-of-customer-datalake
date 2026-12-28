@@ -28,6 +28,32 @@ class FakeEventBus:
 
 
 @dataclass
+class RecordingPuts:
+    """An S3 client's ``put_object``: each request kept in ``sent``, its ``Body`` left out."""
+
+    sent: list[dict[str, Any]] = field(default_factory=list)
+
+    def put_object(self, **request: Any) -> None:
+        self.sent.append({key: value for key, value in request.items() if key != 'Body'})
+
+
+@dataclass
+class RecordingReads:
+    """The workspace store's ``read_bytes``: each (key, limit) kept in ``reads``, then ``error`` raised when there is
+    one, else ``data`` answered (None: no such object)."""
+
+    data: bytes | None = None
+    error: Exception | None = None
+    reads: list[tuple[str, int]] = field(default_factory=list)
+
+    def read_bytes(self, key: str, limit: int) -> bytes | None:
+        self.reads.append((key, limit))
+        if self.error is not None:
+            raise self.error
+        return self.data
+
+
+@dataclass
 class FakeRows:
     """A low-level DynamoDB client's ``put_item`` and consistent ``get_item`` of one table's rows (``table``), by
     (pk, sk); ``error``: raised by a read instead of its answer."""

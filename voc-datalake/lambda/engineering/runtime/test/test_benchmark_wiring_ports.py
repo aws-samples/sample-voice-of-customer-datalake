@@ -19,6 +19,7 @@ from engineering.runtime.harness.skills import SKILLS
 from engineering.runtime.interface import RuntimeRefused
 from engineering.skills.store import PlatformStep, SkillStore
 from engineering.skills.test.test_store import coach_version, store
+from engineering.test.fake_clients import RecordingReads
 
 __all__ = ['store']   # (the fixture, taken from the store's tests)
 
@@ -56,15 +57,6 @@ class _Budget:
 
 
 @dataclass
-class _Workspace:
-    reads: list[tuple[str, int]] = field(default_factory=list)
-
-    def read_bytes(self, key: str, limit: int) -> bytes | None:
-        self.reads.append((key, limit))
-        return b'{}'
-
-
-@dataclass
 class _Skills:
     recorded: list[tuple[Any, ...]] = field(default_factory=list)
 
@@ -75,7 +67,7 @@ class _Skills:
 def _ports(budget: _Budget | None = None, **overrides: Any) -> Any:
     options: dict[str, Any] = {
         'supervisor': _Supervisor(), 'runtime': object(), 'skills': _Skills(), 'cases': object(),
-        'workspace': _Workspace(), 'budget': budget, 'share': lambda _run: 0.25, 'price_model': lambda role: f'm-{role}',
+        'workspace': RecordingReads(b'{}'), 'budget': budget, 'share': lambda _run: 0.25, 'price_model': lambda role: f'm-{role}',
         'commit': lambda _run: SHA, 'hand_on': lambda _event: None, 'clock': lambda: 0.0, 'sleep': lambda _s: None,
         'time_left': None}
     return ports_for(**{**options, **overrides})
@@ -108,7 +100,7 @@ def test_learns_budget_holds_and_counts_the_sessions_tokens_at_the_skills_model(
 
 
 def test_the_result_is_read_at_its_key_and_recorded_as_the_platforms_step() -> None:
-    workspace, skills = _Workspace(), _Skills()
+    workspace, skills = RecordingReads(b'{}'), _Skills()
     ports = _ports(workspace=workspace, skills=skills)
     with pytest.raises(RuntimeRefused, match='no result key'):
         ports.read(STATE)
@@ -179,5 +171,5 @@ def test_a_version_the_platform_does_not_measure_says_why(store: SkillStore, mon
                                                           change: dict[str, Any], why: str) -> None:
     found = dataclasses.replace(coach_version(store), **change)
     monkeypatch.setattr(SkillStore, 'version', lambda _store, *_where: found)
-    prepared = prepare_with(store, CaseStore(store.client, store.table), _Workspace(), lambda _run: SHA)(STATE)
+    prepared = prepare_with(store, CaseStore(store.client, store.table), RecordingReads(b'{}'), lambda _run: SHA)(STATE)
     assert why in prepared.not_measured

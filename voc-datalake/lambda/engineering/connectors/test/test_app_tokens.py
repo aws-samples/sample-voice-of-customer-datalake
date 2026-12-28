@@ -123,6 +123,11 @@ def claims(authorization: str) -> dict[str, Any]:
      'workspace_id': 'ws-1'},
 ])
 def test_anything_but_its_three_actions_on_their_shapes_is_refused_before_anything_is_read(event: Any) -> None:
+    refused_before_any_read(event)
+
+
+def refused_before_any_read(event: Any) -> None:
+    """``event`` is refused (``AppTokensRefused``) before the handler builds anything that reads."""
     with patch.object(app_tokens, 'app_tokens', side_effect=AssertionError('read')) as built, \
             pytest.raises(AppTokensRefused):
         app_tokens.lambda_handler(event, None)
