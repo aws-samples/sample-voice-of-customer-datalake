@@ -190,6 +190,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -254,6 +257,9 @@
         ],
         "PROJECTS_TABLE": [
           "VocCoreStack/ProjectsTableAA0A2089"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -307,6 +313,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -616,6 +625,9 @@
       "tables": {
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -642,6 +654,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -727,6 +742,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -783,6 +801,9 @@
         ],
         "PROJECTS_TABLE": [
           "VocCoreStack/ProjectsTableAA0A2089"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -828,6 +849,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -966,6 +990,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1012,6 +1039,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1078,13 +1108,27 @@
           "handler": "lambda_handler"
         }
       ],
-      "tables": {},
-      "grants": {},
-      "any_table": [
-        "dynamodb:DeleteItem",
-        "dynamodb:GetItem",
-        "dynamodb:PutItem"
-      ]
+      "tables": {
+        "AGGREGATES_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "PROJECTS_TABLE": [
+          "VocCoreStack/ProjectsTableAA0A2089"
+        ]
+      },
+      "grants": {
+        "VocCoreStack/AggregatesTable0F8EFB12": [
+          "dynamodb:DeleteItem",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
+        ],
+        "VocCoreStack/ProjectsTableAA0A2089": [
+          "dynamodb:DeleteItem",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
+        ]
+      },
+      "any_table": []
     },
     "VocApiStack/WebhookLambdaRole9BFB4813": {
       "entries": [
@@ -1254,6 +1298,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1274,13 +1321,36 @@
           "handler": "lambda_handler"
         }
       ],
-      "tables": {},
-      "grants": {},
-      "any_table": [
-        "dynamodb:GetItem",
-        "dynamodb:PutItem",
-        "dynamodb:UpdateItem"
-      ]
+      "tables": {
+        "AGGREGATES_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "WATERMARKS_TABLE": [
+          "VocCoreStack/WatermarksTable48C36C42"
+        ],
+        "WORKSPACES_TABLE": [
+          "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
+        ]
+      },
+      "grants": {
+        "VocCoreStack/AggregatesTable0F8EFB12": [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
+        ],
+        "VocCoreStack/WatermarksTable48C36C42": [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
+        ],
+        "VocCoreStack/WorkspacesTable4AC35086": [
+          "dynamodb:GetItem"
+        ]
+      },
+      "any_table": []
     },
     "VocIngestionStack/IngestorRoleAppReviewsAndroid1CF16567": {
       "entries": [
@@ -1463,6 +1533,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1502,6 +1575,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1632,6 +1708,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1714,6 +1793,9 @@
         ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1743,6 +1825,9 @@
         ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1765,14 +1850,31 @@
           "handler": "lambda_handler"
         }
       ],
-      "tables": {},
-      "grants": {},
-      "any_table": [
-        "dynamodb:GetItem",
-        "dynamodb:PutItem",
-        "dynamodb:Query",
-        "dynamodb:UpdateItem"
-      ]
+      "tables": {
+        "AGENTS_TABLE": [
+          "VocCoreStack/AgentsTable78E0948F"
+        ],
+        "AGGREGATES_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
+        ],
+        "WORKSPACES_TABLE": [
+          "VocCoreStack/WorkspacesTable4AC35086"
+        ]
+      },
+      "grants": {
+        "VocCoreStack/AgentsTable78E0948F": [
+          "dynamodb:GetItem"
+        ],
+        "VocCoreStack/AggregatesTable0F8EFB12": [
+          "dynamodb:PutItem",
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
+        ],
+        "VocCoreStack/WorkspacesTable4AC35086": [
+          "dynamodb:GetItem"
+        ]
+      },
+      "any_table": []
     },
     "VocProcessingStack/AggregatesCheckWorkerAggregatesCheckRole7F7B9904": {
       "entries": [
@@ -1909,6 +2011,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -1962,6 +2067,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -2257,6 +2365,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -2264,6 +2375,7 @@
           "dynamodb:GetItem",
           "dynamodb:PutItem"
         ],
+        "VocCoreStack/AggregatesTable0F8EFB12": [],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:ConditionCheckItem",
           "dynamodb:DeleteItem",
@@ -2319,6 +2431,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -2438,6 +2553,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -2476,11 +2594,21 @@
           "handler": "lambda_handler"
         }
       ],
-      "tables": {},
-      "grants": {},
+      "tables": {
+        "PROJECTS_TABLE": [
+          "VocCoreStack/ProjectsTableAA0A2089"
+        ]
+      },
+      "grants": {
+        "VocCoreStack/ProjectsTableAA0A2089": [
+          "dynamodb:DescribeStream",
+          "dynamodb:GetRecords",
+          "dynamodb:GetShardIterator",
+          "dynamodb:PutItem"
+        ]
+      },
       "any_table": [
-        "dynamodb:ListStreams",
-        "dynamodb:PutItem"
+        "dynamodb:ListStreams"
       ]
     },
     "VocProcessingStack/RadarScanWorkerRadarScanRole1720C731": {
@@ -2499,6 +2627,9 @@
         ],
         "WORKSPACES_TABLE": [
           "VocCoreStack/WorkspacesTable4AC35086"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
@@ -2545,6 +2676,9 @@
         ],
         "PROJECTS_TABLE": [
           "VocCoreStack/ProjectsTableAA0A2089"
+        ],
+        "WORKSPACE_TOKENS_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
         ]
       },
       "grants": {
