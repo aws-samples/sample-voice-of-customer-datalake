@@ -416,13 +416,11 @@ test('a blocker RESOLVED stays open unless its cited commit is in the pull reque
     ]) {
       assert.match(await round2(note), /RESOLVED citing a commit or file:line the pull request does not have/, note)
     }
-    // A commit of the repository that is not of this pull request's own history does not count either.
-    const outside = gitIn(box.repo)
-    outside('checkout', '-q', base)
-    writeFileSync(join(box.repo, 'flag.ts'), 'export const flag = 1\n')
-    outside('add', 'flag.ts')
-    outside('commit', '-q', '-m', 'elsewhere')
-    const elsewhere = outside('rev-parse', 'HEAD').stdout.trim()
+    // A commit of the repository that is not of this pull request's own history does not count either: the fix's own
+    // tree (flag.ts:1 is there) committed on the base, built with plumbing because the scratch checkout is dirty.
+    const elsewhere = gitIn(box.repo)('commit-tree', `${fix}^{tree}`, '-p', base, '-m', 'elsewhere').stdout.trim()
+    assert.match(elsewhere, /^[0-9a-f]{40}$/)
+    assert.notEqual(elsewhere, fix)
     assert.match(await round2(`fixed in ${elsewhere.slice(0, 7)} flag.ts:1`), /RESOLVED citing a commit or file:line/)
     assert.match(await round2(`fixed in ${fix.slice(0, 7)} flag.ts:1`), /Resolved \(1\)\n {2}T1 /)
   } finally {
