@@ -18,13 +18,36 @@ const readJSON = async (path) => {
   }
 };
 
-const writeJSON = async (content, path) => {
+// CloudFormation refuses a template read from S3 above 1 MB (Workshop Studio deploys each one from its assets bucket):
+// https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-limits.html
+const TEMPLATE_MAX_BYTES = 1_000_000;
+// A template past this share of the limit still converts, with a warning: the next resources will not fit.
+const TEMPLATE_WARN_SHARE = 0.9;
+
+/**
+ * A Workshop template written compact (no indentation: whitespace only costs bytes, CloudFormation and Workshop
+ * Studio parse the JSON). False, with nothing written, when it is past CloudFormation's template limit.
+ */
+const writeTemplate = async (content, path, stackName) => {
+  const body = JSON.stringify(content);
+  const bytes = Buffer.byteLength(body, 'utf8');
+  const share = `${bytes.toLocaleString('en-US')} of ${TEMPLATE_MAX_BYTES.toLocaleString('en-US')} bytes`;
+  if (bytes > TEMPLATE_MAX_BYTES) {
+    console.error(`✗ ${stackName}: ${share}, past CloudFormation's template limit; move resources out of the stack`);
+    return false;
+  }
+  if (bytes >= TEMPLATE_MAX_BYTES * TEMPLATE_WARN_SHARE) {
+    console.warn(`⚠ ${stackName}: ${share}, near CloudFormation's template limit`);
+  }
   try {
-    await writeFile(path, JSON.stringify(content, null, 2));
+    await writeFile(path, body);
   } catch (err) {
     console.error(err);
-    console.error(`Unable to write JSON file ${path}`);
+    console.error(`Unable to write template ${path}`);
+    return false;
   }
+  console.log(`✓ ${stackName} → ${path} (${share})`);
+  return true;
 };
 
 const ensureDir = (dir) => mkdir(dir, { recursive: true });
@@ -348,10 +371,7 @@ const processStack = async (stackName, basePath, templatesOutDir) => {
   restoreStringDescriptions(synthesized, finalTemplate);
 
   const outPath = resolve(templatesOutDir, `${stackName}.json`);
-  await writeJSON(finalTemplate, outPath);
-
-  console.log(`✓ ${stackName} → ${outPath}`);
-  return true;
+  return writeTemplate(finalTemplate, outPath, stackName);
 };
 
 const main = async () => {
