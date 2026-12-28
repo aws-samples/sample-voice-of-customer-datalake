@@ -497,6 +497,13 @@ before deploying over 7.09.05 or earlier.
   coverage baselines are empty, and branch coverage is printed, report-only. The backend's strict IAM check covers
   every Python Lambda role. On CI pytest runs in two jobs and the audit steps in their own, and the dev-mock e2e run
   takes three shards. The i18n check reads a reviewed list of values meant to stay the same as English.
+- Workshop Studio artifacts (`npm run generate:workshop-artifacts`) build a fresh deployment: `-c workshop=true`
+  (it needs `-c protectData=false`) leaves out what only an upgrade from an earlier release needs (the retired CDN and
+  design secrets, the identity pool kept for a 7.x import, the review registries marker reset, the retired shared
+  plugin secret on workspaces, the cut-over hold schedules); the engineering agents and the voice personas are off
+  in a workshop (their code lives in the CDK bootstrap bucket and image repository, which a Workshop account does not
+  have); `-c workspacesNative=true` is given, as a fresh deployment resolves it. Every other deployment's templates
+  are unchanged ([deployment.md](docs/deployment.md#workshop-studio-artifacts)).
 
 ### Deprecated
 
@@ -552,6 +559,11 @@ before deploying over 7.09.05 or earlier.
   usefulness; a duplicated prototype's pins go to its own form; a document title ending in several "(vN)" suffixes
   stays in its series.
 - A teardown with `-c protectData=false` deletes the deployment's Radar Exa key parameter ([radar.md](docs/radar.md)).
+- Workshop Studio templates fit CloudFormation's 1,000,000-byte template limit again (VocProcessingStack's was
+  1,057,239 bytes): the converter writes them compact, compacts them losslessly (`scripts/compact-template.mjs`:
+  joins as one `Fn::Sub`, implied `DependsOn`, default deletion policies, short export names, unused metadata), and
+  stops the build when one is past the limit (a warning at 90 %). It no longer writes an S3 code location beside a
+  container-image Lambda's image.
 
 ### Security
 

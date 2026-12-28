@@ -99,6 +99,23 @@ describe('generate:workshop-artifacts', () => {
     expect(synthContext(script).filter(([key]) => key === WORKSHOP_CONTEXT)).toStrictEqual([[WORKSHOP_CONTEXT, 'true']]);
   });
 
+  it('builds neither the engineering agents nor the voice personas, whose code a Workshop account cannot hold', () => {
+    // Both are on by default. The engineering agents' cache is a container-image Lambda in the CDK bootstrap image
+    // repository and their harness images are pushed to ECR by an operator (-c engineeringImages); the voice relay's
+    // AgentCore Runtime reads its code from the CDK bootstrap bucket. A Workshop account is not CDK-bootstrapped and
+    // the converter moves only Lambda zip code into the event's asset bucket, so either would fail the deploy. The
+    // owner's decision (2026-12-28): both stay out of the workshop. Exactly once each: a later =true would win.
+    expect(synthContext(script).filter(([key]) => key === 'engineeringAgents')).toStrictEqual([['engineeringAgents', 'false']]);
+    expect(synthContext(script).filter(([key]) => key === 'voicePersonas')).toStrictEqual([['voicePersonas', 'false']]);
+  });
+
+  it('builds the workspaces switch on, as a fresh deployment that can see its own account resolves it', () => {
+    // The workshop synth runs without AWS credentials, so an unset switch would build off (lib/utils/workspaces-native.ts:
+    // a run that reads no deployed record and is not given the switch builds it off); a fresh deployment resolves it
+    // on. Given on, the synth reads nothing and the artifacts match a normal fresh deploy. Exactly once.
+    expect(synthContext(script).filter(([key]) => key === 'workspacesNative')).toStrictEqual([['workspacesNative', 'true']]);
+  });
+
   it('keeps web search on and the model pin the workshop accounts are granted', () => {
     expect(synthContext(script)).toContainEqual(['enableWebSearch', 'true']);
     expect(synthContext(script)).toContainEqual(['defaultModelId', 'global.anthropic.claude-sonnet-4-6']);
