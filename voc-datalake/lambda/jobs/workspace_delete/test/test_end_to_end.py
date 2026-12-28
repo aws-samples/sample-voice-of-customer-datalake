@@ -741,11 +741,14 @@ def test_with_the_flag_off_the_job_refuses_every_event_and_writes_nothing(world)
     assert not world.invoke.called
 
 
-def test_an_erasure_meeting_the_deleted_workspace_recreates_no_export_lock(world):
+def test_an_erasure_meeting_the_deleted_workspace_recreates_no_export_lock(world, monkeypatch):
     """voc-retention's exports phase (renew, then clear) for a workspace it noted before the delete: the workspace
-    is not active (its META is gone), so no lock row is created where the delete removed its own."""
+    is not active (its META is gone), so no lock row is created where the delete removed its own. (8.00.00, G88) The
+    phase's last sweep runs at once, as in the retention suite's conftest: its real wait (``LATE_SWEEP_SECONDS``,
+    16 minutes) would sleep the test through it, since ``time_left`` never runs low here."""
     from jobs.retention import exports, runs
 
+    monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 0)
     assert run_to_the_end(world, seed_requested_delete(world))[-1]['status'] == 'completed'
     run = runs.new_run({}, 'erase')
     run[exports.ERASED_WORKSPACES] = [WS]

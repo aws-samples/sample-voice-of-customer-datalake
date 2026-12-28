@@ -56,11 +56,12 @@ def test_in_the_fence_each_message_is_held_as_sqs_gave_it_and_acked(monkeypatch,
         assert handler.lambda_handler({'Records': records}, lambda_context) == {'batchItemFailures': []}
         held = sorted(_held(w), key=lambda row: row['sk'])
         stored = w.feedback.scan()['Items']
+        dropped = _dropped(w)
     assert [row['sk'] for row in held] == [f'HELD#{int(SENT) + 1}#msg-1', f'HELD#{int(SENT) + 2}#msg-2']
     assert [gzip.decompress(row['held_body'].value).decode('utf-8') for row in held] == [r['body'] for r in records]
     assert stored == []
     w.llm.assert_not_called()
-    assert _dropped(w) == 0   # held, not dropped: nothing is lost
+    assert dropped == 0   # held, not dropped: nothing is lost
     assert _metric_names(w.metrics).count('WorkspaceMessagesHeld') == 2
     assert 'WorkspaceMessagesDropped' not in _metric_names(w.metrics)
 

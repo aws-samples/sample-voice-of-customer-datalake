@@ -550,13 +550,18 @@ class TestInvokeBedrockLlm:
         self, enrich, instruction, kwargs, raise_on_throttle,
     ):
         record = {'id': 'x', 'text': 'hello'}
+        raised = MagicMock(name='outages_raised(converse)')
 
-        assert handler.invoke_bedrock_llm(record, **kwargs) == {'insights': {}, 'metadata': {}}
+        with patch('processor.handler.outages_raised', return_value=raised) as outages:
+            assert handler.invoke_bedrock_llm(record, **kwargs) == {'insights': {}, 'metadata': {}}
 
         # The deployment's categories: no workspace scope.
         instruction.assert_called_once_with(None)
-        # (its model step walks the data path: never refused by the check, only re-ordered and counted)
-        converse_fn = enrich.call_args.kwargs.pop('converse_fn')
+        # (its model step walks the data path: never refused by the check, only re-ordered and counted; and (8.00.00)
+        # a model not ready or a read timeout is raised as an outage, retried like a throttle)
+        assert enrich.call_args.kwargs.pop('converse_fn') is raised
+        outages.assert_called_once()
+        (converse_fn,), _ = outages.call_args
         assert (converse_fn.func, converse_fn.args, converse_fn.keywords) == (
             handler.converse_detailed, (), {'never_refused': True})
         enrich.assert_called_once_with(
