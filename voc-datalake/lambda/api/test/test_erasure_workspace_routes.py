@@ -18,6 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
+from erasure_world import A_MEMBERS, ADMIN_A, DEPLOYMENT_ADMIN, EDITOR_A, WS_A, WS_B, erasure_workspaces
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
@@ -30,15 +31,9 @@ from shared.exceptions import AuthorizationError, ValidationError
 from shared.source_erasure import blocking_job
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
 from shared.workspace import MEMBER_READ_ATTRIBUTES, META_READ_ATTRIBUTES, WorkspaceContext
-from shared.workspace_request import RequestWorkspace
 
-WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 BASIS = 'GDPR art. 17 request #123'
-ADMIN_A = {'sub': 'sub-ad', 'cognito:groups': 'users', 'cognito:username': 'ad'}
 ADMIN_B = {'sub': 'sub-bo', 'cognito:groups': 'users', 'cognito:username': 'bo'}
-EDITOR_A = {'sub': 'sub-ed', 'cognito:groups': 'users', 'cognito:username': 'ed'}
-DEPLOYMENT_ADMIN = {'sub': 'sub-dep', 'cognito:groups': 'admins', 'cognito:username': 'dep'}
 PLATFORM_ADMIN = {'sub': 'sub-pa', 'cognito:groups': 'platform-admins', 'cognito:username': 'pa'}
 AUTHOR = {'field': 'author', 'value': 'Jane Doe', 'legal_basis': BASIS}
 
@@ -47,15 +42,9 @@ AUTHOR = {'field': 'author', 'value': 'Jane Doe', 'legal_basis': BASIS}
 def world() -> Iterator[tuple[Any, MagicMock, Any]]:
     with mock_aws():
         aggregates = create_aggregates_table_with_metric_index('test-aggregates-erasure-workspace')
-        workspaces = pk_sk_table('workspaces')
-        for ws in (WS_A, WS_B):
-            workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active', 'name': ws, 'slug': ws[-6:]})
-        for ws, member, role in ((WS_A, ADMIN_A, 'admin'), (WS_A, EDITOR_A, 'editor'), (WS_A, PLATFORM_ADMIN, 'editor'),
-                                 (WS_B, ADMIN_B, 'admin')):
-            workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': f"MEMBER#{member['sub']}", 'role': role})
         # The module's own live check (never elevates): only the table is the test's.
-        resolver = RequestWorkspace(table=lambda: workspaces,
-                                    confirm_platform_admin=erasure_scope.no_platform_admin_entry)
+        workspaces, resolver = erasure_workspaces((*A_MEMBERS, (WS_A, PLATFORM_ADMIN, 'editor'),
+                                                   (WS_B, ADMIN_B, 'admin')))
         with patch.object(settings_handler, 'aggregates_table', aggregates), \
                 patch.object(settings_handler, 'RETENTION_FUNCTION', 'voc-retention'), \
                 patch.object(settings_handler, '_erasure_workspace', resolver), \

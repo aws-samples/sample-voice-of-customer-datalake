@@ -16,26 +16,20 @@ from unittest.mock import MagicMock, patch
 import boto3
 import pytest
 from botocore.exceptions import ClientError
+from erasure_world import ADMIN_A, DEPLOYMENT_ADMIN, EDITOR_A, USER, WS_A, WS_B, erasure_workspaces
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
 import settings_handler
 from settings_handler import lambda_handler
-from shared import agent_memory_lifts, erasure_lift, erasure_scope
+from shared import agent_memory_lifts, erasure_lift
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
-from shared.workspace_request import RequestWorkspace
 
-WS_A: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-WS_B: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 ENGINEERING: Final = 'test-engineering-lift'
 DANA: Final = '0b7c6f2e-1a2b-4c3d-8e9f-0123456789ab'
 EMAIL: Final = 'dana@example.com'
 REASON: Final = 'Ticket SEC-77: the person asked to be remembered again'
-ADMIN_A: Final = {'sub': 'sub-ad', 'cognito:groups': 'users', 'cognito:username': 'ad'}
-EDITOR_A: Final = {'sub': 'sub-ed', 'cognito:groups': 'users', 'cognito:username': 'ed'}
-DEPLOYMENT_ADMIN: Final = {'sub': 'sub-dep', 'cognito:groups': 'admins', 'cognito:username': 'dep'}
-USER: Final = {'sub': 'sub-us', 'cognito:groups': 'users', 'cognito:username': 'us'}
 
 
 class Directory:
@@ -56,14 +50,8 @@ class Directory:
 def world(monkeypatch) -> Iterator[dict[str, Any]]:
     with mock_aws():
         aggregates = create_aggregates_table_with_metric_index('test-aggregates-agent-memory-lift')
-        workspaces = pk_sk_table('workspaces')
+        workspaces, resolver = erasure_workspaces()
         engineering = pk_sk_table(ENGINEERING)
-        for ws in (WS_A, WS_B):
-            workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active', 'name': ws, 'slug': ws[-6:]})
-        for member, role in ((ADMIN_A, 'admin'), (EDITOR_A, 'editor')):
-            workspaces.put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{member['sub']}", 'role': role})
-        resolver = RequestWorkspace(table=lambda: workspaces,
-                                    confirm_platform_admin=erasure_scope.no_platform_admin_entry)
         directory = Directory()
         monkeypatch.setenv('ENGINEERING_TABLE', ENGINEERING)
         client = boto3.client('dynamodb', region_name='us-east-1')

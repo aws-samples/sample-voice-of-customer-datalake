@@ -215,14 +215,21 @@ def _transaction_error(code: str) -> ClientError:
                         'CancellationReasons': [{'Code': 'None'}, {'Code': code}]}, 'TransactWriteItems')
 
 
-def test_a_failed_version_write_stores_nothing(world, lambda_context):
-    """TENETS.md D1 (8.00.00): a result is never stored without its kept version; the request stays stale."""
-    request_id = _file(lambda_context)['request_id']
-    error = ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'boom'}}, 'TransactWriteItems')
-    with _model(), patch.object(world.requests.meta.client, 'transact_write_items', side_effect=error):
+def _not_kept_when_writes_fail(world, request_id: str, error: Exception) -> None:
+    """Enriching ``request_id`` with every version write failing with ``error`` (no pause between tries): not kept,
+    the request holds no result."""
+    with _model(), patch.object(world.requests.meta.client, 'transact_write_items', side_effect=error), \
+            patch('shared.feature_requests_store._pause', lambda _attempt: None):
         outcome = enrich.enrich_request(world.requests, require_request(world.requests, request_id), [])
     assert outcome == enrich.OUTCOME_NOT_KEPT
     assert 'enrichment' not in require_request(world.requests, request_id)
+
+
+def test_a_failed_version_write_stores_nothing(world, lambda_context):
+    """TENETS.md D1 (8.00.00): a result is never stored without its kept version; the request stays stale."""
+    request_id = _file(lambda_context)['request_id']
+    _not_kept_when_writes_fail(world, request_id, ClientError(
+        {'Error': {'Code': 'InternalServerError', 'Message': 'boom'}}, 'TransactWriteItems'))
     assert _versions(world, request_id) == []
     assert enrich.wants_backfill(require_request(world.requests, request_id))
 
@@ -248,12 +255,7 @@ def test_a_version_write_meeting_a_conflict_is_tried_again_and_kept(world, lambd
 
 def test_a_version_write_that_keeps_conflicting_stores_nothing(world, lambda_context):
     request_id = _file(lambda_context)['request_id']
-    with _model(), patch.object(world.requests.meta.client, 'transact_write_items',
-                                side_effect=_transaction_error('TransactionConflict')), \
-            patch('shared.feature_requests_store._pause', lambda _attempt: None):
-        outcome = enrich.enrich_request(world.requests, require_request(world.requests, request_id), [])
-    assert outcome == enrich.OUTCOME_NOT_KEPT
-    assert 'enrichment' not in require_request(world.requests, request_id)
+    _not_kept_when_writes_fail(world, request_id, _transaction_error('TransactionConflict'))
 
 
 def test_a_result_already_kept_is_stored_on_the_row(world, lambda_context):

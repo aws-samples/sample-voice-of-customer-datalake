@@ -30,6 +30,13 @@ def _request(ctx) -> str:
     return ok(ctx, 'POST', '/feature-requests', 201, claims=BOARD, body=body)['request']['request_id']
 
 
+def _support(ctx, request_id: str) -> str:
+    """A +1 on ``request_id`` by ``BOARD_2``; its id."""
+    body = {'customer': 'Example Air', 'impact': 'committed', 'amount_usd': 5, 'name': 'Kim'}
+    return ok(ctx, 'POST', f'/feature-requests/{request_id}/supports', 201, claims=BOARD_2,
+              body=body)['support']['support_id']
+
+
 def test_a_deleted_request_is_recorded_as_the_admin(world, lambda_context):
     request_id = _request(lambda_context)
     ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}', claims=ADMIN)
@@ -40,9 +47,7 @@ def test_a_deleted_request_is_recorded_as_the_admin(world, lambda_context):
 
 def test_a_removed_support_is_recorded_as_its_board_pool_owner_never_admin(world, lambda_context):
     request_id = _request(lambda_context)
-    body = {'customer': 'Example Air', 'impact': 'committed', 'amount_usd': 5, 'name': 'Kim'}
-    support_id = ok(lambda_context, 'POST', f'/feature-requests/{request_id}/supports', 201, claims=BOARD_2,
-                    body=body)['support']['support_id']
+    support_id = _support(lambda_context, request_id)
     ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}/supports/{support_id}', claims=BOARD_2)
     [row] = _audit(world)
     # (8.00.00, G104) the +1 by its keyed reference: its id (derived from the supporter's address) is never kept
@@ -107,9 +112,7 @@ def test_a_request_whose_record_cannot_be_written_is_kept_and_a_retry_records_it
 
 def test_a_support_whose_record_cannot_be_written_is_kept(world, lambda_context):
     request_id = _request(lambda_context)
-    body = {'customer': 'Example Air', 'impact': 'committed', 'amount_usd': 5, 'name': 'Kim'}
-    support_id = ok(lambda_context, 'POST', f'/feature-requests/{request_id}/supports', 201, claims=BOARD_2,
-                    body=body)['support']['support_id']
+    support_id = _support(lambda_context, request_id)
     _refused(lambda_context, 'DELETE', f'/feature-requests/{request_id}/supports/{support_id}', claims=BOARD_2)
     assert f'SUP#{support_id}' in _ids_of(world, 'SUP#')
     assert _audit(world) == []

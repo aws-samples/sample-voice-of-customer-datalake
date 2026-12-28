@@ -5,18 +5,18 @@ brand name is a workspace's own, and the project gate the participants routes re
 board (test_ballots_routes_workspace.py)."""
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from engagement_fixtures import PUBLIC_PROJECT, USER, call, engagement_world, event
 
 from shared import engagement_config, participants_store
-from shared import feature_requests_promote as promote_module
 from shared.engagement_identity import can_view_project, require_project_access
 from shared.exceptions import NotFoundError
 from shared.participants_asks import UNSUBSCRIBE_SK, token_key
 from shared.participants_store import create_person, get_person
 from shared.project_keys import NotPerWorkspaceError
+from shared.test.promote_fixtures import promote_with
 from shared.workspace_settings import settings_key
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
@@ -77,16 +77,11 @@ def test_the_participants_project_gate_refuses_a_workspace():
 def test_a_promote_skips_a_supporter_erased_between_its_upsert_and_its_add():
     """The add checks the person's row; a supporter erased meanwhile is not added, and the promote goes on."""
     emails = [('gone@example.com', 'Gone'), ('kept@example.com', 'Kept')]
-    with patch.object(promote_module, '_requests_list', return_value={'list_id': 'lst_0123456789abcdef'}), \
-            patch.object(promote_module, 'supports_of', return_value=[]), \
-            patch.object(promote_module, 'promoted_emails', return_value=emails), \
-            patch.object(promote_module, 'upsert_person', side_effect=[('per_1', False), ('per_2', False)]), \
-            patch.object(promote_module, 'add_member', side_effect=[NotFoundError('Person not found'), True]), \
-            patch.object(promote_module, 'link_while_project_stands', return_value=True), \
-            patch.object(promote_module, 'update_request', return_value={'request_id': 'fr_1'}), \
-            patch.object(promote_module, 'get_list', return_value=None):
-        answer = promote_module.promote(None, None, {'request_id': 'fr_1'}, {}, 'proj_1', {}, 'sub-ada',
-                                        workspace=None)
+    answer = promote_with({
+        'supports_of': MagicMock(return_value=[]),
+        'promoted_emails': MagicMock(return_value=emails),
+        'upsert_person': MagicMock(side_effect=[('per_1', False), ('per_2', False)]),
+        'add_member': MagicMock(side_effect=[NotFoundError('Person not found'), True])})
     assert (answer['added'], answer['skipped']) == (1, [])
 
 

@@ -9,10 +9,11 @@ erased again at once, recorded first.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from shared import feature_requests_promote as promote_module
 from shared.exceptions import NotFoundError
+from shared.test.promote_fixtures import promote_with
 
 ADDRESS = 'rhea@example.com'
 REQUEST = {'request_id': 'fr_1'}
@@ -25,17 +26,8 @@ def _promote(reads: list[Any], upserted: tuple[str, bool] = ('per_1', True)) -> 
                                                                                          MagicMock]:
     """A promote of one supporter whose +1 reads as ``reads`` (each a row, or NotFoundError) at each re-read."""
     upsert, erase = MagicMock(return_value=upserted), MagicMock()
-    with patch.object(promote_module, '_requests_list', return_value={'list_id': 'lst_0123456789abcdef'}), \
-            patch.object(promote_module, 'supports_of', return_value=[NAMED]), \
-            patch.object(promote_module, 'get_support', side_effect=reads), \
-            patch.object(promote_module, 'upsert_person', upsert), \
-            patch.object(promote_module, 'add_member', return_value=True), \
-            patch.object(promote_module, 'erase_person', erase), \
-            patch.object(promote_module, 'link_while_project_stands', return_value=True), \
-            patch.object(promote_module, 'update_request', return_value={'request_id': 'fr_1'}), \
-            patch.object(promote_module, 'get_list', return_value=None):
-        answer = promote_module.promote(MagicMock(), MagicMock(), REQUEST, {}, 'proj_1', {}, 'sub-ada',
-                                        workspace=None)
+    answer = promote_with({'supports_of': MagicMock(return_value=[NAMED]), 'get_support': MagicMock(side_effect=reads),
+                           'upsert_person': upsert, 'erase_person': erase}, tables=(MagicMock(), MagicMock()))
     return answer, upsert, erase
 
 
