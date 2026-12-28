@@ -9,7 +9,7 @@
     "loginFailed": "Logowanie nie powiodło się",
     "passwordResetSuccess": "Hasło zostało zresetowane. Zaloguj się ponownie.",
     "passwordsDoNotMatch": "Hasła nie są zgodne",
-    "passwordTooShort": "Hasło musi mieć co najmniej 8 znaków",
+    "passwordTooShort": "Hasło musi mieć co najmniej 15 znaków",
     "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
     "verificationCodeSent": "Kod weryfikacyjny został wysłany na Twój adres e-mail"
   },

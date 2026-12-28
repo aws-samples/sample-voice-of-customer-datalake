@@ -124,8 +124,8 @@ describe('Login with required MFA', () => {
     mockSignIn.mockRejectedValue(new AuthChallengeError(NEW_PASSWORD_REQUIRED, 'New password required'))
     mockCompleteNewPassword.mockRejectedValue(SETUP)
     const user = await signIn()
-    await user.type(await screen.findByPlaceholderText('Enter new password'), 'N3w-password!')
-    await user.type(screen.getByPlaceholderText('Confirm new password'), 'N3w-password!')
+    await user.type(await screen.findByPlaceholderText('Enter new password'), 'N3w-password!-long')
+    await user.type(screen.getByPlaceholderText('Confirm new password'), 'N3w-password!-long')
     await user.click(screen.getByRole('button', { name: 'Set Password' }))
 
     expect(await screen.findByRole('heading', { name: 'Set up your authenticator app' })).toBeVisible()

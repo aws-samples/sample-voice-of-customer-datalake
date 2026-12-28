@@ -575,8 +575,8 @@
       "newPlaceholder": "Ingrese la nueva contraseña",
       "changed": "¡Contraseña cambiada exitosamente!",
       "intro": "Ingrese su contraseña actual y elija una nueva",
-      "requirements": "La contraseña debe tener al menos 8 caracteres con mayúsculas, minúsculas y números",
-      "tooShort": "La contraseña debe tener al menos 8 caracteres",
+      "requirements": "La contraseña debe tener al menos 15 caracteres con mayúsculas, minúsculas, números y símbolos",
+      "tooShort": "La contraseña debe tener al menos 15 caracteres",
       "mismatch": "Las nuevas contraseñas no coinciden",
       "show": "Mostrar contraseñas"
     },

@@ -10,8 +10,8 @@ import { authService } from '../../services/auth'
 import { Section } from './ProfileSections'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { noCleanup } from '../../hooks/noCleanup'
+import { APP_PASSWORD_MIN_LENGTH } from '../../services/passwordPolicy'
 
-const MIN_PASSWORD_LENGTH = 8
 const SUCCESS_VISIBLE_MS = 3000
 
 type Translate = (key: string) => string
@@ -19,7 +19,7 @@ type Translate = (key: string) => string
 function validatePasswordChange(current: string, next: string, confirm: string, t: Translate): string | null {
   if (current === '' || next === '' || confirm === '') return t('account.password.allRequired')
   if (next !== confirm) return t('account.password.mismatch')
-  if (next.length < MIN_PASSWORD_LENGTH) return t('account.password.tooShort')
+  if (next.length < APP_PASSWORD_MIN_LENGTH) return t('account.password.tooShort')
   return null
 }
 

@@ -9,7 +9,7 @@
     "loginFailed": "登录失败",
     "passwordResetSuccess": "密码重置成功，请重新登录。",
     "passwordsDoNotMatch": "密码不匹配",
-    "passwordTooShort": "密码至少需要8个字符",
+    "passwordTooShort": "密码至少需要15个字符",
     "sessionExpired": "会话已过期，请重新登录。",
     "verificationCodeSent": "验证码已发送到您的邮箱"
   },

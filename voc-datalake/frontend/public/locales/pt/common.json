@@ -575,8 +575,8 @@
       "newPlaceholder": "Digite a nova senha",
       "changed": "Senha alterada com sucesso!",
       "intro": "Digite sua senha atual e escolha uma nova",
-      "requirements": "A senha deve ter pelo menos 8 caracteres com letras maiúsculas, minúsculas e números",
-      "tooShort": "A senha deve ter pelo menos 8 caracteres",
+      "requirements": "A senha deve ter pelo menos 15 caracteres com letras maiúsculas, minúsculas, números e símbolos",
+      "tooShort": "A senha deve ter pelo menos 15 caracteres",
       "mismatch": "As novas senhas não correspondem",
       "show": "Mostrar senhas"
     },

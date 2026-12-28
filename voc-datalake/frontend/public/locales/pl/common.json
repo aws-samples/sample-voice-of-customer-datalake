@@ -550,8 +550,8 @@
       "newPlaceholder": "Wpisz nowe hasło",
       "changed": "Hasło zostało zmienione!",
       "intro": "Wpisz obecne hasło i wybierz nowe",
-      "requirements": "Hasło musi mieć co najmniej 8 znaków, w tym wielkie i małe litery oraz cyfry",
-      "tooShort": "Hasło musi mieć co najmniej 8 znaków",
+      "requirements": "Hasło musi mieć co najmniej 15 znaków, w tym wielkie i małe litery, cyfry oraz znaki specjalne",
+      "tooShort": "Hasło musi mieć co najmniej 15 znaków",
       "mismatch": "Nowe hasła nie są takie same",
       "show": "Pokaż hasła"
     },

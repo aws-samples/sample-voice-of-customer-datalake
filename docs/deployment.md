@@ -2332,6 +2332,17 @@ runs `node frontend/scripts/cognito-id-token.mjs <UserPoolId> <UserPoolClientId>
 `VOC_TEST_PASS` (Amplify's SRP in Node; `scripts/test-api.sh` does this). The pool's `PASSWORD` first factor covers
 both the plain and the SRP challenge of `USER_AUTH`, and Cognito cannot allow one without the other.
 
+**Password policy.** Since 8.00.00 an app pool password has at least **15 characters** (it was 8), with an uppercase
+letter, a lowercase letter, a digit and a symbol, with or without `-c requireMfa=true`
+(`lib/utils/app-password-policy.ts`). NIST SP 800-63B-4 requires 15 characters for a password that is the only factor
+([§3.1.1.2](https://pages.nist.gov/800-63-4/sp800-63b.html)), which it is while MFA is off (the default), and the
+bootstrapped `admin` is also a platform admin. With MFA required the same rule stays, so a deployment never gets a
+weaker rule by turning MFA on. The sign-in page's new-password step and **Account → Change password** check the same
+length before they call Cognito. Cognito checks the policy only when a password is set or changed: an existing
+shorter password keeps working until its owner changes it, or an administrator resets it. The admin bootstrap's
+temporary password (16 characters) and the e2e users' passwords (`e2e-users.sh`, 32) already meet it, and Cognito's
+own temporary passwords (a user added from **Users**) follow the policy. The board pool keeps its 16 characters.
+
 ### Passkeys
 
 The app user pool offers **opt-in passkeys** (WebAuthn): after sign-in the app

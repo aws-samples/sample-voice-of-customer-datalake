@@ -57,20 +57,28 @@ describe('PasswordSection', () => {
     expect(changePassword).not.toHaveBeenCalled()
   })
 
-  it('refuses a password under 8 characters', async () => {
+  it('refuses a password under 15 characters, the pool\'s minimum (8.00.00)', async () => {
     const user = setup()
-    await fill(user, 'oldpass', 'short', 'short')
+    await fill(user, 'oldpass', 'fourteen-chars', 'fourteen-chars')
     await user.click(submit())
-    expect(screen.getByRole('alert')).toHaveTextContent('Password must be at least 8 characters')
+    expect(screen.getByRole('alert')).toHaveTextContent('Password must be at least 15 characters')
     expect(changePassword).not.toHaveBeenCalled()
+  })
+
+  it('accepts a password of exactly 15 characters', async () => {
+    changePassword.mockResolvedValue(undefined)
+    const user = setup()
+    await fill(user, 'oldpass', 'fifteen-chars!!', 'fifteen-chars!!')
+    await user.click(submit())
+    expect(changePassword).toHaveBeenCalledWith('oldpass', 'fifteen-chars!!')
   })
 
   it('changes the password, confirms it and clears the fields', async () => {
     changePassword.mockResolvedValue(undefined)
     const user = setup()
-    await fill(user, 'oldpassword', 'newpassword123', 'newpassword123')
+    await fill(user, 'oldpassword', 'newpassword12345', 'newpassword12345')
     await user.click(submit())
-    expect(changePassword).toHaveBeenCalledWith('oldpassword', 'newpassword123')
+    expect(changePassword).toHaveBeenCalledWith('oldpassword', 'newpassword12345')
     expect(await screen.findByRole('status')).toHaveTextContent('Password changed successfully!')
     // The three password inputs are empty again (the checkbox's value is "on", so it is not counted).
     expect(screen.getAllByDisplayValue('')).toStrictEqual([current(), next(), confirm()])
@@ -79,14 +87,14 @@ describe('PasswordSection', () => {
   it('submits with Enter from the keyboard', async () => {
     changePassword.mockResolvedValue(undefined)
     const user = setup()
-    await fill(user, 'oldpassword', 'newpassword123', 'newpassword123{Enter}')
-    expect(changePassword).toHaveBeenCalledWith('oldpassword', 'newpassword123')
+    await fill(user, 'oldpassword', 'newpassword12345', 'newpassword12345{Enter}')
+    expect(changePassword).toHaveBeenCalledWith('oldpassword', 'newpassword12345')
   })
 
   it('translates a Cognito "Incorrect" error and keeps other messages', async () => {
     changePassword.mockRejectedValueOnce(new Error('Incorrect username or password.'))
     const user = setup()
-    await fill(user, 'wrongpass', 'newpassword123', 'newpassword123')
+    await fill(user, 'wrongpass', 'newpassword12345', 'newpassword12345')
     await user.click(submit())
     expect(await screen.findByRole('alert')).toHaveTextContent('Current password is incorrect')
 

@@ -9,7 +9,7 @@
     "loginFailed": "Error al iniciar sesión",
     "passwordResetSuccess": "Contraseña restablecida exitosamente. Inicie sesión.",
     "passwordsDoNotMatch": "Las contraseñas no coinciden",
-    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres",
+    "passwordTooShort": "La contraseña debe tener al menos 15 caracteres",
     "sessionExpired": "Sesión expirada. Inicie sesión nuevamente.",
     "verificationCodeSent": "Código de verificación enviado a su correo"
   },

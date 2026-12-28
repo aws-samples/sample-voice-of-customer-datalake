@@ -314,7 +314,7 @@ describe('Login', () => {
       const user = await expectNewPasswordChallenge()
       
       // Enter mismatched passwords
-      await user.type(screen.getByPlaceholderText(/Enter new password/i), 'newpassword123')
+      await user.type(screen.getByPlaceholderText(/Enter new password/i), 'newpassword12345')
       await user.type(screen.getByPlaceholderText(/Confirm new password/i), 'differentpassword')
       await user.click(screen.getByRole('button', { name: /set password/i }))
       
@@ -325,25 +325,25 @@ describe('Login', () => {
   })
 
   describe('setting the new password after the challenge', () => {
-    it('refuses a password shorter than 8 characters without calling the service', async () => {
+    it('refuses a password shorter than 15 characters without calling the service (8.00.00, the pool\'s minimum)', async () => {
       const user = await expectNewPasswordChallenge()
-      await setNewPassword(user, 'short1', 'short1')
-      expect(await screen.findByText('Password must be at least 8 characters')).toBeInTheDocument()
+      await setNewPassword(user, 'fourteen-chars', 'fourteen-chars')
+      expect(await screen.findByText('Password must be at least 15 characters')).toBeInTheDocument()
       expect(mockCompleteNewPassword).not.toHaveBeenCalled()
     })
 
     it('completes the sign-in with the new password and goes on to where the user was going', async () => {
       mockCompleteNewPassword.mockResolvedValue({})
       const user = await expectNewPasswordChallenge()
-      await setNewPassword(user, 'newpassword123', 'newpassword123')
+      await setNewPassword(user, 'newpassword12345', 'newpassword12345')
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true }))
-      expect(mockCompleteNewPassword).toHaveBeenCalledWith('newpassword123')
+      expect(mockCompleteNewPassword).toHaveBeenCalledWith('newpassword12345')
     })
 
     it('says the new password failed when the service gives no message of its own', async () => {
       mockCompleteNewPassword.mockRejectedValue({ message: '' })
       const user = await expectNewPasswordChallenge()
-      await setNewPassword(user, 'newpassword123', 'newpassword123')
+      await setNewPassword(user, 'newpassword12345', 'newpassword12345')
       expect(await screen.findByText('Failed to set new password')).toBeInTheDocument()
     })
   })
@@ -360,7 +360,7 @@ describe('Login', () => {
 
     it('refuses new passwords that do not match without calling the service', async () => {
       const user = await requestResetCode()
-      await confirmReset(user, 'newpassword123', 'otherpassword123')
+      await confirmReset(user, 'newpassword12345', 'otherpassword123')
       expect(await screen.findByText('Passwords do not match')).toBeInTheDocument()
       expect(mockConfirmPassword).not.toHaveBeenCalled()
     })
@@ -368,16 +368,16 @@ describe('Login', () => {
     it('resets the password with the code, then asks the user to sign in', async () => {
       mockConfirmPassword.mockResolvedValue({})
       const user = await requestResetCode()
-      await confirmReset(user, 'newpassword123', 'newpassword123')
+      await confirmReset(user, 'newpassword12345', 'newpassword12345')
       expect(await screen.findByText('Password reset successful. Please login.')).toBeInTheDocument()
-      expect(mockConfirmPassword).toHaveBeenCalledWith('testuser', '123456', 'newpassword123')
+      expect(mockConfirmPassword).toHaveBeenCalledWith('testuser', '123456', 'newpassword12345')
       expect(screen.getByPlaceholderText('Enter your password')).toHaveValue('')
     })
 
     it('shows the service\'s reason when the reset fails', async () => {
       mockConfirmPassword.mockRejectedValue(new Error('Invalid verification code provided'))
       const user = await requestResetCode()
-      await confirmReset(user, 'newpassword123', 'newpassword123')
+      await confirmReset(user, 'newpassword12345', 'newpassword12345')
       expect(await screen.findByText('Invalid verification code provided')).toBeInTheDocument()
     })
   })

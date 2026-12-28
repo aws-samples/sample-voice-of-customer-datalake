@@ -9,7 +9,7 @@
     "loginFailed": "Login failed",
     "passwordResetSuccess": "Password reset successful. Please login.",
     "passwordsDoNotMatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordTooShort": "Password must be at least 15 characters",
     "sessionExpired": "Session expired. Please login again.",
     "verificationCodeSent": "Verification code sent to your email"
   },

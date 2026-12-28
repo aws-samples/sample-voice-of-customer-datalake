@@ -27,6 +27,7 @@ import { retainOnReplace } from '../utils/retain-on-replace';
 import { isDevDeployment } from '../utils/context';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
 import { isFreshWorkshop } from '../utils/fresh-workshop';
+import { APP_PASSWORD_POLICY } from '../utils/app-password-policy';
 import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
@@ -111,13 +112,8 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     ...(omitUsernameConfig ? {} : { signInCaseSensitive: false }),
     autoVerify: { email: true },
     standardAttributes: USER_POOL_STANDARD_ATTRIBUTES,
-    passwordPolicy: {
-      minLength: 8,
-      requireLowercase: true,
-      requireUppercase: true,
-      requireDigits: true,
-      requireSymbols: true,
-    },
+    // At least 15 characters, MFA or not (NIST SP 800-63B-4 for a single-factor password; lib/utils/app-password-policy.ts).
+    passwordPolicy: APP_PASSWORD_POLICY,
     accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
     // Opt-in passkeys (docs/deployment.md -> Passkeys): after sign-in the SPA offers to register one
     // (Amplify associateWebAuthnCredential), and Login can then sign in with it (USER_AUTH, WEB_AUTHN). A password

@@ -9,7 +9,7 @@
     "loginFailed": "ログインに失敗しました",
     "passwordResetSuccess": "パスワードがリセットされました。ログインしてください。",
     "passwordsDoNotMatch": "パスワードが一致しません",
-    "passwordTooShort": "パスワードは8文字以上である必要があります",
+    "passwordTooShort": "パスワードは15文字以上である必要があります",
     "sessionExpired": "セッションが期限切れです。再度ログインしてください。",
     "verificationCodeSent": "確認コードがメールに送信されました"
   },

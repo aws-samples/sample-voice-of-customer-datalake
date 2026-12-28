@@ -571,8 +571,8 @@
       "newPlaceholder": "Enter new password",
       "changed": "Password changed successfully!",
       "intro": "Enter your current password and choose a new one",
-      "requirements": "Password must be at least 8 characters with uppercase, lowercase, and numbers",
-      "tooShort": "Password must be at least 8 characters",
+      "requirements": "Password must be at least 15 characters with uppercase, lowercase, numbers, and symbols",
+      "tooShort": "Password must be at least 15 characters",
       "mismatch": "New passwords do not match",
       "show": "Show passwords"
     },

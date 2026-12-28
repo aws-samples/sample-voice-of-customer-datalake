@@ -575,8 +575,8 @@
       "newPlaceholder": "Entrez le nouveau mot de passe",
       "changed": "Mot de passe modifié avec succès !",
       "intro": "Entrez votre mot de passe actuel et choisissez un nouveau",
-      "requirements": "Le mot de passe doit contenir au moins 8 caractères avec des majuscules, des minuscules et des chiffres",
-      "tooShort": "Le mot de passe doit contenir au moins 8 caractères",
+      "requirements": "Le mot de passe doit contenir au moins 15 caractères avec des majuscules, des minuscules, des chiffres et des symboles",
+      "tooShort": "Le mot de passe doit contenir au moins 15 caractères",
       "mismatch": "Les nouveaux mots de passe ne correspondent pas",
       "show": "Afficher les mots de passe"
     },

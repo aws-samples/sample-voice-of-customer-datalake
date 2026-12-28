@@ -9,7 +9,7 @@
     "loginFailed": "로그인 실패",
     "passwordResetSuccess": "비밀번호가 재설정되었습니다. 다시 로그인해 주세요.",
     "passwordsDoNotMatch": "비밀번호가 일치하지 않습니다",
-    "passwordTooShort": "비밀번호는 8자 이상이어야 합니다",
+    "passwordTooShort": "비밀번호는 15자 이상이어야 합니다",
     "sessionExpired": "세션이 만료되었습니다. 다시 로그인해 주세요.",
     "verificationCodeSent": "이메일로 인증 코드가 전송되었습니다"
   },

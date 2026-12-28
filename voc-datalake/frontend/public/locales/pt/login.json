@@ -9,7 +9,7 @@
     "loginFailed": "Falha no início de sessão",
     "passwordResetSuccess": "Palavra-passe redefinida com sucesso. Inicie sessão.",
     "passwordsDoNotMatch": "As palavras-passe não coincidem",
-    "passwordTooShort": "A palavra-passe deve ter pelo menos 8 caracteres",
+    "passwordTooShort": "A palavra-passe deve ter pelo menos 15 caracteres",
     "sessionExpired": "Sessão expirada. Inicie sessão novamente.",
     "verificationCodeSent": "Código de verificação enviado para o seu e-mail"
   },

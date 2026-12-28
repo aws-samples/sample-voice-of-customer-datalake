@@ -25,6 +25,7 @@ import {
 import { canUsePasskeys, passkeyAuth } from '../../services/passkeyAuth'
 import { passkeyErrorText } from '../../components/PasskeyPrompt/passkeyErrorText'
 import { isSessionExpiredRedirect } from '../../services/sessionExpiry'
+import { APP_PASSWORD_MIN_LENGTH } from '../../services/passwordPolicy'
 import { LANDING_STATE } from '../../utils/landing'
 import {
   LoginForm,
@@ -247,7 +248,7 @@ export default function Login() {
       return
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < APP_PASSWORD_MIN_LENGTH) {
       setError(t('errors.passwordTooShort'))
       return
     }
