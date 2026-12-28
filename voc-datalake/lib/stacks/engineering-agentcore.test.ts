@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { count, functionEnv, policyText, runtimeStack, supervisorEnv } from '../test-support/engineering-runtime-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { DEFAULT_RATES, IDLE_TIMEOUT_SECONDS, MAX_LIFETIME_SECONDS, imageRepositoryBaseName } from './engineering-agentcore';
+import { DEFAULT_RATES, IDLE_TIMEOUT_SECONDS, MAX_LIFETIME_SECONDS } from './engineering-agentcore';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 const byName = (a: string, b: string): number => a.localeCompare(b, 'en');
@@ -52,30 +52,11 @@ describe('the agents\' sessions on AgentCore Runtime (-c engineeringAgents=true)
     expect(count(bare, 'AWS::ECR::Repository', {
       ImageScanningConfiguration: { ScanOnPush: true }, ImageTagMutability: 'IMMUTABLE',
     })).toBe(4);
-    expect(count(bare, 'AWS::ECR::Repository', { RepositoryName: 'voc-eng-rust-kms' })).toBe(1);
+    expect(count(bare, 'AWS::ECR::Repository', { RepositoryName: 'voc-eng-rust' })).toBe(1);
     // Only untagged images expire: a runtime's pinned tag (or a tagged image's digest) is never deleted under it.
     const rules = JSON.stringify(bare.findResources('AWS::ECR::Repository'));
     expect([rules.includes('\\"tagStatus\\":\\"untagged\\"'), rules.includes('\\"tagStatus\\":\\"any\\"')]).toStrictEqual([true, false]);
     expect([count(bare, 'AWS::BedrockAgentCore::Runtime'), count(bare, 'AWS::EC2::SecurityGroup')]).toStrictEqual([0, 0]);
-  });
-
-  it('encrypts every image repository with the deployment key, under a new name (8.00.00 security L5)', () => {
-    // The fixture's key (lib/test-support/engineering-runtime-fixture.ts), the one VocCoreStack passes in a deploy.
-    const [keyId] = Object.keys(bare.findResources('AWS::KMS::Key'));
-    expect(count(bare, 'AWS::ECR::Repository', {
-      EncryptionConfiguration: { EncryptionType: 'KMS', KmsKey: { 'Fn::GetAtt': [keyId, 'Arn'] } },
-    })).toBe(4);
-    // A repository's encryption is fixed when it is made: the change replaces it, which CloudFormation does for a
-    // named resource only under a new name.
-    expect(['java', 'node', 'python', 'rust'].map(imageRepositoryBaseName))
-      .toStrictEqual(['voc-eng-java-kms', 'voc-eng-node-kms', 'voc-eng-python-kms', 'voc-eng-rust-kms']);
-  });
-
-  it('gives the sessions\' role no key permission: ECR decrypts a pull through its own grant on the key', () => {
-    const sessionPolicies = JSON.stringify(wired.findResources('AWS::IAM::Policy', {
-      Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('SessionRole') }]) },
-    }));
-    expect([sessionPolicies.includes('ecr:BatchGetImage'), sessionPolicies.includes('kms:')]).toStrictEqual([true, false]);
   });
 
   it('runs every agent, the roles that build and test too, at the default size unless 8192 is asked for', () => {

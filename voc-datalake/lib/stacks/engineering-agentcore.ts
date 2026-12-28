@@ -2,10 +2,9 @@
  * The engineering agents' sessions on Amazon Bedrock AgentCore Runtime, platform version V2 (VocProcessingStack, with
  * the engineering agents, on by default): docs/autonomous-engineering.md → Runtime.
  *
- * - One ECR repository per language image (templates/orchestration/images/), made with the flag, encrypted with the
- *   deployment's key (since 8.00.00, `[<prefix>-]voc-eng-<language>-kms-<account>-<region>`): nothing runs from
+ * - One ECR repository per language image (templates/orchestration/images/), made with the flag: nothing runs from
  *   them until a deployment names a pushed image (`-c engineeringImages`). They bill only for the images stored in
- *   them (and the key's requests). Each repository's URI is a stack output (`EngineeringImageRepository<Language>`, 7.56.00), which
+ *   them. Each repository's URI is a stack output (`EngineeringImageRepository<Language>`, 7.56.00), which
  *   `npm run images:build -- <language> <tag> --push` reads.
  * - Per language with an image, an AgentCore runtime of every agent's size (AgentCore's default: 2 vCPU and 8 GB,
  *   billed per second for the CPU used and the memory), and, with `-c engineeringBuildMemoryMiB=8192`, a build runtime
@@ -38,7 +37,6 @@ import * as agentcore from 'aws-cdk-lib/aws-bedrockagentcore';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecr from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import type * as kms from 'aws-cdk-lib/aws-kms';
 import { Construct } from 'constructs';
 
 import { capitalize } from '../plugin-loader';
@@ -286,17 +284,6 @@ type RuntimeArns = Record<string, Record<string, string>>;
 
 interface AgentCoreProps {
   uniqueName: (baseName: string) => string;
-  /** The deployment's key (VocCoreStack): the image repositories are encrypted with it. */
-  encryptionKey: kms.IKey;
-}
-
-/**
- * A language's image repository's base name. `-kms` since 8.00.00 (security L5): a repository's encryption is fixed when
- * it is made, so the move from AES256 to the deployment's key replaces each repository, and CloudFormation replaces a
- * named resource only under a new name. The AES256 repositories it replaced (`voc-eng-<language>-…`) are retained.
- */
-export function imageRepositoryBaseName(language: string): string {
-  return `voc-eng-${language}-kms`;
 }
 
 export class EngineeringAgentCore extends Construct {
@@ -310,12 +297,7 @@ export class EngineeringAgentCore extends Construct {
     super(scope, id);
     for (const language of IMAGE_LANGUAGES) {
       const repository = new ecr.Repository(this, `${capitalize(language)}Images`, {
-        repositoryName: props.uniqueName(imageRepositoryBaseName(language)),
-        // The deployment's key (WA SEC08-BP02): ECR makes its own grants on the key when it creates the repository
-        // and decrypts through them on a pull, so neither the runtimes' role nor a pusher needs a key permission
-        // (Amazon ECR, "Encryption at rest").
-        encryption: ecr.RepositoryEncryption.KMS,
-        encryptionKey: props.encryptionKey,
+        repositoryName: props.uniqueName(`voc-eng-${language}`),
         imageScanOnPush: true,
         imageTagMutability: ecr.TagMutability.IMMUTABLE,
         // Tags are immutable and never expire: a runtime pinned to a tag, or to the digest of a tagged image, keeps its
