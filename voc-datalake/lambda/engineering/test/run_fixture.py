@@ -67,13 +67,17 @@ FIXER = AgentSession(
 class LambdaClient:
     """``invoke`` as boto3 answers it: a payload stream, and ``FunctionError`` when the function raised."""
 
-    def __init__(self, payload: Any, function_error: str = '') -> None:
+    def __init__(self, payload: Any, function_error: str = '', error: Exception | None = None) -> None:
         self.payload = payload
         self.function_error = function_error
+        #: Raised by each invoke, after it is recorded (a throttle, the client's own failure), when given.
+        self.error = error
         self.requests: list[dict[str, Any]] = []
 
     def invoke(self, **request: Any) -> dict[str, Any]:
         self.requests.append(request)
+        if self.error is not None:
+            raise self.error
         answer: dict[str, Any] = {'StatusCode': 200, 'Payload': io.BytesIO(json.dumps(self.payload).encode())}
         if self.function_error:
             answer['FunctionError'] = self.function_error

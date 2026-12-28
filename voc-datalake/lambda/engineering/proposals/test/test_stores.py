@@ -3,10 +3,8 @@ refusals raised as the stores' own classes; their writes go to voc-engineering-p
 scope, never retried), or to its code on this process's client when no function is named."""
 from __future__ import annotations
 
-import io
 import json
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
@@ -46,6 +44,7 @@ from engineering.proposals.test.fixtures import (
 )
 from engineering.skills.store import PROPOSED, SkillConflict, SkillForbidden, SkillStore
 from engineering.skills.test.fixtures import stricter
+from engineering.test.run_fixture import LambdaClient
 from shared.engineering_scope import SCOPE_FIELD, use_scope
 
 OTHER_WS = 'ws_01JD0000000000000000000000'
@@ -122,66 +121,51 @@ def test_a_scorecard_through_the_writer_is_written_once(client: Recording) -> No
     assert store.version_card(WS, CONN, 'fixer', 'fixer@1').reverts == 1
 
 
-@dataclass
-class FakeLambda:
-    """A Lambda client whose invoke answers ``answer`` (or raises ``error``), recording each call."""
-
-    answer: Any = field(default_factory=lambda: {'ok': True, 'written': True})
-    function_error: bool = False
-    error: Exception | None = None
-    calls: list[dict[str, Any]] = field(default_factory=list)
-
-    def invoke(self, **kwargs: Any) -> dict[str, Any]:
-        self.calls.append(kwargs)
-        if self.error is not None:
-            raise self.error
-        response: dict[str, Any] = {'Payload': io.BytesIO(json.dumps(self.answer).encode())}
-        if self.function_error:
-            response['FunctionError'] = 'Unhandled'
-        return response
+WRITTEN = {'ok': True, 'written': True}
 
 
 def test_the_writer_is_invoked_by_name_and_waited_for_in_the_current_scope() -> None:
-    fake = FakeLambda()
+    fake = LambdaClient(WRITTEN)
     writer = ProposalWriter(invoke_sender(fake, 'voc-engineering-proposals'))
     assert writer({'op': wire.SCORECARD, 'ws': WS}) == {'ok': True, 'written': True}
     with use_scope(OTHER_WS):
         writer({'op': wire.SCORECARD, 'ws': OTHER_WS})
-    first, second = (json.loads(call['Payload']) for call in fake.calls)
-    assert [call['InvocationType'] for call in fake.calls] == ['RequestResponse', 'RequestResponse']
-    assert {call['FunctionName'] for call in fake.calls} == {'voc-engineering-proposals'}
+    first, second = (json.loads(call['Payload']) for call in fake.requests)
+    assert [call['InvocationType'] for call in fake.requests] == ['RequestResponse', 'RequestResponse']
+    assert {call['FunctionName'] for call in fake.requests} == {'voc-engineering-proposals'}
     assert SCOPE_FIELD not in first
     assert second[SCOPE_FIELD] == OTHER_WS
 
 
 def test_a_refusal_comes_back_as_its_own_class() -> None:
-    fake = FakeLambda(answer={'ok': False, 'error': {'type': 'SkillConflict', 'message': 'proposed already'}})
+    fake = LambdaClient({'ok': False, 'error': {'type': 'SkillConflict', 'message': 'proposed already'}})
     with pytest.raises(SkillConflict, match='proposed already'):
         ProposalWriter(invoke_sender(fake, 'voc-engineering-proposals'))({'op': wire.SKILL})
 
 
 @pytest.mark.parametrize('fake', [
-    FakeLambda(function_error=True, answer={'errorType': 'RuntimeError'}),
-    FakeLambda(error=ClientError({'Error': {'Code': 'TooManyRequestsException', 'Message': 'slow down'}}, 'Invoke')),
-    FakeLambda(answer={'ok': False, 'error': {'type': 'ValueError', 'message': 'a class the wire does not name'}}),
-    FakeLambda(answer=['not an object']),
+    LambdaClient({'errorType': 'RuntimeError'}, 'Unhandled'),
+    LambdaClient(WRITTEN, error=ClientError({'Error': {'Code': 'TooManyRequestsException', 'Message': 'slow down'}},
+                                            'Invoke')),
+    LambdaClient({'ok': False, 'error': {'type': 'ValueError', 'message': 'a class the wire does not name'}}),
+    LambdaClient(['not an object']),
 ])
-def test_a_writer_that_fails_or_answers_off_its_shape_is_a_failure(fake: FakeLambda) -> None:
+def test_a_writer_that_fails_or_answers_off_its_shape_is_a_failure(fake: LambdaClient) -> None:
     with pytest.raises(wire.ProposalWriterFailed):
         ProposalWriter(invoke_sender(fake, 'voc-engineering-proposals'))({'op': wire.SCORECARD, 'ws': WS})
 
 
 def test_the_runtime_asks_the_named_function_and_else_the_writers_own_code(
         client: Recording, monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeLambda()
+    fake = LambdaClient(WRITTEN)
     monkeypatch.setattr(proposal_stores, '_lambda_client', lambda: fake)
     monkeypatch.setenv(FUNCTION_ENV, 'voc-engineering-proposals')
     assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
         RUN_RECORD, LINE) is True
-    assert len(fake.calls) == 1
+    assert len(fake.requests) == 1
     assert client.writes == []
     monkeypatch.delenv(FUNCTION_ENV)
     assert ProposingScorecardStore(client.client, TABLE, writer=proposal_writer(client, TABLE)).write(
         RUN_RECORD, LINE) is True
-    assert len(fake.calls) == 1
+    assert len(fake.requests) == 1
     assert [name for name, _request in client.writes] == ['put_item']
