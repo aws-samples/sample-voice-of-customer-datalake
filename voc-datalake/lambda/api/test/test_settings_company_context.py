@@ -6,11 +6,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from settings_fixtures import settings_aggregates
 
 import settings_handler
 from settings_handler import lambda_handler
-from shared.test.moto_tables import create_pk_sk_table
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
 USER = {'sub': 'user-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
@@ -20,10 +19,7 @@ KEY_ARN = 'arn:aws:kms:us-east-1:123456789012:key/example'
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        table = create_pk_sk_table('test-aggregates')
-        with patch.object(settings_handler, 'aggregates_table', table):
-            yield table
+    yield from settings_aggregates()
 
 
 @pytest.fixture

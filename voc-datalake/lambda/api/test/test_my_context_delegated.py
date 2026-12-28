@@ -10,11 +10,9 @@ from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from settings_fixtures import settings_aggregates
 
-import settings_handler
 from settings_handler import OBJECTIVES_SELF_ONLY, lambda_handler
-from shared.test.moto_tables import create_pk_sk_table
 
 ALICE = {'sub': 'alice-sub', 'cognito:username': 'alice', 'cognito:groups': 'users'}
 BOB = {'sub': 'bob-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
@@ -28,10 +26,7 @@ EMPTY = {'objectives': [], 'updated_at': None}
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        table = create_pk_sk_table('test-aggregates')
-        with patch.object(settings_handler, 'aggregates_table', table):
-            yield table
+    yield from settings_aggregates()
 
 
 def _call(api_gateway_event, lambda_context, method, claims, body=None):

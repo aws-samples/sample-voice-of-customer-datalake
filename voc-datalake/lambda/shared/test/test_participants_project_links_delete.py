@@ -27,6 +27,7 @@ from shared.participants_lists import (
     project_links,
 )
 from shared.project_keys import project_pk
+from shared.test.client_errors import transaction_cancelled
 from shared.test.moto_tables import create_table_with_gsi1
 from shared.ws_repo import WorkspaceScope
 
@@ -325,13 +326,8 @@ def test_each_link_is_one_transaction_with_its_projects_check_last_and_nothing_e
     assert recording.delete_item.call_args_list == []
 
 
-def _cancelled(*codes: str) -> ClientError:
-    return ClientError({'Error': {'Code': 'TransactionCanceledException', 'Message': 'cancelled'},
-                        'CancellationReasons': [{'Code': code} for code in codes]}, 'TransactWriteItems')
-
-
 def test_a_transaction_a_concurrent_write_cancelled_is_sent_again():
-    recording = _recording([_cancelled('TransactionConflict', 'None', 'None'), {}])
+    recording = _recording([transaction_cancelled('TransactionConflict', 'None', 'None'), {}])
     projects = MagicMock()
     projects.name = 'test-projects'
 
@@ -342,7 +338,7 @@ def test_a_transaction_a_concurrent_write_cancelled_is_sent_again():
 
 
 def test_a_conflict_on_every_try_is_raised_after_the_last():
-    recording = _recording([_cancelled('TransactionConflict', 'None', 'None')] * 3)
+    recording = _recording([transaction_cancelled('TransactionConflict', 'None', 'None')] * 3)
     projects = MagicMock()
     projects.name = 'test-projects'
 
@@ -354,7 +350,7 @@ def test_a_conflict_on_every_try_is_raised_after_the_last():
 
 def test_the_projects_refusal_wins_over_a_gone_list():
     """Both checks failed: the project is gone, so the route answers its 404 (False), not a skipped list."""
-    recording = _recording([_cancelled('None', 'ConditionalCheckFailed', 'ConditionalCheckFailed')])
+    recording = _recording([transaction_cancelled('None', 'ConditionalCheckFailed', 'ConditionalCheckFailed')])
     projects = MagicMock()
     projects.name = 'test-projects'
 

@@ -199,14 +199,19 @@ class TestADatasetInAWorkspace:
         assert body['changed_rows'][0]['before'] == ''
 
 
+def _start_parse(lambda_context) -> tuple[str, MagicMock]:
+    """A's admin starts a parse in A (the processor's invoke recorded, not run): the job's id and that invoke."""
+    with patch.object(h, 'invoke_lambda_async') as invoke, patch.object(h, 'MANUAL_IMPORT_PROCESSOR_FUNCTION', 'parser'):
+        status, started = _call(lambda_context, 'POST', '/scrapers/manual/parse', claims=ADMIN_A, ws=WS_A,
+                                body={'source_url': 'https://g2.com/x', 'raw_text': 'Great product'})
+    assert status == 200
+    return started['job_id'], invoke
+
+
 class TestAPasteInAWorkspace:
     @pytest.mark.usefixtures('world')
     def test_a_parse_job_is_read_only_where_it_started(self, lambda_context):
-        with patch.object(h, 'invoke_lambda_async'), patch.object(h, 'MANUAL_IMPORT_PROCESSOR_FUNCTION', 'parser'):
-            status, started = _call(lambda_context, 'POST', '/scrapers/manual/parse', claims=ADMIN_A, ws=WS_A,
-                                    body={'source_url': 'https://g2.com/x', 'raw_text': 'Great product'})
-        assert status == 200
-        job = started['job_id']
+        job, _ = _start_parse(lambda_context)
         path = f'/scrapers/manual/parse/{job}'
         assert _call(lambda_context, 'GET', path, claims=ADMIN_A, ws=WS_A, path_params={'job_id': job})[0] == 200
         assert _call(lambda_context, 'GET', path, claims=ADMIN_B, ws=WS_B, path_params={'job_id': job})[0] == 404
@@ -215,11 +220,7 @@ class TestAPasteInAWorkspace:
     def test_a_parse_job_and_its_text_are_kept_in_the_workspaces_own_partition(self, world, lambda_context):
         """G7 (8.00.00): the job row, its pasted text included, is ``WS#{ws}#MANUAL_IMPORT`` / ``JOB#{job}``, never a
         deployment-wide ``MANUAL_IMPORT#{job}`` row; the processor is told the workspace, so it reads it there."""
-        with patch.object(h, 'invoke_lambda_async') as invoke, patch.object(h, 'MANUAL_IMPORT_PROCESSOR_FUNCTION', 'parser'):
-            status, started = _call(lambda_context, 'POST', '/scrapers/manual/parse', claims=ADMIN_A, ws=WS_A,
-                                    body={'source_url': 'https://g2.com/x', 'raw_text': 'Great product'})
-        assert status == 200
-        job = started['job_id']
+        job, invoke = _start_parse(lambda_context)
         rows = [item for item in world.aggregates.scan()['Items'] if item.get('raw_text') == 'Great product']
         assert [(row['pk'], row['sk'], row['workspace_id']) for row in rows] == [
             (f'WS#{WS_A}#MANUAL_IMPORT', f'JOB#{job}', WS_A)]

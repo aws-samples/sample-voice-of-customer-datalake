@@ -309,11 +309,17 @@ class TestTheIntegrationStatus:
                                                  extra={'error_type': 'ClientError'})
 
 
+#: The routes that read or write the deployment's plugin settings (its shared secret).
+SETTINGS_ROUTES = [
+    ('GET', '/integrations/status', {}),
+    ('GET', '/integrations/webscraper/credentials', {'query_params': {'keys': 'configs'}}),
+    ('PUT', '/integrations/webscraper/credentials', {'body': {'configs': 'x'}}),
+]
+
+
 class TestAnUnconfiguredSecretIsNamed:
     @pytest.mark.parametrize(('method', 'path', 'kwargs'), [
-        ('GET', '/integrations/status', {}),
-        ('GET', '/integrations/webscraper/credentials', {'query_params': {'keys': 'configs'}}),
-        ('PUT', '/integrations/webscraper/credentials', {'body': {'configs': 'x'}}),
+        *SETTINGS_ROUTES,
         ('POST', '/integrations/app_reviews_ios/apps', {'body': {'app': {'app_name': 'A'}}}),
         ('DELETE', '/integrations/app_reviews_ios/apps/a1', {}),
     ])
@@ -326,11 +332,7 @@ class TestOnWorkspacesTheDeploymentHoldsNoPluginSettings:
     """8.00.00 (G149/G151): a deployment on workspaces (``PROJECTS_RESOLVE`` on) has no shared secret (CDK hands no
     ``SECRETS_ARN``), so a request naming no workspace is a 409 ``workspace_required``, never a read of a secret."""
 
-    @pytest.mark.parametrize(('method', 'path', 'kwargs'), [
-        ('GET', '/integrations/status', {}),
-        ('GET', '/integrations/webscraper/credentials', {'query_params': {'keys': 'configs'}}),
-        ('PUT', '/integrations/webscraper/credentials', {'body': {'configs': 'x'}}),
-    ])
+    @pytest.mark.parametrize(('method', 'path', 'kwargs'), SETTINGS_ROUTES)
     @pytest.mark.usefixtures('no_secrets_arn')
     def test_a_request_naming_no_workspace_is_refused(self, route, monkeypatch, secrets, method, path, kwargs):
         monkeypatch.setenv('PROJECTS_RESOLVE', 'true')

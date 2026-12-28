@@ -117,33 +117,31 @@ class TestResearchRoute:
 
     def test_a_failed_methodology_read_starts_no_job(self, api_gateway_event, lambda_context):
         """Read before anything starts: a retry after the 500 must not find a paid run already going."""
-        from projects_handler import lambda_handler
-        event = api_gateway_event(method='POST', path='/projects/p1/research', path_params={'project_id': 'p1'}, body={})
-        with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
-                patch('projects_handler._require_project_exists'), \
-                patch('projects_handler._methodology_items', side_effect=RuntimeError('throttled')), \
-                patch('projects_handler.ensure_research_feedback'), \
-                patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
-                patch('projects_handler.boto3.client') as client, \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': 'arn:sm:research'}):
-            response = lambda_handler(event, lambda_context)
-        assert response['statusCode'] == 500
-        create_job.assert_not_called()
-        client.assert_not_called()
+        _research_refused(api_gateway_event, lambda_context, MagicMock(side_effect=RuntimeError('throttled')),
+                          'arn:sm:research')
 
     def test_a_missing_research_workflow_is_a_500_before_any_read_or_job(self, api_gateway_event, lambda_context):
         """8.00.00 (G181): the synchronous fallback is gone; without the state machine nothing starts."""
-        from projects_handler import lambda_handler
-        event = api_gateway_event(method='POST', path='/projects/p1/research', path_params={'project_id': 'p1'}, body={})
-        with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
-                patch('projects_handler._require_project_exists'), \
-                patch('projects_handler._methodology_items', return_value=[PERSONA]) as items, \
-                patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
-                patch('projects_handler.boto3.client') as client, \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': ''}):
-            response = lambda_handler(event, lambda_context)
-        assert response['statusCode'] == 500
+        items = MagicMock(return_value=[PERSONA])
+        response = _research_refused(api_gateway_event, lambda_context, items, '')
         assert 'Research workflow not configured' in response['body']
         items.assert_not_called()
-        create_job.assert_not_called()
-        client.assert_not_called()
+
+
+def _research_refused(api_gateway_event, lambda_context, items: MagicMock, state_machine: str) -> dict:
+    """POST research with the methodology read ``items`` and the research state machine ``state_machine``: a 500,
+    no job made and no AWS client opened; the response."""
+    from projects_handler import lambda_handler
+    event = api_gateway_event(method='POST', path='/projects/p1/research', path_params={'project_id': 'p1'}, body={})
+    with patch('projects_handler.category_gate.scope_for_event', return_value=SCOPE), \
+            patch('projects_handler._require_project_exists'), \
+            patch('projects_handler._methodology_items', items), \
+            patch('projects_handler.ensure_research_feedback'), \
+            patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
+            patch('projects_handler.boto3.client') as client, \
+            patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': state_machine}):
+        response = lambda_handler(event, lambda_context)
+    assert response['statusCode'] == 500
+    create_job.assert_not_called()
+    client.assert_not_called()
+    return response

@@ -22,6 +22,7 @@ from jobs.retention import boards_rekey
 from shared import feature_requests_enrich as enrich
 from shared import feature_requests_store as requests
 from shared.exceptions import ConflictError, NotFoundError
+from shared.test.client_errors import transaction_cancelled
 from shared.ws_repo import WorkspaceScope
 
 WS = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -167,11 +168,6 @@ def test_a_request_being_deleted_shows_no_mark_in_its_view(table):
     assert requests.DELETING not in requests.request_view(item, 'sales')
 
 
-def _cancelled(*codes: str) -> ClientError:
-    return ClientError({'Error': {'Code': 'TransactionCanceledException', 'Message': 'cancelled'},
-                        'CancellationReasons': [{'Code': code} for code in codes]}, 'TransactWriteItems')
-
-
 def test_a_plus_one_meeting_a_transaction_conflict_is_tried_again_and_written(table):
     _meta(table, WS)
     real = table.meta.client.transact_write_items
@@ -180,7 +176,7 @@ def test_a_plus_one_meeting_a_transaction_conflict_is_tried_again_and_written(ta
     def transact(**kwargs: Any) -> Any:
         calls.append(1)
         if len(calls) == 1:
-            raise _cancelled('None', 'TransactionConflict')
+            raise transaction_cancelled('None', 'TransactionConflict')
         return real(**kwargs)
 
     with patch.object(table.meta.client, 'transact_write_items', transact), \
@@ -198,7 +194,7 @@ def test_a_plus_one_whose_transaction_keeps_conflicting_is_an_error_never_a_404_
 
     def transact(**_kwargs: Any) -> Any:
         calls.append(1)
-        raise _cancelled('None', 'TransactionConflict')
+        raise transaction_cancelled('None', 'TransactionConflict')
 
     with patch.object(table.meta.client, 'transact_write_items', transact), \
             patch.object(requests, '_pause', lambda _attempt: None), pytest.raises(ClientError) as raised:

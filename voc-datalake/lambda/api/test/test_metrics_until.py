@@ -5,9 +5,8 @@ from datetime import UTC, date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
-from feedback_page_fixtures import serve_page_by_key
 from handler_events_fixtures import call_route
-from test_metrics_handler_date_basis import _item
+from test_metrics_handler_date_basis import _category_get, _item
 
 from metrics_handler import lambda_handler
 from shared.exceptions import ValidationError
@@ -64,10 +63,7 @@ class TestTheRoutes:
         """The category index is time-unbounded: an item imported after `until` is left out, one before is kept."""
         items = [_item('after', imported_days_ago=1, written_days_ago=1),
                  _item('inside', imported_days_ago=4, written_days_ago=4)]
-        mock_fb.query.return_value = {'Items': items}
-        serve_page_by_key(mock_fb, items)
-        _, body = call_route(lambda_handler, api_gateway_event, lambda_context, path='/feedback',
-                             query_params={'days': '7', 'category': 'delivery', 'until': _day(3)})
+        body = _category_get(mock_fb, items, api_gateway_event, lambda_context, until=_day(3))
         assert [item['feedback_id'] for item in body['items']] == ['inside']
 
     @patch('metrics_handler.aggregates_table', new=MagicMock())

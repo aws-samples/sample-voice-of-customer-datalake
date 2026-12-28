@@ -12,23 +12,19 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from settings_fixtures import settings_aggregates
 from test_settings_app_feedback import ADMIN, USER
 
 import settings_handler
 from shared import aggregates_rebuild_jobs as rebuild_jobs
 from shared import reprocess_changes, reprocess_jobs
-from shared.test.moto_tables import create_pk_sk_table
 
 NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        table = create_pk_sk_table('test-aggregates')
-        with patch.object(settings_handler, 'aggregates_table', table):
-            yield table
+    yield from settings_aggregates()
 
 
 @pytest.fixture

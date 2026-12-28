@@ -10,14 +10,12 @@ from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
+from settings_fixtures import settings_aggregates
 
-import settings_handler
 from settings_handler import lambda_handler
 from shared import agent_decision_mail as mail
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.ingest_tables import scoped_calls
-from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 USER = {'sub': 'user-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
@@ -31,10 +29,7 @@ ON = {mail.ENABLED_ENV: mail.ENABLED_VALUE, 'ALLOWED_ORIGIN': 'https://app.examp
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        table = create_pk_sk_table('test-aggregates')
-        with patch.object(settings_handler, 'aggregates_table', table):
-            yield table
+    yield from settings_aggregates()
 
 
 @pytest.fixture

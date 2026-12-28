@@ -2,16 +2,13 @@
 aggregates table: off by default, any signed-in user reads, the deployment's admins choose a fit form of the same
 scope, never a delegated caller. Inside a workspace the same rules hold for its own row and forms: the cross-workspace
 suite (cross_workspace_worlds.py) is that path's guard."""
-from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
-from moto import mock_aws
 from row_builders import app_feedback_form
+from settings_fixtures import settings_aggregates
 
-import settings_handler
 from settings_handler import lambda_handler
-from shared.test.moto_tables import create_pk_sk_table
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
 USER = {'sub': 'user-sub', 'cognito:username': 'bob', 'cognito:groups': 'users'}
@@ -24,11 +21,7 @@ CONFIG_KEY = {'pk': 'SETTINGS#app_feedback', 'sk': 'config'}
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        table = create_pk_sk_table('test-aggregates')
-        table.put_item(Item=FIT_FORM)
-        with patch.object(settings_handler, 'aggregates_table', table):
-            yield table
+    yield from settings_aggregates(FIT_FORM)
 
 
 def _call(api_gateway_event, lambda_context, method, body=None, claims=ADMIN):
