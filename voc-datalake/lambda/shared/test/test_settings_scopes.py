@@ -100,9 +100,11 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     # The board pool's PreSignUp role reads only the settings partitions, the deployment's and a workspace's
     # (core-board-auth.ts BOARD_TRIGGER_SETTINGS_KEYS, 7.513.00): an IAM pattern, which no Python module can give it.
     # (8.00.00) a workspace export's field table for that partition (jobs/workspace_export/participants.py, its rows
-    # read through participants_settings.py ``settings_partition``)
+    # read through participants_settings.py ``settings_partition``); (8.00.00, G83) voc-retention's removal of an erased
+    # address from a scope's board sign-up row (retention-participants.ts PARTICIPANT_SIGNUP_PARTITIONS): the same IAM
+    # pattern of the two settings partitions.
     PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py', 'lib/stacks/core-board-auth.ts',
-                             'lambda/jobs/workspace_export/participants.py'}),
+                             'lambda/jobs/workspace_export/participants.py', 'lib/stacks/retention-participants.ts'}),
     # The engineering agents' hard cap (voc-agents; voc-autonomous, merged in 7.35.00), per workspace since 3g3-c (c1,
     # behind the projects seam: shared/engineering_settings_rows.py); the roles' models in its partition follow in c6,
     # and the runtime reads the deployment's until the runs move (c4).

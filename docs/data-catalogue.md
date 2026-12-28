@@ -87,12 +87,16 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `source_channel` | string | The source's channel (e.g. `review`, `issue`, `form`); `unknown` when the source sends none (index gsi5-by-channel, through `gsi5pk`) | producer, source_update | none | kept / kept |  | always |
 | `brand_name` | string | The label the item is filed under: the message `brand_name`, else the source | processor | none | kept / kept |  | always |
 | `ingestion_method` | string | How the item entered: `manual`, `csv_upload`, `json_upload`, … | producer | none | kept / kept |  |  |
+| `import_run_id` | string | An S3 import row: the import-history run that read its file (docs/import-history.md; 8.00.00) | producer | none | kept / kept |  |  |
+| `import_file_uri` | string | An S3 import row: the kept copy of the file it came from (`s3://…/raw/s3_import/…`), when one was kept; an erasure lists that file (8.00.00) | producer | none | kept / kept |  |  |
 | `source_url` | string | Link to the item at its source (http/https; redacted under a `redact` policy) | producer, source_update, edit | personal | redacted / redacted |  |  |
 | `source_created_at` | string | When the customer wrote it (ISO 8601, the source clock) | producer, source_update | none | kept / kept |  |  |
 | `ingested_at` | string | When the producer fetched it, or (a manual import, a data explorer save, an email, a form import) queued it (ISO 8601) | producer | none | kept / kept |  |  |
 | `processed_at` | string | When the processor stored it (ISO 8601 UTC) | processor | none | kept / kept |  | always |
 | `date` | string | `YYYY-MM-DD` of processing: the day the metrics count it under | processor | none | kept / kept |  | always |
 | `s3_raw_uri` | string | The immutable raw copy (`s3://…/raw/{source}/…`); absent when the source policy archives nothing | producer, processor | none | dropped / dropped |  |  |
+| `also_archived_on` | list | The other date folders its raw copy was archived in (`{source}/{y}/{m}/{d}`), each deleted with it (8.00.00, shared/raw_archive_links.py) | processor | none | kept / kept |  |  |
+| `archived_more` | boolean | More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.00.00) | processor | none | kept / kept |  |  |
 | `csv_row_id` | string | A CSV row's own id, unique only within its file | producer, source_update | none | kept / kept |  |  |
 | `csv_dataset` | string | The named CSV dataset the row belongs to (docs/csv-import.md) | producer, source_update | none | kept / kept |  |  |
 | `csv_content_hash` | string | Digest of a dataset row's content, compared by the next upload | producer, source_update | none | kept / kept |  |  |

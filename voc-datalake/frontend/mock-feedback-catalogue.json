@@ -306,6 +306,32 @@
       "under_summary_only": "kept"
     },
     {
+      "name": "import_run_id",
+      "type": "string",
+      "meaning": "An S3 import row: the import-history run that read its file (docs/import-history.md; 8.00.00)",
+      "set_by": [
+        "producer"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
+      "name": "import_file_uri",
+      "type": "string",
+      "meaning": "An S3 import row: the kept copy of the file it came from (`s3://…/raw/s3_import/…`), when one was kept; an erasure lists that file (8.00.00)",
+      "set_by": [
+        "producer"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
       "name": "source_url",
       "type": "string",
       "meaning": "Link to the item at its source (http/https; redacted under a `redact` policy)",
@@ -386,6 +412,32 @@
       "pii": "none",
       "under_redact": "dropped",
       "under_summary_only": "dropped"
+    },
+    {
+      "name": "also_archived_on",
+      "type": "list",
+      "meaning": "The other date folders its raw copy was archived in (`{source}/{y}/{m}/{d}`), each deleted with it (8.00.00, shared/raw_archive_links.py)",
+      "set_by": [
+        "processor"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
+      "name": "archived_more",
+      "type": "boolean",
+      "meaning": "More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.00.00)",
+      "set_by": [
+        "processor"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
     },
     {
       "name": "csv_row_id",
