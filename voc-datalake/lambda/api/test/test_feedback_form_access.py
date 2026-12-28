@@ -38,6 +38,8 @@ FOR_USER = {'sub': 'mcp:tok_user', 'cognito:groups': '', ACTING_SUBJECT_CLAIM: U
 READS = (('', None), ('/stats', None), ('/submissions', None), ('/results', None), ('/report', None),
          ('/responses', None), ('/responses', {'format': 'csv'}))
 CONTACT = {'email': 'ana@example.com', 'name': 'Ana Example'}
+#: The address the test response's open text and hidden value hold.
+TEST_ADDRESS = 'bo@example.com'
 FORM_REFUSED = 'form_admin_or_creator'
 
 
@@ -174,10 +176,16 @@ def _seed_contacts(world: dict, lambda_context: Any, form_id: str, ws: str | Non
     world['feedback'].put_item(Item={**item, 'pk': f'WS#{ws}#SOURCE#Acme'} if ws else item)
     token = _call(lambda_context, 'POST', f'/feedback-forms/{form_id}/test-link', claims=admin, ws=ws,
                   body={})[1]['test']['token']
-    answers = {'q_reason': {'code': 'missing'}, 'q_which': 'write to bo@example.com', 'q_contact': dict(CONTACT)}
-    status, answer = _submit(lambda_context, form_id, {'answers': answers, 'hidden': {'screen': 'bo@example.com'},
+    answers = {'q_reason': {'code': 'missing'}, 'q_which': f'write to {TEST_ADDRESS}', 'q_contact': dict(CONTACT)}
+    status, answer = _submit(lambda_context, form_id, {'answers': answers, 'hidden': {'screen': TEST_ADDRESS},
                                                        'test': token})
     assert status == 200, answer
+
+
+def _names_an_address(text: str) -> bool:
+    """Whether ``text`` names the domain of either address ``_seed_contacts`` stored (the contact answer's or the
+    test response's): the address whole or any part of it after its ``@``. A text check, not a URL's host."""
+    return any(address.partition('@')[2] in text for address in (CONTACT['email'], TEST_ADDRESS))
 
 
 def _contacts(lambda_context: Any, form_id: str, who: dict, ws: str | None = None) -> list[Any]:
@@ -190,7 +198,7 @@ def _contacts(lambda_context: Any, form_id: str, who: dict, ws: str | None = Non
                                                                  test['hidden'].get('screen')]
 
 
-STORED = [CONTACT, CONTACT, 'write to bo@example.com', 'bo@example.com']
+STORED = [CONTACT, CONTACT, f'write to {TEST_ADDRESS}', TEST_ADDRESS]
 HIDDEN = [dict.fromkeys(CONTACT, WITHHELD), dict.fromkeys(CONTACT, WITHHELD), 'write to [EMAIL]', '[EMAIL]']
 REDACT = [{'id': 'feedback_form', 'label': 'Feedback forms', 'pii': 'redact'}]
 ALLOW = [{'id': 'feedback_form', 'label': 'Feedback forms', 'pii': 'allow'}]
@@ -229,7 +237,7 @@ class TestContactDetailsFollowTheSourcesPolicy:
             results = _call(lambda_context, 'GET', f'/feedback-forms/{users_form}/results', claims=OTHER,
                             query={'include_test': 'true'})[1]
         latest = next(q for q in results['questions'] if q['id'] == 'q_which')['latest']
-        assert (status, 'example.com' in raw['body'], [entry['value'] for entry in latest]) == (
+        assert (status, _names_an_address(raw['body']), [entry['value'] for entry in latest]) == (
             200, False, ['write to [EMAIL]'])
 
     def test_a_workspaces_viewer_reads_the_report_and_compare_withheld_too(self, world, ws_form, lambda_context):
@@ -241,7 +249,7 @@ class TestContactDetailsFollowTheSourcesPolicy:
             status, answer = _call(lambda_context, 'GET', f'/feedback-forms/{ws_form}{tail}', claims=who, ws=WS,
                                    query={'include_test': 'true', **query})
             assert status == 200, answer
-            return 'example.com' in json.dumps(answer)
+            return _names_an_address(json.dumps(answer))
 
         assert [shows_address(who, tail, query) for who in (VIEWER, EDITOR_2)
                 for tail, query in (('/report', {}), ('/compare', {'with': ws_form}))] == [False, False, True, False]

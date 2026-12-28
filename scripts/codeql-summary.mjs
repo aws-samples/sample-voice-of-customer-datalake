@@ -104,6 +104,21 @@ const ACCEPTED = [
     reason: 'a temporary copy of the image\'s layout for the as-the-image namespace test: 0o755 as /, 0o2755 as /work (images/common/install-base.sh), so `unit` and `code` traverse it as in the image; skipped off the image',
   },
   {
+    rule: 'py/overly-permissive-file',
+    prefix: 'voc-datalake/lambda/engineering/benchmark/process.py',
+    reason: 'a benchmark check runs as the session\'s `code` user, which reaches its copy only through the scratch\'s group: 0o2770 on the copy\'s directories (it writes there), 0o2750 on the ones above it (it passes through), never a bit for others; the query flags any group bit (WeakFilePermissions.ql group access)',
+  },
+  {
+    rule: 'py/overly-permissive-file',
+    prefix: 'voc-datalake/lambda/engineering/benchmark/exchange.py',
+    reason: 'the session\'s /work, under which each benchmark\'s scratch is made: process.py\'s TRAVERSE_MODE 0o2750, so the checks\' `code` user passes through by its group and never writes there; no bit for others',
+  },
+  {
+    rule: 'py/overly-permissive-file',
+    prefix: 'voc-datalake/lambda/engineering/runtime/harness/kb_tools.py',
+    reason: 'the KB indexer runs as `code` and writes its file into the coordinator\'s scratch through the group `work`: 0o2770, no bit for others; the scratch is removed in a finally once the file is read back',
+  },
+  {
     rule: 'py/file-not-closed',
     prefix: 'scripts/test_suite_lock.py',
     reason: 'false positive: the flagged call is inside pytest.raises and is expected to raise before any descriptor exists (a planted link is refused by O_NOFOLLOW); the test asserts that nothing was opened or created',

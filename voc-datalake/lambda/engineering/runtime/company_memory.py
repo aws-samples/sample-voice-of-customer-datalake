@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from engineering.connectors.dial import PERSON_NAME
-from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, call_domain
+from shared import mcp_delegate
+from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult
 from shared.project_access import ACTING_SUBJECT_CLAIM, AGENT_SUBJECT_PREFIX
 from shared.workspace_ids import is_workspace_id
 
@@ -75,9 +76,9 @@ def refusal_of(result: DomainResult) -> str:
 
 
 def recall_company(*, run_id: str, ws: str, started_by: str, goal: str, k: int, function_name: str,
-                   call: Call = call_domain) -> CompanyAnswer:
+                   call: Call | None = None) -> CompanyAnswer:
     """The company memories relevant to the run's goal, in the run's scope, as its principal; nothing, with why, when
-    the recall cannot be made or answered."""
+    the recall cannot be made or answered. ``call``: the delegation (``mcp_delegate.call_domain``, read when called)."""
     if not function_name:
         return CompanyAnswer(note='company memory not recalled: no memory API is wired to this runtime')
     if not goal.strip():
@@ -89,7 +90,8 @@ def recall_company(*, run_id: str, ws: str, started_by: str, goal: str, k: int, 
     request = DomainCall(function_name=function_name, method='POST', path=RETRIEVE_PATH,
                          body={'query': goal.strip()[:MAX_QUERY], 'k': k})
     try:
-        result = call(request, claims=principal_claims(run_id, started_by), workspace=workspace)
+        result = (call or mcp_delegate.call_domain)(request, claims=principal_claims(run_id, started_by),
+                                                    workspace=workspace)
     except DelegationUnavailable as exc:
         return CompanyAnswer(note=f'company memory not recalled: the memory API could not be asked ({str(exc)[:160]})')
     if not result.ok:

@@ -26,7 +26,8 @@ from engineering.flow.conductor import COMPLETE, Plan
 from engineering.flow.step_memory import Saved
 from engineering.runtime.company_memory import MEMORY_FUNCTION_ENV, Call, principal_claims, refusal_of
 from engineering.runtime.flow_steps import RunFacts, Written
-from shared.mcp_delegate import DelegationUnavailable, DomainCall, call_domain
+from shared import mcp_delegate
+from shared.mcp_delegate import DelegationUnavailable, DomainCall
 from shared.workspace_ids import is_workspace_id
 
 MEMORY_PATH: Final = '/memory'
@@ -67,8 +68,9 @@ def _outcome(payload: object) -> tuple[str, str]:
 
 
 def save_person_note(ws: str, run_id: str, step: str, facts: RunFacts, plan: Plan, *, function_name: str,
-                     pull_request: Callable[[], str], call: Call = call_domain) -> Written:
-    """The note saved in the starter's own memory, and what the API answered; nothing, with why, when it cannot be."""
+                     pull_request: Callable[[], str], call: Call | None = None) -> Written:
+    """The note saved in the starter's own memory, and what the API answered; nothing, with why, when it cannot be.
+    ``call``: the delegation (``mcp_delegate.call_domain``, read when called)."""
     if not facts.person:
         return Written(notes=(NO_STARTER,))
     if not function_name:
@@ -77,7 +79,7 @@ def save_person_note(ws: str, run_id: str, step: str, facts: RunFacts, plan: Pla
             'statement': note_statement(run_id, facts, plan, pull_request())}
     request = DomainCall(function_name=function_name, method='POST', path=MEMORY_PATH, body=body)
     try:
-        result = call(request, claims=principal_claims(run_id, facts.started_by),
+        result = (call or mcp_delegate.call_domain)(request, claims=principal_claims(run_id, facts.started_by),
                       workspace=ws if is_workspace_id(ws) else None)
     except DelegationUnavailable as exc:
         return Written(notes=(f'the memory API could not be asked ({str(exc)[:160]})',))
