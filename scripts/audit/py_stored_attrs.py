@@ -63,6 +63,9 @@ DDB_WRITES = frozenset({'put_item', 'update_item', 'transact_write_items', 'batc
 NOT_ITEM_CALLS = frozenset({'dumps', 'put_object', 'invoke', 'send_message', 'send_message_batch', 'publish',
                             'start_execution', 'info', 'warning', 'error', 'exception', 'debug',
                             'add_metadata', 'invoke_model', 'converse', 'emit_audit_event', 'response'})
+# A helper is known by its bare name, so one named as a dict method (``ManualImportJobs.update``) would make every
+# ``some_dict.update({...})`` a write: such a helper's own attributes are its update expression's targets, read below.
+DICT_METHODS = frozenset({'update', 'setdefault', 'fromkeys'})
 NOT_ITEM_KWARGS = frozenset({'extra', 'Payload', 'Body', 'Metadata', 'Key', 'ExpressionAttributeNames',
                              'ExpressionAttributeValues', 'ExclusiveStartKey'})
 
@@ -86,7 +89,7 @@ def write_helpers(trees: dict[Path, ast.Module], depth: int = 2) -> set[str]:
     for _ in range(depth):
         helpers |= {fn.name for fn in functions if any(
             isinstance(n, ast.Call) and _callee(n) in helpers for n in ast.walk(fn))}
-    return helpers
+    return helpers - DICT_METHODS
 
 
 def _excluded_dicts(scope: ast.AST) -> set[int]:
@@ -136,13 +139,14 @@ def _function_writes(tree: ast.Module, found: dict[str, int]) -> None:
                     _dict_keys(node.value, found)
 
 
-#: List methods that add to a variable a write helper is later handed (``transaction.append({...})``).
-_GROWERS = frozenset({'append', 'extend', 'insert'})
+#: Methods that add to a variable a write helper is later handed (``transaction.append({...})``,
+#: ``item.update({...})``).
+_GROWERS = frozenset({'append', 'extend', 'insert', 'update'})
 
 
 def _bindings(fn: ast.AST) -> dict[str, list[ast.expr]]:
     """name -> every value bound to it in ``fn``: an assignment, or what ``name.append`` / ``extend`` /
-    ``insert`` adds to it."""
+    ``insert`` / ``update`` adds to it."""
     out: dict[str, list[ast.expr]] = {}
     for node in ast.walk(fn):
         if isinstance(node, ast.Assign):
@@ -194,10 +198,21 @@ def _stored_dicts(root: ast.AST, bindings: dict[str, list[ast.expr]],
 def _helper_call_writes(node: ast.Call, found: dict[str, int], bindings: dict[str, list[ast.expr]],
                         builders: dict[str, list[ast.expr]]) -> None:
     """Every dict in a write helper's arguments, nested ones too (``update_step(t, id, Change({...}))``), and
-    those of the variables and local builders they name (``transact_project_writes(table, transaction)``)."""
+    those of the variables and local builders they name (``transact_project_writes(table, transaction)``), minus the
+    payloads inside them (a ``json.dumps({...})`` string attribute's keys are no attributes)."""
     for arg in [*node.args, *(kw.value for kw in node.keywords if kw.arg not in NOT_ITEM_KWARGS)]:
+        payloads: set[int] = set()
         for sub in _stored_dicts(arg, bindings, builders):
-            _dict_keys(sub, found)
+            payloads |= _payload_dicts(sub)
+            if id(sub) not in payloads:
+                _dict_keys(sub, found)
+
+
+def _payload_dicts(node: ast.AST) -> set[int]:
+    """Dicts under ``node`` handed to a payload call (``json.dumps``, ``invoke``, a logger): never attributes."""
+    return {id(d) for call in ast.walk(node) if isinstance(call, ast.Call) and _callee(call) in NOT_ITEM_CALLS
+            for root in [*call.args, *(kw.value for kw in call.keywords)] for d in ast.walk(root)
+            if isinstance(d, ast.Dict)}
 
 
 def writes_in(tree: ast.Module, helpers: set[str]) -> dict[str, int]:
@@ -231,6 +246,9 @@ def _call_reads(node: ast.Call) -> Iterator[str]:
         yield from _constants(node.args[0])
     if _callee(node) in ('Attr', 'Key') and node.args:   # boto3 condition builders
         yield from _constants(node.args[0])
+    if _callee(node) not in DDB_WRITES | NOT_ITEM_CALLS:   # a getter's field: ``string_attr(row, 'taken_by')``
+        for argument in node.args[1:]:
+            yield from _constants(argument)
     for kw in node.keywords:
         if kw.arg == 'ProjectionExpression':
             yield from (t for s in _constants(kw.value) for t in _TOKEN.findall(s))

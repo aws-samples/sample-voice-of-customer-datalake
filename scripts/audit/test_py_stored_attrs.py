@@ -92,6 +92,33 @@ def test_a_write_through_a_helper_follows_its_variables_and_builders(make_tree: 
         'appended_only', 'bound_only', 'snapshot_only')]   # never the handler's response (response_only)
 
 
+def test_a_json_string_handed_to_a_write_helper_is_one_attribute_not_its_keys(make_tree: TreeMaker) -> None:
+    """``save_row(t, {'caps': json.dumps({...})})``: the item stores ``caps``; the JSON's keys are no attributes."""
+    store = ("import json\n\ndef save_row(t, row):\n    t.put_item(Item=row)\n\n"
+             "def save(t):\n    save_row(t, {'pk': 'R', 'caps': json.dumps({'inner_key': 1})})\n")
+    root = make_tree({'lambda/shared/runs_store.py': store})
+    found, _, _ = findings(root)
+    assert [f.key for f in found] == ['lambda/shared/runs_store.py::caps']
+
+
+def test_a_helper_named_as_a_dict_method_does_not_make_dict_update_a_write(make_tree: TreeMaker) -> None:
+    """A store's ``update`` method that writes: ``facts.update({...})`` elsewhere is still a plain dict."""
+    store = ("class Jobs:\n    def update(self, key, **kwargs):\n        return self.table.update_item(Key=key, **kwargs)\n\n"
+             "def card(facts):\n    facts.update({'card_only': 1})\n    return facts\n")
+    root = make_tree({'lambda/shared/jobs_store.py': store})
+    found, _, _ = findings(root)
+    assert [f.key for f in found] == []
+
+
+def test_a_getters_field_argument_is_a_read(make_tree: TreeMaker) -> None:
+    """``string_attr(row, 'taken_by')`` reads the attribute as ``row.get('taken_by')`` would; a logger's text does not."""
+    store = ("def take(t, row, logger):\n    t.put_item(Item={'pk': 'R', 'taken_by': 1, 'logged_only': 2})\n"
+             "    logger.info('x', 'logged_only')\n    return string_attr(row, 'taken_by')\n")
+    root = make_tree({'lambda/shared/runs_store.py': store})
+    found, _, _ = findings(root)
+    assert [f.key for f in found] == ['lambda/shared/runs_store.py::logged_only']
+
+
 def test_naming_an_attribute_in_the_export_classification_is_not_reading_it(make_tree: TreeMaker) -> None:
     """lambda/jobs/workspace_export/project_fields.py names every attribute it exports or excludes: not a read."""
     store = "def save(t):\n    t.put_item(Item={'pk': 'R', 'only_named': 1})\n"
