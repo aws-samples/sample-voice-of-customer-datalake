@@ -36,14 +36,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
 
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
 from operator_common import one_table_backfill, scan_all
+from shared.aws import update_unless_condition_fails
 from shared.document_share import REGISTRY_KEPT_AFTER_LINK_SECONDS, registry_ttl
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK, review_link_key
 from shared.review_share_audience import is_stored_share_id
@@ -96,15 +95,10 @@ def _ttl_for(table: Any, share_id: str, scope: WorkspaceScope | None, now: int) 
 
 
 def _set(table: Any, row: dict[str, Any], ttl: int) -> bool:
-    try:
-        table.update_item(Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #ttl = :ttl',
-                          ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#ttl)',
-                          ExpressionAttributeNames={'#ttl': 'ttl'}, ExpressionAttributeValues={':ttl': ttl})
-    except ClientError as error:
-        if error.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
-            raise
-        return False
-    return True
+    return update_unless_condition_fails(
+        table, Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #ttl = :ttl',
+        ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#ttl)',
+        ExpressionAttributeNames={'#ttl': 'ttl'}, ExpressionAttributeValues={':ttl': ttl})
 
 
 def run(table: Any, *, apply: bool, now: int | None = None) -> Report:

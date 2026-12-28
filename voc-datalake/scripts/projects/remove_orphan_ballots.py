@@ -41,14 +41,13 @@ import one_off_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from operator_common import stack_output
+from operator_common import stack_output, workspace_arg
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.dynamo_paging import iter_query
 from shared.prioritization_ballots import ballots_pk, is_moved_marker
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
 from shared.scoped_keys import scoped_pk
-from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope
 
 #: The delete record's kind, and why the sweep deleted each ballot.
@@ -157,11 +156,7 @@ def summary(sweep: Sweep, *, applied: bool) -> str:
 
 
 def _workspace(value: str | None) -> WorkspaceScope | None:
-    if value is None:
-        return None
-    if not is_workspace_id(value):
-        raise argparse.ArgumentTypeError(f'{value!r} is not a workspace id')
-    return WorkspaceScope(value)
+    return None if value is None else workspace_arg(value)
 
 
 def main(argv: list[str] | None = None) -> int:

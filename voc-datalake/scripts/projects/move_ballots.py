@@ -57,7 +57,7 @@ import one_off_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from operator_common import stack_output
+from operator_common import stack_output, workspace_arg
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.dynamo_paging import iter_query
@@ -239,11 +239,7 @@ def summary(moves: list[Move], *, applied: bool) -> str:
 
 
 def _workspace(value: str | None) -> WorkspaceScope | None:
-    if value is None:
-        return None
-    if not is_workspace_id(value):
-        raise argparse.ArgumentTypeError(f'{value!r} is not a workspace id')
-    return WorkspaceScope(value)
+    return None if value is None else workspace_arg(value)
 
 
 def listed_workspaces(workspaces_table: Any) -> list[WorkspaceScope]:

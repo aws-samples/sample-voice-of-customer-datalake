@@ -33,8 +33,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
 
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
@@ -42,6 +40,7 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 # isort: split
 from operator_common import one_table_backfill, scan_all
 from shared import plans_store
+from shared.aws import put_new
 from shared.plan_schema import is_plan_id
 from shared.workspace_ids import is_workspace_id
 
@@ -73,13 +72,7 @@ def _plan_metas(table: Any) -> Iterator[dict[str, Any]]:
 
 def _put(table: Any, row: dict[str, Any]) -> bool:
     """The registry row put create-only; False when it is there already."""
-    try:
-        table.put_item(Item=row, ConditionExpression='attribute_not_exists(pk)')
-    except ClientError as error:
-        if error.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
-            raise
-        return False
-    return True
+    return put_new(table, row)
 
 
 def run(table: Any, *, apply: bool, now: datetime) -> Report:

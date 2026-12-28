@@ -26,7 +26,6 @@ Usage:
     python scripts/retention/replay_stream_failures.py [--stack VocCoreStack] [--region us-west-2]
     python scripts/retention/replay_stream_failures.py --queue-url https://sqs... --apply --delete-replayed
 """
-import argparse
 import json
 import sys
 from collections.abc import Iterable, Mapping
@@ -41,8 +40,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rebuild_aggregates
 from retention_common import resolve_tables, table_parser
 
+from operator_common import workspace_arg
 from shared.earliest_date import parse_iso_date
-from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope, partition_scope
 
 #: How long a DynamoDB stream keeps a record.
@@ -288,16 +287,10 @@ def queue_url_of(sqs: Any, queue_url: str | None) -> str:
     return urls[0]
 
 
-def _workspace(value: str) -> WorkspaceScope:
-    if not is_workspace_id(value):
-        raise argparse.ArgumentTypeError(f'{value!r} is not a workspace id (ws_ and 26 characters)')
-    return WorkspaceScope(value)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = table_parser((__doc__ or '').split('\n\n')[0])
     parser.add_argument('--queue-url', help=f'the {QUEUE_BASE_NAME} queue URL (default: the one queue so named)')
-    parser.add_argument('--workspace', type=_workspace, action='append', default=[],
+    parser.add_argument('--workspace', type=workspace_arg, action='append', default=[],
                         help='also rebuild this workspace for a range the stream trimmed (repeatable)')
     parser.add_argument('--settle-hours', type=int, default=rebuild_aggregates.DEFAULT_SETTLE_HOURS,
                         help="the rebuild's settle window (default 24)")

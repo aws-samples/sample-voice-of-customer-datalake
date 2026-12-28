@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from retention_common import is_conditional_failure
 
-from operator_common import scan_all, stack_output
+from operator_common import scan_all, stack_output, workspace_arg
 from shared.data_version import bump_radar_version
 from shared.radar_keys import owned_row
 from shared.radar_store import (
@@ -57,7 +57,6 @@ from shared.radar_store import (
     counter_pk,
     counter_score,
 )
-from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope, ws_table
 
 RADAR_PREFIX = 'RADAR#'
@@ -258,19 +257,13 @@ def summary_lines(plan: RadarPlan, apply: bool) -> list[str]:
     return lines
 
 
-def _workspace(value: str) -> WorkspaceScope:
-    if not is_workspace_id(value):
-        raise argparse.ArgumentTypeError(f'{value!r} is not a workspace id (ws_ and 26 characters)')
-    return WorkspaceScope(value)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or '').split('\n\n')[0])
     parser.add_argument('--stack', default='VocCoreStack', help='core stack to read the table name from')
     parser.add_argument('--radar-table', help='voc-radar table name (overrides --stack)')
     parser.add_argument('--region', help='AWS region (default: the configured one)')
     parser.add_argument('--apply', action='store_true', help='write the changes (default: dry run)')
-    parser.add_argument('--workspace', type=_workspace, default=None,
+    parser.add_argument('--workspace', type=workspace_arg, default=None,
                         help="rebuild this workspace's Radar counters (WS#{ws}#RADAR#...) from its reviews only")
     parser.add_argument('--brand', default=None, help='rebuild one brand key only (default: every brand)')
     args = parser.parse_args(argv)

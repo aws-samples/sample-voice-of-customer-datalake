@@ -29,8 +29,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
 
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
@@ -38,6 +36,7 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 # isort: split
 from operator_common import one_table_backfill, scan_all
 from shared.ai_mode import AI_MODE_SK
+from shared.aws import put_new
 from shared.user_flags import CONFIG_SK, USERFLAGS_PREFIX, editor_row
 
 #: The flag rows an admin's write stamps with ``updated_by`` (the module docstring).
@@ -69,13 +68,7 @@ def _stamped_rows(table: Any) -> Iterator[dict[str, Any]]:
 
 def _put(table: Any, row: dict[str, str]) -> bool:
     """The editor row put unless it is there; False when it was."""
-    try:
-        table.put_item(Item=row, ConditionExpression='attribute_not_exists(pk)')
-    except ClientError as error:
-        if error.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
-            raise
-        return False
-    return True
+    return put_new(table, row)
 
 
 def _editor_of(row: dict[str, Any], sub: str) -> str | None:

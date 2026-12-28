@@ -36,6 +36,17 @@ def scan_all(table: Any, on_page: Callable[[], None] | None = None, **kwargs: An
         kwargs['ExclusiveStartKey'] = last_key
 
 
+def workspace_arg(value: str) -> Any:
+    """An argparse ``type``: a workspace id (``--workspace``) as its ``WorkspaceScope`` (shared/ws_repo.py);
+    ``ArgumentTypeError`` for anything else."""
+    from shared.workspace_ids import is_workspace_id
+    from shared.ws_repo import WorkspaceScope
+
+    if not is_workspace_id(value):
+        raise argparse.ArgumentTypeError(f'{value!r} is not a workspace id (ws_ and 26 characters)')
+    return WorkspaceScope(value)
+
+
 def one_table_backfill(argv: list[str] | None, *, description: str, table: str, writes: str) -> tuple[Any, bool]:
     """A one-table backfill's command line: ``--<table>-table`` (required), ``--region``, ``--apply`` (writes
     ``writes``; a dry run without it). The table (boto3, imported here so a script imports without AWS config) and

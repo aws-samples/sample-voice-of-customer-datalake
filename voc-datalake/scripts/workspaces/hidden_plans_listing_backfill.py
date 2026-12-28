@@ -30,8 +30,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
 
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
@@ -39,6 +37,7 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 # isort: split
 from operator_common import one_table_backfill, scan_all
 from shared import plans_store
+from shared.aws import update_unless_condition_fails
 from shared.plan_schema import is_plan_id
 
 
@@ -70,18 +69,12 @@ def _hidden_metas(table: Any) -> Iterator[dict[str, Any]]:
 def _list(table: Any, meta: dict[str, Any], plan_id: str, approver: str) -> bool:
     """The plan put on its approver's hidden listing while it is still hidden, unlisted and theirs; False otherwise."""
     sort_key = meta.get('gsi1sk') or f"{meta.get('created_at') or ''}#{plan_id}"
-    try:
-        table.update_item(
-            Key={'pk': meta['pk'], 'sk': meta['sk']}, UpdateExpression='SET #gpk = :listed, #gsk = :sort',
-            ConditionExpression='attribute_exists(#hid) AND attribute_not_exists(#gpk) AND #sub = :sub',
-            ExpressionAttributeNames={'#gpk': 'gsi1pk', '#gsk': 'gsi1sk', '#hid': 'hidden_at', '#sub': 'approver_sub'},
-            ExpressionAttributeValues={':listed': f'{plans_store.HIDDEN_INDEX_PREFIX}{approver}', ':sort': sort_key,
-                                       ':sub': approver})
-    except ClientError as error:
-        if error.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
-            raise
-        return False
-    return True
+    return update_unless_condition_fails(
+        table, Key={'pk': meta['pk'], 'sk': meta['sk']}, UpdateExpression='SET #gpk = :listed, #gsk = :sort',
+        ConditionExpression='attribute_exists(#hid) AND attribute_not_exists(#gpk) AND #sub = :sub',
+        ExpressionAttributeNames={'#gpk': 'gsi1pk', '#gsk': 'gsi1sk', '#hid': 'hidden_at', '#sub': 'approver_sub'},
+        ExpressionAttributeValues={':listed': f'{plans_store.HIDDEN_INDEX_PREFIX}{approver}', ':sort': sort_key,
+                                   ':sub': approver})
 
 
 def run(table: Any, *, apply: bool) -> Report:
