@@ -8,19 +8,16 @@ import * as path from 'path';
 
 import { describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { Template as TemplateOf } from 'aws-cdk-lib/assertions';
 
-import { apiTemplateEngineeringOff, buildApiStack, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { apiTemplateEngineeringOff, rolePermissionsOf, serviceEnvironment, synthApiTemplate } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { PRD_PROJECT_ATTRIBUTES, PRD_PROJECT_PARTITIONS } from './api-engineering-prd-check';
 
-let cached: Template | undefined;
-const on = (): Template => {
-  cached ??= TemplateOf.fromStack(buildApiStack({ engineeringAgents: true }));
-  return cached;
-};
+// (synthApiTemplate records the dependency stack, which holds the role's VocCoreStack policies)
+const on = (): Template => synthApiTemplate({ engineeringAgents: true });
+// (8.00.00: with the role's VocCoreStack policies, where the check is: api-core-policies.ts)
 const projectStatements = (template: Template) =>
-  policyStatementsOf(template, 'AgentsLambdaRole').filter((statement) => /Projects/.test(statement.resource));
+  rolePermissionsOf(template, 'AgentsLambdaRole').filter((statement) => /Projects/.test(statement.resource));
 
 describe('the PRD check\'s grant on the agents API', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('is off with the module off: no statement on voc-projects and no PROJECTS_TABLE', () => {

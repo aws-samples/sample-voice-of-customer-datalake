@@ -71,12 +71,11 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // not the role's inline policy, which would pass 70% of its 10,240-char quota (api-stack-mcp.test.ts).
   const projectsClaudePolicies = grantClaudeModels(projectsRole, 'stream');
   // Persona avatar image generation: the in-Region image model, exact ARN. Single-sourced in
-  // model-allowlist.ts so the grant tracks the model through its EOL migration.
-  // With it, the Documents Library's embedder (7.62.00, lambda/shared/library_index.py): Titan Text Embeddings V2,
-  // in-Region and invoked directly, its exact ARN; in the same statement, as the inline quota asks (api-stack-mcp.test.ts).
+  // model-allowlist.ts so the grant tracks the model through its EOL migration. (The Documents Library's embedder is
+  // in the role's VocCoreStack policy below, 8.00.00.)
   projectsRole.addToPolicy(new iam.PolicyStatement({
     actions: ['bedrock:InvokeModel'],
-    resources: [ctx.avatarImageModelArn, embeddingModelArn(stack.region)],
+    resources: [ctx.avatarImageModelArn],
   }));
   // The image model is a Marketplace listing (issue #274).
   grantMarketplaceSubscription(projectsRole);
@@ -112,6 +111,12 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // off its inline policy, which was past the 70% size check (api-stack-mcp.test.ts).
   const projectsCore = corePolicyFor(ctx, projectsRole, PROJECTS_API_CORE_POLICY_ID,
     'The projects API\'s read of the URL-signing key pair, its member picker\'s user listing and its assist twin\'s invoke');
+  // The Documents Library's embedder (7.62.00, lambda/shared/library_index.py): Titan Text Embeddings V2, in-Region and
+  // invoked directly, its exact ARN (a foundation model's: no stack resource). Here since 8.00.00: the inline policy was
+  // past its 70% size check again (api-stack-mcp.test.ts).
+  projectsCore.addStatements(new iam.PolicyStatement({
+    sid: 'LibraryEmbedder', actions: ['bedrock:InvokeModel'], resources: [embeddingModelArn(stack.region)],
+  }));
   projectsCore.addStatements(...deploymentParameterStatements(stack, kmsKey, cdnSigningParameterName, 'read'));
   // (8.00.00, G79) The deployment's digest key: a review link's reviewer counters (`DCRATE#`) name the reviewer's address
   // by its HMAC (shared/deployment_digest.py, shared/document_share.py), the same exact statements on that one name.

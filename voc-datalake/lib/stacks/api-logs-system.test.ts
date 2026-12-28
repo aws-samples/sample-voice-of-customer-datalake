@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { apiTemplateAllPlugins, policyStatementsOf, rolePermissionsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { CORE_LAMBDA_LOG_GROUPS, peekedQueueNamesOf, queueNamesOf } from './api-logs-diagnostics';
@@ -35,7 +35,8 @@ const CORE_STACK = 'TestDeps';
 
 /** The LogsApi role's statements as `sorted actions` → rendered resources (+ condition). */
 function grants(prefix: string): Map<string, { resources: string[]; condition: unknown }> {
-  const statements = policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
+  // (8.00.00: with the role's VocCoreStack policy, the queues' peek: api-core-policies.ts)
+  const statements = rolePermissionsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
     .filter((s) => s.actions.some((action) => action.startsWith(prefix)));
   return new Map(statements.map((s) => {
     const parsed: unknown = JSON.parse(s.resource);

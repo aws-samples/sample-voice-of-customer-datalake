@@ -27,7 +27,7 @@ import { githubAppSignInPlugin } from '../plugin-capabilities';
 import { ENGINEERING_APP_TOKENS_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
-import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { workspaceAttributeReadStatement } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { WORKSPACE_PARAMETERS_SEGMENT, engineeringAgentsEnabled, engineeringParameterPrefix } from './engineering-broker';
@@ -69,11 +69,6 @@ export function appTokensFunctionName(uniqueName: (baseName: string) => string):
 /** The token function's name where the engineering agents are deployed (it exists only there), else undefined. */
 export function engineeringAppTokens(scope: Construct, uniqueName: (baseName: string) => string): string | undefined {
   return engineeringAgentsEnabled(scope) ? appTokensFunctionName(uniqueName) : undefined;
-}
-
-/** `lambda:InvokeFunction` on the token function by name, for a role of a stack that deploys before it or apart. */
-export function grantAppTokensInvoke(role: iam.IRole, uniqueName: (baseName: string) => string): void {
-  grantInvokeByName(cdk.Stack.of(role), role, [appTokensFunctionName(uniqueName)], 'GitHubAppTokens');
 }
 
 interface AppTokensProps {

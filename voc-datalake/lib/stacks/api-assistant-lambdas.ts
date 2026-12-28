@@ -26,9 +26,9 @@ import { createS3ImportLambda } from './api-s3-import-lambda';
 import { createDataExplorerLambda } from './api-data-explorer-lambda';
 import { coreStackOf, corePolicyFor } from './api-core-policies';
 import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
-import { grantInvokeByName } from '../utils/worker-lambda';
+import { invokeByNameStatement } from '../utils/worker-lambda';
 import { engineeringAgentsEnabled } from './engineering-broker';
-import { appTokensFunctionName, grantAppTokensInvoke } from './engineering-app-tokens';
+import { appTokensFunctionName } from './engineering-app-tokens';
 import { grantEngineeringReadiness } from './api-engineering-readiness';
 import { grantPrdProjectCheck } from './api-engineering-prd-check';
 import { grantApproverNames } from './api-approver-names';
@@ -186,22 +186,26 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
-  grantInvokeByName(cdk.Stack.of(role), role, [ctx.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME)], 'BoardPersonActions');
   // A run's start (`POST /agents/engineering/runs`) through the start function, by name: the runtime's code with a role of
   // its own (engineering-start.ts), entered where it takes `start_run` (and its few other actions: a Stop, a restart, a
   // person's checked signal since 7.51.02) and refuses every other one. Never voc-engineering-runtime itself, so this
   // role can never tick, launch or end a run, nor send the runtime anything unchecked.
-  grantInvokeByName(cdk.Stack.of(role), role, [ctx.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME)], 'StartEngineeringRuns');
   // A GitHub App's installation, read for the in-app connect flow (7.45.00, lambda/engineering/connectors/github_apps.py)
   // through the token function, by name: its own role reads the App's key, and this role asks it for
   // `inspect_installation` alone. No new SSM grant: the Apps' parameters are under the connections' path, written below.
-  grantAppTokensInvoke(role, ctx.uniqueName);
+  // (8.00.00) These three invokes by name are in the role's VocCoreStack policy below (deterministic names), the role's
+  // inline policy being past its 70% size check again with the K wave's engineering writes.
   // The run workspace's reads and the readiness checks' grants: in the role's customer-managed policy in VocCoreStack
   // (8.00.00, api-core-policies.ts), beside the knowledge packs' objects, the role's inline policy being past its 70%
   // size check. Each statement names VocCoreStack's workspace bucket and key, or an ARN of a deterministic name.
   const corePolicy = corePolicyFor(ctx, role, AGENTS_ENGINEERING_POLICY_ID,
     'The Agents API\'s engineering reads: a run\'s reports, transcripts, patches, gate records and manifests, the '
       + 'knowledge packs and the cross-run Learn records, and the readiness checks');
+  const coreStack = cdk.Stack.of(corePolicy);
+  corePolicy.addStatements(
+    invokeByNameStatement(coreStack, [ctx.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME)], 'BoardPersonActions'),
+    invokeByNameStatement(coreStack, [ctx.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME)], 'StartEngineeringRuns'),
+    invokeByNameStatement(coreStack, [appTokensFunctionName(ctx.uniqueName)], 'GitHubAppTokens'));
   grantKnowledgePackReads(ctx, corePolicy);
   const reports = engineeringObjectArns(role, engineeringWorkspaceBucket, (keys) => keys.reports);
   corePolicy.addStatements(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: reports }));
@@ -227,7 +231,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   // A person's steering and answers on the engineering bus, and nothing else there (7.51.02, api-engineering-voice.ts).
   const voice = grantEngineeringVoice(ctx, role);
   // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
-  const prdCheck = grantPrdProjectCheck(role, ctx.props.projectsTable);
+  const prdCheck = grantPrdProjectCheck(corePolicy, ctx.props.projectsTable);
   // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
   const approverNames = grantApproverNames(role, ctx.props.userPool);
   // A person's curation: the agents' memory, a knowledge pack's edit, the Learn pass's setting (8.00.00, G204,

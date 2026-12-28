@@ -13,12 +13,16 @@
  * - the state machines: `/aws/stepfunctions/[<prefix>-]voc-*-<account>-<region>`;
  * - the API stage's access log: `/aws/apigateway/[<prefix>-]voc-analytics-api-<account>-<region>`
  *   (api-gateway.ts names it the same way);
- * - the failure queues alerting watches (OPS_ALERTS_QUEUES, dlq-alarms.ts): peeked, never consumed.
+ * - the failure queues alerting watches (OPS_ALERTS_QUEUES, dlq-alarms.ts): peeked, never consumed. (8.00.00) Their
+ *   grants are in the role's customer-managed policy in VocCoreStack (api-core-policies.ts: ARNs of deterministic names),
+ *   off its inline policy, past its 70% size check with the K wave's listing read and counted queue
+ *   (api-stack-mcp.test.ts).
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { grantLogsInsightsQueries, logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import type { ApiStackContext } from './api-context';
+import { corePolicyFor } from './api-core-policies';
 import { COUNTED_ONLY_QUEUE_SLUGS } from './dlq-alarms';
 
 /**
@@ -88,27 +92,33 @@ function grantLogSearch(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagno
   };
 }
 
+/** The logs API's VocCoreStack policy (api-core-policies.ts): the failure queues' peek. */
+const LOGS_API_CORE_POLICY_ID = 'LogsApiCorePolicy';
+
 function grantQueuePeek(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagnosticsInputs): void {
   const { stack } = ctx;
   const arnOf = (name: string) => stack.formatArn({ service: 'sqs', resource: name });
   const peekedNames = peekedQueueNamesOf(inputs.opsAlertsQueues);
   const queueArns = peekedNames.map(arnOf);
   if (queueArns.length === 0) return;
+  const peek = corePolicyFor(ctx, role, LOGS_API_CORE_POLICY_ID,
+    'The logs API\'s peek of the failure queues alerting watches: their attributes, a message read without consuming '
+      + 'it, and their key through SQS alone');
   // Peek only: ReceiveMessage with VisibilityTimeout=0. No DeleteMessage, no ChangeMessageVisibility.
-  role.addToPolicy(new iam.PolicyStatement({
+  peek.addStatements(new iam.PolicyStatement({
     actions: ['sqs:GetQueueUrl', 'sqs:GetQueueAttributes', 'sqs:ReceiveMessage'],
     resources: queueArns,
   }));
   // (8.00.00, G119) A queue counted only: its count, never a body (no ReceiveMessage, no decrypt).
   const countedArns = queueNamesOf(inputs.opsAlertsQueues).filter((name) => !peekedNames.includes(name)).map(arnOf);
   if (countedArns.length > 0) {
-    role.addToPolicy(new iam.PolicyStatement({
+    peek.addStatements(new iam.PolicyStatement({
       actions: ['sqs:GetQueueUrl', 'sqs:GetQueueAttributes'], resources: countedArns,
     }));
   }
   // The queues' CMK (the Core key, the deployment's one customer-managed key) decrypts
   // ONLY through SQS and ONLY for these queues: no key ARN crosses a stack.
-  role.addToPolicy(new iam.PolicyStatement({
+  peek.addStatements(new iam.PolicyStatement({
     actions: ['kms:Decrypt'],
     resources: ['*'],
     conditions: {
@@ -116,6 +126,9 @@ function grantQueuePeek(ctx: ApiStackContext, role: iam.Role, inputs: LogsDiagno
       'ForAnyValue:StringEquals': { 'kms:EncryptionContext:aws:sqs:arn': queueArns },
     },
   }));
+  acknowledgeNag(peek, [{ id: 'AwsSolutions-IAM5', reason: 'kms:Decrypt is conditioned on kms:ViaService sqs and the SQS '
+    + 'encryption context of exactly the failure queues alerting watches (System → Logs diagnostics, admin-only)',
+  findings: ['Resource::*'] }]);
   // ApproximateAgeOfOldestMessage per queue (one GetMetricData call); a read with no resource type.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['cloudwatch:GetMetricData'], resources: ['*'] }));
 }

@@ -4,7 +4,8 @@
  * the engineering agents, a feature agent's Run now and a run request name a PRD of a project of the run's own scope
  * (8.00.00: lambda/shared/engineering_prd.py). The role reads that project's `META` (`PROJECT#{id}`, or one workspace
  * id's `WS#{id}#PROJECT#{id}`) with one strongly consistent GetItem, projected to whether it is being deleted: no claim,
- * no other attribute, no other action on voc-projects.
+ * no other attribute, no other action on voc-projects. (8.00.00: in the role's VocCoreStack policy, api-core-policies.ts,
+ * a read of VocCoreStack's table: the inline policy was past its 70% size check.)
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -19,9 +20,9 @@ export const PRD_PROJECT_PARTITIONS = ['PROJECT#*', `WS#${WORKSPACE_ID_PATTERN}#
  *  `project_live`'s `LIVE_PROJECTION`, `pk, sk, #status, #deleting`, with `PROJECT_DELETION_ATTRIBUTE`). */
 export const PRD_PROJECT_ATTRIBUTES = ['deletion_started_at', 'pk', 'sk', 'status'] as const;
 
-/** The grant, on the agents API's role; returns the environment that names the table to the check. */
-export function grantPrdProjectCheck(role: iam.IRole, projectsTable: dynamodb.ITable): Record<string, string> {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+/** The grant, in the agents API role's `policy`; returns the environment that names the table to the check. */
+export function grantPrdProjectCheck(policy: iam.ManagedPolicy, projectsTable: dynamodb.ITable): Record<string, string> {
+  policy.addStatements(new iam.PolicyStatement({
     sid: 'PrdProjectCheck', actions: ['dynamodb:GetItem'], resources: [projectsTable.tableArn],
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PRD_PROJECT_PARTITIONS] },

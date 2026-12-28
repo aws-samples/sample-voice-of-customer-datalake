@@ -24,10 +24,13 @@ import { WORKSPACE_JOBS_POLICY_ID } from './api-workspace-export';
 const MANAGED_POLICIES_PER_ROLE = 10;
 
 /** The statements each VocCoreStack policy holds for the two roles, by Sid. */
-const AGENTS_CORE_SIDS = ['EngineeringReadinessIssuesSource', 'EngineeringReadinessModels', 'EngineeringReadinessProbe',
-  'EngineeringReadinessProbeKey', 'EngineeringReadinessQuota', 'EngineeringReportsKey', 'EngineeringRunListings',
-  'EngineeringRunObjects', 'FableRetentionRecordRead', 'KnowledgePackEdits', 'KnowledgePackObjects'];
-// (8.00.00, G204: `KnowledgePackEdits`, a person's knowledge pack edit as a new version, api-engineering-curation.ts.)
+const AGENTS_CORE_SIDS = ['BoardPersonActions', 'EngineeringReadinessIssuesSource', 'EngineeringReadinessModels',
+  'EngineeringReadinessProbe', 'EngineeringReadinessProbeKey', 'EngineeringReadinessQuota', 'EngineeringReportsKey',
+  'EngineeringRunListings', 'EngineeringRunObjects', 'FableRetentionRecordRead', 'GitHubAppTokens', 'KnowledgePackEdits',
+  'KnowledgePackObjects', 'PrdProjectCheck', 'StartEngineeringRuns'];
+// (8.00.00, G204: `KnowledgePackEdits`, a person's knowledge pack edit as a new version, api-engineering-curation.ts.
+// The board's, the start function's and the App tokens' invokes by name and the PRD check's read of VocCoreStack's
+// projects table too: the inline policy was past its 70% size check again with the K wave's engineering writes.)
 const WORKSPACES_CORE_SIDS = ['QueryWorkspaceErasureLock', 'QueryWorkspaceExportJobs', 'SignWorkspaceExportDownloads',
   'StartWorkspaceDelete', 'StartWorkspaceExport'];
 
