@@ -19,6 +19,15 @@ import { AGENT_ROLES } from './engineering-runtime';
 const KEY = '/voc/engineering-kiro/api-key';
 const scope = (value: unknown): cdk.App => new cdk.App({ context: value === undefined ? {} : { engineeringHarness: value } });
 
+/** One synth per context in this file: the runtime suite's cases read three shapes (each synth is the slow part). */
+const runtimes = new Map<string, ReturnType<typeof runtimeStack>>();
+function runtimeOf(context: Record<string, string>): ReturnType<typeof runtimeStack> {
+  const key = JSON.stringify(context);
+  const synthesized = runtimes.get(key) ?? runtimeStack(context);
+  runtimes.set(key, synthesized);
+  return synthesized;
+}
+
 describe('-c engineeringHarness', () => {
   it('is native by default and when named', () => {
     expect([engineeringHarness(scope(undefined), AGENT_ROLES), engineeringHarness(scope('native'), AGENT_ROLES)])
@@ -56,14 +65,14 @@ describe('-c engineeringKiroRegion (8.00.00)', () => {
 
 describe('the runtime on Kiro', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('names native and no key parameter, and grants no role the key, by default', () => {
-    const { template } = runtimeStack({ engineeringAgents: 'true' });
+    const { template } = runtimeOf({ engineeringAgents: 'true' });
     const env = supervisorEnv(template);
     expect([env.ENGINEERING_HARNESS, 'ENGINEERING_KIRO_KEY_PARAMETER' in env]).toStrictEqual(['native', false]);
     expect(JSON.stringify(template.toJSON())).not.toMatch(/KiroApiKey|engineering-kiro\/api-key/);
   });
 
   it('names the switch and the key parameter to the runtime, never to the delivery', () => {
-    const { template } = runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' });
+    const { template } = runtimeOf({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' });
     const env = supervisorEnv(template);
     const delivery = functionEnv(template, 'voc-engineering-delivery');
     expect([env.ENGINEERING_HARNESS, env.ENGINEERING_KIRO_KEY_PARAMETER, 'ENGINEERING_HARNESS' in delivery,
@@ -71,16 +80,16 @@ describe('the runtime on Kiro', { timeout: SYNTH_TIMEOUT_MS }, () => {
   });
 
   it('names the key\'s Kiro region to the runtime with a role on Kiro (us-east-1 by default), never on native', () => {
-    const native = supervisorEnv(runtimeStack({ engineeringAgents: 'true' }).template);
-    const byDefault = supervisorEnv(runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' }).template);
-    const named = supervisorEnv(runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer',
+    const native = supervisorEnv(runtimeOf({ engineeringAgents: 'true' }).template);
+    const byDefault = supervisorEnv(runtimeOf({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' }).template);
+    const named = supervisorEnv(runtimeOf({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer',
       engineeringKiroRegion: 'eu-central-1' }).template);
     expect(['ENGINEERING_KIRO_REGION' in native, byDefault.ENGINEERING_KIRO_REGION, named.ENGINEERING_KIRO_REGION])
       .toStrictEqual([false, 'us-east-1', 'eu-central-1']);
   });
 
   it('grants exactly the roles on Kiro the key, its one parameter, decrypted through SSM for it alone', () => {
-    const { template } = runtimeStack({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' });
+    const { template } = runtimeOf({ engineeringAgents: 'true', engineeringHarness: 'kiro:fixer' });
     const fixer = policyText(template, 'EngineeringAgentFixerRole');
     expect([/"Action":"ssm:GetParameter".*?parameter\/voc\/engineering-kiro\/api-key"/.test(fixer),
       fixer.includes('"Sid":"KiroApiKeyDecrypt"'), fixer.includes('"kms:ViaService":"ssm.us-east-1.amazonaws.com"'),

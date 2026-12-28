@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 
 import { MEMORY_SIZES } from '../sizing/policy';
-import { policyStatementsOf, serviceEnvironment, synthApiTemplate } from '../test-support/api-stack-template';
+import { policyStatementsOf, rolePermissionsOf, serviceEnvironment, synthApiTemplate } from '../test-support/api-stack-template';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import {
   ENGINEERING_OFF, functionIds, functionStatements, functionUrlAuthTypes, permissionsNaming, processingSynths,
@@ -103,18 +103,23 @@ describe('the Agents API and the webhook (VocApiStack)', () => {
 
   it('lets the Agents API invoke the token function by its name, and names it and the app\'s address', () => {
     const on = template('on');
-    expect(invokes(policyStatementsOf(on, 'AgentsLambdaRole')).filter((resource) => resource.includes(TOKEN_FUNCTION)))
+    // (8.00.00: in the role's VocCoreStack policy, a deterministic name: api-assistant-lambdas.ts engineeringReads)
+    expect(invokes(rolePermissionsOf(on, 'AgentsLambdaRole')).filter((resource) => resource.includes(TOKEN_FUNCTION)))
       .toStrictEqual([expect.stringMatching(/:function:voc-engineering-app-tokens-",{"Ref":"AWS::AccountId"}/)]);
     const env = serviceEnvironment(on, 'voc-agents-api');
     expect(JSON.stringify(env.ENGINEERING_APP_TOKENS_FUNCTION)).toContain(`"${TOKEN_FUNCTION}-"`);
     expect(JSON.stringify(env.FRONTEND_URL)).toContain('https://');
   });
 
-  it('gives the Agents API no read of any parameter (it writes the Apps\' keys and never reads them back)', () => {
-    const statements = policyStatementsOf(template('on'), 'AgentsLambdaRole');
-    expect(statements.filter((statement) => statement.actions.some((action) => /^ssm:Get/.test(action))))
-      .toStrictEqual([]);
-    expect(JSON.stringify(policyStatementsOf(template('off'), 'AgentsLambdaRole'))).not.toContain(TOKEN_FUNCTION);
+  it('gives the Agents API no read of any parameter but the Fable records (it writes the Apps\' keys and never reads them back)', () => {
+    const statements = rolePermissionsOf(template('on'), 'AgentsLambdaRole');
+    // (7.614.00 / 7.617.00) Its one parameter read, in its VocCoreStack policy: the Fable retention mode and price
+    // records, plain Strings the readiness shows (FableRetentionRecordRead), never under the Apps' path.
+    const reads = statements.filter((statement) => statement.actions.some((action) => /^ssm:Get/.test(action)));
+    expect(reads.map((statement) => [statement.actions, [...statement.resource.matchAll(/parameter\/([\w/-]+)/g)]
+      .map((match) => match[1])])).toStrictEqual([[['ssm:GetParameter'],
+      ['voc/engineering-fable/retention-mode', 'voc/engineering-fable/price-read']]]);
+    expect(JSON.stringify(rolePermissionsOf(template('off'), 'AgentsLambdaRole'))).not.toContain(TOKEN_FUNCTION);
   });
 
   it('lets the webhook role read the Apps\' webhook secrets alone, only with the agents and the webhook', () => {
