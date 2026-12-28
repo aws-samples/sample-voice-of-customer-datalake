@@ -14,6 +14,7 @@ library of its own.
 from __future__ import annotations
 
 import dataclasses
+import os
 from contextlib import ExitStack
 from typing import Any, Final
 from unittest.mock import patch
@@ -26,6 +27,7 @@ from test_project_routes_workspace import world as core_world
 
 import projects_handler
 from shared import company_personas_routes, project_request_scope
+from shared.test.moto_s3 import create_versioned_bucket
 
 #: test_project_routes_workspace.py's fixture, under the name this file's own ``world`` builds on.
 seam_world = core_world
@@ -55,6 +57,9 @@ def world(seam_world: World, monkeypatch) -> World:
     """The two workspaces and the deployment, the projects API over them with the seam ON (the seam-off cases turn it
     off again), and a library in each: A's `ca`, B's `cb`, the deployment's `cd`."""
     monkeypatch.setattr(company_personas_routes, 'projects_table', lambda: seam_world.table)
+    # The raw bucket, empty and versioned as the stack's: a persona's delete lists its avatar objects before its row
+    # goes (8.00.00, G117).
+    create_versioned_bucket(os.environ['RAW_DATA_BUCKET'])
     for pk, persona_id, name in ((PK_A, 'ca', 'alder persona'), (PK_B, 'cb', 'bramble persona'),
                                  (PK_DEP, 'cd', 'deployment persona')):
         seam_world.table.put_item(Item=_library_meta(pk))

@@ -8,6 +8,7 @@ table's puts of a delete record refused (as a throttle or a missing grant would)
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import patch
@@ -20,6 +21,7 @@ import projects
 from shared.delete_audit import DELETE_NOT_RECORDED, DeleteNotRecorded
 from shared.test.delete_record_refusals import RefusingDeleteRecords
 from shared.test.delete_record_refusals import delete_records as _records
+from shared.test.moto_s3 import create_versioned_bucket
 
 PROJECT = 'proj-1'
 PK = f'PROJECT#{PROJECT}'
@@ -34,6 +36,9 @@ def table() -> Iterator[Any]:
         made.put_item(Item={'pk': PK, 'sk': 'DOC#d1', 'document_id': 'd1', 'document_type': 'custom',
                             'title': 'Notes', 'content': 'x', 'created_at': '2026-12-01T00:00:00+00:00'})
         made.put_item(Item={'pk': PK, 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Trail runner'})
+        # The raw bucket, empty and versioned as the stack's: a persona's delete lists its avatar objects before its
+        # row goes (8.00.00, G117).
+        create_versioned_bucket(os.environ['RAW_DATA_BUCKET'])
         with patch.object(projects, 'projects_table', made), \
                 patch.object(projects, '_sweep_removed_persona_avatars'):
             yield made
