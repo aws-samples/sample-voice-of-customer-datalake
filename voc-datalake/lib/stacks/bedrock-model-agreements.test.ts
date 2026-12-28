@@ -26,6 +26,7 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import { BedrockModelAgreements } from './bedrock-access-stack';
+import { inlinePolicyStatements, type IamStatement } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 import { ALLOWED_FOUNDATION_MODEL_IDS, IMAGE_MODEL_ID, IMAGE_MODEL_REGION } from '../utils/model-allowlist';
 import { marketplaceProductIdsOf } from '../utils/marketplace-product-ids';
@@ -55,20 +56,14 @@ function agreementsTemplate(retry?: string, webSearchModels?: boolean): Template
   return Template.fromStack(stack);
 }
 
-const StatementSchema = z.looseObject({
-  Action: z.union([z.string(), z.array(z.string())]), Resource: z.unknown(), Condition: z.unknown().optional(),
-});
-const PolicySchema = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(StatementSchema) }) }) });
-
-/** Every statement naming an aws-marketplace action, in every policy of `template`. */
-function marketplaceStatements(template: Template): z.infer<typeof StatementSchema>[] {
-  return Object.values(template.findResources('AWS::IAM::Policy'))
-    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement)
+/** Every statement naming an aws-marketplace action, in every inline policy of `template`. */
+function marketplaceStatements(template: Template): IamStatement[] {
+  return inlinePolicyStatements(template)
     .filter((statement) => [statement.Action].flat().some((action) => action.startsWith('aws-marketplace:')));
 }
 
 /** The Marketplace statements a role that subscribes to `modelIds` alone holds. */
-function heldTo(modelIds: readonly string[]): z.infer<typeof StatementSchema>[] {
+function heldTo(modelIds: readonly string[]): IamStatement[] {
   return [
     { Action: 'aws-marketplace:ViewSubscriptions', Effect: 'Allow', Resource: '*' },
     {
