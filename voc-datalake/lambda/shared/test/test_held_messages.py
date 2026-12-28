@@ -48,6 +48,15 @@ def _hold(workspaces, message: HeldMessage, ws: str = WS) -> str:
     return held_messages.hold_message(workspaces, WorkspaceScope(ws), message, job_key(ws), NOW)
 
 
+def _replay_first_page(workspaces) -> tuple[list[str], held_messages.ReplayCounts, held_messages.HeldPage]:
+    """The workspace's first page of held rows replayed: the bodies sent, the counts, the page."""
+    sent: list[str] = []
+    counts = held_messages.ReplayCounts()
+    page = held_messages.held_page(workspaces, WorkspaceScope(WS), None)
+    held_messages.replay_rows(workspaces, WorkspaceScope(WS), page, sent.append, counts)
+    return sent, counts, page
+
+
 class TestHolding:
     @pytest.mark.parametrize('status', ['waiting', 'failed'])
     def test_a_message_is_held_while_the_delete_can_be_cancelled(self, workspaces, status):
@@ -104,10 +113,7 @@ class TestReplay:
         _job(workspaces, 'waiting')
         for n in (3, 1, 2):
             _hold(workspaces, _message(n, body=json.dumps({'n': n})))
-        sent: list[str] = []
-        counts = held_messages.ReplayCounts()
-        page = held_messages.held_page(workspaces, WorkspaceScope(WS), None)
-        held_messages.replay_rows(workspaces, WorkspaceScope(WS), page, sent.append, counts)
+        sent, counts, page = _replay_first_page(workspaces)
         assert [json.loads(body)['n'] for body in sent] == [1, 2, 3]
         assert (counts.replayed, counts.unreadable, page.following) == (3, 0, None)
         assert _held(workspaces) == []
@@ -127,10 +133,7 @@ class TestReplay:
 
     def test_an_unreadable_row_is_counted_and_kept_never_sent(self, workspaces):
         workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'HELD#0000000000001#bad', 'held_body': b'not gzip'})
-        sent: list[str] = []
-        counts = held_messages.ReplayCounts()
-        page = held_messages.held_page(workspaces, WorkspaceScope(WS), None)
-        held_messages.replay_rows(workspaces, WorkspaceScope(WS), page, sent.append, counts)
+        sent, counts, _page = _replay_first_page(workspaces)
         assert (sent, counts.unreadable, len(_held(workspaces))) == ([], 1, 1)
 
     def test_a_page_reads_only_the_held_rows_of_its_own_workspace(self, workspaces):

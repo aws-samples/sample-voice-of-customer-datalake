@@ -43,6 +43,20 @@ def _stored(client: Any) -> dict:
     return json.loads(client.get_secret_value(SecretId=SECRET)['SecretString'])
 
 
+def _racing_put(client: Any, change: dict[str, str]) -> Callable[[Any, str, dict], str | None]:
+    """The secret's put, with a save outside the lease (``change`` over what is stored) landing just before its
+    first call, once."""
+    landed: list[str] = []
+
+    def put(secrets_client: Any, secret_id: str, secrets: dict) -> str | None:
+        if not landed:
+            landed.append(client.put_secret_value(SecretId=secret_id, SecretString=json.dumps(
+                {**_stored(client), **change}))['VersionId'])
+        return put_secret_json(secrets_client, secret_id, secrets)
+
+    return put
+
+
 class TestTheLease:
     def test_one_holder_at_a_time_then_the_next(self, world):
         table, _ = world
@@ -136,16 +150,7 @@ class TestTwoSavesOfTheSharedSecret:
         """The engineering issues config writes the secret without the lease: when it lands between this save's check
         and its write, both changes are written."""
         client = world[1]
-        landed: list[str] = []
-
-        def racing_put(secrets_client: Any, secret_id: str, secrets: dict) -> str | None:
-            if not landed:
-                stored = _stored(client)
-                landed.append(client.put_secret_value(SecretId=secret_id, SecretString=json.dumps(
-                    {**stored, 'github_issues_repos': '["example/app"]'}))['VersionId'])
-            return put_secret_json(secrets_client, secret_id, secrets)
-
-        store = _store(world, racing_put)
+        store = _store(world, _racing_put(client, {'github_issues_repos': '["example/app"]'}))
         secrets = store.read()
         secrets['a_token'] = 't1'
         store.write(secrets)
@@ -153,15 +158,7 @@ class TestTwoSavesOfTheSharedSecret:
 
     def test_a_save_outside_the_lease_of_the_same_key_is_put_back_and_this_one_refused(self, world):
         client = world[1]
-        landed: list[str] = []
-
-        def racing_put(secrets_client: Any, secret_id: str, secrets: dict) -> str | None:
-            if not landed:
-                landed.append(client.put_secret_value(SecretId=secret_id, SecretString=json.dumps(
-                    {**_stored(client), 'a_token': 'theirs'}))['VersionId'])
-            return put_secret_json(secrets_client, secret_id, secrets)
-
-        store = _store(world, racing_put)
+        store = _store(world, _racing_put(client, {'a_token': 'theirs'}))
         secrets = store.read()
         secrets['a_token'] = 'mine'
         with pytest.raises(ConflictError, match='changed by another save'):
