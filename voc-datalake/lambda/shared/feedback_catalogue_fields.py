@@ -33,9 +33,11 @@ STEPS: Final[dict[str, str]] = {
                      '(shared/source_updates.py, shared/csv_updates.py)',
     'reprocess': 'A category reprocess job (lambda/jobs/category_reprocess)',
     'edit': 'A person: PUT /feedback/{id}/category|dimensions, PUT /data-explorer/feedback',
+    'rekey': 'The feedback re-key (8.00.00): an item stored under its brand copied to its source\'s key '
+             '(scripts/retention/rekey_feedback.py, shared/feedback_rekey.py)',
 }
 Step = Literal['producer', 'processor', 'enrichment', 'classification', 'provenance', 'storage_policy',
-               'source_update', 'reprocess', 'edit']
+               'source_update', 'reprocess', 'edit', 'rekey']
 
 
 @dataclass(frozen=True)
@@ -65,8 +67,9 @@ _E: Final[tuple[Step, ...]] = ('enrichment', 'source_update', 'reprocess', 'edit
 
 FIELDS: Final[tuple[CatalogueField, ...]] = (
     # ── keys and indexes ─────────────────────────────────────────────────────
-    _f('pk', 'string', _P, '`SOURCE#{brand_name}`: the partition of the source the item came from (an item of a '
-       'workspace: every partition key here starts `WS#{ws}#`, docs/multi-workspace.md)', always=True, key=True),
+    _f('pk', 'string', _P, '`SOURCE#{source_platform}`: the partition of the source the item came from (an item of '
+       'a workspace: every partition key here starts `WS#{ws}#`, docs/multi-workspace.md); an item stored before '
+       '8.00.00 under `SOURCE#{brand_name}` until the re-key copies it', always=True, key=True),
     _f('sk', 'string', _P, '`FEEDBACK#{feedback_id}`', always=True, key=True),
     _f('gsi1pk', 'string', _P, '`DATE#{YYYY-MM-DD}` of processing (index gsi1-by-date)', always=True, key=True),
     _f('gsi1sk', 'string', _P, '`{processed_at}#{feedback_id}` (gsi1-by-date, gsi5-by-channel)', always=True, key=True),
@@ -95,8 +98,8 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('source_channel', 'string', ('producer', 'source_update'),
        "The source's channel (e.g. `review`, `issue`, `form`); `unknown` when the source sends none "
        '(index gsi5-by-channel, through `gsi5pk`)', always=True),
-    _f('brand_name', 'string', _P, 'The label the item is filed under: the message `brand_name`, else the source',
-       always=True),
+    _f('brand_name', 'string', _P, "The label the item is filed under: the message `brand_name` (a workspace's item: "
+       "the workspace's own brand, 8.00.00), else the source; never a key since 8.00.00", always=True),
     _f('ingestion_method', 'string', ('producer',), 'How the item entered: `manual`, `csv_upload`, `json_upload`, …'),
     _f('import_run_id', 'string', ('producer',),
        'An S3 import row: the import-history run that read its file (docs/import-history.md; 8.00.00)'),
@@ -203,4 +206,12 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('pii_pending_since', 'string', ('processor', 'source_update', 'edit'),
        'When the item was first marked `pii_check: pending` (ISO 8601 UTC), removed with the mark: once its recheck '
        'redacts more, the Silver versions kept since then are redacted too (8.00.00)'),
+    # (8.00.00, G22/G23) shared/feedback_rekey.py, scripts/retention/rekey_feedback.py
+    _f('rekey_of', 'map', ('rekey',),
+       '`{pk, sk}` of the original this item is the re-key\'s copy of (its index keys moved here); absent on any '
+       'other item (docs/data-lake-structure.md, "The feedback key")'),
+    _f('rekeyed_to', 'map', ('rekey',),
+       "`{pk, sk}` of this original's copy: a moved original, kept with every attribute but its index keys, read by "
+       'no reader (its copy is the review), erased with its copy'),
+    _f('rekeyed_at', 'string', ('rekey',), 'When the re-key copied the item (ISO 8601 UTC), on the copy and the original'),
 )

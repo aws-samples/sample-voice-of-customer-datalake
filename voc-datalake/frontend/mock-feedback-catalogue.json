@@ -37,6 +37,10 @@
     {
       "name": "edit",
       "meaning": "A person: PUT /feedback/{id}/category|dimensions, PUT /data-explorer/feedback"
+    },
+    {
+      "name": "rekey",
+      "meaning": "The feedback re-key (8.00.00): an item stored under its brand copied to its source's key (scripts/retention/rekey_feedback.py, shared/feedback_rekey.py)"
     }
   ],
   "policy_effects": [
@@ -65,7 +69,7 @@
     {
       "name": "pk",
       "type": "string",
-      "meaning": "`SOURCE#{brand_name}`: the partition of the source the item came from (an item of a workspace: every partition key here starts `WS#{ws}#`, docs/multi-workspace.md)",
+      "meaning": "`SOURCE#{source_platform}`: the partition of the source the item came from (an item of a workspace: every partition key here starts `WS#{ws}#`, docs/multi-workspace.md); an item stored before 8.00.00 under `SOURCE#{brand_name}` until the re-key copies it",
       "set_by": [
         "processor"
       ],
@@ -282,7 +286,7 @@
     {
       "name": "brand_name",
       "type": "string",
-      "meaning": "The label the item is filed under: the message `brand_name`, else the source",
+      "meaning": "The label the item is filed under: the message `brand_name` (a workspace's item: the workspace's own brand, 8.00.00), else the source; never a key since 8.00.00",
       "set_by": [
         "processor"
       ],
@@ -1261,6 +1265,45 @@
         "processor",
         "source_update",
         "edit"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
+      "name": "rekey_of",
+      "type": "map",
+      "meaning": "`{pk, sk}` of the original this item is the re-key's copy of (its index keys moved here); absent on any other item (docs/data-lake-structure.md, \"The feedback key\")",
+      "set_by": [
+        "rekey"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
+      "name": "rekeyed_to",
+      "type": "map",
+      "meaning": "`{pk, sk}` of this original's copy: a moved original, kept with every attribute but its index keys, read by no reader (its copy is the review), erased with its copy",
+      "set_by": [
+        "rekey"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
+      "name": "rekeyed_at",
+      "type": "string",
+      "meaning": "When the re-key copied the item (ISO 8601 UTC), on the copy and the original",
+      "set_by": [
+        "rekey"
       ],
       "always_present": false,
       "key": false,
