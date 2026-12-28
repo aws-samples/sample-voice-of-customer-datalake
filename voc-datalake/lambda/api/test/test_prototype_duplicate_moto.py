@@ -6,13 +6,10 @@ so pins left on the copy went to the source's form, and the copy opened standalo
 carried no ``pin-submit-url``). The source's object and form are left as they were.
 """
 from collections.abc import Iterator
-from typing import Any
-from unittest.mock import patch
 
-import boto3
 import pytest
-from moto import mock_aws
-from moto_helpers import object_text, pk_sk_table
+from moto_helpers import object_text
+from prototype_world import API_BASE, BUCKET, PrototypeWorld, prototype_tables
 
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.prototype_pins import (
@@ -26,14 +23,9 @@ from shared.prototypes import prototype_s3_key
 
 SOURCE = 'proj-src'
 TARGET = 'proj-dst'
-BUCKET = 'raw-data'
-API_BASE = 'https://abcdefghij.execute-api.us-east-1.amazonaws.com/v1'
 
 
-class World:
-    def __init__(self, table: Any, pins: Any, s3: Any) -> None:
-        self.table, self.pins, self.s3 = table, pins, s3
-
+class World(PrototypeWorld):
     def prototype(self) -> dict:
         """One built version of SOURCE: its row and its object, the widget naming its own form."""
         doc_id = versioned_document_id(SOURCE, 'prototype', 'job_1')
@@ -61,18 +53,8 @@ class World:
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
-    monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
-    monkeypatch.setenv('PIN_SUBMIT_API_BASE', API_BASE)
-    with mock_aws():
-        table = pk_sk_table('duplicate-projects')
-        for project in (SOURCE, TARGET):
-            table.put_item(Item={'pk': f'PROJECT#{project}', 'sk': 'META', 'project_id': project, 'document_count': 0})
-        pins = pk_sk_table('duplicate-aggregates')
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        with patch('projects.projects_table', table), patch('projects.get_s3_client', return_value=s3), \
-                patch('projects.get_aggregates_table', return_value=pins):
-            yield World(table, pins, s3)
+    with prototype_tables(monkeypatch, 'duplicate', (SOURCE, TARGET)) as tables:
+        yield World(*tables)
 
 
 class TestADuplicatedPrototype:

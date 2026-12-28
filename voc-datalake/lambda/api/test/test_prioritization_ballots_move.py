@@ -2,6 +2,7 @@
 ``PRIORITIZATION_BALLOTS``, and the board's read and a row's delete reach the board's partition too until the move's
 done marker exists (shared/prioritization_ballots.py). Against the ballot suite's fake, which filters by partition and
 enforces conditions (test_projects_prioritization_ballots.py ``FakeAggregatesTable``)."""
+import pytest
 from test_ballots_handler import BALLOTS_PK, OPEN_SESSION_ID, PRIORITIZATION_PK, open_session
 from test_ballots_handler import FakeAggregatesTable as RoomTable
 from test_ballots_handler import _submit as _submit_room_ballot
@@ -76,32 +77,19 @@ class TestTheWriteGoesToTheBallotsOwnPartition:
 
 
 class TestTheReadReachesBothPartitionsUntilTheMarker:
-    def test_before_the_marker_an_old_ballot_counts_beside_a_new_one(self, api_gateway_event, lambda_context):
-        table = _board('row-1')
-        _old_ballot(table, BOB)
+    @pytest.mark.parametrize(('moved', 'old_reviewer', 'reviewers'), [
+        pytest.param(False, BOB, 2, id='before-the-marker-an-old-ballot-counts-beside-a-new-one'),
+        pytest.param(False, ALICE, 1, id='a-ballot-in-both-partitions-is-one-ballot'),
+        pytest.param(True, BOB, 1, id='after-the-marker-only-the-ballots-partition-counts'),
+    ])
+    def test_the_reviewers_counted(self, api_gateway_event, lambda_context, moved, old_reviewer, reviewers):
+        table = _moved(_board('row-1')) if moved else _board('row-1')
+        _old_ballot(table, old_reviewer)
         _new_ballot(table, ALICE, **AXES)
 
         _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
 
-        assert body['aggregates']['row-1']['reviewer_count'] == 2
-
-    def test_a_ballot_in_both_partitions_is_one_ballot(self, api_gateway_event, lambda_context):
-        table = _board('row-1')
-        _old_ballot(table, ALICE)
-        _new_ballot(table, ALICE, **AXES)
-
-        _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
-
-        assert body['aggregates']['row-1']['reviewer_count'] == 1
-
-    def test_after_the_marker_only_the_ballots_partition_counts(self, api_gateway_event, lambda_context):
-        table = _moved(_board('row-1'))
-        _old_ballot(table, BOB)
-        _new_ballot(table, ALICE, **AXES)
-
-        _, body = _get_scores(table, api_gateway_event, lambda_context, subject='alice')
-
-        assert body['aggregates']['row-1']['reviewer_count'] == 1
+        assert body['aggregates']['row-1']['reviewer_count'] == reviewers
         assert 'MOVED' not in body['rows']
 
 

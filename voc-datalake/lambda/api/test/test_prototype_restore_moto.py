@@ -17,10 +17,9 @@ from collections.abc import Iterator
 from typing import Any
 from unittest.mock import patch
 
-import boto3
 import pytest
-from moto import mock_aws
-from moto_helpers import object_text, pk_sk_table
+from moto_helpers import object_text
+from prototype_world import API_BASE, BUCKET, PrototypeWorld, prototype_tables
 
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.exceptions import NotFoundError
@@ -35,15 +34,10 @@ from shared.prototype_walkthrough import strip_walkthrough
 from shared.prototypes import prototype_s3_key
 
 PROJECT = 'proj-1'
-BUCKET = 'raw-data'
-API_BASE = 'https://abcdefghij.execute-api.us-east-1.amazonaws.com/v1'
 ACTOR = {'sub': 'user-1', 'kind': 'user'}
 
 
-class World:
-    def __init__(self, table: Any, pins: Any, s3: Any) -> None:
-        self.table, self.pins, self.s3 = table, pins, s3
-
+class World(PrototypeWorld):
     def prototype(self, job_id: str, body: str, **fields: Any) -> dict:
         """One built version: its row and its object, the widget naming its own form."""
         doc_id = versioned_document_id(PROJECT, 'prototype', job_id)
@@ -74,17 +68,8 @@ class World:
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
-    monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
-    monkeypatch.setenv('PIN_SUBMIT_API_BASE', API_BASE)
-    with mock_aws():
-        table = pk_sk_table('restore-projects')
-        table.put_item(Item={'pk': f'PROJECT#{PROJECT}', 'sk': 'META', 'project_id': PROJECT, 'document_count': 0})
-        pins = pk_sk_table('restore-aggregates')
-        s3 = boto3.client('s3', region_name='us-east-1')
-        s3.create_bucket(Bucket=BUCKET)
-        with patch('projects.projects_table', table), patch('projects.get_s3_client', return_value=s3), \
-                patch('projects.get_aggregates_table', return_value=pins):
-            yield World(table, pins, s3)
+    with prototype_tables(monkeypatch, 'restore', (PROJECT,)) as tables:
+        yield World(*tables)
 
 
 class TestBackToAVersion:
