@@ -109,7 +109,8 @@ def test_the_entries_run_in_the_designs_order():
         'category_access', 'user_contexts', 'docshares', 'projects',
         'participant_tokens', 'participants', 'participant_settings', 'library', 'plans', 'agents', 'agents_on', 'engineering',
         'engineering_agents',
-        'conversations', 'control_rows']
+        # (8.00.00, G111) the workspace's MCP tokens and OAuth grants, before the control rows that name it
+        'conversations', 'mcp_tokens', 'control_rows']
 
 
 def test_only_the_feedback_and_the_memory_are_tombstoned():

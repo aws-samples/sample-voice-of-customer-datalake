@@ -12,7 +12,8 @@ its pointer (by the key its row gives) and then the row, a DeleteItem conditiona
 (TENETS.md D8: IAM's ``dynamodb:LeadingKeys`` binds only the partition, which every workspace's credentials and the
 deployment's share). The pointer goes first, so a page cut short leaves the token row, which the next read finds
 again. A credential's audit trail (voc-jobs ``MCPAUDIT#{id}``: tool, time, project and outcome, never an argument)
-is kept for good, as every audit trail is (handler.py ``KEPT``). Counted: what went (``MCP_TOKENS``), a row moved
+is kept for good, as every audit trail is (handler.py ``KEPT``). Counted: what went (``MCP_TOKENS``, the sweep's own
+count of ``release_tokens``' answer), a row moved
 meanwhile or already gone (``MCP_TOKENS_NOT_ITS``), an id not shaped like one (``MCP_IDS_MALFORMED``: its row
 still deleted by its own key and condition, no pointer reached). One Query of the whole partition per workspace
 delete (every credential of the deployment, keys only: a load note, a rare operator job), paged and resumable.
@@ -95,5 +96,6 @@ def release_tokens(table: Any, ws: str, rows: list[dict[str, Any]], count: Calla
             if not is_conditional_check_failure(error):
                 raise
             count(MCP_TOKENS_NOT_ITS, 1)
-    count(MCP_TOKENS, deleted)
+    # (What went is counted by the job as the sweep's own count, ``MCP_TOKENS``, from this return: handler.py
+    # ``DeleteRun._sweep``; counting it here too counted every credential twice.)
     return deleted

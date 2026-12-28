@@ -39,8 +39,9 @@ FAMILIES: Final = {
     # and the hard delete spell it.
     'PRIORITIZATION': 'board',
     # (8.00.00, G164) its ballots' own partition (WS#{ws}#PRIORITIZATION_BALLOTS): its builder
-    # (shared/prioritization_ballots.py ``ballots_pk``) and its constant, as the hard delete spells it.
-    'ballots_pk': 'board', 'PRIORITIZATION_BALLOTS': 'board',
+    # (shared/prioritization_ballots.py ``ballots_pk``), which every reader and writer (the export, the erasure's
+    # ballots) calls; the hard delete spells the constant in its sweep table, which the walk does not read as a builder.
+    'ballots_pk': 'board',
     # Its room votes (7.301.00, shared/voting_session_close.py): the sessions and the rows' open-vote pointers, and a
     # project's rows read to close their votes.
     'session_key': 'board', 'open_row_session_key': 'board', 'project_row_ids': 'board',
