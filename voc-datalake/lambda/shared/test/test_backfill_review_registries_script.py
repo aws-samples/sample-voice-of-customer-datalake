@@ -24,8 +24,9 @@ from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
 from shared import project_scope
-from shared.project_keys import REVIEW_REGISTRIES_MARKER_KEY, REVIEW_REGISTRIES_MARKER_SK
+from shared.project_keys import REVIEW_REGISTRIES_MARKER_SK
 from shared.test.moto_tables import create_projects_table_with_type_index
+from shared.test.project_switch_fixtures import projects_switched
 from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'backfill_review_registries.py'
@@ -46,14 +47,6 @@ def backfill():
 def table():
     with mock_aws():
         yield create_projects_table_with_type_index('projects')
-
-
-def _switched(table) -> bool:
-    """Whether the switch row is current for the backfill's marker, both read strongly consistent (the check the
-    operator's switch script makes; the Lambda reader ``projects_switched`` was removed in 8.00.00, G277)."""
-    def item(key: dict[str, str]) -> object:
-        return table.get_item(Key=dict(key), ConsistentRead=True).get('Item')
-    return project_scope.switch_row_current(item(project_scope.SWITCH_KEY), item(REVIEW_REGISTRIES_MARKER_KEY))
 
 
 def _writer(base: str, version: str | None = '7.48.0', minutes: int = 30, status: str = 'Successful',
@@ -343,13 +336,13 @@ def test_unmark_after_the_switch_switches_the_projects_off(backfill, table):
     _run(backfill, table, apply=True)
     row = project_scope.switch_row(NOW, '7.99.0', 0, 1, NOW, 'arn:aws:iam::111122223333:role/Operator')
     table.put_item(Item=dict(row))
-    assert _switched(table) is True
+    assert projects_switched(table) is True
     backfill.unmark(table)
-    assert _switched(table) is False
+    assert projects_switched(table) is False
     assert table.get_item(Key=dict(project_scope.SWITCH_KEY))['Item'] == row
     # A new --apply writes a new marker, which the row does not name: the projects stay off, and the run says so.
     _run(backfill, table, apply=True, now=lambda: '2026-11-17T12:00:00+00:00')
-    assert _switched(table) is False
+    assert projects_switched(table) is False
     assert 'switch_projects.py' in (backfill.switch_note(table) or '')
 
 
