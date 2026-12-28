@@ -150,6 +150,24 @@ def test_a_workspace_item_is_left_out_of_the_deployments_rebuild(rebuild, tables
     assert '  workspace items (not counted): 3' in rebuild.summary_lines(plan, apply=True)
 
 
+def test_a_moved_original_of_the_rekey_is_not_counted_twice(rebuild, tables):
+    """(8.00.00, G22/G23) After the feedback re-key a review is stored twice: its copy, counted, and its moved original
+    (``rekeyed_to``), whose stream records the aggregator skips: the rebuild leaves the original out the same way."""
+    copies = [{**item, 'rekey_of': {'pk': 'SOURCE#Example Air', 'sk': item['sk']}} for item in ITEMS]
+    originals = [{**item, 'pk': 'SOURCE#Example Air', 'rekeyed_to': {'pk': item['pk'], 'sk': item['sk']}}
+                 for item in ITEMS]
+    _put_feedback(tables['feedback'], copies + originals)
+    # the items as the aggregator counted them before the re-key (the copy's and the original's writes move nothing)
+    _aggregate(tables['live'], [_record('INSERT', new=item) for item in ITEMS])
+
+    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
+
+    assert _rows(tables['rebuilt']) == _rows(tables['live'])
+    assert rebuild.daily_total_sum(plan) == len(ITEMS)
+    assert plan.moved_originals == len(ITEMS)
+    assert f'  moved originals (re-key):      {len(ITEMS)}' in rebuild.summary_lines(plan, apply=True)
+
+
 def test_a_workspace_rebuild_matches_what_the_aggregator_produced_in_it(rebuild, tables):
     """`--workspace`: that workspace's counters (WS#{ws}#METRIC#…, its metric_type and watermark) from its items
     only; the deployment's and another workspace's items and rows are left alone."""

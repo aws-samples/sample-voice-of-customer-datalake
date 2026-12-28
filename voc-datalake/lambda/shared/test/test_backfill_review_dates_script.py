@@ -44,6 +44,8 @@ def tables() -> Iterator[tuple]:
             _review('SOURCE#web', 'd2', gsi6pk='RDATE#2026-12-09', gsi6sk='2026-12-09T08:00:00Z#d2'),
             # no processing day: no key can be computed
             {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#d3', 'feedback_id': 'd3'},
+            # (8.00.00) an original the feedback re-key moved: its copy holds the index keys, never it
+            _review('SOURCE#Example Air', 'd4', rekeyed_to={'pk': 'SOURCE#web', 'sk': 'FEEDBACK#d4'}),
             # not a feedback item: never touched
             {'pk': 'AUDIT#tombstone#web', 'sk': 'd9', 'date': '2026-12-10', 'feedback_id': 'd9'},
             {'pk': 'SOURCE#web', 'sk': 'LEGACY#x', 'date': '2026-12-10', 'feedback_id': 'x'},
@@ -73,7 +75,8 @@ def test_a_dry_run_counts_and_writes_nothing(backfill, tables):
     report = backfill.run(feedback, aggregates, apply=False)
     counts = {name: (count.scanned, count.missing, count.updated, count.unkeyed)
               for name, count in report.scopes.items()}
-    assert counts == {'deployment': (3, 1, 0, 1), WS: (1, 1, 0, 0), OTHER: (1, 1, 0, 0)}
+    # (the moved original d4 scanned, never counted missing)
+    assert counts == {'deployment': (4, 1, 0, 1), WS: (1, 1, 0, 0), OTHER: (1, 1, 0, 0)}
     assert _listed(feedback, 'RDATE#2026-11-02') == []
     assert aggregates.scan()['Items'] == []
 
@@ -82,6 +85,8 @@ def test_the_backfill_keys_every_scope_as_the_processor_would_and_marks_them(bac
     feedback, aggregates = tables
     report = backfill.run(feedback, aggregates, apply=True)
     assert _listed(feedback, 'RDATE#2026-11-02') == ['FEEDBACK#d1']
+    # (8.00.00) a moved original keeps no index key: its copy is the one listed
+    assert 'gsi6pk' not in feedback.get_item(Key={'pk': 'SOURCE#Example Air', 'sk': 'FEEDBACK#d4'})['Item']
     assert _listed(feedback, f'WS#{WS}#RDATE#2026-11-02') == ['FEEDBACK#w1']
     # a source date that is no date: the processing day, as the review basis reads it
     assert _listed(feedback, f'WS#{OTHER}#RDATE#2026-12-10') == ['FEEDBACK#o1']

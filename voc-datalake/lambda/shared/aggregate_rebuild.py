@@ -35,6 +35,7 @@ from shared.counter_dimensions import counter_dimensions, get_metric_type, image
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.feedback import PERSONA_ARCHETYPES, PERSONA_PREFIX
+from shared.feedback_rekey import is_moved_original
 from shared.metric_keys import (
     DAILY_TOTAL_PK,
     METRIC_PARTITION_PREFIX,
@@ -81,6 +82,8 @@ class Plan(CounterRewrite):
     #: Items whose key starts `WS#` but names no workspace: counted nowhere, as the aggregator skips them.
     unscoped_items: int = 0
     undated_items: int = 0
+    #: (8.00.00) Originals the feedback re-key moved (shared/feedback_rekey.py): their copies are counted, not they.
+    moved_originals: int = 0
     outside_window: int = 0
     recent_items: int = 0
     newest_processed_at: str | None = None
@@ -130,6 +133,10 @@ def _bucket(item: dict, plan: Plan, buckets: _Buckets, window: tuple[str | None,
     """One item into one plan's buckets, as the aggregator's INSERT path would (or counted out of it)."""
     plan.feedback_scanned += 1
     if not _in_scope(item, plan):
+        return
+    if is_moved_original(item):
+        # (8.00.00) its copy is the review, counted once by its own row, as the aggregator counts it
+        plan.moved_originals += 1
         return
     processed_at = item.get('processed_at')
     if isinstance(processed_at, str):

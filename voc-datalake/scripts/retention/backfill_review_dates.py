@@ -45,13 +45,15 @@ from retention_common import resolve_tables, table_parser
 from operator_common import scan_all as _scan
 from shared.aws import update_unless_condition_fails
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT
+from shared.feedback_rekey import REKEYED_TO
 from shared.review_date_index import item_index_keys, mark_key
 from shared.ws_repo import WorkspaceScope, scope_from_key
 
 #: ``--scope`` values besides a workspace id.
 ALL, DEPLOYMENT = 'all', 'deployment'
 #: What the Scan reads of each item.
-_FIELDS = ('pk', 'sk', 'feedback_id', 'source_created_at', 'date', 'processed_at', REVIEW_DATE_INDEX_PARTITION)
+_FIELDS = ('pk', 'sk', 'feedback_id', 'source_created_at', 'date', 'processed_at', REVIEW_DATE_INDEX_PARTITION,
+           REKEYED_TO)
 _FEEDBACK_SK = 'FEEDBACK#'
 _SOURCE_PK = 'SOURCE#'
 
@@ -100,14 +102,15 @@ def _set_keys(feedback: Any, row: dict, keys: dict[str, str]) -> bool:
     """One conditional UpdateItem: True when it set the keys, False when the condition refused it."""
     return update_unless_condition_fails(
         feedback, Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #p = :p, #s = :s',
-        ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#p)',
-        ExpressionAttributeNames={'#p': REVIEW_DATE_INDEX_PARTITION, '#s': REVIEW_DATE_INDEX_SORT},
+        ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#p) AND attribute_not_exists(#moved)',
+        ExpressionAttributeNames={'#p': REVIEW_DATE_INDEX_PARTITION, '#s': REVIEW_DATE_INDEX_SORT, '#moved': REKEYED_TO},
         ExpressionAttributeValues={':p': keys[REVIEW_DATE_INDEX_PARTITION], ':s': keys[REVIEW_DATE_INDEX_SORT]})
 
 
 def _visit(feedback: Any, row: dict, count: ScopeCount, scope: WorkspaceScope | None, *, apply: bool) -> None:
     count.scanned += 1
-    if REVIEW_DATE_INDEX_PARTITION in row:
+    # Keyed already, or (8.00.00) an original the feedback re-key moved: its copy holds the index keys, never it.
+    if REVIEW_DATE_INDEX_PARTITION in row or REKEYED_TO in row:
         return
     keys = item_index_keys(row, scope)
     if not keys:

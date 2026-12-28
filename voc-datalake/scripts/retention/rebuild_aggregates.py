@@ -168,7 +168,7 @@ def summary_lines(plan: Plan, apply: bool) -> list[str]:
     for (pk, _), values in plan.targets.items():
         item_totals[family(pk)] += int(values.get('count', 0))
     dated = (plan.feedback_scanned - plan.workspace_items - plan.unscoped_items - plan.undated_items
-             - plan.outside_window)
+             - plan.outside_window - plan.moved_originals)
     totals_sum = daily_total_sum(plan)
     other_scope = 'other scopes' if plan.scope is not None else 'workspace items'
     lines = [
@@ -177,6 +177,7 @@ def summary_lines(plan: Plan, apply: bool) -> list[str]:
         f'  feedback items scanned:        {plan.feedback_scanned}',
         *([f'  {other_scope + " (not counted):":<31}{plan.workspace_items}'] if plan.workspace_items else []),
         *([f'  WS# keys naming no workspace:  {plan.unscoped_items}'] if plan.unscoped_items else []),
+        *([f'  moved originals (re-key):      {plan.moved_originals}'] if plan.moved_originals else []),
         f'  dated items rebuilt:           {dated}',
         f'  undated items (not bucketed):  {plan.undated_items}',
         f'  items outside --from/--to:     {plan.outside_window}',
