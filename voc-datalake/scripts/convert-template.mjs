@@ -209,8 +209,13 @@ const updateBucketDeployment = (template) => {
 // Hardcoded Value Replacement
 // ─────────────────────────────────────────────────────────────────────────────
 
+// An account id is twelve digits standing alone (an ARN's `:123456789012:`, a whole string), never twelve digits
+// inside a longer token: a CDK export name's hash (`…WorkspacesTable4AC3508647701744`) holds digit runs that are not
+// an account, and rewriting them broke the import of that export.
+const ACCOUNT_ID = /(?<![A-Za-z0-9])\d{12}(?![A-Za-z0-9])/g;
+
 const detectRegionAndAccount = (templateStr) => {
-  const accountMatches = templateStr.match(/\d{12}/g) || [];
+  const accountMatches = templateStr.match(ACCOUNT_ID) || [];
   const accountCounts = accountMatches.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 0) + 1 }), {});
   const account = Object.entries(accountCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
 
@@ -229,8 +234,10 @@ const replaceHardcodedValues = (obj, region, accountId, parentKey = '', isInFnJo
     }
 
     let result = obj;
-    if (result.includes(accountId)) result = result.replace(new RegExp(accountId, 'g'), '${AWS::AccountId}');
-    if (result.includes(region) && !result.match(new RegExp(`${region}[a-z]`))) {
+    if (accountId) {
+      result = result.replace(new RegExp(`(?<![A-Za-z0-9])${accountId}(?![A-Za-z0-9])`, 'g'), '${AWS::AccountId}');
+    }
+    if (region && result.includes(region) && !result.match(new RegExp(`${region}[a-z]`))) {
       result = result.replace(new RegExp(region, 'g'), '${AWS::Region}');
     }
 
@@ -394,6 +401,37 @@ const main = async () => {
 
   console.log(`\nCompleted: ${success}/${stackNames.length} stacks converted`);
   if (success < stackNames.length) process.exit(1);
+  const unmatched = await unmatchedImports(stackNames, templatesOutDir);
+  if (unmatched.length > 0) {
+    console.error(`✗ imports no converted stack exports (the deploy would fail): ${unmatched.join(', ')}`);
+    process.exit(1);
+  }
+};
+
+/** Every value an `Fn::ImportValue` names in `node` (a literal name; a computed one is reported as such). */
+const importedNames = (node, found = []) => {
+  if (Array.isArray(node)) node.forEach((item) => importedNames(item, found));
+  else if (node !== null && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'Fn::ImportValue') found.push(typeof value === 'string' ? value : `<computed ${JSON.stringify(value)}>`);
+      else importedNames(value, found);
+    }
+  }
+  return found;
+};
+
+/**
+ * The imports of the converted templates that name one of the converted stacks (`<Stack>:…`, a CDK cross-stack
+ * export) but match none of its exports: a rename that missed one side, or an import turned into an Fn::Sub, which
+ * fails the Workshop deploy at that stack. An import of a stack not converted in this run is not judged.
+ */
+const unmatchedImports = async (stackNames, dir) => {
+  const templates = await Promise.all(stackNames.map((name) => readJSON(resolve(dir, `${name}.json`))));
+  const exported = new Set(templates.flatMap((t) => Object.values(t?.Outputs ?? {}).map((o) => o?.Export?.Name))
+    .filter((name) => typeof name === 'string'));
+  const ours = (name) => name.startsWith('<computed') || stackNames.includes(name.split(':')[0]);
+  return [...new Set(templates.flatMap((t) => importedNames(t?.Resources ?? {}).concat(importedNames(t?.Outputs ?? {}))))]
+    .filter((name) => ours(name) && !exported.has(name));
 };
 
 main();

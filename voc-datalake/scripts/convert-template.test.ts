@@ -72,6 +72,27 @@ describe('convert-template.mjs', () => {
     expect(converted.Resources.Topic?.Properties.Arn).toStrictEqual({ 'Fn::Sub': 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:queue' });
   });
 
+  it('never reads twelve digits inside a longer token as the account: an export name hash keeps its digits', () => {
+    // A CDK cross-stack export's name ends in a hash that can hold a 12-digit run (`…4AC3508647701744`). Read as the
+    // account, its imports became Fn::Sub strings that no longer named the exporting stack's export.
+    const exportName = 'VocCoreStack:ExportsOutputRefWorkspacesTable4AC3508647701744';
+    const { status, output, text } = convertRaw({
+      Parameters: {},
+      Resources: {
+        Topic: { Type: 'AWS::SNS::Topic', Properties: { Arn: QUEUE_ARN, Table: { 'Fn::ImportValue': exportName } } },
+        Other: { Type: 'AWS::SNS::Topic', Properties: { Table: { 'Fn::ImportValue': exportName } } },
+      },
+      Outputs: { ExportsOutputRefWorkspacesTable4AC3508647701744: { Value: 'table', Export: { Name: exportName } } },
+    });
+    expect(status, output).toBe(0);
+    const short = text?.match(/VocCoreStack:x[A-Za-z0-9]{10}/g) ?? [];
+    // Both imports and the export carry the same short name, and no account rewrite touched any of them.
+    expect([short.length, new Set(short).size]).toStrictEqual([3, 1]);
+    expect(text).not.toContain('4AC${AWS::AccountId}');
+    expect(ConvertedSchema.parse(JSON.parse(text ?? '')).Resources.Topic?.Properties.Arn)
+      .toStrictEqual({ 'Fn::Sub': 'arn:aws:sqs:${AWS::Region}:${AWS::AccountId}:queue' });
+  });
+
   it('leaves a template without a Description without one', () => {
     const converted = convert(stack());
     expect(converted.Description).toBeUndefined();
@@ -121,6 +142,15 @@ describe('convert-template.mjs', () => {
     const { status, output } = convertRaw(stack({ Description: 'plain' }));
     expect(status, output).toBe(0);
     expect(output).not.toMatch(/near CloudFormation's template limit/);
+  });
+
+  it('fails the conversion when an import names no converted stack\'s export', () => {
+    const { status, output } = convertRaw({
+      Parameters: {},
+      Resources: { Topic: { Type: 'AWS::SNS::Topic', Properties: { Table: { 'Fn::ImportValue': 'Stack:Missing' } } } },
+    });
+    expect(status).toBe(1);
+    expect(output).toContain('imports no converted stack exports (the deploy would fail): Stack:Missing');
   });
 });
 
