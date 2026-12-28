@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile, rm, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { execSync } from 'node:child_process';
+import { compactTemplate } from './compact-template.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // File I/O Utilities
@@ -365,6 +366,7 @@ const processStack = async (stackName, basePath, templatesOutDir) => {
   let finalTemplate = region || account ? replaceHardcodedValues(template, region, account) : template;
   finalTemplate = fixFnJoinStrings(finalTemplate);
   removeIntrinsicDefaults(finalTemplate);
+  compactTemplate(finalTemplate); // lossless, under CloudFormation's template limit (compact-template.mjs)
   // CloudFormation accepts only a literal string as a Description ("Every Description member must be a string"):
   // the template's own, and each Parameter's and Output's. The region/account rewrite above must not turn one into
   // an Fn::Sub, so they are restored as synthesized.
