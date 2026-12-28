@@ -55,6 +55,16 @@ def _board(world: World) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return _jsonl(files, 'prioritization'), json.loads(files['manifest.json'])
 
 
+def _exported_ballots(world: World) -> list[dict[str, Any]]:
+    rows, _manifest = _board(world)
+    return sorted((row for row in rows if 'reviewer' in row), key=lambda row: (row['reviewer'], row.get('impact', 0)))
+
+
+#: The board's room vote as the export shows it: ``anon``, without its ballot or session id.
+ROOM_BALLOT_SHOWN = {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER, 'updated_at': 't',
+                     'display_name': 'Table 3', 'confidence': 2}
+
+
 def test_the_workspaces_board_is_exported_row_by_row_kind(world: World) -> None:
     _board_world(world)
     rows, manifest = _board(world)
@@ -68,12 +78,9 @@ def test_the_workspaces_board_is_exported_row_by_row_kind(world: World) -> None:
 
 def test_a_members_ballot_goes_by_member_id_and_a_room_vote_as_anon(world: World) -> None:
     _board_world(world)
-    rows, _manifest = _board(world)
-    ballots = sorted((row for row in rows if 'reviewer' in row), key=lambda row: row['reviewer'])
     # An archived metric's score stays (a metric is never removed), a name that is no metric does not.
-    assert ballots == [
-        {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER, 'updated_at': 't', 'display_name': 'Table 3',
-         'confidence': 2},
+    assert _exported_ballots(world) == [
+        ROOM_BALLOT_SHOWN,
         {'row_id': ROW, 'reviewer': 'user:sub-ada', 'updated_at': 't', 'notes': 'Ship it', 'impact': 5, 'reach': 3}]
 
 
@@ -108,11 +115,6 @@ def test_ballot_shown_reads_a_reviewer_of_no_known_kind_as_anon() -> None:
 BALLOTS = f'WS#{WS}#PRIORITIZATION_BALLOTS'
 
 
-def _exported_ballots(world: World) -> list[dict[str, Any]]:
-    rows, _manifest = _board(world)
-    return sorted((row for row in rows if 'reviewer' in row), key=lambda row: (row['reviewer'], row.get('impact', 0)))
-
-
 def test_a_ballot_of_the_ballots_partition_goes_out_once_over_its_older_copy(world: World) -> None:
     """Before the marker: a ballot in both partitions goes out once, the new copy's fields over the old one's; one in
     the ballots' partition alone goes out too; the marker never does."""
@@ -121,10 +123,8 @@ def test_a_ballot_of_the_ballots_partition_goes_out_once_over_its_older_copy(wor
                                     'reviewer': 'user:sub-ada', 'updated_at': 'u', 'impact': Decimal(1)})
     world.aggregates.put_item(Item={'pk': BALLOTS, 'sk': f'BALLOT#{ROW}#user:sub-bo', 'row_id': ROW,
                                     'reviewer': 'user:sub-bo', 'updated_at': 'u', 'impact': Decimal(2)})
-    ballots = _exported_ballots(world)
-    assert ballots == [
-        {'row_id': ROW, 'reviewer': prioritization.ANON_REVIEWER, 'updated_at': 't', 'display_name': 'Table 3',
-         'confidence': 2},
+    assert _exported_ballots(world) == [
+        ROOM_BALLOT_SHOWN,
         {'row_id': ROW, 'reviewer': 'user:sub-ada', 'updated_at': 'u', 'notes': 'Ship it', 'impact': 1, 'reach': 3},
         {'row_id': ROW, 'reviewer': 'user:sub-bo', 'updated_at': 'u', 'impact': 2}]
 

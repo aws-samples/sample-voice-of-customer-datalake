@@ -25,16 +25,15 @@ from jobs.workspace_delete.test.conftest import (
     PLUGINS,
     PREFIX,
     WS,
-    Budget,
     World,
     day,
+    delete_run,
     feedback_item,
     project_id_of,
-    request_job,
+    run_sweeps,
     seed_conversations,
-    seed_deployment,
     seed_project,
-    seed_workspace,
+    seed_requested_delete,
     snapshot,
 )
 from shared.workspace_settings import settings_key
@@ -45,25 +44,13 @@ BY_NAME = {sweep.name: sweep for sweep in SWEEPS}
 
 @pytest.fixture
 def seeded(world: World) -> World:
-    seed_workspace(world, WS, status='deleting')
-    seed_workspace(world, OTHER, status='active')
-    seed_deployment(world)
-    request_job(world)
+    seed_requested_delete(world)
     return world
-
-
-def _delete(world: World) -> handler.DeleteRun:
-    row = world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': WS})['Item']
-    return handler.DeleteRun(WorkspaceScope(WS), row, handler.RunState(phase='credentials'), Budget())
 
 
 def run(world: World, *names: str) -> dict[str, int]:
     """Run the named sweeps, in order, to their end in one invocation; their counts."""
-    delete = _delete(world)
-    for name in names:
-        delete.run.phase, delete.run.cursor = name, None
-        delete._sweep(BY_NAME[name])
-    return delete.ctx.counts
+    return run_sweeps(world, *names).ctx.counts
 
 
 def _queries_asked(world: World, name: str) -> list[tuple[str, object, object]]:
@@ -184,7 +171,7 @@ class TestCredentials:
         assert snapshot(seeded)['parameters'] == sorted(f'{PREFIX}/{OTHER}/credentials/{p}' for p in PLUGINS)
         assert {call['WithDecryption'] for call in listed} == {False}
         assert {call['Path'] for call in listed} == {f'{PREFIX}/{WS}/credentials'}
-        assert sorted(inventory(_delete(seeded).ctx, 'plugin')) == sorted(PLUGINS)
+        assert sorted(inventory(delete_run(seeded).ctx, 'plugin')) == sorted(PLUGINS)
 
 
 class TestFeedback:
@@ -200,14 +187,14 @@ class TestFeedback:
 
     def test_finds_a_brands_partition_by_the_days_and_a_dateless_item_by_its_plugin(self, seeded):
         run(seeded, 'feedback')
-        listed = set(inventory(_delete(seeded).ctx, 'feedback'))
+        listed = set(inventory(delete_run(seeded).ctx, 'feedback'))
         assert {f'WS#{WS}#SOURCE#acme-store', f'WS#{WS}#SOURCE#acme-app', f'WS#{WS}#SOURCE#webscraper'} <= listed
         assert 'Item' in seeded.aggregates.get_item(
             Key={'pk': 'AUDIT#tombstone#webscraper', 'sk': f'{WS}#fb-{FEEDBACK_ITEMS - 2}'})
 
     def test_lists_the_counter_partitions_its_items_touched(self, seeded):
         run(seeded, 'feedback')
-        counters = set(inventory(_delete(seeded).ctx, 'counter'))
+        counters = set(inventory(delete_run(seeded).ctx, 'counter'))
         assert {f'WS#{WS}#METRIC#daily_total', f'WS#{WS}#METRIC#daily_category#delivery',
                 f'WS#{WS}#METRIC#daily_tag#parcel', f'WS#{WS}#METRIC#urgent'} <= counters
         assert all(partition.startswith(f'WS#{WS}#METRIC#') for partition in counters)
@@ -221,7 +208,7 @@ class TestTheTimeInsideAPage:
         extra = [feedback_item(WS, 1000 + n, day(0)) for n in range(sweeps.TIME_CHECK_EVERY + 15)]
         for item in extra:
             seeded.feedback.put_item(Item=item)
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         time = {'left': False}
         delete.ctx.time_left = lambda: time['left']
         delete.run.phase, delete.run.cursor = 'feedback', None
@@ -391,7 +378,7 @@ class TestTheOwnerListKind:
 
     def test_the_list_stays_until_every_partition_it_names_is_gone(self, seeded):
         self._seed_runs(seeded, 5)
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         sweep, cursor, lists_seen = BY_NAME['import_runs'], None, []
         while True:
             batch = sweep.pages(delete.ctx, cursor)
@@ -417,7 +404,7 @@ class TestTheOwnerListKind:
 
 def test_the_forms_sweep_lists_each_form_for_its_lookup_row(seeded):
     run(seeded, 'feedback_forms')
-    assert list(inventory(_delete(seeded).ctx, 'form')) == ['ff_1']
+    assert list(inventory(delete_run(seeded).ctx, 'form')) == ['ff_1']
 
 
 def test_a_forms_own_rows_and_the_draft_counters_go_with_the_partition_and_name_no_other_form(seeded):
@@ -432,7 +419,7 @@ def test_a_forms_own_rows_and_the_draft_counters_go_with_the_partition_and_name_
                           (tests, 'ff_1#2026-11-17T10:00:00+00:00#r1', {'form_id': 'ff_1'})):
         seeded.aggregates.put_item(Item={'pk': pk, 'sk': sk, **extra})
     run(seeded, 'feedback_forms')
-    assert list(inventory(_delete(seeded).ctx, 'form')) == ['ff_1']
+    assert list(inventory(delete_run(seeded).ctx, 'form')) == ['ff_1']
     for pk in (partition, tests):
         assert seeded.aggregates.query(KeyConditionExpression='pk = :p',
                                        ExpressionAttributeValues={':p': pk})['Items'] == []
@@ -564,7 +551,7 @@ class TestImportObjects:
                 raise RuntimeError('stopped partway')
             return real(self_, versions)
 
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         delete.run.phase, delete.run.cursor = 'import_objects', None
         with patch.object(WorkspaceObjectVersions, 'delete', fail_once), pytest.raises(RuntimeError, match='partway'):
             delete._sweep(BY_NAME['import_objects'])
@@ -575,7 +562,7 @@ class TestImportObjects:
         assert len([e for e in left['import_objects'] if e[0].startswith(f'ws/{WS}/')]) == 2 * len(IMPORT_FILES) + 1
 
         # The next invocation, from the checkpointed cursor.
-        resumed = _delete(seeded)
+        resumed = delete_run(seeded)
         cursor = delete.run.cursor
         assert cursor is not None, 'the stopped sweep checkpointed its cursor'
         resumed.run.phase, resumed.run.cursor = 'import_objects', dict(cursor)
@@ -585,12 +572,12 @@ class TestImportObjects:
         assert resumed.ctx.counts['import_objects'] == 2 * len(IMPORT_FILES) + 1
 
     def test_the_verify_pass_sees_a_staged_file_left(self, seeded):
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         check = dict(handler.VERIFY_CHECKS)['import_objects']
         # Two staged files' versions and a marker, and the open upload.
         assert check(delete, None) == (2 * len(IMPORT_FILES) + 1 + 1, None)
         run(seeded, 'import_objects')
-        assert check(_delete(seeded), None) == (0, None)
+        assert check(delete_run(seeded), None) == (0, None)
 
 
 class TestProjects:
@@ -657,7 +644,7 @@ class TestProjects:
             seeded.projects.put_item(Item={'pk': library, 'sk': f'PERSONA#persona_{n}', 'name': 'Budget Traveller'})
         seeded.jobs.put_item(Item={'pk': library, 'sk': 'JOB#job_l', 'status': 'completed'})
         check = dict(handler.VERIFY_CHECKS)['persona_library']
-        assert check(_delete(seeded), None) == (2, None)
+        assert check(delete_run(seeded), None) == (2, None)
         real, calls = sweeps._remove, []
 
         def stop_in_the_library(view, keys):
@@ -670,9 +657,9 @@ class TestProjects:
 
         with patch.object(sweeps, '_remove', stop_in_the_library), pytest.raises(RuntimeError, match='library'):
             run(seeded, 'projects')
-        assert check(_delete(seeded), None) == (2, None)
+        assert check(delete_run(seeded), None) == (2, None)
         run(seeded, 'projects')
-        assert (check(_delete(seeded), None), _partition(seeded.projects, library), _partition(seeded.jobs, library)) \
+        assert (check(delete_run(seeded), None), _partition(seeded.projects, library), _partition(seeded.jobs, library)) \
             == ((0, None), [], [])
 
     def test_the_versions_partition_is_swept(self, seeded):
@@ -726,11 +713,11 @@ class TestProjects:
                 counts.get('project_claims_of_another_workspace', 0)) == (1, 0, 0)
 
     def test_the_verify_pass_sees_a_registry_left(self, seeded):
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         check = dict(handler.VERIFY_CHECKS)['projects']
         assert check(delete, None) == (1, None)
         run(seeded, 'projects')
-        assert check(_delete(seeded), None) == (0, None)
+        assert check(delete_run(seeded), None) == (0, None)
 
     @pytest.mark.parametrize('bad', ['proj#x', 'proj x', 'p' * 129, 'proj/../x'])
     def test_a_registry_id_not_shaped_like_a_project_id_is_counted_skipped_and_its_row_deleted(self, seeded, bad):
@@ -749,7 +736,7 @@ class TestProjects:
         assert bad not in repr(warning)
         assert _partition(seeded.projects, registry) == []
         assert 'Item' in seeded.projects.get_item(Key=decoy)
-        assert dict(handler.VERIFY_CHECKS)['projects'](_delete(seeded), None) == (0, None)
+        assert dict(handler.VERIFY_CHECKS)['projects'](delete_run(seeded), None) == (0, None)
         # A resume over the same registry has nothing left to stop on.
         assert run(seeded, 'projects').get('project_ids_malformed', 0) == 0
 
@@ -814,9 +801,9 @@ class TestConversations:
         cursor = None
         while True:
             # A fresh invocation each page: only the checkpointed cursor carries over.
-            batch = sweep.pages(_delete(seeded).ctx, cursor)
+            batch = sweep.pages(delete_run(seeded).ctx, cursor)
             if batch.rows:
-                sweep.delete(_delete(seeded).ctx, batch)
+                sweep.delete(delete_run(seeded).ctx, batch)
             owners_left = [sub for sub in CONVERSANTS if _partition(seeded.conversations, f'WS#{WS}#USER#{sub}')]
             seen.append((bool(owners_left), bool(_partition(seeded.conversations, f'WS#{WS}#CONVERSANTS'))))
             cursor = batch.following
@@ -837,9 +824,9 @@ class TestConversations:
 
     def test_the_verify_pass_sees_a_list_left(self, seeded):
         check = dict(handler.VERIFY_CHECKS)['conversations']
-        assert check(_delete(seeded), None) == (1, None)
+        assert check(delete_run(seeded), None) == (1, None)
         run(seeded, 'conversations')
-        assert check(_delete(seeded), None) == (0, None)
+        assert check(delete_run(seeded), None) == (0, None)
 
 
 
@@ -894,9 +881,9 @@ class TestParticipants:
     def test_the_index_is_deleted_last_and_a_stop_anywhere_resumes(self, seeded):
         sweep, seen, cursor = BY_NAME['participants'], [], None
         while True:
-            batch = sweep.pages(_delete(seeded).ctx, cursor)
+            batch = sweep.pages(delete_run(seeded).ctx, cursor)
             if batch.rows:
-                sweep.delete(_delete(seeded).ctx, batch)
+                sweep.delete(delete_run(seeded).ctx, batch)
             left = [row for row in self._of(seeded, WS) if not str(row['pk']).endswith('#PARTICIPANTS')]
             seen.append((bool(left), bool(self._index(seeded))))
             cursor = batch.following
@@ -913,9 +900,9 @@ class TestParticipants:
 
     def test_the_verify_pass_sees_an_index_left(self, seeded):
         check = dict(handler.VERIFY_CHECKS)['participants']
-        assert check(_delete(seeded), None) == (1, None)
+        assert check(delete_run(seeded), None) == (1, None)
         run(seeded, 'participants')
-        assert check(_delete(seeded), None) == (0, None)
+        assert check(delete_run(seeded), None) == (0, None)
 
 
 class TestControlRows:
@@ -937,7 +924,7 @@ class TestControlRows:
         counter = {'pk': f'WS#{WS}', 'sk': 'WSDELETE_DROPS'}
         seeded.workspaces.put_item(Item={**counter, 'dropped': 7})
         seeded.workspaces.put_item(Item={'pk': f'WS#{OTHER}', 'sk': 'WSDELETE_DROPS', 'dropped': 2})
-        delete = _delete(seeded)
+        delete = delete_run(seeded)
         for _round in range(2):
             delete.run.phase, delete.run.cursor = 'control_rows', None
             delete._sweep(BY_NAME['control_rows'])

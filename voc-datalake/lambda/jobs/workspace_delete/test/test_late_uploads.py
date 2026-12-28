@@ -119,14 +119,13 @@ class TestALateUploadIsLeftToTheDelete:
         assert 'late_upload_sweeps' not in job_row(world)
         assert _audit_rows(world) == []
 
-    def test_a_discard_keeps_its_own_sweep(self, world):
-        _job(world, status='running', phase='verify', discard=True)
-        _late_file(world)
-
-        assert handler.handle_event(late_upload_event(WS, 1), Budget())['status'] == 'not_begun'
-        assert _keys(world, WS) == [f'ws/{WS}/{LATE}']
-
-    def test_no_delete_job_deletes_nothing(self, world):
+    @pytest.mark.parametrize('job', [
+        {'status': 'running', 'phase': 'verify', 'discard': True},  # a discard keeps its own sweep
+        None,                                                        # no delete job
+    ], ids=['a_discard_keeps_its_own_sweep', 'no_delete_job'])
+    def test_a_discard_or_no_delete_job_deletes_nothing(self, world, job):
+        if job is not None:
+            _job(world, **job)
         _late_file(world)
 
         assert handler.handle_event(late_upload_event(WS, 1), Budget())['status'] == 'not_begun'

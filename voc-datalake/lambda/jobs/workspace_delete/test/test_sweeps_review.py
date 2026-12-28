@@ -15,12 +15,11 @@ from jobs.workspace_delete.test.conftest import (
     OTHER,
     WS,
     World,
+    delete_run,
     project_id_of,
-    request_job,
-    seed_deployment,
-    seed_workspace,
+    seed_requested_delete,
 )
-from jobs.workspace_delete.test.test_sweeps import _delete, _stopped_partway, run
+from jobs.workspace_delete.test.test_sweeps import _stopped_partway, run
 from shared.document_comments import put_thread, thread_item, user_author
 from shared.document_share import create_share
 from shared.project_keys import comments_pk, project_pk, review_link_key, review_link_registry_pk
@@ -34,10 +33,7 @@ ANYONE = {'audience': {'mode': 'anyone', 'domains': [], 'emails': []}, 'expires_
 
 @pytest.fixture
 def seeded(world: World) -> Iterator[World]:
-    seed_workspace(world, WS, status='deleting')
-    seed_workspace(world, OTHER, status='active')
-    seed_deployment(world)
-    request_job(world)
+    seed_requested_delete(world)
     with patch.dict('os.environ', {'PROJECTS_TABLE': world.projects.name}):
         yield world
 
@@ -185,9 +181,9 @@ class TestDocshares:
         check = dict(handler.VERIFY_CHECKS)['docshares']
         with patch.object(sweeps, '_remove', fail_on_the_registry), pytest.raises(RuntimeError, match='registry'):
             run(seeded, 'docshares')
-        assert (_route(seeded, share_id), check(_delete(seeded), None)) == ({}, (1, None))
+        assert (_route(seeded, share_id), check(delete_run(seeded), None)) == ({}, (1, None))
         counts = run(seeded, 'docshares')
-        assert check(_delete(seeded), None) == (0, None)
+        assert check(delete_run(seeded), None) == (0, None)
         assert (counts['share_ids'], counts['share_routes_not_released']) == (1, 1)
 
     def test_a_new_link_and_a_legacy_raw_keyed_one_both_go(self, seeded):

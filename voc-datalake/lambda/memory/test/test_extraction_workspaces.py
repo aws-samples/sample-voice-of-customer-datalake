@@ -149,13 +149,18 @@ def test_nothing_is_written_in_a_workspace_being_deleted_not_even_a_cursor(world
     assert _pks(world) == set()
 
 
-@pytest.mark.parametrize('change', ['viewer', 'removed'])
-def test_nothing_is_learned_for_an_owner_who_no_longer_writes_there(world, workspaces, worker_context, change):
+def _owner_no_longer_writes(workspaces, change: str) -> None:
+    """The session's owner made a viewer of A (``viewer``) or removed from it (``removed``)."""
     member = {'pk': f'WS#{A.ws}', 'sk': f'MEMBER#{OWNER}'}
     if change == 'viewer':
         workspaces.put_item(Item={**member, 'role': 'viewer'})
     else:
         workspaces.delete_item(Key=member)
+
+
+@pytest.mark.parametrize('change', ['viewer', 'removed'])
+def test_nothing_is_learned_for_an_owner_who_no_longer_writes_there(world, workspaces, worker_context, change):
+    _owner_no_longer_writes(workspaces, change)
     assert _run_a_session(world, worker_context) == 0
     cursor = store.get_cursors(world.memory, ['conv1'], workspace=A)['conv1']
     assert cursor['extracted_count'] == 2  # not queued again for these messages
@@ -206,11 +211,7 @@ def test_an_agent_run_in_a_workspace_being_deleted_writes_nothing(world, workspa
 @pytest.mark.parametrize('change', ['viewer', 'removed'])
 def test_a_workspace_project_chat_of_an_owner_who_no_longer_writes_there_is_not_learned(world, workspaces,
                                                                                          worker_context, change):
-    member = {'pk': f'WS#{A.ws}', 'sk': f'MEMBER#{OWNER}'}
-    if change == 'viewer':
-        workspaces.put_item(Item={**member, 'role': 'viewer'})
-    else:
-        workspaces.delete_item(Key=member)
+    _owner_no_longer_writes(workspaces, change)
     assert _run_a_text_source(world, worker_context, A, kind='project_chat', owner_sub=OWNER) == 0
     assert _pks(world) == set()
 

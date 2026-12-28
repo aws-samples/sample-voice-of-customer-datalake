@@ -22,7 +22,7 @@ from moto import mock_aws
 
 from jobs.test.lambda_budget import LambdaBudget
 from jobs.test.patched_names import patched_names
-from jobs.workspace_delete import handler
+from jobs.workspace_delete import handler, sweeps
 from shared.indexes import (
     AGENTS_LISTING_INDEX,
     FEATURE_REQUESTS_LISTING_INDEX,
@@ -449,6 +449,22 @@ def seed_requested_delete(world: World, ws: str = WS) -> dict:
 def job_row(world: World, ws: str = WS) -> dict[str, Any]:
     """``ws``'s delete job row, as it stands."""
     return world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': ws})['Item']
+
+
+def delete_run(world: World) -> handler.DeleteRun:
+    """``WS``'s requested delete as one invocation builds it, its first phase (``credentials``) ahead: for a test
+    that drives its sweeps or its checks itself."""
+    return handler.DeleteRun(WorkspaceScope(WS), job_row(world), handler.RunState(phase='credentials'), Budget())
+
+
+def run_sweeps(world: World, *names: str) -> handler.DeleteRun:
+    """Run the named sweeps of ``SWEEPS``, in order, to their end in one invocation; the run (its ``ctx.counts``)."""
+    by_name = {sweep.name: sweep for sweep in sweeps.SWEEPS}
+    delete = delete_run(world)
+    for name in names:
+        delete.run.phase, delete.run.cursor = name, None
+        delete._sweep(by_name[name])
+    return delete
 
 
 def scanned_rows(table: Any) -> list[dict[str, Any]]:

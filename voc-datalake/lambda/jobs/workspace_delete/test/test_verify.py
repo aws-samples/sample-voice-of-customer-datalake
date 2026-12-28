@@ -14,15 +14,13 @@ from jobs.workspace_delete.test.conftest import (
     IMPORT_BUCKET,
     OTHER,
     WS,
-    Budget,
     World,
+    delete_run,
     job_row,
     project_id_of,
-    request_job,
+    run_sweeps,
     run_to_the_end,
-    seed_deployment,
     seed_requested_delete,
-    seed_workspace,
 )
 from shared import agents_on
 from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, workspace_counter_partition
@@ -37,29 +35,13 @@ CHECKS: Final = dict(handler.VERIFY_CHECKS)
 
 @pytest.fixture
 def seeded(world: World) -> World:
-    seed_workspace(world, WS, status='deleting')
-    seed_workspace(world, OTHER, status='active')
-    seed_deployment(world)
-    request_job(world)
+    seed_requested_delete(world)
     return world
-
-
-def _delete(world: World) -> handler.DeleteRun:
-    row = world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': WS})['Item']
-    return handler.DeleteRun(SCOPE, row, handler.RunState(phase='credentials'), Budget())
-
-
-def _run(world: World, *names: str) -> None:
-    """Run the named sweeps, in order, to their end in one invocation."""
-    delete = _delete(world)
-    for name in names:
-        delete.run.phase, delete.run.cursor = name, None
-        delete._sweep(BY_NAME[name])
 
 
 def _check(world: World, name: str) -> int:
     """What the check ``name`` finds left, every step of it from a fresh invocation."""
-    delete, start, found = _delete(world), None, 0
+    delete, start, found = delete_run(world), None, 0
     while True:
         left, start = CHECKS[name](delete, start)
         found += left
@@ -95,7 +77,7 @@ def test_the_report_names_every_sweep_and_folds_a_part_into_its_sweep():
 def test_a_row_written_late_into_a_partition_an_owner_list_named_is_found_after_the_list_is_gone(seeded):
     """The conversations list is deleted last; before 8.00.00 the check read only the list, so a partition it had
     named and that holds a row again (a write that raced the fence) passed."""
-    _run(seeded, 'conversations')
+    run_sweeps(seeded, 'conversations')
     assert _check(seeded, 'conversations') == 0
     seeded.conversations.put_item(Item={'pk': f'WS#{WS}#USER#sub-ada', 'sk': 'CONV#late', 'kind': 'assistant'})
 
@@ -103,7 +85,7 @@ def test_a_row_written_late_into_a_partition_an_owner_list_named_is_found_after_
 
 
 def test_a_row_written_late_into_a_listed_projects_partition_is_found_after_the_registry_is_gone(seeded):
-    _run(seeded, 'projects')
+    run_sweeps(seeded, 'projects')
     assert _check(seeded, 'projects') == 0
     seeded.jobs.put_item(Item={'pk': project_pk(project_id_of(WS), workspace=SCOPE), 'sk': 'JOB#late',
                                'status': 'running'})
@@ -114,7 +96,7 @@ def test_a_row_written_late_into_a_listed_projects_partition_is_found_after_the_
 def test_a_counter_row_on_the_workspaces_counter_index_that_no_listing_named_is_found(seeded):
     """A counter row no item, setting or metric type names (written after the counters sweep read the index) is on
     the every-counter index: the check reads it there."""
-    _run(seeded, 'feedback', 'counters')
+    run_sweeps(seeded, 'feedback', 'counters')
     assert _check(seeded, 'counters') == 0
     seeded.aggregates.put_item(Item={'pk': f'WS#{WS}#METRIC#daily_tag#late', 'sk': '2026-12-01', 'count': 1,
                                      WORKSPACE_COUNTER_ATTRIBUTE: workspace_counter_partition(SCOPE)})
@@ -125,7 +107,7 @@ def test_a_counter_row_on_the_workspaces_counter_index_that_no_listing_named_is_
 def test_a_participant_token_still_listed_is_found(seeded):
     seeded.participants.put_item(Item={'pk': participants_index_pk(workspace=SCOPE), 'sk': f'TOKEN#{"a" * 64}'})
     assert _check(seeded, 'participant_tokens') == 1
-    _run(seeded, 'participant_tokens')
+    run_sweeps(seeded, 'participant_tokens')
     assert _check(seeded, 'participant_tokens') == 0
 
 
