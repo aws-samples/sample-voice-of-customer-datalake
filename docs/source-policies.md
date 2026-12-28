@@ -1322,10 +1322,10 @@ What the worker does:
    other way).
 1. **Reviews.** It scans `voc-feedback` with a `source_platform = <source>` filter, writing each
    page's tombstones, then deleting each item with its own per-item archive and the whole-file upload
-   it came from (every version). It does not Query `pk = SOURCE#<source>`: an item's
-   partition is `SOURCE#<brand_name or source_platform>` (the processor), so a deployment with a
-   brand name keeps every plugin's items in one brand partition, and feedback forms use their own
-   brand's. Only the attribute tells sources apart.
+   it came from (every version). It does not Query `pk = SOURCE#<source>`: an item stored before
+   8.00.00 is in its brand's partition (`SOURCE#<brand_name>`) until the feedback re-key copies it, and
+   both copies are erased ([Data lake structure → The feedback key](data-lake-structure.md#the-feedback-key-and-its-re-key-80000)).
+   Only the attribute tells sources apart everywhere.
 2. **Radar reviews.** The same scan over `voc-radar`, for a source that sends its reviews to Radar.
    For `feedback_form`, the deployment's forms' test responses (`FEEDBACK_FORM_TEST`) go first (see "A feedback form's test responses" above).
 3. **Raw files.** It then deletes every object version and delete marker under `raw/<source>/` and

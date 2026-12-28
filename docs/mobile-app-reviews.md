@@ -358,9 +358,10 @@ the app entry names a Radar brand, and archive the review as the store returned 
 
 The `source_platform_override` field makes `BaseIngestor.normalize_item()` use the app-specific name as the item's
 source (`source_platform`, also the S3 partition, `raw/{source}/…` or `ws/{ws}/raw/{source}/…`) instead of the
-plugin ID. `brand_handles_matched` holds the deployment's `brandName` (CDK context, default `MyBrand`), in a workspace
-too; taking the workspace's own brand comes with the feedback key's re-key, the next release's work
-([data-lake-structure.md](data-lake-structure.md#the-feedback-key-measure-then-re-key-the-next-releases-work)).
+plugin ID. `brand_handles_matched` holds the deployment's `brandName` (CDK context, default `MyBrand`) for a
+deployment-wide run; a run in a workspace holds the workspace's own brand (Workspace settings → Brand), or none when it
+set none (8.00.00; the brand is never part of the item's key:
+[data-lake-structure.md](data-lake-structure.md#the-feedback-key-and-its-re-key-80000)).
 
 ## Supported Countries
 

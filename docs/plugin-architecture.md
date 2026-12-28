@@ -621,7 +621,9 @@ characters such as `%0A` are fine.
 `normalize_item()` produces the message the processor validates: `id`, `source_platform`,
 `source_channel`, `url`, `text`, `rating`, `created_at`, `ingested_at`, `brand_name`,
 `brand_handles_matched`, the optional fields above, and `s3_raw_uri`; for a run in a workspace
-`send_to_queue` adds its `workspace_id` last, so no item field can set it. It first writes the raw item
+`send_to_queue` adds its `workspace_id` last, so no item field can set it. `brand_name` is the deployment's
+`brandName` for a deployment-wide run and the workspace's own brand (or none) for a run in a workspace, never part of
+the stored item's key (8.00.00, `lambda/shared/workspace_brand.py`). It first writes the raw item
 to `raw/<id>/<yyyy>/<mm>/<dd>/<item stem>/<sha16>.json` (`ws/{ws}/raw/<id>/…` for a run in a workspace), partitioned by the item's own `created_at`
 date: one folder per item, one write-once object per distinct content (`<sha16>` hashes
 `raw_content` + `raw_item`, never a timestamp). A re-ingest of unchanged content writes nothing (S3

@@ -285,7 +285,7 @@ keys prefixed `WS#<ws>#` ([multi-workspace.md](multi-workspace.md)).
 
 | Table (base name) | Primary key | Purpose |
 |-------|-------------|---------|
-| `voc-feedback` | `pk=SOURCE#<brand_name, else source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Producers send the deployment's brand name, so most items share one partition ([measure, then re-key](#the-feedback-key-measure-then-re-key-the-next-releases-work)); filter by `source_platform` to select a source. Its stream (new and old images) feeds the aggregator |
+| `voc-feedback` | `pk=SOURCE#<source_platform>`, `sk=FEEDBACK#<id>` | Processed feedback and enrichment (`WS#<ws>#SOURCE#…` for a workspace's item). Since 8.00.00 the key names the source alone; an item stored before under `SOURCE#<brand_name>` is copied to it by the re-key ([the feedback key](#the-feedback-key-and-its-re-key-80000)). Its stream (new and old images) feeds the aggregator |
 | `voc-aggregates` | `pk`, `sk` | Daily metrics, settings, logs, form configs, source and scraper runs, prioritization rows, ballots and voting sessions |
 | `voc-watermarks` | `source` (`<plugin_id>#<key>`; `WS#<ws>#<plugin_id>#<key>` for a run in a workspace, [multi-workspace.md](multi-workspace.md)) | Per-source ingestion progress, and the email inbox's thread and dedupe rows (`ttl`) |
 | `voc-projects` | `pk`, `sk` | Project metadata, personas, artifacts, the product description, its sources, proposals and extract lock (`PRODUCT_CONTEXT`, `PRODUCT_DOC#`, `PRODUCT_PROPOSAL#`, `PRODUCT_EXTRACT`, below), document comments and review links, global MCP tokens (`MCPGTOKEN`), and managed-version state |
@@ -333,53 +333,68 @@ with `all_scopes` (VocCoreStack's `Custom::ReviewIndexBorn`, `lib/stacks/review-
 there, never on an update). A workspace's mark goes with
 its other rows when it is deleted (`jobs/workspace_delete/sweeps.py`); the deployment's stays with the platform's.
 
-### The feedback key: measure, then re-key (the next release's work)
+### The feedback key and its re-key (8.00.00)
 
-The base table's key is `SOURCE#<brand_name, else source_platform>`, and the producers send the deployment's CDK
-`brandName`, a workspace's ingestors included (`plugins/_shared/base_ingestor.py`, `lambda/processor/handler.py`): most
-of a deployment's items share one partition, and a workspace's items carry the deployment's brand in their key and in
-`brand_handles_matched`, not the workspace's own. 8.00.00 keeps the key as it is (a re-key changes stored data) and
-measures first; the re-key below is the next release's work, built only if the measurement shows a hot partition.
+Since 8.00.00 the base table's key names the source alone: `SOURCE#<source_platform>` (`WS#<ws>#SOURCE#<source_platform>`
+for a workspace's item), built in one place, `lambda/shared/feedback_partitions.py` (`item_key`, `source_partition`).
+Before, it was `SOURCE#<brand_name, else source_platform>`, and the producers sent the deployment's CDK `brandName`, a
+workspace's ingestors included: most of a deployment's items shared one partition, and a workspace's items carried the
+deployment's brand in their key and in `brand_handles_matched` (gap G22). The brand is now a label only: a
+deployment-wide item keeps the message's `brand_name`; a workspace's run, delivery and stored item carry the
+workspace's own brand (Workspace settings → Brand, `WS#<ws>#SETTINGS#brand`, read once a container every 5 minutes,
+`lambda/shared/workspace_brand.py`), or none (the item is then labelled with its source).
 
-**How to measure.** DynamoDB serves at most 3,000 read units and 1,000 write units a second per partition
-([AWS: partition key design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)),
-so the question is how close the busiest `SOURCE#` partition comes to that at peak.
+**Why it moved, measured.** DynamoDB serves at most 3,000 read units and 1,000 write units a second per partition
+([AWS: partition key design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)).
+Measured on a live deployment on 2026-12-28: no throttled request on voc-feedback or its indexes in 14 days, 14,553
+items. So the re-key is for G22's correctness, not load (gap G23 needs nothing more today). To measure again: CloudWatch's
+`AWS/DynamoDB` `ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents` of voc-feedback and each index (free);
+or, in a test deployment loaded like production, `ReturnConsumedCapacity='INDEXES'` on the processor's put and the
+readers' queries, summed per partition and second. CloudWatch Contributor Insights shows the hottest keys but is a
+fixed monthly charge per rule plus a charge per event, and puts the keys in plaintext outside the table's
+customer-managed key: use it only with the operator's go, on voc-feedback alone, for the window, then turn it off
+(TENETS.md tenets 6 and 7; [AWS: Contributor Insights billing](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html#contributorinsights_HowItWorks.Billing)).
 
-1. Free, already published: CloudWatch's `AWS/DynamoDB` metrics of voc-feedback and each of its indexes
-   (`ThrottledRequests`, `ReadThrottleEvents`, `WriteThrottleEvents`, `ConsumedReadCapacityUnits`,
-   `ConsumedWriteCapacityUnits`, dimension `TableName`, and `GlobalSecondaryIndexName` for an index) over the busiest
-   week. No throttle at all means no partition reached its limit.
-2. Per operation, no fixed cost: in a test deployment loaded like production (the busiest import replayed), call the
-   processor's put and the metrics readers' queries with `ReturnConsumedCapacity='INDEXES'`, log the units per call
-   with its partition key, and sum them per partition and second. This is the measurement to rely on: it costs only
-   the calls.
-3. CloudWatch Contributor Insights for DynamoDB (opt-in, with a cost): it reports the most accessed and the most
-   throttled keys (`aws dynamodb update-contributor-insights --table-name <voc-feedback> --contributor-insights-action
-   ENABLE --contributor-insights-mode THROTTLED_KEYS`, then `DISABLE`). It is billed as a fixed monthly charge per rule
-   plus a charge per DynamoDB event processed (every item read or written is an event in the accessed-and-throttled
-   mode, two with a sort key; only throttled requests in the throttled-keys mode;
-   [AWS: Contributor Insights billing](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/contributorinsights_HowItWorks.html#contributorinsights_HowItWorks.Billing),
-   priced on the [CloudWatch pricing page](https://aws.amazon.com/cloudwatch/pricing/)), so it is never on by default
-   (TENETS.md tenet 7), and it shows the keys in plaintext in CloudWatch, outside the table's customer-managed key,
-   which AWS advises against for a table that needs that key (tenet 6). Use it only with the operator's go, on
-   voc-feedback alone (its keys hold source and brand names and feedback ids, no personal data), for the measurement
-   window, and turn it off after.
+**The copy.** `scripts/retention/rekey_feedback.py` (dry run by default, `--apply` to write, `--scope all` (default),
+`deployment` or one workspace id) puts each item stored under an old key again under its new one, one transaction per
+item:
 
-**The re-key plan (next release).** If a partition comes near its limit, or for G22's sake (a workspace's items keyed
-by the deployment's brand), the items move to `SOURCE#<source_platform>` (`WS#<ws>#SOURCE#<source_platform>` in a
-workspace), with no brand in the key; a workspace's `brand_handles_matched` then comes from its own brand
-(`WS#<ws>#SETTINGS#brand`), or none.
+- the copy: every attribute of the original at its new `pk` (the same `sk`), with `rekey_of` (the original's `{pk, sk}`)
+  and `rekeyed_at`, written only if no item is there;
+- the original: its index keys (`gsi1pk` … `gsi6sk`) removed, since they moved with the copy (no index lists a review
+  twice), and `rekeyed_to` (the copy's key) and `rekeyed_at` set, only if it is still as read (no `rekeyed_to` yet, the
+  same `updated_at` and `enriched_at`, the same number of linked files).
 
-1. New items are written under the new key; `shared/feedback_partitions.py` (`item_key`, `source_partition`) is the
-   one place that builds it, so every writer and reader switches together.
-2. A copy script, dry run by default, then `--apply`, scope by scope: each stored item is put again under its new key
-   (conditional on no item there), marked as a copy so the aggregator's stream handler counts nothing twice, and the
-   original keeps every attribute but its index keys, which move to the copy, so no index lists an item twice. Nothing
-   is deleted (TENETS.md D1); a done marker per scope records the end.
-3. Readers of a scope read the new partitions once its marker exists, both before (deduplicated by `feedback_id`);
-   the in-place updaters (the source updates, the feedback edits, the category reprocess) and `voc-retention` reach
-   both copies until then, and `voc-retention` erases both after (D5).
-4. Removing the originals once copied is a delete of stored items, the owner's decision, not part of the re-key.
+Nothing is deleted (TENETS.md D1). The aggregator counts neither write (`lambda/shared/feedback_rekey.py`
+`is_rekey_write`: a copy's insert, a moved original's change or removal), so no review is counted twice; nor do the
+counters' rebuild (`scripts/retention/rebuild_aggregates.py`) and the review-date backfill. Once every item of a scope
+is at its new key, the script writes the scope's mark: `FEEDBACK_REKEY` / `MARK` in voc-aggregates for the deployment
+(with `all_scopes` after a full run in which every scope finished), `WS#<ws>#FEEDBACK_REKEY` / `MARK` for a workspace.
+A scope with a collision (its new key holds another item of the same id: one review stored twice, under two brands, after
+a `brandName` change) or an item that changed between the read and the write is left unmarked and the script exits 1,
+naming each collided key; a re-run copies what changed, and a collision is the owner's to resolve. A deployment created
+on 8.00.00 or later stored nothing under an old key: its review-date mark says `born`
+(`lib/stacks/review-index-seed.ts`), which counts as every scope done.
+
+**Until a scope's mark exists** (each warm Lambda reads it at most every 5 minutes; `rekey_done`):
+
+- a point read that finds nothing at the new key looks the review up by its id on gsi4, which lists the copy, never a
+  moved original (`live_key`: the processor's duplicate check, an issue's or a CSV row's refresh, the owed PII
+  recheck, a skipped duplicate's file links; the processor's role holds a Query of that index alone for it);
+- a reader of a source's partition reads the old partition beside the new one, with no moved original and one row per
+  `feedback_id` (`scope_partitions`, `read_partitions`: the feedback forms' cards, stats, submissions, Results and
+  Compare read `SOURCE#feedback_form` and the form's brand partition);
+- every in-place change of a copy is written onto its original too (`mirror_original`, one UpdateItem of the copy's
+  attributes, never its index keys): the source updates and CSV corrections, the PII recheck, the feedback edits
+  (`PUT /feedback/{id}/category|dimensions`), Data explorer's edit and the category reprocess;
+- a Scan reader skips a moved original (the category reprocess, the counters' rebuild, the review-date backfill).
+
+After the mark only the new partitions are read and nothing is mirrored. `voc-retention` erases a review under both keys
+whenever it runs: a Scan meets both, and a workspace's walk by index meets the copy, whose `rekey_of` names the original
+(one tombstone; the original counted apart, `deleted_rekeyed_originals`). A workspace's hard delete lists the original's
+partition through its copy and deletes the workspace's mark. The move into `default` copies a copy and its moved original
+with their links under default's prefix. Removing the originals once copied is a delete of stored items: the owner's
+later decision, not part of the re-key. Data explorer's DynamoDB browser shows both rows as stored.
 
 gsi4 and gsi5 are keyed on `gsi4pk` / `gsi5pk` (a workspace's item carries `WS#<ws>#…` in every key), not on
 `feedback_id` / `source_channel`: an older deployment whose indexes use those re-keys them in steps

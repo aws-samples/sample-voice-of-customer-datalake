@@ -232,12 +232,13 @@ so it never overwrites a stored item.
 ### Primary key
 
 ```
-pk: SOURCE#{brand_name, else source_platform}      (a workspace's: WS#{ws}#SOURCE#…)
+pk: SOURCE#{source_platform}      (a workspace's: WS#{ws}#SOURCE#{source_platform})
 sk: FEEDBACK#{feedback_id}
 ```
 
-Producers send the deployment's brand name, so most items share one `SOURCE#<brand>` partition.
-Query by source through `source_platform`, not by `pk`.
+Since 8.00.00 the key names the source alone (`lambda/shared/feedback_partitions.py` `item_key`); the brand is a label
+(`brand_name`). An item stored before under `SOURCE#<brand>` stays readable there until the re-key copies it and marks
+its scope ([Data lake structure → The feedback key](data-lake-structure.md#the-feedback-key-and-its-re-key-80000)).
 
 ### Index keys
 

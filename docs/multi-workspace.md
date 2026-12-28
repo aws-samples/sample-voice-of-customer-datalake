@@ -322,7 +322,10 @@ Every member reads the member list; only admins add, change roles or remove othe
 - **Brand** (name, products, the AI's tone) per workspace; logo and colours stay global. Workspace admins edit it on
   `/workspace/{slug}/workspace-settings`; the deployment's at `/admin/workspaces/deployment-brand`
   (`frontend/src/api/brandApi.ts`, the `'deployment'` scope). A workspace's participant emails and a Promote use the
-  workspace's brand name (`lambda/shared/engagement_config.py` `brand_name(workspace=…)`, 8.00.00).
+  workspace's brand name (`lambda/shared/engagement_config.py` `brand_name(workspace=…)`, 8.00.00), and so does its
+  feedback: a run, a delivery and a stored item in the workspace carry its own brand, never the deployment's, and the
+  item's key names its source alone, `WS#{ws}#SOURCE#{source_platform}` (8.00.00, G22;
+  [the feedback key](data-lake-structure.md#the-feedback-key-and-its-re-key-80000)).
 - **Resolved problems**: any member reads (only problems under categories they may see); an editor or admin marks.
 - **Radar**: every `/radar` route resolves the workspace (`lambda/api/radar_handler.py`, `lambda/shared/radar_keys.py`:
   `WS#{ws}#SETTINGS#radar`, `WS#{ws}#RADAR#{brand}#…`, `WS#{ws}#RELEASE#{brand}`, `WS#{ws}#RADARSCAN`); the Exa key
@@ -1795,7 +1798,7 @@ erasure waits through the job's 21-minute fence, and copies stay until the job c
    ([the S3 prefixes](#what-moves-the-s3-prefixes)).
 
 Load: each family has one writer, capped by `--rate` (items or objects a second) below one partition's 1,000 writes a
-second, since the deployment's feedback mostly shares `SOURCE#<brand>`. Cost is pay per use, with both copies stored
+second, since a deployment's feedback stored before 8.00.00 mostly shares `SOURCE#<brand>`. Cost is pay per use, with both copies stored
 for the 30 days.
 
 ### What waits for the maintainers
