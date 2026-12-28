@@ -5,12 +5,11 @@
  * upstream: opened (as whom), one click away on GitHub's compare page (only the upstream's own, with Copy the
  * description when the link's body is shortened), refused (no link), unknown; and the ended run's notice of it.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { engineeringOverview } from '@test/engineeringRunFixtures'
+import { pythonConstant } from '@test/pythonConstant'
 import { parseOverview } from '../../api/engineeringRunsApi'
 import { EngineeringRunLinks, UpstreamEndNotice } from './EngineeringRunLinks'
 import { RUN_LINK_HOSTS, runLinkHref, upstreamCompareHref, upstreamPullHref } from './runLinks'
@@ -19,21 +18,6 @@ const REPO = 'example-org/storefront'
 const ISSUE = `https://github.com/${REPO}/issues/12`
 const PULL = `https://github.com/${REPO}/pull/7`
 const MERGE = `https://gitlab.com/${REPO}/-/merge_requests/8`
-
-const LAMBDA = join(__dirname, '../../../../lambda')
-
-/**
- * A module-level dict literal of the server's, `NAME: Final[...] = {...}` in `module` (a path under lambda/, no .py),
- * followed through a `NAME: Final[...] = OTHER` alias to the module it imports OTHER from: the literal is held in one
- * place on the server, wherever that is.
- */
-function serverDict(module: string, name: string): string {
-  const source = readFileSync(join(LAMBDA, `${module}.py`), 'utf8')
-  const assigned = new RegExp(`^${name}: Final(?:\\[[^\\n=]*\\])? = (.+)$`, 'm').exec(source)?.[1] ?? ''
-  if (assigned.startsWith('{')) return assigned
-  const from = new RegExp(`^from (\\S+) import [^\\n]*\\b${assigned}\\b`, 'm').exec(source)?.[1] ?? ''
-  return from === '' ? '' : serverDict(from.replaceAll('.', '/'), assigned)
-}
 
 function runWith(links: Record<string, unknown>) {
   return parseOverview(engineeringOverview(links)).run
@@ -73,7 +57,7 @@ describe('runLinkHref', () => {
   })
 
   it('knows the host kinds the server does', () => {
-    expect(JSON.parse(serverDict('engineering/run_links', 'HOSTS').replaceAll("'", '"'))).toStrictEqual(RUN_LINK_HOSTS)
+    expect(JSON.parse((pythonConstant('engineering.run_links', 'HOSTS') ?? '').replaceAll("'", '"'))).toStrictEqual(RUN_LINK_HOSTS)
   })
 })
 

@@ -5,24 +5,21 @@
  * (`@stream/assistant/tools/server/assist-job-values`), so that schema is pinned
  * here against the Python file, read as text.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { assistJobPollSchema } from '@stream/assistant/tools/server/assist-job-values'
+import { pythonConstant } from '@test/pythonConstant'
 
-const ROOT = join(__dirname, '../../..')
-
-/** The status values `assist_jobs.py` binds (`PENDING: Final = 'pending'` …). */
-function pythonStatuses(source: string): string[] {
+/** The status values `assist_jobs.py` uses (`PENDING: Final = 'pending'` …, or imported from where they are held). */
+function pythonStatuses(): string[] {
   return ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED'].map((name) => {
-    const value = new RegExp(`^${name}: Final = '([a-z]+)'$`, 'm').exec(source)?.[1]
-    if (value === undefined) throw new Error(`assist_jobs.py no longer binds ${name} as a literal`)
+    const value = /^'([a-z]+)'$/.exec(pythonConstant('shared.assist_jobs', name) ?? '')?.[1]
+    if (value === undefined) throw new Error(`assist_jobs.py no longer binds ${name} to a word literal`)
     return value
   })
 }
 
 describe('assist job statuses', () => {
-  const backend = pythonStatuses(readFileSync(join(ROOT, 'lambda/shared/assist_jobs.py'), 'utf8'))
+  const backend = pythonStatuses()
 
   it('the shared poll schema accepts exactly the backend statuses', () => {
     const statuses = assistJobPollSchema.shape.status.options
