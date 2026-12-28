@@ -811,7 +811,10 @@ How it works:
   to run the backfill with `--apply`, then run the erasure again) or, on a gap, `ReviewRegistriesIncomplete`
   (`--unmark`, then `--apply`). Every other run deletes and owes its lineage marks instead (above;
   docs/deployment.md, "The review registries' backfill"). The check cannot see an unlisted review link, an unlisted
-  comment series or an unlisted deleted project; the marker is read again at each invocation's start.
+  comment series or an unlisted deleted project: by design, the registries are the source of truth (each registry row
+  is written in the same transaction as the row it lists, so only a writer of 7.09.05 or earlier, or a VocApiStack-only
+  rollback to one, leaves a row unlisted, and the backfill's `--unmark` then `--apply` lists it); the marker is read
+  again at each invocation's start.
   It reaches every row the stores had written when it read that part (provided every writer since the backfill ran a release newer than 7.09.05: a VocApiStack-only rollback to 7.09.05 or earlier, or a bundle imported from a checkout of 7.09.05 or earlier, breaks this until `--unmark`; since 8.00.00 every series is read once more at the end of its scope's walk, so a thread written to a series after
   its walk is de-identified too; one written after that re-read is the next erasure's). A
   product document is judged by its extracted text, whatever its kind (a PDF's text, an image's description): one
