@@ -51,7 +51,7 @@ const fn = () => findWorkerFunction(template, 'voc-projects-ttl-audit');
 const roleId = () => RoleIdSchema.parse(fn().Role)['Fn::GetAtt'][0];
 const MappingSchema = z.object({ Properties: z.object({
   FilterCriteria: z.object({ Filters: z.array(z.object({ Pattern: z.string() })) }),
-  BisectBatchOnError: z.boolean(), MaximumRetryAttempts: z.number(), FunctionResponseTypes: z.array(z.string()),
+  BisectBatchOnFunctionError: z.boolean(), MaximumRetryAttempts: z.number(), FunctionResponseTypes: z.array(z.string()),
   DestinationConfig: z.object({ OnFailure: z.object({ Destination: z.unknown() }) }), StartingPosition: z.string(),
 }).loose() });
 const mapping = () => {
@@ -71,7 +71,14 @@ describe('the voc-projects-ttl-audit function', () => {
 
   it('puts in voc-projects only AUDIT#delete rows, and reads, updates or deletes no row', () => {
     const allowed = pinnedStatements(template, roleId()).filter((s) => s.effect === 'Allow');
-    const rows = allowed.flatMap((s) => s.actions).filter((a) => /^dynamodb:(Get|Put|Update|Delete|Query|Scan|Batch)/.test(a));
+    // The stream's reads (the event source's own grant) are on the table's stream alone, never on its rows.
+    const streamReads = allowed.filter((s) => s.actions.includes('dynamodb:GetRecords'));
+    expect(streamReads.map((s) => [s.actions, JSON.parse(s.resource)])).toStrictEqual([[
+      ['dynamodb:DescribeStream', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator'],
+      { 'Fn::GetAtt': [expect.stringMatching(/^Projects/), 'StreamArn'] },
+    ]]);
+    const rows = allowed.filter((s) => !streamReads.includes(s)).flatMap((s) => s.actions)
+      .filter((a) => /^dynamodb:(Get|Put|Update|Delete|Query|Scan|Batch)/.test(a));
     expect(rows).toStrictEqual(['dynamodb:PutItem']);
     const put = allowed.find((s) => s.actions.includes('dynamodb:PutItem'));
     expect(JSON.stringify(put?.condition)).toContain('"dynamodb:LeadingKeys":["AUDIT#delete"]');
@@ -95,7 +102,7 @@ describe('its stream event source', () => {
 
   it('retries with partial responses, bisects a failing batch and sends what it gives up on to its queue', () => {
     const props = mapping();
-    expect([props.BisectBatchOnError, props.MaximumRetryAttempts, props.FunctionResponseTypes, props.StartingPosition])
+    expect([props.BisectBatchOnFunctionError, props.MaximumRetryAttempts, props.FunctionResponseTypes, props.StartingPosition])
       .toStrictEqual([true, 3, ['ReportBatchItemFailures'], 'TRIM_HORIZON']);
     const queues = template.findResources('AWS::SQS::Queue');
     expect(JSON.stringify(props.DestinationConfig.OnFailure.Destination)).toContain(itemAt(Object.keys(queues), 0));

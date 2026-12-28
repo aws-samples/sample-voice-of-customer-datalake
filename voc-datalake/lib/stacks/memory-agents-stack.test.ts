@@ -26,7 +26,7 @@ import { VocApiStack } from './api-stack';
 import { VocCoreStack } from './core-stack';
 import { apiStackDependencyProps, indexedTableFactory } from '../test-support/api-stack-fixture';
 import {
-  allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements,
+  allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements, statementActions,
   type NormalizedStatement,
 } from '../test-support/iam-statements';
 import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
@@ -41,7 +41,7 @@ import { sourceStringConstant } from '../test-support/cross-language-invariants'
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
-import { rememberCoreStack } from '../test-support/core-held-policies';
+import { corePolicyStatementsOf, rememberCoreStack } from '../test-support/core-held-policies';
 import { rolePermissionsOf } from '../test-support/api-stack-template';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
@@ -78,6 +78,18 @@ const PINNED_DELETES: Readonly<Record<string, ReadonlyArray<[string[], boolean]>
 
 function statementsOfRole(template: Template, rolePrefix: string): NormalizedStatement[] {
   return roleStatements(template, logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix));
+}
+
+/** An API role's statements with those of its VocCoreStack policies (8.00.00, core-held-policies.ts). A table's ARN is
+ *  local there (`{"Fn::GetAtt":["Projects…","Arn"]}`) and an import in the API template (`…FnGetAttProjects…Arn…`):
+ *  the local form is read as `FnGetAtt<id><attribute>`, so one table filter matches both. */
+function apiRoleGrants(template: Template, rolePrefix: string): NormalizedStatement[] {
+  const asImported = (resource: unknown) => JSON.stringify(resource)
+    .replace(/\{"Fn::GetAtt":\["(\w+)","(\w+)"\]\}/g, '"FnGetAtt$1$2"');
+  const core = corePolicyStatementsOf(template, rolePrefix).map((statement) => ({
+    effect: statement.Effect ?? 'Allow', actions: statementActions(statement), resource: asImported(statement.Resource),
+  }));
+  return [...statementsOfRole(template, rolePrefix), ...core];
 }
 
 const FunctionSchema = z.object({
@@ -606,7 +618,8 @@ describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)',
   });
 
   it.each(roles)('%s holds exactly the manifest actions on each table', (role, spec) => {
-    const s = statementsOfRole(spec.stack === 'api' ? api() : processing(), role);
+    // (an API role with its VocCoreStack policies: the agents API's PRD check is there, 8.00.00)
+    const s = spec.stack === 'api' ? apiRoleGrants(api(), role) : statementsOfRole(processing(), role);
     for (const table of tables) {
       expect(allowedActions(s, 'dynamodb:', `FnGetAtt${table}`), `${role} on ${table}`)
         .toStrictEqual([...(spec.grants[table] ?? [])].sort(byCodeUnit));
