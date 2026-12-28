@@ -211,6 +211,7 @@ from shared.batch import batch_lambda_handler
 from shared.counter_dimensions import counter_dimensions, get_metric_type, image_score
 from shared.data_version import BatchBump, bump_data_version
 from shared.earliest_date import earliest_date_from_item, lower_watermark_request, parse_iso_date
+from shared.feedback_rekey import is_rekey_write
 
 # The persona axis, declared in the data layer because BOTH sides of it spend the
 # same values AND the same derivation — see the note above `counter_dimensions`.
@@ -334,6 +335,8 @@ INACTIVE_WORKSPACE_METRIC = "AggregatorInactiveWorkspaceRecordsSkipped"
 # The migration into default's own inserts and modifies (shared/migration_writes.py): skipped, counted here, never
 # counted into a counter (default's counters are rebuilt from its items, not counted from the copy).
 MIGRATION_WRITE_METRIC = "AggregatorMigrationWritesSkipped"
+#: The feedback re-key's own writes (shared/feedback_rekey.py), skipped like the migration's.
+REKEY_WRITE_METRIC = "AggregatorRekeyWritesSkipped"
 
 # --- Two paths: the deployment's counters and each workspace's ----------------
 # 🔑 A STREAM RECORD'S WORKSPACE COMES FROM ITS KEY (docs/multi-workspace.md, "Request
@@ -1889,6 +1892,23 @@ def _is_migration_record(raw: object) -> bool:
     return is_migration_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
 
 
+def _is_rekey_record(raw: object) -> bool:
+    """Whether the raw stream record is the feedback re-key's own write (shared/feedback_rekey.py ``is_rekey_write``:
+    a copy's insert, a moved original's change or removal), read from the event's shape as ``_is_migration_record``."""
+    if not isinstance(raw, Mapping):
+        return False
+    stream = raw.get('dynamodb')
+    images = stream if isinstance(stream, Mapping) else {}
+    return is_rekey_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
+
+
+def _skip_rekey_write() -> dict:
+    """The feedback re-key's own write (8.00.00, G22/G23): counted (``REKEY_WRITE_METRIC``) and left alone, no counter
+    and no data version moved: the original was counted once, and its copy carries that count from then on."""
+    metrics.add_metric(name=REKEY_WRITE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "the feedback re-key's own write"}
+
+
 def _skip_migration_write() -> dict:
     """The migration's own insert or modify: counted (``MIGRATION_WRITE_METRIC``) and left alone, no counter and no
     data version moved."""
@@ -1929,6 +1949,8 @@ def record_handler(record: DynamoDBRecord) -> dict:
 
     if _is_migration_record(getattr(record, 'raw_event', None)):
         return _skip_migration_write()
+    if _is_rekey_record(getattr(record, 'raw_event', None)):
+        return _skip_rekey_write()
     refused, scope = record_scope(getattr(record, 'raw_event', None))
     if refused:
         return _skip_unscoped_workspace_record()
@@ -2552,7 +2574,8 @@ def _run_kind(raw: object) -> tuple[str, WorkspaceScope | None] | None:
     records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
     naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
     `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
-    if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write: handled alone, skipped
+    # The migration's and the feedback re-key's own writes: each handled alone, skipped.
+    if not isinstance(raw, Mapping) or _is_migration_record(raw) or _is_rekey_record(raw):
         return None
     refused, scope = record_scope(raw)
     name = raw.get('eventName')

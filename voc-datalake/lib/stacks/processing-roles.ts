@@ -130,6 +130,9 @@ export interface ProcessorRoleProps {
  *   recheck that redacts more asks it to redact the Silver versions kept while the item was marked
  *   (lambda/shared/pii_silver_rewrite.py); the processor itself never changes a kept version.
  */
+/** voc-feedback's index by feedback id (lib/stacks/core-stack.ts), the re-key lookup's one Query. */
+const FEEDBACK_ID_INDEX = 'gsi4-by-feedback-id';
+
 export function createProcessorRole(scope: Construct, props: ProcessorRoleProps): iam.Role {
   const role = new iam.Role(scope, 'ProcessingLambdaRole', {
     assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -139,6 +142,13 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
   grantClaudeModels(role, 'stream');
   grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectKeyPhrases', 'comprehend:DetectDominantLanguage']);
   grantExactReads(props.feedbackTable, role, ['GetItem'], ['PutItem', 'UpdateItem']);
+  // (8.00.00, G22/G23) Until a scope's feedback re-key is done, a record whose item is not at its new key looks the review
+  // up by its id (lambda/shared/feedback_rekey.py `live_key`): a Query of gsi4-by-feedback-id alone, never the table.
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'FeedbackRekeyLookup',
+    actions: ['dynamodb:Query'],
+    resources: [`${props.feedbackTable.tableArn}/index/${FEEDBACK_ID_INDEX}`],
+  }));
   grantExactReads(props.aggregatesTable, role, ['GetItem'], ['PutItem']);
   // The pending-enrichment registry's row, a PutItem on its partitions alone (8.00.00, G177). The table-wide PutItem
   // above (the processing log rows) covers it today; this one names it, so narrowing that grant keeps the registry.

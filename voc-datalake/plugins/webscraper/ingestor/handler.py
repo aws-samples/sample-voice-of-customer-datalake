@@ -260,7 +260,7 @@ class WebScraperIngestor(BaseIngestor):
             'title': title,
             'rating': rating,
             'created_at': created_at,
-            'brand_handles_matched': [self.brand_name],
+            'brand_handles_matched': [self.brand_name] if self.brand_name else [],
             'author': author,
             'scraper_id': config['id'],
             'scraper_name': scraper_name,

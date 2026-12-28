@@ -60,6 +60,7 @@ from shared.plugin_identity import is_valid_plugin_identifier
 from shared.quarantine import quarantine_message
 from shared.run_rows import scheduled_run_partition, scraper_run_partition, source_run_partition
 from shared.timestamps import now_iso
+from shared.workspace_brand import workspace_brand_name
 from shared.workspace_credentials import MalformedCredentials
 from shared.workspace_ids import WORKSPACE_NOT_ACTIVE
 from shared.workspace_plugins import workspaces_with_plugin
@@ -512,7 +513,8 @@ class BaseIngestor(ABC):
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
-        self.brand_name = BRAND_NAME
+        # The deployment's brand deployment-wide; a workspace's own in one, or none (8.00.00, G22: shared/workspace_brand.py)
+        self.brand_name = BRAND_NAME if scope is None else workspace_brand_name(scope)
         # Everything the failure path needs is wired BEFORE the secret is read.
         # Since issue #251 a namespace miss raises here rather than silently
         # widening to the whole shared secret, so construction failing is a

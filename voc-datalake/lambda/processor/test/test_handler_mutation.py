@@ -654,7 +654,8 @@ class TestProcessFeedbackItem:
         text = sample_sqs_record['text']
 
         assert handler.process_feedback(sample_sqs_record) == {
-            'pk': 'SOURCE#TestBrand',
+            # keyed by its source alone, never the brand (8.00.00, G22/G23); the brand stays its label
+            'pk': 'SOURCE#webscraper',
             'sk': f'FEEDBACK#{ID_SAMPLE_RECORD}',
             'gsi1pk': 'DATE#2026-01-02',
             'gsi1sk': f'{FIXED_ISO}#{ID_SAMPLE_RECORD}',
@@ -697,7 +698,7 @@ class TestProcessFeedbackItem:
             'usefulness': 'medium',
         }
 
-        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_SAMPLE_RECORD, None)
+        enrichment_steps['dup'].assert_called_once_with('webscraper', ID_SAMPLE_RECORD, None)
         enrichment_steps['detect'].assert_called_once_with(text)
         enrichment_steps['translate'].assert_called_once_with(text, 'en', 'en')
         enrichment_steps['sentiment'].assert_called_once_with(text, 'en')
@@ -758,7 +759,7 @@ class TestProcessFeedbackItem:
         assert item['feedback_id'] == ID_FALLBACK
         assert item['sk'] == f'FEEDBACK#{ID_FALLBACK}'
         assert item['source_id'] == ''
-        enrichment_steps['dup'].assert_called_once_with('TestBrand', ID_FALLBACK, None)
+        enrichment_steps['dup'].assert_called_once_with('webscraper', ID_FALLBACK, None)
 
     def test_without_a_brand_the_platform_is_the_partition(self, enrichment_steps, sample_sqs_record):
         del sample_sqs_record['brand_name']
@@ -791,7 +792,7 @@ class TestProcessFeedbackItem:
 
         assert handler.process_feedback(sample_sqs_record) is None
 
-        assert log.info.call_args_list == [call("Skipping duplicate feedback: TestBrand/test-source-id-123")]
+        assert log.info.call_args_list == [call("Skipping duplicate feedback: webscraper/test-source-id-123")]
         metrics.add_metric.assert_called_once_with(name="DuplicatesSkipped", unit="Count", value=1)
         enrichment_steps['detect'].assert_not_called()
         enrichment_steps['llm'].assert_not_called()

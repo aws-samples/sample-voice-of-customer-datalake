@@ -139,7 +139,8 @@ class TestBaseIngestorNormalizeItem:
         assert result['source_channel'] == 'api'
         assert result['text'] == 'Great product!'
         assert result['rating'] == 5
-        assert result['brand_name'] == 'TestBrand'
+        # a run in a workspace carries the workspace's own brand, none set here (8.00.00, G22), never the deployment's
+        assert result['brand_name'] == ''
         assert 'ingested_at' in result
 
     @patch('_shared.base_ingestor.RAW_DATA_BUCKET', 'test-bucket')

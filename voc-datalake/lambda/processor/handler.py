@@ -115,6 +115,7 @@ from shared.feedback_partitions import (
     item_key,
     urgency_partition,
 )
+from shared.feedback_rekey import live_key, mirror_original
 from shared.idempotency import (
     IdempotencyAlreadyInProgressError,
     get_idempotency_config,
@@ -195,6 +196,7 @@ from shared.source_updates import (
 from shared.timestamps import now_iso
 from shared.usage_meter import meter_service_client
 from shared.usefulness import USEFULNESS_FIELD, item_usefulness
+from shared.workspace_brand import workspace_brand_name
 from shared.workspace_ids import ACTIVE
 from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, message_scope, workspace_status
 
@@ -346,7 +348,11 @@ def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
 
     deps = RecheckDeps(ScopedUpdates(scope, feedback_table), keep_version, requeue, PRIMARY_LANGUAGE,
                        _model_for(scope), request_rewrite)
-    outcome = run_recheck(item_key(scope, recheck.source, recheck.feedback_id), recheck, deps)
+    # The item's key (or its old one until the scope's re-key is done; a check queued before 8.00.00 names its brand)
+    key = live_key(feedback_table, scope, recheck.source, recheck.feedback_id, aggregates=aggregates_table) \
+        or item_key(scope, recheck.source, recheck.feedback_id)
+    outcome = run_recheck(key, recheck, deps)
+    _mirror(key, scope)
     return {"status": f"pii_check_{outcome}", "feedback_id": recheck.feedback_id}
 # Idempotency configuration - prevents duplicate processing on SQS retries
 # Records are tracked for 1 hour (3600 seconds) to handle delayed retries
@@ -754,14 +760,46 @@ def generate_deterministic_id(source_platform: str, source_id: str, text: str = 
 
 @tracer.capture_method
 def check_duplicate(source_platform: str, feedback_id: str, scope: WorkspaceScope | None = None) -> bool:
-    """Check if feedback already exists in DynamoDB (in ``scope``'s workspace for a message of one)."""
+    """Check if feedback already exists in DynamoDB (in ``scope``'s workspace for a message of one): under its key,
+    or, until the scope's re-key is done, under its old one (shared/feedback_rekey.py ``live_key``)."""
     try:
-        response = table_view(scope,feedback_table).get_item(
-            item_key(scope, source_platform, feedback_id), ProjectionExpression='feedback_id')
+        return live_key(feedback_table, scope, source_platform, feedback_id, aggregates=aggregates_table) is not None
     except (ClientError, BotoCoreError) as e:
         logger.warning(f"Duplicate check failed: {e}")
         return False
-    return 'Item' in response
+
+
+def _stored_key(source_platform: str, feedback_id: str, scope: WorkspaceScope | None) -> dict[str, str] | None:
+    """The key the stored item of ``feedback_id`` lives under (shared/feedback_rekey.py ``live_key``), None when none."""
+    return live_key(feedback_table, scope, source_platform, feedback_id, aggregates=aggregates_table)
+
+
+def _mirror(key: Mapping[str, str], scope: WorkspaceScope | None, read: Mapping[str, Any] | None = None) -> None:
+    """An in-place change of a re-key copy written onto its original too, until the scope's re-key is done
+    (shared/feedback_rekey.py ``mirror_original``; ``read``: the item as read, which spares the read of a non-copy);
+    nothing for any other item. A failure raises (SQS retries the record, and the retry mirrors again)."""
+    if mirror_original(feedback_table, scope, key, aggregates=aggregates_table, read=read):
+        count_metric('RekeyOriginalMirrored')
+
+
+def _linked_key(source_platform: str, feedback_id: str, scope: WorkspaceScope | None) -> dict[str, str]:
+    """The stored item an upload file or archive folder links to: its live key (``_stored_key``), else its new key.
+    Best effort, as the link itself: a failed lookup is logged and the new key is used."""
+    try:
+        found = _stored_key(source_platform, feedback_id, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('The stored item of a duplicate was not looked up', extra={'error_type': type(error).__name__})
+        found = None
+    return found or item_key(scope, source_platform, feedback_id)
+
+
+def _brand_label(raw_record: dict, scope: WorkspaceScope | None) -> str:
+    """The item's ``brand_name``: the message's deployment-wide; a workspace's own brand in one (8.00.00, G22; a failed
+    read leaves it out: the caller then labels the item with its source, as for a workspace with no brand)."""
+    if scope is None:
+        brand = raw_record.get('brand_name')
+        return brand if isinstance(brand, str) else ''
+    return workspace_brand_name(scope)
 
 
 class ConcurrentSourceUpdateError(Exception):
@@ -939,38 +977,44 @@ def _refreshable(raw_record: dict) -> bool:
 
 def _refresh(stored: dict, raw_record: dict, scope: WorkspaceScope | None = None) -> str:
     if is_csv_replace(raw_record):
-        return refresh_csv_item(stored, raw_record, scope)
-    return refresh_stored_item(stored, raw_record, scope)
+        decision = refresh_csv_item(stored, raw_record, scope)
+    else:
+        decision = refresh_stored_item(stored, raw_record, scope)
+    # Whatever the decision: an earlier try whose mirror failed is brought level by its retry (an unchanged resend).
+    _mirror({'pk': stored['pk'], 'sk': stored['sk']}, scope, read=stored)
+    return decision
 
 
-def _refresh_only_skipped(source_display: str, raw_record: dict) -> bool:
+def _refresh_only_skipped(source_platform: str, raw_record: dict) -> bool:
     """A ``refresh_only`` record with no item to refresh (it never matched its source's filter, or its source is not
     update-capable): skipped, counted (``RefreshOnlyNotStored``), never stored."""
-    logger.info(f"Refresh only, no stored item: {source_display}/{raw_record.get('id', '')}")
+    logger.info(f"Refresh only, no stored item: {source_platform}/{raw_record.get('id', '')}")
     count_metric("RefreshOnlyNotStored")
     return True
 
 
-def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str,
+def _handled_as_existing(raw_record: dict, source_platform: str, feedback_id: str,
                          scope: WorkspaceScope | None = None) -> bool:
     """True when the record names an item already stored: refreshed (issues, CSV corrections) or skipped. A
     ``refresh_only`` record (an issue that left its source's filter, 8.00.00) refreshes a stored item and is never
-    stored as a new one: with none stored it is skipped too."""
+    stored as a new one: with none stored it is skipped too. The stored item is found under its key
+    (``SOURCE#{source_platform}``), or, until the scope's re-key is done, under its old one (shared/feedback_rekey.py
+    ``live_key``)."""
     refresh_only = raw_record.get('refresh_only') is True
     if _refreshable(raw_record):
-        key = item_key(scope, source_display, feedback_id)
-        stored = load_stored_item(key['pk'], key['sk'], scope)
+        key = _stored_key(source_platform, feedback_id, scope)
+        stored = load_stored_item(key['pk'], key['sk'], scope) if key is not None else None
         if stored is None:
-            return _refresh_only_skipped(source_display, raw_record) if refresh_only else False
+            return _refresh_only_skipped(source_platform, raw_record) if refresh_only else False
         _refresh(stored, raw_record, scope)
         if not is_csv_replace(raw_record):
             # (8.00.00, G94) a refreshed copy's own archive folder of the day, named on the item
             _link_other_archive(raw_record, key, scope)
         return True
     if refresh_only:
-        return _refresh_only_skipped(source_display, raw_record)
-    if check_duplicate(source_display, feedback_id, scope):
-        logger.info(f"Skipping duplicate feedback: {source_display}/{raw_record.get('id', '')}")
+        return _refresh_only_skipped(source_platform, raw_record)
+    if check_duplicate(source_platform, feedback_id, scope):
+        logger.info(f"Skipping duplicate feedback: {source_platform}/{raw_record.get('id', '')}")
         count_metric("DuplicatesSkipped")
         return True
     return False
@@ -983,8 +1027,12 @@ def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
     for a record that refreshes its item (an issue, a CSV correction: the correction keeps its earlier file itself)."""
     if _refreshable(raw_record):
         return
-    source_display = raw_record.get('brand_name', '') or raw_record.get('source_platform', 'unknown')
-    _link_reupload(raw_record, item_key(scope, source_display, feedback_id_of(raw_record)), scope)
+    key = _linked_key(raw_record.get('source_platform', 'unknown'), feedback_id_of(raw_record), scope)
+    _link_reupload(raw_record, key, scope)
+    try:
+        _mirror(key, scope)
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('A linked file was not mirrored onto the original', extra={'error_type': type(error).__name__})
 
 
 def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) -> None:
@@ -1074,14 +1122,14 @@ def process_feedback(raw_record: dict, scope: WorkspaceScope | None = None) -> d
     already stored (skipped, or — for an issue — refreshed in place).
     """
     now = datetime.now(UTC)
-    # Resolve source_display early — used as PK for both duplicate check and write
-    source_display = raw_record.get('brand_name', '') or raw_record.get('source_platform', 'unknown')
+    # The item's key names its source alone (8.00.00, G22/G23: shared/feedback_partitions.py ``item_key``).
+    source_platform = raw_record.get('source_platform', 'unknown')
     feedback_id = feedback_id_of(raw_record)
 
     # Check for an existing item before expensive Comprehend/Translate/Bedrock
-    # processing. Uses source_display (brand_name) to match the PK used when
-    # writing items. An issue-tracker item is refreshed in place instead of skipped.
-    if _handled_as_existing(raw_record, source_display, feedback_id, scope):
+    # processing, under its key (or, until the scope's re-key is done, its old one).
+    # An issue-tracker item is refreshed in place instead of skipped.
+    if _handled_as_existing(raw_record, source_platform, feedback_id, scope):
         return None
     return build_feedback_item(raw_record, feedback_id, now, scope)
 
@@ -1099,7 +1147,6 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
     now_iso = now.isoformat()
     date_str = now.strftime('%Y-%m-%d')
     source_platform = raw_record.get('source_platform', 'unknown')
-    source_display = raw_record.get('brand_name', '') or source_platform
     # One rule for a missing, null or empty channel, the one a CSV correction applies (shared/csv_updates.py): it
     # is 'unknown', so every item has a channel and a gsi5 partition.
     source_channel = raw_record.get('source_channel') or 'unknown'
@@ -1117,8 +1164,8 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
 
     # Build DynamoDB item with GSI keys
     item = {
-        # Primary key - use brand_name for better source filtering
-        **item_key(scope, source_display, feedback_id),
+        # Primary key: the source alone, never the brand (8.00.00, G22/G23; shared/feedback_partitions.py)
+        **item_key(scope, source_platform, feedback_id),
 
         # GSI1: Query by date
         'gsi1pk': date_partition(scope, date_str),
@@ -1162,7 +1209,9 @@ def build_feedback_item(raw_record: dict, feedback_id: str, now: datetime, scope
         'import_run_id': raw_record.get('import_run_id'),
         'import_file_uri': raw_record.get('import_file_uri'),
         'source_url': raw_record.get('url'),
-        'brand_name': source_display,
+        # The label the item is filed under: the message's brand deployment-wide, the workspace's own in one (or
+        # none; shared/workspace_brand.py), else the source, as before.
+        'brand_name': _brand_label(raw_record, scope) or source_platform,
         'source_created_at': raw_record.get('created_at'),
         'ingested_at': raw_record.get('ingested_at'),
         'processed_at': now_iso,

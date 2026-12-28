@@ -184,6 +184,17 @@ def every_workspace_is_active(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def workspace_brands_are_unset(monkeypatch):
+    """A run or a delivery in a workspace carries the workspace's own brand (8.00.00, G22: shared/workspace_brand.py,
+    a voc-aggregates read these suites do not configure): here none is set, unless a test restores the real read
+    (`_shared/test/test_workspace_brand_on_messages.py`)."""
+    from _shared import base_ingestor, base_webhook
+
+    monkeypatch.setattr(base_ingestor, 'workspace_brand_name', lambda _scope: '')
+    monkeypatch.setattr(base_webhook, 'workspace_brand_name', lambda _scope: '')
+
+
+@pytest.fixture(autouse=True)
 def the_deployment_is_not_frozen(monkeypatch):
     """The migration's freeze is not set and the deployment has not moved, so a tick runs its deployment-wide run as
     before and no other deployment-wide run is refused (`_shared/base_ingestor.py` `_deployment_frozen`, which reads

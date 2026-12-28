@@ -67,7 +67,8 @@ _MAX_ID_CHARS: Final = 512
 
 @dataclass(frozen=True)
 class Recheck:
-    """One owed check: the item's partition source (``brand_name``, else ``source_platform``), its id, the try."""
+    """One owed check: the item's partition source (its ``source_platform`` since 8.00.00; a check queued before names
+    the brand it was keyed under, which the processor follows to the item's live key), its id, the try."""
 
     source: str
     feedback_id: str
@@ -85,9 +86,9 @@ def count_pending() -> None:
 
 
 def item_source(item: Mapping[str, Any]) -> str:
-    """The source a stored item is keyed under: its ``brand_name`` (the processor's partition), else its
-    ``source_platform``."""
-    return str(item.get('brand_name') or item.get('source_platform') or '')
+    """The source a stored item is keyed under (8.00.00, G22/G23: its ``source_platform``, never its brand;
+    shared/feedback_partitions.py ``item_key``)."""
+    return str(item.get('source_platform') or '')
 
 
 def recheck_message(recheck: Recheck, scope: WorkspaceScope | None) -> dict[str, Any]:

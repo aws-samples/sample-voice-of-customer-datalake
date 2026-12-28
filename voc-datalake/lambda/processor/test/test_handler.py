@@ -48,9 +48,11 @@ class TestCheckDuplicate:
         result = check_duplicate('webscraper', 'existing-id')
 
         assert result is True
+        # its key (8.00.00: the source alone), read strongly consistent with the re-key's pointer to a copy
         mock_table.get_item.assert_called_once_with(
-            Key={'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#existing-id'},
-            ProjectionExpression='feedback_id'
+            Key={'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#existing-id'}, ConsistentRead=True,
+            ProjectionExpression='#pk, #sk, #to',
+            ExpressionAttributeNames={'#pk': 'pk', '#sk': 'sk', '#to': 'rekeyed_to'},
         )
 
     @patch('processor.handler.feedback_table')

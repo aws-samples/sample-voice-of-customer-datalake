@@ -2566,6 +2566,7 @@
         "VocCoreStack/FeedbackTableF528636C": [
           "dynamodb:GetItem",
           "dynamodb:PutItem",
+          "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/IdempotencyTable22A5A209": [

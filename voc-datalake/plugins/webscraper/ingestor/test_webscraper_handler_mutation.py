@@ -327,7 +327,8 @@ class TestScrapedItem:
             'title': 'Great',
             'rating': 5,
             'created_at': '2024-01-01T00:00:00+00:00',
-            'brand_handles_matched': ['TestBrand'],
+            # a run in a workspace: the workspace's own brand, none set here (8.00.00, G22; plugins/conftest.py)
+            'brand_handles_matched': [],
             'author': 'Ann',
             'scraper_id': 'shop',
             'scraper_name': 'Shop Reviews',

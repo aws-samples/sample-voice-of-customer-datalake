@@ -47,6 +47,7 @@ from shared.logging import logger, metrics, tracer
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.source_profiles import SourceProfilesUnavailable
 from shared.tables import get_workspaces_table
+from shared.workspace_brand import workspace_brand_name
 from shared.workspace_credentials import MalformedCredentials, read_credentials
 from shared.workspace_plugin_settings import require_plugin_enabled
 from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, route_workspace_id, workspace_payload
@@ -211,7 +212,8 @@ class BaseWebhook(ABC):
 
     def __init__(self, routed: RoutedWorkspace | None = None, *, refused: bool = False):
         self.source_platform = SOURCE_PLATFORM
-        self.brand_name = BRAND_NAME
+        # The deployment's brand deployment-wide; a workspace's own in one, or none (8.00.00, G22: shared/workspace_brand.py)
+        self.brand_name = BRAND_NAME if routed is None else workspace_brand_name(routed.scope)
         self.routed = routed
         self.refused = refused
         #: Whether the delivery is a workspace's, routed or refused, whatever its path: one on

@@ -214,20 +214,38 @@ def live_key(table: Any, scope: WorkspaceScope | None, source_platform: str, fee
         return copy_of(found) or key
     if rekey_done(scope, table=aggregates):
         return None
-    page = query_partition(scope, table, FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition(scope, feedback_id),
-                           IndexName=FEEDBACK_BY_ID_INDEX, Limit=_LOOKUP_LIMIT)
+    try:
+        page = query_partition(scope, table, FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition(scope, feedback_id),
+                               IndexName=FEEDBACK_BY_ID_INDEX, Limit=_LOOKUP_LIMIT)
+    except ClientError as error:
+        if not _index_missing(error):
+            raise
+        return None  # a table without gsi4 (a test's) holds no review under another key either
     for row in page.get('Items', []):
         if isinstance(row, Mapping) and not is_moved_original(row) and row.get('feedback_id') == feedback_id:
             return {'pk': str(row['pk']), 'sk': str(row['sk'])}
     return None
 
 
+def _index_missing(error: ClientError) -> bool:
+    """Whether ``error`` says the table has no gsi4: DynamoDB's ``ValidationException``, or a ``ResourceNotFound``
+    naming the index (moto's), as shared/review_date_index.py reads its own index's absence."""
+    details = error.response.get('Error', {})
+    code = details.get('Code')
+    return code == 'ValidationException' or (
+        code == 'ResourceNotFoundException' and FEEDBACK_BY_ID_INDEX in str(details.get('Message', '')))
+
+
 def mirror_original(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *,
-                    aggregates: Any = None) -> bool:
+                    aggregates: Any = None, read: Mapping[str, Any] | None = None) -> bool:
     """An in-place change of a copy written onto its original too, until the scope is done (the module docstring):
     the copy read again (strongly consistent) and put at its original's key with every attribute but its index keys,
     ``rekey_of``'s place taken by ``rekeyed_to``; only while that original is still the copy's (a condition), never
-    creating one. True when written; False for an item that is no copy, a scope done, or an original gone."""
+    creating one. True when written; False for an item that is no copy, a scope done, or an original gone.
+    ``read``: the item as its writer read it, when it holds it: no copy, nothing read (the common case). Idempotent:
+    a writer may call it again after a failure to bring the original level."""
+    if read is not None and not is_rekey_copy(read):
+        return False
     if rekey_done(scope, table=aggregates):
         return False
     copy = _view_get(table, scope, copy_key, ConsistentRead=True)
