@@ -795,8 +795,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/harness/benchmark_cmd.py': (3, {'put_object': 1}),
     # 8.00.00 (G261): a run's raised caps and their audit row in one transaction (voc-engineering, the run's scope).
     'lambda/engineering/runtime/run_caps_raise.py': (3, {'meta.client': 1, 'transact': 1}),
-    # 8.00.00 (S4d): the admin rebuild's two tables by name, in the request's scope.
-    'lambda/jobs/aggregates_check/rebuild.py': (2, {'Table': 2}),
     # 8.00.00 (S4d): a recount's stored rows read in one batch in the scope it recounts (ingest_tables.table_view: the
     # deployment's counters through its DeploymentTable when the scope is the deployment's, a workspace's through its
     # WorkspaceTable); a workspace's window reads through ws_table.

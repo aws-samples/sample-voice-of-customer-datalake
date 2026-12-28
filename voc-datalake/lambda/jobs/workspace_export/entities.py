@@ -795,9 +795,9 @@ class Source:
         last; at its end the prototypes' stage, told the registry was walked (``registry_done``)."""
         listed_start = cursor.get('listed_start')
         here = {'stage': PINS_FROM_REGISTRY, 'listed_start': listed_start}
-        form = cursor.get('form')
-        if isinstance(form, str):
-            return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
+        reached = self._reached_form(here, cursor)
+        if reached is not None:
+            return reached
         page = self._aggregates.query('pk', pin_form_ids_pk(workspace=self.scope), Limit=1, **start(listed_start))
         found = items(page)
         if not found:
@@ -808,6 +808,14 @@ class Source:
         if not is_pin_form_id(listed) or self._holds(form_key(listed, workspace=self.scope)):
             return Page([], after)
         return Page([], {**after, 'form': listed})
+
+    def _reached_form(self, here: dict[str, Any], cursor: Mapping[str, Any]) -> Page | None:
+        """The next page of the pins of the form the cursor reached (its ``form`` and ``start``), None when it reached
+        none (either pin stage's)."""
+        form = cursor.get('form')
+        if not isinstance(form, str):
+            return None
+        return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
 
     def _holds(self, row_key: Mapping[str, Any]) -> bool:
         """Whether the workspace's voc-aggregates holds the row (one strongly consistent GetItem)."""
@@ -825,9 +833,9 @@ class Source:
         registry_done = cursor.get('registry_done') is True
         here = {'stage': PINS_FROM_PROTOTYPES, 'walk': walk, 'forms': forms,
                 **({'registry_done': True} if registry_done else {})}
-        form = cursor.get('form')
-        if isinstance(form, str):
-            return self._form_pins({**here, 'form': form}, cursor.get('start'), {**here, 'form': None, 'start': None})
+        reached = self._reached_form(here, cursor)
+        if reached is not None:
+            return reached
         if forms:
             # Exported already: a form the forms partition holds, and (G77) one the registry stage walked.
             done = (self._holds(form_key(forms[0], workspace=self.scope))

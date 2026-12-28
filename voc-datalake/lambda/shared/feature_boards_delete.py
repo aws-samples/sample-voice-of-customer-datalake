@@ -22,7 +22,7 @@ from time import monotonic
 from typing import Any, Final
 
 from shared.delete_audit import delete_target, record_before_delete, scoped_record_id
-from shared.exceptions import ConflictError, ValidationError
+from shared.exceptions import ConflictError
 from shared.feature_boards_store import delete_board, update_board
 from shared.feature_requests_store import (
     board_requests,
@@ -31,14 +31,13 @@ from shared.feature_requests_store import (
     get_request,
     has_requests,
 )
-from shared.request_body import FLAG_VALUES
+from shared.request_body import query_flag
 from shared.ws_repo import WorkspaceScope
 
 # Under API Gateway's 29 s cut, leaving room for the count and the board delete after the loop.
 DELETE_BUDGET_SECONDS: Final = 20.0
 DELETE_PAGE: Final = 100
 BOARD_NOT_EMPTY: Final = 'board_not_empty'
-_WITH_REQUESTS_VALUES: Final = FLAG_VALUES
 
 
 @dataclass(frozen=True)
@@ -55,13 +54,7 @@ class BoardRemoval:
 
 def parse_with_requests(params: Mapping[str, Any] | None) -> bool:
     """``with_requests``: absent = False; true/false or 1/0 (any case); anything else is a 400."""
-    raw = (params or {}).get('with_requests')
-    if raw is None:
-        return False
-    value = _WITH_REQUESTS_VALUES.get(str(raw).strip().lower())
-    if value is None:
-        raise ValidationError('with_requests must be true or false')
-    return value
+    return query_flag(params, 'with_requests')
 
 
 def remove_board_and_requests(table: Any, participants: Any, board: Mapping[str, Any], *,

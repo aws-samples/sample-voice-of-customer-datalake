@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final
@@ -157,11 +157,17 @@ def manifest(connection: str, repository: str, commit: str, generation: int, fil
     commit, its generation and its ref, every file with its size and sha256, the total and when it was written (UTC).
     Sorted, so one entry always has one manifest. The files were held to the caps (``check_size``) before any was
     uploaded."""
+    return _manifest({'format': MANIFEST_FORMAT, 'connection': connection, 'repository': repository, 'commit': commit,
+                      'generation': generation, 'ref': BASE_REF}, REPOSITORY_DIR, files, written_at)
+
+
+def _manifest(head: Mapping[str, object], directory: str, files: Iterable[EntryFile], written_at: float) -> bytes:
+    """A ``READY`` body: ``head``, every file (under ``directory``, by path) with its size and sha256, the total and
+    when it was written (UTC); sorted keys and no spaces, so one entry always has one manifest."""
     listed = sorted(files, key=lambda entry: entry.path)
     return json.dumps({
-        'format': MANIFEST_FORMAT, 'connection': connection, 'repository': repository, 'commit': commit,
-        'generation': generation, 'ref': BASE_REF,
-        'files': [{'path': f'{REPOSITORY_DIR}/{entry.path}', 'size': entry.size, 'sha256': entry.sha256}
+        **head,
+        'files': [{'path': f'{directory}/{entry.path}', 'size': entry.size, 'sha256': entry.sha256}
                   for entry in listed],
         'bytes': sum(entry.size for entry in listed),
         'written_at': datetime.fromtimestamp(written_at, UTC).strftime(WRITTEN_AT_FORMAT),
@@ -242,13 +248,6 @@ def deps_manifest(connection: str, lockfile_hash: str, generation: int, kind: st
     every artifact under ``store/`` with its size and sha256, the total, when it was written and until when it is
     used (``deps_layout.usable_until``). Sorted, so one entry always has one manifest."""
     check_deps_entry(connection, lockfile_hash, generation, kind)
-    listed = sorted(files, key=lambda entry: entry.path)
-    return json.dumps({
-        'format': deps_layout.DEPS_MANIFEST_FORMAT, 'connection': connection, 'lockfile': lockfile_hash,
-        'kind': kind, 'generation': generation,
-        'files': [{'path': f'{deps_layout.STORE_DIR}/{entry.path}', 'size': entry.size, 'sha256': entry.sha256}
-                  for entry in listed],
-        'bytes': sum(entry.size for entry in listed),
-        'written_at': datetime.fromtimestamp(written_at, UTC).strftime(WRITTEN_AT_FORMAT),
-        'usable_until': deps_layout.usable_until(written_at),
-    }, sort_keys=True, separators=(',', ':')).encode()
+    return _manifest({'format': deps_layout.DEPS_MANIFEST_FORMAT, 'connection': connection, 'lockfile': lockfile_hash,
+                      'kind': kind, 'generation': generation, 'usable_until': deps_layout.usable_until(written_at)},
+                     deps_layout.STORE_DIR, files, written_at)

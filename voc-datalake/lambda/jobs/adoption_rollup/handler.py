@@ -41,7 +41,6 @@ Env: ``AGGREGATES_TABLE``, ``PROJECTS_TABLE``, ``WORKSPACES_TABLE``, ``CONVERSAT
 from __future__ import annotations
 
 import os
-import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -51,7 +50,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.adoption import rollup_key
-from shared.adoption_rollup import MonthBuckets, months_between, project_projection
+from shared.adoption_rollup import MonthBuckets, project_projection
 from shared.agent_ids import RUN_SK_PREFIX
 from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX
 from shared.aws import failure_code, invoke_lambda_async, is_conditional_check_failure
@@ -64,14 +63,14 @@ from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import BranchClosed, branch_closed_because, branch_skip, deployment_branch_closed
-from shared.platform_workspaces import LISTING_PK
 from shared.project_keys import project_pk
 from shared.project_walk import StuckQuery, query_page, registry_page
-from shared.scheduled_runs import recorded_run
+from shared.scheduled_runs import RunClocks, recorded_run, seconds_left
 from shared.tables import env_tables
-from shared.timestamps import now_iso
-from shared.workspace_ids import ACTIVE, is_workspace_id
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, agents_index_pk, scope_from_message
+from shared.timestamps import months_between, now_iso
+from shared.workspace_ids import is_workspace_id
+from shared.workspace_listing import active_listed_ids
+from shared.ws_repo import WorkspaceScope, agents_index_pk
 
 #: The months each item covers, the current one included (the view reads at most as many: shared/adoption_view.py).
 HISTORY_MONTHS: Final = 24
@@ -103,7 +102,7 @@ def _invoke_itself(event: dict[str, Any]) -> object:
 
 
 @dataclass(frozen=True)
-class Rollup:
+class Rollup(RunClocks):
     """What a run reaches, injected: the five tables (boto3 Tables) and the clocks."""
 
     aggregates: Any
@@ -111,10 +110,6 @@ class Rollup:
     workspaces: Any
     conversations: Any
     agents: Any
-    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
-    #: Seconds left of the invocation (the Lambda context's).
-    remaining: Callable[[], float] = field(default=lambda: float('inf'))
-    monotonic: Callable[[], float] = time.monotonic
     #: Start the next invocation with this event (the function's own async invoke; a test records it).
     # (through default_factory: a plain function default is a class attribute, which CodeQL reads as a bound method)
     hand_over: Callable[[dict[str, Any]], object] = field(default_factory=lambda: _invoke_itself)
@@ -122,13 +117,8 @@ class Rollup:
 
 def _active_workspaces(table: Any) -> list[WorkspaceScope]:
     """Every active workspace, from the listing partition (keys, id and status only)."""
-    rows = iter_query(table, {'KeyConditionExpression': Key('pk').eq(LISTING_PK),
-                              'ProjectionExpression': '#ws, #status', 'Select': 'SPECIFIC_ATTRIBUTES',
-                              'ExpressionAttributeNames': {'#ws': 'workspace_id', '#status': 'status'}})
-    active = [scope_from_message({WORKSPACE_FIELD: row['workspace_id']}) for row in rows
-              if row.get('status') == ACTIVE and is_workspace_id(row.get('workspace_id'))]
     # By id: the order a hand-over's cursor (``from``) walks.
-    return sorted(active, key=lambda scope: scope.ws)
+    return sorted(active_listed_ids(table), key=lambda scope: scope.ws)
 
 
 def _live_projects(table: Any, scope: WorkspaceScope | None) -> list[str]:
@@ -359,7 +349,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
     rollup = Rollup(
         aggregates=tables['AGGREGATES_TABLE'], projects=tables['PROJECTS_TABLE'],
         workspaces=tables['WORKSPACES_TABLE'], conversations=tables['CONVERSATIONS_TABLE'],
-        agents=tables['AGENTS_TABLE'], remaining=lambda: context.get_remaining_time_in_millis() / 1000)
+        agents=tables['AGENTS_TABLE'], remaining=seconds_left(context))
     # The run is recorded in voc-aggregates before ``handle_event`` reads the freeze, and ended after it, whatever
     # happened (shared/scheduled_runs.py): so the migration sees a rollup already under way when its freeze lands.
     with recorded_run(rollup.aggregates, 'adoption_rollup', context, datetime.now(UTC)):

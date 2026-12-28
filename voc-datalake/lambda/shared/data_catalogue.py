@@ -21,14 +21,13 @@ Regenerate the doc and the mock with::
 from __future__ import annotations
 
 import json
-import re
 import sys
 from functools import cache
 from pathlib import Path
 from typing import Any, Final
 
 from shared import catalogue_aggregates, catalogue_documents, catalogue_projects, feedback_catalogue
-from shared.catalogue_kit import NOT_APPLICABLE, Dataset, DatasetField
+from shared.catalogue_kit import NOT_APPLICABLE, Dataset, DatasetField, described_entry, write_marked_sections
 from shared.exceptions import ValidationError
 
 __all__ = ['catalogue_for']
@@ -49,17 +48,7 @@ _POLICY_EFFECTS: Final = ({
 
 
 def _entry(field: DatasetField) -> dict[str, Any]:
-    entry: dict[str, Any] = {
-        'name': field.name,
-        'type': field.type,
-        'meaning': field.meaning,
-        'set_by': list(field.steps),
-        'always_present': field.always,
-        'key': field.key,
-        'pii': field.pii,
-        'under_redact': NOT_APPLICABLE,
-        'under_summary_only': NOT_APPLICABLE,
-    }
+    entry = described_entry(field, NOT_APPLICABLE, NOT_APPLICABLE)
     if field.values:
         entry['values'] = list(field.values)
     return entry
@@ -122,22 +111,9 @@ def mock_json() -> str:
     return json.dumps(every, indent=2, ensure_ascii=False, sort_keys=True) + '\n'
 
 
-def _section(name: str) -> re.Pattern[str]:
-    return re.compile(f'{re.escape(start_marker(name))}\n(.*?)\n?{re.escape(end_marker(name))}', re.DOTALL)
-
-
 def _write_doc() -> int:
-    doc = DOC_PATH.read_text(encoding='utf-8')
-    for name in DATASETS:
-        match = _section(name).search(doc)
-        if match is None:
-            sys.stderr.write(f'{DOC_PATH}: the {name} catalogue markers were not found\n')
-            return 1
-        generated = f'{start_marker(name)}\n{render_markdown(name)}\n{end_marker(name)}'
-        doc = doc[:match.start()] + generated + doc[match.end():]
-    DOC_PATH.write_text(doc, encoding='utf-8')
-    MOCK_PATH.write_text(mock_json(), encoding='utf-8')
-    return 0
+    return write_marked_sections(DOC_PATH, ((start_marker(name), end_marker(name), render_markdown(name),
+                                             f'the {name} catalogue') for name in DATASETS), MOCK_PATH, mock_json())
 
 
 if __name__ == '__main__':

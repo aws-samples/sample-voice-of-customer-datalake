@@ -44,6 +44,7 @@ from botocore.exceptions import ClientError
 from operator_common import stack_output
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
+from shared.dynamo_paging import iter_query
 from shared.prioritization_ballots import ballots_pk, is_moved_marker
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
 from shared.scoped_keys import scoped_pk
@@ -80,12 +81,7 @@ def _partition(table: Any, pk: str) -> Iterator[dict]:
     """Every item of *pk*, strongly consistent, keys only."""
     request: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(pk), 'ConsistentRead': True,
                                'ProjectionExpression': 'pk, sk'}
-    while True:
-        page = table.query(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    return iter_query(table, request)
 
 
 def find_orphans(table: Any, workspace: WorkspaceScope | None) -> Sweep:

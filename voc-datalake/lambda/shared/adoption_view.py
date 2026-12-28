@@ -21,12 +21,13 @@ from datetime import date
 from typing import Any, Final
 
 from shared.adoption import ARTIFACT_TYPES, baselines_of
-from shared.adoption_rollup import COHORT_STEPS, CYCLES, month_of, months_between
+from shared.adoption_rollup import COHORT_STEPS, CYCLES, month_of
 from shared.ai_mode import MODES
 from shared.artifact_ai_mode import UNKNOWN
 from shared.decision_records import VERDICTS
 from shared.dynamo_values import as_count, mapping_or_empty
 from shared.exceptions import ValidationError
+from shared.timestamps import months_between
 
 __all__ = ['adoption_view', 'parse_range']
 

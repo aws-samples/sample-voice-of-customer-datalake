@@ -37,8 +37,9 @@ from shared import artifact_ai_mode
 from shared.adoption import ARTIFACT_TYPES
 from shared.decision_records import DECISION_DOCUMENT_TYPE, VERDICTS
 from shared.document_versions import VERSIONED_DOCUMENT_TYPES
+from shared.timestamps import months_between
 
-__all__ = ['COHORT_STEPS', 'CYCLES', 'MonthBuckets', 'month_of', 'months_between', 'project_projection']
+__all__ = ['COHORT_STEPS', 'CYCLES', 'MonthBuckets', 'month_of', 'project_projection']
 
 #: The steps a project started in a month is counted "with".
 COHORT_STEPS: Final = (*ARTIFACT_TYPES, 'validation')
@@ -89,17 +90,6 @@ def month_of(value: object) -> str | None:
     """The UTC month (``YYYY-MM``) of an ISO time, None when it is not one."""
     moment = _moment(value)
     return None if moment is None else moment.strftime('%Y-%m')
-
-
-def months_between(first: str, last: str) -> list[str]:
-    """Every month from ``first`` to ``last`` (``YYYY-MM``, both included), oldest first."""
-    year, month = (int(part) for part in first.split('-'))
-    end = tuple(int(part) for part in last.split('-'))
-    months: list[str] = []
-    while (year, month) <= end:
-        months.append(f'{year:04d}-{month:02d}')
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-    return months
 
 
 def _artifact_type(row: Mapping[str, Any]) -> str | None:

@@ -43,9 +43,9 @@ from typing import Any
 # `retention_common` puts `scripts/` (and through it `lambda/`) on the path for operator_common and shared.*.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retention_common import is_conditional_failure, scan_all
+from retention_common import is_conditional_failure
 
-from operator_common import stack_output
+from operator_common import scan_all, stack_output
 from shared.data_version import bump_radar_version
 from shared.radar_keys import owned_row
 from shared.radar_store import (

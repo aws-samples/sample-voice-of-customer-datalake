@@ -39,6 +39,7 @@ from engineering.runtime.harness.compaction import (
     MAX_COMPACTIONS,
     answer_text,
     compacted_lines,
+    error_details,
     files_touched,
     merged,
     names_overflow,
@@ -137,11 +138,10 @@ RETENTION_CODES: Final = frozenset({'ValidationException', 'AccessDeniedExceptio
 def names_retention(error: Exception) -> bool:
     """Whether ``error`` is one of ``RETENTION_CODES`` naming the data retention (botocore's ``ClientError`` shape,
     read without importing botocore)."""
-    response = getattr(error, 'response', None)
-    details = response.get('Error') if isinstance(response, dict) else None
-    if not isinstance(details, dict) or details.get('Code') not in RETENTION_CODES:
+    details = error_details(error)
+    if details is None or details[0] not in RETENTION_CODES:
         return False
-    return RETENTION_ERROR.search(str(details.get('Message', ''))) is not None
+    return RETENTION_ERROR.search(details[1]) is not None
 
 
 class OutputCut(RuntimeError):

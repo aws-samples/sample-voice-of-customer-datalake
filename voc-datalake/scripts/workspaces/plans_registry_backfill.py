@@ -26,7 +26,6 @@ Usage (from voc-datalake/):
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -41,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts (7.605.00)
 
 # isort: split
+from operator_common import one_table_backfill, scan_all
 from shared import plans_store
 from shared.plan_schema import is_plan_id
 from shared.workspace_ids import is_workspace_id
@@ -68,12 +68,7 @@ def _plan_metas(table: Any) -> Iterator[dict[str, Any]]:
         'ProjectionExpression': '#pk, #sk, #ws', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk',
                                                                               '#ws': 'workspace_id'},
         'ExpressionAttributeValues': {':plan': plans_store.PLAN_PK_PREFIX, ':meta': plans_store.META_SK}}
-    while True:
-        page = table.scan(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    yield from scan_all(table, **request)
 
 
 def _put(table: Any, row: dict[str, Any]) -> bool:
@@ -113,17 +108,10 @@ def run(table: Any, *, apply: bool, now: datetime) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='List the plans approved in a workspace before 7.617.00 in its '
-                                                 'agents registry')
-    parser.add_argument('--agents-table', required=True, help='the voc-agents table name')
-    parser.add_argument('--region', help='AWS region (default: the configured one)')
-    parser.add_argument('--apply', action='store_true', help='write the rows and the mark (default: dry run)')
-    args = parser.parse_args(argv)
-    import boto3  # deferred so the script imports (and its tests run) without AWS config
-
-    table = boto3.session.Session(region_name=args.region).resource('dynamodb').Table(args.agents_table)
-    report = run(table, apply=args.apply, now=datetime.now(UTC))
-    if args.apply:
+    table, apply = one_table_backfill(argv, table='agents', writes='the rows and the mark',
+                                      description='List the plans approved in a workspace before 7.617.00 in its agents registry')
+    report = run(table, apply=apply, now=datetime.now(UTC))
+    if apply:
         print(f'{report.plans} plans read; {report.in_workspaces} approved in a workspace; {report.listed} listed, '
               f'{report.already} already listed; {report.malformed} malformed left; '
               f'{"the mark written" if report.marked else "the mark already there"}')

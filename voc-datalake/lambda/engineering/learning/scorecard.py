@@ -35,11 +35,16 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
 
-from engineering.bus.schema import ULID, WS
-from engineering.connectors.identity import AGENT_ROLES
-from engineering.learning.retrospective import NO_VERSION, OFF_SHAPE_VERSION, VERSION_LABEL, RunRecord, ScoreLine
+from engineering.bus.schema import ULID
+from engineering.learning.retrospective import (
+    NO_VERSION,
+    OFF_SHAPE_VERSION,
+    VERSION_LABEL,
+    RunRecord,
+    ScoreLine,
+    is_role_scope,
+)
 from engineering.rows import amount_attr, put_once, string_attr, text_value
-from engineering.workspace.layout import CONNECTION
 
 SCHEMA: Final = 'voc-scorecard/1'
 #: A version's runs one card reads, at most (one Query page: each row is well under 1 KB).
@@ -74,10 +79,8 @@ def _label(version: str) -> str:
 
 def score_pk(ws: str, connection: str, role: str, version: str) -> str:
     """A version's partition: every run it took part in, one row each."""
-    if not WS.fullmatch(ws) or not CONNECTION.fullmatch(connection):
-        raise ScorecardError('a scorecard belongs to a workspace and a connection')
-    if role not in AGENT_ROLES:
-        raise ScorecardError('a scorecard is an agent role\'s')
+    if not is_role_scope(ws, connection, role):
+        raise ScorecardError('a scorecard belongs to a workspace, a connection and an agent role')
     return f'WS#{ws}#SCORE#{connection}#{role}#{_label(version)}'
 
 

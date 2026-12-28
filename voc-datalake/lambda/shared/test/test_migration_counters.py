@@ -360,5 +360,5 @@ def test_the_rebuild_and_its_scan_are_scripts_retentions_own_through_the_typed_m
     retention = Path(_SCRIPT).resolve().parents[1] / 'retention'
 
     assert Path(counters.rebuild.__file__).resolve() == retention / 'rebuild_aggregates.py'
-    assert counters.scan_all is getattr(sys.modules.get('retention_common'), 'scan_all', None)
+    assert counters.scan_all is getattr(sys.modules.get('operator_common'), 'scan_all', None)
     assert getattr(sys.modules.get('retention_tools'), 'rebuild', None) is counters.rebuild

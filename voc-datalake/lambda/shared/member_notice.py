@@ -33,12 +33,11 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import outbound_mail
 from shared.exceptions import ValidationError
-from shared.logging import logger, metrics
+from shared.logging import count_outcome, logger
 from shared.ops_alerts import normalize_email
 from shared.outbound_mail import ACCENT, MUTED, TEXT
 from shared.workspace import WorkspaceContext
@@ -149,12 +148,7 @@ def _recipient(email: str) -> str | None:
 
 
 def _meter(outcome: str) -> None:
-    try:
-        with single_metric(name=METRIC, unit=MetricUnit.Count, value=1,
-                           namespace=metrics.namespace or 'VoC') as metric:
-            metric.add_dimension(name='Outcome', value=outcome)
-    except Exception as error:  # noqa: BLE001 - a metric never fails the add
-        logger.warning('Could not count a workspace member notice', extra={'error': type(error).__name__})
+    count_outcome(METRIC, outcome, 'Could not count a workspace member notice')
 
 
 def _claim(table: Any, ws: str, sub: str, now: float) -> bool:

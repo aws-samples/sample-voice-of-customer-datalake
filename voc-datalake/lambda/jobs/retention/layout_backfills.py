@@ -42,7 +42,6 @@ deployment, once; one UpdateItem per old counter row and one PutItem per old pla
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -50,13 +49,13 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from jobs.retention.brief_backfill import GENERATION, START, STEP_NO
+from jobs.retention.brief_backfill import GENERATION, START, STEP_NO, save_step
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared import plans_store
 from shared.agents_store import META_SK
-from shared.aws import is_conditional_check_failure, put_new
+from shared.aws import put_new, update_unless_condition_fails
 from shared.logging import logger
-from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE
+from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, counter_partition, counter_partition_update
 from shared.plan_schema import is_plan_id
 from shared.project_walk import checked_key, scan_page
 from shared.status_words import DONE
@@ -79,17 +78,9 @@ SCAN_PAGE: Final = 500
 #: The worker's own invocations one chain may take before it stops; the next window carries on.
 MAX_GENERATIONS: Final = 2000
 
-#: A workspace's counter partition as the aggregator keys it (shared/metric_keys.py ``metric_partition``).
-_WORKSPACE_COUNTER: Final = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
 _PLAN_PREFIX: Final = plans_store.PLAN_PK_PREFIX
 
 Reinvoke = Callable[[dict[str, Any]], Any]
-
-
-def counter_partition(pk: object) -> str | None:
-    """The ``ws_counter`` value of a workspace counter row's ``pk`` (``WS#{ws}#COUNTERS``); None for any other row."""
-    found = _WORKSPACE_COUNTER.fullmatch(pk) if isinstance(pk, str) else None
-    return f'WS#{found.group("ws")}#COUNTERS' if found else None
 
 
 @dataclass(frozen=True)
@@ -115,16 +106,7 @@ def _fix_counter(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> boo
     value = counter_partition(row.get('pk'))
     if value is None or not isinstance(row.get('sk'), str) or WORKSPACE_COUNTER_ATTRIBUTE in row:
         return False
-    try:
-        aggregates.update_item(Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #c = :c',
-                               ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#c)',
-                               ExpressionAttributeNames={'#c': WORKSPACE_COUNTER_ATTRIBUTE},
-                               ExpressionAttributeValues={':c': value})
-    except ClientError as error:
-        if is_conditional_check_failure(error):
-            return False
-        raise
-    return True
+    return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
 
 
 def _plans_page(agents: Any, start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
@@ -171,21 +153,6 @@ def pending(agents: Any) -> list[str]:
     return [step for step in STEPS if not marked(agents, step)]
 
 
-def _save(aggregates: Any, step: str, read: Mapping[str, Any], moved: Mapping[str, Any]) -> bool:
-    """Write the step's next state, conditional on the step read; False when another runner moved it first."""
-    condition = 'attribute_not_exists(#n)' if read.get(STEP_NO) is None else '#n = :n'
-    values = {} if read.get(STEP_NO) is None else {':n': read[STEP_NO]}
-    try:
-        aggregates.put_item(Item={**progress_key(step), **moved}, ConditionExpression=condition,
-                            ExpressionAttributeNames={'#n': STEP_NO},
-                            **({'ExpressionAttributeValues': values} if values else {}))
-    except ClientError as error:
-        if is_conditional_check_failure(error):
-            return False
-        raise
-    return True
-
-
 def _stamp(read: Mapping[str, Any], field: str) -> datetime | None:
     value = read.get(field)
     return parse_iso(value) if isinstance(value, str) else None
@@ -212,7 +179,7 @@ def step(tables: Mapping[str, Any], name: str, now: datetime) -> bool:
     rows, following = spec.scan(target, None if new_pass else checked_key(read.get(START)))
     fixed = sum(spec.fix(target, row, now) for row in rows if isinstance(row, Mapping))
     ended = following is None
-    if not _save(aggregates, name, read, {FIRST_AT: first_at.isoformat(), STARTED_AT: pass_at.isoformat(),
+    if not save_step(aggregates, progress_key(name), read, {FIRST_AT: first_at.isoformat(), STARTED_AT: pass_at.isoformat(),
                                           START: following, DONE: ended, STEP_NO: int(read.get(STEP_NO) or 0) + 1,
                                           FIXED: int(read.get(FIXED) or 0) + fixed, 'updated_at': now.isoformat()}):
         return False

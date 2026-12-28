@@ -157,17 +157,26 @@ def _replace(text: str, entities: Entities) -> str:
     return text
 
 
+def map_strings(value: object, rewrite: Callable[[str], str]) -> object:
+    """``value`` with ``rewrite`` applied to each of its strings (a string, a list's, a map's values, at any depth;
+    keys never rewritten; a tuple comes back a list); anything else as it is."""
+    if isinstance(value, str):
+        return rewrite(value)
+    if isinstance(value, Mapping):
+        return {key: map_strings(item, rewrite) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [map_strings(item, rewrite) for item in value]
+    return value
+
+
 def redact_entities(value: object, entities: Entities, limit: int | None = None) -> object:
     """``value`` (a string, a list, a map's values, at any depth; keys never rewritten) with every entity replaced;
     a string that changed is cut to ``limit`` when given."""
-    if isinstance(value, str):
-        replaced = _replace(value, entities)
-        return replaced[:limit] if limit is not None and replaced != value else replaced
-    if isinstance(value, Mapping):
-        return {key: redact_entities(item, entities, limit) for key, item in value.items()}
-    if isinstance(value, list | tuple):
-        return [redact_entities(item, entities, limit) for item in value]
-    return value
+    def replaced(text: str) -> str:
+        changed = _replace(text, entities)
+        return changed[:limit] if limit is not None and changed != text else changed
+
+    return map_strings(value, replaced)
 
 
 def model_redacted_message(message: Mapping[str, Any], *, call: ModelCall | None = None) -> dict[str, Any]:

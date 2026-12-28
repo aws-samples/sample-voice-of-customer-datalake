@@ -25,19 +25,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
-from botocore.exceptions import ClientError
-
 from jobs.retention import workspaces
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agent_ids import AGENT_ID_RE, RUN_SK_PREFIX
 from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX, MAX_EVENT_SUMMARY_CHARS, agent_key, is_run_id, listing_pk
-from shared.aws import is_conditional_check_failure
+from shared.aws import update_unless_condition_fails
 from shared.erasure_redact import LiteralRedactor
 from shared.indexes import KEYS_ONLY_READ
 from shared.ingest_tables import table_view
 from shared.plans_store import EVENT_SK_PREFIX
-from shared.project_walk import ID_PAGE, checked_ids, checked_key, merged, query_page, sort_key
+from shared.project_walk import ID_PAGE, checked_ids, checked_part, merged, query_page, sort_key
 from shared.retention import FREE_TEXT_COUNTER
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.ws_repo import WorkspaceScope, agent_run_pk
@@ -147,23 +145,13 @@ def _redact_event(view: Any, row: Mapping[str, Any], redactor: LiteralRedactor) 
 
 def _rewritten(view: Any, key: dict[str, str], line: str, new: str) -> bool:
     """SET the event's ``summary`` to ``new`` while it is still ``line``; False when it changed or went meanwhile."""
-    try:
-        view.update_item(key, UpdateExpression='SET #summary = :new', ConditionExpression='#summary = :read',
-                         ExpressionAttributeNames={'#summary': 'summary'},
-                         ExpressionAttributeValues={':new': new, ':read': line})
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-        return False
-    return True
+    return update_unless_condition_fails(view, key, UpdateExpression='SET #summary = :new',
+                                         ConditionExpression='#summary = :read',
+                                         ExpressionAttributeNames={'#summary': 'summary'},
+                                         ExpressionAttributeValues={':new': new, ':read': line})
 
 
 def _checked(carried: object) -> dict[str, Any]:
     """A carried part (None: the start), checked: its keys, a flag and Query keys (``step`` checks the id pages);
     ValueError otherwise (a malformed run state)."""
-    if carried is None:
-        return dict(_START)
-    if not isinstance(carried, Mapping) or set(carried) != set(_START) or not isinstance(carried['listed'], bool):
-        raise ValueError('a carried journals walk is not one')
-    return {**carried, 'from': checked_key(carried['from']), 'at': checked_key(carried['at']),
-            'journal_at': checked_key(carried['journal_at'])}
+    return checked_part(carried, _START, ('from', 'at', 'journal_at'), 'journals walk')

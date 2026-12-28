@@ -567,22 +567,30 @@ class S3EntryStore:
         """READY written create-only: False when it exists (412). S3's 409 (another conditional write of it still in
         flight) is not "exists": tried again after a short wait, at most ``WRITE_TRIES`` times, as the workspace's
         writes are (``workspace/store.py``), then a failure."""
-        for attempt in range(1, WRITE_TRIES + 1):
-            try:
-                self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch='*',
-                                   ContentType='application/json')
-            except ClientError as error:
-                code = str(error.response.get('Error', {}).get('Code'))
-                if code in {'PreconditionFailed', '412'}:
-                    return False
-                if code in {'ConditionalRequestConflict', '409'} and attempt < WRITE_TRIES:
-                    self.sleep(WRITE_BACKOFF_S * attempt)
-                    continue
-                raise CacheFailed('the checkout cache\'s entry could not be marked ready') from None
-            except BotoCoreError:
-                raise CacheFailed('the checkout cache\'s entry could not be marked ready') from None
-            return True
-        raise CacheFailed('the checkout cache\'s entry could not be marked ready')   # (not reached: the loop answers)
+        return created_once(lambda: self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, IfNoneMatch='*',
+                                                       ContentType='application/json'),
+                            self.sleep, 'the checkout cache\'s entry could not be marked ready')
+
+
+def created_once(put: Callable[[], object], sleep: Callable[[float], None], failed: str) -> bool:
+    """A create-only S3 ``put`` once it lands: False on 412 (the key was taken), tried again after a short wait on
+    S3's 409 (another conditional write of it still in flight), at most ``WRITE_TRIES`` times, then ``CacheFailed``
+    (``failed``), as any other failure is (the checkout cache's READY, the dependency store's objects)."""
+    for attempt in range(1, WRITE_TRIES + 1):
+        try:
+            put()
+        except ClientError as error:
+            code = str(error.response.get('Error', {}).get('Code'))
+            if code in {'PreconditionFailed', '412'}:
+                return False
+            if code in {'ConditionalRequestConflict', '409'} and attempt < WRITE_TRIES:
+                sleep(WRITE_BACKOFF_S * attempt)
+                continue
+            raise CacheFailed(failed) from None
+        except (BotoCoreError, OSError):
+            raise CacheFailed(failed) from None
+        return True
+    raise CacheFailed(failed)   # (not reached: the loop answers)
 
 
 @dataclass(frozen=True)

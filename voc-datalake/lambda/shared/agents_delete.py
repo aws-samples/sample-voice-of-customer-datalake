@@ -44,7 +44,7 @@ from shared.agent_run_decisions import RUN_NEEDS_HUMAN
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import refuse_unrecorded_delete
 from shared.exceptions import ConflictError, ValidationError
-from shared.request_body import FLAG_VALUES
+from shared.request_body import query_flag
 from shared.tables import configured_table, get_workspaces_table
 from shared.workspace import put_workspace_audit_row
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, agent_pk, agent_run_pk, workflow_pk, ws_table
@@ -53,7 +53,6 @@ __all__ = ['delete_agent', 'delete_workflow', 'wants_permanent']
 
 #: The query parameter that asks for the delete for good, and the words it takes (any case; absent = the archive).
 PERMANENT_PARAM: Final = 'permanent'
-_PERMANENT_VALUES: Final = FLAG_VALUES
 #: The kinds of the records in the workspace's audit.
 AGENT_DELETED: Final = 'agent_deleted'
 WORKFLOW_DELETED: Final = 'workflow_deleted'
@@ -71,13 +70,7 @@ CHANGED: Final = 'It changed while it was being deleted (turned back on, or a ru
 
 def wants_permanent(params: Mapping[str, Any] | None) -> bool:
     """``?permanent=``: absent = the archive (False); true/false or 1/0 (any case); anything else is a 400."""
-    raw = (params or {}).get(PERMANENT_PARAM)
-    if raw is None:
-        return False
-    value = _PERMANENT_VALUES.get(str(raw).strip().lower())
-    if value is None:
-        raise ValidationError('permanent must be true or false')
-    return value
+    return query_flag(params, PERMANENT_PARAM)
 
 
 def _require_workspace(workspace: WorkspaceScope | None) -> WorkspaceScope:

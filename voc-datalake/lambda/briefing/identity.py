@@ -6,17 +6,14 @@ none. A directory fault raises ``DirectoryUnavailable`` so the queue retries the
 """
 from __future__ import annotations
 
-import os
 from typing import Any, Final
 
 import boto3
-from botocore.exceptions import BotoCoreError, ClientError
 
 from briefing.todos import Reader
 from shared import user_flags
-from shared.briefing_store import USER_POOL_ENV
-from shared.logging import logger
 from shared.project_access import ADMIN_GROUP
+from shared.user_pool_calls import user_pool_call
 
 _GROUPS_PAGE: Final = 60
 
@@ -35,18 +32,8 @@ def _cognito() -> Any:
 
 def _call(operation: str, **kwargs: Any) -> dict | None:
     """The directory answer, None for "no such user"."""
-    pool = os.environ.get(USER_POOL_ENV, '')
-    if not pool:
-        raise DirectoryUnavailable('USER_POOL_ID is not configured')
-    try:
-        return getattr(_cognito(), operation)(UserPoolId=pool, **kwargs)
-    except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') == 'UserNotFoundException':
-            return None
-        logger.exception('Brief reader lookup failed', extra={'operation': operation})
-        raise DirectoryUnavailable(operation) from exc
-    except BotoCoreError as exc:
-        raise DirectoryUnavailable(operation) from exc
+    return user_pool_call(_cognito(), operation, DirectoryUnavailable, failure_log='Brief reader lookup failed',
+                          **kwargs)
 
 
 def lookup_reader(username: str, sub: str, aggregates_table: Any) -> Reader | None:

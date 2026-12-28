@@ -51,7 +51,6 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler import Response
 from aws_lambda_powertools.event_handler.api_gateway import Router
-from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.agents_store import get_agents_table
 from shared.engineering_agent_runs import start_client as _start_client
@@ -71,7 +70,7 @@ from shared.project_access import Caller
 from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
 from shared.route_answers import json_response as _json
-from shared.route_answers import query_text
+from shared.route_answers import query_text, store_call
 
 __all__ = ['app']
 
@@ -137,15 +136,9 @@ def _call[T](call: Callable[[], T], failed: str = 'the knowledge store could not
     """``call()``, the stores' refusals answered with their status and a failed call with 503 (``failed``)."""
     from engineering.knowledge.store import PackError
     from engineering.workspace.layout import LayoutError
-    try:
-        return call()
-    except PackError as refused:
-        raise _STATUSES.get(refused.kind, ValidationError)(str(refused)[:500]) from None
-    except LayoutError as refused:
-        raise ValidationError(str(refused)[:500]) from None
-    except (ClientError, BotoCoreError) as exc:
-        logger.exception('engineering: a knowledge store call failed')
-        raise ServiceUnavailableError(failed) from exc
+    return store_call(call, {PackError: lambda refused: _STATUSES.get(refused.kind, ValidationError)(str(refused)[:500]),
+                             LayoutError: lambda refused: ValidationError(str(refused)[:500])},
+                      log='engineering: a knowledge store call failed', failed=failed)
 
 
 def _packs() -> Any:

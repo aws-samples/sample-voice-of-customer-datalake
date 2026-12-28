@@ -19,7 +19,6 @@ API answer that is not ``done`` fails the job (it is run again).
 """
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
@@ -29,7 +28,7 @@ from jobs.retention import workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import email_without_source
 from shared import identity_rows
-from shared.aws import is_conditional_check_failure
+from shared.aws import invoke_json, is_conditional_check_failure
 from shared.dynamo_values import json_count
 from shared.retention import ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER
 from shared.timestamps import now_iso
@@ -78,10 +77,8 @@ def _record(run: Mapping[str, Any], aggregates: Any) -> None:
 def invoke_users(client: Any) -> Invoke:
     """A synchronous invoke through ``client`` (the Lambda client): the answer's JSON object; a function error raises."""
     def call(function: str, payload: dict[str, Any]) -> Mapping[str, Any]:
-        response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
-                                 Payload=json.dumps(payload).encode('utf-8'))
-        body = json.loads(response['Payload'].read() or b'{}')
-        if response.get('FunctionError') or not isinstance(body, dict):
+        body = invoke_json(client, function, payload)
+        if body is None:
             raise AccountsRefused('The users API failed on the erased person\'s accounts')
         return body
     return call

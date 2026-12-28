@@ -58,3 +58,14 @@ def utc_today() -> date:
     """Today's date in UTC. A caller keeps it under its own imported name as its test seam (``patch.object(module,
     '<name>', return_value=...)``)."""
     return datetime.now(UTC).date()
+
+
+def months_between(first: str, last: str) -> list[str]:
+    """Every month from ``first`` to ``last`` (``YYYY-MM``, both included), oldest first."""
+    year, month = (int(part) for part in first.split('-'))
+    end = tuple(int(part) for part in last.split('-'))
+    months: list[str] = []
+    while (year, month) <= end:
+        months.append(f'{year:04d}-{month:02d}')
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return months

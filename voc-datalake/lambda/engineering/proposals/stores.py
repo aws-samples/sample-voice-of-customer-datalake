@@ -10,7 +10,6 @@ runtime's own reads (``GetItem`` and ``Query`` on those partitions), so each ans
 """
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -30,6 +29,7 @@ from engineering.proposals import wire
 from engineering.proposals.writer import answer
 from engineering.skills.model import Benchmark, MadeWith, Reason, SkillContent
 from engineering.skills.store import Proposed, SkillForbidden, SkillRef, SkillStore
+from shared.aws import invoke_json
 from shared.engineering_scope import scoped_request
 
 #: How the writer is asked: a request in, its answer out.
@@ -59,13 +59,11 @@ def invoke_sender(lambda_client: Any, function_name: str) -> Send:
 
     def send(request: Mapping[str, Any]) -> Mapping[str, Any]:
         try:
-            response = lambda_client.invoke(FunctionName=function_name, InvocationType='RequestResponse',
-                                            Payload=json.dumps(scoped_request(request)).encode())
-            payload = json.loads(response['Payload'].read() or b'{}')
+            payload = invoke_json(lambda_client, function_name, scoped_request(request))
         except (ClientError, BotoCoreError, ValueError, KeyError, OSError) as exc:
             # (an invoke, a read or a decode failed: the write's outcome is unknown)
             raise wire.ProposalWriterFailed('the proposal writer could not be asked') from exc
-        if response.get('FunctionError') or not isinstance(payload, Mapping):
+        if payload is None:
             raise wire.ProposalWriterFailed('the proposal writer failed (see its log)')
         return payload
 

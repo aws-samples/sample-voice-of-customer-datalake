@@ -30,7 +30,7 @@ from jobs.retention.exports import (
 )
 from jobs.retention.run_lists import job_scope
 from shared import erased_items, job_notices
-from shared.aws import is_conditional_check_failure
+from shared.aws import is_conditional_check_failure, update_unless_condition_fails
 from shared.brief_redaction import MARK_FIELD
 from shared.erasure_jobs import job_key, job_partition
 from shared.erasure_resolution import PARTICIPANTS_COMPLETE
@@ -718,19 +718,20 @@ def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool
     """Say on a running erasure job's row that it waits for the migration lock (``waiting_for``, and ``progress_at``
     moved, so an admin tells a waiting job from a stalled one), or remove that note once it holds the lock. A no-op
     for a retention run (no job row); a row gone or no longer running is left as it is."""
+    update = f'SET {WAITING_FOR} = :lock, progress_at = :now' if waiting else f'REMOVE {WAITING_FOR}'
+    _update_running_job(aggregates_table, run, update,
+                        {':lock': WAITING_FOR_MIGRATION, ':now': now_iso()} if waiting else {})
+
+
+def _update_running_job(aggregates_table: Any, run: Mapping[str, Any], update: str, values: dict[str, Any]) -> None:
+    """``update`` (with ``values``) on the run's erasure job row while it is running; nothing for a retention run
+    (no job row), and a row gone or no longer running is left as it is."""
     if not run.get('job_id'):
         return
     table, key = _job_row(aggregates_table, run)
-    update = f'SET {WAITING_FOR} = :lock, progress_at = :now' if waiting else f'REMOVE {WAITING_FOR}'
-    values: dict[str, Any] = {':running': STATUS_RUNNING}
-    if waiting:
-        values.update({':lock': WAITING_FOR_MIGRATION, ':now': now_iso()})
-    try:
-        table.update_item(key, UpdateExpression=update, ConditionExpression='#status = :running',
-                          ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
-    except ClientError as e:
-        if not is_conditional_check_failure(e):
-            raise
+    update_unless_condition_fails(table, key, UpdateExpression=update, ConditionExpression='#status = :running',
+                                  ExpressionAttributeNames={'#status': 'status'},
+                                  ExpressionAttributeValues={':running': STATUS_RUNNING, **values})
 
 
 def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
@@ -738,16 +739,7 @@ def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:
     without waiting (handler.py ``_hand_over_unchanged``, the migration lock taken too late in the invocation), so its
     next generation never reads the row stale. A no-op for a retention run (no job row); a row gone or no longer
     running is left as it is."""
-    if not run.get('job_id'):
-        return
-    table, key = _job_row(aggregates_table, run)
-    try:
-        table.update_item(key, UpdateExpression='SET progress_at = :now', ConditionExpression='#status = :running',
-                          ExpressionAttributeNames={'#status': 'status'},
-                          ExpressionAttributeValues={':now': now_iso(), ':running': STATUS_RUNNING})
-    except ClientError as e:
-        if not is_conditional_check_failure(e):
-            raise
+    _update_running_job(aggregates_table, run, 'SET progress_at = :now', {':now': now_iso()})
 
 
 #: An erasure job's id (one home since 8.00.00: handler.py ``JOB_ID_RE``, lineage_reowe.py).

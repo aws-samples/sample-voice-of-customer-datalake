@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import Final
 
 from shared.exceptions import ValidationError
+from shared.request_body import capped_list
 
 #: The most pairs a selection holds (= shared/api.py ``MAX_SELECTION_ENTRIES``).
 MAX_PAIRS: Final = 100
@@ -45,14 +46,8 @@ def validate_subcategory_pairs(value: object, field: str) -> list[dict[str, str]
         ValidationError: for a value that is no list, more than ``MAX_PAIRS`` entries, or an entry that is not
             ``{category, name}`` of non-empty strings within ``MAX_PAIR_TEXT_CHARS`` characters.
     """
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        raise ValidationError(f'{field} must be a list of {{category, name}} objects, got {type(value).__name__}')
-    if len(value) > MAX_PAIRS:
-        raise ValidationError(f'{field} must hold at most {MAX_PAIRS} entries')
     pairs: list[dict[str, str]] = []
-    for entry in value:
+    for entry in capped_list(value, field, MAX_PAIRS, '{category, name} objects'):
         pair = _pair(entry)
         if pair is None:
             raise ValidationError(f'{field} entries must be {{category, name}}, each a non-empty string of at most '

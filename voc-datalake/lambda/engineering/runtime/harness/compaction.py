@@ -72,14 +72,23 @@ OVERFLOW: Final = re.compile(r'too long|too many (?:input )?tokens|context (?:wi
                              r'exceeds? the (?:model\'s )?(?:maximum|context)', re.IGNORECASE)
 
 
+def error_details(error: Exception) -> tuple[str, str] | None:
+    """``error``'s AWS code and message (botocore's ``ClientError`` shape, read without importing botocore), or None
+    for an error of another shape."""
+    response = getattr(error, 'response', None)
+    details = response.get('Error') if isinstance(response, dict) else None
+    if not isinstance(details, dict):
+        return None
+    return str(details.get('Code', '')), str(details.get('Message', ''))
+
+
 def names_overflow(error: Exception) -> bool:
     """Whether ``error`` is Bedrock refusing the request for its context (botocore's ``ClientError`` shape, a stream's
     ``validationException`` too, read without importing botocore)."""
-    response = getattr(error, 'response', None)
-    details = response.get('Error') if isinstance(response, dict) else None
-    if not isinstance(details, dict) or str(details.get('Code', '')).lower() != 'validationexception':
+    details = error_details(error)
+    if details is None or details[0].lower() != 'validationexception':
         return False
-    return OVERFLOW.search(str(details.get('Message', ''))) is not None
+    return OVERFLOW.search(details[1]) is not None
 
 
 def tokens_of(message: Mapping[str, Any]) -> int:

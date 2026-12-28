@@ -14,7 +14,7 @@ aggregator's own ``counter_dimensions``). In a workspace every row is its own (`
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date
 from typing import Any
 
@@ -50,13 +50,19 @@ def visible_own_sources(aggregates_table: Any, scope: CategoryScope, radar_sourc
                  if source not in radar and admits_source(scope, source))
 
 
+def sentiment_sums(table: Any, pk_of: Callable[[str, str], str], keys: Iterable[str], start: date, end: date,
+                   workspace: WorkspaceScope | None) -> dict[str, int]:
+    """Each sentiment label's counters, one per key (``pk_of(key, label)``), summed over ``start`` to ``end`` in
+    ``workspace``."""
+    names = list(keys)
+    return {label: sum(int(sum_counter(table, pk_of(key, label), start, end, workspace=workspace)) for key in names)
+            for label in SENTIMENT_LABELS}
+
+
 def _counts(aggregates_table: Any, category: str, sources: Iterable[str], start: date, end: date,
             workspace: WorkspaceScope | None) -> dict[str, int]:
-    names = list(sources)
-    return {label: sum(int(sum_counter(aggregates_table, source_category_sentiment_pk(source, category, label), start,
-                                       end, workspace=workspace))
-                       for source in names)
-            for label in SENTIMENT_LABELS}
+    return sentiment_sums(aggregates_table, lambda source, label: source_category_sentiment_pk(source, category, label),
+                          sources, start, end, workspace)
 
 
 def sourced_category_sides(aggregates_table: Any, categories: Iterable[str], sources: Iterable[str], start: date,

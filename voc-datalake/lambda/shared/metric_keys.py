@@ -10,8 +10,9 @@ These are the deployment-wide spellings. A workspace's counters (docs/multi-work
 turn one into the other through shared/ws_repo.py (``metric_pk``, ``metric_type``), so the writer and the readers
 build both from one name.
 """
+import re
 from collections.abc import Iterator, Mapping
-from typing import Final
+from typing import Any, Final
 
 from shared.ws_repo import WorkspaceScope, metric_pk, metric_type
 
@@ -88,6 +89,24 @@ def metric_partition(scope: WorkspaceScope | None, pk: str) -> str:
 #: counters whatever their items, so its delete reaches a counter no stored item, setting or metric type names
 #: (a free-text subcategory whose items were erased, a category an item left). A deployment's rows carry none.
 WORKSPACE_COUNTER_ATTRIBUTE: Final = 'ws_counter'
+
+
+#: A workspace's counter partition as the aggregator keys it (``metric_partition``): ``WS#{ws}#METRIC#…``.
+_WORKSPACE_COUNTER: Final = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
+
+
+def counter_partition(pk: object) -> str | None:
+    """The ``ws_counter`` value of a workspace counter row's ``pk`` (``WS#{ws}#COUNTERS``); None for any other row
+    (the 7.616.00 backfills: jobs/retention/layout_backfills.py, scripts/retention/backfill_ws_counter.py)."""
+    found = _WORKSPACE_COUNTER.fullmatch(pk) if isinstance(pk, str) else None
+    return f'WS#{found.group("ws")}#COUNTERS' if found else None
+
+
+def counter_partition_update(row: Mapping[str, Any], value: str) -> dict[str, Any]:
+    """The UpdateItem that sets ``ws_counter`` to ``value`` on ``row`` only while it is there and has none."""
+    return {'Key': {'pk': row['pk'], 'sk': row['sk']}, 'UpdateExpression': 'SET #c = :c',
+            'ConditionExpression': 'attribute_exists(pk) AND attribute_not_exists(#c)',
+            'ExpressionAttributeNames': {'#c': WORKSPACE_COUNTER_ATTRIBUTE}, 'ExpressionAttributeValues': {':c': value}}
 
 
 def workspace_counter_partition(scope: WorkspaceScope) -> str:

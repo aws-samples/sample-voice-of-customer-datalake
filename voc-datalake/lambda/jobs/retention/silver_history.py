@@ -28,12 +28,12 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Attr, ConditionBase
-from botocore.exceptions import ClientError
 
 from jobs.retention import workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE
 from shared import retention
+from shared.aws import get_object_or_none
 from shared.silver_people import REPLACED_PEOPLE_FIELD
 from shared.silver_provenance import silver_item_prefix
 from shared.timestamps import now_iso
@@ -157,13 +157,10 @@ def versions_by_key(s3: Any, bucket: str, prefix: str) -> dict[str, list[str]]:
 def kept_body(s3: Any, bucket: str, key: str) -> Mapping[str, Any] | None:
     """A kept version file's decoded body, or None when the file is gone, too large or not one (a file over
     ``MAX_VERSION_BYTES`` is no version this platform kept)."""
-    try:
-        response = s3.get_object(Bucket=bucket, Key=key)
-    except ClientError as error:
-        # Gone meanwhile (its folder deleted with its item): nothing to judge. A refused read fails the job.
-        if error.response.get('Error', {}).get('Code') in ('NoSuchKey', '404'):
-            return None
-        raise
+    # Gone meanwhile (its folder deleted with its item): nothing to judge. A refused read fails the job.
+    response = get_object_or_none(s3, bucket, key)
+    if response is None:
+        return None
     if int(response.get('ContentLength') or 0) > MAX_VERSION_BYTES:
         return None
     try:

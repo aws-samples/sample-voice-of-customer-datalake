@@ -46,6 +46,7 @@ from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics, tracer
 from shared.model_profile import profile_for_groups, profile_from_job_event, with_model_profile
 from shared.project_access import ADMIN_GROUP
+from shared.request_body import capped_list
 from shared.workspace_config import get_config_item
 from shared.ws_repo import WorkspaceScope
 
@@ -300,12 +301,7 @@ def validate_string_list(value: object, field: str) -> list[str]:
     Raises:
         ValidationError: for a value that is no list, a list holding anything but strings, or a list past a cap.
     """
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        raise ValidationError(f'{field} must be a list of strings, got {type(value).__name__}')
-    if len(value) > MAX_SELECTION_ENTRIES:
-        raise ValidationError(f'{field} must hold at most {MAX_SELECTION_ENTRIES} entries')
+    value = capped_list(value, field, MAX_SELECTION_ENTRIES, 'strings')
     if not all(isinstance(entry, str) for entry in value):
         raise ValidationError(f'{field} must be a list of strings')
     if any(len(entry) > MAX_SELECTION_ENTRY_CHARS for entry in value):

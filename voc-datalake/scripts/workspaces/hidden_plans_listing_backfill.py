@@ -24,7 +24,6 @@ Usage (from voc-datalake/):
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
+from operator_common import one_table_backfill, scan_all
 from shared import plans_store
 from shared.plan_schema import is_plan_id
 
@@ -64,12 +64,7 @@ def _hidden_metas(table: Any) -> Iterator[dict[str, Any]]:
         'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#hid': 'hidden_at', '#sub': 'approver_sub',
                                      '#gpk': 'gsi1pk', '#gsk': 'gsi1sk', '#at': 'created_at'},
         'ExpressionAttributeValues': {':plan': plans_store.PLAN_PK_PREFIX, ':meta': plans_store.META_SK}}
-    while True:
-        page = table.scan(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    yield from scan_all(table, **request)
 
 
 def _list(table: Any, meta: dict[str, Any], plan_id: str, approver: str) -> bool:
@@ -110,19 +105,12 @@ def run(table: Any, *, apply: bool) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="List the plans hidden before 8.00.00 under their approver's hidden "
-                                                 'listing')
-    parser.add_argument('--agents-table', required=True, help='the voc-agents table name')
-    parser.add_argument('--region', help='AWS region (default: the configured one)')
-    parser.add_argument('--apply', action='store_true', help='write the listing keys (default: dry run)')
-    args = parser.parse_args(argv)
-    import boto3  # deferred so the script imports (and its tests run) without AWS config
-
-    table = boto3.session.Session(region_name=args.region).resource('dynamodb').Table(args.agents_table)
-    report = run(table, apply=args.apply)
-    verb = 'listed' if args.apply else 'would be listed'
+    table, apply = one_table_backfill(argv, table='agents', writes='the listing keys',
+                                      description="List the plans hidden before 8.00.00 under their approver's hidden listing")
+    report = run(table, apply=apply)
+    verb = 'listed' if apply else 'would be listed'
     print(f'{report.hidden} hidden plans with no listing key; {report.listed} {verb}; {report.changed} changed since '
-          f'read; {report.left} left (no approver, or a malformed id)' + ('' if args.apply else '; dry run'))
+          f'read; {report.left} left (no approver, or a malformed id)' + ('' if apply else '; dry run'))
     return 0
 
 

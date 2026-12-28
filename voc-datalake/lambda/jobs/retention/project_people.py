@@ -168,7 +168,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import exports, journal_text, pins, product_text, workspaces
 from jobs.retention.copies import tombstone_record
-from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging, id_page, same_name
+from jobs.retention.deidentify import RowRecord, id_page, read_row, record_key, rewrite_row, same_name
 from jobs.retention.members import MEMBER_PERSON_FIELDS, STORE_MEMBERS
 from jobs.retention.runs import (
     DEPLOYMENT_FOUND,
@@ -214,6 +214,7 @@ from shared.project_walk import (
     ID_PAGE,
     checked_ids,
     checked_key,
+    checked_part,
     is_project_id,
     is_series_ref,
     merged,
@@ -222,7 +223,7 @@ from shared.project_walk import (
     sort_key,
 )
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
-from shared.retention import DOCS_NOT_CHECKED_COUNTER, FREE_TEXT_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
+from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PROJECT_COUNTER
 from shared.review_share_audience import MODE_LIST, is_stored_share_id, link_digest
 from shared.scoped_query import SK_BEGINS, SK_EQUALS
 from shared.timestamps import now_iso
@@ -1002,36 +1003,18 @@ class ProjectPeopleEraser:
 
     def _read(self, scope: WorkspaceScope | None, key: Mapping[str, str], kind: str) -> list[dict[str, Any]]:
         """The row at ``key``, strongly consistent, projected to what its kind judges (none when it is gone)."""
-        rows, _ = query_page(self._view(scope), key['pk'], None, ConsistentRead=True,
-                             **merged(sort_key(SK_EQUALS, {':sk': key['sk']}), _projection(kind)))
-        return rows
+        return read_row(self._view(scope), key, _projection(kind))
 
     def _erase_row(self, scope: WorkspaceScope | None, row: Mapping[str, Any], kind: str, ref: str) -> None:
         """De-identify one row (the module docstring, "The writes"); a deployment's (``scope`` None) is recorded
         under ``deployment_projects`` and closes no export."""
-        job = self._run.get('job_id') or self._run['run_id']
-        record = f'{kind}#{ref}#{job}' if scope is None else f'{scope.ws}#{kind}#{ref}#{job}'
         key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-        current: Mapping[str, Any] = row
-        for _try in range(MAX_TRIES):
-            found = self.changes(kind, current)
-            if not found:
-                return
-            if scope is not None:
-                exports.note_workspace(self._run, scope, self._aggregates)
-            self._record(scope, kind, record, 'deidentifying')
-            if self._write(scope, current, kind, found):
-                self._record(scope, kind, f'{record}#done', 'deidentified')
-                workspaces.count(self._run, PROJECT_COUNTER)
-                if self._holds_free_text(kind, current):
-                    workspaces.count(self._run, FREE_TEXT_COUNTER)
-                return
-            rows = self._read(scope, key, kind)
-            if not rows:
-                return
-            current = rows[0]
-        if self.changes(kind, current):
-            raise RowKeptChanging('A project row kept changing while an address was being erased from it')
+        recorded = RowRecord(self._run, self._aggregates, lambda sk, action: self._record(scope, kind, sk, action),
+                             record_key(self._run, scope, kind, ref), PROJECT_COUNTER,
+                             lambda current: self._holds_free_text(kind, current))
+        rewrite_row(row, scope, recorded, changes=lambda current: self.changes(kind, current) or None,
+                    write=lambda current, found: self._write(scope, current, kind, found),
+                    reread=lambda: self._read(scope, key, kind), what='A project row')
 
     def _record(self, scope: WorkspaceScope | None, kind: str, sort_key_: str, action: str) -> None:
         """A de-identification's record (``action`` ``deidentifying`` or ``deidentified``, a pin's too): its time is
@@ -1167,13 +1150,7 @@ _RECHECK_START: Final = {'from': None, 'listed': False, 'projects': [], 'series_
 def _checked_recheck(carried: object) -> dict[str, Any]:
     """A carried series re-read part (None: its start), checked: its keys, a flag, Query keys and pages of ids
     (``_recheck_part`` checks the ids); ValueError otherwise (a malformed run state)."""
-    if carried is None:
-        return dict(_RECHECK_START)
-    if not isinstance(carried, Mapping) or set(carried) != set(_RECHECK_START) or not isinstance(
-            carried['listed'], bool):
-        raise ValueError('a carried series re-read is not one')
-    return {**carried, 'from': checked_key(carried['from']), 'series_from': checked_key(carried['series_from']),
-            'start': checked_key(carried['start'])}
+    return checked_part(carried, _RECHECK_START, ('from', 'series_from', 'start'), 'series re-read')
 
 
 #: The sort-key start of the backfill's own rows in the link registry (its marker and its progress row): never a link.

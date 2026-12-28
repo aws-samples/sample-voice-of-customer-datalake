@@ -31,7 +31,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from engineering.bus.schema import ID, ULID, WS
+from engineering.bus.schema import ID, ULID
 from engineering.coach.failure import Evidence
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.learning.reaction_failures import REACTION_HOWS, WRITER_ROLES, ReactionHow
@@ -41,10 +41,10 @@ from engineering.learning.retrospective import (
     HostReactions,
     RunRecord,
     evidence,
+    is_role_scope,
     run_attempts,
 )
 from engineering.rows import amount_attr, get_row, put_once, string_attr
-from engineering.workspace.layout import CONNECTION
 
 FAIL_PREFIX: Final = 'FAIL#'
 TAKEN_PREFIX: Final = 'TAKEN#'
@@ -63,7 +63,7 @@ class LateReactionError(ValueError):
 
 def late_pk(ws: str, connection: str, role: str) -> str:
     """A role's carried failures on a connection: one partition, read only by the retrospectives of that role's runs."""
-    if not WS.fullmatch(ws) or not CONNECTION.fullmatch(connection) or role not in AGENT_ROLES:
+    if not is_role_scope(ws, connection, role):
         raise LateReactionError('a carried failure belongs to a workspace, a connection and an agent role')
     return f'WS#{ws}#REACTFAIL#{connection}#{role}'
 

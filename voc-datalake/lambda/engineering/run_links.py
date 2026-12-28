@@ -247,9 +247,8 @@ def review_of(meta: Mapping[str, Any]) -> ReviewLink | None:
     """META's ``review`` (a low-level item), None when there is none or it is not the run's own repository's (its
     address is not exactly that number's in META's ``repo``, on META's ``gitlab_host`` when the run names one, the
     connection's self-managed GitLab, else on its host's own domain), or it names another instance than the run's."""
-    raw = meta.get('review')
-    fields = raw.get('M') if isinstance(raw, dict) else None
-    if not isinstance(fields, dict):
+    fields = _link_fields(meta, 'review')
+    if fields is None:
         return None
     host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
     repository, instance = _string(meta.get('repo')), _string(meta.get('gitlab_host'))
@@ -257,6 +256,13 @@ def review_of(meta: Mapping[str, Any]) -> ReviewLink | None:
                                                                   instance):
         return None
     return review_link(host, repository, number, _string(fields.get('commit')), _string(fields.get('base')), instance)
+
+
+def _link_fields(meta: Mapping[str, Any], name: str) -> dict[str, Any] | None:
+    """META's ``name`` map (a low-level item's ``M``), None when it has none."""
+    raw = meta.get(name)
+    fields = raw.get('M') if isinstance(raw, dict) else None
+    return fields if isinstance(fields, dict) else None
 
 
 def _string(value: object) -> str:
@@ -272,9 +278,8 @@ def _whole(value: object) -> int:
 def issue_of(meta: Mapping[str, Any]) -> IssueLink | None:
     """META's issue (a low-level item), None when there is none or it is not the run's own repository's (a fork run's,
     7.57.00: its upstream's, META's ``issue_repo``)."""
-    raw = meta.get('issue')
-    fields = raw.get('M') if isinstance(raw, dict) else None
-    if not isinstance(fields, dict):
+    fields = _link_fields(meta, 'issue')
+    if fields is None:
         return None
     host, number, url = _string(fields.get('host')), _whole(fields.get('number')), _string(fields.get('url'))
     instance = _string(fields.get('instance'))

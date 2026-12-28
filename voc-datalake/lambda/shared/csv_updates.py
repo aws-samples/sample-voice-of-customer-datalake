@@ -39,7 +39,7 @@ from typing import Any
 
 from shared.feedback_partitions import CHANNEL_INDEX_PARTITION, channel_partition
 from shared.raw_file_links import keep_earlier_file
-from shared.review_date_index import index_keys
+from shared.review_date_index import item_index_keys
 from shared.silver_people import replaced_people_marker
 from shared.silver_provenance import REASON_CSV_CORRECTION, SYSTEM_ACTOR, change_stamp
 from shared.source_profiles import PII_ALLOW, PII_SUMMARY_ONLY
@@ -97,10 +97,7 @@ def _review_index_keys(stored: Mapping[str, Any], raw_record: Mapping[str, Any],
                        scope: WorkspaceScope | None) -> dict[str, str]:
     """``gsi6pk`` / ``gsi6sk`` for the row's new ``created_at`` on the stored item's processing day and id
     (shared/review_date_index.py); {} for a stored item without them, which the index never held."""
-    feedback_id = stored.get('feedback_id')
-    return index_keys(scope, source_created_at=raw_record.get('created_at'), processing_day=stored.get('date'),
-                      processed_at=stored.get('processed_at'),
-                      feedback_id=feedback_id if isinstance(feedback_id, str) else '')
+    return item_index_keys({**stored, 'source_created_at': raw_record.get('created_at')}, scope)
 
 
 def csv_update(

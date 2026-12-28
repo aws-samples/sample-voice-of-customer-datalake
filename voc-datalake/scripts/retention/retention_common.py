@@ -1,4 +1,5 @@
-"""What the retention scripts share: the table CLI, a paged Scan, and the conditional-failure test.
+"""What the retention scripts share: the table CLI and the conditional-failure test (the paged Scan is
+operator_common.py's ``scan_all``).
 
 `remove_ttl.py` and `rebuild_aggregates.py` take the same table arguments and resolve
 them the same way (explicit names, else the core stack's outputs), so an operator who
@@ -9,28 +10,13 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
 
 # `scripts/`, for `operator_common`, which puts `lambda/` on the path, so the scripts can import
 # `shared.*` (and `aggregator.*`) after this module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from operator_common import stack_output
-
-
-def scan_all(table, on_page: Callable[[], None] | None = None, **kwargs: Any) -> Iterator[dict]:
-    """Every item a Scan returns, following LastEvaluatedKey; ``on_page`` called before each page (7.603.00)."""
-    while True:
-        if on_page is not None:
-            on_page()
-        response = table.scan(**kwargs)
-        yield from response.get('Items', [])
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return
-        kwargs['ExclusiveStartKey'] = last_key
 
 
 def is_conditional_failure(error: Exception) -> bool:

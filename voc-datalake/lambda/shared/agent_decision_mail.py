@@ -36,7 +36,7 @@ from shared.dynamo_values import text_field
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.ingest_tables import scoped_calls
-from shared.request_body import require_known_change
+from shared.request_body import enabled_change, require_known_change
 from shared.scoped_query import iter_partition
 from shared.ws_repo import USER_PARTITION_PREFIX, WorkspaceScope
 
@@ -84,11 +84,7 @@ def day_key(day: str, sub: str, *, workspace: WorkspaceScope | None) -> dict[str
 def validate_changes(body: Mapping[str, Any]) -> dict[str, Any]:
     """A PUT's changes: ``enabled`` (true or false) and/or ``language`` (one of the UI languages); 400 otherwise."""
     require_known_change(body, FIELDS)
-    changes: dict[str, Any] = {}
-    if 'enabled' in body:
-        if not isinstance(body['enabled'], bool):
-            raise ValidationError('enabled must be true or false')
-        changes['enabled'] = body['enabled']
+    changes: dict[str, Any] = enabled_change(body)
     if 'language' in body:
         language = body['language']
         if not isinstance(language, str) or language not in LANGUAGES:

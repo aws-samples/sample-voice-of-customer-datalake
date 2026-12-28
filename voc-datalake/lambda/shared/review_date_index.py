@@ -33,6 +33,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.batch_get import batch_get_all
+from shared.dynamo_paging import read_capped
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT, review_date_partition
 from shared.indexes import FEEDBACK_BY_REVIEW_DATE_INDEX, TABLE_KEY
 from shared.logging import logger
@@ -42,7 +43,7 @@ from shared.time_budget import ROW_CAP_PARTIAL_REASON, TIME_BUDGET_PARTIAL_REASO
 from shared.timestamps import ISO_DAY_RE
 from shared.ws_repo import WorkspaceScope, ws_table
 
-__all__ = ['index_keys', 'index_ready', 'item_index_keys', 'mark_key', 'read_review_window']
+__all__ = ['index_ready', 'item_index_keys', 'mark_key', 'read_review_window']
 
 #: The mark's partition in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix) and its sort key.
 MARK_PARTITION: Final = 'REVIEW_INDEX'
@@ -168,23 +169,19 @@ def _day_keys(table: Any, scope: WorkspaceScope | None, day: str, budget: WalkBu
         'IndexName': FEEDBACK_BY_REVIEW_DATE_INDEX, 'ScanIndexForward': False, 'Limit': _PAGE_LIMIT,
         'ProjectionExpression': '#k0, #k1', 'ExpressionAttributeNames': {'#k0': 'pk', '#k1': 'sk'},
     }
-    keys: list[dict[str, str]] = []
-    while True:
+
+    def page(kwargs: dict[str, Any]) -> Mapping[str, Any]:
         try:
-            response = query_partition(scope, table, REVIEW_DATE_INDEX_PARTITION, review_date_partition(scope, day),
-                                       **request)
+            return query_partition(scope, table, REVIEW_DATE_INDEX_PARTITION, review_date_partition(scope, day),
+                                   **kwargs)
         except ClientError as error:
             if _index_missing(error):
                 raise ReviewIndexUnavailable(str(error)) from error
             raise
-        keys.extend({name: row[name] for name in _TABLE_KEYS} for row in response.get('Items', [])
-                    if all(isinstance(row.get(name), str) for name in _TABLE_KEYS))
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return keys[:room], len(keys) > room
-        if len(keys) >= room or budget.exhausted():
-            return keys[:room], True
-        request['ExclusiveStartKey'] = last_key
+
+    return read_capped(page, request, room, budget.exhausted,
+                       lambda answer: ({name: row[name] for name in _TABLE_KEYS} for row in answer.get('Items', [])
+                                       if all(isinstance(row.get(name), str) for name in _TABLE_KEYS)))
 
 
 def _index_missing(error: ClientError) -> bool:

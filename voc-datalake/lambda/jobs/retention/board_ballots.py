@@ -194,9 +194,37 @@ def _day(value: object) -> str | None:
     return day.group(0) if day else None
 
 
+def _team_member_set(config: Mapping[str, Any], read: dict[str, Any]) -> tuple[dict[str, str], dict[str, Any], str]:
+    """A setup's ``updated_by`` set to "Team member" and its ``updated_at`` cut to the day: the names, the values
+    (with ``read``, the condition's) and the SET clause its two rewrites share."""
+    names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
+    values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, **read}
+    expression = 'SET #by = :team'
+    day = _day(config.get('updated_at'))
+    if day is not None:
+        names['#at'], values[':day'] = 'updated_at', day
+        expression += ', #at = :day'
+    return names, values, expression
+
+
 def _board_part(carried: object) -> dict[str, Any]:
     """A carried board's part (``{from, ballots}``: board_partitions.py), checked; ValueError otherwise."""
     return board_part(carried, _BAD_STATE)
+
+
+def record_stage(aggregates: Any, run: Mapping[str, Any], name: str, kind: str, stage: str) -> None:
+    """A ballots walk's job record (``{name}#{job}`` at ``stage`` ``start``, else its outcome ``…#done``), in the
+    job's scope, marked ``kind``, put only if new (this walk's, and room_ballots.py's)."""
+    job = run.get('job_id') or run['run_id']
+    ref = f'{name}#{job}' if stage == 'start' else f'{name}#{job}#done'
+    action = 'erasing' if stage == 'start' else 'erased'
+    # A deletion's record (the ballots go): its time is ``deleted_at`` (copies.py ``tombstone_record``).
+    item = tombstone_record(run, SOURCE, ref, SOURCE, now_iso(), job_scope(run), action=action)
+    try:
+        aggregates.put_item(Item={**item, 'kind': kind}, ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
 
 
 class StartRecorded:
@@ -449,17 +477,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
     def _record(self, stage: str) -> None:
         """The job's record (``ballots#{job}``, or its outcome ``…#done``), put only if new: the job only. A workspace's
         own job's in the workspace's form; the deployment's, whatever board it reached, the deployment's."""
-        job = self._run.get('job_id') or self._run['run_id']
-        ref = f'ballots#{job}' if stage == 'start' else f'ballots#{job}#done'
-        action = 'erasing' if stage == 'start' else 'erased'
-        # A deletion's record (the ballots go): its time is ``deleted_at`` (copies.py ``tombstone_record``).
-        item = tombstone_record(self._run, SOURCE, ref, SOURCE, now_iso(), job_scope(self._run), action=action)
-        try:
-            self._aggregates.put_item(Item={**item, 'kind': 'board_ballots'},
-                                      ConditionExpression='attribute_not_exists(pk)')
-        except ClientError as error:
-            if not is_conditional_check_failure(error):
-                raise
+        record_stage(self._aggregates, self._run, 'ballots', 'board_ballots', stage)
 
     def _erase_ballot(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> bool:
         """One ballot deleted while it exists. Whether it was deleted (False: gone meanwhile, its row deleted or
@@ -495,13 +513,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
         """``CONFIG.updated_by`` set to "Team member", ``updated_at`` cut to the day and the editor's sub REMOVEd, while
         the setup still names ``editor`` (their sub)."""
         self._started()
-        names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
-        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':sub': editor}
-        expression = 'SET #by = :team'
-        day = _day(config.get('updated_at'))
-        if day is not None:
-            names['#at'], values[':day'] = 'updated_at', day
-            expression += ', #at = :day'
+        names, values, expression = _team_member_set(config, {':sub': editor})
         self._update(scope, config, expression + ' REMOVE #sub', '#sub = :sub', names, values)
 
     def _username_labels(self) -> frozenset[str]:
@@ -513,13 +525,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
         member", ``updated_at`` cut to the day, while it still holds that label and no sub (a setup saved since is
         left)."""
         self._started()
-        names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
-        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':old': config.get('updated_by')}
-        expression = 'SET #by = :team'
-        day = _day(config.get('updated_at'))
-        if day is not None:
-            names['#at'], values[':day'] = 'updated_at', day
-            expression += ', #at = :day'
+        names, values, expression = _team_member_set(config, {':old': config.get('updated_by')})
         self._update(scope, config, expression, '#by = :old AND attribute_not_exists(#sub)', names, values)
 
     def _update(self, scope: WorkspaceScope | None, row: Mapping[str, Any], expression: str, condition: str,

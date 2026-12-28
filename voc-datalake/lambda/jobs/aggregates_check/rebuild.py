@@ -21,7 +21,6 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``.
 """
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
@@ -31,14 +30,13 @@ from shared import reprocess_jobs as jobs
 from shared.aggregate_rebuild import Plan, write_rows, write_watermark, zero_targets
 from shared.aggregates_check import MAX_DAY_ITEMS, SETTLE_MINUTES
 from shared.aggregates_recount import attach_existing, day_items, existing_rows, recount_day
-from shared.aws import get_dynamodb_resource, invoke_lambda_async
+from shared.aws import invoke_lambda_async
 from shared.data_version import bump_data_version
-from shared.exceptions import ConfigurationError
 from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.logging import logger
 from shared.reprocess_jobs import WRONG_WORKSPACE_ERROR
-from shared.tables import get_workspaces_table
+from shared.tables import env_tables, get_workspaces_table
 from shared.timestamps import now_iso
 from shared.workspace_status import workspace_active
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope
@@ -50,12 +48,8 @@ _TABLE_ENVS: Final = ('FEEDBACK_TABLE', 'AGGREGATES_TABLE')
 
 
 def _tables() -> tuple[Any, Any]:
-    names = {env: os.environ.get(env, '') for env in _TABLE_ENVS}
-    missing = [env for env, name in names.items() if not name]
-    if missing:
-        raise ConfigurationError(f"Missing table configuration: {', '.join(missing)}")
-    resource = get_dynamodb_resource()
-    return resource.Table(names['FEEDBACK_TABLE']), resource.Table(names['AGGREGATES_TABLE'])
+    tables = env_tables(_TABLE_ENVS)
+    return tables['FEEDBACK_TABLE'], tables['AGGREGATES_TABLE']
 
 
 def _progress(job: dict[str, Any]) -> dict[str, int]:

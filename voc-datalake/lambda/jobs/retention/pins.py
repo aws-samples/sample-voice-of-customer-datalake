@@ -56,8 +56,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import exports, workspaces
-from jobs.retention.deidentify import KEY_ONLY, MAX_TRIES, RowKeptChanging, id_rows_page, same_name
+from jobs.retention.deidentify import KEY_ONLY, RowRecord, id_rows_page, read_row, record_key, rewrite_row, same_name
 from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
 from shared.document_comments import TEAM_MEMBER_NAME
@@ -78,8 +77,8 @@ from shared.prototype_pins import (
     pin_forms_pk,
     pins_pk,
 )
-from shared.retention import FREE_TEXT_COUNTER, PIN_COUNTER
-from shared.scoped_query import SK_BEGINS, SK_EQUALS
+from shared.retention import PIN_COUNTER
+from shared.scoped_query import SK_BEGINS
 from shared.ws_repo import FORM_LOOKUP_PREFIX, WORKSPACE_KEY_PREFIX, OutOfScopeError, WorkspaceScope
 
 #: The records' kind of a pin's change (beside project_people.py's thread, link, project and persona).
@@ -225,32 +224,13 @@ class PinReplyEraser:
         pin_id = key['sk'].removeprefix(PIN_SK_PREFIX)
         # A pin id names a time and random hex, never a person; anything else is named by a digest of its key.
         ref = f'{form_id}#{pin_id if is_pin_id(pin_id) else sha256_hex(key["sk"])[:24]}'
-        job = self.run.get('job_id') or self.run['run_id']
-        # A workspace's record names it first, as the threads' do: the workspaces share one record partition.
-        record = f'{scope.ws}#{KIND}#{ref}#{job}' if scope is not None else f'{KIND}#{ref}#{job}'
-        current: Mapping[str, Any] = row
-        for _try in range(MAX_TRIES):
-            replies = replies_without(current.get(REPLIES), self._value)
-            if replies is None:
-                return
-            if scope is not None:
-                # Its exports copy the pin since 7.353.00 (prototype_pins): closed before the write, cleared by the
-                # ``exports`` phase, as a project row's are (project_people.py ``_erase_row``).
-                exports.note_workspace(self.run, scope, self._aggregates)
-            self._record(scope, record, 'deidentifying')
-            if self._write(scope, current, replies):
-                self._record(scope, f'{record}#done', 'deidentified')
-                workspaces.count(self.run, PIN_COUNTER)
-                if holds_free_text(current.get(REPLIES), self._value):
-                    workspaces.count(self.run, FREE_TEXT_COUNTER)
-                return
-            rows, _ = query_page(table_view(scope, self._aggregates), key['pk'], None, ConsistentRead=True,
-                                 **merged(sort_key(SK_EQUALS, {':sk': key['sk']}), _PROJECTION))
-            if not rows:
-                return
-            current = rows[0]
-        if replies_without(current.get(REPLIES), self._value) is not None:
-            raise RowKeptChanging('A pin kept changing while an address was being erased from its replies')
+        # Its exports copy the pin since 7.353.00 (prototype_pins), as a project row's are (project_people.py).
+        recorded = RowRecord(self.run, self._aggregates, lambda sk, action: self._record(scope, sk, action),
+                             record_key(self.run, scope, KIND, ref), PIN_COUNTER,
+                             lambda current: holds_free_text(current.get(REPLIES), self._value))
+        rewrite_row(row, scope, recorded, changes=lambda current: replies_without(current.get(REPLIES), self._value),
+                    write=lambda current, replies: self._write(scope, current, replies),
+                    reread=lambda: read_row(table_view(scope, self._aggregates), key, _PROJECTION), what='A pin')
 
     def _write(self, scope: WorkspaceScope | None, row: Mapping[str, Any], replies: list[Any]) -> bool:
         """One UpdateItem of ``replies``, conditioned on them being as read; False when the pin changed meanwhile."""

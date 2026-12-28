@@ -188,12 +188,6 @@
     },
     {
       "rule": "dynamo-paging-loop",
-      "path": "voc-datalake/lambda/shared/feedback_sampling.py",
-      "scope": "_read_partition",
-      "reason": "room cap and time budget, returns an overflow flag"
-    },
-    {
-      "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/shared/import_runs.py",
       "scope": "list_import_runs",
       "reason": "one page plus an encoded client cursor (GET /scrapers/manual/history)"
@@ -506,12 +500,6 @@
       "path": "voc-datalake/lambda/shared/mcp_creator_index.py",
       "scope": "_token_pages",
       "reason": "pages, not items: each page (Limit BATCH_GET_MAX_KEYS) is handed to one BatchGetItem of its creator pointers (_index_page), which iter_query's item stream would not keep"
-    },
-    {
-      "rule": "dynamo-paging-loop",
-      "path": "voc-datalake/lambda/shared/review_date_index.py",
-      "scope": "_day_keys",
-      "reason": "room cap and time budget (WalkBudget), returns a stopped-early flag; maps a missing index to ReviewIndexUnavailable"
     },
     {
       "rule": "boto3-in-function",

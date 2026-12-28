@@ -82,12 +82,13 @@ def _index_one(aggregates_table: Any, key: Mapping[str, Any], now: datetime) -> 
     return index_existing(aggregates_table, row, now, workspace=None)
 
 
-def _save(aggregates_table: Any, read: Mapping[str, Any], moved: Mapping[str, Any]) -> bool:
-    """Write the walk's next state, conditional on the step read; False when another runner moved it first."""
+def save_step(aggregates_table: Any, key: Mapping[str, str], read: Mapping[str, Any], moved: Mapping[str, Any]) -> bool:
+    """Write a walk's next state at ``key``, conditional on the step read (``STEP_NO``); False when another runner
+    moved it first (this walk's, and layout_backfills.py's steps')."""
     condition = 'attribute_not_exists(#n)' if read.get(STEP_NO) is None else '#n = :n'
     values = {} if read.get(STEP_NO) is None else {':n': read[STEP_NO]}
     try:
-        aggregates_table.put_item(Item={**PROGRESS_KEY, **moved}, ConditionExpression=condition,
+        aggregates_table.put_item(Item={**key, **moved}, ConditionExpression=condition,
                                   ExpressionAttributeNames={'#n': STEP_NO},
                                   **({'ExpressionAttributeValues': values} if values else {}))
     except ClientError as error:
@@ -113,7 +114,7 @@ def step(aggregates_table: Any, now: datetime | None = None) -> bool:
     keys, following = _scan_page(aggregates_table, checked_key(read.get(START)))
     at = now or datetime.now(UTC)
     indexed = sum(_index_one(aggregates_table, key, at) for key in keys if _is_brief_row(key))
-    _save(aggregates_table, read, {START: following, DONE: following is None,
+    save_step(aggregates_table, PROGRESS_KEY, read, {START: following, DONE: following is None,
                                    STEP_NO: int(read.get(STEP_NO) or 0) + 1,
                                    INDEXED: int(read.get(INDEXED) or 0) + indexed, 'updated_at': at.isoformat()})
     return following is None

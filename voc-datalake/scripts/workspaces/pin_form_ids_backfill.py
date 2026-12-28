@@ -24,7 +24,6 @@ Usage (from voc-datalake/):
 """
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from collections.abc import Iterator
@@ -37,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
+from operator_common import one_table_backfill, scan_all
 from shared.prototype_pins import PIN_SK_PREFIX, is_pin_form_id, list_pin_form
 from shared.workspace_ids import WORKSPACE_ID_TEXT
 from shared.ws_repo import WorkspaceScope
@@ -64,12 +64,7 @@ def _pin_partitions(table: Any) -> Iterator[str]:
         'ProjectionExpression': '#pk, #sk',
         'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
         'ExpressionAttributeValues': {':pins': 'PINS#', ':pin': PIN_SK_PREFIX}}
-    while True:
-        page = table.scan(**request)
-        yield from (str(item['pk']) for item in page.get('Items', []))
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    yield from (str(item['pk']) for item in scan_all(table, **request))
 
 
 def _form_of(partition: str) -> tuple[WorkspaceScope | None, str] | None:
@@ -105,18 +100,12 @@ def run(table: Any, *, apply: bool) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="List every pin form holding pins in its scope's pin form registry")
-    parser.add_argument('--aggregates-table', required=True, help='the voc-aggregates table name')
-    parser.add_argument('--region', help='AWS region (default: the configured one)')
-    parser.add_argument('--apply', action='store_true', help='write the registry rows (default: dry run)')
-    args = parser.parse_args(argv)
-    import boto3  # deferred so the script imports (and its tests run) without AWS config
-
-    table = boto3.session.Session(region_name=args.region).resource('dynamodb').Table(args.aggregates_table)
-    report = run(table, apply=args.apply)
-    verb = 'listed' if args.apply else 'would be listed'
+    table, apply = one_table_backfill(argv, table='aggregates', writes='the registry rows',
+                                      description="List every pin form holding pins in its scope's pin form registry")
+    report = run(table, apply=apply)
+    verb = 'listed' if apply else 'would be listed'
     print(f'{report.forms} pin forms holding pins; {report.listed} {verb}; {report.present} already listed; '
-          f'{report.left} partitions of no pin form left' + ('' if args.apply else '; dry run'))
+          f'{report.left} partitions of no pin form left' + ('' if apply else '; dry run'))
     return 0
 
 

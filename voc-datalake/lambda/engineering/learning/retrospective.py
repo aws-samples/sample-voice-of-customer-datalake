@@ -45,9 +45,12 @@ from typing import Final, Literal
 
 from engineering.board.model import DONE, FAILED, IN_REVIEW, NEEDS_HUMAN, PERSON_PREFIX, Move, Task
 from engineering.board.store import REPOST_OP, STOP_OP
+from engineering.bus.schema import WS
 from engineering.coach.failure import MAX_ATTEMPT, Evidence
+from engineering.connectors.identity import AGENT_ROLES
 from engineering.quality_gate.text import redact
 from engineering.runtime.runs import SUPERVISOR
+from engineering.workspace.layout import CONNECTION
 
 #: The failures the coach is asked about per run (one Converse call each).
 MAX_COACHED: Final = 3
@@ -441,3 +444,9 @@ def evidence(failure: FailedAttempt, run: RunRecord, reactions: Sequence[HostRea
 def coach_attempt(attempt: int) -> int:
     """The attempt as the coach's failure takes it (0 to ``MAX_ATTEMPT``)."""
     return min(attempt, MAX_ATTEMPT)
+
+
+def is_role_scope(ws: str, connection: str, role: str) -> bool:
+    """Whether ``ws``, ``connection`` and ``role`` name a workspace, a connection and an agent role: the key parts of
+    a role's learning rows (scorecard.py ``score_pk``, late_reactions.py ``late_pk``)."""
+    return bool(WS.fullmatch(ws)) and bool(CONNECTION.fullmatch(connection)) and role in AGENT_ROLES

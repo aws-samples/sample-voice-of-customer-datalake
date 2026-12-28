@@ -57,7 +57,7 @@ from shared.pii_check import (
     is_pending,
     recheck_message,
 )
-from shared.pii_llm import ModelCall, model_entities, needs_model, redact_entities, texts_of
+from shared.pii_llm import ModelCall, map_strings, model_entities, needs_model, redact_entities, texts_of
 from shared.pii_redaction import EntityModelFailed, redact_text
 from shared.pii_silver_rewrite import SilverRewrite, rewrite_request
 from shared.silver_provenance import (
@@ -137,13 +137,7 @@ def marked_update(kwargs: Mapping[str, Any]) -> dict[str, Any]:
 
 def _redacted(value: object, language: str | None, limit: int) -> object:
     """``value`` (a string, or the strings of a map's values and a list, at any depth) redacted strictly."""
-    if isinstance(value, str):
-        return redact_text(value, language, strict=True).text[:limit] if value else value
-    if isinstance(value, Mapping):
-        return {key: _redacted(item, language, limit) for key, item in value.items()}
-    if isinstance(value, list | tuple):
-        return [_redacted(item, language, limit) for item in value]
-    return value
+    return map_strings(value, lambda text: redact_text(text, language, strict=True).text[:limit] if text else text)
 
 
 def rechecked_fields(item: Mapping[str, Any], primary_language: str,

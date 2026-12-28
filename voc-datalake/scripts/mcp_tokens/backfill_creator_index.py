@@ -51,6 +51,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from operator_common import stack_output
 from shared import mcp_global_tokens as gt
+from shared.dynamo_paging import iter_query
+from shared.mcp_creator_index import pointer_for
 
 FRESH_SORT_KEY = 'attribute_not_exists(sk)'
 
@@ -72,17 +74,10 @@ def _token_rows(table: Any) -> Iterator[dict]:
     """Every ``TOKEN#`` row of the global partition, following pagination."""
     from boto3.dynamodb.conditions import Key  # deferred: importable without boto3 config
 
-    kwargs: dict[str, Any] = {
+    return iter_query(table, {
         'KeyConditionExpression': Key('pk').eq(gt.GLOBAL_TOKEN_PK) & Key('sk').begins_with(gt.token_sk('')),
         'ConsistentRead': True,
-    }
-    while True:
-        response = table.query(**kwargs)
-        yield from (item for item in response.get('Items', []) if isinstance(item, dict))
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return
-        kwargs['ExclusiveStartKey'] = last_key
+    })
 
 
 def _put_if_absent(table: Any, item: dict) -> bool:
@@ -96,21 +91,11 @@ def _put_if_absent(table: Any, item: dict) -> bool:
     return True
 
 
-def _pointer_for(row: dict) -> dict | None:
-    token_id, subject = row.get('token_id'), row.get('created_by')
-    if not gt.is_path_id(token_id) or not isinstance(subject, str):
-        return None
-    try:
-        return gt.creator_index_item(subject, str(token_id), str(row.get('created_at') or ''))
-    except ValueError:
-        return None
-
-
 def run(table: Any, apply: bool, now: datetime | None = None) -> Report:
     report = Report()
     for row in _token_rows(table):
         report.token_rows += 1
-        pointer = _pointer_for(row)
+        pointer = pointer_for(row)
         if pointer is None:
             report.skipped_malformed += 1
             continue

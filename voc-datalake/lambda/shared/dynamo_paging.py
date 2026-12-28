@@ -1,13 +1,14 @@
 """DynamoDB pagination: every item of a Query, following ``LastEvaluatedKey``.
 
-The one place a plain "read the whole result" walk lives. Loops that carry a
-client cursor, a time budget or an early exit keep their own code.
+The one place a plain "read the whole result" walk lives (``iter_query``), and the walk that stops at a
+row cap or a spent budget (``read_capped``). Loops that carry a client cursor or another early exit keep
+their own code.
 
 Normalised at the boundary: non-dict items are skipped, and a malformed page
 or cursor ends the walk. Lazy: a caller that stops early (or reaches
 ``max_items``) reads no further page. The caller's ``kwargs`` are never mutated.
 """
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final
 
 #: A Query that reads each row's key alone (``pk``, ``sk``): the workspace hard delete's conversations, projects' rows
@@ -66,3 +67,21 @@ def count_query(table: Any, kwargs: Mapping[str, Any]) -> int:
         if not isinstance(cursor, dict) or not cursor:
             return total
         request['ExclusiveStartKey'] = cursor
+
+
+def read_capped[T](query: Callable[[dict[str, Any]], Mapping[str, Any]], request: Mapping[str, Any], room: int,
+                   exhausted: Callable[[], bool], rows_of: Callable[[Mapping[str, Any]], Iterable[T]]
+                   ) -> tuple[list[T], bool]:
+    """``query``'s pages from ``request`` (each page's rows are ``rows_of(page)``) until ``room`` rows are read or
+    ``exhausted()`` says the budget is spent, at a page boundary: ``(at most room rows, stopped early)``."""
+    rows: list[T] = []
+    page_request = dict(request)
+    while True:
+        response = query(page_request)
+        rows.extend(rows_of(response))
+        last_key = response.get('LastEvaluatedKey')
+        if not last_key:
+            return rows[:room], len(rows) > room
+        if len(rows) >= room or exhausted():
+            return rows[:room], True
+        page_request['ExclusiveStartKey'] = last_key

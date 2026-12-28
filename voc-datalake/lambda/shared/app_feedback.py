@@ -25,7 +25,7 @@ from typing import Any, Final
 from shared import forms_v2 as fv2
 from shared.app_feedback_tag import APP_FEEDBACK_TAG
 from shared.exceptions import ValidationError
-from shared.request_body import require_known_change
+from shared.request_body import enabled_change, require_known_change
 
 __all__ = ['APP_FEEDBACK_KIND', 'BLOCKING', 'DEPLOYMENT_KEY', 'REASON', 'config_view', 'form_problems', 'merged_config',
            'validate_changes']
@@ -59,11 +59,7 @@ def validate_changes(body: Mapping[str, Any]) -> dict[str, Any]:
     """The fields a ``PUT /settings/app-feedback`` changes: ``enabled`` (a boolean), ``form_id`` (a form id, or null to
     clear it), ``actions`` (a list of ``ACTIONS``, at least one, each once). 400 on anything else or nothing."""
     require_known_change(dict(body), _FIELDS)
-    changes: dict[str, Any] = {}
-    if 'enabled' in body:
-        if not isinstance(body['enabled'], bool):
-            raise ValidationError('enabled must be true or false')
-        changes['enabled'] = body['enabled']
+    changes: dict[str, Any] = enabled_change(body)
     if 'form_id' in body:
         form_id = body['form_id']
         if form_id is not None and not (isinstance(form_id, str) and _FORM_ID.fullmatch(form_id)):

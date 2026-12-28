@@ -25,24 +25,17 @@ Usage:
 """
 from __future__ import annotations
 
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retention_common import is_conditional_failure as _is_conditional_failure
 from retention_common import resolve_tables, table_parser
-from retention_common import scan_all as _scan
 
-from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE
-
-#: A workspace's counter partition, as the aggregator keys it (shared/metric_keys.py ``metric_partition``):
-#: ``WS#{ws}#METRIC#…``; the workspace id is the part between the first two ``#``.
-_WORKSPACE_COUNTER = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
+from operator_common import scan_all as _scan
+from shared.aws import update_unless_condition_fails
+from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, counter_partition, counter_partition_update
 
 
 @dataclass
@@ -53,12 +46,6 @@ class Report:
     updated: int = 0
     #: Rows gone or set by someone else between the Scan and the write (the condition refused them).
     skipped: int = 0
-
-
-def counter_partition(pk: object) -> str | None:
-    """The ``ws_counter`` value of a workspace counter row's ``pk``: ``WS#{ws}#COUNTERS``; None for any other row."""
-    found = _WORKSPACE_COUNTER.fullmatch(pk) if isinstance(pk, str) else None
-    return f'WS#{found.group("ws")}#COUNTERS' if found else None
 
 
 def run(aggregates, *, apply: bool) -> Report:
@@ -73,15 +60,9 @@ def run(aggregates, *, apply: bool) -> Report:
         report.missing += 1
         if not apply:
             continue
-        try:
-            aggregates.update_item(
-                Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #c = :c',
-                ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#c)',
-                ExpressionAttributeNames={'#c': WORKSPACE_COUNTER_ATTRIBUTE}, ExpressionAttributeValues={':c': value})
+        if update_unless_condition_fails(aggregates, **counter_partition_update(row, value)):
             report.updated += 1
-        except ClientError as error:
-            if not _is_conditional_failure(error):
-                raise
+        else:
             report.skipped += 1
     return report
 

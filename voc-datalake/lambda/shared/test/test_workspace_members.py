@@ -644,7 +644,7 @@ def test_a_guard_row_that_cannot_be_written_sends_nothing(table, ses):
 
 
 def test_every_outcome_is_metered(table, ses):
-    with patch('shared.member_notice.single_metric') as metric:
+    with patch('shared.logging.single_metric') as metric:   # (shared/logging.py count_outcome meters it)
         _notify(table, env={})
         _notify(table)
         _notify(table, now=NOTICE_NOW + 1)

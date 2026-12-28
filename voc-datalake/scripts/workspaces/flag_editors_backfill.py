@@ -23,7 +23,6 @@ Usage (from voc-datalake/):
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -37,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
+from operator_common import one_table_backfill, scan_all
 from shared.ai_mode import AI_MODE_SK
 from shared.user_flags import CONFIG_SK, USERFLAGS_PREFIX, editor_row
 
@@ -64,12 +64,7 @@ def _stamped_rows(table: Any) -> Iterator[dict[str, Any]]:
         'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#by': 'updated_by'},
         'ExpressionAttributeValues': {':flags': USERFLAGS_PREFIX, ':config': FLAG_SORT_KEYS[0],
                                       ':mode': FLAG_SORT_KEYS[1]}}
-    while True:
-        page = table.scan(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    yield from scan_all(table, **request)
 
 
 def _put(table: Any, row: dict[str, str]) -> bool:
@@ -112,18 +107,12 @@ def run(table: Any, *, apply: bool) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='List who edited each flag row before 8.00.00, for the erasure')
-    parser.add_argument('--aggregates-table', required=True, help='the voc-aggregates table name')
-    parser.add_argument('--region', help='AWS region (default: the configured one)')
-    parser.add_argument('--apply', action='store_true', help='write the editor rows (default: dry run)')
-    args = parser.parse_args(argv)
-    import boto3  # deferred so the script imports (and its tests run) without AWS config
-
-    table = boto3.session.Session(region_name=args.region).resource('dynamodb').Table(args.aggregates_table)
-    report = run(table, apply=args.apply)
-    verb = 'listed' if args.apply else 'would be listed'
+    table, apply = one_table_backfill(argv, table='aggregates', writes='the editor rows',
+                                      description='List who edited each flag row before 8.00.00, for the erasure')
+    report = run(table, apply=apply)
+    verb = 'listed' if apply else 'would be listed'
     print(f'{report.stamped} flag rows naming an editor; {report.listed} {verb}; {report.present} already listed; '
-          f'{report.left} left (a self-edit or not a sub)' + ('' if args.apply else '; dry run'))
+          f'{report.left} left (a self-edit or not a sub)' + ('' if apply else '; dry run'))
     return 0
 
 

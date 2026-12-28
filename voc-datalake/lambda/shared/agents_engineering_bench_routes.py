@@ -27,14 +27,14 @@ import os
 from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
-from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_gate import require_engineering_admin
-from shared.exceptions import ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
+from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.http_statuses import NOT_FOUND_MESSAGE
 from shared.logging import logger, tracer
 from shared.request_body import json_object_body
+from shared.route_answers import store_call
 
 __all__ = ['app']
 
@@ -60,15 +60,9 @@ def _call(act: Any) -> Any:
     """``act()``, its refusals answered with their status and a failed call with 503."""
     from engineering.benchmark.cases import BenchmarkError
     from engineering.benchmark.connection_cases import CaseRefused
-    try:
-        return act()
-    except CaseRefused as refused:
-        raise _ERRORS.get(refused.kind, ValidationError)(str(refused)) from None
-    except BenchmarkError as refused:
-        raise ValidationError(str(refused)[:500]) from None
-    except (ClientError, BotoCoreError) as exc:
-        logger.exception('engineering: a connection\'s benchmark cases call failed')
-        raise ServiceUnavailableError(UNREACHABLE) from exc
+    return store_call(act, {CaseRefused: lambda refused: _ERRORS.get(refused.kind, ValidationError)(str(refused)),
+                            BenchmarkError: lambda refused: ValidationError(str(refused)[:500])},
+                      log='engineering: a connection\'s benchmark cases call failed', failed=UNREACHABLE)
 
 
 @app.get('/agents/engineering/connections/<connection_id>/benchmark-cases')

@@ -24,15 +24,13 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from aws_lambda_powertools.metrics import MetricUnit, single_metric
-
 from agents.decision_mail import message, recipients
 from shared import agent_decision_mail as mail
 from shared import agents_store, outbound_mail
 from shared.aws import get_dynamodb_resource
 from shared.dynamo_values import mapping_or_empty
 from shared.invocation_cost import instrumented_handler
-from shared.logging import logger, metrics
+from shared.logging import count_outcome, logger
 from shared.member_notice import OUTCOME_FAILED, OUTCOME_OFF, OUTCOME_REPEAT, OUTCOME_SENT
 from shared.tables import optional_aggregates_table
 from shared.ws_repo import WorkspaceScope, event_scope
@@ -46,12 +44,7 @@ OUTCOME_NOT_WAITING: Final = 'not_waiting'
 
 
 def _meter(outcome: str, count: int = 1) -> None:
-    try:
-        with single_metric(name=METRIC, unit=MetricUnit.Count, value=count,
-                           namespace=metrics.namespace or 'VoC') as metric:
-            metric.add_dimension(name='Outcome', value=outcome)
-    except Exception as error:  # noqa: BLE001 - a metric never fails the send
-        logger.warning('Could not count a decision email', extra={'error': type(error).__name__})
+    count_outcome(METRIC, outcome, 'Could not count a decision email', count)
 
 
 def _waiting(agent: Mapping[str, Any] | None, run: Mapping[str, Any] | None, run_id: str) -> bool:

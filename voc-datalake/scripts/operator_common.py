@@ -1,6 +1,7 @@
 """What the operator scripts under ``scripts/`` share: ``lambda/`` on ``sys.path``, one CloudFormation output lookup,
-one read of functions' configurations, and the projects table setting a workspace claim is written under
-(``projects_table_named``).
+one read of functions' configurations, the projects table setting a workspace claim is written under
+(``projects_table_named``), a paged Scan (``scan_all``) and the command line of a one-table backfill
+(``one_table_backfill``).
 
 The backfill and retention scripts import ``shared.*`` from ``lambda/`` and read table names from the core
 stack's outputs when the operator does not pass them. Each script puts ``scripts/`` on ``sys.path`` (it is
@@ -11,6 +12,7 @@ declares.
 """
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 from collections.abc import Callable, Generator, Iterable, Iterator
@@ -19,6 +21,34 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lambda'))
+
+
+def scan_all(table: Any, on_page: Callable[[], None] | None = None, **kwargs: Any) -> Iterator[dict]:
+    """Every item a Scan returns, following LastEvaluatedKey; ``on_page`` called before each page (7.603.00)."""
+    while True:
+        if on_page is not None:
+            on_page()
+        response = table.scan(**kwargs)
+        yield from response.get('Items', [])
+        last_key = response.get('LastEvaluatedKey')
+        if not last_key:
+            return
+        kwargs['ExclusiveStartKey'] = last_key
+
+
+def one_table_backfill(argv: list[str] | None, *, description: str, table: str, writes: str) -> tuple[Any, bool]:
+    """A one-table backfill's command line: ``--<table>-table`` (required), ``--region``, ``--apply`` (writes
+    ``writes``; a dry run without it). The table (boto3, imported here so a script imports without AWS config) and
+    whether to apply."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(f'--{table}-table', required=True, help=f'the voc-{table} table name')
+    parser.add_argument('--region', help='AWS region (default: the configured one)')
+    parser.add_argument('--apply', action='store_true', help=f'write {writes} (default: dry run)')
+    args = vars(parser.parse_args(argv))
+    import boto3
+
+    name = args[f'{table}_table']
+    return boto3.session.Session(region_name=args['region']).resource('dynamodb').Table(name), bool(args['apply'])
 
 
 @contextmanager

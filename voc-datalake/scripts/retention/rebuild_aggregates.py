@@ -88,8 +88,9 @@ from pathlib import Path
 # `retention_common` puts `lambda/` on the path for shared.* and aggregator.*.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retention_common import resolve_tables, scan_all, table_parser
+from retention_common import resolve_tables, table_parser
 
+from operator_common import scan_all
 from shared.aggregate_rebuild import (
     METRIC_PREFIX,
     Plan,

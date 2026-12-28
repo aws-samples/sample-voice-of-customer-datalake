@@ -131,7 +131,7 @@ from jobs.retention import exports, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import PARTICIPANTS_WALKED, email_without_source, job_scope
-from shared.aws import is_conditional_check_failure
+from shared.aws import is_conditional_check_failure, update_unless_condition_fails
 from shared.digests import sha256_hex
 from shared.dynamo_paging import query_all
 from shared.engagement_common import is_id, normalize_email
@@ -251,28 +251,19 @@ def add_saved(view: Any, key: Mapping[str, str], entries: Sequence[str], ttl: in
 def take_off_saved(view: Any, key: Mapping[str, str], entry: str) -> bool:
     """``entry`` taken off the saved row's set; False when the row is gone (the condition fails, nothing is
     created)."""
-    try:
-        view.update_item(dict(key), UpdateExpression='DELETE #people :people',
-                         ConditionExpression='attribute_exists(pk)', ExpressionAttributeNames={'#people': SAVED_PEOPLE},
-                         ExpressionAttributeValues={':people': {entry}})
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-        return False
-    return True
+    return update_unless_condition_fails(view, dict(key), UpdateExpression='DELETE #people :people',
+                                         ConditionExpression='attribute_exists(pk)',
+                                         ExpressionAttributeNames={'#people': SAVED_PEOPLE},
+                                         ExpressionAttributeValues={':people': {entry}})
 
 
 def expire_saved(view: Any, key: Mapping[str, str], ttl: int) -> None:
     """An emptied saved row's ``ttl`` brought to ``ttl``; a row that names someone again keeps its own, a row that is
     gone stays gone."""
-    try:
-        view.update_item(dict(key), UpdateExpression='SET #ttl = :ttl',
-                         ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#people)',
-                         ExpressionAttributeNames={'#ttl': 'ttl', '#people': SAVED_PEOPLE},
-                         ExpressionAttributeValues={':ttl': ttl})
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
+    update_unless_condition_fails(view, dict(key), UpdateExpression='SET #ttl = :ttl',
+                                  ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#people)',
+                                  ExpressionAttributeNames={'#ttl': 'ttl', '#people': SAVED_PEOPLE},
+                                  ExpressionAttributeValues={':ttl': ttl})
 
 
 def guard_address(value: object) -> str | None:

@@ -15,7 +15,6 @@ its own members. A directory or membership read that fails leaves that person ou
 """
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
@@ -24,13 +23,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.agent_decision_mail import language_of
 from shared.aws import get_cognito_idp_client
-from shared.briefing_store import USER_POOL_ENV
 from shared.dynamo_values import text_field
 from shared.exceptions import ConfigurationError, ValidationError
 from shared.logging import logger
 from shared.ops_alerts import normalize_email
 from shared.project_access import ADMIN_GROUP
 from shared.request_workspace import current_role
+from shared.user_pool_calls import user_pool_call
 from shared.workspace import WORKSPACE_ADMIN
 from shared.ws_repo import WorkspaceScope
 
@@ -53,17 +52,7 @@ class DirectoryUnavailable(Exception):
 
 def _directory(operation: str, **kwargs: Any) -> dict | None:
     """Cognito's answer, None for an account that is gone."""
-    pool = os.environ.get(USER_POOL_ENV, '')
-    if not pool:
-        raise DirectoryUnavailable('USER_POOL_ID is not configured')
-    try:
-        return getattr(get_cognito_idp_client(), operation)(UserPoolId=pool, **kwargs)
-    except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') == 'UserNotFoundException':
-            return None
-        raise DirectoryUnavailable(operation) from exc
-    except BotoCoreError as exc:
-        raise DirectoryUnavailable(operation) from exc
+    return user_pool_call(get_cognito_idp_client(), operation, DirectoryUnavailable, **kwargs)
 
 
 def plain_address(value: object) -> str | None:

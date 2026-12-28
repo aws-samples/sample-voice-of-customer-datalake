@@ -31,15 +31,12 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import exports, workspaces
-from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging
+from jobs.retention.deidentify import RowRecord, read_row, record_key, rewrite_row
 from shared.aws import is_conditional_check_failure
 from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.product_fields import STRING_FIELDS
-from shared.project_walk import merged, query_page, sort_key
 from shared.retention import PRODUCT_TEXT_COUNTER
-from shared.scoped_query import SK_EQUALS
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, OutOfScopeError, WorkspaceScope
 
 __all__ = ['ProductTextEraser']
@@ -133,30 +130,15 @@ class ProductTextEraser:
 
     def erase(self, scope: WorkspaceScope | None, row: Mapping[str, Any], kind: str, ref: str) -> bool:
         """Rewrite one product row (the module docstring, "The writes"); whether it was changed."""
-        job = self._run.get('job_id') or self._run['run_id']
         record_kind = f'product_{kind}'
-        record = f'{record_kind}#{ref}#{job}' if scope is None else f'{scope.ws}#{record_kind}#{ref}#{job}'
         key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-        current: Mapping[str, Any] = row
-        for _try in range(MAX_TRIES):
-            found = self.changes(kind, current)
-            if not found:
-                return False
-            if scope is not None:
-                exports.note_workspace(self._run, scope, self._aggregates)
-            self._record(scope, record_kind, record, 'deidentifying')
-            if self._write(scope, current, found):
-                self._record(scope, record_kind, f'{record}#done', 'deidentified')
-                workspaces.count(self._run, PRODUCT_TEXT_COUNTER)
-                return True
-            rows, _ = query_page(table_view(scope, self._projects), key['pk'], None, ConsistentRead=True,
-                                 **merged(sort_key(SK_EQUALS, {':sk': key['sk']}), _projection(kind)))
-            if not rows:
-                return False
-            current = rows[0]
-        if self.changes(kind, current):
-            raise RowKeptChanging('A product row kept changing while an address was being erased from it')
-        return False
+        recorded = RowRecord(self._run, self._aggregates,
+                             lambda sk, action: self._record(scope, record_kind, sk, action),
+                             record_key(self._run, scope, record_kind, ref), PRODUCT_TEXT_COUNTER)
+        return rewrite_row(row, scope, recorded, changes=lambda current: self.changes(kind, current) or None,
+                           write=lambda current, found: self._write(scope, current, found),
+                           reread=lambda: read_row(table_view(scope, self._projects), key, _projection(kind)),
+                           what='A product row')
 
     def _write(self, scope: WorkspaceScope | None, row: Mapping[str, Any], found: Mapping[str, Any]) -> bool:
         """One UpdateItem of the changed attributes, each conditioned on its value as read; False when the row changed

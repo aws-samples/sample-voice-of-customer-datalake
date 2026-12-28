@@ -32,6 +32,7 @@ from boto3.dynamodb.conditions import ConditionBase
 
 from shared.batch_get import BATCH_GET_MAX_KEYS, batch_get_all
 from shared.channel_index import ChannelIndexUnavailable, walk_channel
+from shared.dynamo_paging import read_capped
 from shared.logging import logger
 from shared.time_budget import WalkBudget
 from shared.usefulness import BAND_RANK, USEFULNESS_FIELD, stored_band
@@ -135,16 +136,8 @@ def _read_partition(
     }
     if row_condition is not None:
         kwargs['FilterExpression'] = row_condition
-    rows: list[dict] = []
-    while True:
-        response = table.query(**kwargs)
-        rows.extend(response.get('Items', []))
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return rows[:room], len(rows) > room
-        if len(rows) >= room or budget.exhausted():
-            return rows[:room], True
-        kwargs['ExclusiveStartKey'] = last_key
+    return read_capped(lambda request: table.query(**request), kwargs, room, budget.exhausted,
+                       lambda page: page.get('Items', []))
 
 
 def read_pool(

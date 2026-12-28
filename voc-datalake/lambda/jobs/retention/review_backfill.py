@@ -227,21 +227,31 @@ def _next_scope(tables: Mapping[str, Any], here: dict[str, Any]) -> dict[str, An
     return {**here, 'ws': page[0], 'page': page[1:], 'part': 0, 'from': None}
 
 
+def _carried_part(carried: object, count: int, refusal: str) -> int:
+    """A carried part number (the state row brings it back as a Decimal) under ``count``; ValueError otherwise."""
+    part = int(carried) if isinstance(carried, Decimal) and carried == int(carried) else carried
+    if isinstance(part, bool) or not isinstance(part, int) or not 0 <= part < count:
+        raise ValueError(refusal)
+    return part
+
+
+def _index_memory_page(tables: Mapping[str, Any], scope: WorkspaceScope | None, partition: str,
+                       start: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """One Query page of a memory status partition from ``start``, each memory indexed; where the next starts."""
+    rows, following = query_page(table_view(scope, tables['memory']), partition, start, partition_attribute='gsi1pk',
+                                 IndexName=MEMORY_BY_STATUS_INDEX, Limit=PAGE, **_KEYS)
+    for row in rows:
+        index_memory_row(tables, row, scope)
+    return following
+
+
 def _memory_page(tables: Mapping[str, Any], here: dict[str, Any]) -> dict[str, Any] | None:
     """One Query page of the memory walk; its next state, None once done."""
     ws = here.get('ws')
     scope = scope_from_message({WORKSPACE_FIELD: ws}) if ws else None
     parts = _memory_partitions(scope)
-    carried = here.get('part', 0)
-    # The state row comes back from DynamoDB with its numbers as Decimal.
-    part = int(carried) if isinstance(carried, Decimal) and carried == int(carried) else carried
-    if isinstance(part, bool) or not isinstance(part, int) or not 0 <= part < len(parts):
-        raise ValueError('a carried memory walk is not one')
-    rows, following = query_page(table_view(scope, tables['memory']), parts[part],
-                                 checked_key(here.get('from')), partition_attribute='gsi1pk',
-                                 IndexName=MEMORY_BY_STATUS_INDEX, Limit=PAGE, **_KEYS)
-    for row in rows:
-        index_memory_row(tables, row, scope)
+    part = _carried_part(here.get('part', 0), len(parts), 'a carried memory walk is not one')
+    following = _index_memory_page(tables, scope, parts[part], checked_key(here.get('from')))
     if following is not None:
         return {**here, 'from': following}
     if part + 1 < len(parts):
@@ -347,15 +357,8 @@ def _owners_page(tables: Mapping[str, Any], scope: WorkspaceScope, here: dict[st
 def _workspace_memory_page(tables: Mapping[str, Any], scope: WorkspaceScope, here: dict[str, Any]) -> dict | None:
     """One Query page of the workspace's own memory status partitions (each memory indexed); None once done."""
     parts = _memory_partitions(scope)
-    part = here['mpart']
-    if isinstance(part, Decimal) and part == int(part):
-        part = int(part)
-    if isinstance(part, bool) or not isinstance(part, int) or not 0 <= part < len(parts):
-        raise ValueError(_BAD_WORKSPACE_PART)
-    rows, following = query_page(table_view(scope, tables['memory']), parts[part], here['from'],
-                                 partition_attribute='gsi1pk', IndexName=MEMORY_BY_STATUS_INDEX, Limit=PAGE, **_KEYS)
-    for row in rows:
-        index_memory_row(tables, row, scope)
+    part = _carried_part(here['mpart'], len(parts), _BAD_WORKSPACE_PART)
+    following = _index_memory_page(tables, scope, parts[part], here['from'])
     if following is not None:
         return {**here, 'mpart': part, 'from': following}
     return {**here, 'mpart': part + 1, 'from': None} if part + 1 < len(parts) else None

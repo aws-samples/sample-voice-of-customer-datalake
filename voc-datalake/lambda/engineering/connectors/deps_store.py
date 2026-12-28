@@ -23,9 +23,9 @@ from typing import Any, Final, Protocol
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from engineering.connectors.cache import CacheFailed
+from engineering.connectors.cache import CacheFailed, created_once
 from engineering.connectors.cache_layout import EntryFile, EntryRefused
-from engineering.workspace.store import WRITE_BACKOFF_S, WRITE_TRIES, read_refusal
+from engineering.workspace.store import read_refusal
 from shared.digests import checksum_header
 
 #: The event of a dependency fill (``cache.lambda_handler`` routes it on its ``mode``).
@@ -109,21 +109,7 @@ class S3DepsStore:
     def _created(self, put: Callable[[], object]) -> bool:
         """``put`` once it lands: False on 412 (the key was taken), tried again after a short wait on S3's 409 (another
         conditional write of it still in flight), at most ``WRITE_TRIES`` times, as the checkout cache's READY is."""
-        for attempt in range(1, WRITE_TRIES + 1):
-            try:
-                put()
-            except ClientError as error:
-                code = str(error.response.get('Error', {}).get('Code'))
-                if code in {'PreconditionFailed', '412'}:
-                    return False
-                if code in {'ConditionalRequestConflict', '409'} and attempt < WRITE_TRIES:
-                    self.sleep(WRITE_BACKOFF_S * attempt)
-                    continue
-                raise CacheFailed(WRITE_FAILED) from None
-            except (BotoCoreError, OSError):
-                raise CacheFailed(WRITE_FAILED) from None
-            return True
-        raise CacheFailed(WRITE_FAILED)   # (not reached: the loop answers)
+        return created_once(put, self.sleep, WRITE_FAILED)
 
 
 def deps_event(connection: str, lockfile_hash: str, generation: int, kind: str, hand_overs: int = 0) -> dict[str, Any]:

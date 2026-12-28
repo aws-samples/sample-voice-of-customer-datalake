@@ -30,6 +30,7 @@ from email.utils import parseaddr
 from typing import Final
 
 from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
+from shared.timestamps import months_between
 from shared.ws_repo import (
     WorkspaceScope,
     s3_prefix,
@@ -215,9 +216,4 @@ def erasure_days(today: date, days: int = SENDER_ERASURE_DAYS) -> list[str]:
 def erasure_months(today: date) -> list[str]:
     """Every ``YYYY-MM`` from ``RAW_COPIES_FIRST_MONTH`` to ``today``'s, oldest first: the raw copies rows an erasure
     by email reads (empty before the first month)."""
-    year, month = (int(part) for part in RAW_COPIES_FIRST_MONTH.split('-'))
-    months: list[str] = []
-    while (year, month) <= (today.year, today.month):
-        months.append(f'{year:04d}-{month:02d}')
-        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
-    return months
+    return months_between(RAW_COPIES_FIRST_MONTH, f'{today.year:04d}-{today.month:02d}')

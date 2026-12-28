@@ -22,7 +22,7 @@ from shared.category_access import CategoryScope
 from shared.metric_keys import SENTIMENT_PREFIX
 from shared.pii_redaction import redact_text
 from shared.radar_counts import ReviewCounts, review_counts, side_view
-from shared.radar_ours import sourced_category_sides, sourced_overall
+from shared.radar_ours import sentiment_sums, sourced_category_sides, sourced_overall
 from shared.radar_reviews import same_review_key
 from shared.radar_store import (
     SENTIMENT_LABELS,
@@ -275,10 +275,7 @@ def _our_category_pk(category: str, label: str) -> str:
 def _category_sum(table: Any, pk_of: Callable[[str, str], str], categories: Iterable[str], start: date,
                   end: date, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """One side summed over ``categories``' per-category sentiment counters (``pk_of(category, label)``)."""
-    names = list(categories)
-    return side_view({label: sum(int(sum_counter(table, pk_of(category, label), start, end, workspace=workspace))
-                                 for category in names)
-                      for label in SENTIMENT_LABELS})
+    return side_view(sentiment_sums(table, pk_of, categories, start, end, workspace))
 
 
 def _their_overall(radar_table: Any, brand: str, visible: list[str], start: date, end: date, scope: CategoryScope,

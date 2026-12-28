@@ -25,28 +25,24 @@ Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``.
 """
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import aggregates_check as results
 from shared.aggregates_recount import day_items, mismatches, recount_day, stored_rows
 from shared.aws import failure_code, invoke_lambda_async
-from shared.dynamo_paging import iter_query
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import branch_closed_because, deployment_branch_closed
-from shared.platform_workspaces import LISTING_PK
-from shared.scheduled_runs import recorded_run
+from shared.scheduled_runs import RunClocks, recorded_run, seconds_left
 from shared.tables import env_tables
-from shared.workspace_ids import ACTIVE, is_workspace_id
-from shared.ws_repo import WorkspaceScope, scope_from_message
+from shared.workspace_listing import active_listed_ids
+from shared.ws_repo import WorkspaceScope
 
 JOB: Final = 'aggregates_check'
 SERVICE: Final = 'voc-aggregates-check'
@@ -66,28 +62,20 @@ class CheckIncomplete(RuntimeError):
 
 
 @dataclass(frozen=True)
-class Check:
+class Check(RunClocks):
     """What a run reaches, injected: the three tables (boto3 Tables), the clocks and the hand-over."""
 
     feedback: Any
     aggregates: Any
     workspaces: Any
-    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
-    #: Seconds left of the invocation (the Lambda context's).
-    remaining: Callable[[], float] = field(default=lambda: float('inf'))
-    monotonic: Callable[[], float] = time.monotonic
     #: Starts the next invocation with an event (the function's own async invoke).
     hand_over: Callable[[dict[str, Any]], Any] = field(default=lambda _event: None)
 
 
 def _active_workspaces(table: Any) -> list[WorkspaceScope]:
     """Every active workspace, from the listing partition (an id and a status only)."""
-    rows = iter_query(table, {'KeyConditionExpression': Key('pk').eq(LISTING_PK),
-                              'ProjectionExpression': '#ws, #status', 'Select': 'SPECIFIC_ATTRIBUTES',
-                              'ExpressionAttributeNames': {'#ws': 'workspace_id', '#status': 'status'}})
     # (the scope built by the workspace layer from the row's own id, shared/ws_repo.py ``scope_from_message``)
-    return [scope_from_message(row) for row in rows
-            if row.get('status') == ACTIVE and is_workspace_id(row.get('workspace_id'))]
+    return active_listed_ids(table)
 
 
 def _day(event: dict[str, Any], now: datetime) -> str:
@@ -205,7 +193,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
     tables = env_tables(_TABLE_ENVS)
     check = Check(
         feedback=tables['FEEDBACK_TABLE'], aggregates=tables['AGGREGATES_TABLE'], workspaces=tables['WORKSPACES_TABLE'],
-        remaining=lambda: context.get_remaining_time_in_millis() / 1000,
+        remaining=seconds_left(context),
         hand_over=lambda next_event: invoke_lambda_async(context.function_name, next_event))
     # Recorded before the freeze is read, ended after, whatever happened (shared/scheduled_runs.py).
     with recorded_run(check.aggregates, JOB, context, datetime.now(UTC)):

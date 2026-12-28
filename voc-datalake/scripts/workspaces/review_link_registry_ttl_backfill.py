@@ -28,7 +28,6 @@ Usage (from voc-datalake/):
 """
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 import time
@@ -44,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside
 import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
 
 # isort: split
+from operator_common import one_table_backfill, scan_all
 from shared.document_share import REGISTRY_KEPT_AFTER_LINK_SECONDS, registry_ttl
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK, review_link_key
 from shared.review_share_audience import is_stored_share_id
@@ -73,12 +73,7 @@ def _registry_rows(table: Any) -> Iterator[dict[str, Any]]:
         'ProjectionExpression': '#pk, #sk',
         'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#ttl': 'ttl'},
         'ExpressionAttributeValues': {':registry': DEPLOYMENT_LINK_REGISTRY_PK}}
-    while True:
-        page = table.scan(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    yield from scan_all(table, **request)
 
 
 def _scope_of(partition: str) -> tuple[bool, WorkspaceScope | None]:
@@ -133,18 +128,12 @@ def run(table: Any, *, apply: bool, now: int | None = None) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description='Give each review link registry row written before 8.00.00 its ttl')
-    parser.add_argument('--projects-table', required=True, help='the voc-projects table name')
-    parser.add_argument('--region', help='AWS region (default: the configured one)')
-    parser.add_argument('--apply', action='store_true', help='write the ttl (default: dry run)')
-    args = parser.parse_args(argv)
-    import boto3  # deferred so the script imports (and its tests run) without AWS config
-
-    table = boto3.session.Session(region_name=args.region).resource('dynamodb').Table(args.projects_table)
-    report = run(table, apply=args.apply)
-    verb = 'set' if args.apply else 'would be set'
+    table, apply = one_table_backfill(argv, table='projects', writes='the ttl',
+                                      description='Give each review link registry row written before 8.00.00 its ttl')
+    report = run(table, apply=apply)
+    verb = 'set' if apply else 'would be set'
     print(f'{report.rows} registry rows with no ttl; {report.from_link} {verb} from their link; {report.link_gone} '
-          f'{verb} a month from now (link gone); {report.left} left' + ('' if args.apply else '; dry run'))
+          f'{verb} a month from now (link gone); {report.left} left' + ('' if apply else '; dry run'))
     return 0
 
 

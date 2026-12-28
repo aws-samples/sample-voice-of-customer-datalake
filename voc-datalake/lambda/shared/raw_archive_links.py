@@ -27,7 +27,7 @@ from botocore.exceptions import ClientError
 
 from shared import retention
 from shared.archive_keys import archive_key_stem
-from shared.aws import is_conditional_check_failure
+from shared.aws import is_conditional_check_failure, update_unless_condition_fails
 from shared.raw_versions import parse_item_key, raw_root
 
 __all__ = ['link_archive']
@@ -93,14 +93,10 @@ def _full_without(old: Mapping[str, Any], place: str) -> bool:
 
 
 def _mark_more(view: Any, key: dict[str, str], place: str) -> Outcome:
-    try:
-        view.update_item(key, UpdateExpression='SET #more = :yes',
-                         ConditionExpression=('attribute_exists(pk) AND size(#f) >= :cap AND NOT contains(#f, :one) '
-                                              'AND attribute_not_exists(#more)'),
-                         ExpressionAttributeNames={'#f': ALSO_ARCHIVED_ON, '#more': ARCHIVED_MORE},
-                         ExpressionAttributeValues={':yes': True, ':one': place, ':cap': MAX_ARCHIVE_FOLDERS})
-    except ClientError as again:
-        if not is_conditional_check_failure(again):
-            raise
-        return 'already'
-    return 'past_the_cap'
+    marked = update_unless_condition_fails(
+        view, key, UpdateExpression='SET #more = :yes',
+        ConditionExpression=('attribute_exists(pk) AND size(#f) >= :cap AND NOT contains(#f, :one) '
+                             'AND attribute_not_exists(#more)'),
+        ExpressionAttributeNames={'#f': ALSO_ARCHIVED_ON, '#more': ARCHIVED_MORE},
+        ExpressionAttributeValues={':yes': True, ':one': place, ':cap': MAX_ARCHIVE_FOLDERS})
+    return 'past_the_cap' if marked else 'already'

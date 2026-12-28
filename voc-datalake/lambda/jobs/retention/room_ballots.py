@@ -30,12 +30,11 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
-from jobs.retention.board_ballots import SOURCE, StartRecorded
+from jobs.retention.board_ballots import StartRecorded, record_stage
 from jobs.retention.board_partitions import BALLOTS, next_part, start_part
-from jobs.retention.copies import tombstone_record
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
-from jobs.retention.runs import MODE_ERASE, job_scope
+from jobs.retention.runs import MODE_ERASE
 from shared.aws import is_conditional_check_failure
 from shared.ingest_tables import table_view
 from shared.prioritization_ballots import ballots_pk
@@ -44,7 +43,6 @@ from shared.project_walk import query_page
 from shared.retention import BALLOT_FIELD, BOARD_BALLOTS_COUNTER
 from shared.scoped_keys import scoped_pk
 from shared.status_words import RECORDED
-from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['RoomBallotEraser', 'applies']
@@ -136,13 +134,4 @@ class RoomBallotEraser(StartRecorded):
 
     def _record(self, stage: str) -> None:
         """The job's record (``room#{job}``, or its outcome ``…#done``), put only if new: the job only."""
-        job = self._run.get('job_id') or self._run['run_id']
-        ref = f'room#{job}' if stage == 'start' else f'room#{job}#done'
-        item = tombstone_record(self._run, SOURCE, ref, SOURCE, now_iso(), job_scope(self._run),
-                                action='erasing' if stage == 'start' else 'erased')
-        try:
-            self._aggregates.put_item(Item={**item, 'kind': 'room_ballots'},
-                                      ConditionExpression='attribute_not_exists(pk)')
-        except ClientError as error:
-            if not is_conditional_check_failure(error):
-                raise
+        record_stage(self._aggregates, self._run, 'room', 'room_ballots', stage)

@@ -157,3 +157,14 @@ def checked_key(carried: object) -> dict[str, Any] | None:
     if not isinstance(carried, Mapping):
         raise ValueError('a carried key is not a map')
     return dict(carried) or None
+
+
+def checked_part(carried: object, start: Mapping[str, Any], cursors: tuple[str, ...], what: str) -> dict[str, Any]:
+    """A carried part of a walk's run state (None: a copy of ``start``), checked: exactly ``start``'s keys, a flag
+    ``listed`` and each of ``cursors`` a Query key (``checked_key``); ValueError naming ``what`` otherwise (a malformed
+    run state)."""
+    if carried is None:
+        return dict(start)
+    if not isinstance(carried, Mapping) or set(carried) != set(start) or not isinstance(carried['listed'], bool):
+        raise ValueError(f'a carried {what} is not one')
+    return {**carried, **{name: checked_key(carried[name]) for name in cursors}}

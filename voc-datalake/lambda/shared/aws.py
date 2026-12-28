@@ -102,6 +102,17 @@ def is_missing_s3_object(error: Exception) -> bool:
     return _s3_error_code(error) in S3_MISSING_KEY_CODES
 
 
+def get_object_or_none(s3: Any, bucket: str, key: str) -> dict[str, Any] | None:
+    """``s3.get_object`` of ``key``, or None when the object is not there (``is_missing_s3_object``); any other
+    refusal raises as boto3 raised it."""
+    try:
+        return s3.get_object(Bucket=bucket, Key=key)
+    except ClientError as error:
+        if is_missing_s3_object(error):
+            return None
+        raise
+
+
 def is_unlisted_missing_s3_object(error: Exception) -> bool:
     """``is_missing_s3_object`` for a role that holds no ``s3:ListBucket`` (the document generator's, 8.00.00): S3
     answers such a caller 403, never 404, for a key it may read that is not stored, and an ``s3:prefix`` condition
@@ -159,14 +170,15 @@ def cancelled_by_condition(error: Exception, index: int | None = None) -> bool:
     return 0 <= index < len(codes) and codes[index] == CONDITION_FAILED
 
 
-def update_unless_condition_fails(table: Any, **update_item: Any) -> bool:
-    """``table.update_item(**update_item)``; False when its condition refused the write.
+def update_unless_condition_fails(table: Any, *key: Any, **update_item: Any) -> bool:
+    """``table.update_item(*key, **update_item)`` (``key``: a workspace view's positional key, ``WorkspaceTable``);
+    False when its condition refused the write.
 
     For a guarded update whose refusal is an expected outcome (a lock already released, a
     newer run already stamped); every other ClientError / BotoCoreError propagates.
     """
     try:
-        table.update_item(**update_item)
+        table.update_item(*key, **update_item)
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False
@@ -432,6 +444,16 @@ def invoke_lambda_async(function_name: str, payload: dict) -> dict:
         InvocationType='Event',
         Payload=json.dumps(payload)
     )
+
+
+def invoke_json(client: Any, function_name: str, payload: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """A synchronous invoke of ``function_name`` through ``client`` (a Lambda client) with ``payload`` as JSON: the
+    answer's JSON object, or None when the function failed (``FunctionError``) or answered something else. A failed
+    call or an answer that is no JSON raises as boto3 and ``json`` raise it."""
+    response = client.invoke(FunctionName=function_name, InvocationType='RequestResponse',
+                             Payload=json.dumps(payload).encode('utf-8'))
+    body = json.loads(response['Payload'].read() or b'{}')
+    return None if response.get('FunctionError') or not isinstance(body, Mapping) else body
 
 
 def is_action_event(event: dict, action: str) -> bool:

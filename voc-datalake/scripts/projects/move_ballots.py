@@ -60,6 +60,7 @@ from botocore.exceptions import ClientError
 from operator_common import stack_output
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
+from shared.dynamo_paging import iter_query
 from shared.platform_workspaces import listing_ids_by_id_page
 from shared.prioritization_ballots import ballots_pk, is_ballot, merged_ballot, moved_key
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_BALLOT_WRITES_FIELD, ROW_SK_PREFIX, parse_ballot_sk
@@ -98,12 +99,7 @@ class Move:
 def _partition(table: Any, pk: str) -> Iterator[dict[str, Any]]:
     """Every item of ``pk``, strongly consistent."""
     request: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(pk), 'ConsistentRead': True}
-    while True:
-        page = table.query(**request)
-        yield from page.get('Items', [])
-        if not page.get('LastEvaluatedKey'):
-            return
-        request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    return iter_query(table, request)
 
 
 def _stored(table: Any, pk: str, sk: str) -> dict[str, Any] | None:

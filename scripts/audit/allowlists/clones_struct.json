@@ -27,7 +27,12 @@
     {
       "files": [
         "voc-datalake/scripts/mcp_tokens/backfill_creator_index.py",
-        "voc-datalake/scripts/memory/backfill_categories.py"
+        "voc-datalake/scripts/memory/backfill_categories.py",
+        "voc-datalake/scripts/conversations/backfill_conversants.py",
+        "voc-datalake/scripts/ops/board_legacy_accounts.py",
+        "voc-datalake/scripts/plugins/orphan_secret_keys.py",
+        "voc-datalake/scripts/projects/backfill_review_registries.py",
+        "voc-datalake/scripts/workspaces/migrate_discard.py"
       ],
       "name": "parse_args",
       "reason": "operator scripts: parse_args declares each script's own flags (env defaults, table names, --dry-run/--apply wording); the CloudFormation output lookups are one helper since scripts/operator_common.py (scripts/audit/stack_outputs.py follows its callers across files)"
@@ -40,9 +45,10 @@
         "voc-datalake/lambda/shared/draft_intent.py",
         "voc-datalake/lambda/shared/forms_v2.py",
         "voc-datalake/lambda/shared/forms_v2_draft.py",
-        "voc-datalake/lambda/shared/prioritization_axes.py"
+        "voc-datalake/lambda/shared/prioritization_axes.py",
+        "voc-datalake/lambda/shared/request_body.py"
       ],
-      "reason": "optional-field validators whose 400 wording and rules are each route's contract: form fields checked unstripped ('must be a string'), company-context lists ('may hold at most N entries'), dimension config lists raising ValueError ('At most N <what> are allowed'), draft intent text ('must be text' / 'is too long (at most N characters)', stripped after the check), Prioritization axis text (stripped before the check, '' -> None); one helper would need the type, exception, strip order and both messages as parameters; and since 7.55.00 the forms schema's own (shared/forms_v2.py, forms_v2_draft.py), which name the field path in their 400 (questions[2].required must be true or false) and import nothing but the standard library and two pure shared modules (portable to main)"
+      "reason": "optional-field validators whose 400 wording and rules are each route's contract: form fields checked unstripped ('must be a string'), company-context lists ('may hold at most N entries'), dimension config lists raising ValueError ('At most N <what> are allowed'), draft intent text ('must be text' / 'is too long (at most N characters)', stripped after the check), Prioritization axis text (stripped before the check, '' -> None); one helper would need the type, exception, strip order and both messages as parameters; and since 7.55.00 the forms schema's own (shared/forms_v2.py, forms_v2_draft.py), which name the field path in their 400 (questions[2].required must be true or false) and import nothing but the standard library and two pure shared modules (portable to main); and since 8.00.00 a selection list's cap (shared/request_body.py capped_list: 'must be a list of <kind>, got <type>' / 'must hold at most N entries', the wording of shared/api.py validate_string_list and shared/subcategory_scope.py)"
     },
     {
       "files": [
@@ -101,6 +107,89 @@
       ],
       "name": "holding_windows",
       "reason": "the inline seed's copy of the shared rule (it cannot import shared/); test_retention_defaults_born.py holds the two equal"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/connectors/github.py",
+        "voc-datalake/lambda/engineering/connectors/gitlab.py"
+      ],
+      "name": "_read_pulls",
+      "reason": "(8.00.00, G248) each host's pull request page read, as its history read (the _read_history entry): the same page shape over different query names (sort/direction vs order_by/sort), token kinds (GitHub's pull requests read token) and pagination (Link vs X-Next-Page); folding them would move the host's API into a parameter table"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/proposals/wire.py",
+        "voc-datalake/lambda/engineering/runtime/harness/coordinator.py"
+      ],
+      "name": "texts",
+      "reason": "a Lambda module and an image-only one: the harness (runtime/harness/, shipped in the agents' images with the standard library and the modules test_engineering_images.py lists, never engineering/proposals) checks a task's paths with the checkout's rule, the proposal writer a request's texts"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/benchmark/exchange.py",
+        "voc-datalake/lambda/engineering/skills/model.py"
+      ],
+      "name": "_text",
+      "reason": "a module the agents' images ship (benchmark/exchange.py, the benchmark runner's, test_engineering_images.py SHIPPED_BENCHMARK) and a Lambda one: each bounds a text with its own refusal (BenchmarkError vs SkillError); the image cannot import skills/model.py"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/benchmark/connection_cases.py",
+        "voc-datalake/lambda/engineering/board/model.py"
+      ],
+      "name": "_line",
+      "reason": "two different stores' row decoders that share only their shape (a typed item's fields read one by one): a connection's benchmark case line and a board task's move, each with its own fields and readers"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/proposals/wire.py",
+        "voc-datalake/lambda/shared/web_review_targets.py"
+      ],
+      "name": "_rate",
+      "reason": "unrelated: a proposal request's optional rate (a number, float) and a Web Reviews target's text field (a string or an int, stripped); they share only the read-check-convert shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/proposals/wire.py",
+        "voc-datalake/lambda/shared/agents_engineering_memory_routes.py"
+      ],
+      "name": "whole",
+      "reason": "unrelated: a proposal request's whole number (0 or more, ProposalRefused) and a memory route's version number (1 or more, a 400); they share only the bool-excluding int check"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/board/model.py",
+        "voc-datalake/lambda/engineering/runtime/kiro_models_run.py"
+      ],
+      "name": "view",
+      "reason": "unrelated: a board move as the board shows it and a Kiro models run's hand-over event; both build a dict of their fields with one optional key"
+    },
+    {
+      "files": [
+        "voc-datalake/scripts/workspaces/flag_editors_backfill.py",
+        "voc-datalake/scripts/workspaces/hidden_plans_listing_backfill.py",
+        "voc-datalake/scripts/workspaces/pin_form_ids_backfill.py",
+        "voc-datalake/scripts/workspaces/review_link_registry_ttl_backfill.py",
+        "voc-datalake/scripts/workspaces/plans_registry_backfill.py"
+      ],
+      "name": "main",
+      "reason": "operator scripts: main prints each backfill's own report (its counts and wording); the command line and the table are one helper since 8.00.00 (scripts/operator_common.py one_table_backfill), as parse_args' CloudFormation lookups are"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/jobs/adoption_rollup/handler.py",
+        "voc-datalake/lambda/jobs/aggregates_check/handler.py"
+      ],
+      "name": "lambda_handler",
+      "reason": "each scheduled job's entry point: its own tables and run object, then the one recorded run (shared/scheduled_runs.py recorded_run; their clocks RunClocks and seconds_left since 8.00.00); only the wiring's shape is alike"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/jobs/retention/product_text.py",
+        "voc-datalake/lambda/jobs/retention/project_people.py"
+      ],
+      "name": "erase",
+      "reason": "the product rows' and the project rows' de-identification since the loop is one (jobs/retention/deidentify.py rewrite_row, RowRecord, record_key, read_row, 8.00.00): each names its own record kind, counter, write and projection; what is left alike is the call's shape"
     }
   ]
 }

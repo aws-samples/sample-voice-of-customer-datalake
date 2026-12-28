@@ -15,7 +15,6 @@ release (no data, no configuration), so the answer is ETag-cacheable like every 
 from __future__ import annotations
 
 import json
-import re
 import sys
 from collections.abc import Iterable
 from functools import cache
@@ -23,6 +22,7 @@ from pathlib import Path
 from types import UnionType
 from typing import Any, Final, Union, get_args, get_origin
 
+from shared.catalogue_kit import described_entry, write_marked_sections
 from shared.enrichment_pending import PENDING
 from shared.feedback_catalogue_fields import FIELDS, STEPS, CatalogueField
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS
@@ -104,17 +104,7 @@ def _issue_sub_fields() -> list[dict[str, str]]:
 
 
 def _field_entry(field: CatalogueField, allowed: dict[str, list[str]]) -> dict[str, Any]:
-    entry: dict[str, Any] = {
-        'name': field.name,
-        'type': field.type,
-        'meaning': field.meaning,
-        'set_by': list(field.steps),
-        'always_present': field.always,
-        'key': field.key,
-        'pii': field.pii,
-        'under_redact': _UNDER_REDACT.get(field.name, 'kept'),
-        'under_summary_only': _under_summary_only(field.name),
-    }
+    entry = described_entry(field, _UNDER_REDACT.get(field.name, 'kept'), _under_summary_only(field.name))
     if field.name in allowed:
         entry['values'] = allowed[field.name]
     if field.name == 'dimensions':
@@ -168,19 +158,9 @@ def render_markdown() -> str:
     return '\n'.join([header, *(_row(entry) for entry in catalogue()['fields'])])
 
 
-_SECTION_RE: Final = re.compile(f'{re.escape(START_MARKER)}\n(.*?)\n?{re.escape(END_MARKER)}', re.DOTALL)
-
-
 def _write_doc() -> int:
-    doc = DOC_PATH.read_text(encoding='utf-8')
-    match = _SECTION_RE.search(doc)
-    if match is None:
-        sys.stderr.write(f'{DOC_PATH}: catalogue markers not found\n')
-        return 1
-    generated = f'{START_MARKER}\n{render_markdown()}\n{END_MARKER}'
-    DOC_PATH.write_text(doc[:match.start()] + generated + doc[match.end():], encoding='utf-8')
-    MOCK_PATH.write_text(mock_json(), encoding='utf-8')
-    return 0
+    return write_marked_sections(DOC_PATH, [(START_MARKER, END_MARKER, render_markdown(), 'catalogue')], MOCK_PATH,
+                                 mock_json())
 
 
 def mock_json() -> str:

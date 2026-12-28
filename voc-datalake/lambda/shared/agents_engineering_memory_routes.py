@@ -33,18 +33,17 @@ from datetime import date
 from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
-from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.agents_store import require_agents_table
 from shared.engineering_agent_runs import connection_row
 from shared.engineering_agents import engineering_client_and_table
 from shared.engineering_audit import audited
 from shared.engineering_gate import person_actor, require_engineering_on_admin
-from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceUnavailableError, ValidationError
+from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from shared.logging import logger, tracer
 from shared.project_access import Caller
 from shared.request_body import json_object_body
-from shared.route_answers import json_response, query_text
+from shared.route_answers import json_response, query_text, store_call
 from shared.timestamps import utc_today
 
 __all__ = ['app']
@@ -92,13 +91,8 @@ def _scope(connection: str, kind: object, role: object) -> Any:
 def _call[T](call: Callable[[], T], failed: str = 'the agents\' memory could not be read: retry') -> T:
     """``call()``, the store's refusals answered with their status and a failed call with 503."""
     from engineering.agent_memory.model import AgentMemoryError
-    try:
-        return call()
-    except AgentMemoryError as refused:
-        raise _STATUSES.get(refused.kind, ValidationError)(str(refused)[:500]) from None
-    except (ClientError, BotoCoreError) as exc:
-        logger.exception('engineering: an agent memory call failed')
-        raise ServiceUnavailableError(failed) from exc
+    return store_call(call, {AgentMemoryError: lambda refused: _STATUSES.get(refused.kind, ValidationError)(
+        str(refused)[:500])}, log='engineering: an agent memory call failed', failed=failed)
 
 
 def _store(caller: Caller) -> Any:

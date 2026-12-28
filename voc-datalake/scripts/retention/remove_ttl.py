@@ -48,8 +48,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from retention_common import is_conditional_failure as _is_conditional_failure
 from retention_common import resolve_tables, table_parser
-from retention_common import scan_all as _scan
 
+from operator_common import scan_all as _scan
 from operator_common import stack_output
 from shared.earliest_date import METRIC_META_PK, lower_watermark_request, parse_iso_date
 from shared.import_runs import LIST_PK as IMPORT_RUNS_PK

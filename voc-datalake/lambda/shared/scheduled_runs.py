@@ -27,8 +27,10 @@ job with no table to record in; a failed end is logged and the run's own outcome
 from __future__ import annotations
 
 import secrets
+import time
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
@@ -142,6 +144,21 @@ def invocation_window(context: Any, now: datetime) -> tuple[str, datetime]:
     """A Lambda invocation's run id (its request id) and when it can no longer be running (``now`` plus the time it
     has left before its timeout)."""
     return str(context.aws_request_id), now + timedelta(milliseconds=int(context.get_remaining_time_in_millis()))
+
+
+@dataclass(frozen=True, kw_only=True)
+class RunClocks:
+    """A scheduled job's injected clocks (its run object's base: jobs/aggregates_check, jobs/adoption_rollup)."""
+
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
+    #: Seconds left of the invocation (the Lambda context's).
+    remaining: Callable[[], float] = field(default=lambda: float('inf'))
+    monotonic: Callable[[], float] = time.monotonic
+
+
+def seconds_left(context: Any) -> Callable[[], float]:
+    """The seconds ``context``'s invocation has left, as a run's ``remaining`` clock reads them."""
+    return lambda: context.get_remaining_time_in_millis() / 1000
 
 
 def recorded_run(aggregates: Any | None, job: str, context: Any, now: datetime) -> AbstractContextManager[RunRow]:

@@ -8,8 +8,9 @@ import pytest
 from shared import adoption_rollup as ar
 from shared import adoption_validation as av
 from shared import project_validation as pv
-from shared.adoption_rollup import MonthBuckets, month_of, months_between, project_projection
+from shared.adoption_rollup import MonthBuckets, month_of, project_projection
 from shared.adoption_validation import REPORT_OUTCOME_KEY, REPORT_RESULTS_FIELD
+from shared.timestamps import months_between
 
 P = 'PROJECT#p1'
 

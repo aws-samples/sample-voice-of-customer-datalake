@@ -41,8 +41,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from retention_common import is_conditional_failure as _is_conditional_failure
 from retention_common import resolve_tables, table_parser
-from retention_common import scan_all as _scan
 
+from operator_common import scan_all as _scan
+from shared.aws import update_unless_condition_fails
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT
 from shared.review_date_index import item_index_keys, mark_key
 from shared.ws_repo import WorkspaceScope, scope_from_key
@@ -97,17 +98,11 @@ def _wanted(scope: WorkspaceScope | None, only: str) -> bool:
 
 def _set_keys(feedback: Any, row: dict, keys: dict[str, str]) -> bool:
     """One conditional UpdateItem: True when it set the keys, False when the condition refused it."""
-    try:
-        feedback.update_item(
-            Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #p = :p, #s = :s',
-            ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#p)',
-            ExpressionAttributeNames={'#p': REVIEW_DATE_INDEX_PARTITION, '#s': REVIEW_DATE_INDEX_SORT},
-            ExpressionAttributeValues={':p': keys[REVIEW_DATE_INDEX_PARTITION], ':s': keys[REVIEW_DATE_INDEX_SORT]})
-    except ClientError as error:
-        if not _is_conditional_failure(error):
-            raise
-        return False
-    return True
+    return update_unless_condition_fails(
+        feedback, Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #p = :p, #s = :s',
+        ConditionExpression='attribute_exists(pk) AND attribute_not_exists(#p)',
+        ExpressionAttributeNames={'#p': REVIEW_DATE_INDEX_PARTITION, '#s': REVIEW_DATE_INDEX_SORT},
+        ExpressionAttributeValues={':p': keys[REVIEW_DATE_INDEX_PARTITION], ':s': keys[REVIEW_DATE_INDEX_SORT]})
 
 
 def _visit(feedback: Any, row: dict, count: ScopeCount, scope: WorkspaceScope | None, *, apply: bool) -> None:

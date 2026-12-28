@@ -26,7 +26,7 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError, EndpointConnectionError
 
-from jobs.retention import handler, lineage, product_text, project_people, runs, workspaces
+from jobs.retention import deidentify, handler, lineage, product_text, project_people, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, PROJECTS_TABLE, erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.export_lists import noted_workspaces
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
@@ -600,7 +600,7 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         with patch.object(project_people.ProjectPeopleEraser, '_write', return_value=False) as write:
             result = _erase_by_email(aws, worker_context)
         assert result['status'] == 'failed'
-        assert write.call_count == project_people.MAX_TRIES
+        assert write.call_count == deidentify.MAX_TRIES
         job, audit = erasure_rows(aws, JOB_ID)
         assert (job['status'], job['error'], audit['error']) == ('failed', 'Run failed (RowKeptChanging)',
                                                                  'Run failed (RowKeptChanging)')
