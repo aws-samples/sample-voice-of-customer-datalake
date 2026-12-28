@@ -16,6 +16,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from shared.test.delta_world import delta_tables
+from shared.test.doc_draft_fixtures import S3Passthrough
 from shared.test.migrate_scripts import RAW_BUCKET, READY_DRY_RUN, copy_deployment, migrate_copy_script, rows_by_key
 
 HOLDER: Final = 'migration-m3-lib123'
@@ -217,14 +218,8 @@ def test_an_object_whose_source_still_has_a_version_is_never_deleted(script, dep
     assert (refused.value.reason, recorded, len(_versions(deployment, target))) == ('source_still_there', [], 1)
 
 
-class _Refusing:
+class _Refusing(S3Passthrough):
     """The bucket's client, S3 refusing every version's delete (a missing ``s3:DeleteObjectVersion``)."""
-
-    def __init__(self, s3: Any) -> None:
-        self._s3 = s3
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._s3, name)
 
     def delete_objects(self, **request: Any) -> dict[str, Any]:
         return {'Errors': [{'Key': o['Key'], 'Code': 'AccessDenied'} for o in request['Delete']['Objects']]}

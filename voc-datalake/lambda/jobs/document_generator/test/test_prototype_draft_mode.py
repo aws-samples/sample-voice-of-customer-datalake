@@ -39,6 +39,7 @@ from shared.prototype_incorporation import MAX_NOTE_CHARS, parse_pin_outcomes
 from shared.prototype_pins import WIDGET_START, inject_pin_widget, pin_form_id
 from shared.prototype_walkthrough import WALKTHROUGH_END, WALKTHROUGH_START, inject_walkthrough, walkthrough_block
 from shared.prototypes import prototype_draft_s3_key, prototype_s3_key
+from shared.test.doc_draft_fixtures import S3Passthrough
 from shared.test.moto_tables import create_pk_sk_table
 
 PROJECT = 'proj_1'
@@ -88,6 +89,12 @@ class World:
     def run(self, doc_config: dict) -> dict:
         from jobs.document_generator.handler import handle_job
         return handle_job({'project_id': PROJECT, 'job_id': JOB, 'doc_config': doc_config})
+
+    def set_on_row(self, name: str, value: Any) -> None:
+        """Set one attribute of the job's row, as an earlier attempt or a later step left it."""
+        self.jobs.update_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'},
+                              UpdateExpression='SET #n = :v', ExpressionAttributeNames={'#n': name},
+                              ExpressionAttributeValues={':v': value})
 
     def row(self) -> dict:
         return self.jobs.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'})['Item']
@@ -236,23 +243,23 @@ class TestADraft:
         config = world.job(base)
         world.run(config)
         world.converse.reset_mock()
-        world.jobs.update_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'},
-                               UpdateExpression='SET #s = :p', ExpressionAttributeNames={'#s': 'status'},
-                               ExpressionAttributeValues={':p': 'pending'})
+        world.set_on_row('status', 'pending')
 
         assert world.run(config) == {'success': True, 'draft_id': JOB}
         world.converse.assert_not_called()
 
-    def test_a_retry_that_finds_the_detail_but_no_object_drafts_again_so_the_two_match(self, world):
+    @pytest.mark.parametrize('listed', [True, False], ids=['listed', 'no_list_bucket'])
+    def test_a_retry_that_finds_the_detail_but_no_object_drafts_again_so_the_two_match(self, world, listed):
         """An earlier attempt stored its detail and stopped before its object: drafted again, once, and the
-        new detail replaces the old, so the summary describes the HTML that is stored."""
+        new detail replaces the old, so the summary describes the HTML that is stored. 8.00.00 (TENETS.md
+        tenet 6): with no ``s3:ListBucket`` (``no_list_bucket``) the missing object is a denial, read as missing."""
         base = world.base()
         config = world.job(base)
-        world.jobs.update_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'},
-                               UpdateExpression='SET #d = :d', ExpressionAttributeNames={'#d': 'draft'},
-                               ExpressionAttributeValues={':d': {'summary': 'Old: an earlier attempt'}})
+        world.set_on_row('draft', {'summary': 'Old: an earlier attempt'})
+        bucket = world.s3 if listed else _UnlistedBucket(world.s3)
 
-        assert world.run(config) == {'success': True, 'draft_id': JOB}
+        with patch('jobs.document_generator.handler._s3', return_value=bucket):
+            assert world.run(config) == {'success': True, 'draft_id': JOB}
 
         assert world.converse.call_count == 1
         assert world.draft_object()['Body'].read().decode() == HTML
@@ -274,15 +281,9 @@ class TestADraft:
         assert world.s3.list_objects_v2(Bucket=BUCKET, Prefix=f'prototypes/{PROJECT}/drafts/').get('KeyCount') == 0
 
 
-class _UnlistedBucket:
+class _UnlistedBucket(S3Passthrough):
     """The bucket as the job's role sees it since 8.00.00: no ``s3:ListBucket``, so S3 answers a read of a granted key
     that is not stored with 403 (``head_object`` a bare '403', ``get_object`` ``AccessDenied``), never 404."""
-
-    def __init__(self, s3: Any) -> None:
-        self._s3 = s3
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._s3, name)
 
     def head_object(self, **kwargs: Any) -> Any:
         return self._denied_when_missing('HeadObject', '403', lambda: self._s3.head_object(**kwargs))
@@ -302,19 +303,6 @@ class _UnlistedBucket:
 
 class TestADraftWithNoListBucket:
     """8.00.00 (TENETS.md tenet 6): the role lists no key names, so a missing object is a denial, read as missing."""
-
-    def test_a_retry_that_finds_the_detail_but_no_object_drafts_again(self, world):
-        base = world.base()
-        config = world.job(base)
-        world.jobs.update_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'JOB#{JOB}'},
-                               UpdateExpression='SET #d = :d', ExpressionAttributeNames={'#d': 'draft'},
-                               ExpressionAttributeValues={':d': {'summary': 'Old: an earlier attempt'}})
-
-        with patch('jobs.document_generator.handler._s3', return_value=_UnlistedBucket(world.s3)):
-            assert world.run(config) == {'success': True, 'draft_id': JOB}
-
-        assert world.converse.call_count == 1
-        assert world.draft_object()['Body'].read().decode() == HTML
 
     def test_a_base_whose_html_is_gone_ends_the_job_as_not_stored_without_a_model_call(self, world):
         base = world.base()
