@@ -82,8 +82,8 @@ has no band yet, and then rates the stored summary.
 
 ## Per-source counters
 
-The aggregator (`lambda/aggregator/handler.py`, `usefulness_bucket`) keeps one daily counter per source
-and band in `voc-aggregates`:
+The aggregator (`lambda/aggregator/handler.py`, through `usefulness_bucket` in `lambda/shared/counter_dimensions.py`)
+keeps one daily counter per source and band in `voc-aggregates`:
 
 ```
 pk = METRIC#daily_usefulness#<source_platform>#<band>    sk = YYYY-MM-DD    count

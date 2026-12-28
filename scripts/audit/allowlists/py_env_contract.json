@@ -309,16 +309,6 @@
       "reason": "The proposals writer's lessons go through agent memory's statement hygiene (agent_memory/model.py clean_statement calls redact_text without a language, so Comprehend never runs); no Comprehend grant on it. Only with the engineering agents (on by default, off with -c engineeringAgents=false)."
     },
     {
-      "key": "VocProcessingStack/AggregatesCheckWorkerAggregatesCheck*::IDEMPOTENCY_TABLE",
-      "kind": "read-never-set",
-      "reason": "Read at import by lambda/aggregator/handler.py, whose counter rows the recount and the rebuild reuse (shared/aggregate_rebuild.py aggregator_module, as scripts/retention/rebuild_aggregates.py does); neither writes a stream claim, so the '' default is never used."
-    },
-    {
-      "key": "VocProcessingStack/AggregatesRebuildWorkerAggregatesRebuild*::IDEMPOTENCY_TABLE",
-      "kind": "read-never-set",
-      "reason": "Read at import by lambda/aggregator/handler.py, whose counter rows the recount and the rebuild reuse (shared/aggregate_rebuild.py aggregator_module, as scripts/retention/rebuild_aggregates.py does); neither writes a stream claim, so the '' default is never used."
-    },
-    {
       "key": "VocProcessingStack/AgentRuntimeAgentNodes*::WORKSPACES_TABLE",
       "kind": "read-never-set",
       "reason": "Reached by name only: shared/project_request_scope.py's routes helper workspace_members (request_workspace.current_members), which no agent node calls; the nodes act in a workspace through the domain APIs they invoke, which read the membership themselves."

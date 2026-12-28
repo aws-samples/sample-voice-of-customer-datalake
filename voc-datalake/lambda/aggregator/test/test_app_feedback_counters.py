@@ -13,12 +13,13 @@ from moto import mock_aws
 
 from aggregator import handler
 from aggregator.handler import (
-    APP_FEEDBACK_SENTINEL_FIELD,
     counter_dimensions,
     counter_keys,
     process_modified_feedback,
     process_new_feedback,
 )
+from shared.counter_dimensions import image_score
+from shared.metric_keys import APP_FEEDBACK_SENTINEL_FIELD
 from shared.test.moto_tables import create_pk_sk_table
 
 DAY = '2026-11-20'
@@ -34,13 +35,13 @@ def test_an_app_feedback_item_has_no_counter_and_no_score(tags):
     item = {**ITEM, 'tags': tags}
     assert counter_dimensions(item) == [('METRIC#daily_total', APP_FEEDBACK_SENTINEL_FIELD)]
     assert counter_keys(item, DAY) == {SENTINEL}
-    assert handler._image_score(item) == Decimal('0')
+    assert image_score(item) == Decimal('0')
 
 
 def test_any_other_item_is_counted_as_before():
     pks = {pk for pk, _ in counter_dimensions(ITEM)}
     assert {'METRIC#daily_total', 'METRIC#daily_tag#beta'} <= pks
-    assert handler._image_score(ITEM) == Decimal('-0.5')
+    assert image_score(ITEM) == Decimal('-0.5')
 
 
 def test_an_arrival_writes_only_its_claim_and_its_day_s_sentinel():

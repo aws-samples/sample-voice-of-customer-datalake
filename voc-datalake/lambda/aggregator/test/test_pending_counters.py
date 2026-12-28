@@ -26,7 +26,7 @@ def test_a_pending_item_counts_in_its_day_s_total_and_its_source_only():
 
 
 def test_it_adds_no_score_to_the_average():
-    assert handler._image_score(PENDING) == Decimal('0')
+    assert handler.image_score(PENDING) == Decimal('0')
 
 
 def test_an_enriched_item_is_counted_as_before():

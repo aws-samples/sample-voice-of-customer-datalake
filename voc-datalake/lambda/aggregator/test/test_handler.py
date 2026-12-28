@@ -2584,13 +2584,13 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
         from aggregator.handler import (
             SENTIMENT_AVG_PK,
             _average_transaction_item,
-            _image_score,
             counter_keys,
             counter_transaction_items,
+            image_score,
         )
 
         items = counter_transaction_items(counter_keys(item, self.DATE))
-        score = _image_score(item)
+        score = image_score(item)
         if score:
             items.append(_average_transaction_item(SENTIMENT_AVG_PK, self.DATE, score))
         return [_wire(entry) for entry in items]

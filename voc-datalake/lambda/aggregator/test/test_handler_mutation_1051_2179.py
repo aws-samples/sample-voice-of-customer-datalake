@@ -26,7 +26,8 @@ import pytest
 from botocore.exceptions import ClientError
 
 from aggregator import handler
-from aggregator.handler import CounterWrite, apply_counter_keys, counter_dimensions, subcategory_bucket
+from aggregator.handler import CounterWrite, apply_counter_keys, counter_dimensions
+from shared.counter_dimensions import subcategory_bucket
 
 if TYPE_CHECKING:
     from botocore.exceptions import _ClientErrorResponseTypeDef

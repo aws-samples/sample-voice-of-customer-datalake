@@ -7,6 +7,7 @@ import pytest
 
 from aggregator import handler
 from aggregator.test.aggregator_fixtures import stream_record
+from shared.metric_keys import TAG_PREFIX
 
 DATE = '2026-10-18'
 BASE = {
@@ -62,14 +63,14 @@ def test_an_insert_hands_the_counters_its_type_and_tags():
     item = process.call_args.args[0]
     counters = set(handler.counter_dimensions(item))
     assert {(pk, field) for pk, _date, field in TYPE_COUNTERS} <= counters
-    assert {(f'{handler.TAG_PREFIX}beta', 'count'), (f'{handler.TAG_PREFIX}vip', 'count')} <= counters
+    assert {(f'{TAG_PREFIX}beta', 'count'), (f'{TAG_PREFIX}vip', 'count')} <= counters
 
 
 def test_a_modify_that_changes_the_tags_moves_their_rows(writes):
     handler.record_handler(stream_record('MODIFY', old={**BASE, 'tags': ['beta']}, new={**BASE, 'tags': ['vip']}))
 
-    assert {key for sign, key in writes if sign == -1} == {(f'{handler.TAG_PREFIX}beta', DATE, 'count')}
-    assert {key for sign, key in writes if sign == 1} == {(f'{handler.TAG_PREFIX}vip', DATE, 'count')}
+    assert {key for sign, key in writes if sign == -1} == {(f'{TAG_PREFIX}beta', DATE, 'count')}
+    assert {key for sign, key in writes if sign == 1} == {(f'{TAG_PREFIX}vip', DATE, 'count')}
 
 
 @pytest.mark.parametrize('dimensions', [

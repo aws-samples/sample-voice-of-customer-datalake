@@ -239,11 +239,16 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/agents/store.py': (3, {'Table': 1}),  # 3g3-r2a: every key in the run's bound scope
     # Both paths since the aggregator's slice: a workspace's record writes through `ws_table` (its keys from
     # shared/metric_keys.py `metric_partition`); METRIC#urgent moved to metric_keys (URGENT_PK). Left: the
-    # category+sentiment prefix and the module-level voc-aggregates / voc-idempotency tables.
+    # module-level voc-aggregates / voc-idempotency tables (the category+sentiment prefix moved with the counter
+    # derivation to shared/counter_dimensions.py, 8.00.00).
     # transact: the arrival and reversal transactions (each Update checked by `WorkspaceTable.check_update` first).
     # Table: 3 since 4d-1, the third voc-workspaces, read only for a workspace's META status
     # (shared/ws_repo.py `workspace_is_active`, the control plane, not a data-path table).
-    'lambda/aggregator/handler.py': (2, {'METRIC#': 1, 'Table': 3, 'meta.client': 2, 'transact': 2}),
+    'lambda/aggregator/handler.py': (2, {'Table': 3, 'meta.client': 2, 'transact': 2}),
+    # (8.00.00) The aggregator's counter derivation, moved from aggregator/handler.py with its one literal: the
+    # category+sentiment pk `counter_dimensions` names (the aggregator and the counters' rebuild key it through
+    # shared/metric_keys.py `metric_partition` when they write).
+    'lambda/shared/counter_dimensions.py': (2, {'METRIC#': 1}),
     # Its three Table calls since 7.35.00: the engineering views' handles (voc-engineering, the engineering rows of
     # voc-agents), with the engineering agents (on by default, off with -c engineeringAgents=false); see the engineering modules' entries below. Two more since
     # 7.50.00: the readiness checks' voc-engineering and voc-watermarks (the Issues source's watermarks, read only).

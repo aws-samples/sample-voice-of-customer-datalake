@@ -362,7 +362,7 @@ A stream record whose `pk` is `WS#{ws}#…` is counted into that workspace's own
 but names no workspace is left out of every counter (`AggregatorWorkspaceRecordsSkipped`).
 
 The aggregator applies one counter update per dimension (`counter_dimensions` in
-`voc-datalake/lambda/aggregator/handler.py`; the number varies with the item and the list is
+`voc-datalake/lambda/shared/counter_dimensions.py`, which the counters' rebuild reads too; the number varies with the item and the list is
 designed to be extended) plus a running average per feedback record. Two families count per source (8.00.00):
 `METRIC#daily_source_category_sentiment#{source}#{cat}#{label}`, each category and sentiment pair (the Radar
 comparison's "us" side, and a threshold trigger over `scope.sources` per category), and

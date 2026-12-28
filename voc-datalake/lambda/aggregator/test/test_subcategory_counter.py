@@ -1,7 +1,9 @@
 """The per-subcategory daily counter the agent heartbeat's threshold trigger reads."""
 import pytest
 
-from aggregator.handler import SUBCATEGORY_PREFIX, counter_dimensions, counter_keys, subcategory_bucket
+from aggregator.handler import counter_dimensions, counter_keys
+from shared.counter_dimensions import subcategory_bucket
+from shared.metric_keys import SUBCATEGORY_PREFIX
 
 ROW = ('METRIC#daily_subcategory#shipping#late', 'count')
 

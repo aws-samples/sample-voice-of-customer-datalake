@@ -112,7 +112,7 @@ def finite_number_in(value: object) -> Decimal | None:
     range (``'1E200'``, ``'1E400'``, ``'1E-400'``), or one boto3 would refuse to send (more than 38 significant digits,
     or a zero with an exponent past N's, ``'0E-200'``).
 
-    The one rule for a number a replay stored as text (#600): the aggregator's ``_image_score`` and Problem Analysis
+    The one rule for a number a replay stored as text (#600): the aggregator's ``image_score`` (shared/counter_dimensions.py) and Problem Analysis
     (``shared/problem_aggregation.py``) read a text ``sentiment_score`` through it. It parses with boto3's own
     ``DYNAMODB_CONTEXT`` (which refuses a rounded, clamped, overflowing or underflowing value) and holds the result to
     N's documented sizes. That is the bound both readers need: DynamoDB refuses an operand outside it, and inside it a

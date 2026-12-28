@@ -103,6 +103,10 @@ from shared.feedback import PERSONA_FIELD, PERSONA_PREFIX, PERSONA_UNKNOWN
 # processor into the module it shares with the category-reprocess worker.
 PROCESSOR_SOURCE = 'lambda/shared/categorization.py'
 AGGREGATOR_SOURCE = 'lambda/aggregator/handler.py'
+# Where `counter_dimensions` lives (8.00.00: moved out of the aggregator so the counters' rebuild reads it without
+# importing a handler); the aggregator imports it from there.
+DIMENSIONS_SOURCE = 'lambda/shared/counter_dimensions.py'
+DIMENSIONS_MODULE = 'shared.counter_dimensions'
 # The one derivation both Lambdas call, and so the one place the field is READ. The
 # pin below follows it here rather than staying on `counter_dimensions`, which no
 # longer names the field at all — see that function for why it moved.
@@ -206,12 +210,16 @@ def _aggregator_derives_the_bucket_through_the_shared_function() -> bool:
     the aggregator actually calls it. A `counter_dimensions` that re-derived the
     bucket itself would leave that pin passing over a module that had drifted.
     """
-    tree = ast.parse(_read(AGGREGATOR_SOURCE))
+    aggregator = ast.parse(_read(AGGREGATOR_SOURCE))
+    assert any(isinstance(node, ast.ImportFrom) and node.module == DIMENSIONS_MODULE
+               and DIMENSIONS_FUNCTION in {alias.name for alias in node.names} for node in ast.walk(aggregator)), (
+        f'{AGGREGATOR_SOURCE} does not import {DIMENSIONS_FUNCTION} from {DIMENSIONS_MODULE}.')
+    tree = ast.parse(_read(DIMENSIONS_SOURCE))
     functions = [node for node in ast.walk(tree)
                  if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                  and node.name == DIMENSIONS_FUNCTION]
     assert len(functions) == 1, (
-        f'Expected exactly one {DIMENSIONS_FUNCTION} in {AGGREGATOR_SOURCE}; found '
+        f'Expected exactly one {DIMENSIONS_FUNCTION} in {DIMENSIONS_SOURCE}; found '
         f'{len(functions)}.'
     )
     body = functions[0].body[1:]  # drop the docstring; a mention is not a call
@@ -262,7 +270,7 @@ class TestThePersonaCounterReadsAFieldThatExists:
         passing on a `shared/feedback.py` nothing consults.
         """
         assert _aggregator_derives_the_bucket_through_the_shared_function(), (
-            f'{AGGREGATOR_SOURCE}::{DIMENSIONS_FUNCTION} does not call '
+            f'{DIMENSIONS_SOURCE}::{DIMENSIONS_FUNCTION} does not call '
             f'{BUCKET_FUNCTION}. The write side and `metrics_handler`\'s scan path '
             f'must compute the bucket with ONE function, or the closed value space '
             f'the rebuild\'s zeroing of old-axis rows depends on is only true on one side.'

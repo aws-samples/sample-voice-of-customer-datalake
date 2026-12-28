@@ -95,7 +95,9 @@ from shared.feedback import PERSONA_PREFIX, PERSONA_UNKNOWN, persona_bucket
 
 # test/ → api/ → lambda/ → voc-datalake/, then the two files that share the axis.
 _REPO = Path(__file__).resolve().parents[3]
-AGGREGATOR_SOURCE = 'lambda/aggregator/handler.py'
+# The aggregator's side: its counter derivation (8.00.00: shared/counter_dimensions.py, which the aggregator imports;
+# aggregator/test/test_persona_field_lockstep.py pins that import).
+AGGREGATOR_SOURCE = 'lambda/shared/counter_dimensions.py'
 METRICS_SOURCE = 'lambda/api/metrics_handler.py'
 SHARED_MODULE = 'shared.feedback'
 

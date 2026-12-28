@@ -5,10 +5,10 @@ aggregates for a window").
 Moved here from scripts/retention/rebuild_aggregates.py (which imports every name below from this module, so its CLI,
 its callers, scripts/workspaces/migration_counters.py among them, and its tests are unchanged), so the two Lambdas that
 recount (``voc-aggregates-check``, ``voc-aggregates-rebuild``: jobs/aggregates_check/) run exactly the script's
-bucketing. Their bundles ship ``aggregator/`` beside ``shared/`` for it.
+bucketing.
 
-* RECOMPUTE FROM SOURCE: every item is bucketed by the aggregator's own ``counter_dimensions`` (imported from
-  ``lambda/aggregator/handler.py``, never re-derived), so the rows land on exactly the pks the read paths query. The
+* RECOMPUTE FROM SOURCE: every item is bucketed by the aggregator's own ``counter_dimensions`` (shared/counter_dimensions.py,
+  the one derivation the aggregator calls, never re-derived), so the rows land on exactly the pks the read paths query. The
   running average (``METRIC#daily_sentiment_avg``) gets ``sum`` and ``count`` from the items that carry a non-zero
   score, the aggregator's ``if sentiment_score:`` rule. One scope per plan: the deployment's counters from its items
   only, or one workspace's (``WS#{ws}#METRIC#…``) from its items only; an item of another scope is counted out, and a
@@ -22,9 +22,6 @@ bucketing. Their bundles ship ``aggregator/`` beside ``shared/`` for it.
 * The earliest-data watermark is lowered to the oldest rebuilt date (``write_watermark``), and, for a window that runs
   to the newest data (no end), the day the per-source category counters are whole from to its first day
   (``write_source_counters_from``, shared/source_counters_from.py; 8.00.00, the threshold trigger over sources).
-
-The aggregator module reads ``AGGREGATES_TABLE`` and ``WORKSPACES_TABLE`` when it is imported: the script sets them
-(``prepare_aggregator_env``), each Lambda has them in its environment.
 """
 from __future__ import annotations
 
@@ -32,14 +29,16 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
-from types import ModuleType
 from typing import Any
 
+from shared.counter_dimensions import counter_dimensions, get_metric_type, image_score
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.feedback import PERSONA_ARCHETYPES, PERSONA_PREFIX
 from shared.metric_keys import (
+    DAILY_TOTAL_PK,
     METRIC_PARTITION_PREFIX,
+    SENTIMENT_AVG_PK,
     WORKSPACE_COUNTER_ATTRIBUTE,
     metric_partition,
     metric_type_partition,
@@ -53,14 +52,6 @@ METRIC_PREFIX = METRIC_PARTITION_PREFIX
 TTL_ATTRIBUTE = 'ttl'
 
 RowKey = tuple[str, str]  # (pk, sk): the deployment's spelling of the pk, a date
-
-
-def aggregator_module() -> ModuleType:
-    """``lambda/aggregator/handler.py``, imported for its bucketing, never re-derived. Deferred because the module
-    reads ``AGGREGATES_TABLE`` (and ``WORKSPACES_TABLE``) at import."""
-    from aggregator import handler
-
-    return handler
 
 
 @dataclass
@@ -127,7 +118,7 @@ class _Buckets:
     averages: dict[str, list[Decimal]] = field(default_factory=dict)
 
 
-def _bucket(agg: ModuleType, item: dict, plan: Plan, buckets: _Buckets, window: tuple[str | None, str | None],
+def _bucket(item: dict, plan: Plan, buckets: _Buckets, window: tuple[str | None, str | None],
             recent_cutoff: str) -> None:
     """One item into one plan's buckets, as the aggregator's INSERT path would (or counted out of it)."""
     plan.feedback_scanned += 1
@@ -147,9 +138,9 @@ def _bucket(agg: ModuleType, item: dict, plan: Plan, buckets: _Buckets, window: 
         plan.outside_window += 1
         return
     plan.dates.add(day)
-    for pk, attribute in agg.counter_dimensions(item):
+    for pk, attribute in counter_dimensions(item):
         buckets.counts[(pk, day)][attribute] += 1
-    score = agg._image_score(item)
+    score = image_score(item)
     if score:
         running = buckets.averages.setdefault(day, [Decimal('0'), Decimal('0')])
         running[0] += Decimal(str(score))
@@ -160,16 +151,15 @@ def recompute_many(items: Iterable[dict], plans: Iterable[Plan], window: tuple[s
                    recent_cutoff: str) -> None:
     """``recompute`` for several plans (each its own scope) in one pass of the items (7.603.00: M3's counters
     rebuild default's and reads the deployment's from the same scan)."""
-    agg = aggregator_module()
     each = [(plan, _Buckets()) for plan in plans]
     for item in items:
         for plan, buckets in each:
-            _bucket(agg, item, plan, buckets, window, recent_cutoff)
+            _bucket(item, plan, buckets, window, recent_cutoff)
     for plan, buckets in each:
         for (pk, day), attributes in buckets.counts.items():
             plan.targets[(pk, day)] = dict(attributes)
         for day, (total, scored) in buckets.averages.items():
-            plan.targets[(agg.SENTIMENT_AVG_PK, day)] = {'sum': total, 'count': scored}
+            plan.targets[(SENTIMENT_AVG_PK, day)] = {'sum': total, 'count': scored}
 
 
 def scope_prefix(plan: Plan) -> str:
@@ -200,7 +190,7 @@ def _in_window(day: str, window: tuple[str | None, str | None]) -> bool:
 def zero_targets(plan: Plan) -> None:
     """A stored row on a rebuilt date that the recount did not produce: count 0. And a persona row of the old axis
     on any date of the plan's window, rebuilt or not (the module docstring's ZERO, NEVER DELETE)."""
-    avg_pk = aggregator_module().SENTIMENT_AVG_PK
+    avg_pk = SENTIMENT_AVG_PK
     for pk, day in plan.existing:
         if (pk, day) in plan.targets:
             continue
@@ -220,7 +210,7 @@ def desired_item(pk: str, day: str, values: dict[str, Any], now_iso: str,
     with `scope`, `ws_counter` (7.616.00, P3-3: the workspace's counters partition, on every row the aggregator writes
     for it), so a rebuilt or zeroed row stays on `gsi2-by-workspace-counter` and goes with the workspace's delete."""
     item: dict[str, Any] = {'pk': metric_partition(scope, pk), 'sk': day, **values, 'updated_at': now_iso}
-    metric_type = aggregator_module().get_metric_type(pk)
+    metric_type = get_metric_type(pk)
     if metric_type:
         item['metric_type'] = metric_type_partition(scope, metric_type)
     if scope is not None:
@@ -304,5 +294,5 @@ def write_source_counters_from(aggregates_table, plan: Plan, window: tuple[str |
 
 def daily_total_sum(plan: Plan) -> int:
     """Sum of the recomputed `METRIC#daily_total` counts — must equal the dated items in the window."""
-    total_pk = aggregator_module().DAILY_TOTAL_PK
+    total_pk = DAILY_TOTAL_PK
     return sum(int(values.get('count', 0)) for (pk, _), values in plan.targets.items() if pk == total_pk)
