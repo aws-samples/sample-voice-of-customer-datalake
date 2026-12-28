@@ -936,8 +936,8 @@ launch an agent on the run's own connection and commit, report, save, finish).
   builds with that image's own Python, 3.15 since 8.00.00 (`python:3.15.3-slim-bookworm`, the python gate pack's
   `[image] python = "3.15"`; 3.12 before): a repository that pins a release with no cp315 wheel fails its wheels-only
   dependency step. The stack makes one ECR repository per language,
-  `[<prefix>-]voc-eng-<language>-<account>-<region>` (immutable tags, scanned on push, its URI the output
-  `EngineeringImageRepository<Language>`), and a runtime for a language only once `-c engineeringImages` names its
+  `[<prefix>-]voc-eng-<language>-kms-<account>-<region>` (encrypted with the deployment's key since 8.00.00, immutable
+  tags, scanned on push, its URI the output `EngineeringImageRepository<Language>`), and a runtime for a language only once `-c engineeringImages` names its
   pushed tag or `sha256:` digest (`{}` by default: every launch refused); `-c engineeringImages` without
   `-c engineeringAgentNetwork` fails the synth. `npm run images:build -- <language> <tag> --push` builds and pushes
   one ([deployment.md](deployment.md)).

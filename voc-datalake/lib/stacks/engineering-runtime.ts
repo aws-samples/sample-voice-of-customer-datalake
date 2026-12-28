@@ -192,7 +192,9 @@ class EngineeringRuntime extends Construct {
     for (const [id, role] of [['Supervisor', supervisorRole], ['Delivery', deliveryRole]] as const) {
       this.grantSupervisorVoice(props, id, role);
     }
-    const sessions = new EngineeringAgentCore(this, 'AgentCore', { uniqueName: props.uniqueName });
+    const sessions = new EngineeringAgentCore(this, 'AgentCore', {
+      uniqueName: props.uniqueName, encryptionKey: props.kmsKey,
+    });
     // The supervisor runs commands in a session; the delivery wakes and continues sessions, never a command.
     grantSessions(supervisorRole, sessions.runtimeArns, true);
     grantSessions(deliveryRole, sessions.runtimeArns, false);
