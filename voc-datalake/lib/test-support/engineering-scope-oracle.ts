@@ -71,7 +71,8 @@ export const statementName = ({ id, statement }: HeldStatement): string => `${id
 export function defaultScopeAllows(statements: readonly HeldStatement[], isErasure: (id: string) => boolean)
   : { erasures: HeldStatement[]; stray: string[] } {
   const one = ANY_WORKSPACE_ID.replaceAll('?', '\\?');
-  const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}`);
+  // (8.00.00, G70: and a scope's connections, `CONNECTIONS#<scope>`, which the knowledge packs' walk lists)
+  const anyId = new RegExp(`WS#${one}#|ws/${one}/|ISSUE_RUN#${one}|CONNECTIONS#${one}`);
   const spelling = statements.filter(({ statement }) => statement.Effect === 'Allow'
     && DEFAULT_SCOPE.test(JSON.stringify(statement)));
   const allowed = ({ id, statement }: HeldStatement) => (isErasure(id) && anyId.test(JSON.stringify(statement)))

@@ -15,7 +15,6 @@ import type { Construct } from 'constructs';
 import { RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION } from '../utils/cache-version-grants';
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
-import { otherWritersDenyStatements } from './engineering-runtime-grants';
 
 /** The Radar partitions whose rows record who saved or started them (lambda/jobs/retention/person_fields.py: the
  *  settings' `config` and `brands`, the scan's `LAST`), the deployment's and one workspace id's. */
@@ -84,8 +83,9 @@ const PERSONA_COPIER_ATTRIBUTES = ['pk', 'sk', 'copied_from'];
  * Query of the listing index's agents and workflows partitions for their ids, a Query of each one's own partition for
  * its keys and people fields only (`Select` SPECIFIC_ATTRIBUTES required: a Query naming no attribute would read whole
  * rows), and an UpdateItem there touching those fields only, no returned values: never an instruction, a prompt, a
- * run's context or its events' other fields. As every voc-agents writer, it carries the hard-cap Denies (no write on
- * `SETTINGS#engineering` or the connections' partitions, nor on `ISSUE_TRIAGE#`). 7.498.00: a decided run's journal
+ * run's context or its events' other fields. As every voc-agents writer, the role carries the hard-cap Denies (no write
+ * on `SETTINGS#engineering` or the connections' partitions, nor on `ISSUE_TRIAGE#`; 8.00.00: once, in its migration
+ * policy, retention-worker.ts, where there is room). 7.498.00: a decided run's journal
  * lines (`RUN_JOURNAL_*`), a plan's approver (`PLANS#*` on the listing index, `PLAN_APPROVER_*`) and, on
  * voc-projects, a persona's copier (`PERSONA_COPIER_*`), each an attribute-limited Query
  * or UpdateItem asking for nothing back.
@@ -156,7 +156,6 @@ export function peopleFieldsPolicy(scope: Construct, role: iam.IRole, radarTable
       }),
       keyScopedWriteStatement(projectsTable, ['UpdateItem'], PERSONA_COPIER_PARTITIONS, PERSONA_COPIER_ATTRIBUTES,
         { noReturnValues: true }),
-      ...otherWritersDenyStatements(agentsTable),
     ],
   });
 }

@@ -47,10 +47,11 @@ function policy(stack: string, prefix: string): Statement[] {
 }
 
 /** The statements of `role`'s default policy, of those CDK split off it when it grew past IAM's size limit
- * (`<role>OverflowPolicy<n>`) and of its Denies' own policy when it names one (`<role>DeniesPolicy`,
- * lib/utils/audit-row-guard.ts `guardDeniesIn`). */
+ * (`<role>OverflowPolicy<n>`), of its Denies' own policy when it names one (`<role>DeniesPolicy`,
+ * lib/utils/audit-row-guard.ts `guardDeniesIn`) and (8.00.00) of a second inline policy of its own
+ * (`<role>ObjectWritesPolicy`, lib/stacks/retention-object-writes.ts). */
 function roleStatements(stack: string, role: string): Statement[] {
-  const own = new RegExp(`^${role}(?:DefaultPolicy|OverflowPolicy\\d+|DeniesPolicy)[0-9A-F]{8}$`);
+  const own = new RegExp(`^${role}(?:DefaultPolicy|OverflowPolicy\\d+|DeniesPolicy|ObjectWritesPolicy)[0-9A-F]{8}$`);
   return STATEMENTS.filter((s) => s.stack === stack && own.test(s.id)).map((s) => s.statement);
 }
 
@@ -161,6 +162,11 @@ describe('exact grants over the app', () => {
       ['Allow', ['s3:ListBucketVersions']],
       ['Allow', ['s3:GetObject', 's3:GetObjectVersion']],
       ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
+      // (8.00.00, G91, G92) The whole-file originals, read (listings) and rewritten (retention-whole-files.ts); (the
+      // owner's decision of 2026-12-27) a pending window's redacted Silver versions, put (retention-silver-redaction.test.ts).
+      ['Allow', ['s3:GetObject']],
+      ['Allow', ['s3:PutObject']],
+      ['Allow', ['s3:PutObject']],
     ].sort(byStatement));
   });
 

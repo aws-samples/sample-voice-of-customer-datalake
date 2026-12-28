@@ -9,15 +9,15 @@
  * no object in voc-eng-workspace is written (the pack's JSON keeps the sub of a person's edited claim: docs/
  * source-policies.md).
  *
- * In a policy of its own, `RetentionKnowledgePolicy`, attached to the retention role alone: the role's inline policy
- * keeps its margin under CDK's split, and its engineering policy (`RetentionEngineeringPolicy`) is close to the managed
- * policy quota. It updates voc-engineering, so the audit-row guard names it a writer of the role's two audit partitions
- * (lib/utils/audit-row-guard.ts), as it names the engineering policy: no Deny in it cancels the role's own puts.
+ * In the role's engineering policy (`RetentionEngineeringPolicy`, attached to the retention role alone; 8.00.00: a
+ * policy of its own until the guards' Denies left the engineering policy for the role's Denies policy, which gave it
+ * room, so the role keeps to IAM's ten managed policies with the Silver pass's own). It updates voc-engineering, so the
+ * audit-row guard names the engineering policy a writer of the role's two audit partitions
+ * (lib/utils/audit-row-guard.ts): no Deny cancels the role's own puts.
  * Each list held to the Python's by lambda/jobs/retention/test/test_engineering_knowledge_erasure.py.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import type { Construct } from 'constructs';
 
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
 
@@ -35,14 +35,14 @@ const KNOWLEDGE_PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejec
 interface KnowledgePartitions { connections: string[]; repos: string[] }
 
 /**
- * The walk's three statements, in their own managed policy: a Query of the scopes' connection partitions in voc-agents
+ * The walk's three statements, added to `policy` (the module docstring): a Query of the scopes' connection partitions in voc-agents
  * for their keys only, a Query of the connections' partitions in voc-engineering for the keys and the person
  * attributes only (`SPECIFIC_ATTRIBUTES` both), and an UpdateItem there touching those attributes only, asking for
  * nothing back. IAM cannot pin the sort key or the value (TENETS.md tenet 6's gap): the update may set those attributes
  * on any row of a connection's partition; the code sets only a value that was the person's sub, to the marker.
  */
-export function knowledgePackPolicy(worker: Construct, role: iam.Role, engineeringTable: dynamodb.ITable,
-  agentsTable: dynamodb.ITable, partitions: KnowledgePartitions): iam.ManagedPolicy {
+export function grantKnowledgePacks(policy: iam.ManagedPolicy, engineeringTable: dynamodb.ITable,
+  agentsTable: dynamodb.ITable, partitions: KnowledgePartitions): void {
   const query = (sid: string, table: dynamodb.ITable, leading: string[], attributes: string[]) =>
     new iam.PolicyStatement({
       sid,
@@ -54,15 +54,10 @@ export function knowledgePackPolicy(worker: Construct, role: iam.Role, engineeri
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },
     });
-  return new iam.ManagedPolicy(worker, 'RetentionKnowledgePolicy', {
-    description: 'The retention worker\'s erasure of a person\'s id from the engineering agents\' knowledge packs, '
-      + 'tenets and agent docs rows, in place',
-    roles: [role],
-    statements: [
-      query('QueryKnowledgeConnections', agentsTable, partitions.connections, KNOWLEDGE_CONNECTION_ATTRIBUTES),
-      query('QueryKnowledgePackPeople', engineeringTable, partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES),
-      keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES,
-        { noReturnValues: true }),
-    ],
-  });
+  policy.addStatements(
+    query('QueryKnowledgeConnections', agentsTable, partitions.connections, KNOWLEDGE_CONNECTION_ATTRIBUTES),
+    query('QueryKnowledgePackPeople', engineeringTable, partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES),
+    keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.repos, KNOWLEDGE_PERSON_ATTRIBUTES,
+      { noReturnValues: true }),
+  );
 }

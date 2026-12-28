@@ -16,6 +16,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantObjectWrite } from './retention-object-writes';
 import { VOICE_SCRATCH_PREFIX, voicePersonasEnabled } from '../utils/voice-personas';
 import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 
@@ -41,7 +42,7 @@ export function grantVoiceScratchErasure(scope: Construct, role: iam.Role, listi
     conditions: { StringLike: { 's3:prefix': VOICE_SCRATCH_PLACES.map((place) => `${place}*`) } },
   }), new iam.PolicyStatement({ sid: 'ReadVoiceScratchEvidence', actions: ['s3:GetObject'], resources: evidence }));
   // (No sid: the role's inline policy keeps its margin under CDK's split, as part A's delete.)
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
   const reason = 'An erasure deletes every version of a voice session whose evidence cites what it erased; the '
     + 'session id is known only from the listing: the deployment\'s scratch/voice/ and one workspace id\'s, never '
     + 'another prefix';

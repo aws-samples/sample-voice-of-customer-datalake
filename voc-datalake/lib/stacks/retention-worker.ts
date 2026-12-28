@@ -31,12 +31,13 @@
  *     `If-None-Match`) on the whole-file folders of `raw/` and one workspace id's `ws/{id}/raw/` and the deployment's
  *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
  *     whole-source erasure reads an upload's head to delete one no item points at;
- *   - (8.00.00) raw bucket, the Silver history: GetObject (walks policy, `ReadSilverHistory`) and PutObject (listings
- *     policy, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's `ws/{id}/silver/*`: the
+ *   - (8.00.00) raw bucket, the Silver history: GetObject (reads policy, `ReadSilverHistory`) and PutObject (the
+ *     role's object writes, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's
+ *     `ws/{id}/silver/*`: the
  *     versions kept while an item's `pii_check` was pending, rewritten redacted once it passes
  *     (lambda/jobs/retention/silver_redaction.py), each checked strictly on its own text first: Comprehend
  *     DetectPiiEntities (`"*"`) and, for a `pii_llm` source, InvokeModel on the enrichment surface's pinned Haiku line,
- *     both in the listings policy (retention-silver-pii.ts);
+ *     both in their own policy (retention-silver-pii.ts);
  *   - raw bucket: DeleteObject + DeleteObjectVersion on `raw/*`, `silver/*` and each workspace's
  *     `ws/{ws}/raw/*` and `ws/{ws}/silver/*` (an erasure by email or a retention window reaches a workspace's copies; the workspace
  *     segment is one id, `WORKSPACE_ID_PATTERN`), and ListBucketVersions restricted to those prefixes — no other read
@@ -171,7 +172,7 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { AUDIT_ID_REPLACEMENT_ATTRIBUTES, guardDeniesIn } from '../utils/audit-row-guard';
+import { AUDIT_ID_REPLACEMENT_ATTRIBUTES, guardDeniesIn, ownPoliciesDenyIn } from '../utils/audit-row-guard';
 import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -182,7 +183,7 @@ import {
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
-import { knowledgePackPolicy } from './retention-engineering-knowledge';
+import { grantKnowledgePacks } from './retention-engineering-knowledge';
 import { grantEngineeringObjects } from './retention-engineering-objects';
 import { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
 import { createRetentionFunction } from './retention-function';
@@ -205,6 +206,7 @@ import { peopleFieldsPolicy } from './retention-people-fields';
 import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copies';
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
+import { grantArchiveWrites } from './retention-object-writes';
 import { grantWholeFileRewrites } from './retention-whole-files';
 import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
@@ -564,8 +566,8 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
   walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
-  // (8.00.00, G70) The knowledge packs' people, in place, in a policy of its own: retention-engineering-knowledge.ts.
-  knowledgePackPolicy(worker, role, engineeringTable, agentsTable, partitions);
+  // (8.00.00, G70) The knowledge packs' people, in place: retention-engineering-knowledge.ts.
+  grantKnowledgePacks(walks, engineeringTable, agentsTable, partitions);
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
     actions: ['dynamodb:Query'],
@@ -590,9 +592,9 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_AUDIT_PARTITIONS);
   grantKeyScopedWrites(engineeringTable, role, ['PutItem', 'DeleteItem'], partitions.agentMemory,
     AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
-  // As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted triage
-  // rows (their writers are the Agents API and the engineering runtime).
-  walks.addStatements(...otherWritersDenyStatements(agentsTable));
+  // (8.00.00) As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted
+  // triage rows (their writers are the Agents API and the engineering runtime): the role's Denies, once, in its
+  // migration policy (createRetentionWorker).
   return walks;
 }
 
@@ -698,6 +700,29 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   const functionName = uniqueName(RETENTION_FUNCTION_BASE_NAME);
 
   const role = workerRole(worker, 'RetentionRole');
+  // (8.00.00) The role's Denies, in a policy of their own attached to this role alone: the inline policy keeps every
+  // delete and put, and with the guards' Denies beside them (the audit rows', the one-writer rows') it would pass the
+  // size at which CDK splits it. The guards write theirs here (lib/utils/audit-row-guard.ts `guardDeniesIn`); a Deny
+  // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows; no row links
+  // an item to its file): no code deletes them, a run lists their folder for review (lambda/shared/retention.py), so
+  // IAM refuses it too.
+  // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.) The
+  // plugin config history guard's Deny goes here too (lib/utils/history-row-guard.ts), not in a policy of its own:
+  // with the engineering agents the role attaches 10 managed policies (its nine and VocCoreStack's `jobs` publish
+  // policy), IAM's default quota per role.
+  const denies = new iam.ManagedPolicy(role, 'DeniesPolicy', {
+    description: 'The retention worker\'s Denies: a workspace\'s S3 import originals, and the audit and one-writer rows '
+      + 'of the tables it writes',
+    roles: [role],
+    statements: [new iam.PolicyStatement({
+      sid: 'DenyWorkspaceImportOriginalDeletes',
+      effect: iam.Effect.DENY,
+      actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+      // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
+      resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
+    })],
+  });
+  guardDeniesIn(role, denies);
   // The table itself, never its indexes, in the role's own policy (7.72.00, for two reasons: least privilege, no index
   // read, and the inline quota, which the index ARNs the grant named weighed on). Since 7.96.00 a workspace's erasure
   // reads two of the indexes, from the reads policy only (grantFeedbackIndexReads): a workspace's partitions, filtered,
@@ -837,6 +862,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
   // (8.00.00, G113) The layout backfills' plans step: its Scan in the migration policy, its put inline.
   grantLayoutBackfills(role, migration, props.agentsTable);
+  // (8.00.00) As every other writer of voc-agents (the people fields' updates in every build, the engineering policy's
+  // with the agents): no write of the hard cap's, the connections' or an issue's trusted triage rows, their writers
+  // being the Agents API and the engineering runtime (lib/stacks/hard-cap-guard.test.ts). Once for the role, here,
+  // where there is room (each of its policies is its alone; a Deny binds wherever it is attached).
+  migration.addStatements(...otherWritersDenyStatements(props.agentsTable));
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
@@ -850,52 +880,24 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // agents' memory (grantEngineeringAccess).
   const engineeringPolicy = props.engineering ? grantEngineeringAccess(worker, role, props.engineering) : undefined;
   kmsKey.grantEncryptDecrypt(role);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'DeleteRawArchiveObjects',
-    actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-    resources: DELETE_PREFIXES.map((prefix) => rawDataBucket.arnForObjects(`${prefix}*`)),
-  }));
   // 7.43.00: an erasure by email reads a workspace's product documents (a text upload, its extracted text) to list
   // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.
   // 7.48.00: and the deployment's product documents' extracted text (every kind has one there), never an upload.
-  // In the erasure walks' policy (7.72.00).
+  // In the erasure walks' policy (7.72.00); since 8.00.00 in the reads policy, the walks' being at its quota.
   // (8.00.00, G95) An erasure by author, email or CSV row reads the kept Silver versions of the items whose such value
   // a correction replaced, to delete those that hold the erased value (lambda/jobs/retention/silver_history.py); read
   // only, of the Silver history's prefixes: the listing and the deletes are the raw deletes' grants.
-  walks.addStatements(new iam.PolicyStatement({
+  reads.addStatements(new iam.PolicyStatement({
     sid: 'ReadSilverHistory',
     actions: ['s3:GetObject'],
     resources: silverHistoryObjects(rawDataBucket),
   }));
-  walks.addStatements(new iam.PolicyStatement({
+  reads.addStatements(new iam.PolicyStatement({
     sid: 'ReadWorkspaceProductDocuments',
     actions: ['s3:GetObject'],
     resources: [...WORKSPACE_PRODUCT_DOC_READS, ...DEPLOYMENT_PRODUCT_DOC_READS, ...LIBRARY_TEXT_READS]
       .map((key) => rawDataBucket.arnForObjects(key)),
   }));
-  // (8.00.00) The role's Denies, in a policy of their own attached to this role alone: the inline policy keeps every
-  // delete and put, and with the guards' Denies beside them (the audit rows', the one-writer rows') it would pass the
-  // size at which CDK splits it. The guards write theirs here (lib/utils/audit-row-guard.ts `guardDeniesIn`); a Deny
-  // binds wherever it is attached. A workspace's S3 import originals (one file holds many people's rows; no row links
-  // an item to its file): no code deletes them, a run lists their folder for review (lambda/shared/retention.py), so
-  // IAM refuses it too.
-  // (A child of the role, `<role>DeniesPolicy`: the role's own, as CDK's `<role>OverflowPolicy<n>` would be.) The
-  // plugin config history guard's Deny goes here too (lib/utils/history-row-guard.ts), not in a policy of its own:
-  // with the engineering agents the role attaches 10 managed policies (its nine and VocCoreStack's `jobs` publish
-  // policy), IAM's default quota per role.
-  const denies = new iam.ManagedPolicy(role, 'DeniesPolicy', {
-    description: 'The retention worker\'s Denies: a workspace\'s S3 import originals, and the audit and one-writer rows '
-      + 'of the tables it writes',
-    roles: [role],
-    statements: [new iam.PolicyStatement({
-      sid: 'DenyWorkspaceImportOriginalDeletes',
-      effect: iam.Effect.DENY,
-      actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
-      // A workspace's S3 import originals (plugins/_shared/raw_original.py `S3_IMPORT_SOURCE`).
-      resources: [rawDataBucket.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}s3_import/*`)],
-    })],
-  });
-  guardDeniesIn(role, denies);
   // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
   // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
   const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
@@ -924,13 +926,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     resources: [rawDataBucket.bucketArn],
     conditions: { StringLike: { 's3:prefix': DELETE_PREFIXES.map((prefix) => `${prefix}*`) } },
   }));
-  // A workspace's export is a derived copy (TENETS.md D5): an erasure that reaches the workspace aborts its open
-  // export upload too (lambda/jobs/retention/exports.py), listed under its exports and aborted there only.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'AbortWorkspaceExportUploads',
-    actions: ['s3:AbortMultipartUpload'],
-    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_EXPORTS_PREFIX}*`)],
-  }));
+  // The raw archive's and the Silver history's deletes, a workspace export's open uploads aborted and the redacted
+  // Silver versions' put, with the role's other object writes (retention-object-writes.ts `grantArchiveWrites`).
+  grantArchiveWrites(role, rawDataBucket, { deletePrefixes: DELETE_PREFIXES, exportsPrefix: WORKSPACE_EXPORTS_PREFIX,
+    silverObjects: silverHistoryObjects(rawDataBucket) });
   // ListBucketMultipartUploads takes no `s3:prefix` condition (the Service Authorization Reference lists that key for
   // ListBucket and ListBucketVersions only), so it is granted on the bucket unconditioned: it reaches the keys and
   // upload ids of the bucket's open uploads, no object data. The code lists one workspace's exports prefix only
@@ -944,18 +943,10 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantVoiceScratchErasure(worker, role, listings, rawDataBucket);   // (the owner's "Fix it first", 12-13)
   grantQuarantineErasure(role, listings, rawDataBucket);   // (8.00.00, G210: retention-quarantine.ts)
   grantWholeFileRewrites(role, listings, rawDataBucket);   // (8.00.00, G91, G92: retention-whole-files.ts)
-  // (8.00.00, the owner's decision of 2026-12-27) A passed pii_check recheck's window: each Silver version another
-  // change kept while the item was marked is written again, redacted, as a NEW object beside it (If-None-Match: the
-  // bucket policy's write-once rule binds it), then its old versions go with the deletes above
-  // (lambda/jobs/retention/silver_redaction.py; its reads are `ReadSilverHistory`). Put only, on the Silver prefixes
-  // alone. In the listings policy, which has room: the inline policy keeps its margin under CDK's split, and the walks'
-  // and reads' policies are at their quota; no new managed policy (the role holds ten with the engineering agents).
-  listings.addStatements(new iam.PolicyStatement({
-    sid: 'RedactSilverVersions', actions: ['s3:PutObject'], resources: silverHistoryObjects(rawDataBucket),
-  }));
-  // (8.00.00, M3b) and checks each such version strictly on its own text first: Comprehend and, for a `pii_llm` source,
-  // the enrichment surface's pinned model, in the listings policy too (retention-silver-pii.ts).
-  const silverPiiEnvironment = grantSilverPiiPass(listings, props.primaryLanguage);
+  // (8.00.00, M3b) A passed pii_check recheck's window rewrites each kept Silver version (its put above) once it is
+  // checked strictly on its own text: Comprehend and, for a `pii_llm` source, the enrichment surface's pinned model, in
+  // a policy of their own (retention-silver-pii.ts).
+  const silverPass = grantSilverPiiPass(worker, role, props.primaryLanguage);
   // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would
@@ -967,13 +958,17 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   listings.addStatements(invokeByNameStatement(cdk.Stack.of(worker), [usersFunctionName], 'InvokeUsersForAccounts'));
 
   const fn = createRetentionFunction(worker, props, { functionName, usersFunctionName, role, migration,
-    code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment, silverPiiEnvironment });
+    code: retentionCode(RETENTION_ENGINEERING_FILES), emailCopiesEnvironment, silverPiiEnvironment: silverPass.environment });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
-  fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies);
+  fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
   silverPiiPassFunction(fn);
 
+  // (8.00.00) Every other managed policy of the worker is this role's alone: their guards' Denies go to `denies` too,
+  // joined where they repeat (lib/utils/role-denies.ts), so each keeps its quota for its grants.
+  ownPoliciesDenyIn(role, worker.node.findAll()
+    .filter((construct): construct is iam.ManagedPolicy => construct instanceof iam.ManagedPolicy && construct !== denies));
   createHoldAlarmSchedules(worker, uniqueName, functionName);   // 7.534.00: the alarm at M3's hold's end
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),
     // 04:15 UTC — after the memory retention run (03:15), off the quarter-hour ticks.

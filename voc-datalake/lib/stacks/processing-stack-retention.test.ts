@@ -19,9 +19,10 @@ import { itemAt } from '../test-support/guards';
 import { resolvedPolicySize } from '../test-support/policy-size';
 import {
   DEFAULT_GUARD_READ_CONDITION, IamPolicySchema, allowedActions, isAttachedToRole, isAuditRowGuardStatement,
-  roleStatements, statementActions,
+  roleStatements, statementActions, type NormalizedStatement,
 } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
+import { HISTORY_DENY_SID } from '../utils/history-row-guard';
 import { MODEL_CHECK_PARTITION, ONE_WRITER_ROW_DENY_SID } from '../utils/one-writer-rows';
 import { expectSelfInvokeOnly, findWorkerFunction, reachesTable, scheduleRules } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -49,6 +50,18 @@ beforeAll(() => {
 
 /** One workspace id's partition prefix in an IAM pattern (`WS#` and lib/test-support/iam-conditions.ts's id). */
 const WS = `WS#${ONE_WORKSPACE}`;
+/** A statement's `ForAllValues:StringLike` partition keys. */
+const LeadingKeysLikeSchema = z.object({ 'ForAllValues:StringLike': z.object({
+  'dynamodb:LeadingKeys': z.array(z.string()) }) });
+/** Whether IAM's StringLike `pattern` (`*` any run, `?` one character) matches `value`. */
+function likeMatches(pattern: string, value: string): boolean {
+  const literal = pattern.split(/([*?])/).map((part) => {
+    if (part === '*') return '.*';
+    if (part === '?') return '.';
+    return part.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  });
+  return new RegExp(`^${literal.join('')}$`).test(value);
+}
 /** The whole template, as JSON. */
 const templateJson = () => JSON.stringify(template.toJSON());
 /** The retention worker's customer-managed policies, by logical id. */
@@ -205,7 +218,8 @@ describe('voc-retention worker', () => {
     // Deny of the model check's row beside them, lib/utils/one-writer-rows.ts, is not one of them).
     const denies = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
       .filter((statement) => statement.Effect === 'Deny' && JSON.stringify(statement.Resource).includes('Aggregates'));
-    const guard = denies.filter((statement) => statement.Sid !== ONE_WRITER_ROW_DENY_SID);
+    // (8.00.00) Nor the plugin config history's Deny (lib/utils/history-row-guard.ts), a guard of its own.
+    const guard = denies.filter((statement) => ![ONE_WRITER_ROW_DENY_SID, HISTORY_DENY_SID].includes(statement.Sid ?? ''));
     expect(denies.filter((statement) => statement.Sid === ONE_WRITER_ROW_DENY_SID).map((statement) => statement.Condition))
       .toStrictEqual([{ 'ForAnyValue:StringEquals': { 'dynamodb:LeadingKeys': [MODEL_CHECK_PARTITION] } }]);
     expect(guard.filter((statement) => statementActions(statement).includes('dynamodb:PutItem'))).toStrictEqual([]);
@@ -219,7 +233,13 @@ describe('voc-retention worker', () => {
     // WS#{ws}#FEEDBACK_FORM: FORM#, FORMREV#, FORMFUNNEL#, FORMSESSION#) or a `*` pattern (it would reach one).
     const pins = aggregatesDeletes().map((statement) => JSON.stringify(statement.Condition ?? null));
     expect(pins.filter((pin) => pin === 'null')).toStrictEqual([]);
-    expect(pins.filter((pin) => /FEEDBACK_FORM"/.test(pin) || pin.includes('*'))).toStrictEqual([]);
+    expect(pins.filter((pin) => /FEEDBACK_FORM"/.test(pin))).toStrictEqual([]);
+    // (8.00.00: G64's `IDENTITY#*` and G69's `USERFLAGS#*` hold a `*`) no pattern that reaches a forms partition, the
+    // deployment's or a workspace's: each pattern matched as IAM's StringLike matches it.
+    const forms = ['FEEDBACK_FORM', `WS#ws_${'a'.repeat(26)}#FEEDBACK_FORM`];
+    const reaching = aggregatesDeletes().flatMap((statement) => LeadingKeysLikeSchema.parse(statement.Condition)
+      ['ForAllValues:StringLike']['dynamodb:LeadingKeys']).filter((pattern) => forms.some((form) => likeMatches(pattern, form)));
+    expect(reaching).toStrictEqual([]);
   });
 
   it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s, and the person fields\' read and REMOVE (VBF-2)', () => {
@@ -296,7 +316,8 @@ describe('voc-retention worker', () => {
       .filter((statement) => JSON.stringify(statement.Resource).includes('Feedback'));
     // Two Queries, each on its own index, a workspace's partitions only, its keys and its filter's attributes only
     // (the erasure's own filter), a projection required.
-    const filter = ['author', 'csv_row_id', 'metadata', 'source_id', 'source_platform'];
+    // (8.00.00, G95) and the person fields a correction replaced (lambda/jobs/retention/silver_history.py)
+    const filter = ['author', 'csv_row_id', 'metadata', 'replaced_person_fields', 'source_id', 'source_platform'];
     expect(indexQueries.map((statement) => [statement.Sid, statement.Action,
       /\/index\/[a-z0-9-]+/.exec(JSON.stringify(statement.Resource))?.[0], statement.Condition])).toStrictEqual([
       ['QueryWorkspaceFeedbackDays', 'dynamodb:Query', '/index/gsi1-by-date', {
@@ -344,12 +365,15 @@ describe('voc-retention worker', () => {
       // names of who made and changed it).
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', 'PROJECT_IDS',
         'DOCSHARE_IDS', 'COMMENT_SERIES_IDS', 'LIBRARY'] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'audience',
+      // (8.00.00, G90) and a thread's text, for the address in it (lambda/shared/erasure_redact.py)
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
         'created_by_name', 'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes',
         's3_raw_key', 'content_type', 'status', 's3_extracted_key', 'filename', ...PRODUCT_ERASURE_ATTRIBUTES,
         'deleted_at', 'deletion_started_at',
         'completed_at', 'release', 'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
         'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
+        // (8.00.00, G75) a document's derivation, for its board requests (lambda/jobs/retention/lineage.py)
+        'derivation',
         // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
         'copied_from'] },
       // A Query naming no attribute would pass ForAllValues and read whole rows: SPECIFIC_ATTRIBUTES is required.
@@ -366,12 +390,14 @@ describe('voc-retention worker', () => {
     // other ones are this worker's eight.
     const runRecords = policy.split('"MIGRATION#job_runs#').length - 1;
     // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
-    // conversation's and a memory's redaction.)
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(13);
+    // conversation's and a memory's redaction. 8.00.00: G99's product text, G104's audit id replacement and G75's
+    // persona job results; G83's board sign-up addresses ask it beside a Select condition, so not in this spelling.)
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(16);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
-    // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one.)
-    expect(limited).toHaveLength(7);
+    // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one; 8.00.00:
+    // G99's product text, G104's audit id replacement and G83's board sign-up addresses.)
+    expect(limited).toHaveLength(10);
   });
 
   it('erases participants with exactly the participant erasure\'s calls, each pinned to its partitions (7.72.00)', () => {
@@ -389,6 +415,8 @@ describe('voc-retention worker', () => {
         [['dynamodb:BatchWriteItem'], false], [['dynamodb:Query'], true], [['dynamodb:Query'], true],
         [['dynamodb:GetItem'], false],
         [['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query'], false],
+        // (8.00.00, G83) a list board's sign-up addresses, read and removed (`EraseBoardSignupAddresses`)
+        [['dynamodb:GetItem', 'dynamodb:UpdateItem'], false],
       ].sort(byStatement));
     const json = templateJson();
     const keys = (partitions: string[]) => JSON.stringify({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } });
@@ -456,12 +484,14 @@ describe('voc-retention worker', () => {
       'RetentionWorkerRetentionListingsPolicy', 'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      // (8.00.00, M3b) the Silver pass's Comprehend and pinned Claude line (retention-silver-pii.ts)
+      'RetentionWorkerRetentionSilverPassPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     // (8.00.00, W7b: and the self hand-over's invoke, in the listings policy, beside the Radar Scan and the keys-only
     // listings; the Radar version bump in the walks policy.)
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     // (8.00.00, G210: and the quarantine's messages read by version, in the listings policy: retention-quarantine.ts)
-    expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
+    expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['bedrock:InvokeModel', 'cognito-idp:AdminGetUser',
+      'comprehend:DetectPiiEntities', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
       'lambda:InvokeFunction', 's3:GetObject', 's3:GetObjectVersion', 's3:ListBucketMultipartUploads',
       's3:ListBucketVersions', 'sqs:SendMessage']);
@@ -471,17 +501,19 @@ describe('voc-retention worker', () => {
 
   const readsPolicy = () =>
     retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy'))?.[1];
-  /** The tables of the reads policy's Denies whose Sid starts with `sid`, as JSON. */
-  const readsDenyTables = (sid: string): string => IamPolicySchema.parse(readsPolicy()).Properties.PolicyDocument
+  /** The tables of the role's Denies whose Sid starts with `sid`, as JSON: (8.00.00) the Denies of the reads policy's
+   *  grants are in the role's Denies policy (lib/utils/role-denies.ts), the reads policy being the role's alone. */
+  const readsDenyTables = (sid: string): string => IamPolicySchema.parse(retentionManaged(template)
+    .find(([id]) => id.startsWith('RetentionWorkerRetentionRoleDeniesPolicy'))?.[1]).Properties.PolicyDocument
     .Statement.filter((statement) => statement.Effect === 'Deny' && (statement.Sid ?? '').startsWith(sid))
     .map((statement) => JSON.stringify(statement.Resource)).join();
 
   it('holds the boards\' and memberships\' reads and updates in a reads policy of its own, attached to the role alone (7.84.00)', () => {
     const reads = readsPolicy();
-    // Reads and the de-identifying updates only (the audit-row guard's own Deny aside), and (7.170.00) the directory's
-    // one-account lookup.
+    // Reads and the de-identifying updates only, and (7.170.00) the directory's one-account lookup; (8.00.00) the
+    // product documents' and the kept Silver versions' reads, moved from the walks' policy, at its quota.
     expect([...new Set(allowedIn(reads))].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser',
-      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
+      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem', 's3:GetObject']);
     expect(JSON.stringify(reads)).toContain(`"Roles":[{"Ref":"${worker().Role['Fn::GetAtt'][0]}"}]`);
   });
 
@@ -546,8 +578,9 @@ describe('voc-retention worker', () => {
       && s.actions.includes('dynamodb:UpdateItem'));
     // 7.539.00: and default's saved review link rows' (GetItem and UpdateItem of a workspace partition, the keys and
     // link only, while M3's freeze stands: processing-stack-retention-saved-links.test.ts)
+    // (8.00.00, G104) and a +1 delete record's workspace copy, its id replaced (`AUDIT#WS#{one id}`, the migration policy)
     expect(update.map((s) => s.actions.join(' ')).sort((a, b) => a.localeCompare(b))).toStrictEqual(
-      ['dynamodb:GetItem dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      ['dynamodb:GetItem dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     expect(JSON.stringify(template.toJSON())).toContain(
       '{"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["WS#*"]},'
       + '"ForAllValues:StringEquals":{"dynamodb:Attributes":["email","name","pk","sk"]},'
@@ -579,6 +612,8 @@ describe('voc-retention worker', () => {
       's3:GetObject',
       // (8.00.00, G91, G92) the whole-file originals' read and rewrite (retention-whole-files.ts, held there)
       's3:GetObject',
+      // (8.00.00, G95) the kept Silver versions' read (`ReadSilverHistory`, held by the test below)
+      's3:GetObject',
       's3:GetObject,s3:GetObjectVersion',
       's3:ListBucketMultipartUploads',
       's3:ListBucketVersions',
@@ -601,12 +636,16 @@ describe('voc-retention worker', () => {
     const reads = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('s3:GetObject')
       && !s.resource.includes('quarantine/') && !s.resource.includes('csv_upload/'));
     // A workspace's text uploads and extracted text (7.43.00); the deployment's extracted text only (7.48.00); the
-    // Documents Library's extracted text, never an original (7.62.00).
-    expect(reads.map((s) => [s.actions, [...s.resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? [])]))
-      .toStrictEqual([[['s3:GetObject'], [`ws/ws_${'?'.repeat(26)}/projects/*/product_docs/raw/*.md`,
-        `ws/ws_${'?'.repeat(26)}/projects/*/product_docs/raw/*.txt`,
-        `ws/ws_${'?'.repeat(26)}/projects/*/product_docs/extracted/*`, 'projects/*/product_docs/extracted/*',
-        'library/*/extracted', `ws/ws_${'?'.repeat(26)}/library/*/extracted`]]]);
+    // Documents Library's extracted text, never an original (7.62.00). (8.00.00, G95) And the kept Silver versions of
+    // the items whose person value a correction replaced, of the Silver prefixes alone (lambda/jobs/retention/
+    // silver_history.py), in either order.
+    expect(reads.map((s) => [s.actions, [...s.resource.matchAll(/"\/([^"]*)"/g)].flatMap((match) => match[1] ?? [])])
+      .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))))
+      .toStrictEqual([[['s3:GetObject'], ['silver/*', `ws/ws_${'?'.repeat(26)}/silver/*`]],
+        [['s3:GetObject'], [`ws/ws_${'?'.repeat(26)}/projects/*/product_docs/raw/*.md`,
+          `ws/ws_${'?'.repeat(26)}/projects/*/product_docs/raw/*.txt`,
+          `ws/ws_${'?'.repeat(26)}/projects/*/product_docs/extracted/*`, 'projects/*/product_docs/extracted/*',
+          'library/*/extracted', `ws/ws_${'?'.repeat(26)}/library/*/extracted`]]]);
   });
 
   it('updates projects in its statements, each on the deployment\'s and one workspace\'s partitions of its rows only', () => {
@@ -620,14 +659,16 @@ describe('voc-retention worker', () => {
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', `${WS}#PROJECT#*`] },
+      // (8.00.00, G75) and a document's derivation (lineage.py)
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'input_feedback_ids',
-        'evidence_feedback_ids', 'input_feature_request_ids', 'evidence_updates', 'erased_evidence'] },
+        'evidence_feedback_ids', 'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', `${WS}#PROJECT#*`,
         `${WS}#DCOMMENTS#*`, `${WS}#DOCSHARE#*`] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'audience',
+      // (8.00.00, G90) and a thread's text
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
         'created_by_name', 'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
@@ -659,8 +700,13 @@ describe('voc-retention worker', () => {
     expect(objectPaths).toStrictEqual([`ws/ws_${'?'.repeat(26)}/raw/s3_import/*`]);
   });
 
-  it('may invoke only itself, by an unqualified colon-form ARN', () => {
-    expectSelfInvokeOnly(statements(), 'voc-retention-');
+  it('may invoke only itself, by an unqualified colon-form ARN, and the users API', () => {
+    // (8.00.00, G120, G79) and the users API, by name, which deletes the erased person's accounts (accounts.py).
+    const usersApi = (s: { actions: string[]; resource: string }) => s.actions.includes('lambda:InvokeFunction')
+      && s.resource.includes(':function:voc-users-api-');
+    expectSelfInvokeOnly(statements().filter((s) => !usersApi(s)), 'voc-retention-');
+    expect(statements().filter(usersApi).map((s) => [s.actions, s.resource.includes('function/')]))
+      .toStrictEqual([[['lambda:InvokeFunction'], false]]);
     expect(statements().filter((s) => s.actions.includes('lambda:InvokeFunction') && s.resource.includes('*'))).toStrictEqual([]);
   });
 
@@ -675,16 +721,22 @@ describe('voc-retention worker', () => {
     const silverPass = (s: { actions: string[]; resource: string }) =>
       s.actions.join() === 'bedrock:InvokeModel' && s.resource.includes('claude-haiku')
       && !/claude-(sonnet|opus)/.test(s.resource);
-    const offenders = statements().filter((s) => !failureRecord(s) && !silverPass(s) && (s.actions.some((a) =>
+    // (8.00.00, G75) voc-jobs only through a persona job's result, its Query and update (retention-review-copies.test.ts
+    // holds them to their partitions and attribute).
+    const jobResult = (s: NormalizedStatement) => reachesTable(s, ['Jobs'])
+      && ['dynamodb:Query', 'dynamodb:UpdateItem'].includes(s.actions.join());
+    const offenders = statements().filter((s) => !failureRecord(s) && !silverPass(s) && !jobResult(s) && (s.actions.some((a) =>
       a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
       || reachesTable(s, ['Jobs'])));
     expect(offenders).toStrictEqual([]);
   });
 
-  it('sends to the memory-extract queue only, SendMessage alone (8.00.00, G101)', () => {
+  it('sends to the memory-extract queue and its own failure queue only, SendMessage alone (8.00.00, G101, G119)', () => {
     const onQueues = statements().filter((s) => s.actions.some((a) => a.startsWith('sqs:')));
-    expect(onQueues.map((s) => [s.effect, s.actions])).toStrictEqual([['Allow', ['sqs:SendMessage']]]);
-    expect(itemAt(onQueues, 0).resource).toContain('MemoryExtractQueue');
+    expect(onQueues.map((s) => [s.effect, s.actions, ['MemoryExtractQueue', 'RetentionWorkerFailures']
+      .filter((queue) => s.resource.includes(queue))]).sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))))
+      .toStrictEqual([['Allow', ['sqs:SendMessage'], ['MemoryExtractQueue']],
+        ['Allow', ['sqs:SendMessage'], ['RetentionWorkerFailures']]]);
     expect(worker().Environment.Variables).toHaveProperty('MEMORY_EXTRACT_QUEUE_URL');
   });
 
@@ -706,9 +758,11 @@ describe('voc-retention worker', () => {
       && !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()));
     // (7.498.00: then a run journal's Query and update and a plan's approver's update, pinned by
     // retention-people-fields.test.ts.)
-    expect(onAgents.map((s) => [...s.actions].join(','))).toStrictEqual(
-      ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:Query', 'dynamodb:UpdateItem',
-        'dynamodb:UpdateItem']);
+    // (8.00.00, G68, G69) and a workspace's plans by its registry (Query, GetItem) and the approver's cap row, its key
+    // read and the row deleted (retention-people-fields.ts, retention-worker.ts PLAN_CAP_PARTITIONS).
+    expect(onAgents.map((s) => [...s.actions].join(',')).sort(byCodeUnit)).toStrictEqual(
+      ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query',
+        'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = templateJson();
     const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
       + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused",'
@@ -721,8 +775,9 @@ describe('voc-retention worker', () => {
     expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`
       + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people},"paused","paused_at"]},`
       + '"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}');
+    // (8.00.00, G69) and a hidden plan's listing, `PLANSHIDDEN#*`
     expect(json).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS","WS#ws_??????????????????????????#AGENTS",'
-      + '"WS#ws_??????????????????????????#WORKFLOWS","PLANS#*"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
+      + '"WS#ws_??????????????????????????#WORKFLOWS","PLANS#*","PLANSHIDDEN#*"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
       + '["agent_id","workflow_id","pk","sk","gsi1pk","gsi1sk"]}');
   });
 
@@ -784,11 +839,12 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
   });
 
   it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
-    // (7.498.00: and the people fields' journal Query and two updates.)
+    // (7.498.00: and the people fields' journal Query and two updates; 8.00.00: G68's and G69's plans by registry and
+    // cap row, a Query, two GetItems and the cap row's delete, and G70's Query of a scope's connections, keys alone.)
     expect(on('Agents').filter((s) => !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()))
-      .map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
-      'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      .map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem',
+      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query',
+      'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };
@@ -813,10 +869,11 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
     // (7.499.00: and the runs' actors' Query and update, retention-engineering-actors.test.ts; 8.00.00 per workspace:
     // a re-keyed confirmation row's put and the person's rows' deletes in one statement, the inline policy's size;
     // and the person's tombstones and their lifts read by key, `GetAgentMemoryRefusals`, so an erasure after an
-    // admin's lift refuses them again: lambda/shared/agent_memory_lifts.py.)
+    // admin's lift refuses them again: lambda/shared/agent_memory_lifts.py. G70: and the knowledge packs' people, a
+    // Query and an update of a connection's partition, retention-engineering-knowledge.test.ts.)
     expect(on('Engineering').filter((s) => !s.resource.includes('Agents')).map((s) => [...s.actions].sort(byCodeUnit))
-      .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'],
-      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:PutItem'],
+      .sort(byStatement)).toStrictEqual([['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'], ['dynamodb:Query'],
+      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:PutItem'],
       ['dynamodb:DeleteItem', 'dynamodb:PutItem'], ['dynamodb:GetItem']].sort(byStatement));
   });
 
@@ -842,17 +899,17 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
     // What the role's own policy would hold, the part CDK split off included (none may be: 10,240 characters).
     const inline = [...Object.entries(engineering.findResources('AWS::IAM::Policy')),
       ...Object.entries(engineering.findResources('AWS::IAM::ManagedPolicy'))]
-      .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy)/.test(id))
+      .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy|ObjectWritesPolicy)/.test(id))
       .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
     // (8.00.00: and the role's Denies, `<role>DeniesPolicy`: the guards' and the import originals', no Allow.)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
-      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionKnowledgePolicy',
-      'RetentionWorkerRetentionListingsPolicy',
+      // (8.00.00: the knowledge packs' people in the engineering policy, and the Silver pass's policy)
+      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionListingsPolicy',
       'RetentionWorkerRetentionMigrationPolicy',
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionSilverPassPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);
@@ -881,7 +938,7 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
       // The role's own policy and any part CDK split off it: what IAM would count as its inline policy.
       const size = [...Object.entries(synthesized.findResources('AWS::IAM::Policy')),
         ...Object.entries(synthesized.findResources('AWS::IAM::ManagedPolicy'))]
-        .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy)/.test(id))
+        .filter(([id]) => /^RetentionWorkerRetentionRole(DefaultPolicy|OverflowPolicy|ObjectWritesPolicy)/.test(id))
         .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
       expect(size, `${build}: ${size} of 10240`).toBeLessThan(10240);
     }

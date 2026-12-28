@@ -214,20 +214,17 @@ describe('a Kiro key\'s models listings in voc-agents (7.617.00)', () => {
     expect(writerDeniedKiroListings('VocProcessingStack/AgentRuntimeAgentHeartbeatRole')).toBe(true);
   });
 
-  it('denies the retention\'s people fields policy every write on KIRO_LISTING#', () => {
-    expect(writerDeniedKiroListings('VocProcessingStack/RetentionWorkerRetentionPeopleFieldsPolicy')).toBe(true);
-  });
-
-  it('denies the retention\'s engineering policy every write on KIRO_LISTING#', () => {
-    expect(writerDeniedKiroListings('VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy')).toBe(true);
+  // (8.00.00) The retention role: its people fields' and engineering policies, its alone, are judged with it
+  // (lib/test-support/iam-statements.ts statementsByRole), and it carries the Denies once (retention-worker.ts).
+  it('denies the retention role every write on KIRO_LISTING#', () => {
+    expect(writerDeniedKiroListings('VocProcessingStack/RetentionWorkerRetentionRole')).toBe(true);
   });
 
   it('names every voc-agents writer but the engineering runtime above', () => {
     expect(triageOthers.map(([role]) => role).sort(byCodeUnit)).toStrictEqual([
       'VocApiStack/AgentsLambdaRole', 'VocProcessingStack/AgentRuntimeAgentConductorRole',
       'VocProcessingStack/AgentRuntimeAgentHeartbeatRole', 'VocProcessingStack/AgentRuntimeAgentNodesRole',
-      'VocProcessingStack/AgentRuntimeAgentPersonaPanelRole', 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy',
-      'VocProcessingStack/RetentionWorkerRetentionPeopleFieldsPolicy']);
+      'VocProcessingStack/AgentRuntimeAgentPersonaPanelRole', 'VocProcessingStack/RetentionWorkerRetentionRole']);
   });
 
   it('leaves the engineering runtime, their one writer, without the Deny', () => {

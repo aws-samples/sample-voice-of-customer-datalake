@@ -3,8 +3,9 @@
  * strictly on its own text (lambda/jobs/retention/silver_redaction.py), through the recheck's path: Comprehend
  * `DetectPiiEntities` and, for a `pii_llm` source, the enrichment surface's built-in model, pinned. Before M3b the
  * worker held neither (it copied the recheck's texts) and was told neither the entity pass nor the primary language.
- * Both grants live in its listings policy (no new managed policy: the role's quota of ten is held in both builds by
- * retention-layout-backfills.test.ts, each policy's 6,144 characters by processing-stack-retention.test.ts).
+ * Both grants live in a policy of their own, `RetentionSilverPassPolicy`, attached to the retention role alone (the
+ * role's quota of ten is held in both builds by retention-layout-backfills.test.ts, each policy's 6,144 characters by
+ * processing-stack-retention.test.ts; M3b put them in the listings policy, which the merged streams filled).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,18 +23,20 @@ import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 
 const STACK = 'TestProcessing';
 const ROLE_PREFIX = 'RetentionWorkerRetentionRole';
-const LISTINGS = 'RetentionWorkerRetentionListingsPolicy';
+const SILVER_PASS = 'RetentionWorkerRetentionSilverPassPolicy';
 
 let template: Template;
 beforeAll(() => {
   template = synthProcessingTemplate({ withIndexes: true });
 }, SYNTH_TIMEOUT_MS);
 
-/** The listings policy's statements. */
-function listingsStatements() {
+/** The Silver pass policy's statements, and that it is attached to the retention role alone. */
+function passStatements() {
   const [, resource] = Object.entries(template.findResources('AWS::IAM::ManagedPolicy'))
-    .find(([id]) => id.startsWith(LISTINGS)) ?? [];
-  return IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement;
+    .find(([id]) => id.startsWith(SILVER_PASS)) ?? [];
+  const properties = IamPolicySchema.parse(resource).Properties;
+  expect(JSON.stringify(properties.Roles)).toMatch(new RegExp(`^\\[\\{"Ref":"${ROLE_PREFIX}[0-9A-F]{8}"\\}\\]$`));
+  return properties.PolicyDocument.Statement;
 }
 
 /** The worker's environment. */
@@ -51,8 +54,8 @@ function pinnedModel(): string {
 }
 
 describe('voc-retention\'s strict pass over a pending window\'s Silver versions', () => {
-  it('may call DetectPiiEntities, from its listings policy, and turns the entity pass on', () => {
-    const detect = listingsStatements().filter((s) => statementActions(s).includes('comprehend:DetectPiiEntities'));
+  it('may call DetectPiiEntities, from its Silver pass policy, and turns the entity pass on', () => {
+    const detect = passStatements().filter((s) => statementActions(s).includes('comprehend:DetectPiiEntities'));
     expect(detect.map((s) => [s.Effect, statementActions(s), s.Resource])).toStrictEqual([
       ['Allow', ['comprehend:DetectPiiEntities'], '*']]);
     expect(environment()?.PII_COMPREHEND).toBe(PII_REDACTION_ENV.PII_COMPREHEND);
@@ -67,8 +70,8 @@ describe('voc-retention\'s strict pass over a pending window\'s Silver versions'
       .toStrictEqual([]);
   });
 
-  it('holds its Claude statements in the listings policy, and attaches none of the shared Claude policies', () => {
-    const sids = listingsStatements().map((s) => s.Sid ?? '').filter((sid) => sid.startsWith(SILVER_PII_CLAUDE_SID));
+  it('holds its Claude statements in its Silver pass policy, and attaches none of the shared Claude policies', () => {
+    const sids = passStatements().map((s) => s.Sid ?? '').filter((sid) => sid.startsWith(SILVER_PII_CLAUDE_SID));
     expect(sids).toStrictEqual([`${SILVER_PII_CLAUDE_SID}Profiles`, `${SILVER_PII_CLAUDE_SID}RegionalModels`,
       `${SILVER_PII_CLAUDE_SID}GlobalModels`]);
     // The stack's shared Claude policies (the processor's) exist; none reaches this role.

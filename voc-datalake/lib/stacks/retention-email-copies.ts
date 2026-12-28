@@ -18,6 +18,7 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantObjectWrite } from './retention-object-writes';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** VocIngestionStack's inbound bucket's base name (ingestion-stack.ts `uniqueDnsName`). */
@@ -58,7 +59,7 @@ export function grantEmailCopies(role: iam.Role, listings: iam.ManagedPolicy, wa
     conditions: { StringLike: { 's3:prefix': [`${INBOUND_RAW_PREFIX}*`] } },
   }));
   // (No sid: the inline policy's margin under CDK's split, as the quarantine's delete.)
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
     resources: [originals] }));
   const reason = 'An erasure deletes every version of an email original it reaches (its item, or the copies rows of '
     + 'the erased address): the originals\' folder inbound-raw/ of the inbox bucket only';

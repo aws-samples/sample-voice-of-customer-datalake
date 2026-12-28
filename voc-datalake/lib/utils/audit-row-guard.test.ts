@@ -58,9 +58,9 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // voc-retention since 7.72.00 (projects 3g2): a participant's tombstone and delete record, its PutItem pinned to
   // those two partitions (lib/stacks/retention-worker.ts).
   // Since 7.84.00 also its reads policy, which holds the participants' update: named a writer of the same two
-  // partitions, so no Deny of it cancels the role's puts.
-  ParticipantsTable: ['VocApiStack/EngagementLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
-    'VocProcessingStack/RetentionWorkerRetentionRole'],
+  // partitions, so no Deny of it cancels the role's puts. (8.00.00: a policy of the role alone is judged with it,
+  // test-support/iam-statements.ts statementsByRole; its Denies are the role's, lib/utils/role-denies.ts.)
+  ParticipantsTable: ['VocApiStack/EngagementLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionRole'],
   FeatureRequestsTable: ['VocApiStack/EngagementLambdaRole'],
   ConversationsTable: ['VocApiStack/ChatLambdaRole'],
   // A platform admin's entry, a workspace's creation and its membership changes (AUDIT#WS#<ws>); the users API a
@@ -81,8 +81,8 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
     // The pin form lookup policy is VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
     'VocCoreStack/PinFormLookupPolicy',
     // voc-retention (8.00.00): a workspace erasure job's review lists (AUDIT#WS#<one id> only); its reads and migration
-    // policies, which update voc-workspaces, are named writers of the same partition so no Deny of theirs cancels it.
-    'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy',
+    // policies, which update voc-workspaces, are named writers of the same partition so no Deny of theirs cancels it
+    // (judged with the role, theirs alone).
     'VocProcessingStack/RetentionWorkerRetentionRole',
     // A trial's end (7.71.00): its trial_paused and plugin_disabled rows (AUDIT#WS#* only).
     'VocProcessingStack/TrialExpiryRole',
@@ -242,14 +242,14 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       'VocApiStack/ChatLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
       'VocApiStack/PersonaGeneratorRole', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
-      'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy',
-      'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionRole',
+      'VocProcessingStack/RetentionWorkerRetentionRole',
       'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
   });
 
   // (7.72.00; since 7.84.00 its reads policy too, which holds the participants' update: named a writer of the same two;
-  // since 8.00.00 both also put a workspace erasure job's review lists in that workspace's own audit, AUDIT#WS#<one id>)
-  it.each(['VocProcessingStack/RetentionWorkerRetentionRole', 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy'])(
+  // since 8.00.00 both also put a workspace erasure job's review lists in that workspace's own audit, AUDIT#WS#<one id>;
+  // the reads policy, the role's alone, judged with it)
+  it.each(['VocProcessingStack/RetentionWorkerRetentionRole'])(
     '%s may put only a participant\'s tombstone and delete record in voc-participants and a workspace audit row in voc-workspaces', (holder) => {
       expect(partitionLimits(holder)).toStrictEqual([
         { tables: ['ParticipantsTable'], condition: { ...AUDIT_CONDITION,
@@ -349,9 +349,9 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   // (8.00.00) Its role puts a workspace erasure job's review lists in AUDIT#WS#<one id> (lambda/jobs/retention/
-  // review_lists.py); its reads policy (the members' de-identification) and its migration policy update voc-workspaces.
-  const RETENTION_WORKSPACES_HOLDERS = ['VocProcessingStack/RetentionWorkerRetentionRole',
-    'VocProcessingStack/RetentionWorkerRetentionReadsPolicy', 'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy'];
+  // review_lists.py); its reads policy (the members' de-identification) and its migration policy update voc-workspaces,
+  // each the role's alone and judged with it (8.00.00).
+  const RETENTION_WORKSPACES_HOLDERS = ['VocProcessingStack/RetentionWorkerRetentionRole'];
   it.each(RETENTION_WORKSPACES_HOLDERS)(
     '%s may change or remove no audit row in voc-workspaces but by the id replacement\'s update (8.00.00, G104)', (holder) => {
       const statements = byRole.get(holder) ?? [];
@@ -360,10 +360,12 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       expect(tablesOf(change)).toContain('WorkspacesTable');
       expect(actionsOf(change).sort(byCodeUnit))
         .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem']);
-      const outside = denied(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID);
-      expect(tablesOf(outside)).toContain('WorkspacesTable');
+      // (8.00.00: one pair per replaced partition, numbered; voc-workspaces' its own, `AUDIT#WS#<one id>` alone)
+      const outside = idDeniesOf(statements, AUDIT_DENY_UPDATE_OUTSIDE_ID_SID)
+        .find((deny) => tablesOf(deny).includes('WorkspacesTable')) ?? NO_STATEMENT;
+      expect(tablesOf(outside)).toStrictEqual(['WorkspacesTable']);
       expect(outside.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
-        'dynamodb:LeadingKeys': expect.arrayContaining([`AUDIT#WS#ws_${'?'.repeat(26)}`]) } });
+        'dynamodb:LeadingKeys': [`AUDIT#WS#ws_${'?'.repeat(26)}`] } });
     });
 
   it.each(RETENTION_WORKSPACES_HOLDERS)(
@@ -544,20 +546,18 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
       .filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
   });
 
-  it('only voc-retention (its role and its engineering policy) may put an audit row there, only the erasure\'s two, '
+  it('only voc-retention (its role, with its engineering policy) may put an audit row there, only the erasure\'s two, '
     + 'and the settings API only a lift (8.00.00)', () => {
-    // Its engineering policy updates voc-engineering, so it is guarded in itself: named a writer of the role's two
-    // partitions, never a Deny of the role's own puts (a Deny in any policy of the role would cancel them).
-    const ENGINEERING_POLICY = 'VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy';
-    // (8.00.00, G70) Its knowledge packs' policy updates voc-engineering too: named the same way.
-    const KNOWLEDGE_POLICY = 'VocProcessingStack/RetentionWorkerRetentionKnowledgePolicy';
+    // Its engineering policy (which since 8.00.00, G70, holds the knowledge packs' updates too) updates voc-engineering:
+    // named a writer of the role's two partitions, never a Deny of the role's own puts (a Deny in any policy of the role
+    // would cancel them). The role's alone, it is judged with the role (its Denies are the role's).
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([RETENTION, ENGINEERING_POLICY, KNOWLEDGE_POLICY, SETTINGS].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([RETENTION, SETTINGS].sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
-    for (const holder of [RETENTION, ENGINEERING_POLICY, KNOWLEDGE_POLICY]) {
+    for (const holder of [RETENTION]) {
       expect(own(holder)?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
         'dynamodb:LeadingKeys': ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] } });
     }

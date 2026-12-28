@@ -58,6 +58,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
+import { addRoleDeny } from './role-denies';
 import { PIN_FORM_LOOKUP_POLICY_ID, WORKSPACE_RESOLUTION_POLICY_ID } from './workspace-resolution-grants';
 
 /** The partition-key pattern of every deployment-wide audit row. */
@@ -214,11 +215,8 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionRole',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
   // Its engineering policy (attached to that role alone) updates voc-engineering: named a writer of the same two
-  // partitions, as its reads policy is in voc-participants.
+  // partitions, as its reads policy is in voc-participants. (8.00.00, G70: the knowledge packs' updates are in it.)
   { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionEngineeringPolicy',
-    partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
-  // (8.00.00, G70) And its knowledge packs' policy (lib/stacks/retention-engineering-knowledge.ts), the same way.
-  { table: 'engineeringTable', rolePathSuffix: '/RetentionWorker/RetentionKnowledgePolicy',
     partitionKey: ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] },
   // The settings API (8.00.00): an admin's lift of a person's refusal to the agents' memory puts one lift row
   // (AUDIT#tombstone_lift#agent_memory_person, put only if new; lambda/shared/agent_memory_lifts.py), never a
@@ -388,10 +386,10 @@ export function applyAuditRowGuard(scope: IConstruct, options: AuditGuardOptions
 /**
  * (8.00.00, G104) The Denies of the tables whose audit ids `holder` replaces, the same as {@link guardHolder}'s but for
  * the one UpdateItem an id replacement makes: every change but an update (and every put, for a table it is no audit
- * writer of) on any audit row; an update on any audit partition but the replaced ones; and on those, an update of any
- * attribute but {@link AUDIT_ID_REPLACEMENT_ATTRIBUTES} (both operators of a statement must hold). One statement each,
- * every replaced table of the holder in it (the holders' policies are near their size quota), the change Deny split
- * only by the put right (`…ButIdReplacement` a writer's, `…ButIdReplacement2` a non-writer's).
+ * writer of) on any audit row; an update on any audit partition but the table's replaced one; and on that, an update of
+ * any attribute but {@link AUDIT_ID_REPLACEMENT_ATTRIBUTES} (both operators of a statement must hold). The change Deny
+ * is one statement, every replaced table of the holder in it, split only by the put right (`…ButIdReplacement` a
+ * writer's, `…ButIdReplacement2` a non-writer's); the update Denies one pair per replaced partition, on its tables.
  */
 function idDenies(holder: GuardedHolder,
   tables: readonly { arn: string; right: PutRight; replacer: GuardIdReplacer }[]): void {
@@ -403,15 +401,22 @@ function idDenies(holder: GuardedHolder,
   if (none.length > 0) {
     holder.add(denyOnAuditRows(`${AUDIT_DENY_CHANGE_BUT_ID_SID}2`, [...new Set([...changes, ...PUT_ACTIONS])], none));
   }
-  const arns = tables.map(({ arn }) => arn);
-  const partitions = [...new Set(tables.map(({ replacer }) => replacer.partitionKey))];
-  holder.add(denyOnAuditRows(AUDIT_DENY_UPDATE_OUTSIDE_ID_SID, ['dynamodb:UpdateItem'], arns, {
-    ...AUDIT_KEYS, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': partitions },
-  }));
-  holder.add(denyOnAuditRows(AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID, ['dynamodb:UpdateItem'], arns, {
-    'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': partitions },
-    'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...AUDIT_ID_REPLACEMENT_ATTRIBUTES] },
-  }));
+  const arnsByPartition = new Map<string, string[]>();
+  for (const { arn, replacer } of tables) {
+    arnsByPartition.set(replacer.partitionKey, [...(arnsByPartition.get(replacer.partitionKey) ?? []), arn]);
+  }
+  // (8.00.00) One pair per replaced partition, each on its own tables: a holder replacing ids in two tables is let
+  // update each table's own partition only, never the other table's (the second pair's Sids numbered).
+  [...arnsByPartition].forEach(([partition, arns], index) => {
+    const suffix = index === 0 ? '' : String(index + 1);
+    holder.add(denyOnAuditRows(`${AUDIT_DENY_UPDATE_OUTSIDE_ID_SID}${suffix}`, ['dynamodb:UpdateItem'], arns, {
+      ...AUDIT_KEYS, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': [partition] },
+    }));
+    holder.add(denyOnAuditRows(`${AUDIT_DENY_ID_OTHER_ATTRIBUTES_SID}${suffix}`, ['dynamodb:UpdateItem'], arns, {
+      'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [partition] },
+      'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...AUDIT_ID_REPLACEMENT_ATTRIBUTES] },
+    }));
+  });
 }
 
 /**
@@ -444,6 +449,27 @@ export function guardDeniesIn(role: iam.Role, policy: iam.ManagedPolicy): void {
   DENY_POLICIES.set(role, policy);
 }
 
+/** The customer-managed policies of one role alone whose guard Denies go to that role's Denies policy. */
+const OWN_POLICY_DENIES = new WeakMap<iam.ManagedPolicy, iam.ManagedPolicy>();
+
+/** `role`'s own Denies policy ({@link guardDeniesIn}); a role without one is a construction error. */
+function ownDeniesPolicy(role: iam.Role): iam.ManagedPolicy {
+  const denies = DENY_POLICIES.get(role);
+  if (denies === undefined) throw new Error(`${role.node.path} names no Denies policy of its own (guardDeniesIn)`);
+  return denies;
+}
+
+/**
+ * (8.00.00) The guards' Denies for each of `policies`, customer-managed policies attached to `role` alone, go into the
+ * role's Denies policy ({@link guardDeniesIn}, which must name it first) instead of each policy, joined where they repeat
+ * one another (lib/utils/role-denies.ts): the role is refused the same, and each policy keeps its quota for its grants.
+ * Never for a policy another role may attach: there its own Denies must travel with it.
+ */
+export function ownPoliciesDenyIn(role: iam.Role, policies: readonly iam.ManagedPolicy[]): void {
+  const denies = ownDeniesPolicy(role);
+  for (const policy of policies) OWN_POLICY_DENIES.set(policy, denies);
+}
+
 /** Whether `role`'s guard Denies go into a customer-managed policy of its own ({@link guardDeniesIn}): a guard that
  *  would attach a shared Deny policy to it adds its statement there instead (lib/utils/history-row-guard.ts). */
 export function hasOwnDeniesPolicy(role: iam.Role): boolean {
@@ -454,7 +480,11 @@ export function hasOwnDeniesPolicy(role: iam.Role): boolean {
  *  guards the same holders). */
 export function holderOf(construct: IConstruct): (GuardedHolder & { readonly document: iam.PolicyDocument }) | undefined {
   if (construct instanceof iam.ManagedPolicy) {
-    return { path: construct.node.path, document: construct.document, add: (statement) => { construct.addStatements(statement); } };
+    const target = OWN_POLICY_DENIES.get(construct);
+    return { path: construct.node.path, document: construct.document, add: (statement) => {
+      if (target === undefined) construct.addStatements(statement);
+      else addRoleDeny(target, statement);
+    } };
   }
   if (!(construct instanceof iam.Role)) return undefined;
   const policy = construct.node.tryFindChild('DefaultPolicy');
@@ -463,6 +493,6 @@ export function holderOf(construct: IConstruct): (GuardedHolder & { readonly doc
   return { path: construct.node.path, document: policy.document, role: construct,
     add: (statement) => {
       if (denies === undefined) construct.addToPrincipalPolicy(statement);
-      else denies.addStatements(statement);
+      else addRoleDeny(denies, statement);
     } };
 }

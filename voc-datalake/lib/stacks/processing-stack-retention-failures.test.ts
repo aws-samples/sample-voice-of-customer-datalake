@@ -78,7 +78,7 @@ describe('voc-retention\'s invoke settings', () => {
     expect(destinations).toStrictEqual([{ 'Fn::GetAtt': [queueId, 'Arn'] }]);
   });
 
-  it('sends to it from the role\'s migration policy (no new managed policy: IAM\'s ten per role), its only SQS action anywhere (G119)', () => {
+  it('sends to it from the role\'s migration policy (no new managed policy: IAM\'s ten per role), its only SQS action anywhere but G101\'s re-embedding (G119)', () => {
     const [queueId] = failureQueue();
     const role = findWorkerFunction(template, 'voc-retention-').Role['Fn::GetAtt'][0];
     const statements = [...Object.entries(template.findResources('AWS::IAM::Policy')),
@@ -87,8 +87,11 @@ describe('voc-retention\'s invoke settings', () => {
       .filter(({ policy }) => isAttachedToRole(policy, role))
       .flatMap(({ logicalId, policy }) => policy.PolicyDocument.Statement.map((statement) => ({ logicalId, statement })))
       .filter(({ statement }) => statementActions(statement).some((action) => action.startsWith('sqs:')));
-    expect(statements.map(({ logicalId, statement }) => [logicalId.startsWith('RetentionWorkerRetentionMigrationPolicy'),
-      statementActions(statement), statement.Resource])).toStrictEqual([
+    // (8.00.00, G101) and a redacted memory's re-embedding on the memory-extract queue, the role's own policy
+    // (processing-stack-retention.test.ts holds it).
+    expect(statements.filter(({ statement }) => !JSON.stringify(statement.Resource).includes('MemoryExtractQueue'))
+      .map(({ logicalId, statement }) => [logicalId.startsWith('RetentionWorkerRetentionMigrationPolicy'),
+        statementActions(statement), statement.Resource])).toStrictEqual([
       [true, ['sqs:SendMessage'], { 'Fn::GetAtt': [queueId, 'Arn'] }]]);
   });
 });

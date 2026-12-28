@@ -13,6 +13,7 @@ import type * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantObjectWrite } from './retention-object-writes';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { engineeringTranscriptEnvironment } from './retention-engineering-transcripts';
 
@@ -51,7 +52,7 @@ export function grantEngineeringObjects(role: iam.Role, reads: iam.ManagedPolicy
     conditions: { StringLike: { 's3:prefix': prefixes } },
   }));
   // (No sid: the role's inline policy keeps its margin under CDK's split.)
-  role.addToPolicy(new iam.PolicyStatement({
+  grantObjectWrite(role, new iam.PolicyStatement({
     actions: ['s3:DeleteObjectVersion'],
     resources: prefixes.map((prefix) => bucket.arnForObjects(prefix)),
   }));

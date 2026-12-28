@@ -12,7 +12,6 @@ import { AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE
 import { byCodeUnit } from '../utils/compare';
 import { HISTORY_DENY_SID } from '../utils/history-row-guard';
 import { ONE_WRITER_ROW_DENY_SID } from '../utils/one-writer-rows';
-import { itemAt } from './guards';
 
 /** The condition of the migration's freeze read (lib/utils/workspace-resolution-grants.ts
  *  `grantMigrationFreezeRead`): GetItem of `MIGRATION#freeze` held to `pk` and `sk`, a projection required; written
@@ -151,18 +150,26 @@ export const IamPolicySchema = z.object({ Properties: PolicyPropertiesSchema });
 
 /**
  * Over a whole synthesized app (synth-app.ts synthApp): `<Stack>/<RoleId>` → the statements of its default policy, of
- * those CDK split off it (`<RoleId>OverflowPolicy<n>`) and of the one its guards' Denies go to when it names one
- * (`<RoleId>DeniesPolicy`, lib/utils/audit-row-guard.ts `guardDeniesIn`); `<Stack>/<PolicyId>` → a customer-managed
- * policy's (its logical id without the hash).
+ * those CDK split off it (`<RoleId>OverflowPolicy<n>`), of the one its guards' Denies go to when it names one
+ * (`<RoleId>DeniesPolicy`, lib/utils/audit-row-guard.ts `guardDeniesIn`), of a second inline policy of its own
+ * (`<RoleId>ObjectWritesPolicy`, lib/stacks/retention-object-writes.ts) and (8.00.00) of every customer-managed policy
+ * attached to that one role alone (`Roles: [{Ref}]`, one role: its Denies may live in the role's Denies policy,
+ * lib/utils/role-denies.ts); `<Stack>/<PolicyId>` → any other customer-managed policy's (its logical id without the
+ * hash).
  */
 export function statementsByRole(synthed: { readonly stackNames: readonly string[];
   template(stackName: string): Record<string, unknown> }): Map<string, IamStatement[]> {
   const out = new Map<string, IamStatement[]>();
   for (const stack of synthed.stackNames) {
     for (const [id, resource] of Object.entries(TemplateResourcesSchema.parse(synthed.template(stack)).Resources)) {
-      const policy = IamPolicySchema.safeParse(resource);
+      const policy = IamAnyPolicySchema.safeParse(resource);
       if (!policy.success) continue;
-      const role = `${stack}/${id.replace(/(?:DefaultPolicy|OverflowPolicy\d+|DeniesPolicy)?[0-9A-F]{8}$/, '')}`;
+      const roles = (policy.data.Properties.Roles ?? []).flatMap((role) => RoleRefSchema.safeParse(role).data?.Ref ?? []);
+      const ownRole = policy.data.Type === 'AWS::IAM::ManagedPolicy' && roles.length === 1 ? roles[0] : undefined;
+      const holder = ownRole === undefined
+        ? id.replace(/(?:DefaultPolicy|OverflowPolicy\d+|DeniesPolicy|ObjectWritesPolicy)?[0-9A-F]{8}$/, '')
+        : ownRole.replace(/[0-9A-F]{8}$/, '');
+      const role = `${stack}/${holder}`;
       out.set(role, [...(out.get(role) ?? []), ...policy.data.Properties.PolicyDocument.Statement]);
     }
   }
@@ -225,11 +232,15 @@ export function roleStatements(
     .filter(({ id, policy }) => (options.byIdPrefix
       ? id.startsWith(roleLogicalId)
       : isAttachedToRole(policy, roleLogicalId)));
-  expect(policies.map(({ id }) => id), `expected exactly one IAM policy for ${roleLogicalId}`).toHaveLength(1);
+  // A role's inline policies: its default one, and (8.00.00) any of its own named under it
+  // (`<RoleId>ObjectWritesPolicy`, lib/stacks/retention-object-writes.ts); never one of another role's.
+  expect(policies.length, `expected an IAM policy for ${roleLogicalId}`).toBeGreaterThanOrEqual(1);
+  expect(policies.filter(({ id }) => !id.startsWith(roleLogicalId.replace(/[0-9A-F]{8}$/, ''))).map(({ id }) => id),
+    `every inline policy of ${roleLogicalId} is named under it`).toStrictEqual([]);
   const managed = options.byIdPrefix
     ? []
     : managedPolicies(template).filter((policy) => isAttachedToRole(policy, roleLogicalId));
-  return [itemAt(policies, 0).policy, ...managed].flatMap((policy) => policy.PolicyDocument.Statement
+  return [...policies.map(({ policy }) => policy), ...managed].flatMap((policy) => policy.PolicyDocument.Statement
     .filter((statement) => !isAuditRowGuardStatement(statement)).map(normalize));
 }
 

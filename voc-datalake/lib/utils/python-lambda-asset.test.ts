@@ -108,7 +108,8 @@ describe('every Python bundle prunes tests and stale caches, then compiles its b
     ['the processor', '/asset-input/processor/'],
     ['the aggregator', '/asset-input/aggregator/'],
     ['the research step', '/asset-input/research/'],
-    ['the category reprocess worker', '/asset-input/jobs/category_reprocess/'],
+    // (8.00.00, K9e G177: built by worker-lambda.ts `jobLambdaCode`, `cp -r /asset-input/jobs/<job> …`)
+    ['the category reprocess worker', '/asset-input/jobs/category_reprocess /asset-output/jobs/'],
     ['the retention worker', '/asset-input/jobs/retention'],
     ['the Radar scan worker', '/asset-input/jobs/radar_scan'],
     ['a memory worker', '/asset-input/memory'],

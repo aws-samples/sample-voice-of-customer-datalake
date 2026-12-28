@@ -15,6 +15,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantObjectWrite } from './retention-object-writes';
 import { QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX } from './core-buckets';
 
 /** The two places a quarantined message is (quarantine.py `quarantine_root`; one workspace id, never `ws/*`). */
@@ -31,7 +32,7 @@ export function grantQuarantineErasure(role: iam.Role, listings: iam.ManagedPoli
   }), new iam.PolicyStatement({ sid: 'ReadQuarantine', actions: ['s3:GetObject', 's3:GetObjectVersion'],
     resources: objects }));
   // (No sid: the role's inline policy keeps its margin under CDK's split, as the voice scratch's delete.)
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
   const reason = 'A retention window or an erasure deletes every version of a quarantined message it reaches; the '
     + 'message is known only from the listing: the deployment\'s quarantine/ and one workspace id\'s, never another prefix';
   acknowledgeNag(role, [{ id: 'AwsSolutions-IAM5', reason, findings: objects.map(resourceFinding) }]);

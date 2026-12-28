@@ -19,6 +19,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantObjectWrite } from './retention-object-writes';
 import { RAW_LAYER_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 
 /** The whole-file folders below either scope's raw root (LOCKSTEP: lambda/shared/retention.py `_WHOLE_UPLOAD_FOLDERS`,
@@ -42,7 +43,7 @@ export function grantWholeFileRewrites(role: iam.Role, listings: iam.ManagedPoli
   listings.addStatements(new iam.PolicyStatement({ sid: 'ReadWholeFiles', actions: ['s3:GetObject'],
     resources: objects }));
   // (No sid: the inline policy's margin under CDK's split, as the quarantine's delete.)
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: objects }));
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: objects }));
   const reason = 'An erasure rewrites a whole-file original it reaches without the erased records (a new version, '
     + 'If-None-Match): the whole-file folders of the deployment\'s raw/ and one workspace id\'s, never another prefix';
   acknowledgeNag(role, [{ id: 'AwsSolutions-IAM5', reason, findings: objects.map(resourceFinding) }]);

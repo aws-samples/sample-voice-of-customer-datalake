@@ -256,7 +256,7 @@ export function claudeModelStatementsFor(scope: IConstruct, variant: ClaudeInvok
   sid: string): iam.PolicyStatement[] {
   const allowlisted = stackModelArns(scope);
   const models = modelIds.map((id) => {
-    const suffix = `/foundation-model/${toFoundationModelId(id)}`;
+    const suffix = `:foundation-model/${toFoundationModelId(id)}`;
     const found = allowlisted.find((model) => model.regionalModels.some((arn) => arn.endsWith(suffix)));
     if (found === undefined) throw new Error(`${id} is not an allowlisted Claude model under this inference scope`);
     return found;

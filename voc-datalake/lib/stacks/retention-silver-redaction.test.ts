@@ -2,9 +2,8 @@
  * (8.00.00, the owner's decision of 2026-12-27) The grants of a passed `pii_check` recheck's Silver rewrite
  * (lambda/shared/pii_silver_rewrite.py, lambda/jobs/retention/silver_redaction.py): the processor may invoke
  * voc-retention alone, by name, and is told its name; voc-retention may put only under the Silver prefixes (a new,
- * redacted version, If-None-Match), from its listings policy (no new managed policy: the role's quota of ten, held in
- * both builds by retention-layout-backfills.test.ts, and each policy's 6,144 characters, by
- * processing-stack-retention.test.ts), and its other puts stay the whole files' alone.
+ * redacted version, If-None-Match), from its object-writes inline policy with its other object writes
+ * (retention-object-writes.ts), and its other puts stay the whole files' alone.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
@@ -43,14 +42,16 @@ describe('the pending window\'s Silver rewrite', () => {
     const environment = Object.values(template.findResources('AWS::Lambda::Function'))
       .map((fn) => recordAt(fn, 'Properties', 'Environment', 'Variables'))
       .find((vars) => vars?.POWERTOOLS_SERVICE_NAME === 'voc-processor');
-    expect(String(environment?.RETENTION_FUNCTION)).toContain('voc-retention');
+    // (the name with the stack's account and region, a Fn::Join)
+    expect(JSON.stringify(environment?.RETENTION_FUNCTION)).toContain('voc-retention');
   });
 
-  it('lets voc-retention put only under the Silver prefixes, from its listings policy', () => {
+  it('lets voc-retention put only under the Silver prefixes, from its object-writes inline policy', () => {
     const silverPuts = [...workerStatements('AWS::IAM::Policy'), ...workerStatements('AWS::IAM::ManagedPolicy')]
       .filter(({ statement }) => statement.Effect === 'Allow' && statementActions(statement).includes('s3:PutObject')
         && JSON.stringify(statement.Resource).includes('silver/'));
-    expect(silverPuts.map(({ policy, statement }) => [policy.startsWith('RetentionWorkerRetentionListingsPolicy'),
+    // (8.00.00: with the role's other object writes, inline, retention-object-writes.ts; M3 had it in the listings policy)
+    expect(silverPuts.map(({ policy, statement }) => [policy.startsWith('RetentionWorkerRetentionRoleObjectWritesPolicy'),
       statement.Sid, statementActions(statement), keysOf(statement)])).toStrictEqual([
       [true, 'RedactSilverVersions', ['s3:PutObject'], ['/silver/*', `/${WORKSPACE_SILVER}`]],
     ]);

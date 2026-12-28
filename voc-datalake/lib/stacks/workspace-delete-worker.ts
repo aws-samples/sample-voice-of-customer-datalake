@@ -184,8 +184,15 @@ export interface WorkspaceDeleteWorkerProps {
 
 const keys = (partitions: readonly string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] } });
 
-/** The role's managed policy of reads alone, per role (made on the first `query`). */
+/** The role's managed policy of reads alone, per role (made on first use). */
 const readPolicies = new WeakMap<iam.Role, iam.ManagedPolicy>();
+
+/** `role`'s managed policy of reads alone (`WorkspaceDeleteReads`), made on first use. */
+function readsPolicyOf(role: iam.Role): iam.ManagedPolicy {
+  const reads = readPolicies.get(role) ?? new iam.ManagedPolicy(role, 'WorkspaceDeleteReads', { roles: [role] });
+  readPolicies.set(role, reads);
+  return reads;
+}
 
 /**
  * One Query statement on a table or one of its indexes, held to `partitions`: a read alone, in the role's managed
@@ -194,8 +201,7 @@ const readPolicies = new WeakMap<iam.Role, iam.ManagedPolicy>();
  * `attributes`: the only attributes it may read (a named projection, `dynamodb:Select` `SPECIFIC_ATTRIBUTES`).
  */
 function query(role: iam.Role, resource: string, partitions: readonly string[], attributes?: readonly string[]): void {
-  const reads = readPolicies.get(role) ?? new iam.ManagedPolicy(role, 'WorkspaceDeleteReads', { roles: [role] });
-  readPolicies.set(role, reads);
+  const reads = readsPolicyOf(role);
   const only = attributes === undefined ? {} : {
     'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
     StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } };
@@ -280,7 +286,9 @@ function grantOnAggregates(role: iam.Role, which: DeleteGrant, aggregatesTable: 
 
 /** The keys-only Query statements of each role, added after every other statement (`addDeferredReads`): reads only,
  * so when the role's statements are past what CDK keeps inline it is these reads, never a delete, that CDK moves to the
- * role's managed overflow policy (lib/customer-data-deletes.test.ts keeps every delete inline). */
+ * role's managed overflow policy (lib/customer-data-deletes.test.ts keeps every delete inline). (8.00.00) Since the
+ * sweeps' new families they go to the role's reads policy instead, which has room: CDK's overflow, which takes the
+ * inline policy's last statements, then needs one policy, not two (workspace-delete-worker.test.ts). */
 const deferredReads = new WeakMap<iam.Role, iam.PolicyStatement[]>();
 
 /** A keys-only `read` (`dynamodb:Query` or `dynamodb:Scan`) of `partitions` of `table` (`dynamodb:Attributes` pk and
@@ -306,9 +314,10 @@ function sweepKeysOnly(role: iam.Role, table: dynamodb.ITable, partitions: reado
   deferKeysOnlyRead(role, 'dynamodb:Query', table, partitions);
 }
 
-/** The role's deferred keys-only reads (`sweepKeysOnly`), after every other statement. */
+/** The role's deferred keys-only reads (`sweepKeysOnly`), in its reads policy (`deferredReads`). */
 function addDeferredReads(role: iam.Role): void {
-  for (const statement of deferredReads.get(role) ?? []) role.addToPolicy(statement);
+  const statements = deferredReads.get(role) ?? [];
+  if (statements.length > 0) readsPolicyOf(role).addStatements(...statements);
 }
 
 /** The `projects` grant (lib/utils/workspace-delete-grants.ts): the registry and each project's partitions read and
@@ -562,7 +571,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
     kmsKey.grantEncryptDecrypt(role);
     grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
   });
-  // (last: reads only, so an overflow into the role's managed policy never takes a delete; 7.80.00)
+  // (reads only, in the role's reads policy since 8.00.00: 7.80.00 added them last, so an overflow never took a delete)
   addDeferredReads(role);
   // (8.00.00, G107) a cancelled delete's held messages back to the processing queue (held_replay.py): SendMessage on
   // that one queue (CDK's grant: its GetQueueAttributes and GetQueueUrl, and its key's GenerateDataKey and Decrypt).

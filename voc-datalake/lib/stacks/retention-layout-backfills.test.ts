@@ -48,7 +48,8 @@ function agentsStatements(template: Template, action: string): { policy: string;
     .filter(({ document }) => isAttachedToRole(document, role))
     .flatMap(({ policy, document }) => document.PolicyDocument.Statement.map((statement) => ({ policy, statement })))
     .filter(({ statement }) => statement.Effect !== 'Deny' && statementActions(statement).includes(action)
-      && JSON.stringify(statement.Resource).includes('AgentsTable'));
+      // (voc-agents: the fixture's `Agents` table, the app's `AgentsTable`)
+      && /Agents(?:Table)?[0-9A-F]{8}/.test(JSON.stringify(statement.Resource)));
 }
 
 describe('voc-retention\'s layout backfills (G113)', () => {

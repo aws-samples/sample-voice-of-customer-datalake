@@ -347,8 +347,9 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // (8.00.00) and a workspace erasure job's review lists, a new row's put in that one workspace id's own audit
   // partition (lambda/jobs/retention/review_lists.py; lib/stacks/retention-worker.ts ONE_WORKSPACE_AUDIT_PARTITION).
   [RETENTION_ROLE]: [`AUDIT#WS#${ONE_WORKSPACE}`],
-  // 7.539.00: and of default's saved review link rows (`link` only, while M3's freeze stands), in its migration policy.
-  'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy': [`WS#${ONE_WORKSPACE}`],
+  // 7.539.00: and of default's saved review link rows (`link` only, while M3's freeze stands), in its migration policy;
+  // (8.00.00, G104) and a +1 delete record's workspace copy, its id replaced (lambda/jobs/retention/support_audit_ids.py).
+  'VocProcessingStack/RetentionWorkerRetentionMigrationPolicy': [`AUDIT#WS#${ONE_WORKSPACE}`, `WS#${ONE_WORKSPACE}`],
   // The feedback forms (7.06.00): a workspace form's lookup row (put on create, deleted with the form); its entry and
   // form_deleted audit rows go through the workspace-resolution policy above.
   'VocApiStack/FeedbackFormLambdaRole': ['FORM#*'],
@@ -486,10 +487,12 @@ interface Grant { role: string; managed: boolean; actions: string[]; resource: s
 const DYNAMO_DELETE = /^dynamodb:(DeleteItem|BatchWriteItem|PartiQLDelete|\*)$/;
 const S3_DELETE = /^s3:(Delete.*|\*)$/;
 
-/** `<Stack>/<RoleId>` for a CDK default policy logical id (`<RoleId>DefaultPolicy<hash>`) or one CDK split off it
- *  (`<RoleId>OverflowPolicy<n><hash>`), `<Stack>/<PolicyId>` for a customer-managed policy's (`<PolicyId><hash>`). */
+/** `<Stack>/<RoleId>` for a CDK default policy logical id (`<RoleId>DefaultPolicy<hash>`), one CDK split off it
+ *  (`<RoleId>OverflowPolicy<n><hash>`) or (8.00.00) a second inline policy of the role's own
+ *  (`<RoleId>ObjectWritesPolicy<hash>`, lib/stacks/retention-object-writes.ts), `<Stack>/<PolicyId>` for a
+ *  customer-managed policy's (`<PolicyId><hash>`). */
 function roleOf(stack: string, policyId: string): string {
-  return `${stack}/${policyId.replace(/(?:DefaultPolicy|OverflowPolicy\d+)?[0-9A-F]{8}$/, '')}`;
+  return `${stack}/${policyId.replace(/(?:DefaultPolicy|OverflowPolicy\d+|ObjectWritesPolicy)?[0-9A-F]{8}$/, '')}`;
 }
 
 // With the hard delete on (-c workspaceHardDelete=true, lib/utils/workspace-hard-delete.ts): every role that can
@@ -728,8 +731,9 @@ describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () =>
         ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`]]]);
   });
 
-  it('deletes nothing in voc-agents', () => {
-    expect(deletesOn('Agents')).toStrictEqual([]);
+  it('deletes in voc-agents only the erased approver\'s plan cap row, in the role\'s own inline policy (8.00.00, G69)', () => {
+    expect(deletesOn('Agents').map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
+      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:DeleteItem'], ['PLANCAP#*']]]);
   });
 
   it('no managed policy of voc-retention carries a table or raw-bucket delete with the engineering agents either', () => {
@@ -840,18 +844,19 @@ describe('the Documents Library is reached by the projects API alone (7.62.00, d
   // keys from a workspace's); since 7.90.00 api/data_explorer_handler.py keeps a request in its resolved workspace's
   // ws/{ws}/ and refuses ws/ without the header.
   const DATA_EXPLORER = 'VocApiStack/DataExplorerLambdaRole';
-  // voc-retention's text read is in its erasure walks' managed policy, attached to its role (7.72.00).
-  const RETENTION_WALKS = 'VocProcessingStack/RetentionWorkerRetentionWalksPolicy';
+  // voc-retention's text read is in its reads managed policy, attached to its role (7.72.00: its walks' policy, until
+  // 8.00.00 filled it).
+  const RETENTION_TEXT_READ = 'VocProcessingStack/RetentionWorkerRetentionReadsPolicy';
 
   it("the deployment's library: the projects API (and its assist twin, the same role), voc-retention's text read", () => {
-    expect(reachers(keys('library/'))).toStrictEqual([DATA_EXPLORER, PROJECTS_API, RETENTION_WALKS].sort(byCodeUnit));
+    expect(reachers(keys('library/'))).toStrictEqual([DATA_EXPLORER, PROJECTS_API, RETENTION_TEXT_READ].sort(byCodeUnit));
     // voc-retention reads the extracted text only, never an original (an erasure lists a match for review).
     expect(reachers([`library/${ITEM}/original`])).toStrictEqual([DATA_EXPLORER, PROJECTS_API].sort(byCodeUnit));
   });
 
   it("a workspace's library: the projects API, and the roles that hold the whole of one workspace's objects", () => {
     expect(reachers(keys('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/library/'))).toStrictEqual([
-      DATA_EXPLORER, PROJECTS_API, RETENTION_WALKS, 'VocProcessingStack/WorkspaceExportWorkerExportRole', DELETE_ROLE,
+      DATA_EXPLORER, PROJECTS_API, RETENTION_TEXT_READ, 'VocProcessingStack/WorkspaceExportWorkerExportRole', DELETE_ROLE,
     ].sort(byCodeUnit));
   });
 

@@ -32,9 +32,11 @@ export function findWorkerFunction(template: Template, nameFragment: string): Wo
   return WorkerFunctionSchema.shape.Properties.parse(itemAt(matches, 0));
 }
 
+/** A worker's sizing; `ReservedConcurrentExecutions` absent for one that reserves none (voc-retention: its sizing tuple
+ *  then holds `undefined`, which a caller pinning a reservation compares against its number). */
 const SettingsSchema = z.object({
-  Properties: z.object({ MemorySize: z.number(), Timeout: z.number(), ReservedConcurrentExecutions: z.number() })
-    .loose(),
+  Properties: z.object({ MemorySize: z.number(), Timeout: z.number(),
+    ReservedConcurrentExecutions: z.number().optional() }).loose(),
 });
 const InvokeConfigSchema = z.object({
   Properties: z.object({
@@ -43,9 +45,10 @@ const InvokeConfigSchema = z.object({
 });
 
 /** A self-invoking job's settings: `[memory MB, timeout s, reserved concurrency]` of the one function whose logical
- *  id starts with `logicalIdPrefix`, and each async invoke config of it as `[retries, maximum event age s]`. */
+ *  id starts with `logicalIdPrefix` (no reservation: `undefined`), and each async invoke config of it as `[retries,
+ *  maximum event age s]`. */
 export function workerSettings(template: Template, logicalIdPrefix: string): {
-  sizing: [number, number, number]; invokeConfigs: [number, number][];
+  sizing: [number, number, number | undefined]; invokeConfigs: [number, number][];
 } {
   const found = Object.entries(template.findResources('AWS::Lambda::Function'))
     .filter(([logicalId]) => logicalId.startsWith(logicalIdPrefix));
