@@ -1,6 +1,6 @@
 /**
  * The counters' two workers (VocProcessingStack, 8.00.00; docs/processing-pipeline.md; handlers in
- * lambda/jobs/aggregates_check/, which recount with the aggregator's own bucketing: their bundle ships `aggregator/`):
+ * lambda/jobs/aggregates_check/, which recount with the aggregator's own bucketing, shared/counter_dimensions.py, so no `aggregator/` in their bundle):
  *
  * - `voc-aggregates-check`, the daily aggregates reconciliation (G134, handler.py): at 04:20 UTC (an EventBridge rule:
  *   pay per use, on by default) it recounts yesterday's counters of the deployment and every active workspace from
@@ -146,7 +146,6 @@ export function createAggregatesCheckWorker(scope: Construct, id: string, props:
   return createDailyJob(scope, id, props, {
     job: 'aggregates_check', baseName: AGGREGATES_CHECK_FUNCTION_BASE_NAME, fnId: 'AggregatesCheck',
     memorySize: CHECK_MEMORY_MB, daily: { hour: '4', minute: '20' }, partitions: CHECK_PARTITIONS,
-    withAggregator: true,
     grant: (role) => {
       dayQuery(role, props.feedbackTable);
       keyedReads(role, 'ReadCountersAndResults', props.aggregatesTable, [...COUNTER_PARTITIONS, ...CHECK_PARTITIONS]);
@@ -194,7 +193,7 @@ export function createAggregatesRebuildWorker(scope: Construct, id: string,
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'jobs/aggregates_check/rebuild.lambda_handler',
-    code: jobLambdaCode('aggregates_check', true),
+    code: jobLambdaCode('aggregates_check'),
     role,
     timeout: cdk.Duration.minutes(15),
     memorySize: REBUILD_MEMORY_MB,

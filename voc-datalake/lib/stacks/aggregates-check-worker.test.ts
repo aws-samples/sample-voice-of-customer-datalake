@@ -53,7 +53,7 @@ describe('the partitions, one workspace id per pattern', () => {
 describe('the voc-aggregates-check job', () => {
   const role = () => check().Role['Fn::GetAtt'][0];
 
-  it('runs the check handler, with the aggregator bundled, from a 04:20 UTC rule (pay per use)', () => {
+  it('runs the check handler from a 04:20 UTC rule (pay per use)', () => {
     expect(check().Handler).toBe('jobs/aggregates_check/handler.lambda_handler');
     const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
       // The exact logical id: M1 names it as skipping (migration_quiet.py SCHEDULE_SKIPS, LOCKSTEP).
@@ -88,7 +88,7 @@ describe('the voc-aggregates-check job', () => {
 describe('the voc-aggregates-rebuild worker', () => {
   const role = () => rebuild().Role['Fn::GetAtt'][0];
 
-  it('runs the rebuild handler 15 minutes at most, with the aggregator bundled', () => {
+  it('runs the rebuild handler 15 minutes at most', () => {
     expect([rebuild().Handler, rebuild().Timeout]).toStrictEqual(['jobs/aggregates_check/rebuild.lambda_handler', 900]);
   });
 
