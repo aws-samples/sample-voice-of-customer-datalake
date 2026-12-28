@@ -17,18 +17,12 @@ from engineering.flow.conductor import (
     READY,
     SHARD_SOURCES,
     STOPPED,
-    BoardState,
-    Flow,
-    Plan,
     StepTask,
-    conduct,
 )
-from engineering.flow.test.test_conductor import _definition
+from engineering.flow.test.test_conductor import END, START, _definition, _plan, mapped_flow
 from engineering.runtime.harness import page_tools
 from engineering.runtime.outputs import PAGE_READERS, PAGE_SOURCES, page_shard, shard_package
 from shared.workflow_engineering import SHARD_BY
-
-START, END = ('start', 'start', {}), ('end', 'end', {'status': 'completed'})
 
 
 def _reader(source: str) -> str:
@@ -38,14 +32,7 @@ def _reader(source: str) -> str:
 
 
 def _paged(shard_by: str, role: str | None = None, cap: int = 3) -> dict[str, Any]:
-    role = role or (_reader(shard_by) if shard_by in PAGE_READERS else 'mapper')
-    return _definition([START, ('map', 'map', {'shard_by': shard_by, 'shard_cap': cap}), ('m', 'agent', {'role': role}),
-                        ('r', 'reduce', {}), END],
-                       [('start', 'map'), ('map', 'm'), ('m', 'r'), ('r', 'end')])
-
-
-def _plan(definition: dict[str, Any], **board: Any) -> Plan:
-    return conduct(Flow.from_definition(definition), BoardState(**board))
+    return mapped_flow(shard_by, role or (_reader(shard_by) if shard_by in PAGE_READERS else 'mapper'), cap)
 
 
 def test_every_shard_by_the_schema_takes_has_a_shard_source():

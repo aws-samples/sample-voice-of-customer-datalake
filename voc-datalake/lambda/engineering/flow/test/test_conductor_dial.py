@@ -11,7 +11,6 @@ from engineering.flow.conductor import (
     AT_A_PERSON,
     AWAITING_GO,
     COLLECTING,
-    FINISHED,
     HALTED,
     PASSED,
     READY,
@@ -56,26 +55,18 @@ class DialRun(Run):
                                                                     f'flow:{halted[0].step}')
         return plan
 
-    def drive(self, limit: int = 60) -> list[tuple[str, ...]]:
-        for _ in range(limit):
-            plan = self.plan()
-            if plan.outcome == FINISHED:
-                self.log.append(('finished', plan.at))
-                return self.log
-            if plan.outcome == AT_A_PERSON:
-                waits = plan.steps[plan.at].status == AWAITING_GO
-                if waits and self.gives_go:
-                    self.gos.add(plan.at)
-                    self.log.append(('go', plan.at))
-                    continue
-                if waits and ('person', plan.at) in self.log:
-                    self.log.append(('still waiting', plan.at))
-                    return self.log
-                self.log.append(('person', plan.at))
-                self.decisions[plan.at] = None
-                continue
-            self.act(plan)
-        raise AssertionError(f'the flow never finished: {self.log}')
+    def at_a_person(self, plan: Plan) -> bool:
+        waits = plan.steps[plan.at].status == AWAITING_GO
+        if waits and self.gives_go:
+            self.gos.add(plan.at)
+            self.log.append(('go', plan.at))
+            return False
+        if waits and ('person', plan.at) in self.log:
+            self.log.append(('still waiting', plan.at))
+            return True
+        self.log.append(('person', plan.at))
+        self.decisions[plan.at] = None
+        return False
 
 
 def _to_the_first_person(run: DialRun) -> Plan:

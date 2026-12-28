@@ -20,11 +20,10 @@ from engineering.flow.conductor import (
     BoardState,
     Flow,
     Plan,
-    conduct,
     map_source,
 )
 from engineering.flow.test.fixtures import STORED_7_47
-from engineering.flow.test.test_conductor import Run, _definition
+from engineering.flow.test.test_conductor import PR_REVIEW_LOG, Run, _definition, _plan
 from engineering.runtime.outputs import PAGE_READERS
 from shared.engineering_agent_runs import reviews_pull_request
 from shared.review_flows import (
@@ -55,10 +54,6 @@ def _mapped(*roles: str) -> dict[str, Any]:
     ids = ['map', *(step for step, _kind, _params in steps), 'r']
     return _definition([START, ('map', 'map', {'shard_by': 'pr_pages', 'shard_cap': 3}), *steps, ('r', 'reduce', {}),
                         END], [('start', 'map'), *itertools.pairwise(ids), ('r', 'end')])
-
-
-def _plan(definition: dict[str, Any], **board: Any) -> Plan:
-    return conduct(Flow.from_definition(definition), BoardState(**board))
 
 
 def _view(plan: Plan, step: str) -> dict[str, Any]:
@@ -104,9 +99,7 @@ def test_in_a_run_started_on_a_pull_request_a_saved_pr_review_map_reads_its_file
 def test_an_old_saved_pr_review_flow_runs_to_its_comment():
     saved = copy.deepcopy(SAVED_V2)
     run = Run(saved, shards=('pr_files/1', 'pr_files/2'), review=True)
-    assert run.drive() == [('fan_out', 'map'), ('task', 'review', 'pr-reviewer', 'pr_files/1'),
-                           ('task', 'review', 'pr-reviewer', 'pr_files/2'), ('task', 'comment', 'pr-reviewer'),
-                           ('finished', 'end')]
+    assert run.drive() == PR_REVIEW_LOG
     after = run.plan()
     assert (after.outcome, after.steps['map'].status, after.steps['map'].rule) == (FINISHED, DONE, PR_PAGES_REVIEW)
     assert saved == SAVED_V2

@@ -172,12 +172,18 @@ class Run:
                 self.log.append(('finished', plan.at))
                 return self.log
             if plan.outcome == AT_A_PERSON:
-                self.log.append(('person', plan.at))
-                # (the person decides half a minute after the last task ended, before the next is posted)
-                self.decisions[plan.at] = _at(f'2026-11-14T10:{max(len(self.tasks) - 1, 0):02d}:30+00:00')
+                if self.at_a_person(plan):
+                    return self.log
                 continue
             self.act(plan)
         raise AssertionError(f'the flow never finished: {self.log}')
+
+    def at_a_person(self, plan: Plan) -> bool:
+        """The run at a person (``plan.at``): logged and decided; True stops the drive there."""
+        self.log.append(('person', plan.at))
+        # (the person decides half a minute after the last task ended, before the next is posted)
+        self.decisions[plan.at] = _at(f'2026-11-14T10:{max(len(self.tasks) - 1, 0):02d}:30+00:00')
+        return False
 
 
 def test_understand_the_repository_maps_each_package_reduces_drafts_and_waits_for_an_administrator():
@@ -270,6 +276,11 @@ def test_the_feature_board_waits_for_the_plan_check_after_the_coordinators_plan(
     assert [(s.step, s.status) for s in stored.plan().live()] == [('plan', READY), ('board', COLLECTING)]
 
 
+#: The PR review flow driven on a pull request of two file groups: each reviewed, then one comment, no person.
+PR_REVIEW_LOG = [('fan_out', 'map'), ('task', 'review', 'pr-reviewer', 'pr_files/1'),
+                 ('task', 'review', 'pr-reviewer', 'pr_files/2'), ('task', 'comment', 'pr-reviewer'), ('finished', 'end')]
+
+
 def test_pr_review_maps_the_pull_requests_files_reviews_each_group_and_comments_with_no_person():
     # (8.00.00: the PR review flow maps by pr_files, the changed files of the pull request the run reviews; their reader
     # is the PR reviewer, so the map runs: Y11's stop at a person for pr_pages is gone from this flow)
@@ -277,9 +288,7 @@ def test_pr_review_maps_the_pull_requests_files_reviews_each_group_and_comments_
     plan = run.plan()
     assert (plan.steps['map'].status, plan.live()[0].step) == (READY, 'map')
     assert plan.fan_out_refusal('map', ['pr_files/1', 'pr_files/2']) is None
-    assert run.drive() == [('fan_out', 'map'), ('task', 'review', 'pr-reviewer', 'pr_files/1'),
-                           ('task', 'review', 'pr-reviewer', 'pr_files/2'), ('task', 'comment', 'pr-reviewer'),
-                           ('finished', 'end')]
+    assert run.drive() == PR_REVIEW_LOG
     after = run.plan()
     assert (after.steps['map'].status, after.steps['review'].status, after.steps['reduce'].status) == (DONE, DONE, DONE)
 
@@ -478,9 +487,14 @@ def test_an_agent_step_takes_one_task_at_a_time_and_is_done_with_one_done():
     assert after_failure.steps['a'].status == DONE
 
 
-MAPPED = _definition([START, ('map', 'map', {'shard_by': 'packages', 'shard_cap': 2}),
-                      ('m', 'agent', {'role': 'mapper'}), ('r', 'reduce', {}), END],
-                     [('start', 'map'), ('map', 'm'), ('m', 'r'), ('r', 'end')])
+def mapped_flow(shard_by: str, role: str, cap: int) -> dict[str, Any]:
+    """start → a map by ``shard_by`` (at most ``cap`` shards) → ``role``'s agent step per shard → a reduce → end."""
+    return _definition([START, ('map', 'map', {'shard_by': shard_by, 'shard_cap': cap}), ('m', 'agent', {'role': role}),
+                        ('r', 'reduce', {}), END],
+                       [('start', 'map'), ('map', 'm'), ('m', 'r'), ('r', 'end')])
+
+
+MAPPED = mapped_flow('packages', 'mapper', 2)
 
 
 def test_a_step_after_a_map_takes_one_task_per_shard_and_its_reduce_waits_for_all_of_them():
