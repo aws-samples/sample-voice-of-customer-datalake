@@ -101,14 +101,16 @@ describe('DocumentList sections', () => {
   it('folds and unfolds a section from its button (Enter and Space), every section open again on the next view', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<DocumentList documents={DOCUMENTS} selectedDoc={null} onSelectDoc={vi.fn()} />)
-    const faq = at(disclosures(), 0, 'sections')
+    // PRD, the second section: the first (PR/FAQ since G184) is also the narrow strip's, whose rows stay rendered
+    // while it is folded in the wide column (see "switches the strip to the section picked").
+    const prd = at(disclosures(), 1, 'sections')
 
-    faq.focus()
+    prd.focus()
     await user.keyboard('{Enter}')
-    expect([faq.getAttribute('aria-expanded'), titlesUnder(faq)]).toStrictEqual(['false', []])
+    expect([prd.getAttribute('aria-expanded'), titlesUnder(prd)]).toStrictEqual(['false', []])
     await user.keyboard(' ')
-    expect([faq.getAttribute('aria-expanded'), titlesUnder(faq)]).toStrictEqual(['true', ['Launch FAQ (v2)', 'Beta FAQ (v1)', 'Filed FAQ']])
-    await user.click(faq)
+    expect([prd.getAttribute('aria-expanded'), titlesUnder(prd)]).toStrictEqual(['true', ['Pricing (v1)', 'Launch (v2)', 'Beta (v1)']])
+    await user.click(prd)
     unmount()
 
     renderList()
@@ -230,12 +232,12 @@ describe('DocumentList: a PRD / PR/FAQ series is one row', () => {
     version, created_at: `2026-0${String(version)}-01T00:00:00Z`, ...extra,
   })
   const SERIES = [series(1), series(3), series(2)]
-  const faqRows = () => titlesUnder(at(disclosures(), 1, 'sections'))
+  const faqRows = () => titlesUnder(at(disclosures(), 0, 'sections'))
 
   it('lists the series once, as its latest version, and counts it once', () => {
     render(<DocumentList documents={SERIES} selectedDoc={null} onSelectDoc={vi.fn()} />)
     expect(faqRows()).toStrictEqual(['Refunds (v3)'])
-    expect(spoken(at(disclosures(), 1, 'sections'))).toBe('PR/FAQ, 1 document')
+    expect(spoken(at(disclosures(), 0, 'sections'))).toBe('PR/FAQ, 1 document')
   })
 
   it('opens the series on its latest version', async () => {

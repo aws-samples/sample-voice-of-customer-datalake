@@ -95,6 +95,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   EditorParts: 'the flow editor\'s Save sits in its toolbar above the canvas, top of the page, next to Save as (7.52.00 C2)',
   KnowledgeReview: 'Approve a knowledge pack version is the one action of its review card in the setup guide, nothing typed left unsaved',
   RegistryPage: 'Create from a skill heads the Registry\'s list (it opens the Create card sheet)',
+  RunGiveGo: 'Give the go sits in a run\'s header beside its control bar (G174): one click, sent at once; no form, nothing left unsaved',
   SteerComposer: 'Send is the run workspace thread\'s composer, under the session pane it steers (a message to the orchestrator, not a form\'s save row)',
   RunDecisionForm: 'Make the decision sits in the decision card at the top of the selected run, above the graph, left-aligned',
   AddPasskeyButton: 'a one-action card button (the passkey offer above the page, Account → Passkey), no form to save',

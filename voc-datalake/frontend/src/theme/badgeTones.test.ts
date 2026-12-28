@@ -68,7 +68,11 @@ describe('labels vs status on the feedback surfaces', () => {
 
   it('gives the card row one emphasised label, the category', () => {
     const cardTags = /function CardTags[\s\S]*?\n}\n/.exec(read('components/FeedbackCard/FeedbackCard.tsx'))?.[0] ?? ''
-    expect(cardTags).toMatch(/badge-accent">\{labels\.category\(feedback\.category\)\}/)
+    // The category in accent; a review not analysed yet (8.00.00, useReviewCategory) reads "Not analysed yet" in
+    // muted, a state rather than a label, so the row still has one emphasised label at most.
+    expect(cardTags).toMatch(
+      /const category = useReviewCategory\(\)\(feedback\)[\s\S]*className=\{category\.pending \? 'badge badge-muted' : 'badge badge-accent'\}>\{category\.label\}/,
+    )
     expect(cardTags.match(/badge-accent/g)).toHaveLength(1)
     expect(cardTags).toMatch(/<LabelBadge>\{labels\.subcategory\(feedback\.subcategory/)
     expect(cardTags).toMatch(/<LabelBadge>\{feedback\.persona_name\}/)

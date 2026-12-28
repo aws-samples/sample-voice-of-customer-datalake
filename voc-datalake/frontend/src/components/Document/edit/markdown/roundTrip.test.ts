@@ -134,8 +134,8 @@ const WRITTEN: [string, string][] = [
 
 const CORPUS: [string, string][] = [
   ...humanTemplates(),
+  // The research step's report, the one `full_report` layout since G181 removed projects.py's synchronous fallback.
   ...fStrings('lambda/research/research_step_handler.py', 'full_report'),
-  ...fStrings('lambda/api/projects.py', 'full_report'),
   ...fStrings('lambda/jobs/document_generator/handler.py', 'full_document'),
   ...mockDocuments(),
   ...WRITTEN,
@@ -145,7 +145,7 @@ describe('the round-trip corpus', () => {
   it('collects every source (templates, generated layouts, mock documents, fixtures)', () => {
     const names = CORPUS.map(([name]) => name)
     expect(names.filter((name) => name.startsWith('human template'))).toHaveLength(2)
-    expect(names.filter((name) => name.includes('full_report')).length).toBeGreaterThanOrEqual(2)
+    expect(names.filter((name) => name.includes('full_report'))).toStrictEqual(['lambda/research/research_step_handler.py full_report #1'])
     expect(names.filter((name) => name.includes('full_document'))).toHaveLength(1)
     expect(names.filter((name) => name.startsWith('mock-')).length).toBeGreaterThanOrEqual(10)
   })
