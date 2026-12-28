@@ -163,8 +163,9 @@ class TestAWorkspaceItem:
 
 class TestReasons:
     def test_every_declared_reason_is_known(self):
+        # enrichment_retry (8.00.00): the pending-enrichment retry (jobs/category_reprocess/pending.py).
         assert {'category_edit', 'dimensions_edit', 'data_explorer_edit', 'csv_correction',
-                'source_update', 'reprocess', 'pii_check'} == sp.CHANGE_REASONS
+                'source_update', 'reprocess', 'pii_check', 'enrichment_retry'} == sp.CHANGE_REASONS
 
     @pytest.mark.usefixtures('s3')
     def test_an_undeclared_reason_is_logged_but_still_kept(self):

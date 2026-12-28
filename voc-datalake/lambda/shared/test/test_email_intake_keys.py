@@ -55,7 +55,11 @@ def test_an_inbox_row_is_listed_by_its_kind():
     scope = WorkspaceScope(WS)
     assert directory_key(scope, f'sender#{DIGEST}#2026-03-02') == sender_directory_key('a@example.com', '2026-03-02',
                                                                                        scope)
-    for tail in ('thread#t-1', 'message#m-1', 'forward#f-1', 'content#c-1', 'subject#s-1', 'senders#x'):
+    # A row a person's address leads to (a sender's counter, a content row and the copies rows since 8.00.00, G66/G67)
+    # is listed in the senders' own listing; every other inbox row in the watermark listing, as before.
+    for tail in ('content#c-1', 'copies#x', 'rawcopies#x'):
+        assert directory_key(scope, tail) == {'pk': f'WS#{WS}#EMAIL_SENDER_KEYS', 'sk': f'email_intake#{tail}'}
+    for tail in ('thread#t-1', 'message#m-1', 'forward#f-1', 'subject#s-1', 'senders#x'):
         assert directory_key(scope, tail) == {'pk': f'WS#{WS}#WATERMARK_KEYS', 'sk': f'email_intake#{tail}'}
 
 

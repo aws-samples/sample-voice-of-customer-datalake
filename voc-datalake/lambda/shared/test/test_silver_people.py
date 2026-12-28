@@ -3,6 +3,8 @@ replaces an author, an address or a CSV row id names the field on the item, so a
 Silver version that alone holds it."""
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from shared.csv_updates import csv_update
@@ -50,8 +52,10 @@ def test_a_csv_correction_of_the_author_names_it_on_the_item():
     kwargs = _csv(_stored(), 'John Roe')
     names = kwargs['ExpressionAttributeNames']
     alias = next(alias for alias, name in names.items() if name == REPLACED_PEOPLE_FIELD)
-    value = next(value for placeholder, value in kwargs['ExpressionAttributeValues'].items()
-                 if f'{alias} = {placeholder}' in kwargs['UpdateExpression'])
+    # The whole placeholder after `alias = ` (`:f1` is a prefix of `:f10`, so a substring match finds the wrong one).
+    placeholder = re.search(rf'{re.escape(alias)} = (:\w+)', kwargs['UpdateExpression'])
+    assert placeholder is not None
+    value = kwargs['ExpressionAttributeValues'][placeholder.group(1)]
     assert value == ['author']
 
 
