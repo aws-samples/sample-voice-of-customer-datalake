@@ -8,3 +8,10 @@
 
 /** The fewest characters a new password may have. */
 export const APP_PASSWORD_MIN_LENGTH = 15
+
+/** Why a new password and its confirmation may not go to Cognito yet, in this order, or null; each caller words it. */
+export function newPasswordProblem(next: string, confirm: string): 'mismatch' | 'tooShort' | null {
+  if (next !== confirm) return 'mismatch'
+  if (next.length < APP_PASSWORD_MIN_LENGTH) return 'tooShort'
+  return null
+}

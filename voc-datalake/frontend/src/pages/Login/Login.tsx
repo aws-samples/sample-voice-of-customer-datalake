@@ -25,7 +25,8 @@ import {
 import { canUsePasskeys, passkeyAuth } from '../../services/passkeyAuth'
 import { passkeyErrorText } from '../../components/PasskeyPrompt/passkeyErrorText'
 import { isSessionExpiredRedirect } from '../../services/sessionExpiry'
-import { APP_PASSWORD_MIN_LENGTH } from '../../services/passwordPolicy'
+import { newPasswordProblem } from '../../services/passwordPolicy'
+import { checkedSubmit } from '../../utils/checkedSubmit'
 import { LANDING_STATE } from '../../utils/landing'
 import {
   LoginForm,
@@ -227,96 +228,74 @@ export default function Login() {
   const handleLogin = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
-    setIsLoading(true)
-
-    try {
-      await authService.signIn(username, password)
-      continueAfterSignIn()
-    } catch (err: unknown) {
-      if (!followChallenge(err)) setError(extractErrorMessage(err, t('errors.loginFailed')))
-    } finally {
-      setIsLoading(false)
-    }
+    await checkedSubmit({
+      problem: null, setError, setBusy: setIsLoading,
+      send: async () => {
+        await authService.signIn(username, password)
+        continueAfterSignIn()
+      },
+      failure: (err) => (followChallenge(err) ? null : extractErrorMessage(err, t('errors.loginFailed'))),
+    })
   }
 
   /** Why a new password and its confirmation may not go to Cognito yet (it enforces the policy too), or null. */
   const newPasswordError = (): string | null => {
-    if (newPassword !== confirmNewPassword) return t('errors.passwordsDoNotMatch')
-    if (newPassword.length < APP_PASSWORD_MIN_LENGTH) return t('errors.passwordTooShort')
-    return null
+    const problem = newPasswordProblem(newPassword, confirmNewPassword)
+    if (problem === null) return null
+    return problem === 'mismatch' ? t('errors.passwordsDoNotMatch') : t('errors.passwordTooShort')
   }
 
   const handleNewPassword = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
-
     const invalid = newPasswordError()
-    if (invalid !== null) {
-      setError(invalid)
-      return
-    }
-
-    if (!challengePending) {
+    if (invalid === null && !challengePending) {
       setError(t('errors.sessionExpired'))
       setMode('login')
       return
     }
-
-    setIsLoading(true)
-
-    try {
-      await authService.completeNewPassword(newPassword)
-      continueAfterSignIn()
-    } catch (err: unknown) {
+    await checkedSubmit({
+      problem: invalid, setError, setBusy: setIsLoading,
+      send: async () => {
+        await authService.completeNewPassword(newPassword)
+        continueAfterSignIn()
+      },
       // With MFA required, the authenticator app's setup follows the first-login password.
-      if (!followChallenge(err)) setError(extractErrorMessage(err, t('errors.failedNewPassword')))
-    } finally {
-      setIsLoading(false)
-    }
+      failure: (err) => (followChallenge(err) ? null : extractErrorMessage(err, t('errors.failedNewPassword'))),
+    })
   }
 
   const handleForgotPassword = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
     setMessage(null)
-    setIsLoading(true)
-
-    try {
-      await authService.forgotPassword(username)
-      setMessage(t('errors.verificationCodeSent'))
-      setMode('confirmPassword')
-    } catch (err: unknown) {
-      setError(extractErrorMessage(err, t('errors.failedSendCode')))
-    } finally {
-      setIsLoading(false)
-    }
+    await checkedSubmit({
+      problem: null, setError, setBusy: setIsLoading,
+      send: async () => {
+        await authService.forgotPassword(username)
+        setMessage(t('errors.verificationCodeSent'))
+        setMode('confirmPassword')
+      },
+      failure: (err) => extractErrorMessage(err, t('errors.failedSendCode')),
+    })
   }
 
   const handleConfirmPassword = async (e: SyntheticEvent) => {
     e.preventDefault()
     setError(null)
-
-    const invalid = newPasswordError()
-    if (invalid !== null) {
-      setError(invalid)
-      return
-    }
-
-    setIsLoading(true)
-
-    try {
-      await authService.confirmPassword(username, verificationCode, newPassword)
-      setMessage(t('errors.passwordResetSuccess'))
-      setMode('login')
-      setPassword('')
-      setNewPassword('')
-      setConfirmNewPassword('')
-      setVerificationCode('')
-    } catch (err: unknown) {
-      setError(extractErrorMessage(err, t('errors.failedResetPassword')))
-    } finally {
-      setIsLoading(false)
-    }
+    await checkedSubmit({
+      problem: newPasswordError(), setError, setBusy: setIsLoading,
+      send: async () => {
+        await authService.confirmPassword(username, verificationCode, newPassword)
+        setMessage(t('errors.passwordResetSuccess'))
+        setMode('login')
+        setPassword('')
+        setNewPassword('')
+        setConfirmNewPassword('')
+        setVerificationCode('')
+      },
+      failure: (err) => extractErrorMessage(err, t('errors.failedResetPassword')),
+    })
   }
 
   const handlePasskeySignIn = async () => {
