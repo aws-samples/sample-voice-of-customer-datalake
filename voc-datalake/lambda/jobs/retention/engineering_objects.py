@@ -29,8 +29,13 @@ only, never deleted, so the next page resumes at S3's own markers past it.
 
 Not reached here (named in D5): the rest of an issue's text and its authors' logins (the Mac's Q3: reached only
 through an erased feedback id, part B; the rest keeping 3g3-b-text's name); a run an earlier erasure (7.499.00 to
-this one) already cleared, whose values no longer name the person; a knowledge pack's ``author`` (the Mac's Q2 (b): a Cognito sub, no email or words; (a), a new version without it, is a follow-up); the
-learn records (per flow and week, built from manifests).
+this one) already cleared, whose values no longer name the person; a knowledge pack's ``pack.json`` in this bucket,
+which keeps the sub of a claim the person edited (``Note.author``, written once, D1: the owner's decision of
+2026-12-27; the pack's rows in voc-engineering take the erased marker in place, engineering_knowledge.py, and the
+person's account is erased, so the sub names no one the deployment can reach); the learn records (per flow and week,
+built from manifests: they hold no sub); and a run started before the runs list (7.47.00 to 7.50.00), which has no
+list row, so the actors walk never names it here (a named gap, the owner's of 2026-12-28: those builds were
+pre-release and never published).
 """
 from __future__ import annotations
 

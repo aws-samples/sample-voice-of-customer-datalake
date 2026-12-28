@@ -1049,7 +1049,8 @@ credentials.
 | 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |
 | 3g3-delete | A real delete of one archived agent or workflow of a workspace (8.00.00, `?permanent=true`, `lambda/shared/agents_delete.py`; the registry kept) | built |
 | 3g3-r (r1, r2a–r2d), 3g3-plans | An agent's runs in its workspace: copied runs, start/cancel/decide, the heartbeat walk, plan steps (W1); plans in the agents registry, export and delete | built |
-| 3g3-b-old-runs, -versions, -accounts, -index, -text | Runs with no list row; a memory version's ids; a deleted account's memories; a reverse index; run goals and transcripts | open |
+| 3g3-b-old-runs | Engineering runs started before the runs list (7.47.00 to 7.50.00) have no list row, so no erasure walk reaches them | a named gap (the owner's of 2026-12-28): those builds were pre-release and never published, so no public deployment holds such a run (docs/source-policies.md) |
+| 3g3-b-versions, -accounts, -index, -text | A memory version's ids; a deleted account's memories; a reverse index; run goals and transcripts | open |
 | 3g3-b-paging | Paging one person's agent-memory erasure: one page a step, its position carried across hand-overs (`engineering/agent_memory/erasure.py` `erase_person_page`, 8.00.00) | done |
 | 3g3-c (c1, parts 1–4, slice 2b), E1–E4 | Engineering data in default's workspace; `migrate_copy.py engineering`, `engineering-objects`, `engineering-agents`; E4 delete and erasure reach the copies | built |
 | 3h, "3h, the switch" | Projects per workspace, ending in S12a or the migration (S12b) | see S rows |
