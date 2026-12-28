@@ -15,6 +15,8 @@ from jobs.aggregates_check import rebuild
 from jobs.aggregates_check.test.conftest import ACME, BIRCH, DAY, NOW, counter_rows, item
 from shared import aggregates_rebuild_jobs as rebuild_jobs
 from shared import reprocess_jobs
+from shared.aggregate_rebuild import write_rows
+from shared.aggregates_recount import recount_day
 from shared.ws_repo import WorkspaceScope
 
 START = datetime(2026, 12, 10, 8, 0, tzinfo=NOW.tzinfo)
@@ -155,3 +157,22 @@ def test_a_second_delivery_of_a_claimed_job_does_nothing(world, run):
     job = _start(world, ACME)
     assert reprocess_jobs.claim_job(world['aggregates'], job['sk'], 'first', scope=WorkspaceScope(ACME)) is not None
     assert run(_event(job, ACME)) == {'status': 'not_active'}
+
+
+def test_the_writes_call_each_once_a_row_before_its_put_held_rows_included(world):
+    """``write_rows``' ``each`` (the M3 counters' rebuild renews its hold with it): once per target row, before that
+    row's put, also for a row already holding its value (no put)."""
+    _set_count(world, f'WS#{ACME}#METRIC#daily_total', 7)
+    plan = recount_day(world['stored'][ACME], WorkspaceScope(ACME), DAY, '9999')
+    for key in plan.targets:
+        stored = world['aggregates'].get_item(Key={'pk': f'WS#{ACME}#{key[0]}', 'sk': key[1]}).get('Item')
+        if stored is not None:
+            plan.existing[key] = {**stored, 'pk': key[0]}
+    events: list[str] = []
+    table = MagicMock(wraps=world['aggregates'])
+    table.put_item.side_effect = lambda **kwargs: events.append(f"put {kwargs['Item']['pk']}")
+    write_rows(table, plan, '2026-12-10T08:00:00+00:00', apply=True, each=lambda: events.append('each'))
+    assert events.count('each') == len(plan.targets)
+    assert events.count(f'put WS#{ACME}#METRIC#daily_total') == 1
+    assert events[events.index(f'put WS#{ACME}#METRIC#daily_total') - 1] == 'each'
+    assert sum(plan.unchanged.values()) == len(plan.targets) - sum(plan.written.values())

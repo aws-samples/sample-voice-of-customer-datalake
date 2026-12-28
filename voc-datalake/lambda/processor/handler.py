@@ -259,14 +259,14 @@ def _update_in(scope: WorkspaceScope | None, update_kwargs: dict) -> None:
     update_with_key(table_view(scope, feedback_table), update_kwargs)
 
 
-def _queue_recheck(item: dict, scope: WorkspaceScope | None, attempt: int = 0) -> None:
+def _queue_recheck(item: dict, scope: WorkspaceScope | None) -> None:
     """(8.00.00, G121) The owed name and address check of ``item`` (marked ``pii_check: pending``), queued 15 minutes
     on (shared/pii_check.py). A send that fails raises: the record is retried before anything is written."""
     if not PROCESSING_QUEUE_URL:
         logger.warning('No processing queue configured: the owed name and address check is not queued')
         return
     send_recheck(get_sqs_client(), PROCESSING_QUEUE_URL,
-                 Recheck(item_source(item), str(item['feedback_id']), attempt), scope)
+                 Recheck(item_source(item), str(item['feedback_id'])), scope)
 
 
 def _model_pass_wanted(source_platform: object, language: object, scope: WorkspaceScope | None) -> bool:

@@ -104,14 +104,14 @@ def person_partition(ws: str, person: str) -> str:
 
 
 def erase_person_rows(client: Any, table: str, ws: str, person: str, *, actor: Mapping[str, str], legal_basis: str,
-                      now: datetime, everywhere: bool = True) -> Erasure:
-    """Erase ``person`` from the agents' memory of scope ``ws`` in one go (``erase_person_page``'s pages to the end;
-    the store's call): what it did, its counts added up."""
+                      now: datetime) -> Erasure:
+    """Erase ``person`` from the agents' memory of scope ``ws`` in one go (``erase_person_page``'s pages to the end,
+    refused to every scope's memory; the store's call): what it did, its counts added up."""
     deleted = deidentified = partitions = 0
     position: dict[str, Any] | None = None
     while True:
         page = erase_person_page(client, table, ws, person, actor=actor, legal_basis=legal_basis, now=now,
-                                 everywhere=everywhere, position=position)
+                                 everywhere=True, position=position)
         deleted += page.erasure.deleted
         deidentified += page.erasure.deidentified
         partitions += page.erasure.partitions

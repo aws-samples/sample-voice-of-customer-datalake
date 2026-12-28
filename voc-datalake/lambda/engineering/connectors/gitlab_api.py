@@ -127,14 +127,14 @@ def gitlab_transport(timeout: float = REQUEST_SECONDS, host: str = GITLAB_HOST) 
     return HttpsTransport(timeout, PinnedHTTPSConnection, host=host)
 
 
-def transports_by_host(timeout: float = REQUEST_SECONDS) -> Callable[[str], Transport]:
+def transports_by_host() -> Callable[[str], Transport]:
     """(8.00.00, G256) The GitLab client's transports: one per instance its connections name (``gitlab_transport``),
     made on first use and kept (as many as the deployment has GitLab instances, at most its connections)."""
     made: dict[str, Transport] = {}
 
     def transport_for(host: str) -> Transport:
         if host not in made:
-            made[host] = gitlab_transport(timeout, host)
+            made[host] = gitlab_transport(host=host)
         return made[host]
 
     return transport_for
