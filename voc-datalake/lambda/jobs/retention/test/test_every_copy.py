@@ -269,9 +269,9 @@ class TestLineage:
         phases: list[str] = []
         real_progress = handler.record_progress
 
-        def progress(table: Any, run: dict[str, Any], phase: str) -> None:
+        def progress(table: Any, run: dict[str, Any], phase: str, **kwargs: Any) -> None:
             phases.append(phase)
-            real_progress(table, run, phase)
+            real_progress(table, run, phase, **kwargs)  # (G80: a hand-over's write is forced)
 
         worker_context.get_remaining_time_in_millis.side_effect = (
             lambda: 0 if phases and phases[-1] == 'lineage' else 900_000)
@@ -409,8 +409,10 @@ class TestBoards:
         assert len(stones) == 2
         assert _job_row(aws)['board_items_deidentified'] == 1
 
+    # (8.00.00, G65) an erasure by name reaches the boards (test_name_erasure.py): a field they never hold stays apart,
+    # here a source id whose value is even the reporter's address
     @pytest.mark.parametrize(('field', 'value', 'source'), [
-        ('author', 'Account manager', None), ('email', 'account.manager@example.com', 'web')])
+        ('source_id', 'account.manager@example.com', 'web'), ('email', 'account.manager@example.com', 'web')])
     def test_other_erasures_leave_the_boards_alone(self, aws, worker_context, field, value, source):
         keys = _board_rows(aws)
         handler.handle_event(_job(aws, field, value, source, legal_basis=BASIS), worker_context)

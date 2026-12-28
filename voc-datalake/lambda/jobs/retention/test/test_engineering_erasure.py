@@ -46,7 +46,7 @@ from jobs.retention.test.conftest import erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_participant_erasure import _erase as erase_by_email
 from jobs.retention.test.test_participant_erasure import _matches, _no_filter, recorded_calls
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, put_workspace_feedback
-from shared import agents_store
+from shared import agents_store, plans_store
 from shared.delete_audit import AUDIT_PK
 from shared.digests import sha256_hex
 from shared.retention import (
@@ -282,7 +282,11 @@ class TestTheLineagePassReachesTheEngineeringRuns:
         with recorded_calls(aws, engineering['client']) as calls:
             assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'completed'
 
-        assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)] == []
+        # (8.00.00, G113) every daily window reads the layout backfills' marks (plans_store BACKFILL_MARK,
+        # COUNTERS_BACKFILL_MARK: voc-agents, lib/stacks/retention-layout-backfills.ts), whatever it deletes
+        marks = {plans_store.BACKFILL_MARK['pk']}
+        assert [call for call in calls if call[1] in (ENGINEERING_TABLE, AGENTS_TABLE)
+                and not (call[0] == 'GetItem' and set(call[2]) <= marks)] == []
         assert _meta(engineering, RUN_OLD)['feedback']['ids'] == ['fb_old']
 
     def test_the_runs_are_found_by_their_list_and_the_claims_by_their_partition_never_a_scan(
@@ -890,10 +894,12 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
     people = _ts_list(people_source, 'AGENT_PEOPLE_PARTITIONS')
     listings = _ts_list(people_source, 'AGENT_LISTING_PARTITIONS')
+    # (8.00.00, G69) The erased approver's plan cap row, read by key before its delete (plan_approvers.py).
+    plan_caps = _ts_list(people_source, 'PLAN_CAP_PARTITIONS')
     # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
     return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections], (AGENTS_TABLE, listing_query): listings,
-            (AGENTS_TABLE, 'UpdateItem'): [*claims, *people],
+            (AGENTS_TABLE, 'UpdateItem'): [*claims, *people], (AGENTS_TABLE, 'GetItem'): plan_caps,
             (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos],
             (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos],
             (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory,
