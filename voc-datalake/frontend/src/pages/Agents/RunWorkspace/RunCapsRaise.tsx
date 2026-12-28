@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { engineeringCurationApi } from '../../../api/engineeringCurationApi'
 import { engineeringRunsKeys } from '../../../api/engineeringRunsApi'
 import { serverReason } from '../../../lib/errors'
+import { formatDecimal } from '../../../utils/numberFormat'
 import type { CapsRaise } from '../../../api/engineeringCurationApi'
 
 /** A reason's length (shared/agents_engineering_caps_routes.py MAX_REASON). */
@@ -35,7 +36,8 @@ export function RunCapsRaise({ runId, spent, cap }: Readonly<{
   spent: number | null
   cap: number | null
 }>) {
-  const { t } = useTranslation('agents')
+  const { t, i18n } = useTranslation('agents')
+  const usd = (value: number | null): string => value === null ? '—' : formatDecimal(value, i18n.language, 2)
   const queryClient = useQueryClient()
   const costId = useId()
   const tokensId = useId()
@@ -53,7 +55,7 @@ export function RunCapsRaise({ runId, spent, cap }: Readonly<{
       onSubmit={(event) => { event.preventDefault(); if (body !== null) raise.mutate(body) }}>
       <h2 className="text-sm font-medium text-text-strong">{t('curation.caps.title')}</h2>
       {spent !== null && cap !== null && (
-        <p className="text-sm text-muted">{t('curation.caps.spent', { spent: spent.toFixed(2), cap: cap.toFixed(2) })}</p>
+        <p className="text-sm text-muted">{t('curation.caps.spent', { spent: usd(spent), cap: usd(cap) })}</p>
       )}
       <div className="flex flex-wrap gap-3">
         <div>
@@ -72,7 +74,7 @@ export function RunCapsRaise({ runId, spent, cap }: Readonly<{
       <button type="submit" className="btn btn-primary btn-sm" disabled={body === null || raise.isPending}>{t('curation.caps.send')}</button>
       <p role="status" className="text-sm">
         {raise.isSuccess && t('curation.caps.raised', {
-          cost: raise.data.caps.max_cost_usd?.toFixed(2) ?? '—', ceiling: raise.data.ceiling.max_cost_usd?.toFixed(2) ?? '—',
+          cost: usd(raise.data.caps.max_cost_usd), ceiling: usd(raise.data.ceiling.max_cost_usd),
         })}
       </p>
       {raise.isError && (
