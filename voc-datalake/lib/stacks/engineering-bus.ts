@@ -67,6 +67,7 @@ import {
   ENGINEERING_GATE_RECORD_KEYS, engineeringDenyKeysOf, engineeringKeySetsOf, engineeringObjectArns,
 } from './core-buckets';
 import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
+import { grantEngineeringObjects } from './engineering-object-grants';
 import { runtimeLanguages } from './engineering-agentcore';
 import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
@@ -233,23 +234,14 @@ export class EngineeringBus extends Construct {
     props.engineeringTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem');
     denyCostRows(role, props.engineeringTable);
     const bucket = props.workspaceBucket;
-    const runObjects = engineeringObjectArns(role, bucket, (keys) => keys.runs);
-    const reportObjects = engineeringObjectArns(role, bucket, (keys) => keys.reports);
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'ReadRunObjects', actions: ['s3:GetObject'], resources: runObjects,
-    }));
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'WriteReports', actions: ['s3:PutObject'], resources: reportObjects,
-    }));
     // No ListBucket: a key the board recorded may name an object its agent never wrote (a failed attempt), which S3
     // then answers 403, not 404; the builder may read every runs' key, so it reads that denial as missing and logs it
     // (reports/handler.py). A ListBucket scoped by an s3:prefix condition would not help: a GetObject carries no
     // prefix, so the condition never matches it.
-    acknowledgeNag(role, [{
-      id: 'AwsSolutions-IAM5',
-      reason: 'The workspace bucket\'s object keys: reads of the runs\' objects the board recorded (their keys are known only at run time) and create-only writes of the reports; never another bucket',
-      findings: [...runObjects, ...reportObjects].map(resourceFinding),
-    }]);
+    grantEngineeringObjects(role, bucket, [
+      { sid: 'ReadRunObjects', action: 's3:GetObject', keys: (keys) => keys.runs },
+      { sid: 'WriteReports', action: 's3:PutObject', keys: (keys) => keys.reports },
+    ], 'The workspace bucket\'s object keys: reads of the runs\' objects the board recorded (their keys are known only at run time) and create-only writes of the reports; never another bucket');
     // The table's, the bucket's and the DLQ's key (a failure record sent to it needs GenerateDataKey).
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 's3', 'sqs']);
     createWorkerFunction(this, 'Reports', {

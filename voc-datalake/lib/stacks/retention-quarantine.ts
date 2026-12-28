@@ -14,8 +14,7 @@
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
-import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
-import { grantObjectWrite } from './retention-object-writes';
+import { grantPlacesErasure } from './retention-object-writes';
 import { QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX } from './core-buckets';
 
 /** The two places a quarantined message is (quarantine.py `quarantine_root`; one workspace id, never `ws/*`). */
@@ -23,18 +22,11 @@ export const QUARANTINE_PLACES = [QUARANTINE_PREFIX, WORKSPACE_QUARANTINE_PREFIX
 
 /** The listing, the reads and the deletes (the module docstring). */
 export function grantQuarantineErasure(role: iam.Role, listings: iam.ManagedPolicy, bucket: s3.IBucket): void {
-  const objects = QUARANTINE_PLACES.map((place) => bucket.arnForObjects(`${place}*`));
-  listings.addStatements(new iam.PolicyStatement({
-    sid: 'ListQuarantine',
-    actions: ['s3:ListBucketVersions'],
-    resources: [bucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': QUARANTINE_PLACES.map((place) => `${place}*`) } },
-  }), new iam.PolicyStatement({ sid: 'ReadQuarantine', actions: ['s3:GetObject', 's3:GetObjectVersion'],
-    resources: objects }));
-  // (No sid: the role's inline policy keeps its margin under CDK's split, as the voice scratch's delete.)
-  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
-  const reason = 'A retention window or an erasure deletes every version of a quarantined message it reaches; the '
-    + 'message is known only from the listing: the deployment\'s quarantine/ and one workspace id\'s, never another prefix';
-  acknowledgeNag(role, [{ id: 'AwsSolutions-IAM5', reason, findings: objects.map(resourceFinding) }]);
-  acknowledgeNag(listings, [{ id: 'AwsSolutions-IAM5', reason, findings: objects.map(resourceFinding) }]);
+  grantPlacesErasure(role, listings, bucket, {
+    places: QUARANTINE_PLACES,
+    listSid: 'ListQuarantine', listActions: ['s3:ListBucketVersions'],
+    readSid: 'ReadQuarantine', readActions: ['s3:GetObject', 's3:GetObjectVersion'], readSuffix: '',
+    reason: 'A retention window or an erasure deletes every version of a quarantined message it reaches; the '
+      + 'message is known only from the listing: the deployment\'s quarantine/ and one workspace id\'s, never another prefix',
+  });
 }

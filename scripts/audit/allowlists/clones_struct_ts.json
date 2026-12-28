@@ -18,10 +18,10 @@
     },
     {
       "files": [
-        "voc-datalake/frontend/src/pages/Prioritization/ListEmptyState.tsx",
-        "voc-datalake/frontend/src/pages/Vote/Vote.tsx"
+        "voc-datalake/lib/stacks/api-data-explorer-lambda.ts",
+        "voc-datalake/lib/stacks/api-radar-lambda.ts"
       ],
-      "reason": "the prioritization list's empty card (centred, icon tile, h2) and the public ballot's recorded notice (role=status, ok-toned banner, icon beside the text): different layout, role and tone; only the 'icon + title + text' shape matches"
+      "reason": "both build their function through api-python-function.ts createApiPythonFunction; what is left is each role's own grants (the 20 KB IAM split: the raw bucket, feedback and the PII check vs voc-radar, the scan invoke and the Exa key), alike only in the grant-call shape"
     },
     {
       "files": [

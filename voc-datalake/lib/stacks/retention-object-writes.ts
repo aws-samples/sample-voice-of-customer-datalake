@@ -16,6 +16,8 @@
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
+import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+
 /** The policy's construct id, under the role. */
 const OBJECT_WRITES_POLICY_ID = 'ObjectWritesPolicy';
 
@@ -29,6 +31,42 @@ function objectWritesOf(role: iam.Role): iam.Policy {
 /** Grant `statement`, an object write of `role`'s, in its object-writes policy. */
 export function grantObjectWrite(role: iam.Role, statement: iam.PolicyStatement): void {
   objectWritesOf(role).addStatements(statement);
+}
+
+/** A family of objects the worker lists, reads and deletes in a few places (retention-quarantine.ts, …). */
+interface PlacesErasure {
+  /** The prefixes, the deployment's and one workspace id's (never `ws/*`). */
+  readonly places: readonly string[];
+  /** The listing's sid and actions, held by `s3:prefix` to the places. */
+  readonly listSid: string;
+  readonly listActions: readonly string[];
+  /** The read's sid and actions, on `<place>*<readSuffix>` (the suffix `''`: every object of the place). */
+  readonly readSid: string;
+  readonly readActions: readonly string[];
+  readonly readSuffix: string;
+  /** The IAM5 acknowledgement's reason, on the role (the deletes) and on the listings (the reads). */
+  readonly reason: string;
+}
+
+/**
+ * The listing and the reads in the worker's listings policy (reads only), the deletes of every object and version
+ * in the places in the role's object-writes policy (no sid: the role's inline policy keeps its margin under CDK's
+ * split), and each one's IAM5 acknowledgement. IAM cannot hold the delete to the objects a run matches; only the
+ * code does (tenet 6's row).
+ */
+export function grantPlacesErasure(role: iam.Role, listings: iam.ManagedPolicy, bucket: s3.IBucket,
+  erasure: PlacesErasure): void {
+  const objects = erasure.places.map((place) => bucket.arnForObjects(`${place}*`));
+  const reads = erasure.places.map((place) => bucket.arnForObjects(`${place}*${erasure.readSuffix}`));
+  listings.addStatements(new iam.PolicyStatement({
+    sid: erasure.listSid,
+    actions: [...erasure.listActions],
+    resources: [bucket.bucketArn],
+    conditions: { StringLike: { 's3:prefix': erasure.places.map((place) => `${place}*`) } },
+  }), new iam.PolicyStatement({ sid: erasure.readSid, actions: [...erasure.readActions], resources: reads }));
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'], resources: objects }));
+  acknowledgeNag(role, [{ id: 'AwsSolutions-IAM5', reason: erasure.reason, findings: objects.map(resourceFinding) }]);
+  acknowledgeNag(listings, [{ id: 'AwsSolutions-IAM5', reason: erasure.reason, findings: reads.map(resourceFinding) }]);
 }
 
 /** The places of the worker's own archive writes (retention-worker.ts). */

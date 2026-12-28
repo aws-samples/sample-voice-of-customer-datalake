@@ -82,6 +82,28 @@ export function projectedQuery(sid: string, resource: string, partitions: string
   });
 }
 
+/** The condition keys a projected GetItem may require present (`Null: false`): a request without them is refused. */
+type ProjectedReadKey = 'dynamodb:LeadingKeys' | 'dynamodb:Attributes';
+
+/** A projected GetItem: a GetItem on `resource`, of `partitions` and `attributes` only (the PRD run's project check,
+ *  the App tokens' removed marks). `required` are the keys a request must carry: ForAllValues passes a request that
+ *  carries none vacuously, so without them it would read whole rows. */
+export function projectedGetItem(sid: string, resource: string, partitions: readonly string[],
+  attributes: readonly string[], required: readonly ProjectedReadKey[]): iam.PolicyStatement {
+  if (required.length === 0) throw new Error('projectedGetItem: require at least dynamodb:Attributes');
+  return new iam.PolicyStatement({
+    sid,
+    actions: ['dynamodb:GetItem'],
+    resources: [resource],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: Object.fromEntries(required.map((key) => [key, 'false'])),
+    },
+  });
+}
+
 /** One Allow of `writes` on the table itself (never its indexes: a write names the table), plus the key actions. */
 function addWriteStatement(
   table: dynamodb.ITable, grantee: iam.IGrantable, writes: readonly TableWrite[],

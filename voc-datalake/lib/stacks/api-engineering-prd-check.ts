@@ -8,8 +8,9 @@
  * a read of VocCoreStack's table: the inline policy was past its 70% size check.)
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as iam from 'aws-cdk-lib/aws-iam';
 
+import { projectedGetItem } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** The project partitions a PRD run checks (lambda/shared/engineering_prd.py `prd_project_live`, 8.00.00): the
@@ -22,15 +23,8 @@ export const PRD_PROJECT_ATTRIBUTES = ['deletion_started_at', 'pk', 'sk', 'statu
 
 /** The grant, in the agents API role's `policy`; returns the environment that names the table to the check. */
 export function grantPrdProjectCheck(policy: iam.ManagedPolicy, projectsTable: dynamodb.ITable): Record<string, string> {
-  policy.addStatements(new iam.PolicyStatement({
-    sid: 'PrdProjectCheck', actions: ['dynamodb:GetItem'], resources: [projectsTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PRD_PROJECT_PARTITIONS] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...PRD_PROJECT_ATTRIBUTES] },
-      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      // (a request naming no key or no attributes never matches ForAllValues vacuously: the whole row is refused)
-      Null: { 'dynamodb:LeadingKeys': 'false', 'dynamodb:Attributes': 'false' },
-    },
-  }));
+  // (a request naming no key or no attributes never matches ForAllValues vacuously: the whole row is refused)
+  policy.addStatements(projectedGetItem('PrdProjectCheck', projectsTable.tableArn, PRD_PROJECT_PARTITIONS,
+    PRD_PROJECT_ATTRIBUTES, ['dynamodb:LeadingKeys', 'dynamodb:Attributes']));
   return { PROJECTS_TABLE: projectsTable.tableName };
 }

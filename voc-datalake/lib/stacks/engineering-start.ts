@@ -28,6 +28,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { grantFunctionUrlCall } from '../utils/function-url-grants';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
 import { grantRunScopeStart } from './engineering-run-scopes';
@@ -181,14 +182,7 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   // An engineering agent's start resolves its commit (7.47.00): the broker's `head`, through its function URL with IAM
   // auth only, as the agents and the runtime call it; the broker admits this role for that operation and, since 7.52.00,
   // `push_approved_docs` (publish_docs) alone.
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'StartBrokerHead', actions: ['lambda:InvokeFunctionUrl'], resources: [props.broker.functionArn],
-    conditions: { StringEquals: { 'lambda:FunctionUrlAuthType': 'AWS_IAM' } },
-  }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'StartBrokerHeadThroughUrl', actions: ['lambda:InvokeFunction'], resources: [props.broker.functionArn],
-    conditions: { Bool: { 'lambda:InvokedViaFunctionUrl': 'true' } },
-  }));
+  grantFunctionUrlCall(role, props.broker, { url: 'StartBrokerHead', throughUrl: 'StartBrokerHeadThroughUrl' });
   return role;
 }
 

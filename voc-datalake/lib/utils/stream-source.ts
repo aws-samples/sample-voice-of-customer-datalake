@@ -12,26 +12,14 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
-import * as sqs from 'aws-cdk-lib/aws-sqs';
+import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 
-import { acknowledgeNagOnResource } from './nag-ack';
+import { terminalFailureQueue } from './terminal-failure-queue';
 
 /** The shard ranges a stream's event source gives up on (the module's doc), as construct `id` under `scope`. */
 export function streamFailureQueue(scope: Construct, id: string, queueName: string, kmsKey: kms.IKey): sqs.Queue {
-  const queue = new sqs.Queue(scope, id, {
-    queueName,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: kmsKey,
-    retentionPeriod: cdk.Duration.days(14),
-    enforceSSL: true,
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-  acknowledgeNagOnResource(queue, [{
-    id: 'AwsSolutions-SQS3',
-    reason: 'This queue IS the terminal failure record (a DynamoDB stream event source on-failure destination); nothing consumes it, so it has no DLQ of its own',
-  }]);
-  return queue;
+  return terminalFailureQueue(scope, id, queueName, kmsKey, 'a DynamoDB stream event source');
 }
 
 /**

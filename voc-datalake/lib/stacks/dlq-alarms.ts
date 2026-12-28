@@ -20,7 +20,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
-import { acknowledgeNagOnResource } from '../utils/nag-ack';
+import { terminalFailureQueue } from '../utils/terminal-failure-queue';
 import { Construct } from 'constructs';
 import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
@@ -186,19 +186,7 @@ export function createAlarmTopic(scope: Construct, id: string, props: AlarmTopic
  * re-drive by hand. VocCoreStack only.
  */
 export function createApiAsyncFailureQueue(scope: Construct, id: string, queueName: string, key: kms.IKey): sqs.Queue {
-  const queue = new sqs.Queue(scope, id, {
-    queueName,
-    encryption: sqs.QueueEncryption.KMS,
-    encryptionMasterKey: key,
-    retentionPeriod: cdk.Duration.days(14),
-    enforceSSL: true,
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-  acknowledgeNagOnResource(queue, [{
-    id: 'AwsSolutions-SQS3',
-    reason: 'This queue IS the terminal failure record (a Lambda async on-failure destination); nothing consumes it, so it has no DLQ of its own',
-  }]);
-  return queue;
+  return terminalFailureQueue(scope, id, queueName, key, 'a Lambda async');
 }
 
 /**

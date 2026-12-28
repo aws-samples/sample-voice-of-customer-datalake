@@ -24,7 +24,7 @@
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
 
 import { RADAR_API_FUNCTION_BASE_NAME, RADAR_SCAN_FUNCTION_BASE_NAME } from '../utils/function-names';
 import {
@@ -35,9 +35,10 @@ import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantWorkspaceRadarExaKey, WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 import type { ApiStackContext } from './api-context';
+import { createApiPythonFunction } from './api-python-function';
 
 export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
-  const { stack, allowedOrigin, apiLayer, apiCode, deploymentPrefix } = ctx;
+  const { stack, deploymentPrefix } = ctx;
   const { radarTable, aggregatesTable, kmsKey } = ctx.props;
   const scanFunctionName = ctx.uniqueName(RADAR_SCAN_FUNCTION_BASE_NAME);
 
@@ -74,14 +75,11 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
   // The deployment's key goes with VocProcessingStack under -c protectData=false (8.00.00, radar-exa-key-cleanup.ts,
   // beside the scan worker that reads it: radar-scan-worker.ts).
 
-  return new lambda.Function(stack, 'RadarApi', {
-    functionName: ctx.uniqueName(RADAR_API_FUNCTION_BASE_NAME),
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'radar_handler.lambda_handler',
-    code: apiCode('radar_handler.py'),
+  return createApiPythonFunction(ctx, {
+    id: 'RadarApi',
+    baseName: RADAR_API_FUNCTION_BASE_NAME,
+    handlerFile: 'radar_handler.py',
     role,
-    timeout: cdk.Duration.seconds(30),
     memorySize: 1769, // one vCPU 2026-10-23: single-threaded Python gains nothing above it (lib/sizing/policy.ts)
     environment: {
       RADAR_TABLE: radarTable.tableName,
@@ -91,11 +89,6 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
       USER_POOL_ID: ctx.props.userPool.userPoolId,
       ...workspaceEnv,
       ...workspaceExaEnv,
-      ALLOWED_ORIGIN: allowedOrigin,
-      POWERTOOLS_SERVICE_NAME: RADAR_API_FUNCTION_BASE_NAME,
-      LOG_LEVEL: 'INFO',
     },
-    layers: [apiLayer],
-    logGroup: ctx.logGroup('RadarApiLogs', ctx.uniqueName(RADAR_API_FUNCTION_BASE_NAME)),
   });
 }

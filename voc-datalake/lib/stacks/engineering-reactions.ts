@@ -26,6 +26,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
+import { grantFunctionUrlCall } from '../utils/function-url-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createScheduleGroup } from '../utils/schedule-group';
 
@@ -76,18 +77,6 @@ function schedulerRole(scope: Construct, groupArn: string, runtimeArn: string): 
   return role;
 }
 
-/** The runtime's call of the broker's function URL, as the agents' (engineering-runtime.ts createAgentRole). */
-function grantBrokerUrl(role: iam.Role, broker: lambda.IFunction): void {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'ReactionsBrokerUrl', actions: ['lambda:InvokeFunctionUrl'], resources: [broker.functionArn],
-    conditions: { StringEquals: { 'lambda:FunctionUrlAuthType': 'AWS_IAM' } },
-  }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'ReactionsBrokerThroughUrl', actions: ['lambda:InvokeFunction'], resources: [broker.functionArn],
-    conditions: { Bool: { 'lambda:InvokedViaFunctionUrl': 'true' } },
-  }));
-}
-
 /** The reactions' resources and grants (see the module's doc); the runtime's environment for them. */
 export function grantReactions(scope: Construct, props: ReactionsProps): Record<string, string> {
   const stack = cdk.Stack.of(scope);
@@ -116,7 +105,8 @@ export function grantReactions(scope: Construct, props: ReactionsProps): Record<
     sid: 'ReactionsSchedulerRole', actions: ['iam:PassRole'], resources: [invoker.roleArn],
     conditions: { StringEquals: { 'iam:PassedToService': 'scheduler.amazonaws.com' } },
   }));
-  grantBrokerUrl(role, props.broker);
+  // The runtime's call of the broker's function URL, as the agents' (engineering-runtime.ts createAgentRole).
+  grantFunctionUrlCall(role, props.broker, { url: 'ReactionsBrokerUrl', throughUrl: 'ReactionsBrokerThroughUrl' });
   // Whether an ended run's record keeps a pull request (run_links.py run_pull_request: its row by key and one bounded
   // Query of its author's write claims), so the schedule is made only then: read only, in the runs' writes' partitions.
   role.addToPrincipalPolicy(new iam.PolicyStatement({

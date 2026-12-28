@@ -10,9 +10,8 @@
  * needs the root keys, and IAM's `*` matches `/`): the handler builds the workspace's root from the resolved scope
  * only, and refuses ws/ deployment-wide (decision 1's soft isolation, as the S3 import API's).
  */
-import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import {
   AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
 } from '../utils/cache-version-grants';
@@ -21,11 +20,11 @@ import { appVersion } from '../utils/connector-version';
 import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
 import { grantExactReads } from '../utils/table-write-grants';
 import type { ApiStackContext } from './api-context';
+import { createApiPythonFunction } from './api-python-function';
 import { WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 
 /** The Data Explorer API's role and Lambda (construct ids `DataExplorerLambdaRole`, `DataExplorerApi`). */
 export function createDataExplorerLambda(ctx: ApiStackContext): lambda.Function {
-  const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const { feedbackTable, aggregatesTable, kmsKey, rawDataBucket, processingQueueUrl, processingQueueArn } = ctx.props;
   const dataExplorerRole = ctx.role('DataExplorerLambdaRole');
   rawDataBucket.grantRead(dataExplorerRole);
@@ -55,14 +54,11 @@ export function createDataExplorerLambda(ctx: ApiStackContext): lambda.Function 
   // A request's X-Workspace-Id, as the S3 import API resolves it (lib/utils/workspace-resolution-grants.ts).
   const dataExplorerWorkspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, dataExplorerRole, ctx.props.userPool);
 
-  return new lambda.Function(stack, 'DataExplorerApi', {
-    functionName: ctx.uniqueName('voc-data-explorer-api'),
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'data_explorer_handler.lambda_handler',
-    code: createApiLambdaCode('data_explorer_handler.py'),
+  return createApiPythonFunction(ctx, {
+    id: 'DataExplorerApi',
+    baseName: 'voc-data-explorer-api',
+    handlerFile: 'data_explorer_handler.py',
     role: dataExplorerRole,
-    timeout: cdk.Duration.seconds(30),
     memorySize: 1024, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: {
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
@@ -73,11 +69,6 @@ export function createDataExplorerLambda(ctx: ApiStackContext): lambda.Function 
       PROCESSING_QUEUE_URL: processingQueueUrl,
       ...PII_REDACTION_ENV,
       ...dataExplorerWorkspaceEnv,
-      ALLOWED_ORIGIN: allowedOrigin,
-      POWERTOOLS_SERVICE_NAME: 'voc-data-explorer-api',
-      LOG_LEVEL: 'INFO',
     },
-    layers: [apiLayer],
-    logGroup: ctx.logGroup('DataExplorerApiLogs', ctx.uniqueName('voc-data-explorer-api')),
   });
 }

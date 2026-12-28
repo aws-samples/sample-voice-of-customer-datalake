@@ -16,23 +16,14 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
-import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
-import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { engineeringKeysOf } from './core-buckets';
+import { grantEngineeringObjects } from './engineering-object-grants';
 
 export function grantBenchmark(role: iam.Role, engineeringTable: dynamodb.ITable, workspaceBucket: s3.IBucket): void {
-  const requests = engineeringObjectArns(role, workspaceBucket, (keys) => keys.benchRequests);
-  const results = engineeringObjectArns(role, workspaceBucket, (keys) => keys.benchResults);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'BenchmarkRequests', actions: ['s3:PutObject'], resources: requests,
-  }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'BenchmarkResults', actions: ['s3:GetObject'], resources: results,
-  }));
-  acknowledgeNag(role, [{
-    id: 'AwsSolutions-IAM5',
-    reason: 'A benchmark\'s request under any run\'s _bench/ keys (create-only writes) and its session\'s scorecards under that session\'s _bench/ keys (read only): known only at run time',
-    findings: [...requests, ...results].map(resourceFinding),
-  }]);
+  grantEngineeringObjects(role, workspaceBucket, [
+    { sid: 'BenchmarkRequests', action: 's3:PutObject', keys: (keys) => keys.benchRequests },
+    { sid: 'BenchmarkResults', action: 's3:GetObject', keys: (keys) => keys.benchResults },
+  ], 'A benchmark\'s request under any run\'s _bench/ keys (create-only writes) and its session\'s scorecards under that session\'s _bench/ keys (read only): known only at run time');
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'BenchmarkCaseReads', actions: ['dynamodb:GetItem', 'dynamodb:Query'], resources: [engineeringTable.tableArn],
     conditions: {

@@ -18,6 +18,7 @@
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 
+import { projectedGetItem } from '../utils/table-write-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** A run's routing rows' partitions. LOCKSTEP with lambda/shared/engineering_run_scopes.py. */
@@ -63,14 +64,7 @@ const APP_REMOVED_ATTRIBUTES = ['pk', 'sk', 'removed'];
 /** voc-engineering-app-tokens: GetItem of an App's row in voc-agents, held to its `removed` mark (a projection required),
  *  so a removed App signs no token for a workspace or the deployment. */
 export function grantAppRemovedReads(role: iam.IRole, agentsTable: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'GitHubAppRemovedMarks', actions: ['dynamodb:GetItem'], resources: [agentsTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': APP_CONNECTION_PARTITIONS },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': APP_REMOVED_ATTRIBUTES },
-      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      // A GetItem naming no attributes carries no `dynamodb:Attributes`: refused (the code sends a projection).
-      Null: { 'dynamodb:Attributes': 'false' },
-    },
-  }));
+  // A GetItem naming no attributes carries no `dynamodb:Attributes`: refused (the code sends a projection).
+  role.addToPrincipalPolicy(projectedGetItem('GitHubAppRemovedMarks', agentsTable.tableArn, APP_CONNECTION_PARTITIONS,
+    APP_REMOVED_ATTRIBUTES, ['dynamodb:Attributes']));
 }
