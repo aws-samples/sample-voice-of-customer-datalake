@@ -782,10 +782,11 @@ def save_feedback():
         if not view.get_item(Key=key, ConsistentRead=True).get('Item'):
             raise NotFoundError('Feedback not found') from None
         raise
+    aggregates = get_aggregates_table()
     # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
-    mirror_quietly(table, scope, key, aggregates=get_aggregates_table(), read=item)
+    mirror_quietly(table, scope, key, aggregates=aggregates, read=item)
     # Read-your-write: cached reads move on now, not when the stream reaches the aggregator (the workspace's own).
-    bump_data_version(get_aggregates_table(), scope)
+    bump_data_version(aggregates, scope)
     return {'success': True, 'message': 'Feedback updated'}
 
 

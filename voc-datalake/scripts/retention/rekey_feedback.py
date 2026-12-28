@@ -46,6 +46,7 @@ from retention_common import is_conditional_failure as _is_conditional_failure
 from retention_common import resolve_tables, table_parser
 
 from operator_common import scan_all as _scan
+from shared.aws import CONDITION_FAILED, cancellation_codes
 from shared.feedback_partitions import source_partition
 from shared.feedback_rekey import (
     INDEX_ATTRIBUTES,
@@ -147,11 +148,6 @@ def original_update(item: Mapping[str, Any], key: Mapping[str, str], at: str) ->
             'ExpressionAttributeValues': values}
 
 
-def _cancellation_codes(error: ClientError) -> list[str]:
-    reasons = error.response.get('CancellationReasons') or []
-    return [str(reason.get('Code') or 'None') for reason in reasons if isinstance(reason, Mapping)]
-
-
 def _occupant_is_copy_of(feedback: Any, key: Mapping[str, str], item: Mapping[str, Any]) -> bool:
     """Whether the item at ``key`` is this original's own copy (an interrupted earlier run's, or a concurrent one)."""
     occupant = feedback.get_item(Key=dict(key), ConsistentRead=True).get('Item') or {}
@@ -168,8 +164,8 @@ def copy_one(feedback: Any, item: Mapping[str, Any], key: Mapping[str, str], cou
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
             raise
-        codes = _cancellation_codes(error)
-        if codes[:1] == ['ConditionalCheckFailed'] and not _occupant_is_copy_of(feedback, key, item):
+        codes = cancellation_codes(error)
+        if codes[:1] == [CONDITION_FAILED] and not _occupant_is_copy_of(feedback, key, item):
             count.collided.append(f"{item['pk']} / {item['sk']} -> {key['pk']}")
         else:
             count.changed += 1

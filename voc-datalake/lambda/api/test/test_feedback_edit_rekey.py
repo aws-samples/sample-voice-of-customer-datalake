@@ -13,20 +13,12 @@ from moto import mock_aws
 from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import feedback_edit_handler
-from shared import feedback_rekey
 from shared.feedback_rekey import REKEY_OF, REKEYED_TO
 
 ORIGINAL_KEY = {'pk': 'SOURCE#Example Air', 'sk': ITEM['sk']}
 COPY = {**ITEM, REKEY_OF: ORIGINAL_KEY, 'source_platform': 'web'}
 ORIGINAL = {**{name: value for name, value in ITEM.items() if not name.startswith('gsi')}, **ORIGINAL_KEY,
             'source_platform': 'web', REKEYED_TO: {'pk': ITEM['pk'], 'sk': ITEM['sk']}}
-
-
-@pytest.fixture(autouse=True)
-def _fresh_marks():
-    feedback_rekey.reset_cache()
-    yield
-    feedback_rekey.reset_cache()
 
 
 @pytest.fixture

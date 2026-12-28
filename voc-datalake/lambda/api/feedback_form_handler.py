@@ -2257,7 +2257,7 @@ def _form_source_pks(form: dict, scope: WorkspaceScope | None = None) -> list[st
     stores its submissions (shared/feedback_partitions.py ``source_partition``, the processor's own key).
     """
     effective_brand = form.get('brand_name') or BRAND_NAME
-    return scope_partitions(scope, FEEDBACK_FORM_SOURCE, effective_brand)
+    return scope_partitions(scope, FEEDBACK_FORM_SOURCE, effective_brand, aggregates=aggregates_table)
 
 
 def _form_rows(table: Any, scope: WorkspaceScope | None, form: Mapping[str, Any],

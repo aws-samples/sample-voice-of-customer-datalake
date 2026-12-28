@@ -93,6 +93,7 @@ from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
 from shared.feature_requests_store import requests_partition
+from shared.feedback_partitions import source_partition
 from shared.feedback_rekey import mark_key as rekey_mark_key
 from shared.feedback_rekey import moved_original_of
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -699,7 +700,7 @@ def _feedback_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     in alone), a page at a time: those rows are tombstoned and deleted."""
     if cursor is None:
         today = ctx.now().date()
-        note(ctx, 'feedback', (ctx.scope.key('SOURCE', plugin) for plugin in ctx.plugin_ids))
+        note(ctx, 'feedback', (source_partition(ctx.scope, plugin) for plugin in ctx.plugin_ids))
         return Batch([], {'stage': 'days', 'day': _first_day(ctx, today).isoformat(),
                           'last': (today + timedelta(days=_DAYS_AFTER)).isoformat(), 'start': None})
     if cursor.get('stage') == 'days':

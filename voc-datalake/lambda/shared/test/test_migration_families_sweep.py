@@ -120,7 +120,8 @@ def test_the_sweep_finds_the_writers_it_is_meant_to():
     """The sweep reads both shapes: a dict's 'pk' and a key constant (else it would pass by finding nothing)."""
     found = written()
     assert 'lambda/shared/memory_store.py' in found.get('MEMIMPORT', frozenset())  # a constant, IMPORT_PK
-    assert any('feedback_keys.py' in path for path in found[f'SOURCE#{_STAND_IN}'])  # a dict's f-string pk
+    # a dict's f-string pk (feedback_keys.py's SOURCE# moved to shared/feedback_partitions.py in 8.00.00)
+    assert any('participants_asks.py' in path for path in found[f'TOKEN#{_STAND_IN}'])
     assert 'lambda/shared/ws_repo.py' in found.get('VOTE#', frozenset())  # a routing row's constant, VOTE_LOOKUP_PREFIX
     assert len(found) > 100
 

@@ -18,7 +18,7 @@ scripts/retention/rekey_feedback.py copies each stored item to that key, scope b
 
 Until a scope's mark exists (``rekey_done``) its readers read both keys: a point read that finds nothing at the new
 key looks the review up by its id (gsi4, ``live_key``, which lists only the copy once copied), a partition reader
-reads the old partition beside the new one and keeps one row per ``feedback_id`` (``one_per_review``), and an in-place
+reads the old partition beside the new one and keeps one row per ``feedback_id`` (``read_partitions``), and an in-place
 change of a copy is written onto its original too (``mirror_original``). Every Scan reader and every rebuild skips a
 moved original (``is_moved_original``): its copy is the review. After the mark only the new partitions are read and
 nothing is mirrored; ``voc-retention`` erases both copies (a Scan reaches both; jobs/retention).
@@ -40,17 +40,10 @@ from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.logging import logger
 from shared.review_date_index import mark_key as review_index_mark_key
 from shared.scoped_query import query_partition
-from shared.tables import get_aggregates_table
 from shared.ws_repo import WorkspaceScope, ws_table
 
 __all__ = [
-    'INDEX_ATTRIBUTES',
-    'MARK_PARTITION',
-    'MARK_SORT',
-    'REKEYED_AT',
     'REKEYED_TO',
-    'REKEY_OF',
-    'copy_of',
     'first_of_review',
     'is_moved_original',
     'is_rekey_copy',
@@ -59,12 +52,8 @@ __all__ = [
     'mark_key',
     'mirror_original',
     'mirror_quietly',
-    'mirror_update',
     'moved_original_of',
-    'one_per_review',
     'read_partitions',
-    'rekey_done',
-    'reset_cache',
     'scope_partitions',
     'unmoved_query',
 ]
@@ -92,11 +81,6 @@ _LOOKUP_LIMIT: Final = 10
 _done: dict[str, tuple[float, bool]] = {}
 
 
-def reset_cache() -> None:
-    """Forget what this container read of the marks (tests; a container never needs it)."""
-    _done.clear()
-
-
 def mark_key(scope: WorkspaceScope | None) -> dict[str, str]:
     """The scope's mark: ``FEEDBACK_REKEY`` / ``MARK``, or ``WS#{ws}#FEEDBACK_REKEY`` / ``MARK``."""
     return {'pk': scope.key(MARK_PARTITION) if scope is not None else MARK_PARTITION, 'sk': MARK_SORT}
@@ -118,20 +102,20 @@ def _scope_done(table: Any, scope: WorkspaceScope | None) -> bool:
     return born is not None and born.get('born') is True
 
 
-def rekey_done(scope: WorkspaceScope | None, *, table: Any = None, clock: Callable[[], float] = time.monotonic) -> bool:
+def rekey_done(scope: WorkspaceScope | None, *, table: Any, clock: Callable[[], float] = time.monotonic) -> bool:
     """Whether ``scope``'s items are all under their new key: its own mark, the deployment's with ``all_scopes``, or a
-    deployment born on 8.00.00 or later. Read once per container while done, every ``NOT_DONE_TTL_SECONDS`` while not;
-    a failed read is "not done" (logged): the readers then read both keys, which is always right, only slower."""
+    deployment born on 8.00.00 or later, read in ``table`` (voc-aggregates, its caller's own handle; None: not
+    configured, "not done"). Read once per container while done, every ``NOT_DONE_TTL_SECONDS`` while not; a failed
+    read is "not done" (logged): the readers then read both keys, which is always right, only slower."""
     cache_key = scope.ws if scope is not None else ''
     now = clock()
     cached = _done.get(cache_key)
     if cached is not None and (cached[1] or now < cached[0]):
         return cached[1]
-    aggregates = table if table is not None else get_aggregates_table()
-    if aggregates is None:
+    if table is None:
         return False
     try:
-        done = _scope_done(aggregates, scope)
+        done = _scope_done(table, scope)
     except (ClientError, BotoCoreError) as error:
         logger.warning('[FEEDBACK REKEY] could not read the mark; reading both keys',
                        extra={'error': type(error).__name__})
@@ -183,25 +167,8 @@ def is_rekey_write(event_name: object, new_image: object, old_image: object) -> 
     return False
 
 
-def one_per_review(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """``rows`` read from both keys of a scope, one per review: moved originals left out (their copies are read), then
-    one row per ``feedback_id`` (the first met), in the order read. A row without an id is kept as it is."""
-    seen: set[str] = set()
-    kept: list[dict[str, Any]] = []
-    for row in rows:
-        if is_moved_original(row):
-            continue
-        feedback_id = row.get('feedback_id')
-        if isinstance(feedback_id, str) and feedback_id:
-            if feedback_id in seen:
-                continue
-            seen.add(feedback_id)
-        kept.append(dict(row))
-    return kept
-
-
 def scope_partitions(scope: WorkspaceScope | None, source_platform: str, *old_sources: str,
-                     aggregates: Any = None) -> list[str]:
+                     aggregates: Any) -> list[str]:
     """The base-table partitions a reader of ``source_platform``'s items in ``scope`` reads: its new one
     (``SOURCE#{source_platform}``) once the scope is done; until then also each old one an item may still be keyed
     under (``old_sources``: the brands it was filed under before 8.00.00), new first, each once."""
@@ -254,7 +221,7 @@ def _view_get(table: Any, scope: WorkspaceScope | None, key: Mapping[str, str], 
 
 
 def live_key(table: Any, scope: WorkspaceScope | None, source_platform: str, feedback_id: str, *,
-             aggregates: Any = None) -> dict[str, str] | None:
+             aggregates: Any) -> dict[str, str] | None:
     """The key the review ``feedback_id`` of ``source_platform`` lives under in ``scope``: its new key when an item is
     there (a strongly consistent read); else, until the scope is done, the item gsi4 lists for the id (an item stored
     under its old key, or its copy); None when there is none. A moved original is never answered: its copy is."""
@@ -316,7 +283,7 @@ def mirror_update(original_key: Mapping[str, str], copy: Mapping[str, Any],
 
 
 def mirror_original(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *,
-                    aggregates: Any = None, read: Mapping[str, Any] | None = None) -> bool:
+                    aggregates: Any, read: Mapping[str, Any] | None = None) -> bool:
     """An in-place change of a copy written onto its original too, until the scope is done (the module docstring):
     the copy and its original read again (strongly consistent) and the original updated to hold every attribute of
     the copy but its key, its index keys and the copy's ``rekey_of`` (``mirror_update``); only while that original is
@@ -350,7 +317,7 @@ def mirror_original(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[
     return True
 
 
-def mirror_quietly(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *, aggregates: Any = None,
+def mirror_quietly(table: Any, scope: WorkspaceScope | None, copy_key: Mapping[str, str], *, aggregates: Any,
                    read: Mapping[str, Any] | None = None) -> bool:
     """``mirror_original`` for a writer whose own change has landed and must stand (a person's edit, a linked file): a
     failure is logged, never raised; the original then holds the change from before (no reader takes it: its copy is

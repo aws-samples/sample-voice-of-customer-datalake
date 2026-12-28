@@ -55,6 +55,7 @@ from botocore.exceptions import ClientError
 from shared.actor_stamp import stamped_actor
 from shared.archive_keys import archive_key_stem
 from shared.dynamo_values import plain
+from shared.feedback_partitions import partition_source
 from shared.logging import logger, metrics
 from shared.raw_versions import UNKNOWN_VERSION
 from shared.source_profiles import PII_SUMMARY_ONLY, SUMMARY_ONLY_DROPPED_FIELDS
@@ -182,8 +183,9 @@ def _source_of(item: Mapping[str, Any]) -> str:
     source = item.get('source_platform')
     if isinstance(source, str) and source:
         return source
+    # A deployment item's partition only: a workspace item's versions were always kept under ``unknown`` without one.
     pk = item.get('pk')
-    return pk.removeprefix('SOURCE#') if isinstance(pk, str) and pk.startswith('SOURCE#') else 'unknown'
+    return (None if is_workspace_key(pk) else partition_source(pk)) or 'unknown'
 
 
 def silver_item_prefix(item: Mapping[str, Any], scope: WorkspaceScope | None = None) -> str | None:

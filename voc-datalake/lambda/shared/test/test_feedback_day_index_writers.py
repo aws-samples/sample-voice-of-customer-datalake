@@ -112,6 +112,9 @@ FEEDBACK_MODULE_ENTRIES: Final = {
                                                               '(read)',
     ('lambda/shared/feedback_catalogue_fields.py', '<module>'): 'the data catalogue\'s text on feedback_id, naming '
                                                                 'gsi4pk (read)',
+    ('lambda/shared/feedback_rekey.py', '<module>'): "INDEX_ATTRIBUTES: the index keys the mirror never writes onto "
+                                                     "a moved original (read; the re-key's copy keeps the original's "
+                                                     'day and id keys as they were, scripts/retention/rekey_feedback.py)',
     ('lambda/shared/feedback_partitions.py', '<module>'): 'FEEDBACK_ID_INDEX_PARTITION: gsi4\'s partition attribute '
                                                           'name, scanned where it is used (ALIASES; read)',
     ('lambda/shared/indexes.py', '<module>'): 'FEEDBACK_BY_DATE_POSITION / FEEDBACK_BY_ID_POSITION: a review\'s key '

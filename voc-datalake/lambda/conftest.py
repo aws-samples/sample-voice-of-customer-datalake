@@ -117,6 +117,19 @@ def _review_date_index_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _feedback_rekey_and_brand_caches_cold():
+    """What a warm container read of the feedback re-key's marks (shared/feedback_rekey.py) and of the workspaces'
+    brands (shared/workspace_brand.py) is forgotten around each test, so none reads another test's tables."""
+    from shared import feedback_rekey, workspace_brand
+
+    feedback_rekey._done.clear()
+    workspace_brand._cache.clear()
+    yield
+    feedback_rekey._done.clear()
+    workspace_brand._cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _reset_model_cooldowns():
     """Forget per-container model cooldowns between tests.
 

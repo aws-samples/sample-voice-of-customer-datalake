@@ -38,6 +38,7 @@ __all__ = [
     'date_partition',
     'feedback_id_partition',
     'item_key',
+    'partition_source',
     'review_date_partition',
     'source_partition',
     'urgency_partition',
@@ -63,6 +64,19 @@ def source_partition(scope: WorkspaceScope | None, source: str) -> str:
     """The base table's partition of a source's items (``item_key``'s ``pk``): ``SOURCE#{source}``, or
     ``WS#{ws}#SOURCE#{source}`` (a feedback form's stats read its brand's partition)."""
     return scope.key('SOURCE', source) if scope is not None else f'SOURCE#{source}'
+
+
+def partition_source(pk: object) -> str | None:
+    """The source a base-table partition names (``source_partition``'s inverse): ``web`` for ``SOURCE#web`` or
+    ``WS#{ws}#SOURCE#web``; None for any other key. Before 8.00.00 (or an item the re-key has not copied yet) the name
+    may be the brand the item was filed under, not its ``source_platform``: read that attribute first."""
+    if not isinstance(pk, str):
+        return None
+    rest = pk.split('#', 2)[2] if pk.startswith('WS#') and pk.count('#') >= 2 else pk
+    prefix = source_partition(None, '')
+    if not rest.startswith(prefix):
+        return None
+    return rest.removeprefix(prefix) or None
 
 
 def date_partition(scope: WorkspaceScope | None, day: str) -> str:

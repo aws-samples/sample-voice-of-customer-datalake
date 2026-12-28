@@ -12,7 +12,6 @@ from moto_helpers import CATEGORY_EDIT_ITEM as ITEM
 from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import data_explorer_handler
-from shared import feedback_rekey
 from shared.feedback_rekey import REKEY_OF, REKEYED_TO
 from shared.test.source_profile_fixtures import no_source_profiles
 
@@ -22,13 +21,6 @@ ORIGINAL_KEY = {'pk': 'SOURCE#Example Air', 'sk': ITEM['sk']}
 COPY = {**ITEM, 'source_platform': 'web', REKEY_OF: ORIGINAL_KEY}
 ORIGINAL = {**{name: value for name, value in COPY.items() if not name.startswith('gsi') and name != REKEY_OF},
             **ORIGINAL_KEY, REKEYED_TO: {'pk': ITEM['pk'], 'sk': ITEM['sk']}}
-
-
-@pytest.fixture(autouse=True)
-def _fresh_marks():
-    feedback_rekey.reset_cache()
-    yield
-    feedback_rekey.reset_cache()
 
 
 def _tables(*items: dict):

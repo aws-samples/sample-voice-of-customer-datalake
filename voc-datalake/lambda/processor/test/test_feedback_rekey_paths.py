@@ -13,7 +13,6 @@ import pytest
 
 from processor import handler
 from processor.test import test_source_updates as issues
-from shared import feedback_rekey, workspace_brand
 from shared.feedback_rekey import REKEY_OF, REKEYED_TO
 from shared.source_profiles import SourceSettings
 from shared.test.moto_tables import create_pk_sk_table
@@ -23,16 +22,11 @@ BRAND = 'Example Air'
 
 
 @pytest.fixture(autouse=True)
-def _fresh_caches():
-    feedback_rekey.reset_cache()
-    workspace_brand.reset_cache()
+def _workspace_settings():
     handler._settings_cache[('dimensions', WS)] = (float('inf'), [])
     handler._settings_cache[('sources', WS)] = (float('inf'), SourceSettings(
         [{'id': 'webscraper', 'label': 'Reviews', 'pii': 'allow'},
          {'id': 'github_issues', 'label': 'Issues', 'pii': 'allow'}], None))
-    yield
-    feedback_rekey.reset_cache()
-    workspace_brand.reset_cache()
 
 
 def _feedback_with_gsi4() -> Any:

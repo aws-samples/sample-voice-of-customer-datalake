@@ -545,7 +545,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S8 part 2: its window's date and category partitions come from shared/feedback_partitions.py.
     'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
-    'lambda/shared/feedback_keys.py': (2, {'SOURCE#': 1}),
+    # (feedback_keys.py has no entry since 8.00.00: its SOURCE# moved to shared/feedback_partitions.py `source_partition`)
     # (8.00.00, G107) a hold: one transaction of the delete job row's check and the held row (shared/held_messages.py).
     'lambda/shared/held_messages.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/image_model_quota.py': (3, {'get_aggregates_table': 1}),
@@ -602,7 +602,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # The deployment's run partition, spelled once (CDK's test reads it); a workspace's from the layer (run_rows).
     'lambda/shared/s3_import_runs.py': (2, {'SOURCE_RUN#': 1}),
     'lambda/shared/s3_versions.py': (3, {'delete_objects': 1}),
-    'lambda/shared/silver_provenance.py': (2, {'SOURCE#': 2, 'put_object': 1, 'silver/': 1}),
+    # 8.00.00: its partition's source read back by shared/feedback_partitions.py `partition_source` (SOURCE# 2 -> 0)
+    'lambda/shared/silver_provenance.py': (2, {'put_object': 1, 'silver/': 1}),
     # 7.133.00 (3h-M0c): the platform's retention defaults, one GetItem of `PLATFORM#retention` / `config` in the
     # ingestion paths' cache: the platform's setting, not the deployment's data nor any workspace's (no workspace form;
     # docs/multi-workspace.md keeps it out of the migration), like the control plane's own rows (phase 0).
