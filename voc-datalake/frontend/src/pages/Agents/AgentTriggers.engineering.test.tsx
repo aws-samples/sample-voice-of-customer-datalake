@@ -27,6 +27,13 @@ function renderIssueTrigger() {
   return { user, onChange }
 }
 
+/** Editable triggers holding one 10-in-7-days threshold `per` category or subcategory, the scope naming a source. */
+function renderThresholdBesideSources(per: 'category' | 'subcategory') {
+  const triggers = [{ kind: 'threshold', count: 10, per, window_days: 7 } as const]
+  renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
+    draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
+}
+
 describe('the triggers an agent may add', () => {
   it('offers a GitHub issue trigger to an engineering agent only, and once', () => {
     expect(addableKinds(draft(), false)).toStrictEqual(['new_reviews', 'schedule', 'threshold'])
@@ -65,9 +72,7 @@ describe('TriggersSection for an engineering agent', () => {
   })
 
   it('keeps a threshold per category with sources without a warning, and still offers a threshold', async () => {
-    const triggers = [{ kind: 'threshold', count: 10, per: 'category', window_days: 7 } as const]
-    renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
-      draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
+    renderThresholdBesideSources('category')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add a trigger' }))
     expect(screen.getByRole('menuitem', { name: 'Threshold' })).toBeInTheDocument()
@@ -85,9 +90,7 @@ describe('TriggersSection for an engineering agent', () => {
   })
 
   it('shows a per-subcategory threshold beside sources with no warning', () => {
-    const triggers = [{ kind: 'threshold', count: 10, per: 'subcategory', window_days: 7 } as const]
-    renderWithQueryClient(<TriggersSection readOnly={false} onChange={vi.fn()}
-      draft={draft({ triggers, scope: { all: true, categories: [], subcategories: [], sources: ['webscraper'] } })} />)
+    renderThresholdBesideSources('subcategory')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Per')).toHaveValue('subcategory')
   })

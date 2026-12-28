@@ -6,7 +6,7 @@
  * shows. (It was once offered while nothing read the file, and the model invented a persona from a placeholder.)
  */
 import clsx from 'clsx'
-import { Upload, Image, FileText, File as FileIcon, CheckCircle, Loader2, AlertCircle } from 'lucide-react'
+import { Upload, Image, FileText, File as FileIcon, Loader2, AlertCircle } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IMAGE_ACCEPT_ATTR } from '../../utils/imageInput'
@@ -14,6 +14,7 @@ import { cancelFileDragEvent, usePersonaImageInput } from './usePersonaImageInpu
 import DialogClose from '../../components/DialogClose/DialogClose'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import PersonaPdfUpload from './PersonaPdfUpload'
+import UploadZoneStatus from './UploadZoneStatus'
 import type { PersonaImportType } from '../../api/companyPersonasApi'
 
 type ImportType = PersonaImportType
@@ -144,19 +145,7 @@ function FileUploadSection({
           onDragLeave={imageInput.onDragLeave}
           onDrop={imageInput.onDrop}
         >
-          {importFileName === '' ? (
-            <div>
-              <Upload size={32} className="mx-auto mb-2 text-muted" />
-              <p className="text-text">{t('importPersona.clickToUpload')}</p>
-              <p className="text-sm text-muted mt-1">{t('importPersona.imageFormats')}</p>
-            </div>
-          ) : (
-            <div>
-              <CheckCircle size={32} className="mx-auto mb-2 text-accent" />
-              <p className="font-medium text-accent-text">{importFileName}</p>
-              <p className="text-sm text-muted mt-1">{t('importPersona.clickToChange')}</p>
-            </div>
-          )}
+          <UploadZoneStatus fileName={importFileName} formatsHint={t('importPersona.imageFormats')} />
         </div>
         <input
           type="file"

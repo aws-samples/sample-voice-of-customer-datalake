@@ -66,6 +66,13 @@ describe('ImportPersonaModal import type options', () => {
 
 describe('ImportPersonaModal PDF step', () => {
   const pdf = () => new File(['%PDF-1.4'], 'persona.pdf', { type: 'application/pdf' })
+  /** The PDF step with `file` dropped on its zone; answers the file-change spy. */
+  const dropOnPdfStep = (file: File) => {
+    const onFileChange = vi.fn()
+    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
+    fireEvent.drop(screen.getByTestId('persona-pdf-dropzone'), { dataTransfer: { files: [file] } })
+    return onFileChange
+  }
 
   it('asks for one PDF and says PDF files only', () => {
     render(<ImportPersonaModal {...defaultProps} importType="pdf" />)
@@ -94,22 +101,14 @@ describe('ImportPersonaModal PDF step', () => {
   })
 
   it('refuses a dropped image out loud and sends nothing', () => {
-    const onFileChange = vi.fn()
-    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
-
-    fireEvent.drop(screen.getByTestId('persona-pdf-dropzone'), {
-      dataTransfer: { files: [new File(['x'], 'shot.png', { type: 'image/png' })] },
-    })
+    const onFileChange = dropOnPdfStep(new File(['x'], 'shot.png', { type: 'image/png' }))
 
     expect(onFileChange).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent('PDF files only')
   })
 
   it('takes a dropped PDF', () => {
-    const onFileChange = vi.fn()
-    render(<ImportPersonaModal {...defaultProps} importType="pdf" onFileChange={onFileChange} />)
-
-    fireEvent.drop(screen.getByTestId('persona-pdf-dropzone'), { dataTransfer: { files: [pdf()] } })
+    const onFileChange = dropOnPdfStep(pdf())
 
     expect(onFileChange).toHaveBeenCalledTimes(1)
   })

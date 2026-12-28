@@ -9,9 +9,10 @@
  * @module pages/ProjectDetail/PersonaPdfUpload
  */
 import clsx from 'clsx'
-import { AlertCircle, CheckCircle, Upload } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import UploadZoneStatus from './UploadZoneStatus'
 import type { ChangeEvent, DragEvent } from 'react'
 
 /** The one media type the step takes (shared/persona_import.py `PDF_MEDIA_TYPE`). */
@@ -60,19 +61,7 @@ export default function PersonaPdfUpload({ fileName, onFileChange }: Readonly<{
           onDragLeave={(event) => onDrag(event, false)}
           onDrop={onDrop}
         >
-          {fileName === '' ? (
-            <div>
-              <Upload size={32} className="mx-auto mb-2 text-muted" aria-hidden />
-              <p className="text-text">{t('importPersona.clickToUpload')}</p>
-              <p className="text-sm text-muted mt-1">{t('importPersona.pdfOnly')}</p>
-            </div>
-          ) : (
-            <div>
-              <CheckCircle size={32} className="mx-auto mb-2 text-accent" aria-hidden />
-              <p className="font-medium text-accent-text">{fileName}</p>
-              <p className="text-sm text-muted mt-1">{t('importPersona.clickToChange')}</p>
-            </div>
-          )}
+          <UploadZoneStatus fileName={fileName} formatsHint={t('importPersona.pdfOnly')} />
         </div>
         <input
           type="file"
