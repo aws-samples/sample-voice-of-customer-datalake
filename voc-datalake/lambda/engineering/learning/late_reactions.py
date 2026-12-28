@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Final
 
 from engineering.bus.schema import ID, ULID
@@ -45,6 +45,7 @@ from engineering.learning.retrospective import (
     run_attempts,
 )
 from engineering.rows import amount_attr, get_row, put_once, string_attr
+from shared.timestamps import utc_now
 
 FAIL_PREFIX: Final = 'FAIL#'
 TAKEN_PREFIX: Final = 'TAKEN#'
@@ -113,16 +114,12 @@ def _failure(item: dict[str, Any]) -> LateFailure | None:
                        attempt=int(amount_attr(item, 'attempt')), read_at=string_attr(item, 'read_at'))
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(frozen=True)
 class LateReactions:
     #: A low-level DynamoDB client on ``voc-engineering``.
     client: Any
     table: str
-    now: Callable[[], datetime] = _utc_now
+    now: Callable[[], datetime] = utc_now
 
     def _key(self, ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
         return {'pk': {'S': late_pk(ws, connection, role)}, 'sk': {'S': sk}}

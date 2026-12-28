@@ -14,7 +14,7 @@ import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
-from typing import Any, Final
+from typing import Any, Final, Unpack
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -27,8 +27,8 @@ from engineering.learning.retrospective import RunRecord, ScoreLine
 from engineering.learning.scorecard import ScorecardStore
 from engineering.proposals import wire
 from engineering.proposals.writer import answer
-from engineering.skills.model import Benchmark, MadeWith, Reason, SkillContent
-from engineering.skills.store import Proposed, SkillForbidden, SkillRef, SkillStore
+from engineering.skills.model import Reason, SkillContent
+from engineering.skills.store import ProposalOptions, Proposed, SkillForbidden, SkillRef, SkillStore
 from shared.aws import invoke_json
 from shared.engineering_scope import scoped_request
 
@@ -99,16 +99,15 @@ class ProposingSkillStore(SkillStore):
     writer: ProposalWriter = field(compare=False)
 
     def propose_version(self, ws: str, connection: str, role: str, content: SkillContent, *, proposer: Actor,
-                        reason: Reason, base: SkillRef | None, benchmark: Benchmark | None = None,
-                        expected_case: str = '', made_with: MadeWith | None = None,
-                        template_version: int = 0) -> Proposed:
+                        reason: Reason, base: SkillRef | None, **options: Unpack[ProposalOptions]) -> Proposed:
         if proposer.kind != 'agent':
             raise SkillForbidden("the runtime proposes a coach's version only: a person's is the Agents API's")
-        if template_version:
+        if options.get('template_version', 0):
             raise SkillForbidden('only a person adopts a template: the coach proposes its own versions')
         number = self.writer(wire.skill_request(
-            ws, connection, role, content, proposer=proposer, reason=reason, base=base, benchmark=benchmark,
-            expected_case=expected_case, made_with=made_with)).get('version')
+            ws, connection, role, content, proposer=proposer, reason=reason, base=base,
+            benchmark=options.get('benchmark'), expected_case=options.get('expected_case', ''),
+            made_with=options.get('made_with'))).get('version')
         if isinstance(number, bool) or not isinstance(number, int):
             raise wire.ProposalWriterFailed('the proposal writer answered no version')
         row = self.version(ws, connection, role, number)

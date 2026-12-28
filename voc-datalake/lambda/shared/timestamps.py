@@ -60,6 +60,11 @@ def utc_today() -> date:
     return datetime.now(UTC).date()
 
 
+def utc_now() -> datetime:
+    """The current time, aware, in UTC (a store's ``now`` seam by default)."""
+    return datetime.now(UTC)
+
+
 def months_between(first: str, last: str) -> list[str]:
     """Every month from ``first`` to ``last`` (``YYYY-MM``, both included), oldest first."""
     year, month = (int(part) for part in first.split('-'))
