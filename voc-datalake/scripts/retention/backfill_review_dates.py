@@ -30,32 +30,37 @@ Usage:
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from botocore.exceptions import ClientError
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from retention_common import is_conditional_failure as _is_conditional_failure
-from retention_common import resolve_tables, table_parser
+from scope_marks import (
+    ALL,
+    ScopeReport,
+    first_scope,
+    item_scope,
+    named_scope,
+    put_mark,
+    run_tables,
+    scope_args,
+    scope_name,
+    wanted,
+)
 
 from operator_common import scan_all as _scan
 from shared.aws import update_unless_condition_fails
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT
 from shared.feedback_rekey import REKEYED_TO
 from shared.review_date_index import item_index_keys, mark_key
-from shared.ws_repo import WorkspaceScope, scope_from_key
+from shared.ws_repo import WorkspaceScope
 
-#: ``--scope`` values besides a workspace id.
-ALL, DEPLOYMENT = 'all', 'deployment'
 #: What the Scan reads of each item.
 _FIELDS = ('pk', 'sk', 'feedback_id', 'source_created_at', 'date', 'processed_at', REVIEW_DATE_INDEX_PARTITION,
            REKEYED_TO)
 _FEEDBACK_SK = 'FEEDBACK#'
-_SOURCE_PK = 'SOURCE#'
 
 
 @dataclass
@@ -70,32 +75,7 @@ class ScopeCount:
     unkeyed: int = 0
 
 
-@dataclass
-class Report:
-    #: By scope: ``deployment`` or the workspace id.
-    scopes: dict[str, ScopeCount] = field(default_factory=dict)
-    marked: list[str] = field(default_factory=list)
-    kept: list[str] = field(default_factory=list)
-
-
-def item_scope(pk: object) -> tuple[bool, WorkspaceScope | None]:
-    """``(is a feedback partition, its scope)`` for an item's ``pk``: the deployment's ``SOURCE#…`` (None), a
-    workspace's ``WS#{ws}#SOURCE#…``, or ``(False, None)`` for any other row (an audit row, a malformed key)."""
-    if isinstance(pk, str) and pk.startswith(_SOURCE_PK):
-        return True, None
-    try:
-        scope = scope_from_key(pk)
-    except ValueError:
-        return False, None
-    return (True, scope) if str(pk).startswith(scope.prefix + _SOURCE_PK) else (False, None)
-
-
-def _scope_name(scope: WorkspaceScope | None) -> str:
-    return scope.ws if scope is not None else DEPLOYMENT
-
-
-def _wanted(scope: WorkspaceScope | None, only: str) -> bool:
-    return only == ALL or _scope_name(scope) == only
+Report = ScopeReport[ScopeCount]
 
 
 def _set_keys(feedback: Any, row: dict, keys: dict[str, str]) -> bool:
@@ -125,52 +105,30 @@ def _visit(feedback: Any, row: dict, count: ScopeCount, scope: WorkspaceScope | 
         count.skipped += 1
 
 
-def _put_mark(aggregates: Any, scope: WorkspaceScope | None, *, all_scopes: bool, now: str) -> bool:
-    """The scope's mark; True when written, False when one was there (a full run adds ``all_scopes`` to it)."""
-    key = mark_key(scope)
-    try:
-        aggregates.put_item(Item={**key, 'at': now, 'by': 'backfill_review_dates', 'all_scopes': all_scopes},
-                            ConditionExpression='attribute_not_exists(pk)')
-    except ClientError as error:
-        if not _is_conditional_failure(error):
-            raise
-    else:
-        return True
-    if all_scopes:
-        aggregates.update_item(Key=key, UpdateExpression='SET all_scopes = :t, all_scopes_at = :at',
-                               ExpressionAttributeValues={':t': True, ':at': now})
-    return False
-
-
 def run(feedback: Any, aggregates: Any, *, apply: bool, only: str = ALL) -> Report:
     """One pass over voc-feedback, then the marks (the module docstring)."""
-    if only not in (ALL, DEPLOYMENT):
-        WorkspaceScope(only)  # ValueError for a malformed workspace id, before anything is read
-    report = Report(scopes={DEPLOYMENT if only == ALL else only: ScopeCount()})
+    report = Report(scopes={first_scope(only): ScopeCount()})
     names = {f'#f{index}': name for index, name in enumerate(_FIELDS)}
     for row in _scan(feedback, ProjectionExpression=', '.join(names), ExpressionAttributeNames=names):
         is_feedback, scope = item_scope(row.get('pk'))
-        if not is_feedback or not str(row.get('sk', '')).startswith(_FEEDBACK_SK) or not _wanted(scope, only):
+        if not is_feedback or not str(row.get('sk', '')).startswith(_FEEDBACK_SK) or not wanted(scope, only):
             continue
-        count = report.scopes.setdefault(_scope_name(scope), ScopeCount())
+        count = report.scopes.setdefault(scope_name(scope), ScopeCount())
         _visit(feedback, row, count, scope, apply=apply)
     if apply:
         now = datetime.now(UTC).isoformat()
         for name in report.scopes:
-            scope = None if name == DEPLOYMENT else WorkspaceScope(name)
-            written = _put_mark(aggregates, scope, all_scopes=only == ALL and scope is None, now=now)
+            scope = named_scope(name)
+            written = put_mark(aggregates, mark_key(scope), by='backfill_review_dates',
+                               all_scopes=only == ALL and scope is None, now=now)
             (report.marked if written else report.kept).append(name)
     return report
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = table_parser('Backfill the review-date index keys on feedback stored before 8.00.00, then mark each scope')
-    parser.add_argument('--scope', default=ALL, help="'all' (default), 'deployment' or one workspace id")
-    args = parser.parse_args(argv)
-    session = resolve_tables(args)
-    resource = session.resource('dynamodb')
-    report = run(resource.Table(args.feedback_table), resource.Table(args.aggregates_table), apply=args.apply,
-                 only=args.scope)
+    args = scope_args('Backfill the review-date index keys on feedback stored before 8.00.00, then mark each scope',
+                      argv)
+    report = run(*run_tables(args), apply=args.apply, only=args.scope)
     mode = 'set' if args.apply else 'would set'
     for name, count in sorted(report.scopes.items()):
         done = count.updated if args.apply else count.missing

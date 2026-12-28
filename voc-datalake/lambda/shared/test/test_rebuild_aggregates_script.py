@@ -105,14 +105,22 @@ WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 
-def test_the_rebuild_matches_what_the_aggregator_produced_for_the_same_items(rebuild, tables):
-    _put_feedback(tables['feedback'], ITEMS)
-    _aggregate(tables['live'], [_record('INSERT', new=item) for item in ITEMS])
+def _rebuilt_beside_live(rebuild, tables, stored: list[dict], counted: list[dict]):
+    """``stored`` in voc-feedback and ``counted`` through the aggregator into the live table, then the rebuild, whose
+    deployment-wide rows must equal the live ones; its plan."""
+    _put_feedback(tables['feedback'], stored)
+    _aggregate(tables['live'], [_record('INSERT', new=item) for item in counted])
 
     plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
 
+    assert _rows(tables['rebuilt']) == _rows(tables['live'])
+    return plan
+
+
+def test_the_rebuild_matches_what_the_aggregator_produced_for_the_same_items(rebuild, tables):
+    plan = _rebuilt_beside_live(rebuild, tables, ITEMS, ITEMS)
+
     expected = _rows(tables['live'])
-    assert _rows(tables['rebuilt']) == expected
     # Spot checks that the comparison is about something: every read family is present.
     assert expected[('METRIC#daily_total', '2026-02-11')]['count'] == 3
     assert expected[('METRIC#urgent', '2026-02-12')]['count'] == 1
@@ -137,12 +145,8 @@ def test_a_workspace_item_is_left_out_of_the_deployments_rebuild(rebuild, tables
     """A workspace's items count in the workspace (docs/multi-workspace.md): the deployment's rebuild leaves them out
     of the deployment-wide METRIC# rows, as the stream does."""
     workspace = [{**item, 'pk': f"WS#{WS}#{item['pk']}"} for item in ITEMS[:3]]
-    _put_feedback(tables['feedback'], ITEMS + workspace)
-    _aggregate(tables['live'], [_record('INSERT', new=item) for item in ITEMS + workspace])
+    plan = _rebuilt_beside_live(rebuild, tables, ITEMS + workspace, ITEMS + workspace)
 
-    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
-
-    assert _rows(tables['rebuilt']) == _rows(tables['live'])
     assert _rows(tables['rebuilt'], f'WS#{WS}#') == {}
     assert rebuild.daily_total_sum(plan) == len(ITEMS)
     assert plan.workspace_items == len(workspace)
@@ -156,13 +160,10 @@ def test_a_moved_original_of_the_rekey_is_not_counted_twice(rebuild, tables):
     copies = [{**item, 'rekey_of': {'pk': 'SOURCE#Example Air', 'sk': item['sk']}} for item in ITEMS]
     originals = [{**item, 'pk': 'SOURCE#Example Air', 'rekeyed_to': {'pk': item['pk'], 'sk': item['sk']}}
                  for item in ITEMS]
-    _put_feedback(tables['feedback'], copies + originals)
-    # the items as the aggregator counted them before the re-key (the copy's and the original's writes move nothing)
-    _aggregate(tables['live'], [_record('INSERT', new=item) for item in ITEMS])
+    # counted: the items as the aggregator counted them before the re-key (the copy's and the original's writes move
+    # nothing)
+    plan = _rebuilt_beside_live(rebuild, tables, copies + originals, ITEMS)
 
-    plan = rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
-
-    assert _rows(tables['rebuilt']) == _rows(tables['live'])
     assert rebuild.daily_total_sum(plan) == len(ITEMS)
     assert plan.moved_originals == len(ITEMS)
     assert f'  moved originals (re-key):      {len(ITEMS)}' in rebuild.summary_lines(plan, apply=True)

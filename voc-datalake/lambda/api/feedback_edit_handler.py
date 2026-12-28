@@ -106,6 +106,20 @@ def _edit_scope(event: dict) -> WorkspaceContext | None:
     return context
 
 
+def _land_edit(item: dict, edit: ManualEdit, kwargs: dict, workspace: WorkspaceScope | None, feedback_table: Any,
+               aggregates_table: Any) -> dict:
+    """Land one edit of ``item`` and answer the item as updated: the review as it was kept first (TENETS.md D1: no
+    edit lands without it), the conditional update, a re-key copy's edit mirrored onto its original until the scope's
+    re-key is done (shared/feedback_rekey.py), then the data version bumped (read-your-write: cached reads move on now,
+    not when the stream reaches the aggregator)."""
+    keep_before_edit(item, edit, kwargs, workspace=workspace)
+    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
+    mirror_quietly(feedback_table, workspace, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates_table,
+                   read=item)
+    bump_data_version(aggregates_table, workspace)
+    return updated
+
+
 def _tables() -> tuple[Any, Any]:
     feedback_table, aggregates_table = get_feedback_table(), get_aggregates_table()
     if not feedback_table or not aggregates_table:
@@ -185,14 +199,7 @@ def set_feedback_category(feedback_id: str):
     override = override_record(item, caller)
     edit = _edit(event, REASON_CATEGORY_EDIT)
     kwargs = _update_kwargs(item, category, subcategory, override, edit, workspace=workspace)
-    # The review as it was, kept first (TENETS.md D1): no edit lands without it.
-    keep_before_edit(item, edit, kwargs, workspace=workspace)
-    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
-    mirror_quietly(feedback_table, workspace, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates_table,
-                   read=item)
-    # Read-your-write: cached reads move on now, not when the stream reaches the aggregator.
-    bump_data_version(aggregates_table, workspace)
+    updated = _land_edit(item, edit, kwargs, workspace, feedback_table, aggregates_table)
 
     return {
         'success': True,
@@ -239,13 +246,7 @@ def set_feedback_dimensions(feedback_id: str):
         raise ValidationError(RESERVED_MESSAGE)
     edit = _edit(event, REASON_DIMENSIONS_EDIT)
     kwargs = _dimensions_update_kwargs(item, dimensions, sources, new_tags, edit)
-    # The review as it was, kept first (TENETS.md D1): no edit lands without it.
-    keep_before_edit(item, edit, kwargs, workspace=workspace)
-    updated = apply_conditional_update(ScopedUpdates(workspace, feedback_table), kwargs)
-    # A re-key copy's edit reaches its original too, until the scope's re-key is done (shared/feedback_rekey.py).
-    mirror_quietly(feedback_table, workspace, {'pk': item['pk'], 'sk': item['sk']}, aggregates=aggregates_table,
-                   read=item)
-    bump_data_version(aggregates_table, workspace)
+    updated = _land_edit(item, edit, kwargs, workspace, feedback_table, aggregates_table)
     return {
         'success': True,
         'feedback_id': feedback_id,

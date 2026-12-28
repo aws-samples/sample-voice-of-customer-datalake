@@ -41,9 +41,18 @@ from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from backfill_review_dates import ALL, DEPLOYMENT, item_scope
-from retention_common import is_conditional_failure as _is_conditional_failure
-from retention_common import resolve_tables, table_parser
+from scope_marks import (
+    ALL,
+    ScopeReport,
+    first_scope,
+    item_scope,
+    named_scope,
+    put_mark,
+    run_tables,
+    scope_args,
+    scope_name,
+    wanted,
+)
 
 from operator_common import scan_all as _scan
 from shared.aws import CONDITION_FAILED, cancellation_codes
@@ -89,15 +98,9 @@ class ScopeCount:
 
 
 @dataclass
-class Report:
-    scopes: dict[str, ScopeCount] = field(default_factory=dict)
-    marked: list[str] = field(default_factory=list)
-    kept: list[str] = field(default_factory=list)
+class Report(ScopeReport[ScopeCount]):
+    #: Scopes left unmarked: a collision or a change meanwhile (a re-run marks them).
     unmarked: list[str] = field(default_factory=list)
-
-
-def _scope_name(scope: WorkspaceScope | None) -> str:
-    return scope.ws if scope is not None else DEPLOYMENT
 
 
 def new_key(item: Mapping[str, Any], scope: WorkspaceScope | None) -> dict[str, str] | None:
@@ -194,23 +197,6 @@ def _visit(feedback: Any, item: Mapping[str, Any], scope: WorkspaceScope | None,
         copy_one(feedback, item, key, count, at)
 
 
-def _put_mark(aggregates: Any, scope: WorkspaceScope | None, *, all_scopes: bool, now: str) -> bool:
-    """The scope's mark; True when written, False when one was there (a full run adds ``all_scopes`` to it)."""
-    key = mark_key(scope)
-    try:
-        aggregates.put_item(Item={**key, 'at': now, 'by': 'rekey_feedback', 'all_scopes': all_scopes},
-                            ConditionExpression='attribute_not_exists(pk)')
-    except ClientError as error:
-        if not _is_conditional_failure(error):
-            raise
-    else:
-        return True
-    if all_scopes:
-        aggregates.update_item(Key=key, UpdateExpression='SET all_scopes = :t, all_scopes_at = :at',
-                               ExpressionAttributeValues={':t': True, ':at': now})
-    return False
-
-
 def _mark_scopes(aggregates: Any, report: Report, only: str) -> None:
     now = datetime.now(UTC).isoformat()
     every_scope_clean = all(count.clean for count in report.scopes.values())
@@ -218,24 +204,21 @@ def _mark_scopes(aggregates: Any, report: Report, only: str) -> None:
         if not count.clean:
             report.unmarked.append(name)
             continue
-        scope = None if name == DEPLOYMENT else WorkspaceScope(name)
+        scope = named_scope(name)
         all_scopes = only == ALL and scope is None and every_scope_clean
-        (report.marked if _put_mark(aggregates, scope, all_scopes=all_scopes, now=now) else report.kept).append(name)
+        written = put_mark(aggregates, mark_key(scope), by='rekey_feedback', all_scopes=all_scopes, now=now)
+        (report.marked if written else report.kept).append(name)
 
 
 def run(feedback: Any, aggregates: Any, *, apply: bool, only: str = ALL) -> Report:
     """One pass over voc-feedback, then the marks (the module docstring)."""
-    if only not in (ALL, DEPLOYMENT):
-        WorkspaceScope(only)  # ValueError for a malformed workspace id, before anything is read
-    report = Report(scopes={DEPLOYMENT if only == ALL else only: ScopeCount()})
+    report = Report(scopes={first_scope(only): ScopeCount()})
     at = datetime.now(UTC).isoformat()
     for item in _scan(feedback, ConsistentRead=True):
         is_feedback, scope = item_scope(item.get('pk'))
-        if not is_feedback or not str(item.get('sk', '')).startswith(_FEEDBACK_SK):
+        if not is_feedback or not str(item.get('sk', '')).startswith(_FEEDBACK_SK) or not wanted(scope, only):
             continue
-        if only != ALL and _scope_name(scope) != only:
-            continue
-        _visit(feedback, item, scope, report.scopes.setdefault(_scope_name(scope), ScopeCount()), apply=apply, at=at)
+        _visit(feedback, item, scope, report.scopes.setdefault(scope_name(scope), ScopeCount()), apply=apply, at=at)
     if apply:
         _mark_scopes(aggregates, report, only)
     return report
@@ -258,13 +241,8 @@ def _print(report: Report, *, apply: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = table_parser('Copy stored feedback to its 8.00.00 key (SOURCE#<source_platform>), then mark each scope')
-    parser.add_argument('--scope', default=ALL, help="'all' (default), 'deployment' or one workspace id")
-    args = parser.parse_args(argv)
-    session = resolve_tables(args)
-    resource = session.resource('dynamodb')
-    report = run(resource.Table(args.feedback_table), resource.Table(args.aggregates_table), apply=args.apply,
-                 only=args.scope)
+    args = scope_args('Copy stored feedback to its 8.00.00 key (SOURCE#<source_platform>), then mark each scope', argv)
+    report = run(*run_tables(args), apply=args.apply, only=args.scope)
     _print(report, apply=args.apply)
     return 1 if report.unmarked else 0
 

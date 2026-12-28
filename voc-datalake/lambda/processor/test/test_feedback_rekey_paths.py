@@ -80,6 +80,16 @@ def _items(feedback: Any) -> dict[str, dict]:
     return {item['pk']: item for item in feedback.scan()['Items']}
 
 
+def _copy_closed(feedback: Any) -> tuple[dict[str, str], dict[str, dict]]:
+    """An issue stored under its old key and copied, then its closed version delivered: the copy's key and every
+    item by pk, the copy (the review readers take) closed."""
+    copy_key = _copied(feedback, _stored_under_old_key(feedback, issues.issue_message()))
+    issues.deliver(issues.issue_message(issues.CHANGED, state='closed'))
+    items = _items(feedback)
+    assert items['SOURCE#github_issues']['issue_attributes']['state'] == 'closed'
+    return copy_key, items
+
+
 class TestNewKeys:
     def test_a_new_item_is_keyed_by_its_source_and_keeps_the_brand_as_its_label(self):
         with world() as (feedback, _, _):
@@ -127,10 +137,7 @@ class TestBeforeTheMark:
 
     def test_a_copys_refresh_is_written_onto_its_original_which_keeps_no_index_key(self):
         with world() as (feedback, _, _):
-            copy_key = _copied(feedback, _stored_under_old_key(feedback, issues.issue_message()))
-            issues.deliver(issues.issue_message(issues.CHANGED, state='closed'))
-            items = _items(feedback)
-        assert items['SOURCE#github_issues']['issue_attributes']['state'] == 'closed'
+            copy_key, items = _copy_closed(feedback)
         moved = items[f'SOURCE#{BRAND}']
         assert moved['issue_attributes']['state'] == 'closed'
         assert moved[REKEYED_TO] == copy_key
@@ -143,10 +150,7 @@ class TestAfterTheMark:
     def test_only_the_new_key_is_read_and_nothing_is_mirrored(self):
         with world() as (feedback, _, aggregates):
             aggregates.put_item(Item={'pk': 'FEEDBACK_REKEY', 'sk': 'MARK', 'all_scopes': True})
-            _copied(feedback, _stored_under_old_key(feedback, issues.issue_message()))
-            issues.deliver(issues.issue_message(issues.CHANGED, state='closed'))
-            items = _items(feedback)
-        assert items['SOURCE#github_issues']['issue_attributes']['state'] == 'closed'
+            _, items = _copy_closed(feedback)
         assert items[f'SOURCE#{BRAND}']['issue_attributes']['state'] == 'open'
 
     def test_a_review_left_under_its_old_key_is_not_looked_up_once_done(self):
