@@ -64,6 +64,7 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/tools/server/document-sections.ts',
   'src/assistant/tools/server/memory-shape.ts',
   'src/lib/is-record.ts',
+  'src/lib/trim-ends.ts',
   'src/plugin-capabilities.ts',
   'src/tools/source-key.ts',
   'src/voice/protocol.ts',
