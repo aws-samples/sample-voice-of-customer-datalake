@@ -219,11 +219,17 @@ def test_which_runs_start_a_child(status: str, waiting: str, started: int, allow
             restart.may_restart(status, waiting, started, 0)
 
 
-def test_a_history_past_its_bounds_is_learns_summary_charged_to_the_child(aws):
-    s3, _table = aws
+def _long_history(s3: Any) -> tuple[str, str]:
+    """The parent's fixer-2 transcript of 60 tool calls (past a history's bounds) written: its prefix and its lines."""
     prefix = artifact_prefix(PARENT, 'fixer-2', COMMIT, 1, 'transcripts')
     events = '\n'.join(json.dumps({'kind': 'tool_call', 'tool': 'run', 'input': {'n': n}}) for n in range(60))
     s3.put_object(Bucket=WORKSPACE_BUCKET, Key=f'{prefix}0001.jsonl', Body=events.encode())
+    return prefix, events
+
+
+def test_a_history_past_its_bounds_is_learns_summary_charged_to_the_child(aws):
+    s3, _table = aws
+    prefix, events = _long_history(s3)
     charged: list[tuple[str, str, int, int]] = []
 
     class Reply:
@@ -246,9 +252,7 @@ def test_a_history_past_its_bounds_is_learns_summary_charged_to_the_child(aws):
 def test_a_summary_cut_at_its_cap_is_charged_to_the_child_and_leaves_the_excerpts(aws):
     """(8.00.00) A reply cut at the cap is refused, but it was billed: its tokens reach the child's Learn spend."""
     s3, _table = aws
-    prefix = artifact_prefix(PARENT, 'fixer-2', COMMIT, 1, 'transcripts')
-    events = '\n'.join(json.dumps({'kind': 'tool_call', 'tool': 'run', 'input': {'n': n}}) for n in range(60))
-    s3.put_object(Bucket=WORKSPACE_BUCKET, Key=f'{prefix}0001.jsonl', Body=events.encode())
+    _long_history(s3)
     charged: list[tuple[str, str, int, int]] = []
 
     def cut(*_: Any) -> Any:
