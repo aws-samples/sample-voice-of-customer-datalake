@@ -37,9 +37,13 @@ def _walk(run: dict[str, Any], tables: dict[str, Any], scope: WorkspaceScope | N
 
 class TestTheOrder:
     def test_the_deployment_s_scope_walks_the_agents_the_personas_then_the_plans(self, aws, agents):
-        parts = _walk(_run(), {'agents': agents, 'projects': aws['projects']}, None, [PERSON])
+        # (8.00.00, G69) the plans walk records the approver's cap row's delete in voc-aggregates, as the handler's
+        # tables always hold it (handler.py ``_tables``)
+        tables = {'agents': agents, 'projects': aws['projects'], 'aggregates': aws['aggregates']}
+        parts = _walk(_run(), tables, None, [PERSON])
 
-        assert list(dict.fromkeys(next(iter(part)) for part in parts)) == ['fields', 'personas', 'plans']
+        # then (8.00.00, the deployment's scope only) the flag rows the person edited (flag_editors.py)
+        assert list(dict.fromkeys(next(iter(part)) for part in parts)) == ['fields', 'personas', 'plans', 'flags']
 
     def test_a_workspace_s_scope_walks_its_own_plans_too(self, aws, agents):
         """8.00.00 (G68): by its agents registry (plan_approvers.py)."""

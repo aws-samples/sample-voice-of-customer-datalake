@@ -107,8 +107,14 @@ class TestTheBallotsWalk:
         radar_rows(aws, None, USERNAME, avery)
         eraser = _eraser(pool, {'aggregates': aws['aggregates'], 'radar': aws['radar']})
 
-        eraser.step({'resolved': True, 'people': [avery], 'labels': [USERNAME], 'deployment': {}, 'ws': [],
-                     'listing_done': False, 'at': {}})
+        cursor: Mapping[str, Any] | None = {'resolved': True, 'people': [avery], 'labels': [USERNAME],
+                                            'deployment': {}, 'ws': [], 'listing_done': False, 'at': {}}
+        # Walked to its end (8.00.00, G164: the board's ballots partition is a step of its own before the Radar rows).
+        for _ in range(20):
+            cursor = eraser.step(cursor)
+            if cursor is None:
+                break
+        assert cursor is None
 
         assert named(aws, None) == {'config': USERNAME, 'brands': USERNAME, 'LAST': None}
 
