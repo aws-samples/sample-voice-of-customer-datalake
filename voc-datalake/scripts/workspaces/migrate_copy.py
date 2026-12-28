@@ -173,6 +173,7 @@ from shared.feedback_partitions import (
     date_partition,
     feedback_id_partition,
 )
+from shared.feedback_rekey import REKEY_OF, REKEYED_TO, is_moved_original
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.participants_settings import board_audience_key
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
@@ -2681,6 +2682,8 @@ def feedback_item(item: dict[str, Any], *, context: FeedbackCopy) -> dict[str, A
     if not str(item.get('sk', '')).startswith(FEEDBACK_SK_PREFIX):
         raise copier.ItemRefused('feedback', NOT_A_FEEDBACK_ITEM)
     scope = WorkspaceScope(str(item['pk']).split('#', 2)[1])
+    if is_moved_original(item):
+        return {**item, **_rekey_links(item, scope), **_object_links(item, scope, context)}
     day = item.get('date')
     if not isinstance(day, str) or parse_iso_date(day[:10]) is None:
         raise copier.ItemRefused('feedback', ITEM_DAY_UNKNOWN)
@@ -2689,14 +2692,32 @@ def feedback_item(item: dict[str, Any], *, context: FeedbackCopy) -> dict[str, A
     if item.get('gsi1pk') != date_partition(scope, day[:10]):
         # Default's hard delete and its erasure walk gsi1 by day: an item not on its own day's partition is never met.
         raise copier.ItemRefused('feedback', INDEX_ATTRIBUTE_MISSING)
-    rewritten = _filled_indexes(item, scope)
+    return {**item, **_filled_indexes(item, scope), **_rekey_links(item, scope), **_object_links(item, scope, context)}
+
+
+def _object_links(item: Mapping[str, Any], scope: WorkspaceScope, context: FeedbackCopy) -> dict[str, Any]:
+    """The item's object links rewritten to their copies (``s3_raw_uri`` and each of ``also_in_files``)."""
+    rewritten: dict[str, Any] = {}
     if item.get('s3_raw_uri') is not None:
         rewritten['s3_raw_uri'] = _copied_uri(item['s3_raw_uri'], scope, context)
     links = item.get(LINKED_FILES)
     if links is not None:
         copied = [_copied_uri(uri, scope, context) for uri in links]
         rewritten[LINKED_FILES] = set(copied) if isinstance(links, (set, frozenset)) else copied
-    return {**item, **rewritten}
+    return rewritten
+
+
+def _rekey_links(item: Mapping[str, Any], scope: WorkspaceScope) -> dict[str, Any]:
+    """(8.00.00, G22/G23) The feedback re-key's links between a copy and its moved original (``rekey_of``,
+    ``rekeyed_to``: shared/feedback_rekey.py), their ``pk`` under default's prefix as the keys' rewrite puts the item's
+    own. A moved original holds no index key and no day partition: it is copied as it is, beside its copy, so default
+    holds both as the deployment did (its hard delete reaches it through its copy)."""
+    rewritten: dict[str, Any] = {}
+    for name in (REKEY_OF, REKEYED_TO):
+        link = item.get(name)
+        if isinstance(link, Mapping) and isinstance(link.get('pk'), str):
+            rewritten[name] = {**link, 'pk': scope.prefix + str(link['pk'])}
+    return rewritten
 
 
 def _filled_indexes(item: Mapping[str, Any], scope: WorkspaceScope) -> dict[str, Any]:

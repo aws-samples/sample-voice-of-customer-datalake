@@ -503,3 +503,24 @@ def test_the_store_wires_the_raw_bucket_and_defaults_watermark(script):
     assert watermark == '2025-01-02'
     assert (listed[0].key, listed[0].size, listed[1]) == (f'ws/{ws}/raw/a.json', 2, None)
     assert listed[0].etag.strip('"')  # the version a copy then reads (GetObject's IfMatch)
+
+
+def test_a_rekeyed_deployment_copies_the_copy_and_its_moved_original_into_default(script):
+    """(8.00.00, G22/G23) A deployment re-keyed before its move: the copy at its source's key (its index keys on it)
+    and the moved original at its brand's key (none) are both copied into default, each link between them under
+    default's prefix; the original, on no day partition, is not refused."""
+    copy = _feedback('r1', '2026-01-02', s3_raw_uri=_uri(ARCHIVE),
+                     rekey_of={'pk': 'SOURCE#Example Air', 'sk': 'FEEDBACK#r1'})
+    original = {**{name: value for name, value in copy.items() if not name.startswith('gsi') and name != 'rekey_of'},
+                'pk': 'SOURCE#Example Air', 'rekeyed_to': {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#r1'}}
+    for deployment in _deployment(script, [copy, original]):
+        report = run_copy_step(script, 'feedback', deployment.store, HOLDER)
+        assert (report.get('outcome'), report['families']['feedback']['copied']) == ('copied', 2)
+        ws = deployment.ws
+        copies = _copies(deployment)
+        copied_copy = copies[(f'WS#{ws}#SOURCE#web', 'FEEDBACK#r1')]
+        copied_original = copies[(f'WS#{ws}#SOURCE#Example Air', 'FEEDBACK#r1')]
+        assert copied_copy['rekey_of'] == {'pk': f'WS#{ws}#SOURCE#Example Air', 'sk': 'FEEDBACK#r1'}
+        assert copied_original['rekeyed_to'] == {'pk': f'WS#{ws}#SOURCE#web', 'sk': 'FEEDBACK#r1'}
+        assert not any(name.startswith('gsi') for name in copied_original)
+        assert copied_original['s3_raw_uri'] == copied_copy['s3_raw_uri'] == _uri(f'ws/{ws}/{ARCHIVE}')
