@@ -21,7 +21,8 @@ const allowing = (statements: IamStatement[], action: string): IamStatement[] =>
 describe("the agents' memory refusal lift", () => {
   const roles = statementsByRole(synthApp({}));
   const settings = roles.get('VocApiStack/SettingsLambdaRole') ?? [];
-  const retention = roles.get('VocProcessingStack/RetentionWorkerRetentionEngineeringPolicy') ?? [];
+  // (8.00.00: its engineering policy, the role's alone, is read with the role: iam-statements.ts statementsByRole)
+  const retention = roles.get('VocProcessingStack/RetentionWorkerRetentionRole') ?? [];
 
   it('lets the settings API read the refusals by key on voc-engineering, in one statement', () => {
     const [reads, ...more] = allowing(settings, 'dynamodb:GetItem');

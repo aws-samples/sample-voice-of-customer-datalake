@@ -421,7 +421,10 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
         roles: [roleId], resource: `arn:aws:lambda:${SYNTH_REGION}:${SYNTH_ACCOUNT}:function:${functionName}`,
       }]));
     const [roleId] = s3ImportIngestor().Role['Fn::GetAtt'];
-    expect(invokes.filter((grant) => grant.roles.includes(roleId))).toStrictEqual([]);
+    // (8.00.00, G108) but the S3-triggered one's hand-over of a late upload to the workspace's delete job, by name
+    // (ingestion-late-uploads.test.ts holds it).
+    expect(invokes.filter((grant) => grant.roles.includes(roleId)
+      && !flattenJoin(grant.resource).includes(':function:voc-workspace-delete-'))).toStrictEqual([]);
     expect(grantsOf(template, 'dynamodb:Query').filter((grant) => grant.roles.includes(roleId)
       && JSON.stringify(grant.resource).includes('Workspaces'))).toStrictEqual([]);
   });

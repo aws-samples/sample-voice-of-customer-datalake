@@ -369,9 +369,17 @@ describe("a workspace's webhook endpoint", () => {
 
   it("grants the mark's and the freeze row's reads exactly the attributes their Python reads project", () => {
     const shared = join(__dirname, '..', '..', 'lambda', 'shared');
-    const attributes = (file: string, name: string) => [...(new RegExp(`^${name}: Final = \\(([^)]*)\\)`, 'm')
-      .exec(readFileSync(join(shared, file), 'utf-8'))?.[1] ?? '').matchAll(/'(\w+)'|(MIGRATED_TO)/g)]
-      .map((match) => match[1] ?? 'migrated_to');
+    // A tuple written out (`NAME: Final = ('pk', …)`) or (8.00.00) another shared module's by name
+    // (`NAME: Final = OTHER` with `from shared.<module> import OTHER`).
+    const attributes = (file: string, name: string): string[] => {
+      const text = readFileSync(join(shared, file), 'utf-8');
+      const literal = new RegExp(`^${name}: Final = \\(([^)]*)\\)`, 'm').exec(text)?.[1];
+      if (literal !== undefined) return [...literal.matchAll(/'(\w+)'|(MIGRATED_TO)/g)].map((match) => match[1] ?? 'migrated_to');
+      const alias = new RegExp(`^${name}: Final = (\\w+)$`, 'm').exec(text)?.[1];
+      const module = alias === undefined ? undefined
+        : new RegExp(`^from shared\\.(\\w+) import .*\\b${alias}\\b`, 'm').exec(text)?.[1];
+      return alias === undefined || module === undefined ? [] : attributes(`${module}.py`, alias);
+    };
     expect(attributes('migration_mark.py', 'MARK_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk', 'migrated_to']);
     expect(attributes('migration_freeze.py', 'FREEZE_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk']);
   });

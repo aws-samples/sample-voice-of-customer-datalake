@@ -159,19 +159,22 @@ describe('VocCoreStack synth context', () => {
     // attributes; a claim's attributes; the model rows), it reads a workspace's status, and its S3 grants are exact
     // (core-product-doc-extractor.test.ts). 14 since 7.585.00: the migration's freeze row and the cut-over's mark,
     // each its own GetItem statement. 15 since 8.00.00: a workspace's model picks (`WS#<id>#SETTINGS#model`), its own
-    // GetItem, so a workspace's upload is described with that workspace's model.
+    // GetItem, so a workspace's upload is described with that workspace's model. 16 (8.00.00, K9's G178): the model
+    // check's row, its release stamp and verdicts only, its own GetItem (core-product-doc-extractor.ts).
     expect(
       statementCount('AWS::IAM::Policy', 'ProductDocExtractorLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the doc-extractor role'),
-    ).toBe(15);
+    ).toBe(16);
     // 6 since 8.00.00 (G151): GetParameter + PutParameter on its two SecureStrings (one statement, minimized), the key
     // through SSM for each name (two: their encryption contexts differ), the two old secrets' GetSecretValue and their
     // key use through Secrets Manager (the one-time copy), and the writes to its own log group
-    // (lib/utils/app-aspects.ts). (With -c protectData=false a seventh: the two parameters' delete.)
+    // (lib/utils/app-aspects.ts). 7 since G79 (8.00.00): the digest key, a third SecureString the same resource mints
+    // once, its own key statement through SSM (its encryption context differs). (With -c protectData=false an eighth:
+    // the parameters' delete.)
     expect(
       statementCount('AWS::IAM::Policy', 'CdnSigningKeysLambdaServiceRoleDefaultPolicy', 'PolicyDocument'),
       because('the CDN signing-key role'),
-    ).toBe(6);
+    ).toBe(7);
     // 5 + the CloudWatch alarm-topic grant + the EventBridge schedule-DLQ grant (one key since 5.74.00) + EventBridge's
     // use of the key for the engineering bus's DLQ (the engineering agents deploy by default; dlq-alarms.test.ts).
     // 6 since 8.00.00 (G151): the CDN signing key pair is a SecureString, no longer a secret, so the signing-key role's

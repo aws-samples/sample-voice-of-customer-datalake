@@ -69,7 +69,10 @@ describe('voc-engagement-api Lambda', () => {
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
       // The request's workspace and the live platform-admin check of an entry (participants_access.py, 8.00.00).
       'USER_POOL_ID', 'WORKSPACES_TABLE',
-    ]);
+      // (8.00.00) G78's HMAC key for an anyone board's poster counters, and G103's boards erasure of a participant
+      // erased by id, started on voc-retention by name.
+      'DIGEST_KEY_PARAMETER', 'RETENTION_FUNCTION',
+    ].sort(byCodeUnit));
   });
 
   it('has email off but still names the board pool without -c emailFrom (the pool is always deployed)', () => {
@@ -110,11 +113,15 @@ describe('voc-engagement-api IAM', () => {
     }
   });
 
-  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates', () => {
+  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates but an erasure job\'s row', () => {
     expect([...new Set(onTable(apiTemplate(), 'Projects'))])
       .toStrictEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem']);
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
-    expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
+    // (8.00.00, G103) and the boards erasure's job row, put and updated on the erasure job partitions alone.
+    expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false],
+      [['dynamodb:PutItem', 'dynamodb:UpdateItem'], false]]);
+    expect(JSON.stringify(apiTemplate().toJSON())).toContain(JSON.stringify({ 'ForAllValues:StringLike': {
+      'dynamodb:LeadingKeys': ['JOB#erasure', `WS#ws_${'?'.repeat(26)}#JOB#erasure`] } }));
   });
 
   it('only GetItems the workspaces table inline (the slug guard, the freeze rows)', () => {

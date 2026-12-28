@@ -34,8 +34,9 @@ describe('voc-radar-scan worker', () => {
   });
 
   it('holds exactly GetItem/PutItem/Query (+ the version bump) on voc-radar and GetItem (+ its run row\'s put) on aggregates — never a delete', () => {
-    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Radar'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+    // (8.00.00, G71) ConditionCheckItem: a "Scan now"'s outcome keeps its requester only while the lock still names them.
+    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Radar')).toStrictEqual(['dynamodb:ConditionCheckItem',
+      'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
     expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
   });
 

@@ -598,15 +598,22 @@ describe('the processor and the aggregator read a workspace\'s status, and nothi
     .map((fn) => recordAt(fn, 'Properties', 'Environment', 'Variables'))
     .find((vars) => vars?.POWERTOOLS_SERVICE_NAME === service);
 
-  it.each([['ProcessingLambdaRole', 'voc-processor'], ['AggregatorLambdaRole', 'voc-aggregator']])(
+  // (8.00.00, G114) The aggregator also records the days it skipped for a workspace that is not active: an UpdateItem
+  // of `stale_days` alone on the delete rows' partition, nothing returned (processing-roles.ts grantStaleDayRecord).
+  const staleDays = {
+    Action: 'dynamodb:UpdateItem', Effect: 'Allow', Resource: expect.anything(),
+    Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WSDELETE'],
+      'dynamodb:Attributes': ['pk', 'sk', 'stale_days'] }, StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } },
+  };
+  it.each([['ProcessingLambdaRole', 'voc-processor', []], ['AggregatorLambdaRole', 'voc-aggregator', [staleDays]]])(
     '%s holds one GetItem of WS# rows, limited to pk, sk and status, and its function names the table',
-    (rolePrefix, service) => {
+    (rolePrefix, service, more) => {
       expect(workspaceStatements(rolePrefix)).toStrictEqual([{
         Action: 'dynamodb:GetItem',
         Effect: 'Allow',
         Resource: expect.anything(),
         Condition: WORKSPACE_STATUS_READ_CONDITION,
-      }]);
+      }, ...more]);
       expect(JSON.stringify(environment(service)?.WORKSPACES_TABLE)).toContain('Workspaces');
     });
 });

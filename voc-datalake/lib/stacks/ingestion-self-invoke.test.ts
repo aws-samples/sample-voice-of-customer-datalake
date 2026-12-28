@@ -42,9 +42,12 @@ describe('VocIngestionStack scheduled ingestors\' self-invoke grants', () => {
     ]);
   });
 
-  it('gives an unscheduled ingestor no invoke grant (s3_import: a role of its own for its job notices)', () => {
+  it('gives an unscheduled ingestor no self-invoke grant (s3_import: a role of its own for its job notices)', () => {
     const statements = invokeStatements(roleStatements(synthIngestionTemplate(['s3_import']),
       `IngestorRole${capitalize('s3_import')}DefaultPolicy`, { byIdPrefix: true }));
-    expect(statements).toStrictEqual([]);
+    // (8.00.00, G108) Its one invoke: a late upload handed to the workspace's delete job, by name, with the hard delete
+    // (on by default; ingestion-late-uploads.test.ts holds it).
+    expect(statements.map((s) => flattenRefJoin(JSON.parse(s.resource))))
+      .toStrictEqual([expect.stringMatching(/:function:voc-workspace-delete-/)]);
   });
 });

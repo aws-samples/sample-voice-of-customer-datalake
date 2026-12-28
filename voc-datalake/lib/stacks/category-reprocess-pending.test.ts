@@ -33,7 +33,8 @@ function roleId(): string {
 function pendingRules(): Record<string, unknown>[] {
   return Object.values(template.findResources('AWS::Events::Rule'))
     .map((rule) => recordAt(rule, 'Properties') ?? {})
-    .filter((properties) => String(properties.Name ?? '').includes(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME));
+    // (the name carries the account and region: a Fn::Join)
+    .filter((properties) => JSON.stringify(properties.Name ?? '').includes(PENDING_ENRICHMENT_SCHEDULE_BASE_NAME));
 }
 
 function onlyTarget(): Record<string, unknown> | undefined {
