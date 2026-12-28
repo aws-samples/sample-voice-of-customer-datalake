@@ -142,6 +142,8 @@ class TestEveryStringBoundIsExact:
             'issue_attributes': None, 'ingested_at': None, 's3_raw_uri': None, 'raw_data': None,
             'is_webhook': None, 'is_update': None, 'is_deleted': None, 'model_profile': None,
             'workspace_id': None, 'refresh_only': None,
+            # 8.00.00: an S3 import row's run and kept file (import history), and a recheck the message owes (M3).
+            'import_run_id': None, 'import_file_uri': None, 'pii_check': None,
         }
 
     def test_a_workspace_id_is_kept_as_sent_when_well_formed(self):

@@ -205,12 +205,17 @@ class TestFailingClosed:
         with pytest.raises(RuntimeError):
             ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE)
 
-    @pytest.mark.parametrize('doc_type', ['custom', 'prototype', 'research', None])
-    def test_an_ungated_type_never_reads_and_never_refuses_even_without_a_person(self, doc_type: object):
+    # A custom document is gated for an autonomous caller since 8.00.00 (G171, the matrix above): ungated only when a
+    # person writes it (interactive); the other types are ungated in every kind of call.
+    @pytest.mark.parametrize(('doc_type', 'kind'), [
+        ('custom', INTERACTIVE), ('prototype', AUTONOMOUS), ('research', AUTONOMOUS), (None, AUTONOMOUS),
+        ('prototype', INTERACTIVE),
+    ])
+    def test_an_ungated_type_never_reads_and_never_refuses_even_without_a_person(self, doc_type: object, kind: str):
         table = MagicMock()
         table.get_item.side_effect = BotoCoreError()
 
-        assert ai_writing.require_ai_writing(table, '', doc_type, AUTONOMOUS) is None
+        assert ai_writing.require_ai_writing(table, '', doc_type, kind) is None
         table.get_item.assert_not_called()
 
     def test_no_mode_row_is_ai_driven_and_allows_autonomous_writing(self):

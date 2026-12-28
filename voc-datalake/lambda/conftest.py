@@ -132,6 +132,19 @@ def _reset_model_cooldowns():
 
 
 @pytest.fixture(autouse=True)
+def _reset_usage_attribution():
+    """Forget the Bedrock calls' attribution (shared/usage_meter.py) between tests.
+
+    A handler run in a workspace attributes its context to it (shared/ws_repo.py); a Lambda invocation resets it at
+    its start, a test does not, so the next test's model settings would be read as that workspace's
+    (shared/model_config.py ``settings_workspace``). Reset only when the module is already loaded, as above."""
+    yield
+    module = sys.modules.get('shared.usage_meter')
+    if module is not None:
+        module.attribute(module.UNATTRIBUTED)
+
+
+@pytest.fixture(autouse=True)
 def _deployment_digest_key(monkeypatch):
     """A fixed deployment digest key (shared/deployment_digest.py, 8.00.00): production reads its SSM SecureString, a
     test never does. shared/test/test_deployment_digest.py reads the real reader against moto."""

@@ -448,7 +448,7 @@ def _checked_model(model_id: str | None, surface: str) -> str:
     applied) while the check lets it run, else the walk's first; the walk counts nothing more."""
     primary = _resolved_model(model_id, surface) if model_id else resolved_model_id(surface)
     usable = fallback_chain(primary, surface, counted=model_id is None)
-    return primary if primary in usable else usable[0]
+    return primary if model_id and primary in usable else usable[0]
 
 
 #: The content block types a model reads only when it reads documents (a custom model's ``documents`` flag).
