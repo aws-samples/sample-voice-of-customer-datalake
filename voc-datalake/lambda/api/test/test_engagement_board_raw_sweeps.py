@@ -1,0 +1,101 @@
+"""A board row's delete takes its raw copies with it, and an edit's late copy of an erased row is taken too (8.00.00,
+G82; shared/feature_requests_raw_gone.py, the routes in shared/feature_requests_routes.py).
+
+On the old code a delete left the row's raw copies for good (and an erasure by email, which finds a folder through its
+row, never reached them), and an edit archived after an erasure changed the row kept the erased address. Now the route
+puts a sweep row in the scope's erasure job partition before the delete and invokes voc-retention after it; an edit
+whose row reads erased (or gone) after its archive does the same for that folder.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
+from engagement_fixtures import ADMIN, BOARD, BOARD_2, call, ok, raw_boards_world
+
+from shared import feature_requests_raw_gone as gone
+from shared import feature_requests_routes
+from shared.feature_requests_store import request_key
+
+
+@pytest.fixture
+def world() -> Iterator[Any]:
+    with raw_boards_world() as (found, _s3):
+        yield found
+
+
+def _file(ctx: Any) -> dict[str, Any]:
+    body = {'title': 'SSO with SAML', 'description': 'Needed', 'customer': 'Acme', 'impact': 'at_risk',
+            'amount_usd': 1000, 'name': 'Sam'}
+    return ok(ctx, 'POST', '/feature-requests', 201, claims=BOARD, body=body)
+
+
+def _sweeps(world: Any) -> list[dict[str, Any]]:
+    return world.aggregates.query(KeyConditionExpression=Key('pk').eq('JOB#erasure')
+                                  & Key('sk').begins_with(gone.SWEEP_PREFIX))['Items']
+
+
+def _stems(row: dict[str, Any]) -> set[str]:
+    return {str(entry['folder']).rstrip('/').rsplit('/', 1)[-1] for entry in row['entries']}
+
+
+def test_a_plus_ones_delete_queues_its_folder_and_invokes_the_sweep(world, lambda_context):
+    request_id = _file(lambda_context)['request']['request_id']
+    support = ok(lambda_context, 'POST', f'/feature-requests/{request_id}/supports', 201, claims=BOARD_2,
+                 body={'customer': 'Example Air', 'impact': 'committed', 'amount_usd': 5, 'name': 'Kim'})['support']
+
+    ok(lambda_context, 'DELETE', f"/feature-requests/{request_id}/supports/{support['support_id']}", claims=BOARD_2)
+
+    [row] = _sweeps(world)
+    [event] = [each.args[1] for each in world.sweep_invoke.call_args_list]
+    assert (row['kind'], row['status'], _stems(row)) == (gone.KIND_DELETED, gone.STATUS_PENDING,
+                                                          {support['support_id']})
+    assert event == {'mode': gone.MODE, 'sweep': row['sk']}
+
+
+def test_a_requests_delete_queues_its_own_folder_and_each_plus_ones(world, lambda_context):
+    created = _file(lambda_context)
+    request_id = created['request']['request_id']
+
+    ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}', claims=ADMIN)
+
+    [row] = _sweeps(world)
+    assert _stems(row) == {request_id, created['supports'][0]['support_id']}
+    assert world.requests.get_item(Key=request_key(request_id)).get('Item') is None
+
+
+def test_no_sweep_row_no_delete(world, lambda_context):
+    """The sweep row is written before the delete: a put that fails deletes nothing (the request fails)."""
+    request_id = _file(lambda_context)['request']['request_id']
+    throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
+    with patch.object(world.aggregates, 'put_item', side_effect=throttled), pytest.raises(ClientError):
+        call(lambda_context, 'DELETE', f'/feature-requests/{request_id}', claims=ADMIN)
+    assert world.requests.get_item(Key=request_key(request_id)).get('Item') is not None
+
+
+def test_an_edit_archived_after_an_erasure_changed_the_row_sweeps_its_folder(world, lambda_context):
+    request_id = _file(lambda_context)['request']['request_id']
+    archive = feature_requests_routes.archive_request
+
+    def erased_meanwhile(request: dict[str, Any], scope: Any) -> str | None:
+        uri = archive(request, scope)
+        # the erasure's de-identify lands between the route's write and its read after the archive
+        world.requests.update_item(Key=request_key(request_id), UpdateExpression='SET erased_at = :at REMOVE '
+                                   'reporter_email', ExpressionAttributeValues={':at': '2999-01-01T00:00:00+00:00'})
+        return uri
+
+    with patch.object(feature_requests_routes, 'archive_request', erased_meanwhile):
+        ok(lambda_context, 'PUT', f'/feature-requests/{request_id}', claims=BOARD, body={'title': 'SAML SSO'})
+
+    [row] = _sweeps(world)
+    assert (row['kind'], _stems(row), bool(row.get('cutoff'))) == (gone.KIND_LATE, {request_id}, True)
+
+
+def test_an_edit_of_a_row_no_erasure_touched_queues_nothing(world, lambda_context):
+    request_id = _file(lambda_context)['request']['request_id']
+    ok(lambda_context, 'PUT', f'/feature-requests/{request_id}', claims=BOARD, body={'title': 'SAML SSO'})
+    assert (_sweeps(world), world.sweep_invoke.call_count) == ([], 0)

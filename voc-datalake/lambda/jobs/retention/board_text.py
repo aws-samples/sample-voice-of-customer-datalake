@@ -33,7 +33,9 @@ from shared.aws import is_conditional_check_failure
 from shared.dynamo_values import value_at
 from shared.erasure_redact import LiteralRedactor
 from shared.feature_board_fields import TEXT_FIELD_LIMITS
+from shared.feature_requests_raw_gone import ERASED_AT
 from shared.feature_requests_store import MAX_DESCRIPTION, MAX_TITLE
+from shared.timestamps import now_iso
 
 __all__ = ['FREE_TEXT_FIELD', 'PROJECTION_NAMES', 'BoardText', 'candidates', 'projection_paths']
 
@@ -131,6 +133,10 @@ def _update(table: Any, row: Mapping[str, Any], found: Mapping[tuple[str, ...], 
         values[f':o{n}'], values[f':n{n}'] = old, new
         sets.append(f'{target} = :n{n}')
         conditions.append(f'{target} = :o{n}')
+    # (8.00.00, G82) the change's time, which a route's late archive of the row is judged by
+    # (shared/feature_requests_raw_gone.py ``archived_late``)
+    names['#erased'], values[':erased'] = ERASED_AT, now_iso()
+    sets.append('#erased = :erased')
     try:
         table.update_item(Key={'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET ' + ', '.join(sets),
                           ConditionExpression=' AND '.join(conditions), ExpressionAttributeNames=names,

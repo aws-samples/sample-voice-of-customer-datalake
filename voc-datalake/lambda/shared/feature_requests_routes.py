@@ -15,7 +15,9 @@ A PAUSED board (``paused``) is read as before but answers 409 ``board_paused`` t
 A request never changes board: an edit that names ``board`` / ``board_id`` is a 400.
 
 What a person files (a request, an edit of its content, a +1 and its edit) is also kept as a raw
-copy once stored (``shared.feature_requests_raw``, policy-gated, never queued into voc-feedback).
+copy once stored (``shared.feature_requests_raw``, policy-gated, never queued into voc-feedback). Since 8.00.00 (G82)
+a delete of a request or a +1 takes those copies with it, and a copy archived after an erasure changed (or a delete
+removed) its row is taken too, by voc-retention (``shared.feature_requests_raw_gone``: a sweep row, then the invoke).
 A new request, or an edit that changes its title or description, queues its enrichment
 (``shared.feature_requests_enrich``, an async self-invoke that never fails the write).
 
@@ -50,6 +52,7 @@ from shared.feature_boards_store import board_view, is_paused
 from shared.feature_requests_enrich import queue_if_stale
 from shared.feature_requests_promote import promote
 from shared.feature_requests_raw import archive_request, archive_support
+from shared.feature_requests_raw_gone import delete_with_copies, sweep_if_late
 from shared.feature_requests_store import (
     ALREADY_SUPPORTED,
     REQUEST_NOT_FOUND,
@@ -68,11 +71,13 @@ from shared.feature_requests_store import (
     request_view,
     requests_of_board,
     require_request,
+    support_key,
     support_ref,
     support_view,
     supports_of,
     update_request,
 )
+from shared.feature_requests_store import get_request as stored_request
 from shared.ingest_tables import scoped_calls
 from shared.logging import logger, tracer
 from shared.participants_settings import load_settings
@@ -107,12 +112,27 @@ def _scoped(scope: BoardScope, request_id: str) -> tuple[dict[str, Any], dict[st
 def _stored(scope: BoardScope, request: Mapping[str, Any], *supports: Mapping[str, Any]) -> None:
     """After a request or a +1 is stored: its raw copies (7.494.00: a workspace's under its own ``ws/{ws}/raw/``, by its
     own profile) and the request's enrichment (7.493.00: the job's message names the workspace), in its place."""
-    if request:
-        archive_request(request, scope.workspace)
+    if request and archive_request(request, scope.workspace):
+        _late(scope, request, _request_again(scope, request))
     for support in supports:
-        archive_support(support, scope.workspace)
+        if archive_support(support, scope.workspace):
+            _late(scope, support, scope.table.get_item(Key=support_key(
+                str(support['request_id']), str(support['support_id']), workspace=scope.workspace),
+                ConsistentRead=True).get('Item'))
     if request:
         queue_if_stale(request, scope.workspace)
+
+
+def _request_again(scope: BoardScope, request: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The request's META read again, strongly consistent (None: gone)."""
+    return stored_request(scope.table, str(request['request_id']), workspace=scope.workspace)
+
+
+def _late(scope: BoardScope, archived: Mapping[str, Any], current: object) -> None:
+    """(8.00.00, G82) A copy just archived whose row an erasure changed since its write, or a delete removed: its folder
+    swept by voc-retention (``sweep_if_late``), so the copy, which may name the erased address, does not stay."""
+    if sweep_if_late(scope.workspace, archived, current if isinstance(current, dict) else None):
+        logger.info('A late raw copy of a board row is swept', extra={'request_id': str(archived.get('request_id'))})
 
 
 def _not_paused(board: Mapping[str, Any]) -> None:
@@ -284,7 +304,10 @@ def remove_request(request_id: str):
     request, _ = _scoped(scope, request_id)
     # Recorded before the delete (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     record_feature_request_delete(scope.table, request, _delete_actor(scope.viewer), workspace=scope.workspace)
-    delete_request(scope.table, request, workspace=scope.workspace)
+    # (8.00.00, G82) Its raw copies and its +1s' go with it (a sweep row before the delete, voc-retention after).
+    delete_with_copies(scope.workspace,
+                       [request, *supports_of(scope.table, str(request['request_id']), workspace=scope.workspace)],
+                       lambda: delete_request(scope.table, request, workspace=scope.workspace))
     logger.info('Feature request deleted', extra={'request_id': request_id})
     return {'success': True}
 
@@ -342,7 +365,7 @@ def put_support_route(request_id: str, support_id: str):
 @tracer.capture_method
 def delete_support_route(request_id: str, support_id: str):
     scope = request_board_scope(app.current_event.raw_event, write=True, public_write=True)  # a public board page's visitor may remove their own
-    board, _ = _own_support(scope, request_id, support_id)
+    board, current = _own_support(scope, request_id, support_id)
     _unpaused_unless_admin(scope.viewer, board)
     # Recorded before the delete, a new row each time (a +1 may be given again under its id; 8.00.00, G115): a
     # record that cannot be written removes nothing (the 503). (8.00.00, G104) The +1 by its keyed reference, never
@@ -350,7 +373,9 @@ def delete_support_route(request_id: str, support_id: str):
     record_before_delete(scope.table, kind='feature_request_support', actor=_delete_actor(scope.viewer),
                          target=delete_target(scope.workspace, request_id=request_id,
                                               support_ref=support_ref(request_id, support_id)))
-    delete_support(scope.table, request_id, support_id, workspace=scope.workspace)
+    # (8.00.00, G82) Its raw copies go with it (a sweep row before the delete, voc-retention after).
+    delete_with_copies(scope.workspace, [current],
+                       lambda: delete_support(scope.table, request_id, support_id, workspace=scope.workspace))
     return {'request': _recomputed(scope, request_id, board)}
 
 

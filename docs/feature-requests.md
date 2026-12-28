@@ -405,14 +405,24 @@ The copies are **opt-in**: none is written until an admin saves a `feature_reque
 written either, and an unreadable profile writes none. Opt-in because the copies hold reporters' and supporters'
 emails. A failed write is logged; the request or +1 is stored all the same.
 
-Deleting a request or a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`) does not delete its raw
-copies (the raw lake keeps history). An erasure by email removes the copies of that person's requests and +1s that
-still exist ([Erasure](#erasure)). A whole-source erasure of `feature_requests` removes the copies of its scope: the
+Deleting a request or a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`, and a board deleted with its
+requests) deletes its raw copies too, since 8.00.00: a board row is the workspace's artifact (TENETS.md D5), but only
+`voc-retention` deletes under `raw/`, so the route first puts a sweep row in the scope's erasure job partition
+(`JOB#erasure` / `RAWGONE#{time}#{random}`, a workspace's `WS#{ws}#JOB#erasure`: each folder with its row's key,
+never content), then deletes the row (a sweep row that cannot be written deletes nothing), then invokes the worker
+(mode `board_raw_gone`, `lambda/shared/feature_requests_raw_gone.py`, `lambda/jobs/retention/board_raw_gone.py`). The
+worker deletes every version in each folder up to the sweep; a row standing at its key again (a +1 given again under
+its id, or a delete that failed after its sweep row) keeps the versions from its own `created_at` on, so a failed
+delete loses nothing. It then marks the sweep row `swept` and removes its folders (a +1's id may derive from its
+supporter's address). An invoke that never runs is kept in the worker's failure record, and the row stays `pending`
+until the next erasure by email or name of the scope, which sweeps its scopes' pending rows first (the deployment's
+erasure every listed workspace's too). The `AUDIT#delete` row records the delete as before. An erasure by email
+removes the copies of that person's requests and +1s that still exist ([Erasure](#erasure)). A whole-source erasure of `feature_requests` removes the copies of its scope: the
 deployment's job everything under `raw/feature_requests/…`, a workspace's own job everything under its
-`ws/{ws}/raw/feature_requests/…` ([source-policies.md](source-policies.md#retention-and-erasure)). The copies of a
-request or a +1 deleted before an erasure by email are never reached by it, because the erasure finds a row's raw
-folder through the row, which no longer exists (a known gap, listed in [multi-workspace.md](multi-workspace.md));
-the whole-source erasure is the one way to remove them. Board requests are NOT queued into `voc-feedback`: they are
+`ws/{ws}/raw/feature_requests/…` ([source-policies.md](source-policies.md#retention-and-erasure)). Before 8.00.00 the copies
+of a request or a +1 deleted before an erasure by email were never reached by it (the erasure finds a row's raw folder
+through the row); since 8.00.00 they go with the delete, and a delete before 8.00.00 left its copies, which the
+whole-source erasure still removes. Board requests are NOT queued into `voc-feedback`: they are
 their own evidence source, with their own [enrichment](#enrichment).
 
 ## Enrichment
@@ -568,10 +578,18 @@ again and tried again, at most 3 times, then the job fails and an admin runs it 
 archive (a +1's edit, a request's edit), so every matched row's raw folder is swept once more after its re-key,
 contact removal or de-identify, whether that change held or not (a later edit, or a delete, may have made it not
 hold after an earlier edit archived). A later edit of a re-keyed +1's old id is refused (404), and a request edited
-after its de-identify archives the row without its reporter. What remains, and only this: (a) an edit whose write
-lands before the change (or its attempt) and whose archive lands after the second sweep; (b) a version archived
-before a job that crashed between its change and its second sweep. Either copy names the address and no rerun finds
-it (a known gap, listed in [multi-workspace.md](multi-workspace.md)).
+after its de-identify archives the row without its reporter. Since 8.00.00 the
+two races left before are closed. (a) An edit whose write lands before the change (or its attempt) and whose archive
+lands after the second sweep: every change an erasure makes to a request or a +1 stamps `erased_at` on the row, and
+the route reads the row again after its archive; gone (a delete, a +1's re-key), or stamped at or after the version it
+archived, it has `voc-retention` sweep that folder the same way (a sweep row of kind `late`, every version up to the
+route's read). (b) A job that crashed between its change and its second sweep: before its first sweep of a matched row
+the job puts a guard (a sweep row of kind `erasure`) and closes it after the second; a guard a crash leaves pending is
+swept by the next erasure of the scope, the versions up to 15 minutes after the guard (the longest a worker
+invocation runs), so an edit archived meanwhile goes too. Two deployment erasures never race: each holds the migration
+lock from its first step to its last, retaken at every invocation, and a live run's lock never goes stale (the
+worker's 15-minute timeout plus its hand-over's 40-minute `maxEventAge` stay under the lock's hour,
+`lambda/jobs/retention/test/test_deployment_erasures_serial.py`).
 
 A promote makes each supporter and each +1's contact a participant (above; a request's own contact is never
 promoted). The same erasure by email, after the boards, also erases the participant the address names, in the

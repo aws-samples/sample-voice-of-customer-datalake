@@ -50,11 +50,15 @@ first sweep and the change (a re-key, a contact's REMOVE, a request's de-identif
 address, in the folder, even when a later edit or a delete then made the change not hold; so every matched row's folder
 is swept once more after the change, whatever it did (one more ListObjectVersions page per matched row). An edit of a
 re-keyed +1's old id is refused (``put_support(replacing=True)`` holds only while the row is there: 404, nothing
-archived); a request edited after its de-identify archives the row as it now is, without the reporter. What remains
-(docs/multi-workspace.md 3g2-raw), and only this: (a) an edit whose write lands before the erasure's change (or its
-attempt) and whose archive lands after the second sweep, i.e. the eraser's read, write and sweep all between the
-route's DynamoDB write and its one S3 put; (b) a version archived before a job that crashed between its change and its
-second sweep. Either copy names the address, and no rerun finds it once the row no longer matches.
+archived); a request edited after its de-identify archives the row as it now is, without the reporter. Since 8.00.00
+(G82) the two races left before are closed: (a) an edit whose write lands before the change and whose archive lands
+after the second sweep is found by the route itself, which reads the row again after its archive and finds it gone or
+stamped ``erased_at`` (set by every change here, ``remove_fields(stamp=True)``, board_text.py) at or past the version
+it archived, then has voc-retention sweep that folder (shared/feature_requests_raw_gone.py ``sweep_if_late``); (b) a
+crash between the change and the second sweep leaves this job's guard pending (a sweep row put before the first
+sweep, closed after the second, ``_guard``), which the next erasure of the scope sweeps, the versions up to
+``ERASURE_GRACE`` after it (board_raw_gone.py). The phase first sweeps its scopes' pending rows (handler.py), a
+deleted row's copies whose invoke never ran among them.
 
 Records (since 7.72.00): a request's id tombstone is put only if new (the lineage pass reads its existence alone, so
 a request whose contact alone matched marks the artifacts that cite it, as any erased request), and each erasure also
@@ -88,26 +92,25 @@ from __future__ import annotations
 
 import secrets
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
 
-from jobs.retention import board_audiences, board_text, boards_rekey, exports, workspaces
+from jobs.retention import board_audiences, board_raw_gone, board_text, boards_rekey, exports, workspaces
 from jobs.retention.board_audiences import AUDIENCE
 from jobs.retention.board_text import SUPPORT_SK_PREFIX
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace
 from shared import retention
-from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE, erasure_reaches_boards
+from shared.feature_requests_raw_gone import ERASED_AT, KIND_ERASURE, folder_of, queue_sweep
 from shared.feature_requests_store import erased_support_id, request_key, request_pk, requests_partition, write_meta
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX, GSI1_ROW_KEYS
 from shared.retention import BOARD_COUNTER, FREE_TEXT_COUNTER, REKEY_KEY_FIELD
-from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -305,16 +308,8 @@ def _item_id(row: Mapping[str, Any]) -> str:
 
 def raw_folder(row: Mapping[str, Any]) -> str | None:
     """``raw/feature_requests/{YYYY}/{MM}/{DD}/{stem}/`` of the row (a workspace's under its ``ws/{ws}/``, its ``pk``'s
-    place), or None without a readable ``created_at``."""
-    created_at = row.get('created_at')
-    if not isinstance(created_at, str):
-        return None
-    try:
-        day = datetime.fromisoformat(created_at.replace('Z', '+00:00')).date()
-    except ValueError:
-        return None
-    return scoped_object_key(retention.item_scope(row),
-                             f'raw/{BOARDS_SOURCE}/{day:%Y/%m/%d}/{archive_key_stem(_item_id(row))}/')
+    place), or None without a readable ``created_at`` (shared/feature_requests_raw_gone.py ``folder_of``)."""
+    return folder_of(retention.item_scope(row), _item_id(row), row.get('created_at'))
 
 
 def is_support(row: Mapping[str, Any]) -> bool:
@@ -405,20 +400,22 @@ def _delete_folder(s3: Any, bucket: str, folder: str) -> int:
 def deidentify(table: Any, row: Mapping[str, Any]) -> bool:
     """REMOVE the reporter's email and name from a request row; False when the row is gone meanwhile."""
     # A request's META: a +1's transaction may hold it (write_meta tries again, 7.508.00).
-    return write_meta(lambda: remove_fields(table, row, _REPORTER_FIELDS))
+    return write_meta(lambda: remove_fields(table, row, _REPORTER_FIELDS, stamp=True))
 
 
 def _remove_request_contact(table: Any, row: Mapping[str, Any], spellings: Sequence[str]) -> bool:
     """REMOVE a request's ``fields.contact_email`` while it still holds one of ``spellings``; False when the row is
     gone, or its contact changed, meanwhile."""
-    return write_meta(lambda: remove_fields(table, row, (f'fields.{_CONTACT}',), holding=spellings))
+    return write_meta(lambda: remove_fields(table, row, (f'fields.{_CONTACT}',), holding=spellings, stamp=True))
 
 
-def remove_fields(table: Any, row: Mapping[str, Any], fields: Sequence[str], holding: Sequence[str] = ()) -> bool:
+def remove_fields(table: Any, row: Mapping[str, Any], fields: Sequence[str], holding: Sequence[str] = (), *,
+                  stamp: bool = False) -> bool:
     """REMOVE ``fields`` from the row at ``row``'s key (conditional on the row still being there, and with ``holding``
     on the one field still holding one of those values); False when it is gone, or changed, meanwhile. A field may be a
     path into a map (``fields.contact_email``, each part named on its own). Shared with the membership pass
-    (``members.py``)."""
+    (``members.py``). ``stamp`` (a board row, 8.00.00, G82) also SETs ``erased_at`` to now, which a route's late
+    archive of the row is judged by (shared/feature_requests_raw_gone.py ``archived_late``)."""
     names: dict[str, str] = {}
     paths = []
     for n, field in enumerate(fields):
@@ -431,10 +428,14 @@ def remove_fields(table: Any, row: Mapping[str, Any], fields: Sequence[str], hol
     if holding:
         values = {f':h{n}': value for n, value in enumerate(holding)}
         condition += f" AND {paths[0]} IN ({', '.join(values)})"
+    expression = 'REMOVE ' + ', '.join(paths)
+    if stamp:
+        names['#erased'], values[':erased'] = ERASED_AT, now_iso()
+        expression = 'SET #erased = :erased ' + expression
     try:
         table.update_item(
             Key={'pk': row['pk'], 'sk': row['sk']},
-            UpdateExpression='REMOVE ' + ', '.join(paths),
+            UpdateExpression=expression,
             ConditionExpression=condition,
             ExpressionAttributeNames=names,
             **({'ExpressionAttributeValues': values} if values else {}),
@@ -541,6 +542,10 @@ class BoardEraser:
             if self._audiences is not None and self._audiences.erase(row):
                 self._run[BOARD_COUNTER] = int(self._run.get(BOARD_COUNTER) or 0) + 1
             return
+        # (8.00.00, G82) A guard against a crash between the change and the second sweep: a sweep row naming the folder,
+        # put before anything changes and closed after the second sweep (board_raw_gone.py ``close``); left pending by a
+        # crash, the next erasure of the scope sweeps it (the versions up to ``ERASURE_GRACE`` after it).
+        guard = self._guard(row)
         self._sweep(row)
         # (8.00.00, G90) The address out of its free text first: a +1's re-key below copies the row as it then is.
         if self._text.rewrite(self._table, row, lambda: self._read_again(row), self._writer(row)):
@@ -550,6 +555,8 @@ class BoardEraser:
         # put_request), so an edit landing between the first sweep and the change left its version here, even when a
         # later edit or a delete then made the change not hold.
         self._sweep(row)
+        if guard is not None:
+            board_raw_gone.close(self._aggregates, guard)
         if changed:
             self._run[BOARD_COUNTER] = int(self._run.get(BOARD_COUNTER) or 0) + 1
             note_erased_source(self._run, BOARDS_SOURCE)
@@ -558,6 +565,13 @@ class BoardEraser:
             place = retention.item_scope(row)
             if place is not None:
                 note_lineage_workspace(self._run, place.ws)
+
+    def _guard(self, row: Mapping[str, Any]) -> dict[str, Any] | None:
+        """The row's crash guard (``erase``), in the row's own place; None without a raw folder or a bucket."""
+        if not self._bucket:
+            return None
+        cutoff = now_iso(datetime.now(UTC) + board_raw_gone.ERASURE_GRACE)
+        return queue_sweep(self._aggregates, retention.item_scope(row), KIND_ERASURE, [row], cutoff=cutoff)
 
     def _read_again(self, row: Mapping[str, Any]) -> Mapping[str, Any] | None:
         """The row at ``row``'s key, strongly consistent, projected as the walk's reads (None when it is gone)."""

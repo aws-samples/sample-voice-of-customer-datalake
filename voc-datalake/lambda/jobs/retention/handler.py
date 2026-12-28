@@ -186,6 +186,7 @@ from jobs.retention import (
     accounts,
     agent_memory,
     board_ballots,
+    board_raw_gone,
     boards,
     brief_backfill,
     briefs,
@@ -1178,6 +1179,13 @@ def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     # (8.00.00, G65) by email, or by name (``boards.NAME_FIELD``: the deployment's own boards and default's copy)
     field = str(walk.run.get('field') or boards.ERASE_FIELD)
     copy = _migration_copy(walk)
+    if cursor is None:
+        # (8.00.00, G82) first the sweep rows of its scopes still pending (a route's invoke that never ran, an
+        # erasure's crash guard): a deleted or late row's raw copies go before this erasure walks the boards
+        swept = board_raw_gone.drain(
+            walk.tables, walk.s3, RAW_DATA_BUCKET,
+            board_raw_gone.erasure_scopes(walk_scope(walk.run), walk.tables.get(members.STORE_MEMBERS)), copy)
+        walk.run['deleted_objects'] = int(walk.run.get('deleted_objects') or 0) + swept
     eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, copy, field)
     if walk.run.get('workspace_id'):
         place = _named_scope(walk)
@@ -1784,6 +1792,10 @@ def _maintenance_alone(mode: object, event: dict[str, Any], context: Any) -> dic
     if mode == lineage_reowe.MODE:   # 8.00.00 (G76): the retry of an owe a failed run could not write
         return lineage_reowe.handle(_tables()['aggregates'], event,
                                     lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == board_raw_gone.MODE:   # (8.00.00, G82) a deleted or late board row's raw copies (a route's invoke)
+        tables = _tables()
+        return board_raw_gone.handle(event, tables, get_s3_client(), RAW_DATA_BUCKET,
+                                     board_raw_gone.default_copy(tables.get(members.STORE_MEMBERS)))
     if mode == silver_redaction.MODE:   # 8.00.00: a passed pii_check's window of Silver versions redacted
         return silver_redaction.handle(event, get_s3_client(), RAW_DATA_BUCKET, _tables()['aggregates'],
                                        lambda payload: invoke_lambda_async(context.function_name, payload))

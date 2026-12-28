@@ -1044,7 +1044,7 @@ credentials.
 | 3g-r | Board-pool accounts not erased (8.00.00: the deployment's erasure by email deletes the person's board-pool and app-pool accounts through the users API, docs/source-policies.md) | built |
 | 3g-s | The retention hand-over's `maxEventAge` (8.00.00: 40 minutes; every hand-over moves the job row, a late one that finds it an hour old fails the job by name, and the erasure panel shows a job that stopped moving as failed) | built |
 | 3g2, 3g3-b | Erasure by email reaches participants in every scope; the engineering agents' lineage and memory (8.00.00: every workspace's engineering runs, objects, claims and memory, `engineering_scopes.py`) | built |
-| 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (the migration lock serialises them unless stale) | open |
+| 3g2-raw, 3g2-orphan, 3g2-serial | A board edit's late raw copy; raw copies of a deleted request or +1; two deployment erasures racing (8.00.00: a delete's and a late copy's sweep row in the scope's `JOB#erasure`, swept by voc-retention at once or by the next erasure, an erasure's crash guard, `erased_at` on every change, `lambda/jobs/retention/board_raw_gone.py`; the migration lock never goes stale under a live run) | built |
 | 3g3, 3g3-a | Agents per workspace; 3g3-a the general agents and workflows, export and `agents` sweep | built |
 | 3g3-ui-agents | The Agents page gated by workspace role (`frontend/src/pages/Agents/useAgentsAdmin.ts`, 8.00.00) | built |
 | 3g3-delete | A real delete of one archived agent or workflow of a workspace (8.00.00, `?permanent=true`, `lambda/shared/agents_delete.py`; the registry kept) | built |
