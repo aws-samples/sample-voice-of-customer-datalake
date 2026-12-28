@@ -22,7 +22,8 @@
  * the copy, their ARNs stay exported, and their removal policy is now the data's (`-c protectData`: kept when a stack
  * removes them, as the tokens' secret already was; the key pair's was Delete). The release after 8.00.00 removes them
  * from the stack: under protectData they then stay in the account until an operator deletes them
- * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release.
+ * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release
+ * (not a Workshop Studio deployment, always fresh: lib/utils/fresh-workshop.ts leaves them and their copy out).
  *
  * Rotation stays a deliberate, coordinated operation (rotating invalidates every signed URL already delivered):
  * delete the parameter and redeploy, which makes the custom resource mint a fresh keypair and CloudFormation replace
@@ -45,6 +46,7 @@ import * as cr from 'aws-cdk-lib/custom-resources';
 import * as path from 'path';
 
 import { deploymentParameterArn, grantDeploymentParameter } from '../utils/deployment-parameters';
+import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag, acknowledgeNagOnResource } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, retiredSecretSuppressions } from '../utils/nag-suppressions';
@@ -107,7 +109,7 @@ function keepRetiredSecrets(ctx: CoreBuildContext, kmsKey: kms.IKey): RetiredSec
  *  only when the stack's delete removes the data), the two old secrets read for the one-time copy, each key use
  *  through its own service and for those names alone. */
 function grantSigningKeys(ctx: CoreBuildContext, role: iam.IRole, kmsKey: kms.IKey, names: DeploymentParameterNames,
-  retired: RetiredSecrets): void {
+  retired: RetiredSecrets | undefined): void {
   const { stack } = ctx;
   const parameters = [names.cdnSigningKey, names.designIntegrations, names.digestKey];
   for (const name of parameters) {
@@ -119,6 +121,7 @@ function grantSigningKeys(ctx: CoreBuildContext, role: iam.IRole, kmsKey: kms.IK
       resources: parameters.map((name) => deploymentParameterArn(stack, name)),
     }));
   }
+  if (retired === undefined) return;
   const secretArns = [retired.cdnSigningKey, retired.designIntegrations];
   role.addToPrincipalPolicy(new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: secretArns }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
@@ -133,7 +136,8 @@ function grantSigningKeys(ctx: CoreBuildContext, role: iam.IRole, kmsKey: kms.IK
 
 export function createCdnSigning(ctx: CoreBuildContext, kmsKey: kms.IKey, names: DeploymentParameterNames): CdnSigning {
   const { stack } = ctx;
-  const retired = keepRetiredSecrets(ctx, kmsKey);
+  // A fresh Workshop Studio deployment has no old secret to copy (lib/utils/fresh-workshop.ts).
+  const retired = isFreshWorkshop(stack) ? undefined : keepRetiredSecrets(ctx, kmsKey);
 
   const cdnSigningKeysLambda = new lambda.Function(stack, 'CdnSigningKeysLambda', {
     functionName: ctx.uniqueName('voc-cdn-signing-keys'),
@@ -188,9 +192,9 @@ export function createCdnSigning(ctx: CoreBuildContext, kmsKey: kms.IKey, names:
     properties: {
       ParameterName: names.cdnSigningKey,
       KeyId: kmsKey.keyArn,
-      LegacySecretName: retired.cdnSigningKey,
+      ...(retired ? { LegacySecretName: retired.cdnSigningKey } : {}),
       DesignParameterName: names.designIntegrations,
-      LegacyDesignSecretName: retired.designIntegrations,
+      ...(retired ? { LegacyDesignSecretName: retired.designIntegrations } : {}),
       DigestParameterName: names.digestKey,
       RemoveOnDelete: ctx.dataProtection.removalPolicy === cdk.RemovalPolicy.DESTROY ? 'true' : 'false',
     },

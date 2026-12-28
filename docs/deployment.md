@@ -1917,6 +1917,36 @@ output. A local `cdk synth` with Docker writes the bundles to `voc-datalake/cdk.
 inspect one. `lib/utils/python-lambda-asset.test.ts` checks every bundling command, and (when Docker and the
 `public.ecr.aws/sam/build-python3.15` image are present locally) builds one bundle and checks its contents.
 
+### Workshop Studio artifacts
+
+`npm run generate:workshop-artifacts` (in `voc-datalake/`) synthesizes the five templates an AWS Workshop Studio
+event deploys, with `-c protectData=false -c mcpReservedConcurrency=0 -c workspaceHardDelete=false -c workshop=true`
+and the workshop's model pin, then `scripts/convert-template.mjs` makes them portable (asset bucket and prefix as
+parameters, the synth's region and account as pseudo parameters) and writes them to `Workshop/static/cfn/`.
+`scripts/workshop-artifacts.test.ts` pins those flags.
+
+CloudFormation refuses a template over 1,000,000 bytes, so the converter writes compact JSON, refuses a template past
+the limit (and warns at 90%), and runs `scripts/compact-template.mjs` last: rewrites that mean exactly the same to
+CloudFormation (an `Fn::Join` as one `Fn::Sub`, a `DependsOn` the properties already imply dropped, a
+`Delete`/`Delete` deletion-policy pair dropped as the default, the CDK's cross-stack export names shortened to
+`<Stack>:x<hash>`, template `Metadata` other than `AWS::CloudFormation::Interface` removed). Descriptions are never
+rewritten. `scripts/convert-template.test.ts` holds each rewrite.
+
+**`-c workshop=true`** (`lib/utils/fresh-workshop.ts` `isFreshWorkshop`; it needs `-c protectData=false`). A Workshop
+event is always a fresh deployment into an empty account, deleted with the event: no upgrade, no migration, no data
+from an earlier release. So the synth leaves out what exists only to carry an earlier deployment across an upgrade
+(`lib/stacks/fresh-workshop.test.ts`), and nothing else:
+
+| Left out | Why a fresh deployment never needs it |
+|---|---|
+| The retired `CdnSigningKeySecret` and `DesignIntegrationsSecret` (VocCoreStack), their exports, and the CDN signing custom resource's read of them | They exist so the 8.00.00 upgrade copies the old values into SSM ([Upgrading to 8.00.00](#upgrading-to-80000-secrets-to-ssm)); a fresh deployment's secrets would be empty, and the custom resource mints the key pair either way |
+| The Cognito identity pool `VocIdentityPool` and its export | Read by nothing since 5.64.00; kept only because a deployed 7.x VocApiStack imports its id |
+| `ReviewRegistriesMarkerReset` (and CDK's AwsCustomResource provider) | It deletes a review registries marker left by an older release; a fresh table holds none, and the stack's delete removes the table. The seed that writes a new deployment's marker stays |
+| The retired shared plugin-credentials secret (VocIngestionStack), on workspaces only | Read by nothing on workspaces; kept only for the deployed stacks that import its ARN. Off workspaces it is the plugins' secret and stays |
+| M3's hold-alarm schedule group and scheduler role (VocProcessingStack) | Used only by `scripts/workspaces/migrate_cutover.py run --hold`, the migration of an existing deployment |
+
+Without the flag (every other deployment) the templates are as before.
+
 <a id="data-retention-nothing-is-ever-deleted"></a>
 
 ## Data Retention: nothing is deleted while the platform runs

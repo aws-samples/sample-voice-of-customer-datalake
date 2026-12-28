@@ -28,6 +28,7 @@ import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { pluginVersion } from '../utils/connector-version';
 import { apiSecretsSuppressions, retiredSecretSuppressions } from '../utils/nag-suppressions';
 import { dataProtectionOf } from '../utils/data-protection';
+import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { workspacesNativeOf } from '../utils/workspaces-native';
 import { dependencyLayer } from '../utils/dependency-layers';
 import { rootPluginAssetExcludes } from '../utils/lambda-asset-excludes';
@@ -174,9 +175,11 @@ export class VocIngestionStack extends VocStack {
     // webhooks and an ingestor's deployment-wide run read it; a run in a workspace reads that workspace's own
     // parameters of its plugin instead (docs/multi-workspace.md, decision 19). On workspaces (8.00.00, G149/G151) it
     // is retired: no role reads or writes it, no Lambda is told its ARN, and it stays one release only for the
-    // deployed stacks that import its ARN (`retired`).
+    // deployed stacks that import its ARN (`retired`); a fresh Workshop Studio deployment on workspaces, which no
+    // deployed stack imports from, builds none (lib/utils/fresh-workshop.ts).
     const workspacesNative = workspacesNativeOf(this);
-    const sharedSecret = this.createApiSecrets(allPlugins, kmsKey, workspacesNative);
+    const sharedSecret = workspacesNative && isFreshWorkshop(this) ? undefined
+      : this.createApiSecrets(allPlugins, kmsKey, workspacesNative);
     const apiSecrets = workspacesNative ? undefined : sharedSecret;
     // The workspaces' parameters' base path (`voc/ws`, `<prefix>-voc/ws`): their first save in a workspace makes them.
     const workspaceParameterBasePath = this.prefixed(WORKSPACE_PARAMETER_BASE_PATH);
@@ -244,7 +247,7 @@ export class VocIngestionStack extends VocStack {
     this.secretsArn = apiSecrets?.secretArn;
 
     // Outputs
-    new cdk.CfnOutput(this, 'ApiSecretsArn', { value: sharedSecret.secretArn });
+    if (sharedSecret) new cdk.CfnOutput(this, 'ApiSecretsArn', { value: sharedSecret.secretArn });
     new cdk.CfnOutput(this, 'ProcessingQueueUrl', { value: this.processingQueue.queueUrl });
     new cdk.CfnOutput(this, 'DLQUrl', { value: dlq.queueUrl });
     new cdk.CfnOutput(this, 'S3ImportBucketName', { value: this.s3ImportBucket.bucketName });

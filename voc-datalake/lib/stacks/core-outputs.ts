@@ -58,7 +58,7 @@ export function addCoreOutputs(stack: VocCoreStack, auth: CoreAuth, prefixed: (n
   // it); 8.00.00's VocApiStack no longer does, but VocCoreStack deploys first and CloudFormation refuses to delete
   // an export still imported ("export in use"), so the export is kept explicitly, and with it the pool (which has no
   // role since 8.00.00, core-auth.ts). Both go in the release after 8.00.00. No plain output names the pool any more.
-  stack.exportValue(auth.identityPool.attrId);
+  if (auth.identityPool) stack.exportValue(auth.identityPool.attrId);
   new cdk.CfnOutput(stack, 'InitialAdminPassword', {
     value: auth.initialAdminPassword,
     // ASCII only: CloudFormation mangles non-ASCII in output descriptions

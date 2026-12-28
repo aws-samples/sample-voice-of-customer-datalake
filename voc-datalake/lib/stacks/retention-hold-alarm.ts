@@ -20,6 +20,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 
+import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { createScheduleGroup } from '../utils/schedule-group';
 
 /** The schedule group's base name (`uniqueName` adds the deployment's prefix); the script finds it by this name. */
@@ -28,6 +29,8 @@ const MIGRATION_HOLD_GROUP_BASE_NAME = 'voc-migration-holds';
 /** The group and the scheduler's role for M3's hold alarm; `functionName` is voc-retention's. */
 export function createHoldAlarmSchedules(scope: Construct, uniqueName: (baseName: string) => string,
   functionName: string): void {
+  // M3 migrates an existing deployment's own data; a fresh Workshop Studio deployment never runs it (fresh-workshop.ts).
+  if (isFreshWorkshop(scope)) return;
   const stack = cdk.Stack.of(scope);
   const groupName = uniqueName(MIGRATION_HOLD_GROUP_BASE_NAME);
   const groupArn = createScheduleGroup(scope, 'MigrationHoldSchedules', groupName);

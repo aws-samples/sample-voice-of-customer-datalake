@@ -26,6 +26,7 @@ import type { CoreBuildContext } from './core-cdn';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { isDevDeployment } from '../utils/context';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
+import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
@@ -35,7 +36,8 @@ const PLATFORM_ADMIN_GROUP = 'platform-admins';
 export interface CoreAuth {
   userPool: cognito.UserPool;
   userPoolClient: cognito.UserPoolClient;
-  identityPool: cognito.CfnIdentityPool;
+  /** Absent in a fresh Workshop Studio deployment, which no 7.x VocApiStack imports from (fresh-workshop.ts). */
+  identityPool?: cognito.CfnIdentityPool;
   /** The hosted-UI domain prefix (a DNS label). */
   domainPrefix: string;
   /** The bootstrap custom resource's generated initial admin password attribute. */
@@ -370,8 +372,9 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   // it has no role: its authenticated role and the role attachment are deleted, so the pool hands no credentials to
   // anyone (issue #254), and config.json no longer names it. The pool itself stays one more release only because the
   // deployed 7.x VocApiStack imports its id and VocCoreStack deploys first: CloudFormation refuses to delete an export
-  // still in use. It goes, with that export, in the release after 8.00.00.
-  const identityPool = new cognito.CfnIdentityPool(stack, 'VocIdentityPool', {
+  // still in use. It goes, with that export, in the release after 8.00.00. A fresh Workshop Studio deployment, which
+  // nothing imports from, builds none (lib/utils/fresh-workshop.ts).
+  const identityPool = isFreshWorkshop(stack) ? undefined : new cognito.CfnIdentityPool(stack, 'VocIdentityPool', {
     identityPoolName: ctx.uniqueName('voc-identity-pool'),
     allowUnauthenticatedIdentities: false,
     cognitoIdentityProviders: [{

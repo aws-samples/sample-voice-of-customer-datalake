@@ -61,6 +61,7 @@ import * as cr from 'aws-cdk-lib/custom-resources';
 
 import { AUDIT_DENY_WRITE_SID, AUDIT_ROW_PARTITION_PATTERNS } from '../utils/audit-row-guard';
 import { appVersion } from '../utils/connector-version';
+import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { acknowledgeNag } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
@@ -78,6 +79,12 @@ export const REVIEW_REGISTRIES_MARKER_SEED_TYPE = 'Custom::ReviewRegistriesMarke
 export function resetReviewRegistriesMarker(
   stack: cdk.Stack, projectsTable: dynamodb.ITable, kmsKey: kms.IKey, uniqueName: (baseName: string) => string,
 ): void {
+  // A fresh Workshop Studio deployment (lib/utils/fresh-workshop.ts) holds no marker to reset: its stack's Create
+  // comes before any writer, and its Delete removes the table (-c protectData=false). Only the seed is built there.
+  if (isFreshWorkshop(stack)) {
+    seedReviewRegistriesMarker(stack, projectsTable, kmsKey, uniqueName);
+    return;
+  }
   const call: cr.AwsSdkCall = {
     service: 'DynamoDB',
     action: 'deleteItem',

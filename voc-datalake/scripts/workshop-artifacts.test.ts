@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { WORKSPACE_DELETE_RESERVED_CONCURRENCY } from '../lib/stacks/workspace-delete-worker';
 import { WORKSPACE_EXPORT_RESERVED_CONCURRENCY } from '../lib/stacks/workspace-export-worker';
+import { WORKSHOP_CONTEXT } from '../lib/utils/fresh-workshop';
 
 /** Workshop Studio event accounts: a quota of 1000 with only 110 unreserved executions (docs/mcp.md). */
 const WORKSHOP_UNRESERVED_EXECUTIONS = 110;
@@ -88,6 +89,14 @@ describe('generate:workshop-artifacts', () => {
     const left = WORKSHOP_UNRESERVED_EXECUTIONS - WORKSPACE_EXPORT_RESERVED_CONCURRENCY;
     expect(left).toBeGreaterThanOrEqual(LAMBDA_MIN_UNRESERVED_EXECUTIONS);
     expect(left - WORKSPACE_DELETE_RESERVED_CONCURRENCY).toBeLessThan(LAMBDA_MIN_UNRESERVED_EXECUTIONS);
+  });
+
+  it('builds a fresh Workshop Studio deployment, without what only an upgrade from an earlier release needs', () => {
+    // -c workshop=true (lib/utils/fresh-workshop.ts, pinned by lib/stacks/fresh-workshop.test.ts): a workshop event is
+    // always a fresh deployment into an empty account, so the retired secrets, the identity pool kept for a 7.x
+    // import, the review registries marker reset and M3's hold-alarm schedules are left out. Exactly once, like
+    // protectData: a later -c workshop=false would bring them back.
+    expect(synthContext(script).filter(([key]) => key === WORKSHOP_CONTEXT)).toStrictEqual([[WORKSHOP_CONTEXT, 'true']]);
   });
 
   it('keeps web search on and the model pin the workshop accounts are granted', () => {
