@@ -26,6 +26,7 @@ from engineering.connectors.deps_fill import MAX_HAND_OVERS, DepsFiller, DepsTri
 from engineering.connectors.deps_store import S3DepsStore, deps_event
 from engineering.connectors.lockfiles import Lockfile
 from engineering.connectors.registries import DeadlinePassed, Digests, RegistryBusy
+from engineering.connectors.test.fill_claims import FakeClaims
 
 CONNECTION = 'conn-1'
 NOW = 1_800_000_000.0
@@ -88,24 +89,6 @@ class FakeFetcher:
         body = self.answers[url]
         sink.write(body)
         return Digests(len(body), _hash(body), hashlib.sha512(body).hexdigest())
-
-
-@dataclass
-class FakeClaims:
-    held: dict[str, tuple[str, float]] = field(default_factory=dict)
-    released: list[tuple[str, float]] = field(default_factory=list)
-
-    def take(self, key: dict[str, dict[str, str]], holder: str, now: float) -> float | None:
-        other = self.held.get(key['sk']['S'])
-        if other is not None and other[1] > now:
-            return other[1]
-        self.held[key['sk']['S']] = (holder, now + 300)
-        return None
-
-    def release(self, key: dict[str, dict[str, str]], holder: str, until: float) -> None:
-        if self.held.get(key['sk']['S'], ('', 0.0))[0] == holder:
-            self.held[key['sk']['S']] = (holder, until)
-            self.released.append((holder, until))
 
 
 def _filler(store: FakeStore, fetcher: FakeFetcher, claims: FakeClaims | None = None,

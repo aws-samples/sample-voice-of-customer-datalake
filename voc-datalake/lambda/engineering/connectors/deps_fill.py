@@ -29,7 +29,6 @@ import hashlib
 import io
 import json
 import os
-import secrets
 import tempfile
 import threading
 import time
@@ -48,6 +47,7 @@ from engineering.connectors.cache import (
     FillClaims,
     TableFillClaims,
     invocation_ends_by,
+    new_holder,
 )
 from engineering.connectors.cache_layout import (
     MAX_ARTIFACT_BYTES,
@@ -191,7 +191,7 @@ class DepsFiller:
     #: A fill of the entry started again, asynchronously (``deps_store.LambdaHandOn``; tests record it).
     hand_on: Callable[[Mapping[str, Any]], None]
     clock: Callable[[], float] = time.time
-    holder: Callable[[], str] = field(default=lambda: secrets.token_hex(16))
+    holder: Callable[[], str] = new_holder
     scratch: str = tempfile.gettempdir()
     deadline_seconds: float = FILL_DEADLINE_SECONDS
     downloads: int = DOWNLOADS

@@ -196,6 +196,11 @@ class FillClaims(Protocol):
         ...
 
 
+def new_holder() -> str:
+    """A fill's own claim holder: 16 random bytes, hex (a filler's ``holder`` seam; tests name theirs)."""
+    return secrets.token_hex(16)
+
+
 @dataclass(frozen=True)
 class SubprocessGit:
     """``git`` itself (the distro's, an absolute path), with ``GIT_OPTIONS`` before every command and only the
@@ -339,7 +344,7 @@ class CacheFiller:
     #: connection).
     revoke: Callable[[str], None] = field(default=lambda _token: None)
     clock: Callable[[], float] = time.time
-    holder: Callable[[], str] = field(default=lambda: secrets.token_hex(16))
+    holder: Callable[[], str] = new_holder
     #: Where each fill's working directory is made (Lambda's ephemeral storage).
     scratch: str = tempfile.gettempdir()
     max_bytes: int = MAX_ENTRY_BYTES

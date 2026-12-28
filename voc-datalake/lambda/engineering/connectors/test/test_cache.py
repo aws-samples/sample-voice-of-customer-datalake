@@ -53,6 +53,7 @@ from engineering.connectors.cache_layout import (
     ready_key,
 )
 from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoConnection
+from engineering.connectors.test.fill_claims import FakeClaims
 
 CONNECTION = 'conn-1'
 COMMIT = 'c' * 40
@@ -239,25 +240,6 @@ CLAIM = f'COMMIT#{COMMIT}#G#{GEN}'
 
 
 @dataclass
-class FakeClaims:
-    #: a claim's sort key → (holder, when its lease ends)
-    held: dict[str, tuple[str, float]] = field(default_factory=dict)
-    released: list[str] = field(default_factory=list)
-
-    def take(self, key: dict[str, dict[str, str]], holder: str, now: float) -> float | None:
-        other = self.held.get(key['sk']['S'])
-        if other is not None and other[1] > now:
-            return other[1]
-        self.held[key['sk']['S']] = (holder, now + LEASE_SECONDS)
-        return None
-
-    def release(self, key: dict[str, dict[str, str]], holder: str, until: float) -> None:
-        if self.held.get(key['sk']['S'], ('', 0.0))[0] == holder:
-            self.held[key['sk']['S']] = (holder, until)
-            self.released.append(holder)
-
-
-@dataclass
 class Tokens:
     error: Exception | None = None
     asked: list[str] = field(default_factory=list)
@@ -385,7 +367,7 @@ def test_a_claim_on_another_generation_never_holds_this_ones(tmp_path: Any) -> N
 def test_a_claim_whose_lease_ended_is_taken_over_and_released_when_done(tmp_path: Any) -> None:
     claims = FakeClaims({CLAIM: ('crashed', NOW - 1)})
     assert filler(tmp_path, claims=claims).fill(CONNECTION, COMMIT, GEN) == 'filled'
-    assert claims.released == ['me']
+    assert claims.releasers == ['me']
     assert claims.held[CLAIM] == ('me', NOW)
 
 
@@ -412,7 +394,7 @@ def test_a_repository_over_the_cap_is_refused_with_nothing_uploaded_and_no_ready
     with pytest.raises(EntryRefused, match='over the checkout cache\'s cap of 1 MB'):
         filler(tmp_path, FakeGit(pack_bytes=2 * 1024 * 1024), store, claims, max_bytes=1024 * 1024).fill(
             CONNECTION, COMMIT, GEN)
-    assert (store.objects, claims.released) == ({}, ['me'])
+    assert (store.objects, claims.releasers) == ({}, ['me'])
     assert os.listdir(tmp_path) == []   # (the working directory is removed whatever happened)
 
 
@@ -565,7 +547,7 @@ def test_a_token_that_cannot_be_had_says_why_and_fetches_nothing(tmp_path: Any, 
     git, claims = FakeGit(), FakeClaims()
     with pytest.raises(raised, match=said):
         filler(tmp_path, git, claims=claims, tokens=Tokens(error=error)).fill(CONNECTION, COMMIT, GEN)
-    assert (git.calls, claims.released) == ([], ['me'])
+    assert (git.calls, claims.releasers) == ([], ['me'])
 
 
 @pytest.mark.parametrize('status', [401, 403, 404])
@@ -646,7 +628,7 @@ def test_a_fill_that_ran_long_uploads_nothing_more_and_marks_nothing_ready(tmp_p
                        holder=lambda: 'me', scratch=str(tmp_path))
     with pytest.raises(CacheFailed, match='ran out of its time before the entry was uploaded'):
         late.fill(CONNECTION, COMMIT, GEN)
-    assert (store.objects, claims.released) == ({}, ['me'])
+    assert (store.objects, claims.releasers) == ({}, ['me'])
 
 
 def test_an_upload_whose_estimated_time_would_pass_the_deadline_is_not_started(tmp_path: Any) -> None:
