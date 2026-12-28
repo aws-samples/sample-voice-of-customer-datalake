@@ -8,18 +8,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'ops' / 'log_sweep.py'
 
 
 @pytest.fixture(scope='module')
 def sweep():
-    module = load_module_from_path('log_sweep', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('log_sweep', _SCRIPT)
 
 
 def _paginator(pages: dict[str, list[dict]]) -> MagicMock:

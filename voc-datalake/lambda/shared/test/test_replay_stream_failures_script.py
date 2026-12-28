@@ -8,7 +8,6 @@ moto's stream emulation. The script is loaded by path because `scripts/` is not 
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -19,7 +18,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'replay_stream_failures.py'
@@ -31,11 +30,7 @@ OLD = '2026-01-01T00:00:00+00:00'
 
 @pytest.fixture(scope='module')
 def replay():
-    module = load_module_from_path('replay_stream_failures', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('replay_stream_failures', _SCRIPT)
 
 
 def _pointer(start: str = '100', end: str = '300', arrived: datetime = NOW - timedelta(hours=2)) -> str:

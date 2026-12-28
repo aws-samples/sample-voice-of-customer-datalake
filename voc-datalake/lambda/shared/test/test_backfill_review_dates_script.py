@@ -2,7 +2,6 @@
 its `gsi6pk` / `gsi6sk` as the processor writes them, scope by scope, then each scope its mark; a dry run counts and
 writes nothing; a re-run sets nothing twice; no other attribute or row is touched. On moto, with the keys-only
 `gsi6-by-review-date`, so a backfilled review is listed exactly as a review-date reader reads it."""
-import sys
 from collections.abc import Iterator
 
 import pytest
@@ -11,7 +10,7 @@ from moto import mock_aws
 
 from shared import review_date_index
 from shared.test.moto_tables import create_pk_sk_table, gsi
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'backfill_review_dates.py'
@@ -20,11 +19,7 @@ WS, OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 @pytest.fixture(scope='module')
 def backfill():
-    module = load_module_from_path('backfill_review_dates', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('backfill_review_dates', _SCRIPT)
 
 
 def _review(pk: str, feedback_id: str, **extra) -> dict:

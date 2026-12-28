@@ -12,7 +12,6 @@ it; the script is loaded by path. One case per test.
 from __future__ import annotations
 
 import json
-import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -21,7 +20,7 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'ops' / 'board_legacy_accounts.py'
 POOL = 'us-east-1_board'
@@ -85,11 +84,7 @@ class StubCognito:
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('board_legacy_accounts', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('board_legacy_accounts', _SCRIPT)
 
 
 def test_a_dry_run_lists_the_confirmed_accounts_made_before_the_cutoff_oldest_first_and_writes_nothing(script):

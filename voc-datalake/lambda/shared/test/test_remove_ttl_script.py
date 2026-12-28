@@ -3,25 +3,20 @@
 Lives under `lambda/` so the default `testpaths` (lambda, plugins) runs it; the
 script itself is loaded by path because `scripts/` is not a package.
 """
-import sys
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
 
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'remove_ttl.py'
 
 
 @pytest.fixture(scope='module')
 def remove_ttl():
-    module = load_module_from_path('remove_ttl', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('remove_ttl', _SCRIPT)
 
 
 def _table(*pages: list[dict]) -> MagicMock:

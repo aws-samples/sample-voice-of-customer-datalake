@@ -3,7 +3,6 @@
 Against moto for voc-aggregates and a fake pool paged as ``ListUsers`` pages; the script is loaded by path."""
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any, Final
@@ -13,7 +12,7 @@ from moto import mock_aws
 
 from shared import identity_rows
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'remember_identities.py'
 POOL: Final = 'us-east-1_TestPool1'
@@ -23,11 +22,7 @@ BEN: Final = '00000000-0000-4000-8000-000000000002'
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('remember_identities', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('remember_identities', _SCRIPT)
 
 
 @pytest.fixture

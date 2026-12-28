@@ -7,14 +7,12 @@ meanwhile is kept. Lives under ``lambda/`` so the default ``testpaths`` runs it;
 """
 from __future__ import annotations
 
-import sys
-
 import pytest
 from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'conversations' / 'backfill_conversants.py'
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -24,11 +22,7 @@ NOW = '2026-11-13T12:00:00+00:00'
 
 @pytest.fixture(scope='module')
 def backfill():
-    module = load_module_from_path('backfill_conversants', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('backfill_conversants', _SCRIPT)
 
 
 @pytest.fixture

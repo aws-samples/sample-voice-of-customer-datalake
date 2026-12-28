@@ -2,7 +2,6 @@
 partition, the copy read back, the old one's removal recorded first and the old one removed only if unchanged, then
 the board marked moved (8.00.00, G164; docs/prioritization.md "Storage"). Against moto; the script is loaded by path
 (``scripts/`` is not a package)."""
-import sys
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any, Final
@@ -13,7 +12,7 @@ from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'move_ballots.py'
@@ -27,11 +26,7 @@ GONE: Final = 'BALLOT#gone#anon:b1'
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('move_ballots', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('move_ballots', _SCRIPT)
 
 
 @pytest.fixture

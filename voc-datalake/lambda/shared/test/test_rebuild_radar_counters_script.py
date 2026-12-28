@@ -7,7 +7,6 @@ surviving reviews produces. The script is loaded by path because `scripts/` is n
 """
 from __future__ import annotations
 
-import sys
 from decimal import Decimal
 from typing import Any
 
@@ -20,7 +19,7 @@ from shared.radar_keys import radar_owned_pk
 from shared.radar_store import marker_key, radar_item, store_item
 from shared.scoped_keys import scoped_pk
 from shared.test.radar_fixtures import radar_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'rebuild_radar_counters.py'
@@ -29,11 +28,7 @@ A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 
 @pytest.fixture(scope='module')
 def rebuild():
-    module = load_module_from_path('rebuild_radar_counters', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('rebuild_radar_counters', _SCRIPT)
 
 
 def _review(n: int, day: str, sentiment: str = 'positive', category: str = 'billing',

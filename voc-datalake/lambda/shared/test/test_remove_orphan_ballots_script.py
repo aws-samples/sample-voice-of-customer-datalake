@@ -1,7 +1,6 @@
 """``scripts/projects/remove_orphan_ballots.py``: the prioritization ballots no row describes, removed with a delete
 record first (8.00.00; docs/prioritization.md "Orphaned ballots"). Against moto; the script is loaded by path
 (``scripts/`` is not a package)."""
-import sys
 from collections.abc import Iterator
 from typing import Any, Final
 from unittest.mock import patch
@@ -11,7 +10,7 @@ from boto3.dynamodb.conditions import Key
 from moto import mock_aws
 
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'remove_orphan_ballots.py'
@@ -21,11 +20,7 @@ OPERATOR: Final = {'sub': 'ops-role', 'kind': 'operator'}
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('remove_orphan_ballots', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('remove_orphan_ballots', _SCRIPT)
 
 
 @pytest.fixture

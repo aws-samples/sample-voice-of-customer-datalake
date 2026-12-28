@@ -30,6 +30,7 @@ that quietly measures nothing is worse than one that says it cannot run.
 """
 import importlib.util
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -75,6 +76,16 @@ def load_module_from_path(module_name: str, path: Path) -> ModuleType:
         sys.modules.pop(module_name, None)
         raise
     return module
+
+
+def scoped_script(module_name: str, path: Path) -> Iterator[ModuleType]:
+    """A script fixture's body (``yield from scoped_script(...)``): the file at *path* loaded as *module_name*
+    (``load_module_from_path``), yielded, and its ``sys.modules`` entry removed once the fixture ends."""
+    module = load_module_from_path(module_name, path)
+    try:
+        yield module
+    finally:
+        sys.modules.pop(module.__name__, None)
 
 
 def fresh_module_copy(module: ModuleType) -> ModuleType:

@@ -6,7 +6,6 @@ would have produced for the same items, so these tests drive the real
 rebuild into another, and compare the two. Lives under `lambda/` so the default
 `testpaths` runs it; the script is loaded by path because `scripts/` is not a package.
 """
-import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -21,7 +20,7 @@ from moto import mock_aws
 from aggregator.test.aggregator_fixtures import stream_record as _record
 from shared.data_version import BatchBump
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'rebuild_aggregates.py'
 _OLD = '2026-01-01T00:00:00+00:00'  # processed long before any test's "now"
@@ -29,11 +28,7 @@ _OLD = '2026-01-01T00:00:00+00:00'  # processed long before any test's "now"
 
 @pytest.fixture(scope='module')
 def rebuild():
-    module = load_module_from_path('rebuild_aggregates', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('rebuild_aggregates', _SCRIPT)
 
 
 def _item(n: int, day: str, **fields: Any) -> dict[str, Any]:

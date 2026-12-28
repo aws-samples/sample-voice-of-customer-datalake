@@ -9,7 +9,6 @@ Lives under `lambda/` so the default testpaths run it; the script is loaded by p
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -25,7 +24,7 @@ from shared.csv_links import CSV_LINKS
 from shared.feedback_keys import feedback_item_id
 from shared.feedback_partitions import item_key
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'redrive_csv_links.py'
@@ -44,11 +43,7 @@ NOW = datetime(2026, 11, 30, 12, 0, tzinfo=UTC)
 
 @pytest.fixture(scope='module')
 def script() -> Iterator[Any]:
-    module = load_module_from_path('redrive_csv_links', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('redrive_csv_links', _SCRIPT)
 
 
 @dataclass

@@ -2,14 +2,13 @@
 7.616.00 get the `ws_counter` its delete lists them by, a deployment's and every other row stay as they are; a dry
 run counts and writes nothing; a re-run sets nothing twice. On moto's voc-aggregates, with its two indexes, so the
 backfilled rows are listed by the workspace counters index exactly as the delete reads it."""
-import sys
 from collections.abc import Iterator
 
 import pytest
 from moto import mock_aws
 
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'retention' / 'backfill_ws_counter.py'
 WS, OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -17,11 +16,7 @@ WS, OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 @pytest.fixture(scope='module')
 def backfill():
-    module = load_module_from_path('backfill_ws_counter', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('backfill_ws_counter', _SCRIPT)
 
 
 @pytest.fixture

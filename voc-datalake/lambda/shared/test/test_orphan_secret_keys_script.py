@@ -11,7 +11,6 @@ test.
 from __future__ import annotations
 
 import json
-import sys
 
 import boto3
 import pytest
@@ -20,7 +19,7 @@ from moto import mock_aws
 from shared import leases
 from shared.shared_secret_writes import LEASE_NAME
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'plugins' / 'orphan_secret_keys.py'
 SECRET = 'voc-datalake/api-credentials'
@@ -42,11 +41,7 @@ def _quiet(_line: str) -> None:
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('orphan_secret_keys', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('orphan_secret_keys', _SCRIPT)
 
 
 @pytest.fixture

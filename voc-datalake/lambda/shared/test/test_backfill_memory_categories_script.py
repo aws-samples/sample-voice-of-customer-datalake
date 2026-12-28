@@ -6,7 +6,6 @@ unknown ids are dropped (the real ``classify_statement``, its model patched). Li
 ``lambda/`` so the default ``testpaths`` runs it; the script is loaded by path.
 """
 import json
-import sys
 from decimal import Decimal
 
 import pytest
@@ -14,7 +13,7 @@ import pytest
 from shared import memory_store as store
 from shared.category_gate import CATEGORIES_PK, CATEGORIES_SK
 from shared.test.memory_fixtures import memory_world
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'memory' / 'backfill_categories.py'
 CATEGORIES = [{'name': 'technical_support', 'description': 'Technical Support'},
@@ -25,11 +24,7 @@ ABOUT_HARDWARE = 'Broken components are the most frequently reported problem in 
 
 @pytest.fixture(scope='module')
 def backfill():
-    module = load_module_from_path('backfill_categories', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('backfill_categories', _SCRIPT)
 
 
 @pytest.fixture

@@ -1,7 +1,6 @@
 """``scripts/projects/backfill_legacy_methodology.py`` (8.00.00, G175): every research report, PR/FAQ, PRD and prototype
 made before 6.04.00 (no methodology block) gets the legacy block, dry by default, idempotent, never over a block and
 never on any other row. Against moto; the script is loaded by path (``scripts/`` is not a package)."""
-import sys
 from argparse import Namespace
 from collections.abc import Iterator
 from typing import Any, Final
@@ -13,7 +12,7 @@ from moto import mock_aws
 
 from shared.methodology import legacy_block
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root, scoped_script
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'backfill_legacy_methodology.py'
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -38,11 +37,7 @@ KEPT: Final = [
 
 @pytest.fixture(scope='module')
 def script():
-    module = load_module_from_path('backfill_legacy_methodology', _SCRIPT)
-    try:
-        yield module
-    finally:
-        sys.modules.pop(module.__name__, None)
+    yield from scoped_script('backfill_legacy_methodology', _SCRIPT)
 
 
 @pytest.fixture
