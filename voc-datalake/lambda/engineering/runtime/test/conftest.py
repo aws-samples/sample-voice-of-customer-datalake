@@ -13,7 +13,7 @@ from moto import mock_aws
 from engineering.runtime.caps import Timings
 from engineering.runtime.checkout_cache import Found
 from engineering.runtime.checkpoints import CheckpointReader
-from engineering.runtime.interface import ROLES, Command
+from engineering.runtime.interface import ROLES, AgentSpec, Command
 from engineering.runtime.launcher import Launcher
 from engineering.runtime.ports import Budget, BudgetAlert, FlowStop, Lease
 from engineering.runtime.runs import RunCaps, RunStore
@@ -332,3 +332,13 @@ def world(aws: tuple[Any, Any]) -> World:
                                 launcher=Launcher(sts, ROLE_ARNS), checkpoints=CheckpointReader(s3, BUCKET),
                                 bucket=BUCKET, workspace_bucket=BUCKET, timings=Timings(), checkout=quick_checkout)
     return World(supervisor, runtime, store, board, bus, control, sts, s3, runs)
+
+
+def recorded_launches(monkeypatch: pytest.MonkeyPatch) -> list[AgentSpec]:
+    """Each spec the wired handler's supervisor starts an agent with, kept in order as the runtime still starts it."""
+    from engineering.runtime import handler
+    supervisor = handler._supervisor()
+    specs: list[AgentSpec] = []
+    started = supervisor.runtime.run
+    monkeypatch.setattr(supervisor.runtime, 'run', lambda spec: specs.append(spec) or started(spec))
+    return specs

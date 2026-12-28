@@ -62,7 +62,7 @@ from engineering.runtime.harness.ports import (
 )
 from engineering.runtime.interface import AgentSpec
 from engineering.runtime.test.broker_stub import AgentSessions, Answer, FunctionUrl
-from engineering.runtime.test.conftest import BROKER_URL
+from engineering.runtime.test.conftest import BROKER_URL, recorded_launches
 from engineering.runtime.test.harness_fakes import HARNESS_COMMIT, RUN_ID, FakeBoard, world
 from engineering.runtime.unit_runner import AGENT_ENV
 
@@ -593,10 +593,7 @@ def test_the_brokers_host_is_on_the_agents_proxy_and_never_on_repository_codes()
 def test_the_launch_hands_each_agent_the_brokers_url_and_its_host_on_the_agents_proxy(wired: Any,
                                                                                       monkeypatch: pytest.MonkeyPatch):
     assert wired is not None
-    supervisor = handler._supervisor()
-    specs: list[AgentSpec] = []
-    started = supervisor.runtime.run
-    monkeypatch.setattr(supervisor.runtime, 'run', lambda spec: specs.append(spec) or started(spec))
+    specs = recorded_launches(monkeypatch)
     handler.lambda_handler({'action': 'launch', 'run_id': '01JD3R4NZXQ7Y2W8K4M6P9T0AB', 'agent_id': 'fixer-1',
                             'role': 'fixer', 'task_id': 'task-1', 'language': 'python', 'connection': 'conn-1',
                             'commit': 'a' * 40, 'paths': ['src']}, None)
@@ -605,6 +602,7 @@ def test_the_launch_hands_each_agent_the_brokers_url_and_its_host_on_the_agents_
     host = BROKER_URL.removeprefix('https://').rstrip('/')
     assert (spec.environment()['VOC_BROKER_URL'], host in agent, host in code) == (BROKER_URL, True, False)
     # A continuation is handed it too: the supervisor's spec of the session it continues.
+    supervisor = handler._supervisor()
     session = supervisor.sessions.get('01JD3R4NZXQ7Y2W8K4M6P9T0AB', 'fixer-1')
     assert session is not None
     continued = session.spec(None, supervisor.workspace_bucket, supervisor.board_url, supervisor.broker_url)

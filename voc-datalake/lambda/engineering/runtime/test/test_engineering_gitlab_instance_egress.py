@@ -12,9 +12,9 @@ import pytest
 
 from engineering.run_links import review_of
 from engineering.runtime import egress, handler
-from engineering.runtime.interface import AgentSpec, RuntimeRefused
+from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import RunCaps, RunStore
-from engineering.runtime.test.conftest import RUN, TABLE
+from engineering.runtime.test.conftest import RUN, TABLE, recorded_launches
 from engineering.runtime.test.test_engineering_runs import META
 from shared import engineering_agent_runs as eng_runs
 
@@ -145,10 +145,7 @@ def test_a_launch_hands_the_run_s_instance_to_its_sessions_and_no_other_run_s(wi
     assert wired is not None
     handler.lambda_handler({'action': 'start_run', 'run_id': OTHER_RUN, 'max_tasks': 50, 'goal': 'fix the refund',
                             'repo': PROJECT, 'flow': 'bug-hunt', 'gitlab_host': INSTANCE}, None)
-    supervisor = handler._supervisor()
-    specs: list[AgentSpec] = []
-    started = supervisor.runtime.run
-    monkeypatch.setattr(supervisor.runtime, 'run', lambda spec: specs.append(spec) or started(spec))
+    specs = recorded_launches(monkeypatch)
     for run_id in (OTHER_RUN, RUN):
         handler.lambda_handler({'action': 'launch', 'run_id': run_id, 'agent_id': 'fixer-1', 'role': 'fixer',
                                 'task_id': 'task-1', 'language': 'python', 'connection': 'conn-1',
