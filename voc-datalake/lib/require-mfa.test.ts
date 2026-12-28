@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { buildApiStack } from './test-support/api-stack-template';
 import { itemAt } from './test-support/guards';
+import { trustsPrincipal } from './test-support/iam-statements';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS, type SynthResult } from './test-support/synth-app';
 import { REQUIRE_MFA_CONTEXT_KEY } from './utils/require-mfa';
 
@@ -67,8 +68,8 @@ describe('-c requireMfa=true', () => {
     expect(app.SmsConfiguration).toBeUndefined();
     // CDK makes an SNS role Cognito assumes only for SMS: none here.
     const roles = Template.fromJSON(SHAPES.requireMfa.template('VocCoreStack')).findResources('AWS::IAM::Role');
-    expect(Object.values(roles).filter((role) => JSON.stringify(role.Properties?.AssumeRolePolicyDocument)
-      .includes('cognito-idp.amazonaws.com'))).toStrictEqual([]);
+    expect(Object.values(roles).filter((role) => trustsPrincipal(role.Properties?.AssumeRolePolicyDocument,
+      'cognito-idp.amazonaws.com'))).toStrictEqual([]);
   });
 
   it('allows the password alone as first factor, since Cognito refuses a passkey in a pool that requires MFA', () => {

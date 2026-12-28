@@ -16,6 +16,7 @@ import { SCRATCH_EXPIRATION_DAYS } from './core-buckets';
 import { WORKSPACE_AVATARS_PATH } from './core-cdn';
 import { CacheBehaviorSchema, bucketByLogicalIdPrefix, buildCoreStack, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt, recordAt, valueAt } from '../test-support/guards';
+import { trustsPrincipal } from '../test-support/iam-statements';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
 import { acknowledgementCovering } from '../utils/nag-ack';
 import {
@@ -874,7 +875,7 @@ describe('VocCoreStack identity pool has no role (issue #254, 8.00.00)', () => {
     const roles = z.record(z.string(), z.object({ Properties: z.object({ AssumeRolePolicyDocument: z.unknown() }) }))
       .parse(synthCoreTemplate().findResources('AWS::IAM::Role'));
     const trusting = Object.entries(roles)
-      .filter(([, role]) => JSON.stringify(role.Properties.AssumeRolePolicyDocument).includes('cognito-identity.amazonaws.com'))
+      .filter(([, role]) => trustsPrincipal(role.Properties.AssumeRolePolicyDocument, 'cognito-identity.amazonaws.com'))
       .map(([logicalId]) => logicalId);
     expect(Object.keys(roles).length, 'the stack has roles, so the filter is not vacuous').toBeGreaterThan(0);
     expect(trusting).toStrictEqual([]);

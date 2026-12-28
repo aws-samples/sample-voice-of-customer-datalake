@@ -334,3 +334,24 @@ export function globMatches(pattern: string, value: string): boolean {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.');
   return new RegExp(`^${escaped}$`).test(value);
 }
+
+const TrustPolicySchema = z.object({ Statement: z.array(z.looseObject({ Principal: z.unknown().optional() })) });
+
+/** Every principal name a role's trust policy (`AssumeRolePolicyDocument`) names, whatever its kind (Service,
+ *  Federated, AWS), one or a list. A name CloudFormation builds (an intrinsic) is listed as its JSON, so it equals no
+ *  plain name. */
+export function trustedPrincipals(document: unknown): string[] {
+  return TrustPolicySchema.parse(document).Statement.flatMap(({ Principal }) => {
+    if (typeof Principal === 'string') return [Principal];
+    const kinds = z.record(z.string(), z.unknown()).safeParse(Principal);
+    if (!kinds.success) return [];
+    return Object.values(kinds.data).flatMap((names) => [names].flat())
+      .map((name) => (typeof name === 'string' ? name : JSON.stringify(name)));
+  });
+}
+
+/** Whether a trust policy names `principal` exactly (never a substring of the policy's JSON, which a longer or
+ *  look-alike name would also contain). */
+export function trustsPrincipal(document: unknown, principal: string): boolean {
+  return trustedPrincipals(document).some((name) => name === principal);
+}
