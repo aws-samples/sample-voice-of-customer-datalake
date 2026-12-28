@@ -116,7 +116,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, TypedDict
 
 from jobs.retention import (
     engineering_citations,
@@ -194,6 +194,16 @@ _MODES: Final = frozenset({DETECT, REACHED_OBJECTS, CLEAR})
 _CHILD: Final = re.compile(r'\ACHILD#([0-9A-HJKMNP-TV-Z]{26})\Z')
 #: (7.582.00's landing review) The objects state's mark that its children were read a second time, just before the clear.
 _RELISTED: Final = 'relisted'
+
+
+class ActorTools(TypedDict, total=False):
+    """``actors_step``'s optional keywords, which a caller passing them through (person_walks.py ``scope_step``)
+    unpacks: ``clock``, the wall clock the last month is read from; ``objects``, a reached run's object erasure;
+    ``text``, the erased address's free-text rule."""
+
+    clock: Callable[[], datetime]
+    objects: engineering_objects.EngineeringObjects | None
+    text: LiteralRedactor | None
 
 
 class EngineeringBucketUnset(RuntimeError):

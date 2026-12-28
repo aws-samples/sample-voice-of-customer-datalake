@@ -129,6 +129,20 @@ def one_start(ws: str) -> dict[str, Any]:
 #: The flag a walk's cursor carries once the deployment's own part is done (the projects walk, project_people.py, and
 #: the participants', participants.py; a one-workspace job's cursor has none).
 DEPLOYMENT_DONE: Final = 'deployment_done'
+#: The part of a walk's cursor that walks the deployment's own rows first (the projects walk's, project_people.py, and
+#: the boards', board_ballots.py and room_ballots.py).
+DEPLOYMENT: Final = 'deployment'
+
+
+def deployment_moved(here: Mapping[str, Any], moved: dict[str, Any] | None,
+                     clock: Callable[[], datetime]) -> dict[str, Any]:
+    """The cursor after one step of the deployment's own part: ``moved`` (its next part) as the cursor's
+    ``DEPLOYMENT``; once it is walked (``moved`` None), the cursor without that part, the listing's start taken again
+    (the deployment's walk's time is not the listing's window: ``listing_start``) and ``DEPLOYMENT_DONE``."""
+    if moved is not None:
+        return {**here, DEPLOYMENT: moved}
+    rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
+    return {**rest, **listing_start(clock()), DEPLOYMENT_DONE: True}
 
 
 def start(run: Mapping[str, Any], clock: Callable[[], datetime]) -> dict[str, Any]:

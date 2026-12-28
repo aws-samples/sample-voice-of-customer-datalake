@@ -242,7 +242,7 @@ STORE_DEPLOYMENT_PROJECTS: Final = 'deployment_projects'
 #: The part of the phase's cursor that walks the deployment's own projects (first, before the listed workspaces), and
 #: the flag the cursor carries once they are done (workspaces.py ``DEPLOYMENT_DONE``; a cursor with neither walks them
 #: first).
-DEPLOYMENT: Final = 'deployment'
+DEPLOYMENT: Final = workspaces.DEPLOYMENT
 DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
 #: How the deployment's rows were found, on the job row (``DEPLOYMENT_FOUND``): through the registries (a row written
 #: between 7.48.00 and 7.93.00 may say ``scan``).

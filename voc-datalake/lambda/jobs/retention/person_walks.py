@@ -41,12 +41,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
-from typing import Any, Final, TypeGuard
+from typing import Any, Final, TypeGuard, Unpack
 
 from jobs.retention import (
     engineering_actors,
     engineering_knowledge,
-    engineering_objects,
     flag_editors,
     person_fields,
     person_own_data,
@@ -54,7 +53,6 @@ from jobs.retention import (
     workspaces,
 )
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
-from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.project_keys import project_pk
 from shared.project_walk import checked_ids, checked_key, is_project_id, merged, query_page, registry_page, sort_key
@@ -105,14 +103,12 @@ def carries(carried: object) -> TypeGuard[Mapping[str, Any]]:
 
 def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: Mapping[str, Any],
                people: Collection[str], usernames: Collection[str], started: Callable[[], None],
-               clock: Callable[[], datetime] = workspaces.utc_now,
-               objects: engineering_objects.EngineeringObjects | None = None,
-               text: LiteralRedactor | None = None) -> dict[str, Any] | None:
+               **tools: Unpack[engineering_actors.ActorTools]) -> dict[str, Any] | None:
     """One step of the scope's current walk (``carried``: one part, ``carries``); the scope's next part, None once its
-    last walk is done. ``clock``: the wall clock the engineering runs' last month is read from; ``objects``: the
-    engineering runs' object erasure (engineering_actors.py); ``text`` (8.00.00, G70): the erased address's free-text
-    rule, for the engineering runs' conversations and the knowledge packs' rejection reasons. A part of the wrong
-    shape fails the job (ValueError)."""
+    last walk is done. ``tools`` (engineering_actors.py ``ActorTools``): ``clock``, the wall clock the engineering
+    runs' last month is read from; ``objects``, the engineering runs' object erasure; ``text`` (8.00.00, G70), the
+    erased address's free-text rule, for the engineering runs' conversations and the knowledge packs' rejection
+    reasons. A part of the wrong shape fails the job (ValueError)."""
     name, part = next(iter(carried.items()), ('', None))
     if len(carried) != 1 or name not in _ORDER:
         raise ValueError(_BAD_PART)
@@ -127,11 +123,11 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
     elif name == OWN_PART:
         moved = person_own_data.own_step(run, tables, scope, part, people, started)
     elif name == ENGINEERING_PART:
-        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, clock, objects, text)
+        moved = engineering_actors.actors_step(run, tables, scope, part, people, started, **tools)
     else:
-        moved = engineering_knowledge.knowledge_step(run, tables, scope, part, people, started, text)
+        moved = engineering_knowledge.knowledge_step(run, tables, scope, part, people, started, tools.get('text'))
     return ({name: moved} if moved is not None
-            else _following(run, tables, scope, _ORDER.index(name), clock))
+            else _following(run, tables, scope, _ORDER.index(name), tools.get('clock', workspaces.utc_now)))
 
 
 def _following(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None,

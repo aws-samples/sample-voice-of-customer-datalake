@@ -85,11 +85,7 @@ class RoomBallotEraser(StartRecorded):
         if DEPLOYMENT in here:
             if only is not None or not isinstance(here[DEPLOYMENT], Mapping):
                 raise ValueError(_BAD_STATE)
-            moved = self._board_page(None, here[DEPLOYMENT])
-            if moved is not None:
-                return {**here, DEPLOYMENT: moved}
-            rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
-            return {**rest, **workspaces.listing_start(self._clock()), workspaces.DEPLOYMENT_DONE: True}
+            return workspaces.deployment_moved(here, self._board_page(None, here[DEPLOYMENT]), self._clock)
         if only is None and here.get(workspaces.DEPLOYMENT_DONE) is not True:
             raise ValueError(_BAD_STATE)
         page = workspaces.checked_page(self._run, here)

@@ -329,8 +329,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
         own = walk_scope(self._run)
         if not isinstance(here.get('at'), dict) or not engineering_actors.walks_here(self._run, own):
             raise ValueError(_BAD_STATE)   # (a job's own scope walks its own runs only)
-        moved = person_walks.scope_step(self._run, self._tables, own, here['at'], self._people, self._usernames,
-                                        self._started, self._clock, self._objects, self._text)
+        moved = self._person_step(own, here['at'])
         if moved is None:
             listed = self._cited_listing({name: value for name, value in here.items() if name != 'at'}, walked=True)
             return None if listed is None else {**listed, **recorded}
@@ -362,8 +361,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
             at = {person_walks.ENGINEERING_PART: start}
         if not isinstance(at, Mapping):
             raise ValueError(_BAD_STATE)
-        return person_walks.scope_step(self._run, self._tables, scope, at, self._people, self._usernames,
-                                       self._started, self._clock, self._objects, self._text)
+        return self._person_step(scope, at)
 
     def _walk(self, here: dict[str, Any], only: str | None, people: list[str]) -> dict[str, Any] | None:
         if DEPLOYMENT in here:
@@ -385,11 +383,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
         one-workspace job never walks it (ValueError)."""
         if only is not None:
             raise ValueError("a one-workspace job carried the deployment's board")
-        moved = self._scope_step(None, here[DEPLOYMENT])
-        if moved is not None:
-            return {**here, DEPLOYMENT: moved}
-        rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
-        return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
+        return workspaces.deployment_moved(here, self._scope_step(None, here[DEPLOYMENT]), self._clock)
 
     def _board_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any] | None:
         """One strongly consistent page of the scope's board, each row judged: its partition, then (8.00.00, G164) its
@@ -402,6 +396,12 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
             self._judge(scope, item)
         return next_part(at, following)
 
+    def _person_step(self, scope: WorkspaceScope | None, carried: Mapping[str, Any]) -> dict[str, Any] | None:
+        """One step of the scope's person walks (person_walks.py ``scope_step``), with the phase's clock, the
+        engineering runs' object erasure and the address's free-text rule."""
+        return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
+                                       self._started, clock=self._clock, objects=self._objects, text=self._text)
+
     def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
         """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
         that record who saved or started them, then its agents and workflows, its personas' copiers, (the
@@ -409,8 +409,7 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
         a step (person_walks.py, the scope's part carrying the current walk's), the job's record put before the first
         change. None once the scope is done."""
         if person_walks.carries(carried):
-            return person_walks.scope_step(self._run, self._tables, scope, carried, self._people, self._usernames,
-                                           self._started, self._clock, self._objects, self._text)
+            return self._person_step(scope, carried)
         moved = self._board_page(scope, _board_part(carried))
         if moved is not None:
             return moved
