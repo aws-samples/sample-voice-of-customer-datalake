@@ -82,6 +82,15 @@ class WorkspaceCtx(Ctx):
         super().__init__(workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
 
 
+def _workspace_project(world: World) -> tuple[WorkspaceScope, str, str]:
+    """``WorkspaceCtx``'s workspace with the project's ``META`` (named "Orbit in A") put in it: the scope, the
+    project's partition and its product docs' folder."""
+    scope = WorkspaceCtx().workspace
+    assert scope is not None
+    pk, folder = f'WS#{scope.ws}#PROJECT#{PROJECT}', f'ws/{scope.ws}/{FOLDER}'
+    world.table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': PROJECT, 'name': 'Orbit in A'})
+    return scope, pk, folder
+
 def test_a_workspace_job_reads_its_own_workspaces_sources_only(world):
     """Since 3h-S8 the extract runs in its job's workspace: the deployment's ready source of the same project id is
     never read, so a workspace project with none answers that none is ready; no Bedrock call, nothing written."""
@@ -106,10 +115,7 @@ def test_a_workspace_job_reads_its_own_workspaces_sources_only(world):
 def test_a_workspace_job_reads_writes_and_releases_in_its_workspace_only(world):
     """A ready source in A's project (its text under ``ws/{A}/``) and A's lock held: the proposal is A's row, the lock
     is released in A, the only object read is A's, and every deployment row is as it was."""
-    scope = WorkspaceCtx().workspace
-    assert scope is not None
-    pk, folder = f'WS#{scope.ws}#PROJECT#{PROJECT}', f'ws/{scope.ws}/{FOLDER}'
-    world.table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': PROJECT, 'name': 'Orbit in A'})
+    scope, pk, folder = _workspace_project(world)
     world.s3.objects[f'{folder}/extracted/a1.txt'] = b'Orbit in A turns meetings into decisions.'
     world.table.put_item(Item={'pk': pk, 'sk': 'PRODUCT_DOC#a1', 'doc_id': 'a1', 'status': 'ready',
                                'source_kind': 'file', 'content_type': 'text/markdown', 'filename': 'a1.md',
@@ -136,10 +142,7 @@ def test_a_workspace_jobs_image_is_sent_itself_from_its_workspaces_key_which_the
     """G2 (8.00.00): a workspace takes an image upload as the deployment does, so its extract sends the image read at
     ``ws/{ws}/projects/{id}/product_docs/raw/{doc}.png``; the role's grant names that key's pattern (before, only the
     deployment's ``projects/*/product_docs/raw/*``: the read was AccessDenied)."""
-    scope = WorkspaceCtx().workspace
-    assert scope is not None
-    pk, folder = f'WS#{scope.ws}#PROJECT#{PROJECT}', f'ws/{scope.ws}/{FOLDER}'
-    world.table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': PROJECT, 'name': 'Orbit in A'})
+    scope, pk, folder = _workspace_project(world)
     world.s3.objects[f'{folder}/raw/shot.png'] = PNG
     world.s3.objects[f'{folder}/extracted/shot.txt'] = b'A design description'
     world.table.put_item(Item={'pk': pk, 'sk': 'PRODUCT_DOC#shot', 'doc_id': 'shot', 'status': 'ready',
