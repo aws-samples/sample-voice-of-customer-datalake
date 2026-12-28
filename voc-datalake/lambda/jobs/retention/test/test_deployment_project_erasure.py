@@ -565,17 +565,20 @@ class TestTheDeploymentsWalkHandsOver:
          'library'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
           'library': True}, 'documents_library'),
-        # (8.00.00, G96) the scope's series read once more before it is done
+        # (8.00.00, G96) the scope's series read once more before it is done (after G77's registry forms)
         ({'links_done': True, 'pairs_done': True, 'projects_done': True,
-          'library': True, 'documents_library_done': True, 'pin_forms_done': True}, 'series_recheck'),
+          'library': True, 'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True},
+         'series_recheck'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'series_recheck': {}}, 'series_recheck'),
+          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True, 'series_recheck': {}},
+         'series_recheck'),
         # (8.00.00, G90) then the scope's agents' run journals
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True}, 'run_journals'),
+          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True,
+          'series_rechecked': True}, 'run_journals'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'series_rechecked': True,
-          'run_journals_done': True}, 'done'),
+          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True,
+          'series_rechecked': True, 'run_journals_done': True}, 'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state
@@ -626,11 +629,12 @@ RETENTION_WORKER: Final = repo_root() / 'lib' / 'stacks' / 'retention-worker.ts'
 
 
 def _ts_list(name: str) -> list[str]:
-    """A string list constant of lib/stacks/retention-worker.ts."""
+    """A string list constant of lib/stacks/retention-worker.ts (its ``//`` comments left out: their words, an
+    apostrophe among them, are no entries)."""
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     found = re.search(rf'const {name} = \[([^\]]*)\]', source)
     assert found is not None, name
-    return re.findall(r"'([^']+)'", found.group(1))
+    return re.findall(r"'([^']+)'", re.sub(r'//[^\n]*', '', found.group(1)))
 
 
 @pytest.mark.usefixtures('projects_env')
@@ -743,7 +747,9 @@ class TestRound1:
             names = params.get('ExpressionAttributeNames') or {}
             partition = (params.get('ExpressionAttributeValues') or {}).get(':p') or ''
             projection = params.get('ProjectionExpression')
-            fields = [names.get(part.strip(), part.strip()) for part in projection.split(',')] if projection else ['*']
+            # A document path (8.00.00, G75: ``#der.#requests``) is judged by IAM on its top-level attribute.
+            tops = [part.strip().split('.')[0] for part in projection.split(',')] if projection else ['*']
+            fields = [names.get(top, top) for top in tops]
             sent.append((str(partition), fields, params.get('Select')))
 
         aws['projects'].meta.client.meta.events.register('provide-client-params.dynamodb.Query', record)

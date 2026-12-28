@@ -478,8 +478,9 @@ class TestTheWalkHandsOver:
           'pin_forms_done': True}, 'pin_form_id_pages'),
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
           'pin_forms_done': True, 'pin_form_ids': ['pf_' + 'a' * 16]}, 'pin_form_ids'),
+        # (8.00.00, G96) and once every form is walked, the scope's comment series read again (K5's next step)
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
-          'pin_forms_done': True, 'pin_form_ids_done': True}, 'done'),
+          'pin_forms_done': True, 'pin_form_ids_done': True}, 'series_recheck'),
     ])
     def test_each_hand_made_workspace_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.state(at) == state
@@ -493,7 +494,7 @@ class TestTheWalkHandsOver:
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
           'documents_library_done': True, 'pin_forms_done': True}, 'pin_form_id_pages'),
         ({'links_done': True, 'pairs_done': True, 'projects_done': True, 'library': True,
-          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True}, 'done'),
+          'documents_library_done': True, 'pin_forms_done': True, 'pin_form_ids_done': True}, 'series_recheck'),
     ])
     def test_each_hand_made_deployment_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.deployment_state(at) == state

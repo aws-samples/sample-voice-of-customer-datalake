@@ -542,7 +542,10 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         with patch.object(project_people.exports, 'note_workspace') as noted:
             result = _erase_by_email(aws, worker_context, 'nobody@example.com')
 
-        noted.assert_not_called()
+        # No match closes an export; (8.00.00, G89) a document that could not be judged does (it may hold the address):
+        # the seed's image folders, A's two projects' and B's one.
+        assert {call.args[1] for call in noted.call_args_list} == {A, B}
+        assert result[DOCS_NOT_CHECKED_COUNTER] == 3
         assert aws['projects'].scan()['Items'] == before
         assert PROJECT_COUNTER not in result
 
@@ -853,7 +856,8 @@ class TestTheWalkHandsOver:
         ({'links_done': True, 'registry_done': True}, 'library'),
         ({'links_done': True, 'registry_done': True, 'library': True}, 'documents_library'),
         ({'links_done': True, 'registry_done': True, 'library': True, 'documents_library_done': True,
-          'pin_forms_done': True}, 'done'),
+          'pin_forms_done': True, 'pin_form_ids_done': True, 'series_rechecked': True, 'run_journals_done': True},
+         'done'),
     ])
     def test_each_hand_made_cursor_names_its_step(self, at, state):
         assert project_people.ProjectPeopleEraser.state(at) == state

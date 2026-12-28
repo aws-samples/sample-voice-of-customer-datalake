@@ -165,6 +165,9 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
     # replaces the derived ids the +1 delete records kept (support_audit_ids.py).
     boards = erase and field in ('email', 'author') and STORE_BOARDS in stores and source in (None, BOARDS_SOURCE)
     projects = 'projects' in stores
+    # A whole-source job's raw sweep, then (8.00.00, G92) its uploads no item points at: an erasure that names its
+    # source only (orphan_uploads.py ``applies``; the walk reads the source's own upload folders).
+    sweep = ['raw', *(['orphan_uploads'] if erase and source else [])] if field == 'source' else []
     # 7.43.00: an erasure by email without a source walks the workspaces' projects (one workspace's when the job
     # names it; every listed workspace's, read from voc-workspaces, when it does not), and every run with the
     # projects table may mark a workspace's artifacts (decided when reached). 7.48.00: the deployment's job walks the
@@ -181,8 +184,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
         expected = ['items', 'form_tests', 'quarantine', *(['radar'] if STORE_RADAR in stores else []),
                     *(['boards'] if boards else []), *(['support_audit_ids'] if boards and by_email else []),
                     *(['members'] if STORE_MEMBERS in stores and erase and field == 'author' and not source else []),
-                    *(['workspace_projects'] if walks_projects else []), *ballots,
-                    *(['raw', 'orphan_uploads'] if field == 'source' else []),
+                    *(['workspace_projects'] if walks_projects else []), *ballots, *sweep,
                     # 8.00.00 (G87): the exports phase in every run (a window's too): it decides what it reaches.
                     'exports', *(['workspace_lineage'] if projects else [])]
     else:
@@ -194,8 +196,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['members'] if STORE_MEMBERS in stores and by_email and not source else []),
                     *(['workspace_projects'] if walks_projects else []),
                     # 7.539.00: default's saved review link rows (the deployment's erasure by email), after them
-                    *(['saved_links'] if walks_projects and STORE_MEMBERS in stores else []), *ballots,
-                    *(['raw', 'orphan_uploads'] if field == 'source' else []), 'exports',
+                    *(['saved_links'] if walks_projects and STORE_MEMBERS in stores else []), *ballots, *sweep,
+                    'exports',
                     *(['lineage', 'workspace_lineage'] if projects else [])]
     with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
         assert handler._phases(walk) == expected

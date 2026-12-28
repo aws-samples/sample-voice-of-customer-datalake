@@ -136,10 +136,12 @@ class TestTheErasureJobRow:
     def test_a_running_job_is_claimed_again_and_stays_running(self, aws) -> None:
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
                                          'rekey_key': 'ab' * 32})
-        job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
-        # the secret an earlier claim set is kept (if_not_exists): every claim of one job reads the same one
+        with patch.object(runs, 'now_iso', return_value=NOW):
+            job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
+        # the secret an earlier claim set is kept (if_not_exists): every claim of one job reads the same one; (8.00.00,
+        # G73) each claim records when it was made
         assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': 'S',
-                       'rekey_key': 'ab' * 32}
+                       'rekey_key': 'ab' * 32, 'claimed_at': NOW}
 
     def test_a_queued_job_is_marked_running(self, aws) -> None:
         aws['aggregates'].put_item(Item={'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'queued'})
@@ -147,7 +149,7 @@ class TestTheErasureJobRow:
             job = runs.claim_erasure_job(aws['aggregates'], JOB_ID)
         assert job is not None
         # (7.538.00) the job row holds no secret: the erasure's own row does (runs.take_rekey_key)
-        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': NOW}
+        assert job == {'pk': 'JOB#erasure', 'sk': JOB_ID, 'status': 'running', 'started_at': NOW, 'claimed_at': NOW}
 
     def test_the_write_that_ends_a_job_drops_its_secret_and_one_not_asked_keeps_it(self, aws) -> None:
         """The secret lives only while the job is unfinished: the write that ends it, asked to, removes it (completed

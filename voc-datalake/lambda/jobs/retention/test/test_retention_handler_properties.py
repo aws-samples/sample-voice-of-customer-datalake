@@ -82,8 +82,11 @@ def test_a_hand_over_renews_every_lock_and_carries_the_run(ws, phase, cursor, fa
             patch.object(handler, 'refresh_workspace_lock', side_effect=side) as workspace_lock, \
             patch.object(handler.exports, 'renew', side_effect=side) as renew, \
             patch.object(handler, 'carried_state', return_value={'carried': True}), \
+            patch.object(handler, 'record_progress') as progress, \
             patch.object(handler, 'invoke_lambda_async') as invoke, patch.object(handler, 'logger') as logger:
         assert handler._hand_over(walk, phase, cursor) == {'status': 'continued', 'run_id': 'r1'}
+    # (8.00.00, G80) the job row moves at every hand-over, whatever the progress throttle says
+    progress.assert_called_once_with(walk.aggregates, run, phase, force=True)
     if ws is None:
         assert (source_lock.call_args.args[1:3], workspace_lock.called) == (('webscraper', JOB), False)
     else:
@@ -127,11 +130,13 @@ def test_a_whole_source_erasure_names_the_source_it_runs_for(source, value):
 def test_a_skip_is_logged_by_count(skipped):
     run: dict[str, Any] = {}
     page = {'Items': [{'pk': 'WS#acme#SOURCE#x', 'sk': f'F#{n}'} for n in range(skipped)]}
-    with patch.object(handler, 'metrics') as metrics, patch.object(handler, 'logger') as logger:
+    with patch.object(handler.registries, 'emit') as emit, patch.object(handler, 'logger') as logger:
         handler._without_unscoped_rows(run, page)
     logger.warning.assert_called_once_with('Retention skipped rows whose WS# partition names no workspace',
                                            extra={'rows': skipped})
-    metrics.add_metric.assert_called_once_with(name='RetentionUnscopedRowsSkipped', unit='Count', value=skipped)
+    # (8.00.00, G97) one EMF line the retention-runs alarm sums, the count on the run
+    emit.assert_called_once_with('RetentionUnscopedRowsSkipped', 'unscoped_row')
+    assert run[handler.UNSCOPED_ROW_COUNTER] == skipped
 
 
 # A matched page with no Items field holds no row of another workspace: a named job goes on (and the same page with
@@ -156,15 +161,17 @@ def test_each_step_hands_on_its_phase_cursor_and_value(cursor, value):
     members_table.get_item.return_value = {}
     walk = _walk({'mode': MODE_ERASE}, event, **{STORE_BOARDS: MagicMock(), STORE_MEMBERS: members_table,
                                                  'projects': MagicMock()})
-    for step, module, phase in ((handler._erase_from_boards, handler.boards, 'boards'),
-                                (handler._erase_from_members, handler.members, 'members')):
+    # (8.00.00, G65) the boards' page also names the erased field (the run's, by email here) and default's copy (none)
+    for step, module, phase, tail in (
+            (handler._erase_from_boards, handler.boards, 'boards', (handler.boards.ERASE_FIELD, None)),
+            (handler._erase_from_members, handler.members, 'members', ())):
         with patch.object(handler, '_erase_pages', return_value=None) as pages, \
                 patch.object(module, 'scan_page') as scan_page:
             step(walk, cursor)
             given_walk, given_phase, given_cursor, scan, _tombstones, _erase = pages.call_args.args
             assert (given_walk, given_phase, given_cursor) == (walk, phase, cursor)
             scan({'pk': 'next'})
-            assert scan_page.call_args.args[1:] == (value or '', {'pk': 'next'})
+            assert scan_page.call_args.args[1:] == (value or '', {'pk': 'next'}, *tail)
     with patch.object(handler, '_step_walk', return_value=None) as walked, \
             patch.object(handler.lineage, 'deployment_step') as deployment_step:
         handler._mark_lineage(walk, cursor)

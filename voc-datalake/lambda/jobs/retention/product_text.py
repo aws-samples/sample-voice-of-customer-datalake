@@ -55,6 +55,11 @@ PRODUCT_TEXT_ATTRIBUTES: Final = {
 #: ``PROJECT#`` partitions only. A test holds the two lists equal.
 PRODUCT_TEXT_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *dict.fromkeys(
     name for names in PRODUCT_TEXT_ATTRIBUTES.values() for name in names))
+#: The attributes that are a file's name (a product document's), and the proposal lists whose entries name a source by
+#: its file's name (``_SOURCE_NAME``): judged on the name's stem (shared/erasure_redact.py ``file_name``).
+_FILE_NAMES: Final = frozenset({'filename'})
+_SOURCE_LISTS: Final = frozenset({'sources', 'skipped_sources'})
+_SOURCE_NAME: Final = 'name'
 
 #: Records one step of a row's change: ``(scope, kind, sort key, action)`` (project_people.py ``_record``).
 Record = Callable[[WorkspaceScope | None, str, str, str], None]
@@ -77,18 +82,54 @@ class ProductTextEraser:
         self._record = record
 
     def holds(self, kind: str, row: Mapping[str, Any]) -> bool:
-        """Whether any of the kind's attributes of ``row`` holds the address."""
-        return any(self._text.holds(row.get(name)) for name in PRODUCT_TEXT_ATTRIBUTES[kind])
+        """Whether any of the kind's attributes of ``row`` holds the address (a file's name judged as ``changes``
+        judges it)."""
+        return any(self._held(name, row.get(name)) for name in PRODUCT_TEXT_ATTRIBUTES[kind])
 
     def changes(self, kind: str, row: Mapping[str, Any]) -> dict[str, Any]:
         """Each attribute of the kind that holds the address, with it taken out (a context field cut to its length)."""
         found: dict[str, Any] = {}
         for name in PRODUCT_TEXT_ATTRIBUTES[kind]:
             limit = STRING_FIELDS.get(name) if kind == 'context' else None
-            redacted = self._text.redacted(row.get(name), limit)
+            redacted = self._redacted(name, row.get(name), limit)
             if redacted is not None:
                 found[name] = redacted
         return found
+
+    def _held(self, name: str, value: object) -> bool:
+        if name in _FILE_NAMES:
+            return self._text.holds_file_name(value)
+        if name in _SOURCE_LISTS and isinstance(value, list):
+            return any(self._source_held(entry) for entry in value)
+        return self._text.holds(value)
+
+    def _source_held(self, entry: object) -> bool:
+        if not isinstance(entry, Mapping):
+            return self._text.holds(entry)
+        return any(self._text.holds_file_name(item) if key == _SOURCE_NAME else self._text.holds(item)
+                   for key, item in entry.items())
+
+    def _redacted(self, name: str, value: object, limit: int | None) -> object | None:
+        """One attribute with the address taken out, None when it holds none: a document's ``filename`` and each
+        listed source's ``name`` are file names (``LiteralRedactor.file_name``: ``an@example.com.pdf`` is named by the
+        address), every other value is free text."""
+        if name in _FILE_NAMES:
+            return self._text.file_name(value)
+        if name in _SOURCE_LISTS and isinstance(value, list):
+            if not any(self._source_held(entry) for entry in value):
+                return None
+            return [self._source_redacted(entry) for entry in value]
+        return self._text.redacted(value, limit)
+
+    def _source_redacted(self, entry: object) -> object:
+        if not isinstance(entry, Mapping):
+            redacted = self._text.redacted(entry)
+            return entry if redacted is None else redacted
+        kept: dict[str, Any] = {}
+        for key, item in entry.items():
+            redacted = self._text.file_name(item) if key == _SOURCE_NAME else self._text.redacted(item)
+            kept[key] = item if redacted is None else redacted
+        return kept
 
     def erase(self, scope: WorkspaceScope | None, row: Mapping[str, Any], kind: str, ref: str) -> bool:
         """Rewrite one product row (the module docstring, "The writes"); whether it was changed."""

@@ -20,6 +20,8 @@ rows' passes):
 - ``redacted(value)``: a string, list or map (its values; keys are never rewritten) with each occurrence replaced, or
   None when nothing in it holds the value, so a caller writes only what changed (and conditions its write on the value
   as read: a row changed meanwhile is read again, never overwritten);
+- ``file_name(value)``: a file's name judged on its stem, its extension kept (8.00.00, G99: ``an@example.com.pdf``
+  is named by the address, though in free text the ``.pdf`` would continue it), else as ``redacted``;
 - ``count``: how many occurrences this redactor replaced so far (a walk adds it to its job's report).
 
 The placeholder is ``[removed]``, nine characters: a value shorter than that grows the text, so a caller bound to a
@@ -39,6 +41,15 @@ PLACEHOLDER: Final = '[removed]'
 _BEFORE: Final = r'(?<![\w.%+\-])'
 #: After a match: nothing that continues it on its right (a ``.`` only when another word character follows it).
 _AFTER: Final = r'(?![\w\-]|\.\w)'
+#: A file name's extension (``LiteralRedactor.file_name``): its last ``.`` and up to eight letters or digits, at the end.
+_EXTENSION: Final = re.compile(r'\.[A-Za-z0-9]{1,8}$')
+
+
+def _split_extension(value: object) -> tuple[str, str] | None:
+    """A file name's stem and extension (``.pdf``), or None for a value that is not a string ending in one."""
+    if not isinstance(value, str) or (extension := _EXTENSION.search(value)) is None:
+        return None
+    return value[:extension.start()], extension.group()
 
 
 class LiteralRedactor:
@@ -82,6 +93,22 @@ class LiteralRedactor:
         if not self.holds(value):
             return None
         return self._rewrite(value, limit)
+
+    def holds_file_name(self, value: object) -> bool:
+        """Whether a file's name holds the erased value, as ``file_name`` judges it (its stem, else the whole)."""
+        split = _split_extension(value)
+        return (split is not None and self.holds(split[0])) or self.holds(value)
+
+    def file_name(self, value: object) -> object | None:
+        """A file's name with the erased value taken out (8.00.00, G99: a product document named by the address):
+        judged on its stem, its extension kept, so ``an@example.com.pdf`` becomes ``[removed].pdf`` (in free text the
+        ``.pdf`` would continue the address, and the name would be kept whole); a name whose stem does not hold the
+        value is judged as any text (``redacted``). None when nothing in it holds the erased value."""
+        split = _split_extension(value)
+        if split is not None and self.holds(split[0]):
+            replaced, _found = self.text(split[0])
+            return replaced + split[1]
+        return self.redacted(value)
 
     def _rewrite(self, value: object, limit: int | None) -> object:
         if isinstance(value, str):
