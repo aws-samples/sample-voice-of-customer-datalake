@@ -220,6 +220,8 @@ def retention_tables() -> Iterator[dict]:
         if retention.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
             # (8.00.00, G210: and a retention window's quarantine pass walks its listing index, as the stack has it)
             create_workspaces_table_with_listing_index(retention.WORKSPACES_TABLE, resource)
+        if retention.JOBS_TABLE:  # (8.00.00, G75) both lineage passes read each project's jobs partition
+            create_pk_sk_table(retention.JOBS_TABLE, resource)
         tables['aggregates'].put_item(Item=PROFILES_ROW)
         # The window the run reads: the platform's row, as the 7.133.00 upgrade step leaves it.
         put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])
