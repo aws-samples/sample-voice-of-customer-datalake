@@ -13,11 +13,10 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
-import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
 
-from shared.test.migrate_scripts import copy_deployment, migrate_copy_script, store_with_clients
+from shared.test.migrate_scripts import copy_deployment, migrate_copy_script, store_with_core_key
 
 HOLDER = 'migration-m2-exa123'
 DEPLOYMENT = '/voc/radar/exa-api-key'
@@ -32,18 +31,13 @@ def script():
 def _store(script, found, deployment_key: str | None, *, prefix: str = '') -> SimpleNamespace:
     """The script's store with the core stack's key and the deployment's Exa key (when given), over the moto tables
     ``copy_deployment`` made."""
-    region = 'us-east-1'
-    kms, ssm = boto3.client('kms', region_name=region), boto3.client('ssm', region_name=region)
-    key_id = kms.create_key()['KeyMetadata']['KeyId']
+    keyed = store_with_core_key(script, prefix=prefix)
     name = f'/{prefix}-voc/radar/exa-api-key' if prefix else DEPLOYMENT
     if deployment_key is not None:
-        ssm.put_parameter(Name=name, Value=deployment_key, Type='SecureString')
-    resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey0F1E2D3C',
-                  'PhysicalResourceId': key_id}]
-    store = store_with_clients(script, resources, {'kms': kms, 'ssm': ssm}, prefix=prefix)
+        keyed.ssm.put_parameter(Name=name, Value=deployment_key, Type='SecureString')
     parameters = f'/{prefix}-voc/ws' if prefix else '/voc/ws'
-    return SimpleNamespace(store=store, ws=found.ws, workspaces=found.workspaces, aggregates=found.aggregates, ssm=ssm,
-                           key_id=key_id, name=f'{parameters}/{found.ws}/credentials/_radar_exa')
+    return SimpleNamespace(store=keyed.store, ws=found.ws, workspaces=found.workspaces, aggregates=found.aggregates,
+                           ssm=keyed.ssm, key_id=keyed.key_id, name=f'{parameters}/{found.ws}/credentials/_radar_exa')
 
 
 def _world(script, deployment_key: str | None, **options: Any):

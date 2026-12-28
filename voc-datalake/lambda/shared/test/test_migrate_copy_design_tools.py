@@ -18,7 +18,7 @@ import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
 
-from shared.test.migrate_scripts import copy_deployment, migrate_copy_script, store_with_clients
+from shared.test.migrate_scripts import copy_deployment, migrate_copy_script, store_with_core_key
 
 HOLDER = 'migration-m2-dsg123'
 FIGMA = 'example-figma-token-0123'
@@ -45,15 +45,10 @@ def set_design_tokens(tokens: dict[str, Any]) -> None:
 def _store(script, found, design_secret: dict[str, Any]) -> SimpleNamespace:
     """The script's store with the core stack's key and the deployment's design-tool tokens (its SecureString,
     lib/utils/deployment-parameters.ts), over the moto tables ``copy_deployment`` made."""
-    region = 'us-east-1'
-    kms, ssm = boto3.client('kms', region_name=region), boto3.client('ssm', region_name=region)
-    key_id = kms.create_key()['KeyMetadata']['KeyId']
+    keyed = store_with_core_key(script)
     set_design_tokens(design_secret)
-    resources = [
-        {'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey0F1E2D3C', 'PhysicalResourceId': key_id},
-    ]
-    store = store_with_clients(script, resources, {'kms': kms, 'ssm': ssm})
-    return SimpleNamespace(store=store, ws=found.ws, workspaces=found.workspaces, aggregates=found.aggregates, ssm=ssm)
+    return SimpleNamespace(store=keyed.store, ws=found.ws, workspaces=found.workspaces, aggregates=found.aggregates,
+                           ssm=keyed.ssm)
 
 
 def _world(script, design_secret: dict[str, Any]):

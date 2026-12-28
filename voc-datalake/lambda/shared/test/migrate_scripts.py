@@ -426,6 +426,19 @@ def store_with_clients(script: ModuleType, resources: list[dict[str, Any]], clie
                             **options)
 
 
+def store_with_core_key(script: ModuleType, **options: Any) -> SimpleNamespace:
+    """``store_with_clients`` for a deployment whose core stack holds one KMS key (made here, in moto) and whose
+    parameters are moto's SSM: ``store``, the ``ssm`` client and the key's ``key_id`` (inside the caller's
+    ``mock_aws``)."""
+    import boto3
+
+    kms, ssm = boto3.client('kms', region_name='us-east-1'), boto3.client('ssm', region_name='us-east-1')
+    key_id = kms.create_key()['KeyMetadata']['KeyId']
+    resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey0F1E2D3C',
+                  'PhysicalResourceId': key_id}]
+    store = store_with_clients(script, resources, {'kms': kms, 'ssm': ssm}, **options)
+    return SimpleNamespace(store=store, ssm=ssm, key_id=key_id)
+
 def registry_left_unprocessed(responses: Mapping[str, Any]) -> tuple[Any, Any]:
     """Mocks of voc-projects (its registry Query answering one project, ``p1``) and of the DynamoDB resource whose
     BatchGetItem answers ``responses`` and leaves a key unprocessed: ``(projects, dynamodb)``."""
