@@ -60,7 +60,7 @@ from shared import retention
 from shared.export_jobs import ERASURE_HOLDER_PREFIX, hold_for_erasure, mark_erased, release_after_erasure
 from shared.retention import EXPORT_OBJECT_COUNTER
 from shared.tables import get_workspaces_table
-from shared.timestamps import iso_text, parse_iso
+from shared.timestamps import iso_text, now_iso, parse_iso
 from shared.workspace_ids import ERASURE_REACHES, is_workspace_id
 from shared.ws_repo import (
     WORKSPACE_FIELD,
@@ -163,7 +163,7 @@ def note_workspace(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) 
     if _list(run, aggregates).add(scope.ws, datetime.now(UTC)):
         _close(run, scope, aggregates)
         # (8.00.00, G88) the first close in this run: the last sweep waits from here (step 4)
-        run[MARKED_AT] = datetime.now(UTC).isoformat()
+        run[MARKED_AT] = now_iso()
     run[NOTED] = True
     seen.add(scope.ws)
 

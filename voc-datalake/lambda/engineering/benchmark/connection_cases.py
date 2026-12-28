@@ -24,7 +24,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any, Final
 
 from engineering.benchmark.cases import BenchmarkError
@@ -32,6 +31,7 @@ from engineering.benchmark.exchange import MAX_CONNECTION_CASES, ConnectionCase,
 from engineering.benchmark.limits import CASE_ID
 from engineering.rows import KindedError, create_only, get_row, partition_rows, string_attr, transact_or_refuse
 from engineering.workspace.layout import CONNECTION
+from shared.timestamps import now_iso
 
 MAX_LIVE_CASES: Final = MAX_CONNECTION_CASES
 MAX_VERSION: Final = 999_999
@@ -81,7 +81,7 @@ def _line(item: dict[str, Any]) -> CaseLine:
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat()
+    return now_iso()
 
 
 @dataclass(frozen=True)

@@ -36,6 +36,7 @@ from shared import aggregates_rebuild_jobs as rebuild_jobs
 from shared import reprocess_jobs as jobs
 from shared import stale_counter_days, workspace_deletes
 from shared.aws import invoke_lambda_async
+from shared.dynamo_paging import iter_query
 from shared.logging import logger, metrics
 from shared.workspace_ids import ACTIVE, is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, scope_from_message, workspace_status
@@ -66,15 +67,9 @@ def cancelled_rows(workspaces: Any) -> Iterator[dict[str, Any]]:
         'ExpressionAttributeValues': {':pk': workspace_deletes.JOB_PARTITION,
                                       ':cancelled': workspace_deletes.CANCELLED},
     }
-    while True:
-        page = workspaces.query(**request)
-        for row in page.get('Items') or []:
-            if isinstance(row, Mapping) and is_workspace_id(row.get('sk')) and row.get(WORKSPACE_FIELD) == row['sk']:
-                yield dict(row)
-        last = page.get('LastEvaluatedKey')
-        if not last:
-            return
-        request['ExclusiveStartKey'] = last
+    for row in iter_query(workspaces, request):
+        if is_workspace_id(row.get('sk')) and row.get(WORKSPACE_FIELD) == row['sk']:
+            yield row
 
 
 def _time(value: object) -> datetime | None:

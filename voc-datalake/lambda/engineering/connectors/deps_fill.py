@@ -368,8 +368,9 @@ def _filler() -> DepsFiller:
                       claims=TableFillClaims(boto3.client('dynamodb'), os.environ[TABLE_ENV]), hand_on=hand_on())
 
 
+@cache
 def hand_on() -> LambdaHandOn:
-    """This function, invoked asynchronously (Lambda names it in ``AWS_LAMBDA_FUNCTION_NAME``)."""
+    """This function, invoked asynchronously (Lambda names it in ``AWS_LAMBDA_FUNCTION_NAME``), built once a container."""
     import boto3
 
     return LambdaHandOn(boto3.client('lambda'), os.environ[FUNCTION_NAME_ENV])

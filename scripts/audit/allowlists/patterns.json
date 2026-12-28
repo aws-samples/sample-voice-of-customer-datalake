@@ -81,8 +81,8 @@
     {
       "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/api/projects_handler.py",
-      "scope": "_read_prioritization_partition",
-      "reason": "page cap MAX_PRIORITIZATION_PAGES with an explicit refusal past it (the docstring explains why truncating would be worse)"
+      "scope": "_read_whole_partition",
+      "reason": "page cap MAX_PRIORITIZATION_PAGES with an explicit refusal past it (_read_prioritization_partition's docstring explains why truncating would be worse); one partition of the ballots' split (G164), read for each"
     },
     {
       "rule": "dynamo-paging-loop",
@@ -93,8 +93,8 @@
     {
       "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/api/projects_handler.py",
-      "scope": "_row_holds_a_value_bearing_ballot",
-      "reason": "early exit on the first value-bearing ballot, plus the page cap"
+      "scope": "_partition_holds_a_value",
+      "reason": "early exit on the first value-bearing ballot, plus the page cap; one partition of the ballots' split (G164), asked by _row_holds_a_value_bearing_ballot"
     },
     {
       "rule": "dynamo-paging-loop",
@@ -105,8 +105,8 @@
     {
       "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/api/projects_handler.py",
-      "scope": "_row_ballot_sort_keys",
-      "reason": "refuses (ConflictError) past MAX_ROW_BALLOTS_PER_DELETE mid-walk, plus the page cap"
+      "scope": "_append_row_ballot_keys",
+      "reason": "refuses (ConflictError) past MAX_ROW_BALLOTS_PER_DELETE mid-walk (the bound counted over every partition's keys, G164), plus the page cap"
     },
     {
       "rule": "dynamo-paging-loop",
@@ -308,11 +308,6 @@
     },
     {
       "rule": "lazy-getter-without-warm",
-      "path": "voc-datalake/lambda/jobs/category_reprocess/handler.py",
-      "reason": "a 15-minute self re-invoking batch worker that also builds its DynamoDB resource lazily; the ~0.1 s client build is noise next to its Bedrock calls (5.27 warmed only request-path and per-tick workers)"
-    },
-    {
-      "rule": "lazy-getter-without-warm",
       "path": "voc-datalake/lambda/research/research_step_handler.py",
       "reason": "a Step Functions research step spending minutes in Bedrock; init-time warming would save ~0.1 s of a multi-minute task"
     },
@@ -384,14 +379,14 @@
     {
       "rule": "raw-bedrock-call",
       "path": "voc-datalake/lambda/engineering/runtime/harness/converse_loop.py",
-      "scope": "ConverseAdapter._converse",
+      "scope": "ConverseAdapter._call",
       "reason": "a multi-turn tool-use loop inside an agent's MicroVM: shared.converse is single-turn and Lambda-side (not shipped in the images, stdlib + boto3 only); the model is the agent's skill's, granted by its role, and botocore retries"
     },
     {
       "rule": "raw-bedrock-call",
       "path": "voc-datalake/lambda/engineering/benchmark/drive.py",
       "scope": "Metered.converse",
-      "reason": "the benchmark driver's meter around ConverseAdapter._converse's own call (the entry above): the same request passed through unchanged to the harness's client (main.bedrock_client), refused first when its worst case passes the comparison's cap and priced after; an operator's tool, never a Lambda"
+      "reason": "the benchmark driver's meter around ConverseAdapter._call's own call (the entry above): the same request passed through unchanged to the harness's client (main.bedrock_client), refused first when its worst case passes the comparison's cap and priced after; an operator's tool, never a Lambda"
     },
     {
       "rule": "raw-bedrock-call",
@@ -445,6 +440,102 @@
       "path": "voc-datalake/lambda/shared/workspace_members.py",
       "scope": "membership_ended_by_audit",
       "reason": "early exit: it stops at the first audit row naming the member (newest first, a page at a time), and renews M3's hold before each page (before_page), which iter_query cannot call between pages; 7.603.00"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/engineering/agent_memory/erasure.py",
+      "scope": "_query",
+      "reason": "checkpointed cursor: one page of a person's partition (or a partition their rows name) and where the next resumes, which erase_person_page carries in its Page (the retention worker's hand-over, 8.00.00 3g3-b-paging), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/category_reprocess/pending.py",
+      "scope": "_rows",
+      "reason": "resumes from a checkpointed start (the pass's saved position) through the workspace layer's view (view.query takes the key name and value first: iter_query pages a boto3 Table's query(**kwargs) only); the caller stops on its time budget"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/boards.py",
+      "scope": "workspace_page",
+      "reason": "checkpointed cursor: one page of a workspace's requests listing per step plus its next key, which the retention worker carries across its hand-overs (listing_position), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/item_walk.py",
+      "scope": "IndexWalk.page",
+      "reason": "checkpointed cursor: one page of the index walk per call, its LastEvaluatedKey (marked for the recheck pass) the position the retention worker hands over with, not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/retention/run_lists.py",
+      "scope": "RunList.page",
+      "reason": "one page of a run's list plus whether more may follow (the caller's cursor is the last member read), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/jobs/workspace_delete/mcp_tokens.py",
+      "scope": "token_page",
+      "reason": "checkpointed cursor: one page of the MCP token rows naming the workspace per step plus where the next starts, which the hard delete carries across its hand-overs, not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/aggregates_recount.py",
+      "scope": "_deployment_rows",
+      "reason": "a Scan (not a Query): the deployment's counter rows of a range are spread over every METRIC# partition, and iter_query pages queries only"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/enrichment_pending_counts.py",
+      "scope": "count_pending",
+      "reason": "Select COUNT through the workspace layer's view: sums each page's Count (no items for iter_query to yield, and count_query takes a boto3 Table's query(**kwargs), not the view's)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/erasure_listing.py",
+      "scope": "erasure_page",
+      "reason": "one page of a scope's erasure jobs plus a client cursor (next_cursor, GET /settings/erasure), not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/held_messages.py",
+      "scope": "held_page",
+      "reason": "checkpointed cursor: one page of a workspace's held messages per step and where the next starts, which the replay carries across its hand-overs, not a drain"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/mcp_creator_index.py",
+      "scope": "_token_pages",
+      "reason": "pages, not items: each page (Limit BATCH_GET_MAX_KEYS) is handed to one BatchGetItem of its creator pointers (_index_page), which iter_query's item stream would not keep"
+    },
+    {
+      "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/shared/review_date_index.py",
+      "scope": "_day_keys",
+      "reason": "room cap and time budget (WalkBudget), returns a stopped-early flag; maps a missing index to ReviewIndexUnavailable"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/runtime/coach_voice.py",
+      "scope": "_events_client",
+      "reason": "the coach's own role session's temporary credentials (launcher.voice_for, one per proposal said on the bus): a client of those credentials, never the Lambda's own, so it cannot be built once"
+    },
+    {
+      "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/main.py",
+      "scope": "_benchmark",
+      "reason": "the engineering harness's benchmark command, once per process inside an agent's MicroVM (not a Lambda; shared.aws is not shipped in the images), as the main entry; its tests hand it a fake s3"
+    },
+    {
+      "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/engineering/runtime/harness/stream.py",
+      "scope": "converse_streamed",
+      "reason": "(8.00.00) ConverseAdapter._call's streamed form inside an agent's MicroVM (the entry for converse_loop.py): shared.converse does not stream and is not shipped in the images; the request is the loop's own, unchanged"
+    },
+    {
+      "rule": "swallowed-exception",
+      "path": "voc-datalake/lambda/shared/usage_meter.py",
+      "scope": "call_tokens",
+      "reason": "the token cap's count of a call: the same after-call pass's usage line (log_usage, registered beside count_tokens in model_config.py) already logs an unreadable usage (UNREADABLE_LINE), so a second warning would double it; 0 counts nothing toward the cap"
     }
   ]
 }

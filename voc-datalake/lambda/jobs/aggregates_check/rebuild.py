@@ -39,6 +39,7 @@ from shared.jobs import has_time_left
 from shared.logging import logger
 from shared.reprocess_jobs import WRONG_WORKSPACE_ERROR
 from shared.tables import get_workspaces_table
+from shared.timestamps import now_iso
 from shared.workspace_status import workspace_active
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope
 
@@ -122,7 +123,7 @@ def _walk(feedback: Any, aggregates: Any, context: Any, job: dict[str, Any], tok
             wrote = rebuild_day(feedback, aggregates, scope, day, stored, started, progress) or wrote
             progress['days_done'] += 1
             following = left[index + 1] if index + 1 < len(left) else None
-            updates: dict[str, Any] = {**progress, 'updated_at': datetime.now(UTC).isoformat(), 'current_day': day}
+            updates: dict[str, Any] = {**progress, 'updated_at': now_iso(), 'current_day': day}
             if following is not None:
                 updates['cursor'] = following
             if jobs.update_active(aggregates, job_id, updates, token, scope) is None:

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -30,6 +29,7 @@ from shared.aws import get_sqs_client, invoke_lambda_async
 from shared.jobs import has_time_left
 from shared.logging import logger
 from shared.tables import get_workspaces_table
+from shared.timestamps import now_iso
 from shared.workspace import audit_sort_key
 from shared.workspace_ids import ACTIVE
 from shared.ws_repo import (
@@ -80,12 +80,12 @@ def _active(workspaces: Any, scope: WorkspaceScope) -> bool:
 def _record(workspaces: Any, ws: str, status: str, counts: held_messages.ReplayCounts, **extra: str) -> bool:
     """The job row's ``held_replay``, written only while the row reads ``cancelled``; whether it was."""
     return workspace_deletes.record_replay(workspaces, ws, {
-        'status': status, 'at': datetime.now(UTC).isoformat(), 'replayed': counts.replayed,
+        'status': status, 'at': now_iso(), 'replayed': counts.replayed,
         'unreadable': counts.unreadable, **extra})
 
 
 def _finish(workspaces: Any, ws: str, counts: held_messages.ReplayCounts) -> dict[str, Any]:
-    at = datetime.now(UTC).isoformat()
+    at = now_iso()
     put_new_audit_row(workspaces, {'pk': workspace_deletes.AUDIT_PARTITION, 'sk': audit_sort_key(at),
                                    'kind': HELD_REPLAYED, 'at': at, 'workspace_id': ws, 'replayed': counts.replayed,
                                    'unreadable': counts.unreadable})

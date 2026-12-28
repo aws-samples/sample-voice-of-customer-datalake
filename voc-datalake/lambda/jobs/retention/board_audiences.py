@@ -38,6 +38,7 @@ from botocore.exceptions import ClientError
 from jobs.retention.copies import tombstone_record
 from shared import retention
 from shared.aws import is_conditional_check_failure
+from shared.dynamo_paging import iter_query
 from shared.feature_boards_store import board_key, boards_partition
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX, GSI1_ROW_KEYS
@@ -93,18 +94,14 @@ def workspace_boards(table: Any, workspace: WorkspaceScope, address: str) -> tup
         'ProjectionExpression': ', '.join(names), 'ExpressionAttributeNames': names}
     found: list[dict[str, Any]] = []
     read = 0
-    while True:
-        page = table.query(**kwargs)
-        for row in page.get('Items', []):
-            read += 1
-            if not is_board(row) or retention.item_scope(row) != workspace:
-                continue
-            board = _read(table, row)
-            if board is not None and address in _emails(board):
-                found.append(board)
-        if 'LastEvaluatedKey' not in page:
-            return found, read
-        kwargs['ExclusiveStartKey'] = page['LastEvaluatedKey']
+    for row in iter_query(table, kwargs):
+        read += 1
+        if not is_board(row) or retention.item_scope(row) != workspace:
+            continue
+        board = _read(table, row)
+        if board is not None and address in _emails(board):
+            found.append(board)
+    return found, read
 
 
 def _read(table: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
