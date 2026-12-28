@@ -18,8 +18,15 @@ import boto3
 
 from engineering.agent_memory.model import Scope
 from engineering.agent_memory.store import AgentMemoryStore
-from engineering.flow.step_memory import MEMORY_ATTRIBUTE, decode
-from engineering.orchestration.test.local_fake import RUN, FakeRunError, LocalRun, Out, _finish, _local_run, _post
+from engineering.orchestration.test.local_fake import (
+    FakeRunError,
+    LocalRun,
+    Out,
+    _finish,
+    _local_run,
+    _post,
+    step_memory_records,
+)
 from engineering.runtime.test import conftest as runtime_world
 from engineering.runtime.test.harness_fakes import use
 
@@ -35,11 +42,9 @@ NOTES = (
 
 def _memory_step(run: LocalRun) -> None:
     """What the memory step recorded, as its ``done`` row says, and the repository's memory it saved."""
-    for found in run.world.api.flows.record.rows('default', RUN):
-        record = decode(str(found.get(MEMORY_ATTRIBUTE, {}).get('S', '')))
-        if record is not None:
-            ids = ', '.join(f'{item.memory_id} v{item.version}' for item in record.saved) or 'none'
-            run.out(f'    the {found["step"]["S"]} step: {record.summary()} (memories: {ids})')
+    for step, record in step_memory_records(run):
+        ids = ', '.join(f'{item.memory_id} v{item.version}' for item in record.saved) or 'none'
+        run.out(f'    the {step} step: {record.summary()} (memories: {ids})')
     store = AgentMemoryStore(boto3.client('dynamodb', region_name='us-east-1'), runtime_world.TABLE,
                              is_user=lambda _user: False)
     for head in store.approved_heads('default', [Scope('repository', 'conn-1')]):

@@ -2,6 +2,8 @@
 the run's one choice of at most three failures shared with its end, each lesson drafted once, wherever first."""
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from typing import Any
 
@@ -48,11 +50,17 @@ def test_a_learning_step_takes_the_runs_failures_so_far_and_drafts_each_lesson_b
         assert row(client, 'RETRO#coach') is None
 
 
-def test_a_step_chosen_failures_coach_call_runs_while_the_run_is_under_way_and_drafts_no_second_lesson(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+@contextmanager
+def _after_its_learn_step() -> Iterator[tuple[Any, Any, Any]]:
+    """A run still under way whose learning step has run: its table's client, its world and the step's outcome."""
     with ended_run(status='active') as (client, workspace):
         found = _world(client, workspace)
-        step = found.loop.learn_at_step(WS, RUN, 'learn')
+        yield client, found, found.loop.learn_at_step(WS, RUN, 'learn')
+
+
+def test_a_step_chosen_failures_coach_call_runs_while_the_run_is_under_way_and_drafts_no_second_lesson(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    with _after_its_learn_step() as (client, found, step):
         learns: list[str] = []
         monkeypatch.setattr(AgentMemoryStore, 'learn_agent_memory', lambda *_a, **_k: learns.append('learn'))
         learned = found.loop.learn_from(WS, RUN, CRASHED)
@@ -84,9 +92,7 @@ def test_the_runs_end_shares_the_steps_three_and_weighs_only_the_failures_no_ste
 
 def test_a_step_that_took_the_three_leaves_the_end_nothing_to_take_and_no_lesson_is_learned_twice(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    with ended_run(status='active') as (client, workspace):
-        found = _world(client, workspace)
-        step = found.loop.learn_at_step(WS, RUN, 'learn')
+    with _after_its_learn_step() as (_client, found, step):
         assert len(step.keys) == 3
         _end(found)
         summary = found.loop.retrospective(WS, RUN)

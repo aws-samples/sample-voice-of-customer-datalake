@@ -31,7 +31,7 @@ import re
 import shutil
 import sys
 import tempfile
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,7 +65,7 @@ from engineering.connectors.patches import WorkspacePatches
 from engineering.connectors.records import RunRecords, WriteClaims
 from engineering.conversation.store import ConversationStore
 from engineering.flow.ledger import read_gate_record
-from engineering.flow.step_memory import MEMORY_ATTRIBUTE, decode
+from engineering.flow.step_memory import MEMORY_ATTRIBUTE, StepMemory, decode
 from engineering.knowledge.store import Actor
 from engineering.learning import reactions_broker
 from engineering.orchestration import assertions
@@ -857,13 +857,19 @@ def _remember(statements: Sequence[str]) -> None:
                                              provenance=Provenance(person=admin.id)), by=admin, review_texts=())
 
 
-def _memory_steps(run: LocalRun) -> None:
-    """(8.00.00) What each memory or learning loop step the platform ran recorded, as its ``done`` row says."""
+def step_memory_records(run: LocalRun) -> Iterator[tuple[str, StepMemory]]:
+    """(8.00.00) Each memory or learning loop step the platform ran, with what it recorded, as its ``done`` row says."""
     for found in run.world.api.flows.record.rows('default', RUN):
         record = decode(str(found.get(MEMORY_ATTRIBUTE, {}).get('S', '')))
         if record is not None:
-            ids = ', '.join(item.memory_id for item in record.agent) or 'none'
-            run.out(f'    the {found["step"]["S"]} step: {record.summary()} (agent memories: {ids})')
+            yield found['step']['S'], record
+
+
+def _memory_steps(run: LocalRun) -> None:
+    """(8.00.00) What each memory or learning loop step the platform ran recorded, as its ``done`` row says."""
+    for step, record in step_memory_records(run):
+        ids = ', '.join(item.memory_id for item in record.agent) or 'none'
+        run.out(f'    the {step} step: {record.summary()} (agent memories: {ids})')
 
 
 def run_pr_review(flow: Mapping[str, Any], repo: Path, *, out: Out = print, issue: int | None = None,

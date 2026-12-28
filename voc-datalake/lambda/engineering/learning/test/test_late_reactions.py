@@ -141,12 +141,18 @@ def test_a_reaction_after_the_retrospective_is_carried_without_touching_the_ende
     assert carried['why']['S'] == 'People closed the pull request without merging it.'
 
 
-def test_the_next_run_of_the_role_takes_it_inside_its_own_cap_and_no_later_run_takes_it_again(
-        pushed: tuple[World, ReactionsStore]) -> None:
-    found_world, store = pushed
+def _carried(found_world: World, store: ReactionsStore) -> None:
+    """``RUN``'s retrospective, then people's reaction read (closed unmerged), then its carry: the failure waits
+    for the role's next run."""
     found_world.loop.retrospective(WS, RUN)
     record_read(store, **CLOSED)
     found_world.loop.carry_reactions(WS, RUN)
+
+
+def test_the_next_run_of_the_role_takes_it_inside_its_own_cap_and_no_later_run_takes_it_again(
+        pushed: tuple[World, ReactionsStore]) -> None:
+    found_world, store = pushed
+    _carried(found_world, store)
     next_run(found_world.client, NEXT)
     summary = found_world.loop.retrospective(WS, NEXT)
     assert summary.to_coach[0] == LATE_KEY
@@ -161,9 +167,7 @@ def test_the_next_run_of_the_role_takes_it_inside_its_own_cap_and_no_later_run_t
 def test_the_taking_run_learns_it_on_its_own_attempt_with_the_origin_runs_evidence(
         pushed: tuple[World, ReactionsStore]) -> None:
     found_world, store = pushed
-    found_world.loop.retrospective(WS, RUN)
-    record_read(store, **CLOSED)
-    found_world.loop.carry_reactions(WS, RUN)
+    _carried(found_world, store)
     next_run(found_world.client, NEXT)
     found_world.loop.retrospective(WS, NEXT)
     found_world.model.replies.append(replying(answer(why=WHY)).replies[0])
@@ -211,9 +215,7 @@ def test_nothing_is_carried_while_learn_is_off_or_for_a_role_its_flow_does_not_l
 
 def test_a_carried_failure_waits_for_a_run_that_has_the_role(pushed: tuple[World, ReactionsStore]) -> None:
     found_world, store = pushed
-    found_world.loop.retrospective(WS, RUN)
-    record_read(store, **CLOSED)
-    found_world.loop.carry_reactions(WS, RUN)
+    _carried(found_world, store)
     # A run of the connection whose only attempt is its coordinator's.
     client = found_world.client
     for item in run_rows(client):
