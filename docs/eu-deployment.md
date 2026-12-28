@@ -79,7 +79,7 @@ Source-policy redaction ([source-policies.md](source-policies.md)) works in two 
 - Comprehend `DetectPiiEntities`, which detects names and addresses, supports only
   **English and Spanish**. German, French, Italian and other EU-language text therefore gets
   regex redaction only, unless its source opts in to the enrichment model's pass (`pii_llm: true`,
-  [source-policies.md → Names and addresses in other languages](source-policies.md#names-and-addresses-in-other-languages-pii_llm-80100),
+  [source-policies.md → Names and addresses in other languages](source-policies.md#names-and-addresses-in-other-languages-pii_llm-80000),
   8.00.00): off by default, pay per use, and with `-c inferenceScope=eu` its calls go through the `eu.` profiles
   like every other enrichment call.
 

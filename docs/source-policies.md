@@ -20,7 +20,7 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 | `retention_days` | `null` (keep forever) or 30–3650. **A window, not a profile field** (below) | `null` |
 | `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** with every window (400 otherwise); `null` without a period. A window saved before 6.00.00 with no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
-| `pii_llm` | `true`: under `redact` or `summary_only`, the enrichment model also finds names and addresses in the source's texts in a language Comprehend does not read ([below](#names-and-addresses-in-other-languages-pii_llm-80100)); stored only when on, anything but a boolean is a 400 | off |
+| `pii_llm` | `true`: under `redact` or `summary_only`, the enrichment model also finds names and addresses in the source's texts in a language Comprehend does not read ([below](#names-and-addresses-in-other-languages-pii_llm-80000)); stored only when on, anything but a boolean is a 400 | off |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
 

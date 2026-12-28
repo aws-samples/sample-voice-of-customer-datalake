@@ -1136,7 +1136,7 @@ When upgrading from 7.09.05 or earlier, the rerun above covers these fields too.
   partitions (8.00.00: the ballots' own, which hold ballots only; IAM cannot pin the sort key, so it reaches every
   ballot of a board and the code deletes the erased person's only) and, in 8.00.00 only, in the boards' own
   `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` for the ballots not moved yet ([Move the prioritization
-  ballots](#move-the-prioritization-ballots-801)), a delete that reaches every row of a board in IAM; the release after
+  ballots](#move-the-prioritization-ballots-800)), a delete that reaches every row of a board in IAM; the release after
   8.00.00 drops it.
 
 **The default PII policy.** A source without a profile gets its scope's default PII policy

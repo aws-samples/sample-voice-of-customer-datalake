@@ -140,7 +140,7 @@ or notes; a workspace's record is copied into its own audit too), then deletes t
 since it was read. Once a fresh read finds no ballot left in the board's partition, it writes the marker, after which
 only the ballots' partition is read. A ballot changed between the steps is left and counted, and the marker waits for a
 second run, which goes on from where the first stopped (a copy already verified is not written again, a record is put
-only once). Its operator steps are in [deployment.md](deployment.md#move-the-prioritization-ballots-801). In 8.00.00
+only once). Its operator steps are in [deployment.md](deployment.md#move-the-prioritization-ballots-800). In 8.00.00
 the boards' own partitions keep their ballot deletes (voc-retention's, the projects API's) for the ballots not moved
 yet; **the release after 8.00.00 drops those deletes and the readers' second partition**, so every board must be
 moved before it is deployed.

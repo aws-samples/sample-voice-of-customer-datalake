@@ -1316,7 +1316,7 @@ row naming no workspace whose pointer default holds gets default's `workspace_id
 **Blockers** (M1 refuses): `SETTINGS#design_system` and its `REF#{id}` rows, other `SETTINGS#radar` sort keys,
 `engineering_other`, the pending registry `ENRICH_PENDING` (`enrichment_pending`, 8.00.00: reviews stored pending on a
 Bedrock outage, and the re-enrich pass's lease; wait for the hourly pass to empty it,
-[processing-pipeline.md](processing-pipeline.md#reviews-stored-pending-on-a-bedrock-outage-80100)), and any unplaced
+[processing-pipeline.md](processing-pipeline.md#reviews-stored-pending-on-a-bedrock-outage-80000)), and any unplaced
 row (today `SETTINGS#engineering_setup`).
 `scripts/workspaces/migration_families.py` holds every key form with its family and kind (moves, rebuilt, not copied,
 kept, blocker); the longest partition form wins, then one naming its sort key; a workspace's row is never counted.
