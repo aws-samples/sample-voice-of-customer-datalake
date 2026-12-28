@@ -71,14 +71,16 @@ from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['RECHECKED_FIELDS', 'Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update',
+__all__ = ['Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update',
            'rechecked_fields', 'run_recheck', 'send_recheck']
 
 Outcome = Literal['gone', 'clear', 'passed', 'retry', 'expired']
 
 #: A message's title bound (shared/ingest_schemas.py ``IngestMessage.title``).
 _MAX_TITLE_CHARS: Final = 500
-#: The customer's own words (their language: the item's ``original_language``) and their bound.
+#: The customer's own words (their language: the item's ``original_language``) and their bound. These, the enrichment's
+#: texts below and the metadata are every field a recheck may change (LOCKSTEP shared/pii_silver_rewrite.py
+#: ``REWRITABLE_FIELDS``, pinned equal by shared/test/test_pii_silver_rewrite.py).
 _CUSTOMER_TEXTS: Final[dict[str, int]] = {
     'original_text': MAX_TEXT_LENGTH, 'title': _MAX_TITLE_CHARS, 'direct_customer_quote': MAX_DERIVED_TEXT,
 }
@@ -89,9 +91,6 @@ _DERIVED_TEXTS: Final[dict[str, int]] = {
 }
 EXPIRED_METRIC: Final = 'PiiCheckExpired'
 PASSED_METRIC: Final = 'PiiCheckPassed'
-#: Every field a recheck may change (LOCKSTEP shared/pii_silver_rewrite.py ``REWRITABLE_FIELDS``, pinned equal by
-#: shared/test/test_pii_silver_rewrite.py).
-RECHECKED_FIELDS: Final = frozenset({*_CUSTOMER_TEXTS, *_DERIVED_TEXTS, 'metadata'})
 
 
 @dataclass(frozen=True)

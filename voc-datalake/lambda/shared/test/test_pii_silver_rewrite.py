@@ -72,7 +72,8 @@ class TestTheRequest:
 
     def test_the_fields_are_those_a_recheck_reads(self):
         # LOCKSTEP shared/pii_recheck.py: a field the recheck may change is one the request may name.
-        assert pii_recheck.RECHECKED_FIELDS == REWRITABLE_FIELDS
+        rechecked = {*pii_recheck._CUSTOMER_TEXTS, *pii_recheck._DERIVED_TEXTS, 'metadata'}
+        assert rechecked == REWRITABLE_FIELDS
 
 
 class TestTheRecheckAsks:

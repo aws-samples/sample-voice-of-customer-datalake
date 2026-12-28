@@ -291,7 +291,7 @@
     {
       "key": "VocProcessingStack/EngineeringRuntimeEngineeringDelivery*::ENGINEERING_SETTINGS_TABLE",
       "kind": "read-never-set-fatal",
-      "reason": "voc-engineering-delivery shares the runtime's code; the name-based graph reaches a launch (handler.launch -> _launch_model -> _kiro_listed, which reads it) from _continuation_generation's fill ahead (_fill_unless_under_way -> _fill_later -> launch_coordinator), a path the delivery never takes: its checkout cache has no writer (see its ENGINEERING_EXTRA_EGRESS entry)."
+      "reason": "voc-engineering-delivery shares the runtime's code; its one read is _kiro_listed (lambda/engineering/runtime/handler.py:1268), reached only through handler.launch -> _launch_model (handler.py:2250, :923) or a start's model check (handler.py:1202, :1294), and the delivery runs neither: delivery_handler (handler.py:2314) hands the message to deliver with the Supervisor (handler.py:327), whose continuations launch through its own Launcher (STS, handler.py:331), and its one call back into this module, _continuation_generation (handler.py:336), hands a fill on (_fill_unless_under_way -> _fill_later -> _launch_later -> launch_coordinator, handler.py:1614-1630, :1578) only when the checkout cache has its writer (handler.py:353 `cache.function_name`, read with the '' default at handler.py:264), and ENGINEERING_CACHE_FUNCTION is the supervisor's alone (lib/stacks/engineering-runtime.ts:223; the delivery's environment, :351-359, is the shared one less this table). Only with the engineering agents (on by default, off with -c engineeringAgents=false)."
     },
     {
       "key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisor*::REALTIME_HTTP_DNS",
