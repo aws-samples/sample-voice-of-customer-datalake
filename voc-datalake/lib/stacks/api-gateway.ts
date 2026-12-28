@@ -113,7 +113,16 @@ const CORS_EXPOSE_HEADERS = ['Content-Type', 'WWW-Authenticate', 'Vary', 'Allow'
 export const CORS_EXPOSE_HEADERS_VALUE = `'${CORS_EXPOSE_HEADERS.join(',')}'`;
 
 /**
- * The CORS preflight (a MOCK `OPTIONS`, no compute) of every resource that serves a browser method.
+ * The origin the feedback widget's four public routes answer (`/feedback-forms/{form_id}/config`, `/submit`, `/events`,
+ * `/iframe`): `*`, DELIBERATELY. lambda/api/static/feedback-widget.js fetches them from the CUSTOMER's own site, a
+ * domain this stack cannot enumerate, and a prototype's pin widget posts to `/submit` from an opaque origin
+ * (`Origin: null`, shared/null_origin_cors.py). The form Lambda's `PUBLIC_ALLOWED_ORIGIN` (api-engagement-lambdas.ts)
+ * is this value, so the preflight and the answer agree. It moves for no context.
+ */
+export const PUBLIC_WIDGET_ORIGIN = '*';
+
+/**
+ * The CORS preflight (a MOCK `OPTIONS`, no compute) of a resource that serves a browser method, answering `origin`.
  *
  * Since 5.47.00 the RestApi has no `defaultCorsPreflightOptions`: that default put an `OPTIONS` on
  * EVERY resource, including the path-only parents (`/`, `/chat`, `/metrics`, `/settings`, …) that serve
@@ -121,18 +130,28 @@ export const CORS_EXPOSE_HEADERS_VALUE = `'${CORS_EXPOSE_HEADERS.join(',')}'`;
  * calls `addBrowserPreflight` on the resource that carries its method (api-routes.ts, global-mcp.ts);
  * 'CORS preflight on exactly the method-bearing resources' in api-stack-cors-preflight.test.ts fails
  * on a resource that serves a browser method without one, or on a preflight with no method beside it.
- * The webhook receivers get none: a provider's server-to-server POST never preflights.
+ * The webhook receivers and the MCP OAuth facade get none: a provider's server-to-server POST and a native
+ * MCP client never preflight, and a browser reaches `/oauth/authorize` and `/oauth/callback` by navigation.
+ *
+ * Since 8.00.00 a preflight answers the origin its route's Lambda answers (api-stack-cors-origins.test.ts): the
+ * signed-in routes the site's (`allowedOrigin`: `https://<frontend>`, `*` only under `-c environment=dev`, the value
+ * every API Lambda gets as `ALLOWED_ORIGIN`), with `Vary: Origin`; only the widget's public routes
+ * {@link PUBLIC_WIDGET_ORIGIN}. A bearer token is no cookie, so `*` was not exploitable; the site's origin says no
+ * more than the answers already do (AWS: "Enabling CORS for a REST API resource",
+ * https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html).
  */
-export const BROWSER_PREFLIGHT: apigateway.CorsOptions = {
-  allowOrigins: apigateway.Cors.ALL_ORIGINS,
-  allowMethods: apigateway.Cors.ALL_METHODS,
-  allowHeaders: CORS_ALLOW_HEADERS,
-  exposeHeaders: CORS_EXPOSE_HEADERS,
-};
+export function browserPreflight(origin: string): apigateway.CorsOptions {
+  return {
+    allowOrigins: [origin],
+    allowMethods: apigateway.Cors.ALL_METHODS,
+    allowHeaders: CORS_ALLOW_HEADERS,
+    exposeHeaders: CORS_EXPOSE_HEADERS,
+  };
+}
 
-/** `resource` with its CORS preflight added (see BROWSER_PREFLIGHT). Returns the resource for chaining. */
-export function addBrowserPreflight<T extends apigateway.IResource>(resource: T): T {
-  resource.addCorsPreflight(BROWSER_PREFLIGHT);
+/** `resource` with its CORS preflight (`preflight`, see browserPreflight) added. Returns the resource for chaining. */
+export function addBrowserPreflight<T extends apigateway.IResource>(resource: T, preflight: apigateway.CorsOptions): T {
+  resource.addCorsPreflight(preflight);
   return resource;
 }
 
@@ -209,6 +228,10 @@ export interface ApiGateway {
   boardAuthMethodOptions: apigateway.MethodOptions;
   /** The one-shot `skipFeedbackFormItemRoutes` upgrade flag (see api-routes.ts). */
   skipFeedbackFormItemRoutes: boolean;
+  /** The preflight of every browser route but the widget's public ones: the site's origin (browserPreflight). */
+  sitePreflight: apigateway.CorsOptions;
+  /** The preflight of the widget's four public routes: {@link PUBLIC_WIDGET_ORIGIN}. */
+  widgetPreflight: apigateway.CorsOptions;
 }
 
 export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginManifest[]): ApiGateway {
@@ -544,7 +567,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // The standard JSON fields + path, userAgent, integrationStatus, errorMessage (api-access-log.ts).
       accessLogFormat: apiAccessLogFormat(),
     },
-    // No defaultCorsPreflightOptions: each method-bearing resource adds its own (BROWSER_PREFLIGHT).
+    // No defaultCorsPreflightOptions: each method-bearing resource adds its own (browserPreflight).
     cloudWatchRoleRemovalPolicy: cdk.RemovalPolicy.DESTROY
   });
 
@@ -627,5 +650,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     authorizationType: apigateway.AuthorizationType.COGNITO,
   };
 
-  return { api, authMethodOptions, boardAuthMethodOptions, skipFeedbackFormItemRoutes };
+  return {
+    api, authMethodOptions, boardAuthMethodOptions, skipFeedbackFormItemRoutes,
+    sitePreflight: browserPreflight(allowedOrigin), widgetPreflight: browserPreflight(PUBLIC_WIDGET_ORIGIN),
+  };
 }

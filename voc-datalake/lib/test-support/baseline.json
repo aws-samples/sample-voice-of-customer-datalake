@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "9f392b2827acd4b5fa67b9f5ba92b05ecc1b225615209835a326fe1d383fafa4",
+      "templateSha256": "5a0af355dcfc3433912fad076a7f737d82fc1378ac241e0a139f563a2c48fb1b",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "0f8109bd8fbbece8a5b1f7abeacc6e83fc6cc5052d8970de12bb28102e1e8e40",
+      "templateSha256": "613a8f80f8a856223c2b8ab422875b273ef2e0b1439215f05f2518b9ef703c9d",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -436,7 +436,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "8ac412c9178748403a7b6139197e20c09c48776f3ab82081f8bcb3af6b40b72e",
+      "templateSha256": "82695085f36833b445db095b612122924a136044da489a5d735181436f140402",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",

@@ -8,7 +8,9 @@
  * Content-Type allowed. The POST answer itself (`null` for a prototype_pin form only)
  * is the Lambda's: lambda/shared/null_origin_cors.py, lambda/api/test/test_prototype_pins.py.
  *
- * And it is the SAME mock every other route gets: no route's CORS changed for this.
+ * And it is the SAME mock the widget's other public routes get: no route's CORS changed for this. Since 8.00.00 the
+ * signed-in routes' preflights answer the site's origin instead (api-stack-cors-origins.test.ts), and differ from this
+ * one in that alone.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { apiMethods, apiTemplate } from '../test-support/api-stack-template';
@@ -39,10 +41,13 @@ describe('the pin submit preflight from an opaque origin', () => {
     }).toStrictEqual({ type: 'MOCK', origin: '*', credentials: undefined, allowsPost: true, allowsContentType: true });
   });
 
-  it('is the same preflight every other route gets', () => {
+  it('is the same preflight the widget\'s other public routes get, and a signed-in route\'s but for its origin', () => {
     const all = preflights();
     const submit = all.find((preflight) => preflight.path === SUBMIT);
-    const differing = all.filter((preflight) => JSON.stringify(preflight.headers) !== JSON.stringify(submit?.headers));
+    const originless = (headers: Record<string, string>): string => JSON.stringify(
+      Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'access-control-allow-origin' && name !== 'vary')),
+    );
+    const differing = all.filter((preflight) => originless(preflight.headers) !== originless(submit?.headers ?? {}));
     expect(all.length).toBeGreaterThan(1);
     expect(differing.map((preflight) => preflight.path)).toStrictEqual([]);
   });

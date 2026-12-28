@@ -14,7 +14,7 @@ import {
   publicUnsubscribeEndpointSuppressions,
   publicWebhookEndpointSuppressions,
 } from '../utils/nag-suppressions';
-import { addBrowserPreflight as cors, type ApiGateway } from './api-gateway';
+import { addBrowserPreflight, type ApiGateway } from './api-gateway';
 import { publicBodyValidation } from './api-request-validation';
 import { CHAT_STREAM_TIMEOUT, type AssistantLambdas } from './api-assistant-lambdas';
 import type { DataLambdas } from './api-data-lambdas';
@@ -67,8 +67,12 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
   // API ROUTES
   // ============================================
   // Every resource that serves a browser method carries its own CORS preflight (`cors`, a MOCK
-  // OPTIONS); path-only parents carry none (BROWSER_PREFLIGHT in api-gateway.ts). Every proxy
-  // passes `defaultMethodOptions`: a proxy without it is AuthorizationType.NONE.
+  // OPTIONS); path-only parents carry none (browserPreflight in api-gateway.ts). Every proxy
+  // passes `defaultMethodOptions`: a proxy without it is AuthorizationType.NONE. A preflight answers
+  // the site's origin, as the Lambdas do; only the widget's four public routes `widgetCors` ('*').
+  const cors = <T extends apigateway.IResource>(resource: T): T => addBrowserPreflight(resource, gateway.sitePreflight);
+  const widgetCors = <T extends apigateway.IResource>(resource: T): T =>
+    addBrowserPreflight(resource, gateway.widgetPreflight);
   const proxyOf = (
     parent: apigateway.IResource, integration: apigateway.LambdaIntegration,
     methodOptions: apigateway.MethodOptions = authMethodOptions,
@@ -249,16 +253,16 @@ export function addApiRoutes(stack: cdk.Stack, gateway: ApiGateway, targets: Rou
     // squeeze a third party's page. See publicWidgetReadThrottle for the full
     // argument before deleting either entry as duplicative.
     const publicFeedbackFormMethods = [
-      cors(feedbackFormItem.addResource('config')).addMethod('GET', feedbackFormIntegration),
-      cors(feedbackFormItem.addResource('submit')).addMethod('POST', feedbackFormIntegration,
+      widgetCors(feedbackFormItem.addResource('config')).addMethod('GET', feedbackFormIntegration),
+      widgetCors(feedbackFormItem.addResource('submit')).addMethod('POST', feedbackFormIntegration,
         publicBodyValidation(api, 'FeedbackFormSubmission')),
       // The widget's funnel beacons (`opened`, `left`; 7.55.00's AI review, round 2): their own route and throttle, so
       // a beacon never spends the submit route's limit, which is for responses only. Bounded by the submission's
       // lenient model since 7.556.00 (their strict one folded, a resource back): the handler refuses every body that
       // one refused, as it already did for the widget's text/plain beacons (test_public_body_models_parity.py).
-      cors(feedbackFormItem.addResource('events')).addMethod('POST', feedbackFormIntegration,
+      widgetCors(feedbackFormItem.addResource('events')).addMethod('POST', feedbackFormIntegration,
         publicBodyValidation(api, 'FeedbackFormSubmission')),
-      cors(feedbackFormItem.addResource('iframe')).addMethod('GET', feedbackFormIntegration),
+      widgetCors(feedbackFormItem.addResource('iframe')).addMethod('GET', feedbackFormIntegration),
     ];
     for (const publicMethod of publicFeedbackFormMethods) {
       acknowledgeNagOnResource(publicMethod, publicFeedbackEndpointSuppressions);

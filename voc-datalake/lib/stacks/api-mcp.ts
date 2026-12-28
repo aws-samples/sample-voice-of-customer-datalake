@@ -7,7 +7,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { ApiStackContext } from './api-context';
-import { BROWSER_PREFLIGHT, CORS_EXPOSE_HEADERS_VALUE, gatewayErrorCorsHeaders, restApiBaseUrl, type ApiGateway } from './api-gateway';
+import { CORS_EXPOSE_HEADERS_VALUE, gatewayErrorCorsHeaders, restApiBaseUrl, type ApiGateway } from './api-gateway';
 import { addMcpOAuth, mcpResourceMetadataUrl } from './api-mcp-oauth';
 import { GlobalMcp } from './global-mcp';
 
@@ -109,7 +109,9 @@ export function createMcpApi(ctx: ApiStackContext, gateway: ApiGateway, delegate
   // Global MCP endpoint (/mcp/global) + personal token API (/connect/tokens) — global-mcp.ts.
   const globalMcp = new GlobalMcp(stack, 'GlobalMcp', {
     uniqueName: (baseName) => ctx.uniqueName(baseName),
-    createApiLambdaCode, apiLayer, allowedOrigin, mcpResource, authMethodOptions, browserPreflight: BROWSER_PREFLIGHT,
+    createApiLambdaCode, apiLayer, allowedOrigin, mcpResource, authMethodOptions,
+    // The site's origin: the handler refuses a present Origin that is not the app's (its DNS-rebinding guard).
+    browserPreflight: gateway.sitePreflight,
     mcpMethodOptionsFor: (handler) => mcpAuthorizerOptions(stack, handler),
     apiRoot: api.root, projectsTable, jobsTable, kmsKey, userPool, workspacesTable: ctx.props.workspacesTable,
     domainFunctions: {

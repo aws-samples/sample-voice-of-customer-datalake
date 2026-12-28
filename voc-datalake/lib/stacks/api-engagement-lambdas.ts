@@ -25,6 +25,7 @@ import { OPS_ALERTS_NAG_REASON, opsAlertsWiring } from './dlq-alarms';
 import { grantLogsDiagnostics } from './api-logs-diagnostics';
 import { readsCustomModelRegistry } from '../utils/custom-models';
 import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
+import { PUBLIC_WIDGET_ORIGIN } from './api-gateway';
 
 export interface EngagementLambdas {
   logsLambda: lambda.Function;
@@ -304,14 +305,15 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
       // Two origins since 8.00.00 (shared/public_route_cors.py). ALLOWED_ORIGIN is the site's origin, as every
       // other API Lambda's (`allowedOrigin`: `isDev ? '*' : https://<frontend>`), so the signed-in form routes
       // (/feedback-forms, /{form_id}, /submissions, /stats, results, responses, import, report) never answer '*'.
-      // PUBLIC_ALLOWED_ORIGIN is '*', DELIBERATELY, and answered only on the four public routes
+      // PUBLIC_ALLOWED_ORIGIN is '*' (PUBLIC_WIDGET_ORIGIN), DELIBERATELY, and answered only on the four public routes
       // (/feedback-forms/{form_id}/config, /submit, /events, /iframe): lambda/api/static/feedback-widget.js fetches
       // them from the CUSTOMER's own site, a domain this stack has never heard of and cannot enumerate, so any single
       // value would break every embed. It moves for no context (`-c environment=dev` changes ALLOWED_ORIGIN only).
-      // The preflight of every route is API Gateway's mock (BROWSER_PREFLIGHT, api-gateway.ts), and a CORS header
+      // The preflight of every route is API Gateway's mock (browserPreflight, api-gateway.ts), answering the same two
+      // origins (the public routes PUBLIC_WIDGET_ORIGIN, the signed-in ones the site's), and a CORS header
       // never grants access to a caller that is not a browser: the signed-in routes carry the Cognito authorizer.
       ALLOWED_ORIGIN: allowedOrigin,
-      PUBLIC_ALLOWED_ORIGIN: '*',
+      PUBLIC_ALLOWED_ORIGIN: PUBLIC_WIDGET_ORIGIN,
       POWERTOOLS_SERVICE_NAME: 'voc-feedback-form-api',
       LOG_LEVEL: 'INFO',
     },

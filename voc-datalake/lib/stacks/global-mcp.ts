@@ -118,7 +118,7 @@ export interface GlobalMcpProps {
   mcpMethodOptionsFor: (handler: lambda.IFunction) => apigateway.MethodOptions;
   /** Cognito options every signed-in route uses. */
   authMethodOptions: apigateway.MethodOptions;
-  /** The CORS preflight of a method-bearing resource (BROWSER_PREFLIGHT in api-gateway.ts). */
+  /** The CORS preflight of a method-bearing resource: the site's origin (`sitePreflight`, api-gateway.ts). */
   browserPreflight: apigateway.CorsOptions;
   apiRoot: apigateway.IResource;
   projectsTable: dynamodb.ITable;
