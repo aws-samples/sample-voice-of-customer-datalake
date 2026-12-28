@@ -320,7 +320,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'PRIORITIZATION': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'ROW#row_fam2', project_id='proj_fam'),
     # (8.00.00, G164) The ballots' own partition: a signed-in reviewer's ballot written since, and the move's marker.
     'ballots_pk': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'BALLOT#row_fam#user:sub-fam2', impact=5),
-    'PRIORITIZATION_BALLOTS': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION_BALLOTS', 'MOVED'),
+    # (G164's done marker, ``MOVED`` in that partition, is the same family: shared/prioritization_ballots.py
+    # ``moved_key`` builds its key with ``ballots_pk``.)
     # Its room votes (7.301.00): a session, a row's open-vote pointer, and an anonymous ballot beside the row.
     'session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION', 'SESSION#vs_fam', status='open'),
     'open_row_session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION_ROW', 'ROW#row_fam', session_id='vs_fam'),

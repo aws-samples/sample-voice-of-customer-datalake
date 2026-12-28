@@ -125,10 +125,15 @@ def aws():
                 patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE), \
                 patch.object(handler, 'JOBS_TABLE', JOBS_TABLE), \
                 patch.object(handler, 'CONVERSATIONS_TABLE', ''), patch.object(handler, 'MEMORY_TABLE', ''), \
+                patch.object(handler, 'AGENTS_TABLE', ''), \
                 patch.object(handler, 'USER_POOL_ID', NOBODY_POOL), \
                 patch.object(handler, 'get_cognito_idp_client', return_value=NobodyDirectory()):
             # No voc-conversations or voc-memory (lambda/conftest.py names the former for the whole suite): an erasure
             # by email deletes a resolved person's own rows there only in test_person_own_data.py (8.00.00, W7b).
+            # No voc-agents either, whatever another suite's conftest set (lambda/agents/test/conftest.py names it at
+            # collection, so a whole run imports this handler with it): its walks (the people fields, 8.00.00 G90's
+            # run journals) run where a test makes the table and names it (test_agent_people_fields.py, the
+            # engineering tests).
             # A user pool that names nobody (7.170.00): every erasure by email walks the prioritization boards'
             # ballots phase (walked, complete, nothing changed). A test that needs accounts names its own pool
             # (test_board_ballots.py's ``pool``, the engineering tests' ``engineering``); one with no pool patches
