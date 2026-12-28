@@ -29,7 +29,7 @@ from typing import Any, Final
 from shared.aws import consistent_item
 from shared.workspace_ids import is_workspace_id
 
-__all__ = ['StaleDayRecorder', 'read_stale_days', 'record_days', 'record_stale_days', 'stale_days_key',
+__all__ = ['StaleDayRecorder', 'read_stale_days', 'record_days', 'record_stale_days',
            'take_out_stale_days']
 
 #: The delete job rows' partition (shared/workspace_deletes.py ``JOB_PARTITION``, LOCKSTEP: test_stale_counter_days.py).

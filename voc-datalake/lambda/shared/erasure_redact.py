@@ -33,7 +33,7 @@ import re
 from collections.abc import Mapping
 from typing import Final
 
-__all__ = ['PLACEHOLDER', 'LiteralRedactor']
+__all__ = ['LiteralRedactor']
 
 #: What the erased value becomes in free text.
 PLACEHOLDER: Final = '[removed]'
@@ -42,7 +42,7 @@ _BEFORE: Final = r'(?<![\w.%+\-])'
 #: After a match: nothing that continues it on its right (a ``.`` only when another word character follows it).
 _AFTER: Final = r'(?![\w\-]|\.\w)'
 #: A file name's extension (``LiteralRedactor.file_name``): its last ``.`` and up to eight letters or digits, at the end.
-_EXTENSION: Final = re.compile(r'\.[A-Za-z0-9]{1,8}$')
+_EXTENSION: Final = re.compile(r'\.[A-Za-z0-9]{1,8}\Z')
 
 
 def _split_extension(value: object) -> tuple[str, str] | None:

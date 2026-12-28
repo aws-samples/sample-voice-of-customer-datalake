@@ -32,7 +32,7 @@ from shared.memory_store import MEMORY_SK_PREFIX, encode_embedding
 from shared.scoped_keys import named_in
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
 
-__all__ = ['KIND_REEMBED', 'process', 'reembed_message', 'request']
+__all__ = ['KIND_REEMBED', 'process', 'request']
 
 KIND_REEMBED: Final = 'reembed'
 QUEUE_ENV: Final = 'MEMORY_EXTRACT_QUEUE_URL'

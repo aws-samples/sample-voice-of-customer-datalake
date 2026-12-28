@@ -59,7 +59,7 @@ from shared.scoped_query import iter_partition
 from shared.workspace_config import get_scoped_item
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['AUTHOR_DELETED_AT', 'OBJECTS_KEPT', 'delete_persona_objects', 'mark_persona_threads']
+__all__ = ['delete_persona_objects', 'mark_persona_threads']
 
 #: The mark a deleted persona's review thread carries: when its persona was deleted.
 AUTHOR_DELETED_AT: Final = 'author_deleted_at'

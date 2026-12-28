@@ -126,7 +126,6 @@ __all__ = [
     'request_delete',
     'require_hard_delete',
     'resume_delete',
-    'start_replay',
     'write_rebuild_state',
 ]
 

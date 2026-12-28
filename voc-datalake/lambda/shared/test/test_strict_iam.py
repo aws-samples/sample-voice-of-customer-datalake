@@ -10,8 +10,11 @@ from botocore.exceptions import ClientError
 
 from shared.test import strict_iam
 
-#: The roles of the manifest that hold a delete, each pinned to its partitions by its own CDK suite.
-PINNED_DELETERS = frozenset({'BriefingWorkerBriefingRole'})
+#: The roles of the manifest that hold a delete, each pinned to its partitions by its own CDK suite: the brief
+#: worker's citation index rows (briefing-worker.test.ts; 8.00.00 W7b) and the agents API's permanent delete of a
+#: workspace's archived agent or workflow (8.00.00 G118; one workspace id's partitions, lib/stacks/api-agents-delete.ts,
+#: memory-agents-stack.test.ts PINNED_DELETES, lib/customer-data-deletes.test.ts).
+PINNED_DELETERS = frozenset({'BriefingWorkerBriefingRole', 'AgentsLambdaRole'})
 
 
 def test_the_manifest_names_existing_entry_modules_and_known_tables() -> None:
@@ -19,8 +22,7 @@ def test_the_manifest_names_existing_entry_modules_and_known_tables() -> None:
     for role, spec in manifest['roles'].items():
         assert (strict_iam.LAMBDA_ROOT / spec['entry']).is_file(), role
         assert set(spec['grants']) <= set(manifest['tables']), role
-        # No delete but the brief worker's, pinned by its own suite to its citation index's rows
-        # (lib/stacks/briefing-worker.test.ts; 8.00.00 W7b): a brief row is never deleted.
+        # No delete but the pinned deleters' (a brief row is never deleted; an agent's rows only once archived).
         deletes = 'dynamodb:DeleteItem' in {a for actions in spec['grants'].values() for a in actions}
         assert deletes == (role in PINNED_DELETERS), role
 

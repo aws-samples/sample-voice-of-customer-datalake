@@ -34,7 +34,7 @@ from shared.dynamo_values import json_count
 from shared.retention import ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER
 from shared.timestamps import now_iso
 
-__all__ = ['AccountsRefused', 'applies', 'erase_accounts', 'invoke_users']
+__all__ = ['applies', 'erase_accounts', 'invoke_users']
 
 #: The tombstones' source and partition (``AUDIT#tombstone#accounts``).
 SOURCE: Final = 'accounts'

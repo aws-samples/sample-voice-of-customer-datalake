@@ -42,7 +42,7 @@ from shared.project_access import ADMIN_GROUP
 from shared.retention import ERASURE_JOB_PK
 from shared.timestamps import now_iso
 
-__all__ = ['EVENT_KEY', 'handle', 'is_erasure_event']
+__all__ = ['handle', 'is_erasure_event']
 
 #: The event's one key (the handler routes it before API Gateway's resolver).
 EVENT_KEY: Final = identity_rows.ACCOUNTS_EVENT_KEY

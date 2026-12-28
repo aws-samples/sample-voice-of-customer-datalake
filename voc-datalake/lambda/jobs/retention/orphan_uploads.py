@@ -30,7 +30,7 @@ from shared import retention
 from shared.raw_versions import raw_root
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['PHASE', 'UPLOAD_FOLDERS', 'OrphanUploads', 'applies']
+__all__ = ['PHASE', 'OrphanUploads', 'applies']
 
 PHASE: Final = 'orphan_uploads'
 #: The CSV / JSON upload folders below a scope's raw root (shared/retention.py ``_WHOLE_UPLOAD_PREFIXES``).

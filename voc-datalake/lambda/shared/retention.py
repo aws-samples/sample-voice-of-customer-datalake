@@ -143,7 +143,6 @@ __all__ = [
     'item_source',
     'migration_copy_key',
     'object_head',
-    'other_archive_folders',
     'raw_source_prefix',
     'retention_cutoffs',
     'retention_filter',

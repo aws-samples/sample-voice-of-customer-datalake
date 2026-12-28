@@ -93,7 +93,7 @@ if TYPE_CHECKING:
 __all__ = [
     'EFFORTS', 'FIELD_ORDER', 'OPEN', 'Actor', 'ContextState', 'accept', 'context_state', 'count_extract', 'dismiss',
     'forget_source', 'latest_row', 'new_proposal_key', 'note_lock_job', 'person_typed', 'proposal_dto',
-    'put_proposal', 'release_lock', 'take_lock', 'text_of', 'write_context', 'written_by',
+    'put_proposal', 'release_lock', 'take_lock', 'write_context', 'written_by',
 ]
 
 #: The 12 fields in the form's PRD-block order (shared/product_fields.py).

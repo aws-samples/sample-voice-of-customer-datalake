@@ -42,7 +42,7 @@ from shared.whole_file_rows import REWRITABLE_EXTENSIONS, without_rows
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['FILES_REWRITTEN_COUNTER', 'MAX_REWRITE_BYTES', 'FileRewriter', 'work_key']
+__all__ = ['FileRewriter']
 
 FILES_REWRITTEN_COUNTER: Final = retention.FILES_REWRITTEN_COUNTER
 #: The largest file a run rewrites (read whole into the worker's memory, 512 MB): the uploads' own bounds are below it

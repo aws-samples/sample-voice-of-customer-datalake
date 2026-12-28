@@ -23,7 +23,7 @@ ENV_FIELD: Final = 'env'
 MAX_DAYS: Final = 9999
 DATE_BASES: Final = ('imported', 'review')
 #: A BCP 47 tag as the SPA sends it (``en``, ``pt-BR``, ``zh``): at most 16 characters, the event's bound.
-_LANGUAGE_RE: Final = re.compile(r'^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$')
+_LANGUAGE_RE: Final = re.compile(r'^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\Z')
 ENV_MESSAGE: Final = ('env must be an object of days (0-9999), response_language (a language tag) and date_basis '
                       f'({" or ".join(DATE_BASES)})')
 

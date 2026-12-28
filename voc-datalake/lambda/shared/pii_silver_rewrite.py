@@ -34,7 +34,7 @@ from shared.pii_check import PII_PENDING_SINCE_FIELD, id_text
 from shared.timestamps import iso_text
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['MAX_TRIES', 'MODE', 'REWRITABLE_FIELDS', 'SilverRewrite', 'parse_rewrite', 'rewrite_event',
+__all__ = ['MAX_TRIES', 'MODE', 'SilverRewrite', 'parse_rewrite', 'rewrite_event',
            'rewrite_request']
 
 #: voc-retention's mode for the request.

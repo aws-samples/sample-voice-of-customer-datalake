@@ -71,8 +71,7 @@ from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['Outcome', 'RecheckDeps', 'marked_update', 'recheck_stamp', 'recheck_update',
-           'rechecked_fields', 'run_recheck', 'send_recheck']
+__all__ = ['RecheckDeps', 'marked_update', 'rechecked_fields', 'run_recheck', 'send_recheck']
 
 Outcome = Literal['gone', 'clear', 'passed', 'retry', 'expired']
 

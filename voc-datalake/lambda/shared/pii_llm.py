@@ -31,7 +31,7 @@ from shared.pii_redaction import COMPREHEND_PII_LANGUAGES, PLACEHOLDERS, EntityM
 from shared.prompt_safety import neutralise_tags
 
 __all__ = [
-    'Entities', 'ModelCall', 'enrichment_model_call', 'model_entities', 'model_redacted_message', 'needs_model',
+    'ModelCall', 'enrichment_model_call', 'model_entities', 'model_redacted_message', 'needs_model',
     'redact_entities', 'texts_of',
 ]
 

@@ -81,7 +81,7 @@ from shared.source_profiles import load_source_settings, profile_for
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['MODE', 'MODEL_SURFACE', 'SilverPassOwed', 'SilverRedactionFailed', 'handle', 'silver_model_call']
+__all__ = ['MODE', 'handle']
 
 #: The record's store and action (never content), and its actor: no person, the deployment's own rule.
 STORE: Final = 'silver'

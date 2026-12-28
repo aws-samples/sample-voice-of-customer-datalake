@@ -49,7 +49,7 @@ from shared.tables import configured_table, get_workspaces_table
 from shared.workspace import put_workspace_audit_row
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, agent_pk, agent_run_pk, workflow_pk, ws_table
 
-__all__ = ['AGENT_DELETED', 'WORKFLOW_DELETED', 'delete_agent', 'delete_workflow', 'wants_permanent']
+__all__ = ['delete_agent', 'delete_workflow', 'wants_permanent']
 
 #: The query parameter that asks for the delete for good, and the words it takes (any case; absent = the archive).
 PERMANENT_PARAM: Final = 'permanent'

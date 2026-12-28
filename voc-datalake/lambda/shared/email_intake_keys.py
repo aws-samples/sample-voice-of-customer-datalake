@@ -49,8 +49,6 @@ __all__ = [
     'DIRECTORY_MARGIN',
     'DOMAIN_BUCKET_PREFIX',
     'INBOUND_RAW_PREFIX',
-    'INBOUND_RETENTION',
-    'RAW_COPIES_FIRST_MONTH',
     'SENDER_TTL',
     'content_tail',
     'copies_tail',

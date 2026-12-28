@@ -42,7 +42,7 @@ from shared.retention import PRODUCT_TEXT_COUNTER
 from shared.scoped_query import SK_EQUALS
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, OutOfScopeError, WorkspaceScope
 
-__all__ = ['PRODUCT_TEXT_ATTRIBUTES', 'PRODUCT_TEXT_UPDATE_ATTRIBUTES', 'ProductTextEraser']
+__all__ = ['ProductTextEraser']
 
 #: The attributes of each product row kind whose text an erasure rewrites (the module docstring).
 PRODUCT_TEXT_ATTRIBUTES: Final = {

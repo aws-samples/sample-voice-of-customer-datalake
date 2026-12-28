@@ -25,7 +25,7 @@ from boto3.dynamodb.conditions import Key
 from shared.digests import sha256_hex
 from shared.timestamps import now_iso
 
-__all__ = ['ACCOUNTS_EVENT_KEY', 'IDENTITY_PREFIX', 'MAX_REMEMBERED', 'forget', 'identity_partition', 'remember', 'remembered']
+__all__ = ['ACCOUNTS_EVENT_KEY', 'forget', 'remember', 'remembered']
 
 IDENTITY_PREFIX: Final = 'IDENTITY#'
 #: The one key of voc-retention's request to the users API to delete an erased person's accounts (jobs/retention/

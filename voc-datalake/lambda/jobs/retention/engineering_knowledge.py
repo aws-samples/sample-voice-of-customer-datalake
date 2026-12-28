@@ -59,7 +59,7 @@ from shared.retention import ENGINEERING_ACTORS_COUNTER, FREE_TEXT_COUNTER
 from shared.scoped_query import SK_BEGINS
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['REPO_FIELDS', 'TEXT_FIELDS', 'knowledge_start', 'knowledge_step', 'repo_partition']
+__all__ = ['knowledge_start', 'knowledge_step']
 
 #: The attributes of a connection's rows that name a person (the module docstring). LOCKSTEP with
 #: lib/stacks/retention-engineering-knowledge.ts ``KNOWLEDGE_PERSON_ATTRIBUTES`` (the keys beside them).

@@ -44,13 +44,9 @@ from shared.feedback_types import FEEDBACK_TYPE_KEY
 
 __all__ = [
     'BAND_RANK',
-    'CUE_FALLBACK_LANGUAGE',
-    'PRODUCT_CUE_WORDS',
     'USEFULNESS_BANDS',
     'USEFULNESS_FIELD',
     'USEFULNESS_UNRATED',
-    'cue_language',
-    'has_product_cue',
     'item_usefulness',
     'stored_band',
 ]

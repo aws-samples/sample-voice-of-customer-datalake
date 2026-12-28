@@ -73,7 +73,7 @@ from shared.row_ids import HEX32_RE
 from shared.timestamps import now_iso
 from shared.ws_repo import WATERMARK_PARTITION, WorkspaceScope
 
-__all__ = ['CONTENT_ROWS_COUNTER', 'COPIES_COUNTER', 'INBOUND_BUCKET_ENV', 'STORE_WATERMARKS', 'EmailCopies',
+__all__ = ['STORE_WATERMARKS', 'EmailCopies',
            'inbound_bucket']
 
 #: The inbound bucket's name (lib/stacks/retention-email-copies.ts sets it with the email inbox).

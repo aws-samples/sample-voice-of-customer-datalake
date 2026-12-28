@@ -39,7 +39,7 @@ from shared.silver_provenance import silver_item_prefix
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
 
-__all__ = ['FIELDS', 'SILVER_COUNTER', 'SilverHistory', 'SilverVersionsNotDeleted', 'for_run', 'kept_body',
+__all__ = ['FIELDS', 'SilverHistory', 'for_run', 'kept_body',
            'versions_by_key']
 
 #: The erasure fields an in-place change can replace (shared/silver_people.py): a ``source_id`` never changes.

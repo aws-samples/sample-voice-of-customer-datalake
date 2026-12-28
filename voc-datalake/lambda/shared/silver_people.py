@@ -24,7 +24,7 @@ from typing import Any, Final
 from shared.dynamo_values import text_or_none
 from shared.source_policy import EMAIL_METADATA_FIELDS
 
-__all__ = ['EMAIL_FIELDS', 'REPLACED_PEOPLE_FIELD', 'replaced_people_marker']
+__all__ = ['REPLACED_PEOPLE_FIELD', 'replaced_people_marker']
 
 #: The item's attribute naming the person fields an in-place change replaced (the feedback catalogue's entry).
 REPLACED_PEOPLE_FIELD: Final = 'replaced_person_fields'

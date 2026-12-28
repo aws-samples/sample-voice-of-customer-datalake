@@ -35,7 +35,7 @@ from shared.logging import logger
 from shared.retention import ERASURE_JOB_PREFIX
 from shared.workspace import WorkspaceContext
 
-__all__ = ['ORIGIN', 'RETENTION_FUNCTION_ENV', 'start_supports_erasure', 'stored_address']
+__all__ = ['start_supports_erasure', 'stored_address']
 
 RETENTION_FUNCTION_ENV: Final = 'RETENTION_FUNCTION'
 #: What the job row says started it (beside ``started_by``): a participant's erasure by id.

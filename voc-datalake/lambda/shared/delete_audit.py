@@ -77,7 +77,7 @@ if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
 __all__ = [
-    'DELETE_NOT_RECORDED_CODE', 'DeleteNotRecorded', 'actor_from_event', 'delete_target', 'record_before_delete',
+    'DELETE_NOT_RECORDED_CODE', 'actor_from_event', 'delete_target', 'record_before_delete',
     'record_delete_first', 'record_delete_once', 'refuse_unrecorded_delete', 'scoped_record_id', 'workspace_of',
     'workspace_twin',
 ]

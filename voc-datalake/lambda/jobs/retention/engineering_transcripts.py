@@ -60,7 +60,7 @@ from shared.project_walk import checked_key, merged, query_page, sort_key
 from shared.scoped_query import SK_EQUALS
 from shared.timestamps import second_stamp
 
-__all__ = ['DAYS_ENV', 'DEFAULT_DAYS', 'KIND', 'MODE', 'TranscriptDeleteFailed', 'handle', 'lifetime_days']
+__all__ = ['MODE', 'handle', 'lifetime_days']
 
 MODE: Final = 'engineering_transcripts'
 #: The worker's variable naming the lifetime in days (lib/stacks/retention-engineering-transcripts.ts).

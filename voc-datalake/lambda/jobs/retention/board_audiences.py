@@ -45,7 +45,7 @@ from shared.ingest_tables import scoped_calls
 from shared.participants_settings import board_audience_key
 from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope
 
-__all__ = ['AudienceEraser', 'AudienceKeptChanging', 'board_condition', 'is_board', 'workspace_boards']
+__all__ = ['AudienceEraser', 'board_condition', 'is_board', 'workspace_boards']
 
 #: A board row's partition (``BOARD#{id}``, under ``WS#{ws}#`` in a workspace) and sort key.
 _BOARD_PREFIX: Final = board_key('')['pk']

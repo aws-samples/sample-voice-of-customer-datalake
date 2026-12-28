@@ -30,7 +30,7 @@ from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
 from shared.raw_versions import parse_item_key, raw_root
 
-__all__ = ['ALSO_ARCHIVED_ON', 'ARCHIVED_MORE', 'MAX_ARCHIVE_FOLDERS', 'archive_folder', 'link_archive']
+__all__ = ['link_archive']
 
 #: The attributes are shared/retention.py's, which deletes what they name (``other_archive_folders``).
 ALSO_ARCHIVED_ON: Final = retention.ALSO_ARCHIVED_ON

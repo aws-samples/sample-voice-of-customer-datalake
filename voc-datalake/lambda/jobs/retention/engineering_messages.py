@@ -33,7 +33,7 @@ from typing import Any, Final
 
 from shared.erasure_redact import LiteralRedactor
 
-__all__ = ['MESSAGE', 'PREFIX', 'READ', 'Rewrite', 'names', 'rewrite']
+__all__ = ['MESSAGE', 'PREFIX', 'READ', 'names', 'rewrite']
 
 #: A run's conversation rows (engineering/conversation/store.py ``MSG#<seq>``) and the attribute that keeps a message.
 PREFIX: Final = 'MSG#'

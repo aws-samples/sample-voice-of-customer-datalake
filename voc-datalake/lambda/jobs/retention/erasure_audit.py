@@ -63,7 +63,7 @@ from shared.start_outcome import STARTED
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD
 
-__all__ = ['ADDRESS_HASH', 'STARTED', 'STARTED_PK', 'address_hash', 'effective', 'erasure_runs', 'hashes',
+__all__ = ['ADDRESS_HASH', 'address_hash', 'effective', 'erasure_runs', 'hashes',
            'same_address', 'write_started']
 
 STARTED_PK: Final = 'AUDIT#retention_started'

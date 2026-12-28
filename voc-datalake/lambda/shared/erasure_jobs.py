@@ -41,8 +41,6 @@ from shared.source_erasure import STALE_AFTER, LockWrite, last_moved, put_free_l
 from shared.ws_repo import WorkspaceScope, WorkspaceTable, erasure_job_pk, ws_table
 
 __all__ = [
-    'NOT_STARTED_ERROR',
-    'STALLED_ERROR',
     'WorkspaceErasureRunning',
     'acquire_lock',
     'acquire_workspace_lock',

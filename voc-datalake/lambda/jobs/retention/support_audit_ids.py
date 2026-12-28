@@ -55,7 +55,7 @@ from shared.retention import AUDIT_IDS_REPLACED_COUNTER, UNSCOPED_ROW_COUNTER
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['PAGE', 'REPLACED_ATTRIBUTES', 'SupportAuditIds', 'applies']
+__all__ = ['SupportAuditIds', 'applies']
 
 #: The delete record kind of a +1 (shared/feature_requests_routes.py ``delete_support_route``).
 SUPPORT_RECORD_KIND: Final = 'feature_request_support'

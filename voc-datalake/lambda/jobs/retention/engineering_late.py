@@ -33,7 +33,7 @@ from typing import Any, Final
 from jobs.retention.item_walk import RECHECK
 from shared.timestamps import UTC_SECOND_FORMAT
 
-__all__ = ['KEYS', 'LATE', 'MAX_RECHECK', 'RECHECK', 'RECHECK_OVER', 'SINCE', 'after_since', 'checked',
+__all__ = ['KEYS', 'LATE', 'SINCE', 'after_since', 'checked',
            'listing_condition', 'noted_clean', 'stamp', 'start']
 
 #: The part's late-pass keys (the module docstring).

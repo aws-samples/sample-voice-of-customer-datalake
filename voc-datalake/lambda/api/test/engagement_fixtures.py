@@ -4,7 +4,8 @@
 aggregates tables, points the engagement modules at them, and replaces the two calls
 that leave the process: SES (``participant_mailer.get_sesv2_client``) and the async
 self-invoke (``participants_send.invoke_lambda_async``), both MagicMocks the tests read; the
-enrichment self-invoke (``feature_requests_enrich.invoke_lambda_async``) is ``enrich_invoke``.
+enrichment self-invoke (``feature_requests_enrich.invoke_lambda_async``) is ``enrich_invoke``, and voc-retention's
+start by a person's erasure (``participants_routes.invoke_lambda_async``, G103) is ``retention_invoke``.
 ``call`` drives the real handler through an API Gateway REST event as one of the
 callers below (app admin, app user, board user, outsider pool).
 """
@@ -56,6 +57,9 @@ class World:
     invoke: MagicMock
     # The enrichment self-invoke (shared/feature_requests_enrich.py), apart from the ask sends.
     enrich_invoke: MagicMock = field(default_factory=MagicMock)
+    # (8.00.00, G103) voc-retention's async start, of the boards erasure a person's erasure by id begins
+    # (shared/participant_supports.py), apart from the ask sends.
+    retention_invoke: MagicMock = field(default_factory=MagicMock)
 
 
 def _seed(projects: Any, aggregates: Any) -> None:
@@ -72,7 +76,8 @@ def engagement_world(**env: str) -> Generator[World, None, None]:
     """moto tables + patched AWS edges for one test (``env`` overrides the Lambda environment)."""
     values = {'PARTICIPANTS_TABLE': 'participants', 'FEATURE_REQUESTS_TABLE': 'requests',
               'EMAIL_FROM': EMAIL_FROM, 'FRONTEND_URL': FRONTEND, 'APP_USER_POOL_ID': APP_POOL,
-              'BOARD_USER_POOL_ID': BOARD_POOL, 'ENGAGEMENT_FUNCTION': 'voc-engagement-api', **env}
+              'BOARD_USER_POOL_ID': BOARD_POOL, 'ENGAGEMENT_FUNCTION': 'voc-engagement-api',
+              'RETENTION_FUNCTION': 'voc-retention', **env}
     from shared import engagement_config
     with mock_aws(), patch.dict(os.environ, values):
         resource = boto3.resource('dynamodb', region_name='us-east-1')
@@ -88,6 +93,8 @@ def engagement_world(**env: str) -> Generator[World, None, None]:
         with patch('shared.engagement_config.get_dynamodb_resource', return_value=resource), \
                 patch('shared.engagement_config.get_aggregates_table', return_value=world.aggregates), \
                 patch('shared.participants_ask_routes.get_aggregates_table', return_value=world.aggregates), \
+                patch('shared.participants_routes.get_aggregates_table', return_value=world.aggregates), \
+                patch('shared.participants_routes.invoke_lambda_async', world.retention_invoke), \
                 patch('shared.engagement_identity.get_projects_table', return_value=world.projects), \
                 patch('shared.participant_mailer.get_sesv2_client', return_value=world.ses), \
                 patch('shared.participants_send.invoke_lambda_async', world.invoke), \

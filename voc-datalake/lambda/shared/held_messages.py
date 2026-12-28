@@ -36,7 +36,7 @@ from shared.aggregates_check import TOO_LARGE
 from shared.aws import cancelled_by_condition
 from shared.ws_repo import WorkspaceControlRows, WorkspaceScope, control_partition, control_query
 
-__all__ = ['HeldMessage', 'HeldPage', 'ReplayCounts', 'held_key', 'held_message', 'held_page', 'hold_message',
+__all__ = ['HeldMessage', 'ReplayCounts', 'held_message', 'held_page', 'hold_message',
            'replay_rows']
 
 #: The held rows' sort key prefix in ``WS#{ws}``.

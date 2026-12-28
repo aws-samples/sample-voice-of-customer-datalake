@@ -23,7 +23,7 @@ from typing import Final
 from shared.aws import get_ssm_client
 from shared.exceptions import ConfigurationError
 
-__all__ = ['DIGEST_KEY_PARAMETER_ENV', 'KEY_BYTES', 'address_digest', 'keyed_digest', 'read_key']
+__all__ = ['address_digest', 'keyed_digest']
 
 DIGEST_KEY_PARAMETER_ENV: Final = 'DIGEST_KEY_PARAMETER'
 #: The key's length, in bytes (``crypto.randomBytes(32)`` in the custom resource).

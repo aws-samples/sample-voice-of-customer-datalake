@@ -39,7 +39,7 @@ from shared.timestamps import now_iso
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import WorkspaceScope, message_scope
 
-__all__ = ['OBJECTS_LEFT', 'RETRY_ACTION', 'after_sweep', 'is_retry_event', 'run']
+__all__ = ['after_sweep', 'is_retry_event', 'run']
 
 RETRY_ACTION: Final = 'project_objects_retry'
 #: The ``META`` tombstone's count of each kind of object the delete could not remove.
