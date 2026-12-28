@@ -29,13 +29,13 @@ A deployment created on 8.00.00 or later stored every item under its new key: it
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.dynamodb_errors import is_conditional_check_failure
-from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition, item_key
+from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition, item_key, source_partition
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.logging import logger
 from shared.review_date_index import mark_key as review_index_mark_key
@@ -51,6 +51,7 @@ __all__ = [
     'REKEYED_TO',
     'REKEY_OF',
     'copy_of',
+    'first_of_review',
     'is_moved_original',
     'is_rekey_copy',
     'is_rekey_write',
@@ -61,8 +62,11 @@ __all__ = [
     'mirror_update',
     'moved_original_of',
     'one_per_review',
+    'read_partitions',
     'rekey_done',
     'reset_cache',
+    'scope_partitions',
+    'unmoved_query',
 ]
 
 #: On a copy: the original's ``{pk, sk}``.
@@ -194,6 +198,52 @@ def one_per_review(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             seen.add(feedback_id)
         kept.append(dict(row))
     return kept
+
+
+def scope_partitions(scope: WorkspaceScope | None, source_platform: str, *old_sources: str,
+                     aggregates: Any = None) -> list[str]:
+    """The base-table partitions a reader of ``source_platform``'s items in ``scope`` reads: its new one
+    (``SOURCE#{source_platform}``) once the scope is done; until then also each old one an item may still be keyed
+    under (``old_sources``: the brands it was filed under before 8.00.00), new first, each once."""
+    new = source_partition(scope, source_platform)
+    if rekey_done(scope, table=aggregates):
+        return [new]
+    return list(dict.fromkeys([new, *(source_partition(scope, old) for old in old_sources if old)]))
+
+
+def unmoved_query(query_kwargs: Mapping[str, Any]) -> dict[str, Any]:
+    """``query_kwargs`` reading no moved original: its string ``FilterExpression`` (if any) ANDed with
+    ``attribute_not_exists(rekeyed_to)``."""
+    kwargs = dict(query_kwargs)
+    unmoved = 'attribute_not_exists(#rekey_moved)'
+    existing = kwargs.get('FilterExpression')
+    kwargs['FilterExpression'] = f'({existing}) AND {unmoved}' if existing else unmoved
+    kwargs['ExpressionAttributeNames'] = {**(kwargs.get('ExpressionAttributeNames') or {}), '#rekey_moved': REKEYED_TO}
+    return kwargs
+
+
+def first_of_review(row: Mapping[str, Any], seen: set[str]) -> bool:
+    """Whether ``row`` is the first met of its review (``feedback_id``, added to ``seen``); a row with no id is."""
+    feedback_id = row.get('feedback_id')
+    if not isinstance(feedback_id, str) or not feedback_id:
+        return True
+    if feedback_id in seen:
+        return False
+    seen.add(feedback_id)
+    return True
+
+
+def read_partitions(partitions: list[str], read: Callable[[str, dict[str, Any]], Iterable[Mapping[str, Any]]],
+                    query_kwargs: dict[str, Any]) -> Iterator[Mapping[str, Any]]:
+    """Every row ``read(partition, query_kwargs)`` gives for ``partitions``, one per review: a single partition read as
+    it is; several with no moved original (``unmoved_query``) and one row per ``feedback_id`` (which the projection
+    must name), the first met (``first_of_review``)."""
+    if len(partitions) == 1:
+        yield from read(partitions[0], query_kwargs)
+        return
+    kwargs, seen = unmoved_query(query_kwargs), set[str]()
+    for partition in partitions:
+        yield from (row for row in read(partition, kwargs) if first_of_review(row, seen))
 
 
 def _view_get(table: Any, scope: WorkspaceScope | None, key: Mapping[str, str], **kwargs: Any) -> dict | None:

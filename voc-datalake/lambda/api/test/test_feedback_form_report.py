@@ -208,7 +208,9 @@ class TestComparingForms:
             status, out = _call(lambda_context, 'GET', f'/feedback-forms/{seeded}/compare',
                                 query={'with': ','.join(others)})
         assert status == 200, out
-        assert len(reads) == len(set(reads)) == 1
+        # each partition once: the brand's and, until the re-key is done, the new SOURCE#feedback_form (8.00.00)
+        assert len(reads) == len(set(reads)) == 2
+        assert set(reads) == {'SOURCE#Acme', 'SOURCE#feedback_form'}
         assert {point['form_id']: point['responses'] for point in out['points']} == {
             seeded: 9, **dict.fromkeys(others, 5)}
 

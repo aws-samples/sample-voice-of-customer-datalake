@@ -919,9 +919,10 @@ class TestSubmissionsStayInThePartitionTheStatsReadQueries:
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == 'Acme Rebranded'
+        # Until the re-key is done (8.00.00) the brand's partition is read beside the new SOURCE#feedback_form.
         assert (
             f"SOURCE#{enqueued['brand_name']}"
-            == feedback_form_handler._form_source_pk(form)
+            in feedback_form_handler._form_source_pks(form)
         )
 
     def test_no_other_module_derives_a_feedback_partition_from_the_brand(self):
@@ -1239,8 +1240,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         # (lambda/processor/handler.py: source_display = brand_name or
         # source_platform), which is the partition the read builds too.
         assert (
-            f"SOURCE#{enqueued['source_platform']}"
-            == feedback_form_handler._form_source_pk(form)
+            [f"SOURCE#{enqueued['source_platform']}"]
+            == feedback_form_handler._form_source_pks(form)
         )
 
 

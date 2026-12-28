@@ -93,7 +93,7 @@ from shared.exceptions import (
 )
 from shared.feedback_form_participants import record_form_response, resolve_form_participant
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE, archive_submission
-from shared.feedback_partitions import source_partition
+from shared.feedback_rekey import first_of_review, read_partitions, scope_partitions, unmoved_query
 from shared.form_contact_policy import hides_contacts, reader_rows
 from shared.form_settings_history import SETTINGS_HISTORY_PREFIX, changed_settings, settings_snapshot
 from shared.form_submission_cap import count_submission, daily_limit_view, limit_update, validated_daily_limit
@@ -311,7 +311,7 @@ DEFAULT_FORM_CONFIG = {
 # Fields that can be updated via PUT
 #
 # `brand_name` is deliberately absent, and that is a decision rather than an
-# omission: it is the form's partition key input (see _form_source_pk), so
+# omission: it is the form's partition key input (see _form_source_pks), so
 # editing it moves where this form's stats read looks WITHOUT moving the
 # submissions already stored under the old value — the exact stranding this
 # module's write/read agreement exists to prevent, only triggered by hand. A
@@ -636,7 +636,7 @@ def _anchor_form_brand(form_id: str, effective_brand: str, scope: WorkspaceScope
     build_form_item writes 'brand_name': BRAND_NAME, so a form created while
     BRAND_NAME was unset is stored with ''. For those records BOTH sides of the
     partition fall through to the live environment variable — the write's
-    `form.get('brand_name') or BRAND_NAME` and _form_source_pk's identical
+    `form.get('brand_name') or BRAND_NAME` and _form_source_pks's identical
     fallback. They agree at any instant, so nothing looks wrong, but the
     agreement is only as stable as the environment: rename the deployment and
     every submission collected before the rename becomes unreachable to the
@@ -1075,7 +1075,8 @@ def _stats_for_forms(items: list[dict], scope: WorkspaceScope | None) -> dict[st
     for item in items:
         form_id = item.get('form_id')
         if isinstance(form_id, str) and form_id:
-            form_ids_by_pk.setdefault(_form_source_pk(item, scope), []).append(form_id)
+            for partition in _form_source_pks(item, scope):
+                form_ids_by_pk.setdefault(partition, []).append(form_id)
             definitions[form_id] = _definition(item)
 
     tallies = {fid: _RatingTally(definitions[fid]) for ids in form_ids_by_pk.values() for fid in ids}
@@ -1539,7 +1540,7 @@ def _real_response_stored(form_id: str, stored: Mapping[str, Any], scope: Worksp
                                     'ProjectionExpression': 'feedback_id, is_test'}
     try:
         return any(not row.get('is_test') for row in
-                   _partition_rows(feedback_table, scope, _form_source_pk(dict(stored), scope), query_kwargs))
+                   _form_rows(feedback_table, scope, stored, query_kwargs))
     except Exception as e:
         logger.exception(f"Error reading the responses of form {form_id}: {type(e).__name__}")
         raise ServiceError('Failed to update form') from e
@@ -1980,7 +1981,7 @@ def _ingest(form_id: str, form: dict, routed: RoutedWorkspace | None, body: dict
     """Queue a submission for the processor, as a feedback item of the form's source channel."""
     scope = routed.scope if routed is not None else None
     # The FORM's brand, not the deployment's: the stats read builds its partition
-    # from the form's stored brand_name (_form_source_pk), so stamping BRAND_NAME
+    # from the form's stored brand_name (_form_source_pks), so stamping BRAND_NAME
     # here splits a form's submissions across two partitions the day the
     # deployment is renamed. `or` rather than a get() default because a stored ''
     # must take the fallback too — that is how the read side treats it. The
@@ -1988,7 +1989,7 @@ def _ingest(form_id: str, form: dict, routed: RoutedWorkspace | None, body: dict
     # writing under its OLD brand; _anchor_form_brand's docstring is the canonical
     # explanation of why that beats the alternative.
     #
-    # _form_source_pk, in this module, is the one brand-scoped read of the
+    # _form_source_pks, in this module, is the one brand-scoped read of the
     # feedback partition; every other reader scopes by source_platform. That is a
     # claim about other modules, so it is asserted by a test rather than trusted
     # here — see test_no_other_module_derives_a_feedback_partition_from_the_brand.
@@ -2029,7 +2030,7 @@ def _ingest(form_id: str, form: dict, routed: RoutedWorkspace | None, body: dict
         'ingested_at': now.isoformat(),
         # Resolved above, from the form record already loaded for the enabled
         # check: the form's own brand, so this submission lands in the partition
-        # _form_source_pk queries for the whole life of the form.
+        # _form_source_pks queries for the whole life of the form.
         'brand_name': effective_brand,
         'url': body.get('page_url'),
         'preset_category': preset_category,
@@ -2235,8 +2236,10 @@ def get_form_iframe(form_id: str):
 # Form Stats & Submissions
 # ============================================
 
-def _form_source_pk(form: dict, scope: WorkspaceScope | None = None) -> str:
-    """The feedback partition this form's submissions live in.
+def _form_source_pks(form: dict, scope: WorkspaceScope | None = None) -> list[str]:
+    """The feedback partitions this form's submissions live in: since 8.00.00 ``SOURCE#feedback_form`` (the source
+    alone, shared/feedback_partitions.py), and, until the scope's feedback re-key is done (shared/feedback_rekey.py
+    ``scope_partitions``), the form's brand partition below, where submissions stored before 8.00.00 may still be.
 
     Pure: derived from the form record the caller already holds, never from a
     read of its own. A partition GUESSED from a failed form read is the whole
@@ -2254,7 +2257,14 @@ def _form_source_pk(form: dict, scope: WorkspaceScope | None = None) -> str:
     stores its submissions (shared/feedback_partitions.py ``source_partition``, the processor's own key).
     """
     effective_brand = form.get('brand_name') or BRAND_NAME
-    return source_partition(scope, effective_brand or FEEDBACK_FORM_SOURCE)
+    return scope_partitions(scope, FEEDBACK_FORM_SOURCE, effective_brand)
+
+
+def _form_rows(table: Any, scope: WorkspaceScope | None, form: Mapping[str, Any],
+               query_kwargs: dict[str, Any]) -> Iterator[Mapping[str, Any]]:
+    """Every row of ``form``'s partitions (``_form_source_pks``) the query admits, one per review."""
+    return read_partitions(_form_source_pks(dict(form), scope),
+                           lambda partition, kwargs: _partition_rows(table, scope, partition, kwargs), query_kwargs)
 
 
 def _load_form_for_query(form_id: str, read_failure_message: str, scope: WorkspaceScope | None = None) -> dict:
@@ -2267,7 +2277,7 @@ def _load_form_for_query(form_id: str, read_failure_message: str, scope: Workspa
       a 404, not a 200 with a measured-looking 0 — LinkedFormEvidence renders
       that zero as evidence against a work item and has an `evidence.unavailable`
       branch waiting for the error.
-    - Which feedback partition are its submissions in? See _form_source_pk: a
+    - Which feedback partition are its submissions in? See _form_source_pks: a
       degraded fallback here queries the wrong partition after a brand rename.
 
     Both failure modes previously produced HTTP 200 with total_submissions: 0 on
@@ -2307,7 +2317,6 @@ def get_form_submissions(form_id: str):
     form = _load_form_for_query(form_id, 'Failed to fetch form', workspace)
 
     source_channel = f'form_{form_id}'
-    source_pk = _form_source_pk(form, workspace)
     # Read before the try: a failed access read is its own 500, not "no submissions".
     scope = _caller_access()
 
@@ -2321,25 +2330,34 @@ def get_form_submissions(form_id: str):
             'ScanIndexForward': False,
         }
 
-        while len(items) < limit:
-            response = query_partition(workspace, feedback_table, 'pk', source_pk, **query_kwargs)
+        # Every partition the form's submissions may be in (``_form_source_pks``), one row per review.
+        partitions = _form_source_pks(form, workspace)
+        if len(partitions) > 1:
+            query_kwargs = unmoved_query(query_kwargs)
+        seen: set[str] = set()
+        for partition in partitions:
+            page_kwargs = dict(query_kwargs)
+            while len(items) < limit:
+                response = query_partition(workspace, feedback_table, 'pk', partition, **page_kwargs)
 
-            for item in category_access.filter_items(scope, response.get('Items', [])):
-                items.append({
-                    'feedback_id': item.get('feedback_id', ''),
-                    'original_text': item.get('original_text', ''),
-                    'rating': float(item.get('rating')) if item.get('rating') else None,
-                    'sentiment_label': item.get('sentiment_label', ''),
-                    'sentiment_score': float(item.get('sentiment_score', 0)),
-                    'category': item.get('category', ''),
-                    'created_at': item.get('source_created_at', ''),
-                    'persona_name': item.get('persona_name', ''),
-                })
-                ratings.add(item)
+                for item in category_access.filter_items(scope, response.get('Items', [])):
+                    if not first_of_review(item, seen):
+                        continue
+                    items.append({
+                        'feedback_id': item.get('feedback_id', ''),
+                        'original_text': item.get('original_text', ''),
+                        'rating': float(item.get('rating')) if item.get('rating') else None,
+                        'sentiment_label': item.get('sentiment_label', ''),
+                        'sentiment_score': float(item.get('sentiment_score', 0)),
+                        'category': item.get('category', ''),
+                        'created_at': item.get('source_created_at', ''),
+                        'persona_name': item.get('persona_name', ''),
+                    })
+                    ratings.add(item)
 
-            if 'LastEvaluatedKey' not in response:
-                break
-            query_kwargs['ExclusiveStartKey'] = response['LastEvaluatedKey']
+                if 'LastEvaluatedKey' not in response:
+                    break
+                page_kwargs['ExclusiveStartKey'] = response['LastEvaluatedKey']
 
         return {
             'success': True,
@@ -2395,7 +2413,6 @@ def get_form_stats(form_id: str):
     form = _load_form_for_query(form_id, 'Failed to fetch form stats', workspace)
 
     source_channel = f'form_{form_id}'
-    source_pk = _form_source_pk(form, workspace)
     scope = _caller_access()
 
     try:
@@ -2411,7 +2428,7 @@ def get_form_stats(form_id: str):
             'ProjectionExpression': 'feedback_id, rating, category, source_platform, metadata, source_created_at',
         }
 
-        for item in category_access.filter_items(scope, _partition_rows(feedback_table, workspace, source_pk, query_kwargs)):
+        for item in category_access.filter_items(scope, _form_rows(feedback_table, workspace, form, query_kwargs)):
             submission_count += 1
             ratings.add(item)
 
@@ -2645,7 +2662,7 @@ def _queue_batches(messages: list[dict[str, Any]], context: WorkspaceContext | N
 def _import_context(form_id: str, stored: Mapping[str, Any], scope: WorkspaceScope | None, run_id: str,
                     now: datetime) -> fimp.FormContext:
     """What every message of the import shares: the form's own routing and labels and its brand's partition (the one
-    the form's Results read, ``_form_source_pk``)."""
+    the form's Results read, ``_form_source_pks``)."""
     return fimp.FormContext(
         form_id, str(stored.get('name') or ''), _definition(stored), fv2.revision_of(stored),
         str(stored.get('brand_name') or BRAND_NAME), _preset_routing(
@@ -2774,6 +2791,10 @@ def _forms_feedback_items(form_ids_by_partition: Mapping[str, Sequence[str]], wo
     form cards' stats, Results and Compare (7.66.00: a Compare of 11 forms of one brand reads it once, not 11 times)."""
     if not feedback_table:
         raise ConfigurationError('Feedback table not configured')
+    # A form's submissions may be in two partitions until the scope's feedback re-key is done (``_form_source_pks``):
+    # no moved original is read, and each review once.
+    several = len(form_ids_by_partition) > 1
+    seen: set[str] = set()
     for source_pk, form_ids in form_ids_by_partition.items():
         for chunk in _chunks(list(form_ids), _MAX_IN_OPERANDS):
             values = {f':sc{i}': f'form_{form_id}' for i, form_id in enumerate(chunk)}
@@ -2783,9 +2804,11 @@ def _forms_feedback_items(form_ids_by_partition: Mapping[str, Sequence[str]], wo
                 'ProjectionExpression': ', '.join(_RESULT_FIELDS),
                 'ExpressionAttributeNames': dict(_RESULT_FIELDS),
             }
-            for item in category_access.filter_items(access, _partition_rows(feedback_table, workspace, source_pk,
-                                                                             query_kwargs)):
-                yield str(item.get('source_channel', '')).removeprefix('form_'), item
+            rows = _partition_rows(feedback_table, workspace, source_pk,
+                                   unmoved_query(query_kwargs) if several else query_kwargs)
+            for item in category_access.filter_items(access, rows):
+                if first_of_review(item, seen):
+                    yield str(item.get('source_channel', '')).removeprefix('form_'), item
 
 
 def _forms_feedback_rows(forms: Sequence[ReadForm], workspace: WorkspaceScope | None,
@@ -2795,7 +2818,8 @@ def _forms_feedback_rows(forms: Sequence[ReadForm], workspace: WorkspaceScope | 
     definitions = {form_id: definition for form_id, _form, definition in forms}
     by_partition: dict[str, list[str]] = {}
     for form_id, form, _definition in forms:
-        by_partition.setdefault(_form_source_pk(dict(form), workspace), []).append(form_id)
+        for partition in _form_source_pks(dict(form), workspace):
+            by_partition.setdefault(partition, []).append(form_id)
     rows: dict[str, list[ResultRow]] = {form_id: [] for form_id in definitions}
     for form_id, item in _forms_feedback_items(by_partition, workspace, access):
         row = None if item.get('is_test') or form_id not in rows else _result_row(item, definitions[form_id])

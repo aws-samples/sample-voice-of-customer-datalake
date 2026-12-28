@@ -83,6 +83,14 @@ def _conditional_check_failed() -> ClientError:
     return ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'no'}}, 'UpdateItem')
 
 
+@pytest.fixture(autouse=True)
+def _rekey_done() -> Iterator[None]:
+    """The deployment's feedback re-key is done (8.00.00, shared/feedback_rekey.py): every form's submissions are in
+    the one partition ``SOURCE#feedback_form``. ``TestUntilTheRekeyIsDone`` reads a scope not done yet."""
+    with patch('shared.feedback_rekey.rekey_done', return_value=True):
+        yield
+
+
 @pytest.fixture
 def table() -> Iterator[MagicMock]:
     with patch.object(h, 'aggregates_table') as mock:
@@ -603,8 +611,7 @@ class TestTheListStatsReadEachPartitionOnce:
         feedback.query.side_effect = [
             {'Items': [{'source_channel': 'form_a', 'rating': 5}, {'source_channel': 'form_x'}],
              'LastEvaluatedKey': {'k': 1}},
-            {'Items': [{'source_channel': 'form_b'}, {'rating': 2}]},
-            {'Items': [{'source_channel': 'form_c', 'rating': 3}]},
+            {'Items': [{'source_channel': 'form_b'}, {'rating': 2}, {'source_channel': 'form_c', 'rating': 3}]},
         ]
         forms = [{'form_id': 'a', 'brand_name': 'Acme'}, {'form_id': 'b', 'brand_name': 'Acme'},
                  {'form_id': 'c', 'brand_name': 'Beta'}, {'form_id': ''}, {'form_id': 7}, {}]
@@ -614,18 +621,13 @@ class TestTheListStatsReadEachPartitionOnce:
             'b': {'total_submissions': 1, 'avg_rating': None, 'rating_count': 0, 'headline': None},
             'c': {'total_submissions': 1, 'avg_rating': 3.0, 'rating_count': 1, 'headline': _rating_headline(3.0)},
         }
-        acme = {'KeyConditionExpression': Key('pk').eq('SOURCE#Acme'),
-                'FilterExpression': 'source_channel IN (:sc0, :sc1)',
-                'ExpressionAttributeValues': {':sc0': 'form_a', ':sc1': 'form_b'},
-                'ProjectionExpression': LIST_PROJECTION, 'ExpressionAttributeNames': LIST_NAMES}
+        # Every form's submissions in the one partition, whatever its brand (8.00.00, the re-key done)
+        forms_partition = {'KeyConditionExpression': Key('pk').eq('SOURCE#feedback_form'),
+                           'FilterExpression': 'source_channel IN (:sc0, :sc1, :sc2)',
+                           'ExpressionAttributeValues': {':sc0': 'form_a', ':sc1': 'form_b', ':sc2': 'form_c'},
+                           'ProjectionExpression': LIST_PROJECTION, 'ExpressionAttributeNames': LIST_NAMES}
         assert [c.kwargs for c in feedback.query.call_args_list] == [
-            acme,
-            {**acme, 'ExclusiveStartKey': {'k': 1}},
-            {'KeyConditionExpression': Key('pk').eq('SOURCE#Beta'),
-             'FilterExpression': 'source_channel IN (:sc0)',
-             'ExpressionAttributeValues': {':sc0': 'form_c'},
-             'ProjectionExpression': LIST_PROJECTION, 'ExpressionAttributeNames': LIST_NAMES},
-        ]
+            forms_partition, {**forms_partition, 'ExclusiveStartKey': {'k': 1}}]
 
     def test_a_source_restricted_caller_counts_only_visible_submissions(self, feedback):
         """`source_platform` is projected, so the source rule can hide a restricted source's rows."""
@@ -1098,9 +1100,16 @@ class TestTheFormsPartition:
         ({}, 'Dep', 'SOURCE#Dep'),
         ({}, '', 'SOURCE#feedback_form'),
     ])
-    def test_the_forms_own_brand_then_the_deployments_then_the_channel(self, form, deployment, pk):
-        with patch.object(h, 'BRAND_NAME', deployment):
-            assert h._form_source_pk(form) == pk
+    def test_until_the_rekey_is_done_the_forms_own_brand_then_the_deployments_then_the_source(
+            self, form, deployment, pk):
+        """The partition a submission stored before 8.00.00 is in, read beside the new one until the scope is done."""
+        with patch.object(h, 'BRAND_NAME', deployment), patch('shared.feedback_rekey.rekey_done', return_value=False):
+            assert h._form_source_pks(form) == list(dict.fromkeys(['SOURCE#feedback_form', pk]))
+
+    @pytest.mark.parametrize('form', [{'brand_name': 'Acme'}, {}])
+    def test_once_done_only_the_source(self, form):
+        with patch.object(h, 'BRAND_NAME', 'Dep'):
+            assert h._form_source_pks(form) == ['SOURCE#feedback_form']
 
     def test_a_failed_form_read_is_counted_logged_and_named(self, table, logger, metrics):
         table.get_item.side_effect = RuntimeError('boom')
@@ -1119,7 +1128,7 @@ class TestTheFormsPartition:
 
 
 def _query(form_id: str = FORM_ID, **extra) -> dict:
-    return {'KeyConditionExpression': Key('pk').eq('SOURCE#Acme'), 'FilterExpression': 'source_channel = :sc',
+    return {'KeyConditionExpression': Key('pk').eq('SOURCE#feedback_form'), 'FilterExpression': 'source_channel = :sc',
             'ExpressionAttributeValues': {':sc': f'form_{form_id}'}, **extra}
 
 
@@ -1307,3 +1316,37 @@ class TestEveryBoundAcceptsItsLimit:
         assert response['statusCode'] == 400
         assert payload == {'success': False, 'error': 'rating must be null or a number from 1 to 10'}
         table.get_item.assert_not_called()
+
+
+class TestUntilTheRekeyIsDone:
+    """Before the scope's re-key mark (8.00.00, shared/feedback_rekey.py) a form's reads take its brand's partition
+    beside ``SOURCE#feedback_form``, without a moved original and each review once."""
+
+    @pytest.fixture(autouse=True)
+    def _not_done(self) -> Iterator[None]:
+        with patch('shared.feedback_rekey.rekey_done', return_value=False):
+            yield
+
+    def test_the_cards_read_both_partitions_and_count_each_review_once(self, feedback):
+        copy = {'feedback_id': 'f1', 'source_channel': 'form_a', 'rating': 5}
+        feedback.query.side_effect = [{'Items': [copy]}, {'Items': [copy, {'feedback_id': 'f2',
+                                                                            'source_channel': 'form_a'}]}]
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=UNRESTRICTED):
+            stats = h._stats_for_forms([{'form_id': 'a', 'brand_name': 'Acme'}], None)
+        assert stats['a']['total_submissions'] == 2
+        calls = [c.kwargs for c in feedback.query.call_args_list]
+        assert [c['KeyConditionExpression'] for c in calls] == [Key('pk').eq('SOURCE#feedback_form'),
+                                                                 Key('pk').eq('SOURCE#Acme')]
+        assert all(c['FilterExpression'] == '(source_channel IN (:sc0)) AND attribute_not_exists(#rekey_moved)'
+                   and c['ExpressionAttributeNames']['#rekey_moved'] == 'rekeyed_to' for c in calls)
+
+    def test_the_submissions_read_both_partitions_once_per_review(self, table, feedback, api_gateway_event,
+                                                                  lambda_context):
+        table.get_item.return_value = {'Item': {'form_id': FORM_ID, 'brand_name': 'Acme'}}
+        feedback.query.side_effect = [{'Items': [{'feedback_id': 'f1'}]},
+                                      {'Items': [{'feedback_id': 'f1'}, {'feedback_id': 'f0'}]}]
+        _, payload = _route(api_gateway_event, lambda_context, 'GET', f'/feedback-forms/{FORM_ID}/submissions',
+                            path_params={'form_id': FORM_ID})
+        assert [row['feedback_id'] for row in payload['submissions']] == ['f1', 'f0']
+        assert [c.kwargs['KeyConditionExpression'] for c in feedback.query.call_args_list] == [
+            Key('pk').eq('SOURCE#feedback_form'), Key('pk').eq('SOURCE#Acme')]
