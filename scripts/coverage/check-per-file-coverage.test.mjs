@@ -332,27 +332,32 @@ const PY_BRANCH_FILES = {
   'plugins/p/tie.py': [10, 10, 3, 5],
 }
 
-test('end to end (coverage.py): the per-file table, the files under the floor worst first, and the check passes', () => {
-  const repo = fixtureRepo({}, { report: () => pyBranchReport(PY_BRANCH_FILES) })
+/** The lines a run of `repo` against the default baseline prints, the run passing; the fixture cleaned up after. */
+function passingRunLines(repo) {
   try {
     writeFileSync(repo.baselineFile, baseline())
     assert.equal(repo.run(), 0)
-    assert.deepEqual(repo.lines, [
-      `branch coverage baseline.txt, per file (${NOTE}):`,
-      '  voc-datalake/lambda/shared/flat.py no branches',
-      '  voc-datalake/lambda/shared/full.py 100.00% (4/4)',
-      '  voc-datalake/lambda/shared/low.py 12.50% (1/8)',
-      '  voc-datalake/lambda/shared/mid.py 60.00% (6/10)',
-      '  voc-datalake/plugins/p/tie.py 60.00% (3/5)',
-      `branch coverage baseline.txt: 3 of 4 file(s) with branches under 80%, worst first; 0 without branch data (${NOTE}):`,
-      '  voc-datalake/lambda/shared/low.py 12.50% (1/8)',
-      '  voc-datalake/lambda/shared/mid.py 60.00% (6/10)',
-      '  voc-datalake/plugins/p/tie.py 60.00% (3/5)',
-      'coverage baseline.txt: 5 file(s) measured, floor 80%, 0 baselined, OK',
-    ])
+    return repo.lines
   } finally {
     repo.cleanup()
   }
+}
+
+test('end to end (coverage.py): the per-file table, the files under the floor worst first, and the check passes', () => {
+  const repo = fixtureRepo({}, { report: () => pyBranchReport(PY_BRANCH_FILES) })
+  assert.deepEqual(passingRunLines(repo), [
+    `branch coverage baseline.txt, per file (${NOTE}):`,
+    '  voc-datalake/lambda/shared/flat.py no branches',
+    '  voc-datalake/lambda/shared/full.py 100.00% (4/4)',
+    '  voc-datalake/lambda/shared/low.py 12.50% (1/8)',
+    '  voc-datalake/lambda/shared/mid.py 60.00% (6/10)',
+    '  voc-datalake/plugins/p/tie.py 60.00% (3/5)',
+    `branch coverage baseline.txt: 3 of 4 file(s) with branches under 80%, worst first; 0 without branch data (${NOTE}):`,
+    '  voc-datalake/lambda/shared/low.py 12.50% (1/8)',
+    '  voc-datalake/lambda/shared/mid.py 60.00% (6/10)',
+    '  voc-datalake/plugins/p/tie.py 60.00% (3/5)',
+    'coverage baseline.txt: 5 file(s) measured, floor 80%, 0 baselined, OK',
+  ])
 })
 
 test('end to end (vitest json-summary): a file without branch data is named, and the check passes', () => {
@@ -362,21 +367,15 @@ test('end to end (vitest json-summary): a file without branch data is named, and
     'voc-datalake/frontend/src/c.ts': [9, 10],
   }
   const repo = fixtureRepo({}, { format: 'vitest', report: (repoRoot) => vitestBranchReport(repoRoot, files) })
-  try {
-    writeFileSync(repo.baselineFile, baseline())
-    assert.equal(repo.run(), 0)
-    assert.deepEqual(repo.lines, [
-      `branch coverage baseline.txt, per file (${NOTE}):`,
-      '  voc-datalake/frontend/src/a.tsx 25.00% (1/4)',
-      '  voc-datalake/frontend/src/b.ts no branches',
-      '  voc-datalake/frontend/src/c.ts no branch data',
-      `branch coverage baseline.txt: 1 of 1 file(s) with branches under 80%, worst first; 1 without branch data (${NOTE}):`,
-      '  voc-datalake/frontend/src/a.tsx 25.00% (1/4)',
-      'coverage baseline.txt: 3 file(s) measured, floor 80%, 0 baselined, OK',
-    ])
-  } finally {
-    repo.cleanup()
-  }
+  assert.deepEqual(passingRunLines(repo), [
+    `branch coverage baseline.txt, per file (${NOTE}):`,
+    '  voc-datalake/frontend/src/a.tsx 25.00% (1/4)',
+    '  voc-datalake/frontend/src/b.ts no branches',
+    '  voc-datalake/frontend/src/c.ts no branch data',
+    `branch coverage baseline.txt: 1 of 1 file(s) with branches under 80%, worst first; 1 without branch data (${NOTE}):`,
+    '  voc-datalake/frontend/src/a.tsx 25.00% (1/4)',
+    'coverage baseline.txt: 3 file(s) measured, floor 80%, 0 baselined, OK',
+  ])
 })
 
 test('end to end: a report without branch data says so in one line, and the verdict is the line gate\'s', () => {
