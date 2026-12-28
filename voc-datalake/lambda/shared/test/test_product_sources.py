@@ -301,16 +301,25 @@ class TestPutSource:
         return {**source_row_key(PROJECT, doc_id, workspace=None), 'doc_id': doc_id, 'status': 'ready', 'source_kind': kind,
                 'created_at': '2026-11-26T10:00:00+00:00'}
 
+    def _fill(self, world: Any, count: int) -> None:
+        """``count`` ready file sources added, ``d00`` onwards."""
+        for index in range(count):
+            put_source(world.projects, PROJECT, self._row(f'd{index:02d}'), workspace=None)
+
+    def _late_add_is_refused(self, world: Any) -> ValidationError:
+        """The add of ``late`` is refused, and the project holds its cap of sources, ``late`` not among them."""
+        with pytest.raises(ValidationError) as refused:
+            put_source(world.projects, PROJECT, self._row('late'), workspace=None)
+        assert (len(world.sources()), world.maybe_row('late')) == (MAX_DOCS_PER_PROJECT, None)
+        return refused.value
+
     def test_puts_the_twentieth_source_and_refuses_the_twenty_first(self):
         with sources_world() as world:
-            for index in range(MAX_DOCS_PER_PROJECT):
-                put_source(world.projects, PROJECT, self._row(f'd{index:02d}'), workspace=None)
-            with pytest.raises(ValidationError) as refused:
-                put_source(world.projects, PROJECT, self._row('late'), workspace=None)
-            assert (len(world.sources()), world.maybe_row('late')) == (MAX_DOCS_PER_PROJECT, None)
+            self._fill(world, MAX_DOCS_PER_PROJECT)
+            refused = self._late_add_is_refused(world)
             assert [row['sk'] for row in world.projects.scan()['Items']
                     if not str(row['sk']).startswith(('PRODUCT_DOC#', 'META'))] == []
-        assert refused.value.code == 'too_many_sources'
+        assert refused.code == 'too_many_sources'
 
     def test_refuses_the_eleventh_link(self):
         with sources_world() as world:
@@ -350,14 +359,11 @@ class TestPutSource:
         """G224: the set read with one place left, another add lands before the put: the put fails on the moved
         version, the set is read again, and the add is refused, the project at its cap, never past it."""
         with sources_world() as world:
-            for index in range(MAX_DOCS_PER_PROJECT - 1):
-                put_source(world.projects, PROJECT, self._row(f'd{index:02d}'), workspace=None)
+            self._fill(world, MAX_DOCS_PER_PROJECT - 1)
             landed = self._rival_lands_after_the_listing(monkeypatch, world)
-            with pytest.raises(ValidationError) as refused:
-                put_source(world.projects, PROJECT, self._row('late'), workspace=None)
-            assert (len(world.sources()), world.maybe_row('late')) == (MAX_DOCS_PER_PROJECT, None)
+            refused = self._late_add_is_refused(world)
             assert world.maybe_row(landed[0]) is not None
-        assert refused.value.code == 'too_many_sources'
+        assert refused.code == 'too_many_sources'
 
     def test_an_add_that_lost_a_race_with_room_left_lands_on_its_next_read(self, monkeypatch):
         with sources_world() as world:
