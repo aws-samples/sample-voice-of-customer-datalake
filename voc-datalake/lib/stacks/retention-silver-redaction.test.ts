@@ -50,10 +50,11 @@ describe('the pending window\'s Silver rewrite', () => {
     const silverPuts = [...workerStatements('AWS::IAM::Policy'), ...workerStatements('AWS::IAM::ManagedPolicy')]
       .filter(({ statement }) => statement.Effect === 'Allow' && statementActions(statement).includes('s3:PutObject')
         && JSON.stringify(statement.Resource).includes('silver/'));
-    // (8.00.00: with the role's other object writes, inline, retention-object-writes.ts; M3 had it in the listings policy)
+    // (8.00.00: with the role's other object writes, inline, retention-object-writes.ts; M3 had it in the listings
+    // policy. 2026-12-29: in the one put statement of that policy, beside the whole files' keys, no sid.)
     expect(silverPuts.map(({ policy, statement }) => [policy.startsWith('RetentionWorkerRetentionRoleObjectWritesPolicy'),
-      statement.Sid, statementActions(statement), keysOf(statement)])).toStrictEqual([
-      [true, 'RedactSilverVersions', ['s3:PutObject'], ['/silver/*', `/${WORKSPACE_SILVER}`]],
+      statementActions(statement), keysOf(statement).filter((key) => key.includes('silver'))])).toStrictEqual([
+      [true, ['s3:PutObject'], ['/silver/*', `/${WORKSPACE_SILVER}`]],
     ]);
   });
 

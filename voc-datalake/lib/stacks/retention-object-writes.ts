@@ -81,28 +81,40 @@ interface ArchivePlaces {
 
 /**
  * The worker's own archive writes, beside its helpers' (retention-quarantine.ts, retention-voice-scratch.ts, …):
- *  - the raw archive's and Silver's object and version deletes (`DeleteRawArchiveObjects`);
- *  - a workspace export's open upload aborted (`AbortWorkspaceExportUploads`): an export is a derived copy (TENETS.md
- *    D5), so an erasure that reaches the workspace aborts it too (lambda/jobs/retention/exports.py), listed under its
- *    exports and aborted there only;
+ *  - the raw archive's and Silver's object and version deletes;
+ *  - a workspace export's open upload aborted: an export is a derived copy (TENETS.md D5), so an erasure that reaches
+ *    the workspace aborts it too (lambda/jobs/retention/exports.py), listed under its exports and aborted there only;
  *  - (8.00.00, the owner's decision of 2026-12-27) a passed pii_check recheck's window: each Silver version another
  *    change kept while the item was marked is written again, redacted, as a NEW object beside it (If-None-Match: the
  *    bucket policy's write-once rule binds it), then its old versions go with the deletes
- *    (lambda/jobs/retention/silver_redaction.py; its reads are `ReadSilverHistory`): a put on the Silver prefixes alone
- *    (`RedactSilverVersions`).
+ *    (lambda/jobs/retention/silver_redaction.py; its reads are `ReadSilverHistory`): a put on the Silver prefixes alone.
+ * No sid (2026-12-29): CDK then joins each with the other object writes of the same actions (the quarantine's, the
+ * voice scratch's and the email originals' deletes; the whole files' puts), one statement per action set, which grants
+ * exactly what the separate statements did and keeps the role's inline policies their margin under IAM's quota.
  */
 export function grantArchiveWrites(role: iam.Role, bucket: s3.IBucket, places: ArchivePlaces): void {
   grantObjectWrite(role, new iam.PolicyStatement({
-    sid: 'DeleteRawArchiveObjects',
     actions: ['s3:DeleteObject', 's3:DeleteObjectVersion'],
     resources: places.deletePrefixes.map((prefix) => bucket.arnForObjects(`${prefix}*`)),
   }));
   grantObjectWrite(role, new iam.PolicyStatement({
-    sid: 'AbortWorkspaceExportUploads',
-    actions: ['s3:AbortMultipartUpload'],
-    resources: [bucket.arnForObjects(`${places.exportsPrefix}*`)],
+    actions: ['s3:AbortMultipartUpload'], resources: [bucket.arnForObjects(`${places.exportsPrefix}*`)],
   }));
-  grantObjectWrite(role, new iam.PolicyStatement({
-    sid: 'RedactSilverVersions', actions: ['s3:PutObject'], resources: [...places.silverObjects],
-  }));
+  grantObjectWrite(role, new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [...places.silverObjects] }));
+}
+
+/**
+ * (2026-12-29) The object writes wait for the role's default policy. IAM checks the sum of the role's inline policies
+ * at each write, and CloudFormation writes two policies without a dependency in parallel: a release that moves
+ * statements out of the default policy into this one (8.00.00) created this policy while the deployed default still held
+ * them (7,913 + 2,706 characters, over the 10,240), and the update rolled back. Waiting, the default shrinks first.
+ * Called once the role's grants are made (retention-worker.ts); the role's function waits for both already (an inline
+ * policy attached to the role is one of the role's dependables).
+ */
+export function writeObjectWritesAfterDefault(role: iam.Role): void {
+  const objectWrites = role.node.tryFindChild(OBJECT_WRITES_POLICY_ID);
+  const defaultPolicy = role.node.tryFindChild('DefaultPolicy');
+  if (objectWrites instanceof iam.Policy && defaultPolicy instanceof iam.Policy) {
+    objectWrites.node.addDependency(defaultPolicy);
+  }
 }

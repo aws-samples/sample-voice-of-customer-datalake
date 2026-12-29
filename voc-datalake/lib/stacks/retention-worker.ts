@@ -32,7 +32,7 @@
  *     `raw/s3_import/` (retention-whole-files.ts): an erasure rewrites a file without the erased records, and a
  *     whole-source erasure reads an upload's head to delete one no item points at;
  *   - (8.00.00) raw bucket, the Silver history: GetObject (reads policy, `ReadSilverHistory`) and PutObject (the
- *     role's object writes, `RedactSilverVersions`, `If-None-Match`) on `silver/*` and one workspace id's
+ *     role's object writes, `If-None-Match`) on `silver/*` and one workspace id's
  *     `ws/{id}/silver/*`: the
  *     versions kept while an item's `pii_check` was pending, rewritten redacted once it passes
  *     (lambda/jobs/retention/silver_redaction.py), each checked strictly on its own text first: Comprehend
@@ -207,7 +207,7 @@ import { peopleFieldsPolicy } from './retention-people-fields';
 import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copies';
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
-import { grantArchiveWrites } from './retention-object-writes';
+import { grantArchiveWrites, writeObjectWritesAfterDefault } from './retention-object-writes';
 import { grantWholeFileRewrites } from './retention-whole-files';
 import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
@@ -475,7 +475,7 @@ export const RETENTION_ENGINEERING_FILES = ['engineering/__init__.py', 'engineer
  */
 const DELETE_PREFIXES = [RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX] as const;
-/** The Silver history's objects, the deployment's and one workspace id's (`ReadSilverHistory`, `RedactSilverVersions`). */
+/** The Silver history's objects, the deployment's and one workspace id's (`ReadSilverHistory`, and the redacted versions' put). */
 function silverHistoryObjects(bucket: s3.IBucket): string[] {
   return [SILVER_HISTORY_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX].map((prefix) => bucket.arnForObjects(`${prefix}*`));
 }
@@ -951,6 +951,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
   silverPiiPassFunction(fn);
+  writeObjectWritesAfterDefault(role);   // (2026-12-29: a deploy that moves statements between them fits at each step)
 
   // (8.00.00) Every other managed policy of the worker is this role's alone: their guards' Denies go to `denies` too,
   // joined where they repeat (lib/utils/role-denies.ts), so each keeps its quota for its grants.

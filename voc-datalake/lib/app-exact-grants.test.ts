@@ -141,8 +141,9 @@ describe('exact grants over the app', () => {
     const byStatement = (a: unknown, b: unknown) => byCodeUnit(JSON.stringify(a), JSON.stringify(b));
     // Its read of the product documents (7.43.00, 7.48.00, 7.62.00) is in the erasure walks' own managed policy since
     // 7.72.00 (processing-stack-retention.test.ts); every delete stays in the role's own policy.
+    // (2026-12-29) The raw archive's and Silver's deletes carry no sid since, so the synth joins them with the
+    // quarantine's and the voice scratch's (one statement below), and the Silver versions' put with the whole files'.
     expect([...s3].sort(byStatement)).toStrictEqual([
-      ['Allow', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
       ['Deny', ['s3:DeleteObject', 's3:DeleteObjectVersion']],
       ['Allow', ['s3:ListBucketVersions']],
       // A workspace's open export upload, which an erasure that reaches the workspace aborts (a derived copy, D5).
@@ -165,7 +166,6 @@ describe('exact grants over the app', () => {
       // (8.00.00, G91, G92) The whole-file originals, read (listings) and rewritten (retention-whole-files.ts); (the
       // owner's decision of 2026-12-27) a pending window's redacted Silver versions, put (retention-silver-redaction.test.ts).
       ['Allow', ['s3:GetObject']],
-      ['Allow', ['s3:PutObject']],
       ['Allow', ['s3:PutObject']],
     ].sort(byStatement));
   });

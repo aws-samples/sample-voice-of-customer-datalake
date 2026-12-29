@@ -41,8 +41,8 @@ current version file, one ``GetItem`` of the source profiles, per owed version o
 (one per metadata string) in a language Comprehend reads and, for an opted-in source, one model call per other
 language; one ``PutItem``, and per changed version one ``PutObject`` and one ``DeleteObjects``. Comprehend and the
 model are pay per use. IAM (lib/stacks/retention-worker.ts, retention-object-writes.ts, retention-silver-pii.ts): the
-Silver reads (``ReadSilverHistory``, in the reads policy), the put on the Silver prefixes (``RedactSilverVersions``, in
-the role's inline ``ObjectWritesPolicy``), Comprehend and the model (``RetentionSilverPassPolicy``), the version
+Silver reads (``ReadSilverHistory``, in the reads policy), the put on the Silver prefixes (in the role's
+inline ``ObjectWritesPolicy``), Comprehend and the model (``RetentionSilverPassPolicy``), the version
 listing and deletes the worker held already.
 """
 from __future__ import annotations
