@@ -11,7 +11,7 @@ import { catalogueKey, cataloguePath, getFeedbackCatalogue } from './feedbackCat
 import { normalizeFeedbackCatalogue } from './feedbackCatalogueSchema'
 import type { CatalogueDataset } from './feedbackCatalogueApi'
 
-const OTHER_DATASETS: CatalogueDataset[] = ['projects', 'documents', 'aggregates']
+const OTHER_DATASETS: CatalogueDataset[] = ['projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs', 'audit']
 
 describe('getFeedbackCatalogue', () => {
   beforeEach(() => { fetchApi.mockReset() })

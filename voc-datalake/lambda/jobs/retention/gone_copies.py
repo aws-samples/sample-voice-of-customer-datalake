@@ -99,6 +99,7 @@ from shared import migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.erasure_jobs import job_key
 from shared.gone_labels import (
+    GONE_COPIES_COUNTERS,
     SourceRun,
     erased_ids,
     label_of,
@@ -140,8 +141,7 @@ TOMBSTONE_SOURCE: Final = 'migration_copy'
 STORE_S3: Final = 's3'
 #: The record attributes read (the role's GetItem grant names them: lib/utils/workspace-resolution-grants.ts).
 RECORD_ATTRIBUTES: Final = ('pk', 'sk', 'gone', 'parts', 'pages')
-COUNTERS: Final = ('gone_read', 'gone_copies_erased', 'gone_unlabelled', 'gone_not_erased', 'gone_copy_source_back',
-                   'gone_copy_absent')
+COUNTERS: Final = GONE_COPIES_COUNTERS
 MAX_GENERATIONS: Final = 500
 #: (7.612.00, TENETS D5) A run that yielded the lock to a waiting erasure (``Walk.walk``) carries ``YIELDED`` and
 #: waits for the lock back at its next invocation as an erasure waits for it (migration_hold.py's ``WAIT_SECONDS``

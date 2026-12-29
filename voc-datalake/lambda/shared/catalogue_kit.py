@@ -16,7 +16,7 @@ from typing import Any, Final, Protocol
 
 from shared.feedback_catalogue_fields import FieldType, PiiClass
 
-__all__ = ['NOT_APPLICABLE', 'Dataset', 'DatasetField', 'field']
+__all__ = ['NOT_APPLICABLE', 'Dataset', 'DatasetField', 'elsewhere', 'field']
 
 #: The served catalogue's ``under_redact`` / ``under_summary_only`` of every field of these datasets: no source's
 #: PII policy runs on them (shared/data_catalogue.py names why in ``policy_effects``).
@@ -68,6 +68,14 @@ def described_entry(field: DescribedField, under_redact: str, under_summary_only
 def field(name: str, type_: FieldType, steps: tuple[str, ...], meaning: str, *, pii: PiiClass = 'none',
           always: bool = False, key: bool = False, values: tuple[str, ...] = ()) -> DatasetField:
     return DatasetField(name, type_, steps, meaning, pii, always, key, values)
+
+
+def elsewhere(partitions: Mapping[str, str]) -> str:
+    """The end of a ``pk`` meaning naming the partitions of the same prefix that live in another table (a family's
+    ``ELSEWHERE``), or nothing when there are none."""
+    if not partitions:
+        return ''
+    return '; in another table: ' + ', '.join(f'`{pk}` ({table})' for pk, table in partitions.items())
 
 
 @dataclass(frozen=True)

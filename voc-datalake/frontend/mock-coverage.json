@@ -6692,7 +6692,19 @@
         "path": "/feedback/catalogue?dataset=documents"
       },
       {
+        "path": "/feedback/catalogue?dataset=personas"
+      },
+      {
         "path": "/feedback/catalogue?dataset=aggregates"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=settings"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=jobs"
+      },
+      {
+        "path": "/feedback/catalogue?dataset=audit"
       }
     ]
   },

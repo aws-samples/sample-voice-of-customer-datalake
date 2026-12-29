@@ -43,6 +43,10 @@ from shared.retention import JOB_WORKSPACE_FIELD, RETENTION_AUDIT_PK, raw_source
 from shared.silver_provenance import SILVER_PREFIX
 from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WORKSPACE_FIELD
 
+#: A gone-copies job's counters (jobs/retention/gone_copies.py ``COUNTERS``, its job row's; shared/catalogue_jobs.py).
+GONE_COPIES_COUNTERS: Final = ('gone_read', 'gone_copies_erased', 'gone_unlabelled', 'gone_not_erased',
+                               'gone_copy_source_back', 'gone_copy_absent')
+
 ERASED: Final = 'erased'
 NO_TOMBSTONE: Final = 'gone (no tombstone)'
 #: The families whose keys name the item they hold (``label_of``), each by its source prefix.

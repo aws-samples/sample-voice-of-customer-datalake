@@ -41,6 +41,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final, TypeGuard
 
+from shared.data_catalogue import DATASETS
 from shared.mcp_global_kit import (
     BOOL_SCHEMA,
     DOMAIN_ENGAGEMENT,
@@ -70,8 +71,8 @@ MAX_SCORE: Final = 5
 _PROJECT_KEYS: Final = ('rows', 'scores', 'aggregates')
 
 
-#: The catalogues beside the feedback item's (shared/data_catalogue.py DATASETS; the route names them in its 400).
-CATALOGUE_DATASETS: Final = ('projects', 'documents', 'aggregates')
+#: The catalogues beside the feedback item's (the route names them in its 400).
+CATALOGUE_DATASETS: Final = DATASETS
 
 
 def _catalogue(args: Mapping[str, Any], _project: str | None) -> RouteRequest:

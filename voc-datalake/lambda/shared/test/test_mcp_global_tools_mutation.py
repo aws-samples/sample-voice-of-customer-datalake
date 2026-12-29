@@ -109,7 +109,8 @@ CATALOGUE: dict[str, tuple[str, str, dict, bool, bool, bool]] = {
         ("Data dictionary of a feedback item (or `dataset`): each stored field's type, meaning, setting step, PII "
          'class, redact / summary_only effect, allowed values. Read before filtering on or quoting an unfamiliar '
          "field. `sources: true`: each source's schedule and circuit breaker."),
-        _object({'sources': BOOL, 'dataset': {'enum': ['projects', 'documents', 'aggregates']}}),
+        _object({'sources': BOOL, 'dataset': {'enum': ['projects', 'documents', 'personas', 'aggregates',
+                                                       'settings', 'jobs', 'audit']}}),
         False, False, False),
     # The forms tools, read only (7.63.00's Results; 7.104.00's list, definition, responses and report; docs/mcp.md):
     # the forms Lambda's routes, as the minter (shared/mcp_global_tools_forms.py).

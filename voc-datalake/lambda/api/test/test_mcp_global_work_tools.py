@@ -53,13 +53,14 @@ class TestTheCatalogue:
         with pytest.raises(InvalidToolArgument):
             CATALOGUE.build({'sources': 'yes'}, None)
 
-    @pytest.mark.parametrize('dataset', ['projects', 'documents', 'aggregates'])
+    @pytest.mark.parametrize('dataset', ['projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs',
+                                         'audit'])
     def test_a_dataset_reads_its_catalogue_on_the_same_route(self, dataset):
         request = CATALOGUE.build({'dataset': dataset}, None)
         assert (request.domain, request.method, request.path, request.query) == (
             'metrics', 'GET', '/feedback/catalogue', {'dataset': dataset})
 
-    @pytest.mark.parametrize('dataset', ['personas', '', 7])
+    @pytest.mark.parametrize('dataset', ['persona', 'catalogue_kit', '', 7])
     def test_another_dataset_is_refused(self, dataset):
         with pytest.raises(InvalidToolArgument):
             CATALOGUE.build({'dataset': dataset}, None)

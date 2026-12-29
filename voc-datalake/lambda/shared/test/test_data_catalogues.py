@@ -1,9 +1,12 @@
-"""The catalogues of projects, documents and aggregates (shared/data_catalogue.py; TENETS.md D7; G140).
+"""The catalogues beside the feedback item's: projects, documents, personas, aggregates, settings, jobs and audit
+(shared/data_catalogue.py; TENETS.md D7; G140).
 
 Each dataset's entries are one module; this pins that the served shape is the feedback catalogue's, that the doc's
 tables and the dev mock's copy are the generated ones, and that the writers it can run here store nothing the
 catalogues do not name: the aggregator's counter list and its two update builders, the document generator's and the
-focus group's item builders. The projects API's REST writers are run in api/test/test_data_catalogue_writers.py.
+focus group's item builders. The projects API's REST writers are run in api/test/test_data_catalogue_writers.py, the
+settings API's (settings, job and audit rows) and the persona builders in test_data_catalogue_rows.py and
+api/test/test_data_catalogue_rows_writers.py.
 """
 from __future__ import annotations
 
@@ -19,6 +22,7 @@ from shared import catalogue_aggregates, catalogue_documents, data_catalogue, fe
 from shared.exceptions import ValidationError
 from shared.focus_group_documents import focus_group_fields
 from shared.mcp_global_tools_work import CATALOGUE_DATASETS
+from shared.test.fresh_interpreter import run_json
 from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -56,16 +60,34 @@ def test_each_dataset_answers_the_feedback_catalogues_shape(dataset):
 
 @pytest.mark.parametrize('dataset', sorted(data_catalogue.DATASETS))
 def test_names_are_unique_and_every_step_is_declared(dataset):
-    declared = data_catalogue.DATASETS[dataset]
+    declared = data_catalogue.dataset(dataset)
     names = [field.name for field in declared.fields]
     assert len(names) == len(set(names))
     assert {step for field in declared.fields for step in field.steps} <= set(declared.steps)
     assert all(field.meaning and field.steps for field in declared.fields)
 
 
-def test_the_tables_are_the_three_datasets():
+def test_the_tables_are_the_datasets_own():
     tables = {name: data_catalogue.catalogue(name)['table'] for name in data_catalogue.DATASETS}
-    assert tables == {'projects': 'voc-projects', 'documents': 'voc-projects', 'aggregates': 'voc-aggregates'}
+    assert tables == {'projects': 'voc-projects', 'documents': 'voc-projects', 'personas': 'voc-projects',
+                      'aggregates': 'voc-aggregates', 'settings': 'voc-aggregates', 'jobs': 'voc-aggregates',
+                      'audit': 'voc-aggregates'}
+
+
+def test_a_datasets_module_is_imported_only_when_it_is_asked_for():
+    """The metrics API serves every catalogue; its cold start imports none of the datasets' modules, and asking for
+    one imports that one alone."""
+    answer = run_json("""
+        import json, sys
+        import metrics_handler
+        from shared import data_catalogue
+        def loaded():
+            return sorted(m for m in sys.modules if m.startswith('shared.catalogue_') and m != 'shared.catalogue_kit')
+        cold = loaded()
+        data_catalogue.catalogue_for('personas')
+        print(json.dumps({'cold': cold, 'asked': loaded()}))
+    """)
+    assert answer == {'cold': [], 'asked': ['shared.catalogue_personas']}
 
 
 @pytest.mark.parametrize('dataset', [None, 'feedback'])
@@ -73,9 +95,10 @@ def test_no_dataset_is_the_feedback_items_catalogue(dataset):
     assert data_catalogue.catalogue_for(dataset) is feedback_catalogue.catalogue()
 
 
-@pytest.mark.parametrize('dataset', ['personas', '', 'Projects', 7, ['projects']])
+@pytest.mark.parametrize('dataset', ['persona', '', 'Projects', 7, ['projects'], 'catalogue_kit'])
 def test_another_dataset_is_a_400(dataset):
-    with pytest.raises(ValidationError, match='feedback, projects, documents, aggregates'):
+    with pytest.raises(ValidationError, match='feedback, projects, documents, personas, aggregates, settings, jobs, '
+                                              'audit'):
         data_catalogue.catalogue_for(dataset)
 
 

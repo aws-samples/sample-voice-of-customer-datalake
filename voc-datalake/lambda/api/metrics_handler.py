@@ -1678,7 +1678,8 @@ def get_feedback_access():
 @tracer.capture_method
 def get_feedback_catalogue():
     """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py); with
-    ``?dataset=projects|documents|aggregates`` (8.00.00) a project's META row's, a document row's or a Gold row's, in
+    ``?dataset=projects|documents|personas|aggregates|settings|jobs|audit`` (8.00.00) a project's META, document or
+    persona row's, a Gold row's, or a configuration, job or audit row's, in
     the same shape (shared/data_catalogue.py; an unknown dataset is a 400).
 
     Any signed-in user; no data and no configuration, so no scope applies and the answer is the same for

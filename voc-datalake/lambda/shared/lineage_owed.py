@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Final
 
 __all__ = [
-    'OWED_CODES', 'OWED_MODE', 'OWED_REASON', 'OWE_FAILED_REASON', 'REGISTRIES_COMPLETE', 'REGISTRIES_INCOMPLETE',
+    'OWED_CODES', 'OWED_MODE', 'OWED_MODES', 'OWED_REASON', 'OWE_FAILED_REASON', 'REGISTRIES_COMPLETE', 'REGISTRIES_INCOMPLETE',
     'REGISTRIES_NOT_BACKFILLED', 'owed_code',
 ]
 
@@ -28,6 +28,8 @@ OWED_INCOMPLETE: Final = 'incomplete'
 OWED_FAILED_BEFORE_MARKS: Final = 'failed_before_marks'
 OWED_OWE_FAILED: Final = 'owe_failed'
 OWED_CODES: Final = (OWED_NOT_BACKFILLED, OWED_INCOMPLETE, OWED_FAILED_BEFORE_MARKS, OWED_OWE_FAILED)
+#: ``lineage_owed_mode``: the owing run's mode, which later run makes the marks (jobs/retention/registries.py).
+OWED_MODES: Final = ('retention', 'erase')
 #: Why a failed run owes its marks when the owed row could not be written: no later run replays them, so the reason
 #: says where its sources are.
 OWE_FAILED_REASON: Final = ("this run's lineage marks are owed but could not be recorded, so no later run makes them "

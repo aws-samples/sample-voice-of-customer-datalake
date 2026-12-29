@@ -1,7 +1,9 @@
 /**
  * @fileoverview `GET /feedback/catalogue[?dataset=…]` — what every stored field of a dataset means
- * (docs/data-catalogue.md): the feedback item's without a dataset, else a project's record, its documents or the Gold
- * metric rows (`?dataset=projects|documents|aggregates`, the same shape), normalized by `./feedbackCatalogueSchema`.
+ * (docs/data-catalogue.md): the feedback item's without a dataset, else a project's record, its documents or its
+ * personas, or voc-aggregates' Gold metric, configuration, job or audit rows
+ * (`?dataset=projects|documents|personas|aggregates|settings|jobs|audit`, the same shape), normalized by
+ * `./feedbackCatalogueSchema`.
  * A catalogue changes only with a deployment, so each is read once per session (a long `staleTime`).
  * @module api/feedbackCatalogueApi
  */
@@ -10,7 +12,9 @@ import { normalizeFeedbackCatalogue } from './feedbackCatalogueSchema'
 import type { FeedbackCatalogue } from './feedbackCatalogueSchema'
 
 /** The datasets the route describes (lambda/shared/data_catalogue.py `DATASETS`, after the feedback item's). */
-export const CATALOGUE_DATASETS = ['feedback', 'projects', 'documents', 'aggregates'] as const
+export const CATALOGUE_DATASETS = [
+  'feedback', 'projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs', 'audit',
+] as const
 export type CatalogueDataset = (typeof CATALOGUE_DATASETS)[number]
 
 const FEEDBACK_CATALOGUE_KEY = ['feedback-catalogue'] as const

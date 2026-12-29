@@ -148,13 +148,21 @@
       "feedback": "Opinie",
       "projects": "Projekty",
       "documents": "Dokumenty",
-      "aggregates": "Agregaty"
+      "personas": "Persony",
+      "aggregates": "Agregaty",
+      "settings": "Ustawienia",
+      "jobs": "Zadania",
+      "audit": "Audyt"
     },
     "description": "Co oznacza każde zapisane pole opinii: jego typ, który krok je ustawia, czy zawiera dane osobowe, co robi z nim zasada źródła „zamaskuj” lub „tylko podsumowanie” oraz jego dozwolone wartości. Znaczenia są po angielsku.",
     "datasetDescriptions": {
       "projects": "Co oznacza każdy zapisany atrybut projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
       "documents": "Co oznacza każdy zapisany atrybut dokumentu projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
-      "aggregates": "Co oznacza każdy atrybut wstępnie obliczonych liczników (wierszy metryk Gold): jego typ, który krok go ustawia i jego dozwolone wartości. Znaczenia są po angielsku."
+      "personas": "Co oznacza każdy zapisany atrybut persony: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego polityka prywatności żadnego źródła. Znaczenia są po angielsku.",
+      "aggregates": "Co oznacza każdy atrybut wstępnie obliczonych liczników (wierszy metryk Gold): jego typ, który krok go ustawia i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "settings": "Co oznacza każdy atrybut wierszy konfiguracji: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "jobs": "Co oznacza każdy atrybut wierszy zadań (usunięcia, ponowne przetwarzanie, eksporty i ich blokady): jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "audit": "Co oznacza każdy atrybut wierszy audytu (nagrobki, usunięcia, zapisy i przebiegi retencji): jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku."
     },
     "loading": "Wczytywanie pól…",
     "empty": "API nie zwróciło żadnych pól.",
@@ -162,7 +170,11 @@
     "captions": {
       "projects": "Pola projektu ({{table}})",
       "documents": "Pola dokumentu projektu ({{table}})",
-      "aggregates": "Pola wiersza metryk ({{table}})"
+      "personas": "Pola persony ({{table}})",
+      "aggregates": "Pola wiersza metryk ({{table}})",
+      "settings": "Pola wiersza konfiguracji ({{table}})",
+      "jobs": "Pola wiersza zadania ({{table}})",
+      "audit": "Pola wiersza audytu ({{table}})"
     },
     "keyBadge": "klucz",
     "redact": "Maskowanie: {{effect}}",

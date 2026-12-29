@@ -59,7 +59,11 @@ function datasetLabel(t: DataExplorerT, dataset: CatalogueDataset): string {
     case 'feedback': return t('fields.datasets.feedback')
     case 'projects': return t('fields.datasets.projects')
     case 'documents': return t('fields.datasets.documents')
+    case 'personas': return t('fields.datasets.personas')
     case 'aggregates': return t('fields.datasets.aggregates')
+    case 'settings': return t('fields.datasets.settings')
+    case 'jobs': return t('fields.datasets.jobs')
+    case 'audit': return t('fields.datasets.audit')
   }
 }
 
@@ -68,7 +72,11 @@ function datasetDescription(t: DataExplorerT, dataset: CatalogueDataset): string
     case 'feedback': return t('fields.description')
     case 'projects': return t('fields.datasetDescriptions.projects')
     case 'documents': return t('fields.datasetDescriptions.documents')
+    case 'personas': return t('fields.datasetDescriptions.personas')
     case 'aggregates': return t('fields.datasetDescriptions.aggregates')
+    case 'settings': return t('fields.datasetDescriptions.settings')
+    case 'jobs': return t('fields.datasetDescriptions.jobs')
+    case 'audit': return t('fields.datasetDescriptions.audit')
   }
 }
 
@@ -77,7 +85,11 @@ function datasetCaption(t: DataExplorerT, dataset: CatalogueDataset, table: stri
     case 'feedback': return t('fields.caption', { table })
     case 'projects': return t('fields.captions.projects', { table })
     case 'documents': return t('fields.captions.documents', { table })
+    case 'personas': return t('fields.captions.personas', { table })
     case 'aggregates': return t('fields.captions.aggregates', { table })
+    case 'settings': return t('fields.captions.settings', { table })
+    case 'jobs': return t('fields.captions.jobs', { table })
+    case 'audit': return t('fields.captions.audit', { table })
   }
 }
 

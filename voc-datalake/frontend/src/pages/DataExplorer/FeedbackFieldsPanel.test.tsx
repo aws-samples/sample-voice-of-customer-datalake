@@ -8,7 +8,7 @@ import enDataExplorer from '../../../public/locales/en/dataExplorer.json'
 
 const api = vi.hoisted(() => ({ getFeedbackCatalogue: vi.fn() }))
 vi.mock('../../api/feedbackCatalogueApi', () => ({
-  CATALOGUE_DATASETS: ['feedback', 'projects', 'documents', 'aggregates'],
+  CATALOGUE_DATASETS: ['feedback', 'projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs', 'audit'],
   catalogueKey: (dataset: string) => ['feedback-catalogue', dataset],
   FEEDBACK_CATALOGUE_STALE_MS: 3_600_000,
   getFeedbackCatalogue: api.getFeedbackCatalogue,
@@ -143,13 +143,27 @@ describe('FeedbackFieldsPanel', () => {
     expect(within(table).queryByRole('columnheader', { name: enDataExplorer.fields.columns.policies })).not.toBeInTheDocument()
   })
 
-  it('offers the four datasets the route describes', () => {
+  it('offers the eight datasets the route describes', () => {
     api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue(WIRE))
     renderWithQueryClient(<FeedbackFieldsPanel />)
     openPanel()
     const group = screen.getByRole('group', { name: 'Dataset' })
     expect(within(group).getAllByRole('button').map((button) => button.textContent))
-      .toStrictEqual(['Feedback', 'Projects', 'Documents', 'Aggregates'])
+      .toStrictEqual(['Feedback', 'Projects', 'Documents', 'Personas', 'Aggregates', 'Settings', 'Jobs', 'Audit'])
+  })
+
+  it.each([
+    ['Personas', 'personas', 'voc-projects', 'Fields of a persona (voc-projects)'],
+    ['Settings', 'settings', 'voc-aggregates', 'Fields of a configuration row (voc-aggregates)'],
+    ['Jobs', 'jobs', 'voc-aggregates', 'Fields of a job row (voc-aggregates)'],
+    ['Audit', 'audit', 'voc-aggregates', 'Fields of an audit row (voc-aggregates)'],
+  ] as const)('switches to %s, reading its catalogue and describing it', async (label, dataset, table, caption) => {
+    await openTable()
+    api.getFeedbackCatalogue.mockResolvedValue(normalizeFeedbackCatalogue({ ...PROJECTS, table }))
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(await screen.findByRole('table', { name: caption })).toBeInTheDocument()
+    expect(api.getFeedbackCatalogue).toHaveBeenLastCalledWith(dataset)
+    expect(screen.getByText(enDataExplorer.fields.datasetDescriptions[dataset])).toBeInTheDocument()
   })
 
   it('offers a retry when the read fails', async () => {

@@ -51,8 +51,8 @@ only with a release. It is revalidated by ETag like every API GET ([caching.md](
 Data Explorer → Processed Feedback → **Fields** (collapsed until opened; `pages/DataExplorer/FeedbackFieldsPanel.tsx`)
 shows this catalogue as a table: each field's type, meaning, the steps that set it (each step's meaning in its
 tooltip), its personal-data class, what the redact and summary-only policies do to it, and its allowed values. Its
-switch, **Feedback · Projects · Documents · Aggregates** (8.00.00), reads the other datasets below with `?dataset=`
-in the same table; for those the policy column is left out, since every field says `not_applicable`. Each dataset is
+switch, **Feedback · Projects · Documents · Personas · Aggregates · Settings · Jobs · Audit** (8.00.00), reads the
+other datasets below with `?dataset=` in the same table; for those the policy column is left out, since every field says `not_applicable`. Each dataset is
 read once when first shown and kept for an hour. The meanings are the server's English text.
 
 ## Every stored attribute
@@ -158,31 +158,49 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
    (`shared/source_profiles.py`).
 4. Regenerate this page (command above).
 
-## Projects, documents and aggregates
+## Projects, documents, personas, aggregates, settings, jobs and audit
 
-`GET /feedback/catalogue?dataset=projects|documents|aggregates` (8.00.00; MCP: `feedback_get_catalogue` with
-`dataset`) answers the same shape for three more datasets: a project's `META` row in `voc-projects`, a project's
-document rows (a custom document, a focus group, research, a decision, and each version of a PR/FAQ, a PRD or a
-prototype), and the Gold rows of `voc-aggregates` (the daily `METRIC#` counters, the earliest-data watermark and the
-day the per-source category and subcategory counters are whole from).
+`GET /feedback/catalogue?dataset=projects|documents|personas|aggregates|settings|jobs|audit` (8.00.00; MCP:
+`feedback_get_catalogue` with `dataset`) answers the same shape for seven more datasets:
+
+- in `voc-projects`: a project's `META` row; its document rows (a custom document, a focus group, research, a
+  decision, and each version of a PR/FAQ, a PRD or a prototype); its persona rows (`PERSONA#{id}`, the company
+  persona library's too: generated, imported or copied, then edited, noted, protected and refreshed);
+- in `voc-aggregates`: the Gold rows (the daily `METRIC#` counters, the earliest-data watermark and the day the
+  per-source category and subcategory counters are whole from); the configuration rows (`SETTINGS#{kind}`, a
+  workspace's `WS#{ws}#SETTINGS#{kind}`, and the design system's references); the job rows (`JOB#erasure`,
+  `JOB#category_reprocess`, `JOB#retention` and a workspace's `JOB#export`: each job, its lock and the rows a job
+  keeps beside it); and the audit rows (`AUDIT#…`: voc-retention's runs, the tombstones, the deletes recorded before
+  they run, the write audit, the platform-admin changes, the model checks and the default PII policy's history).
+
+For the configuration, job and audit rows, `pk`'s `values` lists every partition the table holds. A partition with
+the same prefix that lives in another table (`SETTINGS#radar` in voc-radar, `AUDIT#WS#{ws}` in voc-workspaces, …) is
+declared beside it (`ELSEWHERE` in its module), and a test scans the code for every `SETTINGS#`, `JOB#` and `AUDIT#`
+partition it spells and fails when one is in neither.
 `dataset=feedback`, or none, is the feedback item's catalogue above; any other value is a 400. No source's PII
 policy runs on these rows, so `under_redact` and `under_summary_only` say `not_applicable`. In the app they are the
-Fields panel's Projects, Documents and Aggregates ([In the app](#in-the-app)). Each dataset's
-entries are one module (`lambda/shared/catalogue_projects.py`, `catalogue_documents.py`,
-`catalogue_aggregates.py`), the one source of the served catalogue, of the tables below and of the dev mock's copy
-(`frontend/mock-data-catalogues.json`), all pinned by `lambda/shared/test/test_data_catalogues.py`. That test also
-runs the writers it can (the projects API's create and edit routes, the focus group's and the document generator's
-item builders, the aggregator's counter list and update builders) and fails when one stores an attribute or a counter
-partition that has no entry. Regenerate the tables and the mock with:
+Fields panel's other datasets ([In the app](#in-the-app)). Each dataset's entries are one module
+(`lambda/shared/catalogue_projects.py`, `catalogue_documents.py`, `catalogue_personas.py`, `catalogue_aggregates.py`,
+`catalogue_settings.py`, `catalogue_jobs.py` with `catalogue_jobs_erasure.py`, `catalogue_audit.py` with
+`catalogue_audit_tombstones.py`), imported the first time its dataset is asked for, the one source of the served
+catalogue, of the tables below and of the dev mock's copy (`frontend/mock-data-catalogues.json`), all pinned by
+`lambda/shared/test/test_data_catalogues.py`. The tests also run the writers they can and fail when one stores an
+attribute or a partition that has no entry: the projects API's create and edit routes, the focus group's and the
+document generator's item builders, the aggregator's counter list and update builders
+(`test_data_catalogues.py`, `api/test/test_data_catalogue_writers.py`); a persona's generation and copy, and the
+settings API's saves, erasure and reprocess starts with their write-audit rows, inside a workspace and for the
+deployment (`test_data_catalogue_rows.py`, `api/test/test_data_catalogue_rows_writers.py`). A value list copied from
+a module the metrics API's bundle does not hold is pinned to it there. Regenerate the tables and the mock with:
 
 ```bash
 cd voc-datalake/lambda && ../.venv/bin/python -m shared.data_catalogue
 ```
 
-Not catalogued yet: a project's persona rows and its other row kinds (comments, review links, registries, product
-sources), and the configuration, job and audit rows of `voc-aggregates`. A shared ontology (products, features,
-personas, problems, channels and customers connecting records across sources, TENETS.md D7) is later, until the
-owner defines it.
+Not catalogued yet: a project's other row kinds (comments, review links, registries, product sources), and
+`voc-aggregates`' other operational rows (run and import history, circuit breakers, user flags, category access,
+plugin configuration lists, the citation indexes). A shared ontology (products, features, personas, problems,
+channels and customers connecting records across sources, TENETS.md D7) stays deferred until the owner defines it
+(owner decision, 2026-12-28).
 
 ### A project's `META` row
 
@@ -262,6 +280,56 @@ owner defines it.
 | `erased_evidence` | map | Set when an erasure took cited reviews out: how many, its job and when | lineage | none |  |  |
 <!-- catalogue:documents:end -->
 
+### A project's persona rows
+
+<!-- catalogue:personas:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | `PROJECT#{project_id}` (a workspace project: `WS#{ws}#PROJECT#{project_id}`): its project's partition; the company library's personas `PROJECT#company_personas` (`WS#{ws}#PROJECT#company_personas`) | generation, import, copy | none |  | always key |
+| `sk` | string | `PERSONA#{persona_id}` | generation, import, copy | none |  | always key |
+| `gsi1pk` | string | `{pk}#PERSONAS`: the project's persona listing (index gsi1-by-type) | generation, import, copy | none |  | key |
+| `gsi1sk` | string | When it was listed (its creation or copy time, gsi1-by-type) | generation, import, copy | none |  | key |
+| `persona_id` | string | `persona_{stamp}_{suffix}` (a generated batch adds `_{n}`): it names its avatar object and its revisions | generation, import, copy | none |  | always |
+| `name` | string | The persona's fictional name, as the model or a person wrote it (an import without one: `Imported Persona`) | generation, import, copy, edit | derived_text |  | always |
+| `gender` | string | The gender the generator stated with the name (7.627.00; absent when it stated none): its avatar prompt and its default voice follow it | generation, copy | none | `female`, `male`, `nonbinary` |  |
+| `tagline` | string | A one-line archetype label | generation, import, copy, edit | derived_text |  | always |
+| `confidence` | string | How well the feedback supports it: the model's word, `medium` when it gave none (`low`, `medium` or `high` asked for, not checked) | generation, import, copy, edit | none |  | always |
+| `feedback_count` | number | How many reviews the model said it rests on (else the reviews read divided by the personas asked for) | generation, copy | none |  |  |
+| `identity` | map | `{age_range, location, occupation, income_bracket, education, family_status, bio}` | generation, import, copy, edit | derived_text |  | always |
+| `goals_motivations` | map | `{primary_goal, secondary_goals, success_definition, underlying_motivations}` | generation, import, copy, edit | derived_text |  | always |
+| `pain_points` | map | `{current_challenges, blockers, workarounds, emotional_impact}` | generation, import, copy, edit | derived_text |  | always |
+| `behaviors` | map | `{current_solutions, tools_used, activity_frequency, tech_savviness, decision_style}` | generation, import, copy, edit | derived_text |  | always |
+| `context_environment` | map | `{usage_context, devices, time_constraints, social_context, influencers}` | generation, import, copy, edit | derived_text |  | always |
+| `quotes` | list | `[{text, context}]`: a generated persona's are exact quotes from the reviews it read (an erasure does not take them out); an imported one's, the source's words | generation, import, copy, edit | customer_text |  | always |
+| `scenario` | map | `{title, narrative, trigger, outcome}` | generation, import, copy, edit | derived_text |  | always |
+| `research_notes` | list | `[{note_id, text, author, created_at, updated_at, tags}]`: notes members typed (empty on a new persona or a copy); `author` is free text (`anonymous` when not sent), made `Team member` when an erasure's address is in it | generation, import, copy, edit, notes, retention | personal |  | always |
+| `supporting_evidence` | list | The model's citations, as it wrote them (`Review #N` or prose) | generation, copy | derived_text |  |  |
+| `source_breakdown` | map | `{source_platform: count}` of the reviews the generation read | generation, copy | none |  |  |
+| `source_feedback_ids` | list | Display only: the first 20 reviews the generation read (the corpus is `input_feedback_ids`) | generation, copy | none |  |  |
+| `input_feedback_ids` | list | The reviews it was written from (at most 500), in prompt order; an erased one is taken out | generation, copy, lineage | none |  |  |
+| `evidence_feedback_ids` | list | The reviews its `supporting_evidence` cites, resolved from `Review #N`; an erased one is taken out | generation, copy, lineage | none |  |  |
+| `input_feature_request_ids` | list | The feedback board requests its prompt read (at most 200); an erased one is taken out | generation, copy, lineage | none |  |  |
+| `date_basis` | string | Which date the feedback window applied to | generation, copy | none | `imported`, `review` |  |
+| `derivation` | map | The company knowledge that reached its prompt (only when some did): `{sources, selected_document_count, feedback_count, persona_ids, visual_document_ids, product_context_included, memory_ids?, company_context_included?, web_search_count?}` (shared/derivation.py) | generation, copy, lineage | none |  |  |
+| `ai_mode` | string | The way of working its requester asked in (8.00.00; absent: made before then, imported, or not recorded): the leadership view's With AI split | generation, copy | none | `human_driven`, `ai_assisted`, `ai_driven` |  |
+| `llm_metadata` | map | The model and prompt that wrote it: `{model, prompt_version, generation_time_ms}` (an import: `{model, prompt_version}`) | generation, import, copy | none |  |  |
+| `imported_from` | string | An imported persona: what it was read from | import, copy | none | `text`, `image`, `pdf` |  |
+| `evidence` | map | An imported or copied persona's evidence marker `{source: import\|copy, count, inherited, origin: generated\|import\|unknown}`: how many reviews are behind it (shared/persona_evidence_marker.py) | import, copy | none |  |  |
+| `methodology` | map | An imported or copied persona's methodology block `{step: personas, skipped, warnings, evidence}`, with a `no_evidence` warning when no review is behind it (shared/methodology.py) | import, copy | none |  |  |
+| `copied_from` | map | A copy's provenance `{scope, persona_id, copied_at, copied_by, project_id?, project_name?}` (the project's fields when `scope` is `project`); `copied_by` is the copier's Cognito sub, removed by an erasure of that person | copy, retention | personal | `company`, `project` |  |
+| `avatar_url` | string | `s3://{bucket}/avatars/{persona_id}/…` (a workspace: `ws/{ws}/avatars/…`), signed on read; null when it has none | generation, import, copy, edit, avatar | none |  |  |
+| `avatar_prompt` | string | The image prompt the model wrote from the persona; null when it has no avatar | generation, import, copy, edit, avatar | derived_text |  |  |
+| `avatar_failed` | boolean | True when its avatar could not be made (not when avatars are off), so Regenerate is offered; removed once one is made | generation, copy, avatar | none |  |  |
+| `created_at` | string | When it was created (a copy: when it was copied; ISO 8601) | generation, import, copy | none |  | always |
+| `updated_at` | string | When a person last changed it (ISO 8601): not moved by an evidence refresh, retention or lineage | generation, import, copy, edit, notes, protection, avatar | none |  | always |
+| `revision` | number | Its edit counter (absent: 1): each edit saves the persona it replaces as that revision; a copy carries its source's | edit, copy | none |  |  |
+| `protected` | boolean | True: a replace-mode regeneration keeps it | protection, copy | none |  |  |
+| `voice_id` | string | The voice it speaks with in a voice session; null or absent: the default (by its `gender`, else by its id) | edit, copy | none | `tiffany`, `matthew`, `amy`, `olivia`, `kiara`, `arjun`, `ambre`, `florian`, `beatrice`, `lorenzo`, `tina`, `lennart`, `lupe`, `carlos`, `carolina`, `leo` |  |
+| `evidence_updates` | list | `[{at, by: {sub, kind}, reason: manual_refresh, feedback_ids}]`: each refresh's newest matching reviews (at most 8 a refresh, the latest 20 refreshes); `by.sub` is who asked; an erased review's id is taken out | evidence_refresh, copy, lineage | personal |  |  |
+| `evidence_refreshed_at` | string | When a refresh last added reviews (ISO 8601) | evidence_refresh, copy | none |  |  |
+| `erased_evidence` | map | Set when an erasure took reviews out of its lists: `{count, job_id, mode, at, owed_by?}`, `count` adding up over runs | lineage, copy | none |  |  |
+<!-- catalogue:personas:end -->
+
 ### The Gold rows of `voc-aggregates`
 
 <!-- catalogue:aggregates:start (generated by `python -m shared.data_catalogue`; do not edit) -->
@@ -277,3 +345,415 @@ owner defines it.
 | `updated_at` | string | When the row last moved (ISO 8601) | aggregator, rebuild, watermark, source_counters_from | none |  | always |
 | `date` | string | `METRIC#meta` only: on `earliest_date` the earliest day with data (an all-time window starts there); on `source_counters_from` the day the per-source category and subcategory counters are whole from (a window that starts before it is a partial count) | watermark, source_counters_from | none |  |  |
 <!-- catalogue:aggregates:end -->
+
+### The configuration rows of `voc-aggregates`
+
+<!-- catalogue:settings:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | `SETTINGS#{kind}`: the kind of configuration (a workspace's own, for `adoption`, `app_feedback`, `brand`, `categories`, `company_context`, `design_system`, `dimensions`, `email_intake`, `model`, `resolved_problems`, `sources`: `WS#{ws}#SETTINGS#{kind}`); in another table: `SETTINGS#radar` (voc-radar), `SETTINGS#engineering` (voc-agents), `SETTINGS#engineering_setup` (voc-agents), `SETTINGS` (voc-participants) | deploy, settings_api, resolved, adoption, app_feedback, appearance, alerts, user_flags, logo, design_refs, design_capture, model_check, quota_cache, move_windows, migration | none | `SETTINGS#brand`, `SETTINGS#resolved_problems`, `SETTINGS#categories`, `SETTINGS#dimensions`, `SETTINGS#sources`, `SETTINGS#model`, `SETTINGS#model_default`, `SETTINGS#model_check`, `SETTINGS#model_quotas`, `SETTINGS#image_model_quota`, `SETTINGS#appearance`, `SETTINGS#alerts`, `SETTINGS#adoption`, `SETTINGS#app_feedback`, `SETTINGS#email_intake`, `SETTINGS#company_context`, `SETTINGS#design_system`, `SETTINGS#fallback_owner` | always key |
+| `sk` | string | `config` for every kind but the three caches, `model_check`, `model_quotas` and `image_model_quota` (`current`); in `SETTINGS#design_system` also `REF#{ref_id}`, one design reference | deploy, settings_api, resolved, adoption, app_feedback, appearance, alerts, user_flags, logo, design_refs, design_capture, model_check, quota_cache, move_windows, migration | none |  | always key |
+| `brand_name` | string | `brand` rows: the brand's name, as an admin typed it | settings_api | none |  |  |
+| `brand_handles` | list | `brand` rows: the brand's social handles (normally the company's own) | settings_api | none |  |  |
+| `hashtags` | list | `brand` rows: the hashtags to track | settings_api | none |  |  |
+| `urls_to_track` | list | `brand` rows: the URLs to track | settings_api | none |  |  |
+| `form_theme` | map | `brand` rows: the feedback forms' brand theme (colours, radius, mode, dark palette, font, text size: shared/form_theme.py); removed when an admin clears it | settings_api | none |  |  |
+| `resolved` | map | `resolved_problems` rows: `{category:subcategory:problem: {resolved_at}}`, the problems marked resolved; an entry past its days is read as unresolved and pruned | resolved | derived_text |  |  |
+| `categories` | list | `categories` rows: `[{id?, name, description, product?, owners?: [{sub, username, email}], subcategories?: [{id?, name, description}]}]` (shared/category_config.py) | settings_api | personal |  |  |
+| `dimensions` | list | `dimensions` rows: `[{key, label, description?, infer, parent?, values: [{name, label?, description?, parent_value?}]}]` (shared/dimension_config.py) | settings_api | derived_text |  |  |
+| `sources` | list | `sources` rows: the source profiles, `[{id, label, pii, restricted, dimension_defaults, tags, pii_llm?, radar_brand?, radar_domains?}]` (shared/source_profiles.py); a profile saved before 7.133.00 may still hold `retention_days` and `retention_legal_basis` until the upgrade step strips them | settings_api, deploy, move_windows | derived_text |  |  |
+| `default_pii` | string | `sources` rows: the PII policy of the scope's sources without a profile (absent: the legacy default) | settings_api, deploy | none | `allow`, `redact`, `summary_only` |  |
+| `default_pii_set` | map | `sources` rows: who set `default_pii` and when, `{by: {sub, kind}, at}` (a new deployment's seed: `{by: {kind: deployment}, at, release}`) | settings_api, deploy | personal |  |  |
+| `release` | string | The release that wrote the row: `model_check`'s every check; a `sources` row only as a new deployment's seed wrote it, until the first save | deploy, model_check | none |  |  |
+| `surfaces` | map | `model` rows: `{surface: model id}`, the picks per AI surface | settings_api | none |  |  |
+| `model_id` | string | A model id: on `model` the pick for every surface (absent: Automatic); on `model_default` the model pinned at deploy; on `image_model_quota` the image model the cached quota is of | settings_api, deploy, quota_cache | none |  |  |
+| `checked_at` | number | `model_check`: when the last check ran (epoch seconds) | model_check | none |  |  |
+| `full_at` | number | `model_check`: when the last check that was not a retry ran (epoch seconds): the day's re-read is judged from it | model_check | none |  |  |
+| `by` | string | `model_check`: the kind of the check's starter, never who | model_check | none | `admin`, `member`, `unknown` |  |
+| `trigger` | string | `model_check`: why the check ran (`admin`, `release`, `offer`, `age`, `retry`, `first`; `unknown` for an event that named none) | model_check | none |  |  |
+| `quotas_read` | boolean | `model_check`: whether the check read the quotas afresh | model_check | none |  |  |
+| `models` | map | `model_check`: `{model id: {family, status, read, carried, last_failure?, last_failure_at?}}`, each offered model's verdict | model_check | none |  |  |
+| `refresh_requested_at` | number | `model_check`, `model_quotas` and `image_model_quota`: a check's or a refresh's claim (epoch seconds), cleared by the save that rewrites the row; a row may hold only it | model_check, quota_cache | none |  |  |
+| `values` | map | `model_quotas`: `{quota name: tokens per minute}` as Service Quotas answered | quota_cache | none |  |  |
+| `codes` | map | `model_quotas`: `{quota name: Service Quotas code}` | quota_cache | none |  |  |
+| `names` | list | `model_quotas`: the quota names the listing read | quota_cache | none |  |  |
+| `fetched_at` | number | When the data was read: on `model_quotas` and `image_model_quota` (the most) epoch seconds, a number; on a `REF#` row an ISO 8601 string, when its read ended | quota_cache, design_capture | none |  |  |
+| `name` | string | `image_model_quota`: the image model's quota name | quota_cache | none |  |  |
+| `value` | number | `image_model_quota`: the image model's quota (requests per minute) | quota_cache | none |  |  |
+| `default_theme` | string | `appearance`: the deployment's start theme | appearance | none | `kiro`, `nord`, `dracula`, `highcontrast`, `quick` |  |
+| `enabled` | boolean | `alerts`: whether an admin turned the alarms on; `app_feedback`: whether the control shows | alerts, app_feedback | none |  |  |
+| `pending` | map | `alerts`: `{email: SNS subscription ARN}`, the recipients not yet confirmed | alerts | personal |  |  |
+| `baselines` | map | `adoption`: `{artifact type: hours}`, what one takes by hand | adoption | none | `personas`, `research`, `prfaq`, `prd`, `prototype` |  |
+| `note` | string | `adoption`: the admin's note on where the hours come from (or null) | adoption | derived_text |  |  |
+| `reason` | string | `adoption` and `app_feedback`: why the row was written | adoption, app_feedback | none | `adoption_baselines`, `app_feedback_settings` |  |
+| `form_id` | string | `app_feedback`: the feedback form that receives the responses (or null) | app_feedback | none |  |  |
+| `actions` | list | `app_feedback`: the key actions the control follows | app_feedback | none | `personas`, `research`, `prfaq`, `prd`, `prototype`, `form_draft`, `import`, `engineering_run` |  |
+| `daily_cap` | number | `email_intake`: the emails the inbox takes a day | settings_api | none |  |  |
+| `sender_daily_cap` | number | `email_intake`: the emails it takes from one sender a day | settings_api | none |  |  |
+| `daily_model_calls` | number | `email_intake`: the model calls it makes a day | settings_api | none |  |  |
+| `address_enabled` | boolean | `email_intake`, a workspace's row only: whether its `{slug}@` address answers | settings_api | none |  |  |
+| `vision` | string | `company_context`: the company's vision (markdown) | settings_api | derived_text |  |  |
+| `objectives` | list | `company_context`: the company's objectives, `[{id, title, description, horizon, due?}]` | settings_api | derived_text |  |  |
+| `tokens` | map | `design_system` `config`: `{colors, typography, spacing?, radius?}`, the design tokens | settings_api | none |  |  |
+| `guidelines` | string | `design_system` `config`: the design guidelines (markdown) | settings_api | derived_text |  |  |
+| `components` | list | `design_system` `config`: the design components (at most 30, shared/design_components.py) | settings_api | derived_text |  |  |
+| `logo_url` | string | `design_system` `config`: an https logo URL an admin typed | settings_api | none |  |  |
+| `logo_s3_key` | string | `design_system` `config`: the company logo's object (an upload once promoted, or a drafted logo) | settings_api, logo | none |  |  |
+| `logo_pending_s3_key` | string | `design_system` `config`: a logo upload not promoted yet (a row may hold only it and `updated_at`) | settings_api, logo | none |  |  |
+| `updated_at` | string | When the row last changed (ISO 8601); every kind but `model_default` and the three caches | deploy, settings_api, adoption, app_feedback, appearance, alerts, user_flags, logo, design_refs, design_capture | none |  |  |
+| `updated_by` | string | Who saved the row, in two shapes. A string on most kinds (the type given): `categories`, `dimensions`, `sources` and `email_intake` the username, else email, else sub (a seed: `deployment`); `appearance` the sub; `alerts` the email, else the sub. A map `{sub, kind}` on `adoption` and `app_feedback` | deploy, settings_api, adoption, app_feedback, appearance, alerts | personal |  |  |
+| `updated_by_username` | string | `company_context` and `design_system` `config`: the saver's username (or null) | settings_api | personal |  |  |
+| `id` | string | `REF#` rows: the reference id, `ref_…` | design_refs | none |  |  |
+| `kind` | string | `REF#` rows: what the reference is | design_refs | none | `screenshot`, `html`, `figma`, `github`, `website` |  |
+| `title` | string | `REF#` rows: its title, as an admin typed it | design_refs | derived_text |  |  |
+| `url` | string | `REF#` rows: its https URL (a link kind) | design_refs | none |  |  |
+| `status` | string | `REF#` rows: its state; a read moves it to `ready` or `error` | design_refs, design_capture | none | `pending`, `ready`, `error`, `archived` |  |
+| `created_at` | string | `REF#` rows: when it was added (ISO 8601) | design_refs | none |  |  |
+| `s3_key` | string | `REF#` rows: the uploaded object (an upload kind) | design_refs | none |  |  |
+| `content_type` | string | `REF#` rows: the upload's MIME type | design_refs | none |  |  |
+| `extracted_summary` | string | `REF#` rows: the model's summary of the reference | design_capture | derived_text |  |  |
+| `extracted_design` | map | `REF#` rows: the design read from it (tokens, components, `guidelines_md`, `logo`, `icons`, theme variants); the archive removes its logo previews and icons | design_refs, design_capture | derived_text |  |  |
+| `error` | string | `REF#` rows: the last read's failure, cleared by a refresh or a success | design_refs, design_capture | none |  |  |
+| `sub` | string | `fallback_owner`: the fallback owner's Cognito sub (absent: nobody) | user_flags | personal |  |  |
+| `username` | string | `fallback_owner`: the fallback owner's username | user_flags | personal |  |  |
+| `migrated_from` | map | A row the migration copied into `default`'s: `{pk, sk}`, the deployment's row it came from (gone with the next whole save) | migration | none |  |  |
+| `migrated_at` | string | When the migration wrote that copy (ISO 8601) | migration | none |  |  |
+<!-- catalogue:settings:end -->
+
+### The job rows of `voc-aggregates`
+
+<!-- catalogue:jobs:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | The job family's partition (a workspace's: `WS#{ws}#` before `JOB#erasure`, `JOB#category_reprocess` and `JOB#export`, which has no other form) | erasure_start, gone_copies_start, erasure_lock, erasure_claim, erasure_walks, lineage_owed, transcripts, reprocess_start, rebuild_start, replay_lock, reprocess_changes, export_start, export_erased, workspace_delete, redrive_lock | none | `JOB#erasure`, `JOB#retention`, `JOB#category_reprocess`, `JOB#export`, `JOB#redrive` | always key |
+| `sk` | string | `JOB#erasure`: an erasure job `er_{12 hex}` (a gone-copies job `eg_{12 hex}`), `SRCLOCK#{source}`, `LOCK` (a workspace's), `REKEY#{erasure id}`, `RUNLIST#{run}#exports#{ws}`, `PARTICIPANTS#`, `AGENT_MEMORY#` or `BOARD_BALLOTS#` and an address's sha256; `JOB#retention`: `LINEAGE_OWED`, `TRANSCRIPTS#{scope}`, `RUNLIST#…`; `JOB#category_reprocess`: a reprocess `rp_{12 hex}`, a rebuild `ab_{12 hex}`, `LOCK`, `CHANGES#{rp id}`; `JOB#export`: an export `ex_{ULID}`, `LOCK`; `JOB#redrive`: `CSVLINKS` | erasure_start, gone_copies_start, erasure_lock, erasure_claim, erasure_walks, lineage_owed, transcripts, reprocess_start, rebuild_start, replay_lock, reprocess_changes, export_start, export_erased, workspace_delete, redrive_lock | none |  | always key |
+| `job_id` | string | Erasure and gone-copies jobs: the job's id; a lock: its holder (an `er_` or `ex_` id, `erasure-{run}`, `delete-{ws}`, a redrive run); `CHANGES#`: the reprocess job | erasure_start, gone_copies_start, erasure_lock, reprocess_changes, export_start, export_erased, workspace_delete, redrive_lock | none |  |  |
+| `status` | string | A job's state (a reader shows a stalled one `failed`, a completed export past its window `expired`) | erasure_start, gone_copies_start, erasure_claim, erasure_finish, reprocess_start, rebuild_start, replay_worker, replay_finish, export_start, export_worker, export_erased | none | `queued`, `running`, `completed`, `failed`, `cancelled`, `partial`, `erased` |  |
+| `kind` | string | A job that shares another kind's partition: a rebuild in `JOB#category_reprocess`, a gone-copies job in `JOB#erasure` | gone_copies_start, rebuild_start | none | `aggregates_rebuild`, `erase_gone_copies` |  |
+| `phase` | string | Erasure, gone-copies and export jobs: the worker's current phase (an erasure's phase, a gone-copies family or its wait, an export's entity) | erasure_progress, export_worker | none |  |  |
+| `started_by` | string | Who started it: an erasure, reprocess or rebuild its admin's username (else email, else sub); a gone-copies job the operator's IAM role; `workspace delete cancel` (a rebuild after a delete's cancel) | erasure_start, gone_copies_start, reprocess_start, rebuild_start | personal |  |  |
+| `started_by_sub` | string | The starter's Cognito sub (the job-end notice); a rebuild after a cancel stores `''` | erasure_start, reprocess_start, rebuild_start, export_start | personal |  |  |
+| `created_at` | string | When the job was made (ISO 8601) | erasure_start, gone_copies_start, reprocess_start, rebuild_start, export_start | none |  |  |
+| `started_at` | string | Erasure, gone-copies and export jobs: when the first invocation claimed it | erasure_claim, export_worker | none |  |  |
+| `progress_at` | string | Erasure, gone-copies and export jobs: when the job last moved (a stalled job is told by it) | erasure_progress, export_worker | none |  |  |
+| `finished_at` | string | Erasure, gone-copies, reprocess and rebuild jobs: when the job ended | erasure_start, gone_copies_start, erasure_finish, replay_finish | none |  |  |
+| `updated_at` | string | When the row last changed: reprocess and rebuild jobs, the replay `LOCK` (kept after a release), `CHANGES#`, `LINEAGE_OWED`, `TRANSCRIPTS#` and the saved people | erasure_walks, lineage_owed, transcripts, reprocess_start, rebuild_start, replay_lock, replay_worker, reprocess_changes, replay_finish | none |  |  |
+| `error` | string | Why the job failed or was cancelled (the code's own words, at most 500 characters on a reprocess) | erasure_start, gone_copies_start, erasure_finish, replay_finish, export_start, export_worker, export_erased | none |  |  |
+| `workspace_id` | string | The workspace a job acts in: on a workspace form's job and `CHANGES#` rows, a gone-copies job and every export | erasure_start, gone_copies_start, reprocess_start, rebuild_start, reprocess_changes, export_start | none |  |  |
+| `source` | string | An erasure job: the source it is limited to (or erases whole); `SRCLOCK#`: the source locked | erasure_start, erasure_lock | none |  |  |
+| `locked_at` | string | The erasure, export and redrive locks: when the holder took or renewed it (free an hour later) | erasure_lock, export_start, export_worker, export_erased, workspace_delete, redrive_lock | none |  |  |
+| `released_at` | string | Those locks: when the holder released it | erasure_lock, export_start, export_worker, export_erased, workspace_delete, redrive_lock | none |  |  |
+| `active_job_id` | string | The replay `LOCK`: the `rp_` or `ab_` job holding it; absent when free | replay_lock | none |  |  |
+| `ttl` | number | The expiry (epoch seconds) of a `REKEY#` row (30 days, pushed on at each claim; now once spent), a `RUNLIST#` row, a saved people row (30 days, 1 once emptied) and the redrive lock (2 hours) | erasure_claim, erasure_walks, erasure_finish, redrive_lock | none |  |  |
+| `rekey_key` | string | `REKEY#`: the erasure's 64-hex re-key secret, removed once it completed (a 7.535.00 erasure job kept its own until it ended); never shown | erasure_claim, erasure_finish | none |  |  |
+| `people` | list | The saved people of an address, a string set: `PARTICIPANTS#` `{ws or deployment}#{person id}`, `AGENT_MEMORY#` and `BOARD_BALLOTS#` Cognito subs | erasure_walks | personal |  |  |
+| `sources` | list | A reprocess job: the sources it replays; `LINEAGE_OWED`: the sources whose tombstones are owed their lineage marks | reprocess_start, lineage_owed | none |  |  |
+| `runs` | list | `LINEAGE_OWED`: the job or run ids that owe them (the latest 50) | lineage_owed | none |  |  |
+| `runs_more` | boolean | `LINEAGE_OWED`: more runs owe than are listed | lineage_owed | none |  |  |
+| `version` | number | `LINEAGE_OWED`: its version (each put is conditional on it) | lineage_owed | none |  |  |
+| `pending` | list | `TRANSCRIPTS#`: the engineering runs to visit again (their runs list sort keys) | transcripts | none |  |  |
+| `through` | string | `TRANSCRIPTS#`: the runs list sort key the walk has passed | transcripts | none |  |  |
+| `mode` | string | Reprocess jobs: what is replayed | reprocess_start | none | `processed`, `raw`, `dimensions` |  |
+| `days` | number | Reprocess jobs: the window in days (0: all time) | reprocess_start | none |  |  |
+| `include_manual` | boolean | Reprocess jobs: reviews whose category was set by hand are replayed too | reprocess_start | none |  |  |
+| `scanned` | number | Reprocess jobs: the reviews examined | reprocess_start, replay_worker, replay_finish | none |  |  |
+| `updated` | number | Reprocess jobs: the reviews changed | reprocess_start, replay_worker, replay_finish | none |  |  |
+| `unchanged` | number | Reprocess jobs: the reviews left as they were | reprocess_start, replay_worker, replay_finish | none |  |  |
+| `skipped_manual` | number | Reprocess jobs: the reviews skipped because a person set them | reprocess_start, replay_worker, replay_finish | none |  |  |
+| `failed` | number | Reprocess jobs: the reviews that could not be replayed (a count, not a status) | reprocess_start, replay_worker, replay_finish | none |  |  |
+| `raw_fallback` | number | Reprocess jobs: raw-mode reviews replayed from the stored text, their raw item unreadable | replay_worker, replay_finish | none |  |  |
+| `raw_fallback_sources` | list | Reprocess jobs: the sources that had a raw fallback (at most 50) | replay_worker, replay_finish | none |  |  |
+| `date_basis` | string | Reprocess jobs: the date the slice is read by | reprocess_start | none | `processed`, `review` |  |
+| `categories` | list | Reprocess jobs: the categories replayed | reprocess_start | none |  |  |
+| `date_from` | string | Reprocess and rebuild jobs: the first day | reprocess_start, rebuild_start | none |  |  |
+| `date_to` | string | Reprocess and rebuild jobs: the last day | reprocess_start, rebuild_start | none |  |  |
+| `resumed_from` | string | Reprocess jobs: the partial job this one resumes | reprocess_start | none |  |  |
+| `resumed_by` | string | Reprocess jobs: the job resuming this partial one (removed when that one fails or is cancelled) | reprocess_start, replay_finish | none |  |  |
+| `cursor` | map | Where the worker goes on: a reprocess its last key read or `{day, start}`; a rebuild stores the next day as a string, `YYYY-MM-DD` | reprocess_start, replay_worker | none |  |  |
+| `resume_from` | map | Reprocess jobs: the cursor a resume of this partial job starts from | replay_finish | none |  |  |
+| `stopped_at_ceiling` | boolean | Reprocess jobs: stopped at its item ceiling | replay_finish | none |  |  |
+| `worker_token` | string | Reprocess and rebuild jobs: the claim token of the invocation that owns the job | replay_worker | none |  |  |
+| `config` | map | Reprocess jobs: `{config_version, categories_sha16, model_id, prompt_version}` its first invocation derived with | replay_worker | none |  |  |
+| `config_changed` | boolean | Reprocess jobs: a later invocation derived with another one | replay_worker | none |  |  |
+| `last_config` | map | Reprocess jobs: that other configuration, shaped as `config` | replay_worker | none |  |  |
+| `days_total` | number | Rebuild jobs: the days in its range | rebuild_start | none |  |  |
+| `days_done` | number | Rebuild jobs: the days recounted | rebuild_start, replay_worker | none |  |  |
+| `items` | number | Rebuild jobs: the items read | rebuild_start, replay_worker | none |  |  |
+| `rows_written` | number | Rebuild jobs: the counter rows written | rebuild_start, replay_worker | none |  |  |
+| `rows_unchanged` | number | Rebuild jobs: the counter rows already right | rebuild_start, replay_worker | none |  |  |
+| `rows_zeroed` | number | Rebuild jobs: the counter rows set to 0 | rebuild_start, replay_worker | none |  |  |
+| `rows_conflicted` | number | Rebuild jobs: the counter rows that moved under it | rebuild_start, replay_worker | none |  |  |
+| `days_unsettled` | number | Rebuild jobs: the days it could not settle | rebuild_start, replay_worker | none |  |  |
+| `days_too_large` | number | Rebuild jobs: the days too large to recount | rebuild_start, replay_worker | none |  |  |
+| `days_empty` | number | Rebuild jobs: the days with no items | rebuild_start, replay_worker | none |  |  |
+| `current_day` | string | Rebuild jobs: the last day recounted | replay_worker | none |  |  |
+| `entries` | list | `CHANGES#`: the first 200 reviews rewritten, each `{feedback_id, source_platform, fields: [{field, values_kept, before?, after?}]}` (labels only; a field that holds words is listed with no values) | reprocess_changes | none |  |  |
+| `total` | number | `CHANGES#`: how many reviews the job changed in all | reprocess_changes | none |  |  |
+| `kept_limit` | number | `CHANGES#`: the most reviews it lists | reprocess_changes | none |  |  |
+| `export_id` | string | Export jobs: the export's id | export_start | none |  |  |
+| `generation` | number | Export jobs: the invocation that holds the job | export_worker | none |  |  |
+| `counts` | map | Export jobs: `{entity: rows written}` | export_worker | none |  |  |
+| `completed_at` | string | Export jobs: when the zip was finished | export_worker | none |  |  |
+| `expires_at` | string | Export jobs: the end of its 7-day download window | export_worker | none |  |  |
+| `size_bytes` | number | Export jobs: the zip's size in bytes | export_worker | none |  |  |
+| `erased_at` | string | Export jobs: when an erasure marked it erased | export_erased | none |  |  |
+| `field` | string | Erasure jobs: what the erasure matches by (`source`: every item of one source) | erasure_start | none | `author`, `source_id`, `csv_row_id`, `email`, `ballot_id`, `source` |  |
+| `value_hash` | string | Erasure jobs: the sha256 of the value as typed (the value itself is never stored) | erasure_start | none |  |  |
+| `restart_hash` | string | Erasure jobs: the value's sha256 as a restart's lookup compares it (an email lower-cased); never in the view or an export | erasure_start | none |  |  |
+| `erasure_id` | string | Erasure jobs: the erasure the job runs (an `er_` id): a restart of a failed job keeps that job's, else its own | erasure_start | none |  |  |
+| `origin` | string | Erasure jobs: what started it, when not the settings route (a participant's erasure by id, limited to the feedback boards) | erasure_start | none | `participant` |  |
+| `legal_basis` | string | Why the data may be erased, as the admin or operator typed it (at most 300 characters) | erasure_start, gone_copies_start | derived_text |  |  |
+| `delta` | string | Gone-copies jobs: the migration delta pass whose gone records the job reads | gone_copies_start | none |  |  |
+| `claimed_at` | string | Erasure and gone-copies jobs: when the latest invocation claimed the job, before it deleted anything (ISO 8601) | erasure_claim | none |  |  |
+| `erasure_secret_taken` | boolean | Erasure and gone-copies jobs: the job took its erasure's re-key secret (its `REKEY#` row) | erasure_claim | none |  |  |
+| `waiting_for` | string | Erasure jobs: what a running job waits for; removed once it holds it and at its end | erasure_progress, erasure_finish | none | `migration_lock` |  |
+| `lock_waits` | number | Gone-copies jobs: the hand-overs spent waiting for the migration lock | erasure_progress | none |  |  |
+| `deleted_items` | number | Erasure jobs: the feedback items deleted (0 at the start) | erasure_start, erasure_progress, erasure_finish | none |  |  |
+| `deleted_objects` | number | Erasure jobs: the S3 objects deleted (0 at the start) | erasure_start, erasure_progress, erasure_finish | none |  |  |
+| `deleted_radar_items` | number | Erasure jobs: the Radar reviews deleted | erasure_progress, erasure_finish | none |  |  |
+| `artifacts_marked` | number | Erasure jobs: the project artifacts whose citations lost an erased id | erasure_progress, erasure_finish | none |  |  |
+| `board_items_deidentified` | number | Erasure jobs: how many board items deidentified (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `member_rows_deidentified` | number | Erasure jobs: how many member rows deidentified (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `deleted_workspace_items` | number | Erasure jobs: how many deleted workspace items (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `unscoped_rows_skipped` | number | Erasure jobs: how many unscoped rows skipped (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `deleted_export_objects` | number | Erasure jobs: how many deleted export objects (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `project_rows_deidentified` | number | Erasure jobs: how many project rows deidentified (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `pin_replies_deidentified` | number | Erasure jobs: how many pin replies deidentified (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `project_ids_malformed` | number | Erasure jobs: how many project ids malformed (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `product_docs_not_checked` | number | Erasure jobs: how many product docs not checked (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `form_test_responses_deleted` | number | Erasure jobs: how many form test responses deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `participants_erased` | number | Erasure jobs: how many participants erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `participants_not_erased` | number | Erasure jobs: how many participants not erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `participant_guards_malformed` | number | Erasure jobs: how many participant guards malformed (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `participant_index_rows_kept` | number | Erasure jobs: how many participant index rows kept (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `engineering_rows_marked` | number | Erasure jobs: how many engineering rows marked (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `agent_memory_people_erased` | number | Erasure jobs: how many agent memory people erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `agent_memory_people_refused` | number | Erasure jobs: how many agent memory people refused (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `agent_memory_accounts_not_erased` | number | Erasure jobs: how many agent memory accounts not erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `workspace_item_scans` | number | Erasure jobs: how many workspace item scans (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `board_ballots_erased` | number | Erasure jobs: how many board ballots erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `board_ballots_accounts_not_erased` | number | Erasure jobs: how many board ballots accounts not erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `ask_senders_cleared` | number | Erasure jobs: how many ask senders cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `deleted_workspace_radar_items` | number | Erasure jobs: how many deleted workspace radar items (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `radar_people_fields_cleared` | number | Erasure jobs: how many radar people fields cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `agent_people_fields_cleared` | number | Erasure jobs: how many agent people fields cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `agents_turned_off` | number | Erasure jobs: how many agents turned off (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `email_sender_rows_deleted` | number | Erasure jobs: how many email sender rows deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `persona_copiers_cleared` | number | Erasure jobs: how many persona copiers cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `engineering_actors_cleared` | number | Erasure jobs: how many engineering actors cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `engineering_runs_under_way` | number | Erasure jobs: how many engineering runs under way (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `engineering_objects_erased` | number | Erasure jobs: how many engineering objects erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `voice_sessions_erased` | number | Erasure jobs: how many voice sessions erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `engineering_runs_held_by_child` | number | Erasure jobs: how many engineering runs held by child (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `briefs_redacted` | number | Erasure jobs: how many briefs redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `person_conversations_erased` | number | Erasure jobs: how many person conversations erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `person_memories_erased` | number | Erasure jobs: how many person memories erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `conversations_redacted` | number | Erasure jobs: how many conversations redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `memories_redacted` | number | Erasure jobs: how many memories redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `free_text_redacted` | number | Erasure jobs: how many free text redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `silver_versions_erased` | number | Erasure jobs: how many silver versions erased (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `accounts_deleted` | number | Erasure jobs: how many accounts deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `accounts_refused` | number | Erasure jobs: how many accounts refused (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `audit_ids_replaced` | number | Erasure jobs: how many audit ids replaced (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `email_copies_deleted` | number | Erasure jobs: how many email copies deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `email_content_rows_deleted` | number | Erasure jobs: how many email content rows deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `files_rewritten` | number | Erasure jobs: how many files rewritten (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `job_results_filtered` | number | Erasure jobs: how many job results filtered (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `plan_caps_deleted` | number | Erasure jobs: how many plan caps deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `flag_editors_cleared` | number | Erasure jobs: how many flag editors cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `product_texts_redacted` | number | Erasure jobs: how many product texts redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `gone_read` | number | Gone-copies jobs: how many gone read | erasure_progress, erasure_finish | none |  |  |
+| `gone_copies_erased` | number | Gone-copies jobs: how many gone copies erased | erasure_progress, erasure_finish | none |  |  |
+| `gone_unlabelled` | number | Gone-copies jobs: how many gone unlabelled | erasure_progress, erasure_finish | none |  |  |
+| `gone_not_erased` | number | Gone-copies jobs: how many gone not erased | erasure_progress, erasure_finish | none |  |  |
+| `gone_copy_source_back` | number | Gone-copies jobs: how many gone copy source back | erasure_progress, erasure_finish | none |  |  |
+| `gone_copy_absent` | number | Gone-copies jobs: how many gone copy absent | erasure_progress, erasure_finish | none |  |  |
+| `deployment_projects_walked` | boolean | Erasure jobs: the deployment's erasure by email walked its own projects | erasure_finish | none |  |  |
+| `pins_walked` | boolean | Erasure jobs: that walk also reached every prototype pin | erasure_finish | none |  |  |
+| `deployment_rows_found` | string | Erasure jobs: how that walk found the rows | erasure_finish | none | `registry`, `scan` |  |
+| `participants_walked` | boolean | Erasure jobs: an erasure by email's participants phase ended | erasure_finish | none |  |  |
+| `participants_complete` | boolean | Erasure jobs: the participants were walked with nobody refused, no index row kept and nothing malformed | erasure_finish | none |  |  |
+| `agent_memory_walked` | boolean | Erasure jobs: the agents' memory phase ended (on the job of a run that walked it only) | erasure_finish | none |  |  |
+| `agent_memory_complete` | boolean | Erasure jobs: it left no unverified account holding the address (on the job of a run that walked it only) | erasure_finish | none |  |  |
+| `board_ballots_walked` | boolean | Erasure jobs: the prioritization ballots' phase ended (on the job of a run that walked it only) | erasure_finish | none |  |  |
+| `board_ballots_complete` | boolean | Erasure jobs: it left no unverified account holding the address (on the job of a run that walked it only) | erasure_finish | none |  |  |
+| `engineering_runs_complete` | boolean | Erasure jobs: that walk left no engineering run naming the person under way or held by a child run | erasure_finish | none |  |  |
+| `engineering_runs_walked` | boolean | Erasure jobs: the engineering actors' walk took a step (only ever `true`) | erasure_finish | none |  |  |
+| `participants_resolution` | map | Erasure jobs: `{by, at, reason}`: an admin's resolution of an unfinished participants part (`by` their Cognito sub, `reason` as they typed it) | erasure_resolution | personal |  |  |
+| `review_registries` | string | Erasure jobs: the `registries` phase's result | erasure_finish | none | `complete`, `not_backfilled`, `incomplete` |  |
+| `lineage_owed` | boolean | Erasure jobs: the run owes its deployment lineage marks (`JOB#retention` / `LINEAGE_OWED`) | erasure_finish | none |  |  |
+| `incomplete_reason` | string | Erasure jobs: why the marks are owed, in English | erasure_finish, lineage_owed | none |  |  |
+| `lineage_owed_reason` | string | Erasure jobs: why the marks are owed, as a code | erasure_finish, lineage_owed | none | `not_backfilled`, `incomplete`, `failed_before_marks`, `owe_failed` |  |
+| `lineage_owed_mode` | string | Erasure jobs: the owing run's mode (which later run makes the marks) | erasure_finish | none | `retention`, `erase` |  |
+| `lineage_owed_replayed` | boolean | Erasure jobs: the run replayed what an earlier run owed | erasure_finish | none |  |  |
+| `lineage_owe_retry_queued` | boolean | Erasure jobs: its owe failed and a retry was queued | erasure_finish | none |  |  |
+| `files_needing_review` | map | Erasure jobs: `{count, keys, more}`: the kept whole-file uploads and import folders holding erased rows (S3 keys built from ids and dates) | erasure_finish | none |  |  |
+| `files_not_checked` | map | Erasure jobs: `{count, keys, more}`: the product documents the erasure could not judge | erasure_finish | none |  |  |
+| `engineering_runs_holding` | map | Erasure jobs: `{count, keys, more}`: the live child runs (their ids) that held an ended engineering run the erasure reached | erasure_finish | none |  |  |
+<!-- catalogue:jobs:end -->
+
+### The audit rows of `voc-aggregates`
+
+<!-- catalogue:audit:start (generated by `python -m shared.data_catalogue`; do not edit) -->
+| Attribute | Type | Meaning | Set by | PII | Values | |
+|---|---|---|---|---|---|---|
+| `pk` | string | The audit partition: one of those listed (`AUDIT#source_default` of a workspace: `WS#{ws}#` before it); in another table: `AUDIT#WS#{ws}` (voc-workspaces), `AUDIT#workspace-deletes` (voc-workspaces), `AUDIT#product_context` (voc-projects), `AUDIT#engineering` (voc-agents), `AUDIT#tombstone#participant` (voc-participants), `AUDIT#migration_unsubscribe` (voc-participants), `AUDIT#tombstone#agent_memory_person` (voc-engineering), `AUDIT#tombstone_lift#agent_memory_person` (voc-engineering) | retention_started, retention_run, gone_copies_run, platform_admin, model_check, source_default, erasure_resolution, memory_lift, write_audit, delete_record, delete_script, item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none | `AUDIT#retention`, `AUDIT#retention_started`, `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default`, `AUDIT#erasure_resolutions`, `AUDIT#write#{day}`, `AUDIT#delete`, `AUDIT#tombstone#{source}`, `AUDIT#tombstone#accounts`, `AUDIT#tombstone#memory`, `AUDIT#tombstone#conversations`, `AUDIT#tombstone#workspace_members`, `AUDIT#tombstone#workspace_projects`, `AUDIT#tombstone#deployment_projects`, `AUDIT#tombstone#migration_saved_links`, `AUDIT#tombstone#migration_copy`, `AUDIT#tombstone#prioritization`, `AUDIT#tombstone#agent_plan_caps`, `AUDIT#tombstone#asks`, `AUDIT#tombstone#feature_requests`, `AUDIT#tombstone#feedback_form`, `AUDIT#tombstone#email_intake`, `AUDIT#tombstone#unknown` | always key |
+| `sk` | string | `AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: `{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and `AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or `agent_memory_lift#{lifted_at}#{lift_id}`; `AUDIT#delete`: `{kind}#[{ws}#]{record id}` (written once) or `{iso}#{uuid hex}` (one per delete); `AUDIT#tombstone#{source}`: `{feedback_id}` (a workspace item: `{ws}#{feedback_id}`), `[{ws}#]{feedback_id}#silver#{file}`, `[{ws}#]{feedback_id}#pii_silver#{stamp_at}#{try}`, `[{ws}#]rewrite#{run_id}#{key digest}`; `memory` and `conversations`: `[{ws}#]{sub sha256}#{row sk}` (a hard delete: `{ws}#{memory_id}`); `workspace_members`: `{ws}#{sub}#{job}`; `workspace_projects` and `deployment_projects`: `[{ws}#]{kind}#{ref}#{job}` and `…#done`; `migration_saved_links`: `link#{id digest}#{job}` and `…#done`; `migration_copy`: `{ws}#{family}#{HMAC of the copy key}`; `accounts`: `{job}`; `prioritization`: `[{ws}#]ballots#{job}` or `room#{job}`, and `…#done`; `agent_plan_caps`: `{sub sha256}#META`; `feedback_form`: `[{ws}#]test#{response_id}`; `asks`: `[{ws}#]{ask_id}`; `feature_requests`: `{request_id}`, `[{ws}#]{new support id}`, `{request_id}#{contact\|reporter\|free}#{token}`, `{board_id}#audience#{token}`, `[{ws}#]audit#{new reference}`; `email_intake`: `[{ws}#]original#{item_id}` and `rawcopy#{item_id}`. Personal where it holds a raw sub: a membership tombstone's and a script's ballot record's | retention_started, retention_run, gone_copies_run, platform_admin, model_check, source_default, erasure_resolution, memory_lift, write_audit, delete_record, delete_script, item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | personal |  | always key |
+| `kind` | string | The row's kind: a platform-admin change, a check, a write, a delete's kind, a removal tombstone's (`request`, `source`, `retention`) or a step record's (run rows and step tombstones that name an `action` alone have none) | platform_admin, model_check, source_default, erasure_resolution, memory_lift, write_audit, delete_record, delete_script, item_tombstone, silver_tombstone, person_own_data, plan_caps, form_tests, email_copies, workspace_delete, project_people, saved_links, accounts, ballots, boards | none | `platform_admin_grant`, `platform_admin_revoke`, `model_check.start`, `source_default_pii`, `erasure_participants_resolved`, `agent_memory_lift`, `write`, `feedback_form`, `feedback_form_test_responses`, `validation_logs`, `design_reference_copies`, `csv_links_redrive`, `prioritization_ballot`, `request`, `retention`, `source`, `thread`, `link`, `project`, `persona`, `pin`, `product_product_doc`, `product_proposal`, `product_context`, `saved_link`, `accounts`, `board_ballots`, `room_ballots`, `delete_record_id` |  |
+| `mode` | string | Run rows and tombstones: the run's mode | retention_started, retention_run, gone_copies_run, item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none | `retention`, `erase`, `erase_gone_copies`, `workspace_delete`, `pii_silver_rewrite` |  |
+| `status` | string | Run rows: `started`, `completed` or `failed`; `AUDIT#write#` rows: the HTTP status, a number | retention_started, retention_run, gone_copies_run, write_audit | none |  |  |
+| `run_id` | string | Run rows and tombstones: the run (12 hex; the hard delete: `delete-{ws}`); a Silver PII rewrite try has none | retention_started, retention_run, gone_copies_run, item_tombstone, silver_tombstone, file_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none |  |  |
+| `job_id` | string | The erasure job (`er_…`, a gone-copies job `eg_…`) a run, resolution or tombstone belongs to, when it has one | retention_started, retention_run, gone_copies_run, erasure_resolution, item_tombstone, silver_tombstone, file_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none |  |  |
+| `workspace_id` | string | Run rows: the one workspace a job named; tombstones: a workspace's row (its id is also in most sort keys) | retention_started, retention_run, gone_copies_run, item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none |  |  |
+| `source` | string | Run rows: a job's single source; tombstones: the partition's source (an item's `source_platform`, or the named store) | retention_started, retention_run, item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none |  |  |
+| `field` | string | Run rows and resolutions: what the erasure matches by; `asks` and `feature_requests` tombstones: the attribute removed | retention_started, retention_run, erasure_resolution, asks, boards | none | `author`, `source_id`, `csv_row_id`, `email`, `ballot_id`, `source`, `created_by_email`, `contact_email`, `reporter_email`, `reporter_name`, `free_text`, `audience.emails` |  |
+| `legal_basis` | string | Why the data may be erased, as the admin typed it (a tombstone: its run's or source's; a Silver PII rewrite try has none) | retention_started, retention_run, erasure_resolution, item_tombstone, silver_tombstone, file_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | derived_text |  |  |
+| `reason` | string | Resolutions and lifts: the admin's reason as typed; a script's delete: its fixed reason; a Silver PII rewrite try: `pii_check` | erasure_resolution, memory_lift, delete_script, silver_rewrite | derived_text |  |  |
+| `actor` | map | Who acted: `{sub, kind[, plan_id]}` (a room vote: `{kind}` alone; a script: its operator id); `AUDIT#platform-admins`: a string, the caller's Cognito sub or `erasure:{job}` | platform_admin, model_check, write_audit, delete_record, delete_script, silver_rewrite | personal |  |  |
+| `target` | map | What was acted on: `AUDIT#write#` and `AUDIT#delete` rows: `{name: id}` (a route's ids, a started `job_id`, a script's `workspace`, a ballot's `reviewer`); `AUDIT#platform-admins`: a string, the target's Cognito sub | platform_admin, write_audit, delete_record, delete_script | personal |  |  |
+| `by` | map | Who: `AUDIT#source_default` `{sub, kind[, plan_id]}`; an erasure resolution: a string, the admin's Cognito sub | source_default, erasure_resolution | personal |  |  |
+| `at` | string | When the row was written (ISO 8601) | platform_admin, model_check, source_default, erasure_resolution, write_audit | none |  |  |
+| `started_at` | string | Run rows: the run's start; a de-identification's attempt (`deidentifying`): when it began | retention_started, retention_run, gone_copies_run, project_people, saved_links | none |  |  |
+| `finished_at` | string | Run rows: the run's end | retention_run, gone_copies_run | none |  |  |
+| `deleted_at` | string | Delete records and tombstones of a removal or a stage: when it was recorded, before the delete | delete_record, delete_script, item_tombstone, silver_tombstone, person_own_data, plan_caps, form_tests, email_copies, workspace_delete, file_rewrite, accounts, ballots, gone_copies_tombstone | none |  |  |
+| `value_hash` | string | Run rows: the sha256 of the erased value (never the value) | retention_started, retention_run | none |  |  |
+| `address_hash` | string | Run rows of an erasure by email: the sha256 of the address, trimmed and lower-cased | retention_started, retention_run | none |  |  |
+| `job_workspace_id` | string | Run rows: the workspace whose job row a deployment-scope run is | retention_started, retention_run | none |  |  |
+| `as_deployment_of` | string | Run rows: the marked default workspace a deployment-scope run stood in for | retention_started, retention_run | none |  |  |
+| `scanned` | number | Run rows: the items read | retention_run | none |  |  |
+| `deleted_items` | number | Run rows: the feedback items deleted | retention_run | none |  |  |
+| `deleted_objects` | number | Run rows: the S3 objects deleted | retention_run | none |  |  |
+| `deleted_radar_items` | number | Run rows: the Radar reviews deleted | retention_run | none |  |  |
+| `artifacts_marked` | number | Run rows: the project artifacts whose citations lost an erased id | retention_run | none |  |  |
+| `board_items_deidentified` | number | Run rows: how many board items deidentified (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `member_rows_deidentified` | number | Run rows: how many member rows deidentified (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `deleted_workspace_items` | number | Run rows: how many deleted workspace items (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `unscoped_rows_skipped` | number | Run rows: how many unscoped rows skipped (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `deleted_export_objects` | number | Run rows: how many deleted export objects (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `project_rows_deidentified` | number | Run rows: how many project rows deidentified (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `pin_replies_deidentified` | number | Run rows: how many pin replies deidentified (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `project_ids_malformed` | number | Run rows: how many project ids malformed (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `product_docs_not_checked` | number | Run rows: how many product docs not checked (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `form_test_responses_deleted` | number | Run rows: how many form test responses deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `participants_erased` | number | Run rows: how many participants erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `participants_not_erased` | number | Run rows: how many participants not erased, once above 0; erasure resolutions: as the job row had it (0 included) | retention_run, erasure_resolution | none |  |  |
+| `participant_guards_malformed` | number | Run rows: how many participant guards malformed, once above 0; erasure resolutions: as the job row had it (0 included) | retention_run, erasure_resolution | none |  |  |
+| `participant_index_rows_kept` | number | Run rows: how many participant index rows kept, once above 0; erasure resolutions: as the job row had it (0 included) | retention_run, erasure_resolution | none |  |  |
+| `engineering_rows_marked` | number | Run rows: how many engineering rows marked (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `agent_memory_people_erased` | number | Run rows: how many agent memory people erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `agent_memory_people_refused` | number | Run rows: how many agent memory people refused (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `agent_memory_accounts_not_erased` | number | Run rows: how many agent memory accounts not erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `workspace_item_scans` | number | Run rows: how many workspace item scans (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `board_ballots_erased` | number | Run rows: how many board ballots erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `board_ballots_accounts_not_erased` | number | Run rows: how many board ballots accounts not erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `ask_senders_cleared` | number | Run rows: how many ask senders cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `deleted_workspace_radar_items` | number | Run rows: how many deleted workspace radar items (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `radar_people_fields_cleared` | number | Run rows: how many radar people fields cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `agent_people_fields_cleared` | number | Run rows: how many agent people fields cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `agents_turned_off` | number | Run rows: how many agents turned off (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `email_sender_rows_deleted` | number | Run rows: how many email sender rows deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `persona_copiers_cleared` | number | Run rows: how many persona copiers cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `engineering_actors_cleared` | number | Run rows: how many engineering actors cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `engineering_runs_under_way` | number | Run rows: how many engineering runs under way (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `engineering_objects_erased` | number | Run rows: how many engineering objects erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `voice_sessions_erased` | number | Run rows: how many voice sessions erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `engineering_runs_held_by_child` | number | Run rows: how many engineering runs held by child (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `briefs_redacted` | number | Run rows: how many briefs redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `person_conversations_erased` | number | Run rows: how many person conversations erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `person_memories_erased` | number | Run rows: how many person memories erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `conversations_redacted` | number | Run rows: how many conversations redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `memories_redacted` | number | Run rows: how many memories redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `free_text_redacted` | number | Run rows: how many free text redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `silver_versions_erased` | number | Run rows: how many silver versions erased (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `accounts_deleted` | number | Run rows: how many accounts deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `accounts_refused` | number | Run rows: how many accounts refused (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `audit_ids_replaced` | number | Run rows: how many audit ids replaced (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `email_copies_deleted` | number | Run rows: how many email copies deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `email_content_rows_deleted` | number | Run rows: how many email content rows deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `files_rewritten` | number | Run rows: how many files rewritten (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `job_results_filtered` | number | Run rows: how many job results filtered (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `plan_caps_deleted` | number | Run rows: how many plan caps deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `flag_editors_cleared` | number | Run rows: how many flag editors cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `product_texts_redacted` | number | Run rows: how many product texts redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `gone_read` | number | Gone-copies run rows: how many gone read | gone_copies_run | none |  |  |
+| `gone_copies_erased` | number | Gone-copies run rows: how many gone copies erased | gone_copies_run | none |  |  |
+| `gone_unlabelled` | number | Gone-copies run rows: how many gone unlabelled | gone_copies_run | none |  |  |
+| `gone_not_erased` | number | Gone-copies run rows: how many gone not erased | gone_copies_run | none |  |  |
+| `gone_copy_source_back` | number | Gone-copies run rows: how many gone copy source back | gone_copies_run | none |  |  |
+| `gone_copy_absent` | number | Gone-copies run rows: how many gone copy absent | gone_copies_run | none |  |  |
+| `cutoffs` | map | Retention window runs: `{source: YYYY-MM-DD}`, the first day each source keeps | retention_run | none |  |  |
+| `legal_bases` | map | Retention window runs: `{source: basis}`, each source profile's legal basis | retention_run | derived_text |  |  |
+| `erased_sources` | list | Run rows: the sources the run deleted from (lineage reads their tombstones) | retention_run | none |  |  |
+| `skipped` | string | Run rows: why a run did nothing | retention_run | none | `migration_lock` |  |
+| `error` | string | A failed run's message (the code's own words) | retention_run, gone_copies_run | none |  |  |
+| `deployment_projects_walked` | boolean | Run rows: the deployment's erasure by email walked its own projects | retention_run | none |  |  |
+| `pins_walked` | boolean | Run rows: that walk also reached every prototype pin | retention_run | none |  |  |
+| `deployment_rows_found` | string | Run rows: how that walk found the rows | retention_run | none | `registry`, `scan` |  |
+| `participants_walked` | boolean | Run rows: an erasure by email's participants phase ended | retention_run | none |  |  |
+| `participants_complete` | boolean | Run rows: nobody refused, no index row kept, nothing malformed | retention_run | none |  |  |
+| `agent_memory_walked` | boolean | Run rows: the agents' memory phase ended (an erasure by email that walked it only) | retention_run | none |  |  |
+| `agent_memory_complete` | boolean | Run rows: it left no unverified account holding the address (an erasure by email that walked it only) | retention_run | none |  |  |
+| `board_ballots_walked` | boolean | Run rows: the prioritization ballots' phase ended (an erasure by email that walked it only) | retention_run | none |  |  |
+| `board_ballots_complete` | boolean | Run rows: it left no unverified account holding the address (an erasure by email that walked it only) | retention_run | none |  |  |
+| `engineering_runs_complete` | boolean | Run rows: that walk left no engineering run naming the person under way or held by a child run | retention_run | none |  |  |
+| `engineering_runs_walked` | boolean | Run rows: the engineering actors' walk took a step (only `true`) | retention_run | none |  |  |
+| `review_registries` | string | Run rows: the `registries` phase's result | retention_run | none | `complete`, `not_backfilled`, `incomplete` |  |
+| `lineage_owed` | boolean | Run rows: the run owes its deployment lineage marks | retention_run | none |  |  |
+| `incomplete_reason` | string | Run rows: why the marks are owed, in English | retention_run | none |  |  |
+| `lineage_owed_reason` | string | Run rows: why the marks are owed, as a code | retention_run | none | `not_backfilled`, `incomplete`, `failed_before_marks`, `owe_failed` |  |
+| `lineage_owed_mode` | string | Run rows: the owing run's mode | retention_run | none | `retention`, `erase` |  |
+| `lineage_owed_replayed` | boolean | Run rows: the run replayed what an earlier run owed | retention_run | none |  |  |
+| `lineage_owe_retry_queued` | boolean | Run rows: its owe failed and a retry was queued | retention_run | none |  |  |
+| `files_needing_review` | map | Run rows: `{count, keys, more}`, the kept whole-file uploads holding erased rows (S3 keys; a workspace job's row: `{count, more}`) | retention_run | derived_text |  |  |
+| `files_not_checked` | map | Run rows: `{count, keys, more}`, the product documents the erasure could not judge (a workspace job's row: `{count, more}`) | retention_run | derived_text |  |  |
+| `engineering_runs_holding` | map | Run rows: `{count, keys, more}`, the live child runs that held a reached engineering run (a workspace job's row: `{count, more}`) | retention_run | none |  |  |
+| `review_lists_in` | string | A workspace job's run row: where its review lists' keys went | retention_run | none | `workspace_audit`, `workspace_job_row` |  |
+| `via` | string | How a platform-admin change was made | platform_admin | none | `demotion`, `delete`, `platform_admin_route`, `erasure` |  |
+| `outcome` | string | A Check again's result | model_check | none | `started`, `under_way`, `not_started` |  |
+| `release` | string | The app release that took the Check again | model_check | none |  |  |
+| `from` | string | The default PII policy before the change (null when none was set) | source_default | none | `allow`, `redact`, `summary_only` |  |
+| `to` | string | The default PII policy after it | source_default | none | `allow`, `redact`, `summary_only` |  |
+| `effective_from` | string | When the new default applies (the change's time) | source_default | none |  |  |
+| `workspace` | string | A workspace's change: its id | source_default | none |  |  |
+| `lift_id` | string | The lift's id (16 hex) | memory_lift | none |  |  |
+| `lifted_by` | string | The admin's Cognito sub | memory_lift | personal |  |  |
+| `lifted_at` | string | When it was lifted | memory_lift | none |  |  |
+| `person_hash` | string | The sha256 of the person's Cognito sub | memory_lift | none |  |  |
+| `tombstone_sk` | string | The lifted refusal's tombstone key in voc-engineering | memory_lift | none |  |  |
+| `tombstone_at` | string | When that refusal was recorded | memory_lift | none |  |  |
+| `operation` | string | The route template the write went through (`PUT /settings/brand`) | write_audit | none |  |  |
+| `version` | string | The app release that made the write | write_audit | none |  |  |
+| `scope` | string | `AUDIT#write#` rows: `deployment` or `unattributed`; the hard delete's memory tombstones: the memory's own scope | write_audit, workspace_delete | none |  |  |
+| `count` | number | A form's test responses' or a validation trail's delete: how many rows it removes | delete_record | none |  |  |
+| `test_responses_deleted` | number | A form's delete: its test responses deleted with it | delete_record | none |  |  |
+| `linked` | number | A CSV links redrive batch: how many linked | delete_script | none |  |  |
+| `already` | number | A CSV links redrive batch: how many already | delete_script | none |  |  |
+| `gone` | number | A CSV links redrive batch: how many gone | delete_script | none |  |  |
+| `past_the_cap` | number | A CSV links redrive batch: how many past the cap | delete_script | none |  |  |
+| `ids` | number | A CSV links redrive batch: how many ids | delete_script | none |  |  |
+| `store` | string | Tombstones: the store the deleted or changed thing lived in | item_tombstone, silver_tombstone, file_rewrite, silver_rewrite, person_own_data, members, project_people, saved_links, accounts, ballots, plan_caps, form_tests, asks, boards, email_copies, gone_copies_tombstone, workspace_delete | none | `feedback`, `radar`, `memory`, `conversations`, `silver`, `raw_file`, `email_copies`, `form_test`, `s3`, `agents`, `participants`, `feature_requests`, `accounts`, `prioritization`, `workspace_members`, `workspace_projects`, `deployment_projects`, `migration_saved_links` |  |
+| `action` | string | Tombstones that record a step rather than a removal: a de-identification's attempt and outcome, the accounts' and ballots' stages, a file's or Silver's rewrite (a removal names its `kind` instead) | file_rewrite, silver_rewrite, members, project_people, saved_links, accounts, ballots, asks, boards | none | `deidentifying`, `deidentified`, `erasing`, `erased`, `rewrite`, `pii_silver_rewrite` |  |
+| `deidentified_at` | string | Tombstones of a de-identification (`action` `deidentified`): when it was done; the row was kept | members, project_people, saved_links, asks, boards | none |  |  |
+| `feedback_id` | string | Item, Silver and Silver PII tombstones and the hard delete's item tombstones: the feedback item's id | item_tombstone, silver_tombstone, silver_rewrite, workspace_delete | none |  |  |
+| `memory_id` | string | The hard delete's memory tombstones: the deleted memory's id | workspace_delete | none |  |  |
+| `key` | string | A rewritten whole file: its S3 key (built from ids and dates; an import's may carry the uploaded file's name) | file_rewrite | derived_text |  |  |
+| `rows_removed` | number | A rewritten whole file: how many records it left out | file_rewrite | none |  |  |
+| `state` | string | A rewritten whole file: the rewrite's progress (the same key put twice) | file_rewrite | none | `rewriting`, `rewritten` |  |
+| `family` | string | A migration copy's object family | gone_copies_tombstone | none | `raw`, `silver` |  |
+| `covered_by` | map | A migration copy: `{pk, sk, mode?, field?}`, the source's tombstone or whole-source run that justifies its delete | gone_copies_tombstone | none |  |  |
+| `response_id` | string | A deleted test response: its id | form_tests | none |  |  |
+| `form_id` | string | A deleted test response: the form it belonged to | form_tests | none |  |  |
+| `ask_id` | string | An ask whose sender's address was cleared: its id | asks | none |  |  |
+| `feature_request_id` | string | `feature_requests` records: the board request it is about | boards | none |  |  |
+| `support_id` | string | A re-keyed +1's record: its new id (never the email-derived old one) | boards | none |  |  |
+| `board_id` | string | An audience address's record: the board that lost it | boards | none |  |  |
+| `fields` | list | A Silver PII rewrite try: the attributes its passes changed | silver_rewrite | none |  |  |
+| `recheck_fields` | list | A Silver PII rewrite try: the attributes it was asked to check | silver_rewrite | none |  |  |
+| `window_from` | string | A Silver PII rewrite try: the kept versions' window start (empty: from the first) | silver_rewrite | none |  |  |
+| `window_to` | string | A Silver PII rewrite try: the window's end | silver_rewrite | none |  |  |
+| `stamp_at` | string | A Silver PII rewrite try: the stamp of the request it answers | silver_rewrite | none |  |  |
+| `try` | number | A Silver PII rewrite try: the request's try number | silver_rewrite | none |  |  |
+| `versions` | number | A Silver PII rewrite try: how many kept versions it rewrote | silver_rewrite | none |  |  |
+| `versions_left` | number | A Silver PII rewrite try: how many it could not read and left | silver_rewrite | none |  |  |
+| `rewritten_at` | string | A Silver PII rewrite try: when its record was written | silver_rewrite | none |  |  |
+<!-- catalogue:audit:end -->

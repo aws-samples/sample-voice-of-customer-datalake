@@ -97,7 +97,7 @@ REPLAYED: Final = 'lineage_owed_replayed'
 #: app translates (shared/lineage_owed.py ``OWED_CODES``, ``OWED_REASON``), and the run's mode (``OWED_MODE``, one of
 #: ``OWED_MODES``: which later run makes them). Both derived from what the run carries already (``RESULT``,
 #: ``INCOMPLETE_REASON``, ``mode``) in ``fields``, so nothing more is carried across hand-overs.
-OWED_MODES: Final = ('retention', 'erase')
+OWED_MODES: Final = lineage_owed.OWED_MODES
 #: Set once the run's deployment lineage pass ended (carried): a failure after it owes nothing (handler.py).
 LINEAGE_DONE: Final = 'lineage_done'
 #: The ``error_type`` a run that owes because it failed prints (its registries were complete).

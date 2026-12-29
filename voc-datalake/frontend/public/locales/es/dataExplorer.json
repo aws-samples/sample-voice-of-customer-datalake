@@ -147,13 +147,21 @@
       "feedback": "Feedback",
       "projects": "Proyectos",
       "documents": "Documentos",
-      "aggregates": "Agregados"
+      "personas": "Personas",
+      "aggregates": "Agregados",
+      "settings": "Configuración",
+      "jobs": "Trabajos",
+      "audit": "Auditoría"
     },
     "description": "Qué significa cada campo guardado de un comentario: su tipo, qué paso lo establece, si contiene datos personales, qué le hace una política de origen de ocultación o de solo resumen y sus valores permitidos. Los significados están en inglés.",
     "datasetDescriptions": {
       "projects": "Qué significa cada atributo guardado de un proyecto: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Ninguna política de privacidad de una fuente se aplica a él. Los significados están en inglés.",
       "documents": "Qué significa cada atributo guardado de un documento de proyecto: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Ninguna política de privacidad de una fuente se aplica a él. Los significados están en inglés.",
-      "aggregates": "Qué significa cada atributo de los contadores precalculados (las filas de métricas Gold): su tipo, qué paso lo establece y sus valores permitidos. Los significados están en inglés."
+      "personas": "Qué significa cada atributo guardado de una persona: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. No se le aplica la política de privacidad de ninguna fuente. Los significados están en inglés.",
+      "aggregates": "Qué significa cada atributo de los contadores precalculados (las filas de métricas Gold): su tipo, qué paso lo establece y sus valores permitidos. Los significados están en inglés.",
+      "settings": "Qué significa cada atributo de las filas de configuración: su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Los significados están en inglés.",
+      "jobs": "Qué significa cada atributo de las filas de trabajos (borrados, reprocesamientos, exportaciones y sus bloqueos): su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Los significados están en inglés.",
+      "audit": "Qué significa cada atributo de las filas de auditoría (lápidas, borrados, escrituras y ejecuciones de retención): su tipo, qué paso lo establece, si contiene datos personales y sus valores permitidos. Los significados están en inglés."
     },
     "loading": "Cargando los campos…",
     "empty": "La API no devolvió ningún campo.",
@@ -161,7 +169,11 @@
     "captions": {
       "projects": "Campos de un proyecto ({{table}})",
       "documents": "Campos de un documento de proyecto ({{table}})",
-      "aggregates": "Campos de una fila de métricas ({{table}})"
+      "personas": "Campos de una persona ({{table}})",
+      "aggregates": "Campos de una fila de métricas ({{table}})",
+      "settings": "Campos de una fila de configuración ({{table}})",
+      "jobs": "Campos de una fila de trabajo ({{table}})",
+      "audit": "Campos de una fila de auditoría ({{table}})"
     },
     "keyBadge": "clave",
     "redact": "Ocultar: {{effect}}",

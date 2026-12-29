@@ -146,13 +146,21 @@
       "feedback": "Feedback",
       "projects": "Projekte",
       "documents": "Dokumente",
-      "aggregates": "Aggregate"
+      "personas": "Personas",
+      "aggregates": "Aggregate",
+      "settings": "Einstellungen",
+      "jobs": "Jobs",
+      "audit": "Audit"
     },
     "description": "Was jedes gespeicherte Feld eines Feedback-Eintrags bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, was eine Quellrichtlinie „Schwärzen“ oder „Nur Zusammenfassung“ damit macht, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
     "datasetDescriptions": {
       "projects": "Was jedes gespeicherte Attribut eines Projekts bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
       "documents": "Was jedes gespeicherte Attribut eines Projektdokuments bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
-      "aggregates": "Was jedes Attribut der vorberechneten Zähler (der Gold-Metrikzeilen) bedeutet: sein Typ, welcher Schritt es setzt, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch."
+      "personas": "Was jedes gespeicherte Attribut einer Persona bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "aggregates": "Was jedes Attribut der vorberechneten Zähler (der Gold-Metrikzeilen) bedeutet: sein Typ, welcher Schritt es setzt, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "settings": "Was jedes Attribut der Konfigurationszeilen bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "jobs": "Was jedes Attribut der Jobzeilen (Löschungen, Neuverarbeitungen, Exporte und ihre Sperren) bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "audit": "Was jedes Attribut der Auditzeilen (Tombstones, Löschungen, Schreibvorgänge und Aufbewahrungsläufe) bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch."
     },
     "loading": "Felder werden geladen…",
     "empty": "Die API hat keine Felder geliefert.",
@@ -160,7 +168,11 @@
     "captions": {
       "projects": "Felder eines Projekts ({{table}})",
       "documents": "Felder eines Projektdokuments ({{table}})",
-      "aggregates": "Felder einer Metrikzeile ({{table}})"
+      "personas": "Felder einer Persona ({{table}})",
+      "aggregates": "Felder einer Metrikzeile ({{table}})",
+      "settings": "Felder einer Konfigurationszeile ({{table}})",
+      "jobs": "Felder einer Jobzeile ({{table}})",
+      "audit": "Felder einer Auditzeile ({{table}})"
     },
     "keyBadge": "Schlüssel",
     "redact": "Schwärzen: {{effect}}",

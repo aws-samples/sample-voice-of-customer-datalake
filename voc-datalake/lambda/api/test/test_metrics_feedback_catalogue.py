@@ -33,7 +33,8 @@ def test_it_answers_the_catalogue_without_reading_a_table(api_gateway_event, lam
 
 @pytest.mark.parametrize(('dataset', 'table'), [
     ('feedback', 'voc-feedback'), ('projects', 'voc-projects'), ('documents', 'voc-projects'),
-    ('aggregates', 'voc-aggregates')])
+    ('personas', 'voc-projects'), ('aggregates', 'voc-aggregates'), ('settings', 'voc-aggregates'),
+    ('jobs', 'voc-aggregates'), ('audit', 'voc-aggregates')])
 def test_a_dataset_answers_its_catalogue_without_reading_a_table(api_gateway_event, lambda_context, dataset, table):
     response, body, feedback, aggregates = _get(api_gateway_event, lambda_context, {'dataset': dataset})
     assert (response['statusCode'], body['table']) == (200, table)
@@ -42,9 +43,9 @@ def test_a_dataset_answers_its_catalogue_without_reading_a_table(api_gateway_eve
 
 
 def test_an_unknown_dataset_is_a_400(api_gateway_event, lambda_context):
-    response, body, _feedback, _aggregates = _get(api_gateway_event, lambda_context, {'dataset': 'personas'})
+    response, body, _feedback, _aggregates = _get(api_gateway_event, lambda_context, {'dataset': 'customers'})
     assert response['statusCode'] == 400
-    assert 'feedback, projects, documents, aggregates' in str(body)
+    assert 'feedback, projects, documents, personas, aggregates, settings, jobs, audit' in str(body)
 
 
 def test_the_answer_is_revalidated_by_etag(api_gateway_event, lambda_context):
