@@ -8,6 +8,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
+import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -66,6 +67,21 @@ describe('app user pool passkeys', () => {
     const pools = Object.values(template.findResources('AWS::Cognito::UserPool'));
     for (const pool of pools) {
       expect(pool.Properties.UserAttributeUpdateSettings).toStrictEqual({ AttributesRequireVerificationBeforeUpdate: ['email'] });
+    }
+  });
+
+  it('keeps every required attribute of a pool writable on its clients, as Cognito demands of a client update', () => {
+    // The root cause of the 8.00.00 deploy rollback: Cognito refuses a client whose write attributes leave out one of
+    // its pool's required attributes ("Invalid write attributes specified while updating a client"). Any future
+    // required attribute must be writable too. (CDK names the pool's standard attributes in Schema.)
+    const pools = template.findResources('AWS::Cognito::UserPool');
+    const clients = Object.values(template.findResources('AWS::Cognito::UserPoolClient'));
+    const required = (poolId: string): string[] => z.array(z.object({ Name: z.string(), Required: z.boolean().optional() }))
+      .parse(pools[poolId]?.Properties.Schema ?? []).filter((attribute) => attribute.Required === true).map((attribute) => attribute.Name);
+    for (const client of clients) {
+      const poolId = z.object({ Ref: z.string() }).parse(client.Properties.UserPoolId).Ref;
+      expect(required(poolId).length).toBeGreaterThan(0);
+      expect(client.Properties.WriteAttributes).toStrictEqual(expect.arrayContaining(required(poolId)));
     }
   });
 });
