@@ -383,8 +383,8 @@ before deploying over 7.09.05 or earlier.
   which account each address names when it creates or deletes one (a key-only row, no address stored), so an erasure
   by email still reaches a deleted account's rows. The deployment's erasure by email (without a source) deletes the
   person's app and board accounts through the users API's own rules (never the last admin; refusals counted). An
-  earlier erasure of the same address in another case counts as the person's. No person can change their own address
-  any more: both app clients let a signed-in person write their name only.
+  earlier erasure of the same address in another case counts as the person's. A person's own address change takes
+  effect only once the new address is verified (both pools keep the original until then; no screen changes one).
 - **Erasure reaches more of the person** ([source-policies.md](docs/source-policies.md),
   [briefing.md → Erasure](docs/briefing.md#erasure)): an erasure by email deletes the person's own conversations and
   personal memories, and takes them off plans (a workspace's own and hidden ones), the flag rows they edited, a list

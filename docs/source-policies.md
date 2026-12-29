@@ -1022,9 +1022,11 @@ How it works:
   account and before it deletes one, no `ttl`), so the phases that reach rows keyed by a sub or a username (the agents'
   memory, the ballots, the person's own conversations and memories, the people fields) still find a deleted account,
   or one whose email changed since it was remembered. The erasure forgets the address's rows once the accounts phase
-  has run. Since 8.00.00 a person cannot change their own address: both app clients (the app's and the boards') let a
-  signed-in person write their name only (`lib/stacks/core-auth.ts` `selfWritableAttributes`), and no route changes an
-  address. The accounts that exist when a deployment upgrades are remembered once by
+  has run. A signed-in person can change their own address only through Cognito's own API (no screen or route
+  changes one): Cognito requires the required `email` to stay writable on a client, so both pools instead keep the
+  original address active until the new one is verified (`lib/stacks/core-auth.ts` `selfWritableAttributes`,
+  `KEEP_ORIGINAL_EMAIL`). An erasure by an address its owner changed that way after the person was last remembered is
+  the named residual. The accounts that exist when a deployment upgrades are remembered once by
   `scripts/retention/remember_identities.py` (`--user-pool-id <the app pool> --apply`; a dry run counts them first).
   Not remembered: an account created and deleted in the Cognito console, or whose email an operator changed there,
   before that script ran.
