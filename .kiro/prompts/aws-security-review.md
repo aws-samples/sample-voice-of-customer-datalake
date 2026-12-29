@@ -227,15 +227,15 @@ one, never as an on-by-default change.
 | API Gateway | REST API with split Lambda backends | Per-method throttles, CORS, Cognito authorizer |
 | SQS | Processing queue and DLQs | KMS encryption, TLS only |
 | EventBridge | Scheduled ingestion and workers | Rate expressions |
-| Secrets Manager | The deployment's plugin API credentials, the CloudFront URL-signing key | No automatic rotation (acknowledged in `lib/utils/nag-suppressions.ts`) |
-| SSM Parameter Store | A workspace's plugin credentials (SecureString per plugin, `lib/utils/workspace-secrets.ts`) | Path-scoped grants per workspace |
+| Secrets Manager | The deployment's plugin API credentials | No automatic rotation (acknowledged in `lib/utils/nag-suppressions.ts`) |
+| SSM Parameter Store | A workspace's plugin credentials (SecureString per plugin, `lib/utils/workspace-secrets.ts`); since 8.00.00 also the CloudFront URL-signing key pair and the design-tool tokens (SecureStrings, `lib/stacks/core-cdn-signing.ts`) | Path-scoped grants per workspace; standard tier under the deployment's key |
 | KMS | Customer-managed encryption key | Key rotation enabled |
 | Bedrock | Claude, per-surface model picker over an allowlist (`lib/utils/model-allowlist.ts`) | Cross-Region inference grants without a Region wildcard (`lib/utils/claude-model-grant.ts`) |
 | Comprehend | Sentiment, language detection, key phrases, PII detection for source policies | - |
 | Translate | Multi-language support | - |
 | Step Functions | Research workflows, persona generation, agent runs (`voc-agent-run`) | Execution role scoping |
 | CloudFront | The SPA, signed avatar and prototype URLs | OAC for S3 |
-| Cognito | User authentication | App user pool with the groups `admins`, `users`, `platform-admins` and `e2e`; a separate pool for feedback boards |
+| Cognito | User authentication | App user pool with the groups `admins`, `users`, `platform-admins` and `e2e` (`lib/stacks/core-auth.ts`), SRP / choice-based sign-in only, 15-character passwords; a separate pool for feedback boards; an identity pool with no roles, kept only for its export |
 | AppSync Events | Push notices to the SPA | Publish by IAM only; subscribe to the caller's own channel |
 | Bedrock AgentCore | Web-search gateway, the engineering agents' sessions (on by default; `-c engineeringAgents=false`) | The agents' runtimes run in the subnets the operator names (`-c engineeringAgentNetwork`); the stacks create no VPC |
 | AWS WAF | Optional | Off by default (a fixed monthly cost); `-c enableWaf=true` or `-c performanceTier=true` (`lib/utils/waf.ts`) |
