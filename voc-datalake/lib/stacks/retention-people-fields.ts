@@ -7,7 +7,8 @@
  * owner to what is read and written, and its on and pause fields to what is written; 7.498.00 a decided run's journal
  * lines, plan mode's approvers (lambda/jobs/retention/person_walks.py) and a persona's copier on voc-projects; 8.00.00
  * a hidden plan's listing and hider (G69), a workspace's plans by its registry and the cap row's key (G68, G69; the
- * cap row's delete is in the role's inline policy, retention-worker.ts).
+ * cap row's delete is in the role's inline policy, retention-worker.ts); 8.00.00 (G90) a plan's text, read and
+ * rewritten without the erased address (lambda/jobs/retention/plan_text.py).
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -64,6 +65,12 @@ const RUN_JOURNAL_WRITE_ATTRIBUTES = ['pk', 'sk', 'summary'];
 const PLAN_APPROVER_PARTITIONS = ['PLAN#*'];
 /** (8.00.00, G69) and who took a hidden plan off its list (`hidden_by`), REMOVEd while it names the person. */
 const PLAN_APPROVER_ATTRIBUTES = ['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by'];
+/** (8.00.00, G90) A plan's text (lambda/jobs/retention/plan_text.py `TEXT_FIELDS`): its partition's rows read for
+ *  their keys and these fields, and each field that holds the erased address SET without it, while it is the value
+ *  read. IAM cannot pin the sort key: the code rewrites a META's, a step's and a journal event's own fields only. */
+const PLAN_TEXT_FIELDS = ['error', 'goal', 'outputs', 'plan_json', 'summary', 'title'];
+const PLAN_TEXT_ATTRIBUTES = ['pk', 'sk', ...PLAN_TEXT_FIELDS];
+const PLAN_WRITE_ATTRIBUTES = [...PLAN_APPROVER_ATTRIBUTES, ...PLAN_TEXT_FIELDS];
 /** (8.00.00, G68) A workspace's own erasure: its agents registry (`WS#{ws}#AGENT_REGISTRY`, its `PLAN#` rows' keys),
  *  then each listed plan's META, read whole (lambda/shared/plans_store.py `workspace_plan`: only once it names that
  *  workspace is anything of it used); and (G69) the approver's cap row's key, read before the inline policy's delete. */
@@ -133,8 +140,16 @@ export function peopleFieldsPolicy(scope: Construct, role: iam.IRole, radarTable
       }),
       keyScopedWriteStatement(agentsTable, ['UpdateItem'], RUN_JOURNAL_PARTITIONS, RUN_JOURNAL_WRITE_ATTRIBUTES,
         { noReturnValues: true }),
-      keyScopedWriteStatement(agentsTable, ['UpdateItem'], PLAN_APPROVER_PARTITIONS, PLAN_APPROVER_ATTRIBUTES,
+      keyScopedWriteStatement(agentsTable, ['UpdateItem'], PLAN_APPROVER_PARTITIONS, PLAN_WRITE_ATTRIBUTES,
         { noReturnValues: true }),
+      new iam.PolicyStatement({
+        sid: 'QueryPlanText', actions: ['dynamodb:Query'], resources: [agentsTable.tableArn],
+        conditions: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PLAN_APPROVER_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': PLAN_TEXT_ATTRIBUTES },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }),
       new iam.PolicyStatement({
         sid: 'QueryWorkspacePlanRegistry', actions: ['dynamodb:Query'], resources: [agentsTable.tableArn],
         conditions: {

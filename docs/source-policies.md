@@ -1105,9 +1105,16 @@ How it works:
   and ends all the same. A workspace's own erasure (8.00.00) reaches that workspace's plans by its agents registry
   (`WS#{ws}#AGENT_REGISTRY`, each plan's `META` read only once it names the workspace), the same fields, and leaves the
   cap row (it counts every scope's plans). Plans hidden before 8.00.00 have no listing key until
-  `voc-datalake/scripts/workspaces/hidden_plans_listing_backfill.py --apply` has run. Not reached: a plan an admin
-  took off someone else's list keeps that admin's `hidden_by` until the approver's own erasure; and a plan's goal and
-  steps, the person's own words.
+  `voc-datalake/scripts/workspaces/hidden_plans_listing_backfill.py --apply` has run. Each plan the walk reaches
+  (8.00.00, G90, `lambda/jobs/retention/plan_text.py`): the person's own and every plan a workspace's registry lists,
+  whoever approved it, loses the erased address itself (case-insensitive, `[removed]`, the words around it kept) from
+  its goal, its approved document (`plan_json`: the goal and each step's title and arguments), its summary, its
+  steps' titles, outputs and errors and its journal's lines, each field rewritten while it is still the value read;
+  each row changed counted in `free_text_redacted`. A step's waiting or accepted write keeps its text (its approval
+  is pinned to that write's fingerprint), as does the plan's own `fingerprint`. Cost: one paged Query of each reached
+  plan's partition and one update per row that holds the address. Not reached: a plan an admin took off someone
+  else's list keeps that admin's `hidden_by` until the approver's own erasure; and a deployment-scope plan someone
+  else approved keeps the address in its text (no listing names every plan, and the walk never Scans).
 - **The flag rows the person edited** (8.00.00, `lambda/jobs/retention/flag_editors.py`). An admin's write of another
   person's flags or way of working (`PUT /users/{username}/flags`) stamps that person's row (`USERFLAGS#{sub}` /
   `config` or `ai_mode`) with `updated_by`, the admin's sub, and puts the admin's editor row `USERFLAGS#{admin}` /

@@ -24,10 +24,14 @@ or one naming none, leaves that plan unread), and taken off the person the same 
 keeps them). Its cap row is not the workspace's (it counts the person's plans in every scope): the deployment's
 erasure deletes it.
 
-Counted: a plan changed once in ``agent_people_fields_cleared``; a cap row deleted in ``plan_caps_deleted``. Not
-reached: a plan an admin took off someone else's list keeps that admin's ``hidden_by`` until the approver's own erasure
-(no listing names the admin; TENETS.md D5's gap); a plan's goal and steps, the person's own words (as a board request's
-text).
+Each plan the walk reaches (8.00.00, G90): the person's own, and every plan a workspace's registry lists, of any
+approver, loses the erased address from its text, its goal, steps and journal (plan_text.py ``redact_plan``).
+
+Counted: a plan changed once in ``agent_people_fields_cleared``; a cap row deleted in ``plan_caps_deleted``; each plan
+row whose text changed in ``free_text_redacted``. Not reached: a plan an admin took off someone else's list keeps that
+admin's ``hidden_by`` until the approver's own erasure (no listing names the admin; TENETS.md D5's gap); a
+deployment-scope plan someone else approved keeps the address in its text (no listing names every plan, and the walk
+never Scans).
 
 The cursor: the deployment's ``{person, from, listing}`` (``listing`` ``live``, ``hidden`` or ``cap``; a part carried
 from 8.00.00 has none, read as ``live``), a workspace's ``{from, listed, ids}``; another shape fails the job (ValueError).
@@ -37,13 +41,14 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
-from jobs.retention import workspaces
+from jobs.retention import plan_text, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.engineering_actors import LIVE
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared import plans_store
 from shared.agents_store import AGENTS_INDEX, META_SK
 from shared.digests import sha256_hex
+from shared.erasure_redact import LiteralRedactor
 from shared.indexes import KEYS_ONLY_READ, REGISTRY_KEYS_READ
 from shared.ingest_tables import table_view
 from shared.plan_schema import is_plan_id
@@ -78,17 +83,20 @@ def plans_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict
 
 
 def plans_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
-               people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
-    """One step of the plans walk (the module docstring); its next part, None once it is done."""
+               people: Collection[str], started: Callable[[], None],
+               text: LiteralRedactor | None = None) -> dict[str, Any] | None:
+    """One step of the plans walk (the module docstring); its next part, None once it is done. ``text`` (8.00.00,
+    G90): the erased address's free-text rule, each reached plan's text rewritten by it (none: no text changed)."""
     if scope is None:
-        return _deployment_step(run, tables, scope, carried, people, started)
-    return _workspace_step(run, tables, scope, carried, people, started)
+        return _deployment_step(run, tables, scope, carried, people, started, text)
+    return _workspace_step(run, tables, scope, carried, people, started, text)
 
 
 # ── The deployment's: the person's listings, then their cap row ────────────────────────────────────────────────────
 
 def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None, carried: object,
-                     people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+                     people: Collection[str], started: Callable[[], None],
+                     text: LiteralRedactor | None) -> dict[str, Any] | None:
     subs = sorted(people)
     part = _checked_deployment_part(carried, len(subs))
     if part['person'] == len(subs):
@@ -105,6 +113,7 @@ def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None
         plan_id = _plan_id_of(str(row.get('pk') or ''))
         if row.get('sk') == META_SK and plan_id is not None:
             _take_off(run, agents, plan_id, {'approver_sub': sub, 'hidden_by': sub}, people, started)
+            plan_text.redact_plan(run, agents, plan_id, text, started)
     if following is not None:
         return {**part, 'from': following}
     return {**part, 'from': None, 'listing': _NEXT[part['listing']]}
@@ -124,7 +133,8 @@ def _delete_cap(run: dict[str, Any], aggregates: Any, agents: Any, sub: str, sta
 # ── A workspace's: its registry's plans ───────────────────────────────────────────────────────────────────────────
 
 def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope, carried: object,
-                    people: Collection[str], started: Callable[[], None]) -> dict[str, Any] | None:
+                    people: Collection[str], started: Callable[[], None],
+                    text: LiteralRedactor | None) -> dict[str, Any] | None:
     part = _checked_workspace_part(carried)
     agents = tables[STORE_AGENTS]
     if part['ids']:
@@ -134,6 +144,7 @@ def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Works
             read = {name: str(meta[name]) for name in ('approver_sub', 'hidden_by') if meta.get(name) in people}
             if read:
                 _take_off(run, agents, plan_id, read, people, started)
+            plan_text.redact_plan(run, agents, plan_id, text, started)
         return {**part, 'ids': part['ids'][1:]}
     if part['listed']:
         return None

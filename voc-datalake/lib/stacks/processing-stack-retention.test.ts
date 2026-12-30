@@ -765,10 +765,11 @@ describe('voc-retention worker', () => {
     // (7.498.00: then a run journal's Query and update and a plan's approver's update, pinned by
     // retention-people-fields.test.ts.)
     // (8.00.00, G68, G69) and a workspace's plans by its registry (Query, GetItem) and the approver's cap row, its key
-    // read and the row deleted (retention-people-fields.ts, retention-worker.ts PLAN_CAP_PARTITIONS).
+    // read and the row deleted (retention-people-fields.ts, retention-worker.ts PLAN_CAP_PARTITIONS); (G90) a plan's
+    // rows read for their text (a Query; the approver's update rewrites it).
     expect(onAgents.map((s) => [...s.actions].join(',')).sort(byCodeUnit)).toStrictEqual(
       ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query',
-        'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+        'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = templateJson();
     const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
       + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused",'
@@ -846,11 +847,12 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
 
   it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
     // (7.498.00: and the people fields' journal Query and two updates; 8.00.00: G68's and G69's plans by registry and
-    // cap row, a Query, two GetItems and the cap row's delete, and G70's Query of a scope's connections, keys alone.)
+    // cap row, a Query, two GetItems and the cap row's delete, G70's Query of a scope's connections, keys alone, and
+    // G90's Query of a plan's rows for their text.)
     expect(on('Agents').filter((s) => !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()))
       .map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem',
       'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };

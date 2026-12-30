@@ -12,7 +12,8 @@ by ``gsi1pk`` ``PLANS#{sub}`` (a hidden plan, since 8.00.00, by ``PLANSHIDDEN#{s
 - another person's plan and cap row are left; a rerun finds nothing;
 - a workspace's own erasure takes the person off that workspace's plans (by its registry, each plan's ``META`` naming
   it), never another workspace's or the deployment's, and leaves the cap row (every scope's count);
-- the requests are the ones IAM grants (lib/stacks/retention-people-fields.ts, the inline policy's cap row delete).
+- the requests are the ones IAM grants (lib/stacks/retention-people-fields.ts, the inline policy's cap row delete; the
+  plans' text, 8.00.00 G90: test_plan_text_erasure.py).
 """
 from __future__ import annotations
 
@@ -139,11 +140,16 @@ class TestThePersonsPlans:
                 if partition_of(request).startswith(plans_store.CAP_PREFIX)]
         assert caps == [('DeleteItem', f'{plans_store.CAP_PREFIX}{avery}')]
         for op, request in plans:
+            if op == 'Query' and 'IndexName' not in request:
+                # G90: the plan's own rows read for their text (test_plan_text_erasure.py pins those reads).
+                assert matches(partition_of(request), partitions('PLAN_APPROVER_PARTITIONS'))
+                assert named(request) <= granted('PLAN_TEXT_ATTRIBUTES')
+                continue
             if op == 'Query':
                 assert request['IndexName'] == AGENTS_INDEX
                 assert matches(partition_of(request), partitions('AGENT_LISTING_PARTITIONS'))
                 assert named(request) <= granted('AGENT_LISTING_ATTRIBUTES')
                 continue
             assert matches(partition_of(request), partitions('PLAN_APPROVER_PARTITIONS'))
-            assert named(request) <= granted('PLAN_APPROVER_ATTRIBUTES')
+            assert named(request) <= granted('PLAN_WRITE_ATTRIBUTES')
             assert request.get('ReturnValues', 'NONE') == 'NONE'

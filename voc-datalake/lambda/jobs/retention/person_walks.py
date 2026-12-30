@@ -107,8 +107,8 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
     """One step of the scope's current walk (``carried``: one part, ``carries``); the scope's next part, None once its
     last walk is done. ``tools`` (engineering_actors.py ``ActorTools``): ``clock``, the wall clock the engineering
     runs' last month is read from; ``objects``, the engineering runs' object erasure; ``text`` (8.00.00, G70), the
-    erased address's free-text rule, for the engineering runs' conversations and the knowledge packs' rejection
-    reasons. A part of the wrong shape fails the job (ValueError)."""
+    erased address's free-text rule, for the engineering runs' conversations, the knowledge packs' rejection
+    reasons and (G90) the plans' text. A part of the wrong shape fails the job (ValueError)."""
     name, part = next(iter(carried.items()), ('', None))
     if len(carried) != 1 or name not in _ORDER:
         raise ValueError(_BAD_PART)
@@ -117,7 +117,7 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
     elif name == PERSONAS_PART:
         moved = _personas_step(run, tables, scope, part, people, started)
     elif name == PLANS_PART:
-        moved = plan_approvers.plans_step(run, tables, scope, part, people, started)
+        moved = plan_approvers.plans_step(run, tables, scope, part, people, started, tools.get('text'))
     elif name == FLAGS_PART:
         moved = flag_editors.flags_step(run, tables, scope, part, people, started)
     elif name == OWN_PART:
