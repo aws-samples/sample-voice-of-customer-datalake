@@ -22,11 +22,11 @@ from shared.converse import converse_detailed
 from shared.document_review import SURFACE
 from shared.exceptions import ValidationError
 from shared.memory_store import parse_json_object
-from shared.prompt_safety import data_block
+from shared.prompt_budget import clipped_note, document_shares, note_room, surface_prompt_budget
+from shared.prompt_safety import data_block, data_block_room
 from shared.prompts import get_response_language_instruction
 from shared.prototype_walkthrough import MAX_STEPS, validate_steps
 
-MAX_SOURCE_CHARS: Final = 12_000
 MAX_TOKENS: Final = 2_000
 #: Where a drafted step points until the editor picks an element: the middle of the viewport, on any screen.
 DEFAULT_ANCHOR: Final = {'route': '', 'bbox': {'x': 0.3, 'y': 0.3, 'w': 0.4, 'h': 0.4}}
@@ -68,13 +68,23 @@ def language_line(language: object) -> str:
 
 
 def user_prompt(outline: Mapping[str, Any], sources: Sequence[tuple[str, str]], language: object = None) -> str:
-    """The message: the language to write in, then the outline and the source documents, each in its DATA block."""
-    source_text = '\n\n'.join(f'{label}:\n{text[:MAX_SOURCE_CHARS]}' for label, text in sources if text)
-    return '\n\n'.join(part for part in (
-        f'Write the walkthrough for this prototype. {language_line(language)}',
-        data_block('prototype_outline', outline_text(outline)),
-        data_block('walkthrough_source', source_text),
-    ) if part)
+    """The message: the language to write in, then the outline and the source documents, each in its DATA block.
+
+    The sources (the PRD and PR/FAQ the prototype implements) come whole within the model's budget less the outline
+    (8.00.00: each was cut at 12,000 characters); when they pass it they share it fairly, a cut one noted after the
+    block (shared/prompt_budget.py)."""
+    head = (f'Write the walkthrough for this prototype. {language_line(language)}',
+            data_block('prototype_outline', outline_text(outline)))
+    given = [(label, text) for label, text in sources if text]
+    # The head, the sources' block and the notes, joined by blank lines; each source's label and separator, its note.
+    room = sum(map(len, head)) + 2 * (len(head) + 1) + data_block_room('walkthrough_source') + sum(
+        len(f'{label}:\n\n\n') + note_room(label) for label, _ in given)
+    shares = document_shares([len(text) for _, text in given],
+                             surface_prompt_budget(SURFACE, output_tokens=MAX_TOKENS) - room)
+    source_text = '\n\n'.join(f'{label}:\n{text[:share]}' for (label, text), share in zip(given, shares, strict=True))
+    notes = '\n'.join(note for (label, text), share in zip(given, shares, strict=True)
+                      if (note := clipped_note(label, share, len(text))))
+    return '\n\n'.join(part for part in (*head, data_block('walkthrough_source', source_text), notes) if part)
 
 
 def draft_steps(*, outline: Mapping[str, Any], sources: Sequence[tuple[str, str]],

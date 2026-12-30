@@ -112,7 +112,7 @@ from shared.model_config import surface_context_window_tokens
 from shared.model_profile import model_profile_scope, payload_fields, profile_from_payload
 from shared.persona_context import personas_prompt_context
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
-from shared.prompt_budget import clipped_note, document_shares, note_room, prompt_char_budget
+from shared.prompt_budget import clipped_note, clipped_text, document_shares, note_room, prompt_char_budget
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
 from shared.prototype_drafts import (
@@ -1462,13 +1462,6 @@ def _prototype_budget() -> int:
     return prompt_char_budget(surface_context_window_tokens('prototype'), output_tokens=PROTOTYPE_MAX_TOKENS)
 
 
-def _clipped(label: str, text: str, chars: int | None) -> str:
-    """``text`` cut to ``chars`` (None: whole), followed on its own line by the note that it goes on when cut."""
-    shown = len(text) if chars is None else max(chars, 0)
-    note = clipped_note(label, shown, len(text))
-    return text[:shown] + (f'\n{note}' if note else '')
-
-
 def _revision_prior_html(raw: str) -> str:
     """A base prototype's HTML as a revision's model reads it: without our pin widget and walkthrough (both
     re-injected after generation), its inlined company logo back to the placeholder (base64 is no markup)."""
@@ -1574,7 +1567,7 @@ def _revision_feedback_section(project_id: str, base: dict | None, feedback: str
     raw = _prior_prototype_html(project_id, base, workspace=workspace) if prior is None else prior
     prior_html = _revision_prior_html(raw)
     prior_block = (
-        f'\n\nEXISTING PROTOTYPE (revise this):\n{_clipped("existing prototype", prior_html, prior_chars)}'
+        f'\n\nEXISTING PROTOTYPE (revise this):\n{clipped_text("existing prototype", prior_html, prior_chars)}'
         if prior_html else ''
     )
     return (
@@ -1656,7 +1649,7 @@ def _prototype_source_section(label: str, document: dict | None, chars: int | No
     """The prompt's section of one source document (``label``): whole, or its first ``chars`` with a note; '' without
     content."""
     text = _source_text(document)
-    return f'\n\n{label}:\n{_clipped(label, text, chars)}' if text else ''
+    return f'\n\n{label}:\n{clipped_text(label, text, chars)}' if text else ''
 
 
 def _shared_prototype_sources(prd: dict | None, prfaq: dict | None, prior_length: int,
@@ -2102,7 +2095,7 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
                 'company_context_section': company_context_section, 'lang_hint': lang_hint}
     # (8.00.00) The version to revise comes whole, within the prototype surface's budget less the other parts.
     others = sum(map(len, (*sections.values(), instruction, pins_block))) + note_room('existing prototype')
-    sections['prior_html'] = _clipped('existing prototype', prior_html, _prototype_budget() - others)
+    sections['prior_html'] = clipped_text('existing prototype', prior_html, _prototype_budget() - others)
     if feedback:
         user_prompt = PROTOTYPE_INCORPORATE_USER_TEMPLATE.format(pins_block=pins_block, **sections)
         rules = PROTOTYPE_INCORPORATE_OUTPUT_RULES

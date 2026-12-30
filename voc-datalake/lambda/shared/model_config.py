@@ -183,8 +183,8 @@ ALLOWED_MODELS = [
         "effort_levels": _EVERY_EFFORT,
         # 1M, like Sonnet 5.5: owner-confirmed 2026-12-30 and the Bedrock model card ("Context window: 1M tokens",
         # https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html). Read by the
-        # prototype build's and the agent reviewer's prompt budgets (shared/prompt_budget.py), where each document still
-        # keeps at most MAX_DOCUMENT_CHARS, and by a continuation's room (shared/converse.py).
+        # prototype build's and the agent reviewer's prompt budgets (shared/prompt_budget.py: a document is read whole
+        # within the budget, no fixed ceiling), and by a continuation's room (shared/converse.py).
         "context_window": 1_000_000,
     },
     {

@@ -2,6 +2,8 @@
 
 import pytest
 
+from shared.test.prompt_window import pinned_prompt_window  # noqa: F401 - an autouse fixture, by its name
+
 # The shared job fixtures come from lambda/jobs/conftest.py, which pytest applies
 # to every test below lambda/jobs/ — no import needed.
 

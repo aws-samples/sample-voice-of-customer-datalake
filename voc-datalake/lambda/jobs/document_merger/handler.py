@@ -6,7 +6,7 @@ Merges multiple documents into a single document using LLM.
 
 import os
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 
@@ -40,6 +40,7 @@ from shared.logging import logger
 from shared.persona_context import personas_prompt_context
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
 from shared.project_writes import create_counted_project_child
+from shared.prompt_budget import clipped_text, document_shares, note_room, surface_prompt_budget
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -75,18 +76,31 @@ def _validated_output_type(merge_config: dict) -> str:
     return output_type
 
 
-def _documents_context(selected_docs: Sequence[Mapping[str, Any]]) -> tuple[str, list]:
+#: Room for the merge prompt's other parts (instructions, title, personas, the feedback block's 30 reviews of 250
+#: characters, board requests) beside its documents.
+MERGE_OTHER_PARTS_CHARS: Final = 40_000
+
+
+def _documents_context(selected_docs: Sequence[Mapping[str, Any]], budget: int) -> tuple[str, list]:
     """The source-documents prompt block and the derivation sources it used.
 
     Built from THIS loop, so the sources list the documents that actually reached
     the model. selected_doc_ids can name a document that no longer exists — it is
     filtered out by the caller, and only selected_document_count still counts it.
+
+    The documents are what the merge is written from: whole within ``budget`` (8.00.00: each was cut at 8,000
+    characters), shared fairly when they pass it together, a cut one followed by its note (shared/prompt_budget.py).
     """
     doc_context = "## SOURCE DOCUMENTS TO MERGE\n\n"
     used_sources = []
-    for i, doc in enumerate(selected_docs, 1):
+    labels = [f"Document {i}" for i in range(1, len(selected_docs) + 1)]
+    room = sum(len(f"### {label}: {_text(doc, 'title', 'Untitled')} ({_text(doc, 'document_type', 'unknown')})\n\n"
+                   "\n\n---\n\n") + note_room(label) for label, doc in zip(labels, selected_docs, strict=True))
+    shares = document_shares([len(_text(doc, 'content')) for doc in selected_docs], budget - room)
+    for i, (doc, share) in enumerate(zip(selected_docs, shares, strict=True), 1):
         doc_type = _text(doc, 'document_type', 'unknown').upper()
-        doc_context += f"### Document {i}: {_text(doc, 'title', 'Untitled')} ({doc_type})\n\n{_text(doc, 'content')[:8000]}\n\n---\n\n"
+        text = clipped_text(f'Document {i}', _text(doc, 'content'), share)
+        doc_context += f"### Document {i}: {_text(doc, 'title', 'Untitled')} ({doc_type})\n\n{text}\n\n---\n\n"
         document_id = doc.get('document_id')
         source = derivation_source(document_id if isinstance(document_id, str) else None, ROLE_MERGE_INPUT)
         if source:
@@ -221,7 +235,9 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         raise ValueError("At least 2 documents are required for merging")
 
     ctx.update_progress(20, 'preparing_context')
-    doc_context, used_sources = _documents_context(selected_docs)
+    max_tokens = 16000 if output_type == 'prfaq' else 12000
+    doc_context, used_sources = _documents_context(
+        selected_docs, surface_prompt_budget('documents', output_tokens=max_tokens) - MERGE_OTHER_PARTS_CHARS)
     context_parts = [doc_context]
     used_persona_ids: list[str] = []
 
@@ -255,9 +271,8 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     user_prompt = f"## MERGE INSTRUCTIONS\n{instructions}\n\n## OUTPUT DOCUMENT TITLE\n{title}\n\n{context}\n\nCreate a new {output_type.upper() if output_type != 'custom' else 'document'} incorporating all relevant feedback."
 
     ctx.update_progress(60, 'calling_ai')
-    # Higher token limits to support CJK languages (Korean, Japanese, Chinese)
+    # max_tokens (above): higher limits support CJK languages (Korean, Japanese, Chinese),
     # which use 2-3x more tokens than English for equivalent content.
-    max_tokens = 16000 if output_type == 'prfaq' else 12000
     content = converse(prompt=user_prompt, system_prompt=system_prompt, max_tokens=max_tokens, surface='documents',
                        step_name='document_merge')
 

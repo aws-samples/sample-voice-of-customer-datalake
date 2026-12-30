@@ -6,6 +6,8 @@ import sys
 
 import pytest
 
+from shared.test.prompt_window import pinned_prompt_window  # noqa: F401 - an autouse fixture, by its name
+
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

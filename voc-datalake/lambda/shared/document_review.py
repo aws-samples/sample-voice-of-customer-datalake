@@ -42,6 +42,7 @@ from shared.logging import logger
 from shared.memory_store import parse_json_object
 from shared.persona_context import persona_prompt_block
 from shared.project_tables import iter_project_rows
+from shared.prompt_budget import clipped_data_block, surface_prompt_budget
 from shared.prompt_safety import DATA_NOTICE, data_block
 from shared.ws_repo import WorkspaceScope
 
@@ -63,7 +64,6 @@ MIN_QUOTE_CHARS: Final = 8
 MAX_QUOTE_CHARS: Final = comments.MAX_EXACT_CHARS
 MAX_PERSONA_COMMENT_CHARS: Final = 800
 MAX_VERDICT_CHARS: Final = 800
-MAX_DOCUMENT_CHARS: Final = 60_000
 CONTEXT_CHARS: Final = 32
 STANCES: Final = ('positive', 'mixed', 'negative')
 SURFACE: Final = 'documents'
@@ -303,10 +303,13 @@ def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping
     personas came from (``source``, ``reviewers``). The threads are read and filed in ``workspace``'s series
     partition when given (shared/document_comments.py, since 7.37.00), the deployment's otherwise (the persona
     review's assist runs in its job's workspace since 3h-S8 part 3)."""
-    text = plain_text(document.get('content'))[:MAX_DOCUMENT_CHARS]
-    if not text:
+    whole = plain_text(document.get('content'))
+    if not whole:
         raise ValidationError('The document is empty; write something to review first')
-    prompt = data_block('document', text)
+    # (8.00.00) The document under review comes whole within the model's budget (it was cut at 60,000 characters);
+    # one larger than the budget is cut, the note after its DATA block. Quotes are anchored in what was shown.
+    prompt, text = clipped_data_block('document', 'document', whole,
+                                      surface_prompt_budget(SURFACE, output_tokens=PERSONA_MAX_TOKENS))
     # each persona in a copy of this thread's context: its call reads the job's workspace picks and is counted to it
     reviews = ordered_map(lambda p: _consult(p, document_type, prompt, text, invoke), personas, PERSONA_CONCURRENCY)
     seen = _existing_keys(comments.list_threads(table, project_id, series_id, workspace=workspace))

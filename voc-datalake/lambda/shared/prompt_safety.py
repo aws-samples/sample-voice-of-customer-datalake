@@ -139,3 +139,8 @@ def data_block(tag: str, body: str) -> str:
     if not content:
         return ''
     return f'<{tag}>\n{DATA_NOTICE}\n\n{neutralise_tags(content)}\n</{tag}>'
+
+
+def data_block_room(tag: str) -> int:
+    """What ``data_block`` adds around its body (its tags and notice): a prompt budget leaves it room (8.00.00)."""
+    return len(data_block(tag, '.')) - 1

@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from shared.test.prompt_window import pinned_prompt_window  # noqa: F401 - an autouse fixture, by its name
+
 # Add lambda directory to path for shared module imports
 # and lambda/api directory for handler imports
 lambda_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

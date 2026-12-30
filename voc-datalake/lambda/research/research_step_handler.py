@@ -33,6 +33,7 @@ from shared.feature_request_context import (
     sources_used_feature_requests,
 )
 from shared.feedback import (
+    FEEDBACK_TRUNCATED_NOTE,
     feedback_char_budget,
     feedback_item_limit,
     format_feedback_for_llm,
@@ -56,6 +57,7 @@ from shared.model_config import surface_context_window_tokens
 from shared.persona_context import personas_prompt_context
 from shared.project_keys import document_keys, project_pk
 from shared.project_writes import create_counted_project_child
+from shared.prompt_budget import clipped_text
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import (
     get_research_step_config,
@@ -421,6 +423,7 @@ def _inherited_board_requests(config: Mapping[str, Any], proj_table: Any, projec
 
 def _selected_documents_context(
     proj_table: Any, project_id: str, job_id: str, selected_document_ids: list, *, workspace: WorkspaceScope | None,
+    budget: int | None = None,
 ) -> tuple[str, list[dict]]:
     """Optional: the selected reference documents' prompt block (of ``workspace``'s project) and their sources."""
     if not (selected_document_ids and proj_table):
@@ -439,8 +442,13 @@ def _selected_documents_context(
     # request selected; selected_document_count keeps the difference
     # visible. The [:3] cap is left exactly as it is.
     used_sources: list[dict] = []
-    for d in selected_docs[:3]:  # Limit to 3 docs to avoid context overflow
-        content = d.get('content', '')[:5000]  # Truncate long docs
+    kept = selected_docs[:3]  # Limit to 3 docs (a count, recorded through selected_document_count)
+    # (8.00.00) References, not what research is written from (shared/methodology.py UPSTREAM: personas): each keeps
+    # at most an equal share of the research prompt's budget with the feedback corpus (it was cut at 5,000), a cut
+    # one followed by its note (shared/prompt_budget.py).
+    share = (research_feedback_budget()[0] if budget is None else budget) // (len(kept) + 1)
+    for d in kept:
+        content = clipped_text(f"document \"{d.get('title', 'Untitled')}\"", str(d.get('content') or ''), share)
         documents_context += f"### {d.get('title', 'Untitled')} ({d.get('document_type', 'doc').upper()})\n\n{content}\n\n---\n\n"
         source = derivation_source(d.get('document_id'), ROLE_REFERENCE)
         if source:
@@ -537,10 +545,23 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     update_job_status(project_id, job_id, 'running', 15, 'formatting_data', workspace=workspace)
 
     labels = load_prompt_labels(workspace=workspace)  # categories and sources by name, never by id
-    feedback_context, items_used, trimmed = truncate_feedback_context(
-        format_feedback_for_llm(feedback_items, labels), char_budget,
-    )
     feedback_stats = get_feedback_statistics(feedback_items, labels)
+    selected_persona_ids = config.get('selected_persona_ids', [])
+    selected_document_ids = config.get('selected_document_ids', [])
+    proj_table = _get_projects_table()
+    personas_context, used_persona_ids = _selected_personas_context(
+        proj_table, project_id, job_id, selected_persona_ids, workspace=workspace,
+    )
+    documents_context, used_sources = _selected_documents_context(
+        proj_table, project_id, job_id, selected_document_ids, workspace=workspace, budget=char_budget,
+    )
+    # (8.00.00) The corpus fills what the personas and the reference documents leave of the budget (all of it when
+    # none was selected, as before); at least 1, since 0 means no limit to truncate_feedback_context.
+    others = len(personas_context) + len(documents_context)
+    feedback_context, items_used, trimmed = truncate_feedback_context(
+        format_feedback_for_llm(feedback_items, labels),
+        max(char_budget - others - (len(FEEDBACK_TRUNCATED_NOTE) if others else 0), 1),
+    )
     feedback_usage = _feedback_usage(
         len(feedback_items), items_used, trimmed, fetch_limit, input_feedback_ids(feedback_items, items_used),
     )
@@ -550,15 +571,6 @@ def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
             extra={**_job_usage(feedback_usage), 'budget_chars': char_budget},
         )
 
-    selected_persona_ids = config.get('selected_persona_ids', [])
-    selected_document_ids = config.get('selected_document_ids', [])
-    proj_table = _get_projects_table()
-    personas_context, used_persona_ids = _selected_personas_context(
-        proj_table, project_id, job_id, selected_persona_ids, workspace=workspace,
-    )
-    documents_context, used_sources = _selected_documents_context(
-        proj_table, project_id, job_id, selected_document_ids, workspace=workspace,
-    )
     # Planned from the question and the feedback statistics ONLY (privacy
     # guard): the company knowledge below is read after, and never reaches a query.
     web_context, web_search_queries = _web_search_context(project_id, job_id, config, feedback_stats,

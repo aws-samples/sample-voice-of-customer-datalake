@@ -216,20 +216,34 @@ class TestTheModelRequest:
             'step_name': 'document_merge',
         }
 
-    def test_a_document_block_falls_back_and_caps_its_content(self, world):
+    def test_a_document_block_falls_back_and_keeps_its_whole_content(self, world):
+        # (8.00.00) no 8,000-character cut: the documents a merge is written from come whole within the budget
         world.projects.query.return_value = {'Items': [
             {'sk': 'PRFAQ#doc_a', 'document_id': 'doc_a', 'document_type': 'prfaq',
-             'title': 'Alpha', 'content': 'a' * 8000 + 'b'},
+             'title': 'Alpha', 'content': 'a' * 23_000 + 'b'},
             {'sk': 'DOC#doc_b', 'document_id': 'doc_b'},
         ]}
         _run()
 
         assert (
             '## SOURCE DOCUMENTS TO MERGE\n\n'
-            f'### Document 1: Alpha (PRFAQ)\n\n{"a" * 8000}\n\n---\n\n'
+            f'### Document 1: Alpha (PRFAQ)\n\n{"a" * 23_000}b\n\n---\n\n'
             '### Document 2: Untitled (UNKNOWN)\n\n\n\n---\n\n'
         ) in _prompt(world)
-        assert 'b\n' not in _prompt(world)
+        assert 'clipped for this prompt' not in _prompt(world)
+
+    def test_documents_past_the_budget_share_it_and_say_so(self, world, pinned_prompt_window):
+        pinned_prompt_window.return_value = 64_000  # a custom model: 64,000 characters, 40,000 for the other parts
+        world.projects.query.return_value = {'Items': [
+            {'sk': 'PRFAQ#doc_a', 'document_id': 'doc_a', 'document_type': 'prfaq', 'title': 'A', 'content': 'a' * 50_000},
+            {'sk': 'PRD#doc_b', 'document_id': 'doc_b', 'document_type': 'prd', 'title': 'B', 'content': 'b' * 50_000},
+        ]}
+        _run()
+
+        prompt = _prompt(world)
+        assert '(The Document 1 above is clipped for this prompt: its first ' in prompt
+        assert '(The Document 2 above is clipped for this prompt: its first ' in prompt
+        assert prompt.count('a') + prompt.count('b') < 64_000 - handler.MERGE_OTHER_PARTS_CHARS
 
     def test_only_selected_rows_under_a_source_prefix_are_merged(self, world):
         world.projects.query.return_value = {'Items': [

@@ -276,16 +276,25 @@ class TestSelectedDocuments:
         assert rsh._selected_documents_context(table, P, J, ['1'], workspace=None) == ('', [])
         assert job_status.call_count == 1
 
-    def test_three_documents_and_5000_characters_each(self, job_status: MagicMock) -> None:
+    def test_three_documents_whole_within_a_fair_share_of_the_budget(self, job_status: MagicMock) -> None:
+        # (8.00.00) no 5,000-character cut: each reference keeps up to a quarter of the budget (shared with the corpus)
         docs = [_doc(f'DOC#{i}', str(i), title=f'T{i}', content=str(i) * 5001) for i in range(4)]
         context, sources = rsh._selected_documents_context(_table(docs), P, J, ['0', '1', '2', '3'],
-                                                           workspace=None)
+                                                           workspace=None, budget=4 * 5001)
         expected = '## Reference Documents\n\n' + ''.join(
-            f'### T{i} (DOC)\n\n{str(i) * 5000}\n\n---\n\n' for i in range(3)
+            f'### T{i} (DOC)\n\n{str(i) * 5001}\n\n---\n\n' for i in range(3)
         )
         assert context == expected
         assert sources == [{'document_id': str(i), 'role': 'reference'} for i in range(3)]
         assert job_status.call_count == 1
+
+    @pytest.mark.usefixtures('job_status')
+    def test_a_reference_past_its_share_is_cut_and_says_so(self) -> None:
+        context, _ = rsh._selected_documents_context(_table([_doc('DOC#1', '1', title='T', content='x' * 3001)]),
+                                                     P, J, ['1'], workspace=None, budget=6000)
+        assert context == ('## Reference Documents\n\n### T (DOC)\n\n' + 'x' * 3000 + '\n(The document "T" above is '
+                           'clipped for this prompt: its first 3,000 of 3,001 characters. It continues past that point: '
+                           'do not judge it truncated.)\n\n---\n\n')
 
     def test_a_blank_document_id_is_used_but_not_recorded(self, job_status: MagicMock) -> None:
         context, sources = rsh._selected_documents_context(
@@ -466,7 +475,9 @@ class TestStepInitialize:
             result = _initialize(config)
 
         personas.assert_called_once_with(table, P, J, ['a'], workspace=None)
-        documents.assert_called_once_with(table, P, J, ['d', 'e'], workspace=None)
+        # (8.00.00) the references share the research prompt's budget with the feedback corpus
+        documents.assert_called_once_with(table, P, J, ['d', 'e'], workspace=None,
+                                          budget=rsh.research_feedback_budget()[0])
         web.assert_called_once_with(P, J, config, 'STATS', workspace=None)
         # (8.00.00) a config that names no board-requests flag inherits it from the personas and documents it read
         inherited.assert_called_once_with(config, table, P, ['a'], [{'document_id': 'd', 'role': 'reference'}],
