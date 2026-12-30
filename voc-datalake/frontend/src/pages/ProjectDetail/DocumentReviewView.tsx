@@ -78,11 +78,14 @@ type ReviewState = { readonly kind: 'idle' } | { readonly kind: 'running' }
   }
   | { readonly kind: 'failed'; readonly message: string }
 
-const NOT_FILED_REASON_KEYS: Readonly<Record<NotFiled['reason'], string>> = {
-  call_failed: 'documentComments.personaReviewReasons.call_failed',
-  cut_off: 'documentComments.personaReviewReasons.cut_off',
-  unreadable: 'documentComments.personaReviewReasons.unreadable',
-  unknown: 'documentComments.personaReviewReasons.unknown',
+/** Why a persona's review was not filed, in words (each key a literal, so the i18n audit sees it used). */
+function notFiledReason(reason: NotFiled['reason'], t: TFunction<'components'>): string {
+  switch (reason) {
+    case 'call_failed': return t('documentComments.personaReviewReasons.call_failed')
+    case 'cut_off': return t('documentComments.personaReviewReasons.cut_off')
+    case 'unreadable': return t('documentComments.personaReviewReasons.unreadable')
+    case 'unknown': return t('documentComments.personaReviewReasons.unknown')
+  }
 }
 
 function notFiledOf(result: PersonaReviewResult): NotFiled[] {
@@ -133,7 +136,7 @@ function PersonaReviewStatus({ state }: Readonly<{ state: ReviewState }>) {
       <span role="status" className="text-xs text-muted">{doneText(state, t)}</span>
       {state.kind === 'done' ? state.notFiled.map((entry, index) => (
         <span key={`${index}-${entry.name}`} className="text-xs text-warn">
-          {t('documentComments.personaReviewNotFiled', { name: entry.name, reason: t(NOT_FILED_REASON_KEYS[entry.reason]) })}
+          {t('documentComments.personaReviewNotFiled', { name: entry.name, reason: notFiledReason(entry.reason, t) })}
         </span>
       )) : null}
       {state.kind === 'failed' ? <span role="alert" className="text-xs text-danger">{state.message}</span> : null}
