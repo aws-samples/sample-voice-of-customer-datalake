@@ -225,6 +225,11 @@ the prototype, with a title (at most 80 characters) and a body (at most 280 char
   instructions: `prototype_outline` (the outline, wherever a model gets it) and `walkthrough_source` (the PRD / PR/FAQ
   text given to the walkthrough draft) are in `DATA_BLOCK_TAGS`, so the existing neutralising of those tags inside
   data applies to them.
+- **The text lives in the markup** (8.00.00). The outline, the agents' persona and final reviews, the walkthrough
+  draft and Validate read a prototype's HTML without running its scripts, so the builder's system prompt (a build, a
+  rebuild, a draft and an incorporation alike) asks for every visible word in the markup: scripts show, hide and
+  update screens but never fill in text the markup leaves empty. A rebuild that drew its buttons from a translation
+  table at load time read as "most buttons are unlabelled" to every persona.
 - **Revisions keep the steps.** A Revise through `build-prototype` strips the block from the prior HTML before the
   model sees it, strips any markers from the model's output, and re-injects the base version's steps on the new
   version, so agents' revisions keep them too. Version from HTML (part 2) keeps the steps the same way: Back to vN

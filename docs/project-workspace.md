@@ -73,6 +73,12 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
   (the job has not read anything yet), `0` for a hand-written document that cites none (else the reviews it cites).
   A legacy block's `evidence` is `null`: unknown, never 0.
 
+Each selected reference document reaches a PR/FAQ or PRD prompt as its first 3,000 characters, except the one the
+methodology puts upstream of the document being written (a PRD's PR/FAQ, `UPSTREAM` in `lambda/shared/methodology.py`):
+since 8.00.00 it keeps 24,000 characters when the `documents` surface's model has a window of at least 80,000 tokens, so
+the PRD reads the whole PR/FAQ, its FAQ included (`upstream_document_chars` in
+`lambda/jobs/document_generator/handler.py`).
+
 The document generator stores the final block on the PR/FAQ, PRD or prototype it writes (and in the job result,
 so `GET /projects/{id}/jobs/{job_id}` and MCP `projects_get_job` show it). The Documents tab shows a document's warnings under
 it ("Methodology gaps"). A document made before 6.04.00 stored no block; since 8.00.00 the one-off backfill

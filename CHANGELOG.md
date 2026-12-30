@@ -658,6 +658,13 @@ before deploying over 7.09.05 or earlier.
 - **A dialog or side sheet opened on a document's page** (Versions) is no longer covered by the assistant's launcher
   and floating panel, which took the click on its Close button: every dialog now renders at the top of the page, above
   both ([kiro-design-system.md](docs/kiro-design-system.md)).
+- **A PRD reads the whole PR/FAQ it is written from:** a selected reference document reached the PRD's prompt as its
+  first 3,000 characters, so an agent's PR/FAQ arrived as the opening of its press release and the PRD said the PR/FAQ
+  text was missing. The document the methodology puts upstream now keeps 24,000 characters with a model window of
+  80,000 tokens or more ([project-workspace.md](docs/project-workspace.md)).
+- **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
+  time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
+  rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).
 
 
 ### Security

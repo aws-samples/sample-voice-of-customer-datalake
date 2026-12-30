@@ -316,7 +316,9 @@ def _gather_context(
         ctx.update_progress(40, 'fetching_documents')
         documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
                                   fields=REFERENCE_DOCUMENT_FIELDS)
-        doc_text, used_sources, selected_document_count = _reference_documents(documents, doc_config)
+        doc_text, used_sources, selected_document_count = _reference_documents(
+            documents, doc_config,
+            upstream_chars=upstream_document_chars(surface_context_window_tokens('documents')))
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
 
     # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.00.00 a request
@@ -460,13 +462,40 @@ def _capped_reference_ids(project_items: list, doc_config: dict) -> tuple[str, .
     return tuple(str(d.get('document_id')) for d in docs if d.get('document_id'))
 
 
-def _reference_documents(project_items: list, doc_config: dict) -> tuple[str, list[dict], int]:
+#: Characters of one reference document's text in the block.
+REFERENCE_DOCUMENT_CHARS: Final = 3000
+#: (8.00.00) Characters of a document the methodology puts upstream of the one being written (a PRD's PR/FAQ:
+#: shared/methodology.py UPSTREAM), so it reads the whole of it: the PR/FAQs agents write run 14,000-17,000. Only with
+#: a window of at least UPSTREAM_DOCUMENT_MIN_WINDOW tokens (the size from which feedback_char_budget keeps its full
+#: reserve); a smaller window keeps REFERENCE_DOCUMENT_CHARS.
+UPSTREAM_DOCUMENT_CHARS: Final = 24000
+UPSTREAM_DOCUMENT_MIN_WINDOW: Final = 80000
+#: The methodology step each reference prefix holds.
+_REFERENCE_STEP: Final = {'PRFAQ#': 'prfaq', 'PRD#': 'prd'}
+
+
+def upstream_document_chars(window_tokens: int) -> int:
+    """How much of an upstream document's text reaches the prompt, for the model's context window."""
+    return UPSTREAM_DOCUMENT_CHARS if window_tokens >= UPSTREAM_DOCUMENT_MIN_WINDOW else REFERENCE_DOCUMENT_CHARS
+
+
+def _reference_chars(document: Mapping[str, Any], doc_type: str, upstream_chars: int) -> int:
+    """The share of ``document`` the block keeps: ``upstream_chars`` when it is a step upstream of ``doc_type``."""
+    sk = str(document.get('sk'))
+    step = next((name for prefix, name in _REFERENCE_STEP.items() if sk.startswith(prefix)), None)
+    return upstream_chars if step in methodology.UPSTREAM.get(doc_type, ()) else REFERENCE_DOCUMENT_CHARS
+
+
+def _reference_documents(project_items: list, doc_config: dict, *,
+                         upstream_chars: int = REFERENCE_DOCUMENT_CHARS) -> tuple[str, list[dict], int]:
     """The reference-documents block, the derivation sources that reached it,
-    and how many documents were selected."""
+    and how many documents were selected. A document upstream of the one being written keeps ``upstream_chars``
+    of its text, every other one REFERENCE_DOCUMENT_CHARS."""
     selected_ids = doc_config.get('selected_document_ids', [])
     docs = _selected_reference_docs(project_items, doc_config)
     if not docs:
         return '', [], len(selected_ids)
+    doc_type = str(doc_config.get('doc_type') or 'prd')
     doc_parts = []
     used_sources: list[dict] = []
     # The cap drops the rest of the selection; `_capped_reference_ids` records the
@@ -474,7 +503,8 @@ def _reference_documents(project_items: list, doc_config: dict) -> tuple[str, li
     # loop (rather than from selected_ids) is what makes the recorded provenance the
     # documents that actually reached the model.
     for d in docs[:REFERENCE_DOCUMENT_CAP]:
-        doc_parts.append(f"### {d.get('title', 'Untitled')}\n{d.get('content', '')[:3000]}")
+        text = d.get('content', '')[:_reference_chars(d, doc_type, upstream_chars)]
+        doc_parts.append(f"### {d.get('title', 'Untitled')}\n{text}")
         source = derivation_source(d.get('document_id'), ROLE_REFERENCE)
         if source:
             used_sources.append(source)
@@ -1020,7 +1050,7 @@ THE HARD RULES:
 - Everything in one HTML file: inline <style> and inline <script>. No separate files.
 - OFFLINE-FIRST — this is mandatory and non-negotiable: NO external CDNs, NO external fonts (system font stack only), NO external scripts, NO external images, NO API/network calls, NO tracking. Icons and logos as inline SVG. Anything external will be blocked by the sandbox and break the demo.
 - No frameworks, no build tooling, no router. Plain HTML + a little vanilla JS only.
-- Make it clickable: buttons/tabs/links navigate between screens via simple show/hide or in-page anchors with a tiny bit of inline vanilla JS. Multiple screens in one file, toggled by JS.
+- Make it clickable: buttons/tabs/links navigate between screens via simple show/hide or in-page anchors with a tiny bit of inline vanilla JS. Multiple screens in one file, toggled by JS. Write every visible word (headings, labels, button text, placeholders, content) in the HTML markup itself: scripts show, hide and update screens but never fill in text the markup leaves empty (no translation tables or text built at load time), because reviews, outlines and walkthroughs read the markup.
 - Use realistic placeholder content drawn from the brief so the demo feels real. No "Lorem ipsum".
 - If the brief needs a real backend (login, payment, booking, chat), FAKE it visually — success screen, confirmation modal, or a fake spinner. Never wire real services.
 - Match the language of the source documents (Korean source → Korean UI text).
