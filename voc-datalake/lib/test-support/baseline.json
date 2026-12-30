@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "96a384a1ffaff39bb04863bc3ecc6d124d30673b7ea556fb910613430e986b35",
+      "templateSha256": "05ef9df40f7ad1a429e68a23c6ad0b1217916d99eb1c244a29b38bb9efa018ca",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -106,6 +106,7 @@
           "arn:aws:lambda:us-east-1:111111111111:function:voc-radar-scan-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-retention-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-scrapers-assist-<AWS::AccountId>-<AWS::Region>",
+          "arn:aws:lambda:us-east-1:111111111111:function:voc-settings-api-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:logs:us-east-1:111111111111:log-group:/aws/apigateway/voc-analytics-api-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:logs:us-east-1:111111111111:log-group:/aws/apigateway/voc-analytics-api-<AWS::AccountId>-<AWS::Region>:*",
           "arn:aws:logs:us-east-1:111111111111:log-group:/aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>",
@@ -206,6 +207,7 @@
           "RADAR_SCAN_FUNCTION = voc-radar-scan-<AWS::AccountId>-<AWS::Region>",
           "RETENTION_FUNCTION = voc-retention-<AWS::AccountId>-<AWS::Region>",
           "S3_IMPORT_INGESTOR_FUNCTION = voc-ingestor-s3_import-<AWS::AccountId>-<AWS::Region>",
+          "SETTINGS_FUNCTION = voc-settings-api-<AWS::AccountId>-<AWS::Region>",
           "SYSTEM_API_ACCESS_LOG_GROUP = /aws/apigateway/voc-analytics-api-<AWS::AccountId>-<AWS::Region>",
           "SYSTEM_LOG_GROUP_PATTERN = /aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>",
           "SYSTEM_WORKFLOW_LOG_GROUP_PATTERN = /aws/stepfunctions/voc-*-<AWS::AccountId>-<AWS::Region>",
@@ -440,7 +442,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "631e2d6762dc73126d11d38cb4486794c134a4831c08cc2b7ab01ae2a2114156",
+      "templateSha256": "440363fb88484a2c20483f5457e7d6ccea6bb83847dd96dbdf9c9d208db59ee0",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
