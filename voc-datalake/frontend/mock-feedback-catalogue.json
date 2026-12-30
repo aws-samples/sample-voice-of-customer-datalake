@@ -342,6 +342,7 @@
       "set_by": [
         "producer",
         "source_update",
+        "reprocess",
         "edit"
       ],
       "always_present": false,
@@ -598,6 +599,7 @@
         "producer",
         "storage_policy",
         "source_update",
+        "reprocess",
         "edit"
       ],
       "always_present": true,
@@ -612,7 +614,8 @@
       "meaning": "Title of the review / issue",
       "set_by": [
         "producer",
-        "source_update"
+        "source_update",
+        "reprocess"
       ],
       "always_present": false,
       "key": false,
@@ -625,7 +628,8 @@
       "type": "string",
       "meaning": "The author's name or handle (dropped under `redact`)",
       "set_by": [
-        "producer"
+        "producer",
+        "reprocess"
       ],
       "always_present": false,
       "key": false,
@@ -638,7 +642,8 @@
       "type": "map",
       "meaning": "Source-specific extra fields (e.g. app version, form custom fields; `email` lower-cased)",
       "set_by": [
-        "producer"
+        "producer",
+        "reprocess"
       ],
       "always_present": false,
       "key": false,
@@ -1161,10 +1166,11 @@
     {
       "name": "pii_policy",
       "type": "string",
-      "meaning": "The PII policy the item was stored under; absent = `allow`",
+      "meaning": "The PII policy the item was stored under (a raw reprocess sets its source's stricter policy today, 8.00.00); absent = `allow`",
       "set_by": [
         "storage_policy",
-        "source_update"
+        "source_update",
+        "reprocess"
       ],
       "always_present": false,
       "key": false,
