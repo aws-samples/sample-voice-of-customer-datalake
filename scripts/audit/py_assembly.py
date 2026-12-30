@@ -62,7 +62,7 @@ GATED_CONTEXT: dict[str, object] = {
     'enableWebSearch': False,        # the one default-ON feature: its env must look optional too
     'workspaceHardDelete': True,     # voc-workspace-delete and the delete routes' DELETE_FUNCTION
     # voc-projects' TTL, its stream and voc-projects-ttl-audit, which records each TTL removal (8.00.00, G123,
-    # lib/stacks/projects-ttl-audit.ts; off by default)
+    # lib/stacks/projects-ttl-audit.ts; on for a new deployment, but a synth outside the CDK CLI builds it off)
     'enableProjectsTtl': True,
     # WORKSPACE_DAILY_TOKENS / WORKSPACE_TOKENS_TABLE on every Claude-granted Lambda (8.00.00, the optional daily token
     # cap per workspace, lib/utils/workspace-token-cap.ts; off by default, free when idle)

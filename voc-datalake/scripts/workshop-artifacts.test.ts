@@ -116,6 +116,12 @@ describe('generate:workshop-artifacts', () => {
     expect(synthContext(script).filter(([key]) => key === 'workspacesNative')).toStrictEqual([['workspacesNative', 'true']]);
   });
 
+  it("builds voc-projects' TTL on, as a fresh deployment resolves it (8.00.00, G123)", () => {
+    // Not given, the TTL is detected from the synth's own account (lib/utils/projects-ttl-detect.ts), so the
+    // artifacts would depend on the build machine's credentials; a fresh deployment resolves it on. Exactly once.
+    expect(synthContext(script).filter(([key]) => key === 'enableProjectsTtl')).toStrictEqual([['enableProjectsTtl', 'true']]);
+  });
+
   it('keeps web search on and the model pin the workshop accounts are granted', () => {
     expect(synthContext(script)).toContainEqual(['enableWebSearch', 'true']);
     expect(synthContext(script)).toContainEqual(['defaultModelId', 'global.anthropic.claude-sonnet-4-6']);

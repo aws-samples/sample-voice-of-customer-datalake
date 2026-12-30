@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "72c59ac76b1b70022b5eb073b3ed5b5b2ef350eda2d9df44b012cf04d5cc9388",
+      "templateSha256": "b16512f2f3d636b6b34e9e9df193e44aceb13c51fe147685d7b05bd3279d0139",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -259,6 +259,7 @@
           "AWS::S3::Bucket BucketName = voc-raw-data-<AWS::AccountId>-<AWS::Region>",
           "AWS::SNS::Topic TopicName = voc-ops-alarms-<AWS::AccountId>-<AWS::Region>",
           "AWS::SQS::Queue QueueName = voc-api-async-failures-<AWS::AccountId>-<AWS::Region>",
+          "AWS::SSM::Parameter Name = /voc/projects/ttl",
           "AWS::SecretsManager::Secret Name = voc-cdn-signing-key-<AWS::AccountId>-<AWS::Region>",
           "AWS::SecretsManager::Secret Name = voc/design-integrations-<AWS::AccountId>-<AWS::Region>",
           "Custom::CdnSigningKeys DesignParameterName = /voc/design/integrations",

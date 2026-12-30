@@ -25,10 +25,9 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 
 import { deploymentOf } from './context-record';
 import { dataProtectionOf } from './data-protection';
+import { trustedDeployedValue, type DeployedValueWords } from './deployed-value-read';
 import { ENGINEERING_WORKSPACE_CONTEXT_KEY, parseEngineeringWorkspace } from './engineering-workspace';
-import {
-  SET_PROFILE, bootstrapVersionParameterName, type DeployedRead, type DeployedRecordReader,
-} from './workspaces-native';
+import { bootstrapVersionParameterName, type DeployedRecordReader } from './workspaces-native';
 
 /** The parameter's path, the prefix on its `voc` segment as `DeploymentNaming.prefixed` places it. Never under
  *  `voc/engineering/`: the connections' parameters live there, and the Agents API may write and delete them. */
@@ -52,39 +51,11 @@ export interface EngineeringWorkspaceCheck {
   readonly viaCli: boolean;
 }
 
-function refusal(prefix: string | undefined, parameterName: string, what: string, remedy: string): string {
-  return `The read of SSM parameter ${parameterName}, the engineering agents' workspace as deployed for ` +
-    `${deploymentOf(prefix)}, ${what}. A synth reads it to refuse moving a deployment's engineering agents off the ` +
-    `workspace they were deployed in, so it stops here: ${remedy}, then synthesize again.`;
-}
-
-/** Throws unless `read` is the deployment's own trusted answer; the read's value, or undefined for its not found. */
-function trustedValue(read: DeployedRead, prefix: string | undefined, parameterName: string): string | undefined {
-  if (read.kind === 'no-credentials') {
-    throw new Error(refusal(prefix, parameterName, "could not run: the app's own AWS SDK found no usable credentials " +
-      "while the CDK CLI has the deployment's account", SET_PROFILE));
-  }
-  if (read.kind === 'failed') {
-    const remedies = {
-      denied: `the app's credentials are another account's (${SET_PROFILE}), or they lack ssm:GetParameter on it`,
-      credentials: `the app's own credentials were refused or could not be obtained: refresh them, or ${SET_PROFILE}`,
-      other: 'retry once the error has passed (a throttle, the network)',
-    };
-    throw new Error(refusal(prefix, parameterName, `failed: ${read.error}`, remedies[read.cause]));
-  }
-  if (read.account === 'other') {
-    throw new Error(refusal(prefix, parameterName, "was answered by another account than the deployment's",
-      SET_PROFILE));
-  }
-  if (read.kind === 'not-found') {
-    if (read.account === 'deployment') return undefined;
-    throw new Error(refusal(prefix, parameterName, "found nothing, and nothing confirms the answering account as the " +
-      `deployment's (the CDK bootstrap's version parameter was ${read.account === 'unbootstrapped' ? 'not there' :
-        'not readable'})`, "bootstrap the account with npm run cdk:bootstrap, or point the app's credentials at the " +
-      "deployment's account (AWS_PROFILE; the CDK CLI's --profile is not passed to the app)"));
-  }
-  return read.value;
-}
+/** What a refused read of the parameter says (lib/utils/deployed-value-read.ts judges every read). */
+const WORDS: DeployedValueWords = {
+  subject: "the engineering agents' workspace as deployed",
+  reason: "A synth reads it to refuse moving a deployment's engineering agents off the workspace they were deployed in",
+};
 
 /**
  * bin/'s check of the engineering scope against its deployed record, after every stack is built and before the
@@ -99,8 +70,9 @@ export async function checkEngineeringWorkspaceRecord(check: EngineeringWorkspac
       `${deploymentOf(check.prefix)}, is UNKNOWN to this synth: it was not read, the CDK CLI having found no account ` +
       "(no credentials). Only voc-datalake/cdk.context.json's record guards it.";
   }
-  const deployed = trustedValue(await read({ parameterName, region: check.region, account: check.account,
-    bootstrapParameterName: bootstrapVersionParameterName(check.bootstrapQualifier) }), check.prefix, parameterName);
+  const deployed = trustedDeployedValue(await read({ parameterName, region: check.region, account: check.account,
+    bootstrapParameterName: bootstrapVersionParameterName(check.bootstrapQualifier) }),
+    { prefix: check.prefix, parameterName }, WORDS);
   if (deployed === undefined || deployed === check.id) return undefined;
   try {
     parseEngineeringWorkspace(deployed);

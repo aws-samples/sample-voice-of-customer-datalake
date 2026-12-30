@@ -1094,9 +1094,11 @@ describe('VocCoreStack product doc extractor', () => {
 });
 
 /**
- * TTL is configured per table. Aggregates expires rows on its `ttl` attribute. Projects does only with
- * `-c enableProjectsTtl=true` (7.552.00): off by default, so a deploy without the owner's go leaves it as it was,
- * and the verification fixture's project and document rows then need its teardown.
+ * TTL is configured per table. Aggregates expires rows on its `ttl` attribute. Projects does only with the TTL on
+ * (`enableProjectsTtl`, 7.552.00): since 8.00.00 (G123) bin/ turns it on for a new deployment and keeps an existing one
+ * off until it deploys `-c enableProjectsTtl=true` (lib/utils/projects-ttl-detect.ts, app-projects-ttl.test.ts); a
+ * stack built with it off leaves the table as it was, and the verification fixture's project and document rows then
+ * need its teardown.
  *
  * With the flag, Projects' TTL serves D5: every writer of a `ttl` there means it to expire — a review link 30 days
  * past its expiry and its routing row (shared/document_share.py, ws_repo.py), a reviewer's daily rate row, the
@@ -1124,9 +1126,11 @@ describe('DynamoDB TTL on the tables that expire rows', () => {
     expect(ttlOf('AggregatesTable')).toStrictEqual({ AttributeName: 'ttl', Enabled: true });
   });
 
-  it('does not expire Projects rows by default: the TTL waits for the owner\'s go (enableProjectsTtl)', () => {
-    expect(ttlOf('ProjectsTable'), 'a deploy without the flag must leave the table as it was').toBeUndefined();
-    expect(ttlOf('ProjectsTable', { enableProjectsTtl: 'yes' }), 'only true or \'true\' turns it on').toBeUndefined();
+  it('does not expire Projects rows unless bin/ resolved the TTL on (enableProjectsTtl)', () => {
+    expect(ttlOf('ProjectsTable'), 'a stack built with the TTL off must leave the table as it was').toBeUndefined();
+    expect(ttlOf('ProjectsTable', { enableProjectsTtl: 'false' })).toBeUndefined();
+    expect(() => ttlOf('ProjectsTable', { enableProjectsTtl: 'yes' }), 'a typo never deploys the opposite')
+      .toThrow('Invalid -c enableProjectsTtl="yes": expected true or false.');
   });
 
   it('expires Projects rows on the `ttl` attribute with enableProjectsTtl: expired review links and reviewer rate rows go (D5)', () => {  // one literal: the registry matches a title from its string literals

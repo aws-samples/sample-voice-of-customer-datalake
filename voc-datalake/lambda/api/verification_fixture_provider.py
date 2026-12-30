@@ -46,7 +46,8 @@ FIXTURE_TTL_SECONDS = 6 * 60 * 60
 # Must exceed the longest single verification run; one hour of a six-hour lifetime.
 RENEWAL_MARGIN_SECONDS = 60 * 60
 # The `ttl` attribute written below is honoured on the Aggregates table, and on the
-# Projects table only with `-c enableProjectsTtl=true` (docs/deployment.md); without
+# Projects table only with its TTL on (`enableProjectsTtl`, a new deployment's by default since 8.00.00,
+# docs/deployment.md); without
 # it the project and document rows go only by the explicit teardown, which stays the
 # cleanup either way (DynamoDB may take a few days past a ttl to sweep a row).
 # lib/stacks/core-stack.test.ts pins Aggregates' TTL and Projects' with and without the flag.

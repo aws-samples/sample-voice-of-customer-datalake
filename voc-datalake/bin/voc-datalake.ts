@@ -15,7 +15,10 @@ import { warnAwsReviewUnchecked } from '../lib/stacks/engineering-fable-retentio
 import { AGENT_ROLES } from '../lib/stacks/engineering-runtime';
 import { addTrialExpiry } from '../lib/stacks/trial-expiry';
 import { addProjectsTtlAudit } from '../lib/stacks/projects-ttl-audit';
-import { projectsTtlEnabled } from '../lib/utils/projects-ttl';
+import {
+  PROJECTS_TTL_CONTEXT, parseProjectsTtl, projectsTtlEnabled, writeProjectsTtlRecord,
+} from '../lib/utils/projects-ttl';
+import { resolveProjectsTtl } from '../lib/utils/projects-ttl-detect';
 import { VocWebSearchStack } from '../lib/stacks/web-search-stack';
 import {
   AnthropicUseCaseSchema, AnthropicUseCaseConfig, BedrockModelAgreements, ModelAgreementRetrySchema,
@@ -147,6 +150,9 @@ const inferenceScope = inferenceScopeOf(app);
 const workspacesNativeAsk = workspacesNativeSwitch(app.node.tryGetContext('workspacesNative'),
   recordedWorkspacesNative(path.join(__dirname, '..', 'cdk.context.json')), deploymentPrefix);
 if (workspacesNativeAsk.unrecorded) console.warn(`⚠️  ${unrecordedNote(deploymentPrefix)}`);
+// voc-projects' TTL as the operator gave it (lib/utils/projects-ttl.ts): a typo fails here; not given (undefined), it is
+// detected before any stack is built (lib/utils/projects-ttl-detect.ts, at the end of this file).
+const projectsTtlGiven = parseProjectsTtl(app.node.tryGetContext(PROJECTS_TTL_CONTEXT));
 // The engineering agents' scope (lib/utils/engineering-workspace.ts, docs/multi-workspace.md 3g3-c): `default`, or the
 // default workspace's id from the migration's cut-over on. Decided the same way, against the same file's per-prefix
 // record; the grants read the same answer from the context where each is built (engineeringWorkspaceOf).
@@ -265,6 +271,9 @@ function buildCoreStack(webSearchStack: VocWebSearchStack | undefined, workspace
   // The engineering agents' scope as deployed (lib/utils/engineering-workspace-record.ts): with the id, VocCoreStack
   // writes it to SSM, which every later synth the CDK CLI runs reads back (below).
   writeEngineeringWorkspaceRecord(coreStack, deploymentPrefix, engineeringWorkspace.id);
+  // voc-projects' TTL as deployed (lib/utils/projects-ttl.ts, 8.00.00, G123): "true" or "false" in SSM, which a later
+  // synth given no -c enableProjectsTtl reads back (below), so a new deployment's TTL stays on and an existing one's off.
+  writeProjectsTtlRecord(coreStack, deploymentPrefix, projectsTtlEnabled(app.node));
   // The Bedrock model agreements / Marketplace subscriptions, on every deployment
   // (no flag), best effort: every allowlisted Claude model in the app region, and
   // the persona-avatar image model. Hosted by Core because it always exists, deploys
@@ -376,7 +385,8 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
     kmsKey: coreStack.kmsKey, enabledSources,
   });
   // voc-projects' TTL removals, each recorded (8.00.00, G123, lib/stacks/projects-ttl-audit.ts): only with
-  // -c enableProjectsTtl=true, which also gives the table its TTL and its stream (VocCoreStack); nothing without it.
+  // the TTL on (lib/utils/projects-ttl.ts: a new deployment's by default, an existing one's with -c enableProjectsTtl=true),
+  // which also gives the table its TTL and its stream (VocCoreStack); nothing without it.
   if (projectsTtlEnabled(app.node)) {
     addProjectsTtlAudit(processingStack, {
       deploymentPrefix, projectsTable: coreStack.projectsTable, kmsKey: coreStack.kmsKey,
@@ -509,14 +519,18 @@ void checkDeployRegion({ ...recordCheck, given: app.node.tryGetContext(REGION_CO
 ).then(async (resolved) => {
   const engineeringNote = await checkEngineeringWorkspaceRecord({ ...recordCheck, id: engineeringWorkspace.id },
     readers.record);
-  return { resolved, notes: [resolved.note, engineeringNote] };
-}).then(({ resolved, notes }) => {
+  const projectsTtl = await resolveProjectsTtl({ ...recordCheck, given: projectsTtlGiven }, readers);
+  return { resolved, projectsTtl, notes: [resolved.note, engineeringNote, projectsTtl.note] };
+}).then(({ resolved, projectsTtl, notes }) => {
   for (const note of notes) if (note !== undefined) console.warn(`⚠️  ${note}`);
   // Every reader of the context (the API stack's projectsPerWorkspace, a fixture's own workspacesNativeOf) sees the
-  // switch as resolved, the one decision; no construct exists yet, so the app's context can still be set.
+  // switch as resolved, the one decision; no construct exists yet, so the app's context can still be set. The TTL too
+  // (VocCoreStack's table, the audit, the record: projectsTtlEnabled).
   app.node.setContext('workspacesNative', String(resolved.on));
+  app.node.setContext(PROJECTS_TTL_CONTEXT, String(projectsTtl.on));
   const coreStack = buildApp(resolved.on);
   if (resolved.notice !== undefined) cdk.Annotations.of(coreStack).addInfo(resolved.notice);
+  if (projectsTtl.notice !== undefined) cdk.Annotations.of(coreStack).addInfo(projectsTtl.notice);
   app.synth();
 }, (error: unknown) => {
   dropStaleManifest(process.env[cxapi.OUTDIR_ENV]);

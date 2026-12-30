@@ -204,7 +204,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `voiceMaxConcurrent` | `8` | With the voice personas: live sessions at once, 1 to 20 (Nova Sonic allows 20 streams per account and Region) |
 | `workspaceHardDelete` | `true` | A workspace's admins can delete it for good (Workspace settings → Delete workspace; `POST /me/workspaces/current/delete`, the slug typed and a reason): the `voc-workspace-delete` job sweeps everything of the workspace, its members' assistant conversations and personal memories included, which its export does not hold. It cannot be undone; until the job begins (about 21 minutes later) a platform admin can still cancel it with `POST /platform/workspaces/{ws}/delete/cancel` ([multi-workspace.md](multi-workspace.md#export-and-delete)). `false` turns it off: the request answers 403 |
 | `workspaceDailyTokens` | off | A whole number (1,000 to 1,000,000,000,000): the Bedrock tokens each workspace may use a UTC day; a call made for a workspace at its cap is refused (429 `workspace_token_cap`, the assistant says so) until midnight UTC. The deployment's own calls are never capped. No fixed cost: two on-demand DynamoDB requests per workspace model call; off, nothing is read, written or granted ([multi-workspace.md](multi-workspace.md#a-daily-token-cap-per-workspace)) |
-| `enableProjectsTtl` | off | `true` turns DynamoDB TTL on for voc-projects (expired review links, their routing, registry and rate rows and their series' pointers, verification fixtures), each removal recorded in `AUDIT#delete` by `voc-projects-ttl-audit` (8.00.00); only with the owner's go, before M3's first run ([details](#enableprojectsttl)) |
+| `enableProjectsTtl` | on for a new deployment, off for an existing one (8.00.00) | DynamoDB TTL for voc-projects (expired review links, their routing, registry and rate rows and their series' pointers, verification fixtures), each removal recorded in `AUDIT#delete` by `voc-projects-ttl-audit` (8.00.00); an existing deployment turns it on with `-c enableProjectsTtl=true` after `scan_projects_ttl.py`, before M3's first run; recorded per deployment ([details](#enableprojectsttl)) |
 | `enableVerificationFixtureProvider`, `verificationFixtureInvokerArn` | off | Test-only fixture Lambda, never on production ([below](#verification-fixture-provider-opt-in-never-on-production)) |
 
 ### Workspaces and the migration
@@ -269,17 +269,25 @@ A value that is not a workspace id fails the synth with the engineering agents o
 
 #### `enableProjectsTtl`
 
-Default: off.
+Default (8.00.00, G123): on for a new deployment, off for an existing one until it turns it on.
 
-`true` (or `'true'`) turns DynamoDB TTL on for voc-projects (TENETS.md D5): expired review links (30 days past their expiry, their audience's addresses with them), their routing rows, their registry rows (a month after them), their series' `SHARE` pointers (at their expiry: since 8.00.00 a pointer holds its active link's id, [document-review.md](document-review.md#how-a-links-id-is-stored)), reviewers' daily rate rows (`DCRATE#`) and verification fixtures' rows then go on their `ttl`, within DynamoDB's sweep delay.
+On, DynamoDB TTL runs on voc-projects (TENETS.md D5): expired review links (30 days past their expiry, their audience's addresses with them), their routing rows, their registry rows (a month after them), their series' `SHARE` pointers (at their expiry: since 8.00.00 a pointer holds its active link's id, [document-review.md](document-review.md#how-a-links-id-is-stored)), reviewers' daily rate rows (`DCRATE#`) and verification fixtures' rows then go on their `ttl`, within DynamoDB's sweep delay.
+
+<a id="projects-ttl"></a>**How a deploy decides it.** `-c enableProjectsTtl=true` or `=false` (or the key in `voc-datalake/cdk.context.json`) decides alone; any other value fails the synth. Without one, a synth the CDK CLI runs with an account decides before any stack is built (`lib/utils/projects-ttl-detect.ts`), the way it detects `workspacesNative` ([above](#workspacesnative)), with the same reads and the same trust:
+
+- VocCoreStack's deployed record, the SSM parameter `/[<prefix>-]voc/projects/ttl`, says `"true"` or `"false"`: that, what the last deploy built;
+- no record and no VocCoreStack in the account and region: on, a new deployment;
+- no record and VocCoreStack there: off, an existing deployment, with an info line saying how to turn it on.
+
+Every deploy then writes the record with what it built (`lib/utils/projects-ttl.ts`, kept on a stack delete exactly when the tables are, `protectData`), so a later deploy without the `-c` keeps it: a new deployment's TTL stays on, and an existing deployment's stays off until one deploy with `-c enableProjectsTtl=true`, which records `"true"`. To turn it off, deploy with `-c enableProjectsTtl=false` (recorded too). A read that cannot be trusted (no usable credentials, another account, a failed read, a record that holds anything but `"true"` or `"false"`) stops the synth; a run that reads nothing (outside the CDK CLI, or with no account) builds it off. The workshop artifacts give `-c enableProjectsTtl=true`, as a fresh deployment resolves it.
 
 Since 8.00.00 every row the TTL removes is recorded (TENETS.md D4, D5): the flag also gives voc-projects a stream of its keys alone (`KEYS_ONLY`) and VocProcessingStack the function `voc-projects-ttl-audit` (`lib/stacks/projects-ttl-audit.ts`, `lambda/jobs/projects_ttl_audit/handler.py`). An event filter passes it only TTL's own removals (a `REMOVE` whose `userIdentity` is `dynamodb.amazonaws.com` / `Service`), and it writes one `AUDIT#delete` row in voc-projects for each: kind `ttl_expired`, actor `{sub: dynamodb.amazonaws.com, kind: system}`, reason `ttl`, and a target of ids only, the row's family (`review_link`, `reviewer_rate`, `project_row` or `other`), the SHA-256 of its key (never a link id or a reviewer's digest in clear) and a workspace's id for a workspace's row. Its key is `ttl_expired#{digest}`, put only if absent, so a retried batch records a removal once. A batch that fails is retried three times with partial responses and bisected, then its shard range goes to `voc-projects-ttl-audit-failures` (14 days; nothing consumes it): records left there can be replayed from the stream within its 24 hours. No fixed cost: the stream's reads by Lambda are free and the function runs only when the TTL removes a row. Without the flag there is no stream, no function and no queue.
 
 Upgrade note (8.00.00): turning the flag on now also adds the stream and the function in the same deploy; a deployment that turned it on before 8.00.00 gets them with its next deploy, and the rows its TTL removed before have no record (8.00.00 cannot reconstruct them).
 
-Only with the owner's go, after `scripts/projects/scan_projects_ttl.py` on the live table, and before M3's first real run: M1's dry run refuses until it reads `ENABLED` on `ttl` (`projects_ttl_on`; the operator needs `dynamodb:DescribeTimeToLive` on voc-projects). During M3's hold every deploy carries it too: one without it turns the TTL off, and for about an hour after it a deploy with the flag fails its update (DynamoDB's one TTL change an hour). A begun step 7 and M4's rollback name the TTL off (`ttl_warning`) and go on, so no way out of the freeze is closed (during that hour the rollback's redeploy without the switch, or a begun step 7's redeploy with it, leaves the flag out); `resume` before step 7 refuses `projects_ttl_on` until, after the hour, a redeploy with the flag and `describe-time-to-live` reading `ENABLED` (docs/multi-workspace.md's runbook, in order).
+On an existing deployment, only after `scripts/projects/scan_projects_ttl.py` on the live table, and before M3's first real run: M1's dry run refuses until it reads `ENABLED` on `ttl` (`projects_ttl_on`; the operator needs `dynamodb:DescribeTimeToLive` on voc-projects). During M3's hold the TTL must stay on: since 8.00.00 its record keeps it on for a deploy without the flag, once a deploy with it has run; a deploy that turns it off makes a deploy with the flag fail its update for about an hour (DynamoDB's one TTL change an hour). A begun step 7 and M4's rollback name the TTL off (`ttl_warning`) and go on, so no way out of the freeze is closed (during that hour the rollback's redeploy without the switch, or a begun step 7's redeploy with it, leaves the flag out); `resume` before step 7 refuses `projects_ttl_on` until, after the hour, a redeploy with the flag and `describe-time-to-live` reading `ENABLED` (docs/multi-workspace.md's runbook, in order).
 
-Record it in `voc-datalake/cdk.context.json`, `"enableProjectsTtl": true` (a local edit, never committed), so every deploy from that checkout keeps it: a deploy without it turns the TTL off again, and turning it off restores nothing already swept (only a point-in-time restore does). DynamoDB allows one TTL change an hour on a table.
+Turning it off restores nothing already swept (only a point-in-time restore does). DynamoDB allows one TTL change an hour on a table. Upgrade note (8.00.00): a deployment that turned the TTL on before 8.00.00 has no record yet, so its first 8.00.00 deploy must still give `-c enableProjectsTtl=true` (as every deploy did before): without it the detection finds VocCoreStack and no record and turns the TTL off. After that deploy the record keeps it.
 
 ### The engineering agents' options
 
@@ -835,8 +843,10 @@ window starts at 04:15 UTC): a run handed over from before the upgrade reads the
 A live project on `gsi1-by-type` that `PROJECT_IDS` does not list makes the result `incomplete`: an erasure by email
 fails by name (`ReviewRegistriesIncomplete`) and every other run owes; run the backfill with `--unmark`, then
 `--apply`, then the erasure again (a verification fixture's project, `proj_vf_` and 24 hex, is not a gap). The check
-cannot see an unlisted review link, an unlisted comment series or an unlisted deleted project (none is on the index),
-so the rules below still hold. The marker is read again at each invocation's start, so an `--unmark` during a run is
+cannot see an unlisted review link, an unlisted comment series or an unlisted deleted project (none is on the index).
+This stays by design (8.00.00, G109): the registries are the source of truth, since every writer later than 7.09.05
+lists what it creates in its registry, so only a legacy writer (7.09.05 or earlier, or a VocApiStack-only rollback to
+one) can leave an unlisted row; the marker check and the backfill close that gap, and the rules below still hold. The marker is read again at each invocation's start, so an `--unmark` during a run is
 seen.
 
 **The switch's upgrade check.** Before the deployment's projects may move into a workspace, this check must pass:
@@ -1070,10 +1080,10 @@ unaffected.
 
 Cleanup is an explicit teardown call, and TTL its backstop: the provider stamps a
 `ttl` attribute on every record. Aggregates expires on it, so the prioritization
-row goes on its own; Projects does only with `-c enableProjectsTtl=true` (above),
+row goes on its own; Projects does only with its TTL on (`enableProjectsTtl`, above: a new deployment's by default),
 and without it an abandoned fixture's project and document rows need the
 teardown. `lib/stacks/core-stack.test.ts` pins Aggregates' TTL, and Projects' off
-by default and on with the flag.
+when built off and on with the flag; `lib/app-projects-ttl.test.ts` pins bin/'s default.
 
 ### Stack Deployment Order
 
