@@ -264,6 +264,17 @@ async function runStartFor(persistence: SessionPersistence | undefined, claims: 
 }
 
 /**
+ * The workspace the run's model picks, model check and usage are its: the verified member owner's, never a header no
+ * membership backs (8.00.00 review: an entered platform admin's run, or one with no session table, saves nothing and
+ * runs on, and counts to, the deployment's). Sets the run's usage attribution (lib/usage-meter.ts).
+ */
+function verifiedScope(session: RunSession | undefined): string | undefined {
+  const scope = session?.owner.workspace;
+  attributeFrom({ 'voc:workspace': scope });
+  return scope;
+}
+
+/**
  * Where this run's tools that read tables directly read (tools/read-scope.ts): a workspace's rows only for its verified
  * member, the session owner; a named workspace with no owner (an entered platform admin, no session table) is refused.
  */
@@ -291,9 +302,9 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   emitter.emit(events.runStarted(input.threadId, input.runId, AGUI_PROTOCOL_VERSION));
 
   const claims = extractCallerClaims(event);
-  // Every model call of the run counts to the workspace it acts in (lib/usage-meter.ts): a run its membership check
-  // refuses makes none.
-  attributeFrom(claims);
+  // Every model call of the run counts to the workspace it verifiably acts in (lib/usage-meter.ts): the deployment's
+  // until the membership check below names it (a run that check refuses makes none).
+  attributeFrom({});
   const props = parseForwardedProps(input);
   enforceLimits(input);
   enforceMentionsPage(props);
@@ -305,14 +316,15 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   // Who the caller is where the request acts, before any tool is offered: the admin-only packs and tools follow the
   // scope's admin (a workspace's own admin role there), the user directory's the `admins` group (contract.ts).
   const { session, scopeAdmin: isAdmin } = await runStartFor(deps.sessions, claims);
+  const scope = verifiedScope(session);
   const deploymentAdmin = isAdminCaller(claims);
   const pageToolset = deps.getToolset({ page, isAdmin, deploymentAdmin, webSearch, alsoInclude: split.toolNames });
   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
   // deployment's chat model, as anyone's.
-  const asked = resolveChatModelId(await deps.resolveModel(claims['voc:workspace']));
+  const asked = resolveChatModelId(await deps.resolveModel(scope));
   // (the model check: the chat is a run, refused before any model call when no model of its walk passes, after its
   // membership refusal; a pick that stopped passing runs on the walk's first model)
-  const verdicts = await deps.checkVerdicts(claims['voc:workspace']);
+  const verdicts = await deps.checkVerdicts(scope);
   const modelId = checkedModel(asked, verdicts);
   // Packs never change below (only project write tools can be dropped), so the context event goes out first.
   emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: modelId, webSearch }));
