@@ -23,7 +23,9 @@ import { escapeRegExp, expectHome, isApi, roleOf, settle, site } from '../lib/fi
 const GUARD = 'Unsaved changes'
 
 const guard = (page: Page) => dialogNamed(page, GUARD)
-const sidebarHome = (page: Page) => page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Home', exact: true }).first()
+const sidebarLink = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name, exact: true }).first()
+const sidebarHome = (page: Page) => sidebarLink(page, 'Home')
+const sidebarAgents = (page: Page) => sidebarLink(page, 'Agent orchestration')
 
 /** Every write the page sends to the API from now on (the assistant's own session saves excluded). */
 function recordWrites(page: Page): Request[] {
@@ -66,7 +68,7 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
    */
   async function openAgentWithEdit(page: Page): Promise<string> {
     await page.goto(site('/'))
-    await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Agent orchestration', exact: true }).first().click()
+    await sidebarAgents(page).click()
     await expect(page).toHaveURL(/\/agents$/)
     await page.getByRole('link', { name: new RegExp(escapeRegExp(agent?.name ?? '')) }).first().click()
     await expect(page).toHaveURL(new RegExp(`/agents/${escapeRegExp(agent?.id ?? '')}`))
@@ -99,22 +101,29 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
 
   test('F6-a3: a tab switch that drops the draft asks; Escape is Cancel', async ({ page }) => {
     await openAgentWithEdit(page)
-    // Config tabs share the draft and switch freely…
-    await page.getByRole('tab', { name: /Instructions/ }).click()
+    // Config tabs share the draft and switch freely (8.00.00: Triggers, Settings with its Instructions, Personas,
+    // Budget; a new automation opens on Settings, pages/Agents/AgentDetail.tsx)…
+    await page.getByRole('tab', { name: /Triggers/ }).click()
     await expect(guard(page)).toBeHidden()
+    await expect(page).toHaveURL(/\/triggers(\?|$)/)
     // …the Runs tab would drop it.
     await page.getByRole('tab', { name: /Runs/ }).click()
     await expectGuardButtons(page)
     await page.keyboard.press('Escape')
     await expect(guard(page)).toBeHidden()
-    await expect(page).toHaveURL(/\/instructions(\?|$)/)
+    await expect(page).toHaveURL(/\/triggers(\?|$)/)
+    // Back on Settings, the draft is still there.
+    await page.getByRole('tab', { name: /Settings/ }).click()
+    await expect(guard(page)).toBeHidden()
+    await expect(page.getByLabel('Name', { exact: true }), 'the draft survived the tab switches').toHaveValue(`${agent?.name ?? ''}-edited`)
   })
 
   test('F6-a4: Save sends the PUT, then navigates', async ({ page }) => {
     await openAgentWithEdit(page)
     const saved = `${agent?.name ?? ''}-saved`
     await page.getByLabel('Name', { exact: true }).fill(saved)
-    await page.getByRole('link', { name: 'All agents' }).click()
+    // 8.00.00: the automation's page has no "All agents" link; leave by the sidebar's Agent orchestration.
+    await sidebarAgents(page).click()
     await expectGuardButtons(page)
     const put = page.waitForResponse((res) => isApi(res, 'PUT', new RegExp(`/agents/${agent?.id ?? ''}$`)))
     await guard(page).getByRole('button', { name: 'Save', exact: true }).click()

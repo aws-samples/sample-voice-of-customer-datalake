@@ -35,6 +35,7 @@ import { recordCreated } from '../lib/ledger'
 import { ensureE2eProject } from '../lib/projects'
 import { isApi, roleOf, settle, site } from '../lib/fixtures'
 import { expectRefusal } from '../lib/expectedRefusal'
+import { dialogNamed } from '../lib/dialogs'
 import { CANVAS_TEXT, DOCUMENT_PUT, canvasOf, clickSave, openDocument, replaceCanvasText } from '../lib/canvas'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -80,8 +81,12 @@ async function e2eAgentOnOwnWorkflow(): Promise<{ agentId: string; workflowId: s
 
 const panelOf = (page: Page): Locator => page.getByRole('complementary', { name: agentsText('editor.panel') })
 
-async function openWorkflowTab(page: Page, agentId: string): Promise<void> {
-  await page.goto(site(`/agents/${encodeURIComponent(agentId)}/workflow`), { waitUntil: 'domcontentloaded' })
+/**
+ * The workflow's editor, on its own page in Flows (`/agents/workflows/<id>`). 8.00.00: an automation's Flow tab shows
+ * the flow it runs read only ("Edit in Flows", pages/Agents/AgentFlowTab.tsx), because a flow may be shared.
+ */
+async function openWorkflowEditor(page: Page, workflowId: string): Promise<void> {
+  await page.goto(site(`/agents/workflows/${encodeURIComponent(workflowId)}`), { waitUntil: 'domcontentloaded' })
   await settle(page, 600)
   await expect(page.locator('.react-flow__pane')).toBeVisible()
 }
@@ -93,6 +98,16 @@ async function editDescription(page: Page, text: string): Promise<void> {
 }
 
 const saveButton = (page: Page): Locator => page.getByRole('button', { name: agentsText('editor.save'), exact: true })
+
+/**
+ * Save on the flow's own page. The e2e automation runs this flow, so 8.00.00's Save asks first ("Save a shared
+ * flow?", WorkflowEditor.tsx) and saves with `confirm_shared` once "Save for all of them" is chosen.
+ */
+async function saveSharedFlow(page: Page): Promise<void> {
+  await saveButton(page).click()
+  await dialogNamed(page, agentsText('canvas.shared.confirmTitle'))
+    .getByRole('button', { name: agentsText('canvas.shared.confirmAction'), exact: true }).click()
+}
 
 /** The stored messages of the caller's conversation `id` ([] when absent). */
 async function storedMessages(id: string): Promise<Array<Record<string, unknown>>> {
@@ -150,19 +165,19 @@ test.describe('two tabs, one user', () => {
     const before = await readWorkflow(workflowId)
     const tabA = page
     const tabB = await context.newPage()
-    await openWorkflowTab(tabA, agentId)
-    await openWorkflowTab(tabB, agentId)
+    await openWorkflowEditor(tabA, workflowId)
+    await openWorkflowEditor(tabB, workflowId)
     const textA = `${RUN_PREFIX}edited in tab A`
     await editDescription(tabA, textA)
     await editDescription(tabB, `${RUN_PREFIX}edited in tab B`)
 
-    await saveButton(tabA).click()
+    await saveSharedFlow(tabA)
     await expect(tabA.getByRole('status').filter({ hasText: agentsText('editor.outcome.saved') })).toBeVisible()
 
     // Tab B's stale save is MEANT to be refused: declared, so the log sweep counts the 409 as expected.
     const refusedStatus = await expectRefusal(tabB, { method: 'PUT', path: /\/workflows\/[^/]+$/ }, [409], async () => {
       const refused = tabB.waitForResponse((r) => isApi(r, 'PUT', /\/workflows\/[^/]+$/))
-      await saveButton(tabB).click()
+      await saveSharedFlow(tabB)
       return (await refused).status()
     })
     expect(refusedStatus, 'the stale save is refused').toBe(409)

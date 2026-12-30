@@ -282,10 +282,14 @@ export async function clickSave(page: Page): Promise<Response> {
   return saved
 }
 
-/** Replaces the canvas text with `text` (select all, type) and waits for "Unsaved changes". */
+/**
+ * Replaces the canvas text with `text` (select all, type) and waits for "Unsaved changes". Select all is the
+ * platform's (`ControlOrMeta`: Cmd+A on macOS, Ctrl+A elsewhere): the Tiptap canvas (8.00.00) binds ProseMirror's
+ * Mod-a, so Ctrl+A on a macOS runner only moved the caret and the text was typed in front of the old.
+ */
 export async function replaceCanvasText(page: Page, canvas: Locator, text: string): Promise<void> {
   await canvas.focus()
-  await canvas.press('Control+a')
+  await canvas.press('ControlOrMeta+a')
   await page.keyboard.type(text)
   await expect(saveStatus(page)).toHaveText(CANVAS_TEXT.unsaved)
 }
