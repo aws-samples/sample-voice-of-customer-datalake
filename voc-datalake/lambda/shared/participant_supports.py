@@ -5,82 +5,118 @@
 +1s on the scope's feedback boards (voc-feature-requests) are keyed by an id derived from their address and keep it,
 and a later promote of the request would make them a participant again. Re-keying a +1 is an erasure's work, and only
 ``voc-retention`` does it (D5: the one deleter, its tombstones and its job's report): so the route, which knows the
-person's stored address, starts ONE erasure job of that address limited to the boards' own source
-(``feature_requests``, shared/feature_requests_raw.py ``erasure_reaches_boards``), under the same legal basis, in the
-same scope, before it erases the person, exactly as Administration -> Privacy & access would start it
-(api/settings_handler.py ``start_erasure_route``): the job row (``JOB#erasure``, a workspace's own
-``WS#{ws}#JOB#erasure`` under its one-live-erasure lock: 409 while another runs there, before anything changes), then
-the asynchronous invoke of ``RETENTION_FUNCTION``. The job re-keys the person's +1s without their address and removes
-it from the requests they filed, their customer contacts and the scope's list audiences (jobs/retention/boards.py),
-and it is listed with the scope's other erasures (its ``started_by`` the admin; the row also keeps
-``origin: participant``).
+person's stored address, starts ONE erasure of that address limited to the boards' own source (``feature_requests``,
+shared/feature_requests_raw.py ``erasure_reaches_boards``), under the same legal basis, in the same scope, before it
+erases the person.
 
-Load: the job's items phase reads voc-feedback for that source (the deployment's: one Scan; a workspace's: its day
-walk), its boards phase the scope's boards (the deployment's: one Scan of voc-feature-requests; a workspace's: its
-listings). An erasure by id is rare and admin-only.
+(8.00.00, review cdk-02) It starts it THROUGH the settings API, the one API role that writes an erasure job row and
+starts voc-retention: a synchronous invoke of ``voc-settings-api``'s ``POST /settings/erasure`` (shared/mcp_delegate.py
+``call_domain``) as the caller, with the caller's own verified claims and the resolved workspace as ``X-Workspace-Id``
+(never a body field), and ``origin: participant``. The settings route's own gate decides (the deployment's ``admins``,
+or the workspace's member admins: an erasure cannot be undone, so a platform admin who entered the workspace without
+being one of its admins, or a delegated caller, is refused there, as in Administration -> Privacy & access), writes the
+job row (its ``started_by`` the caller, its one-live-erasure lock in a workspace) and starts the worker. Its answer is
+the route's: a 409 while another erasure runs in the workspace (with the running job), its 4xx as they are, anything
+else a 500, and nothing is erased before it answered 202. The engagement role holds no erasure job write and no
+invoke of voc-retention for this.
+
+Load: one synchronous invoke per erasure by id (rare and admin-only); the job's own load is the settings route's.
 """
 from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
 from typing import Any, Final
 
-from shared.digests import sha256_hex
-from shared.erasure_jobs import job_partition
-from shared.erasure_scope import fail_unstarted_job, job_event, put_job_row, scoped_job_row
-from shared.exceptions import ConfigurationError, ServiceError
+from shared.exceptions import (
+    ApiError,
+    AuthorizationError,
+    ConfigurationError,
+    ConflictError,
+    NotFoundError,
+    ServiceError,
+    ServiceUnavailableError,
+    TooManyRequestsError,
+    ValidationError,
+)
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.feature_requests_raw_gone import RETENTION_FUNCTION_ENV
 from shared.logging import logger
-from shared.retention import ERASURE_JOB_PREFIX
+from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, call_domain
 from shared.workspace import WorkspaceContext
 
-__all__ = ['start_supports_erasure', 'stored_address']
+__all__ = ['ORIGIN', 'SETTINGS_FUNCTION_ENV', 'is_participant_erasure', 'start_supports_erasure', 'stored_address']
 
-#: What the job row says started it (beside ``started_by``): a participant's erasure by id.
+#: What the job row says started it (beside ``started_by``): a participant's erasure by id. The settings route takes it
+#: only with ``field: email`` and ``source: feature_requests`` (``is_participant_erasure``).
 ORIGIN: Final = 'participant'
+#: The settings API's function name (lib/stacks/api-participants-lambda.ts, by name).
+SETTINGS_FUNCTION_ENV: Final = 'SETTINGS_FUNCTION'
 _FIELD: Final = 'email'
+_PATH: Final = '/settings/erasure'
+_NOT_STARTED: Final = "Failed to start the erasure of the person's board +1s"
+#: The settings route's refusals, re-raised as they are (any other answer is a server error).
+_REFUSALS: Final[Mapping[int, type[ApiError]]] = {
+    400: ValidationError, 403: AuthorizationError, 404: NotFoundError, 409: ConflictError,
+    429: TooManyRequestsError, 503: ServiceUnavailableError,
+}
+
+Call = Callable[..., DomainResult]
 
 
-def start_supports_erasure(aggregates: Any, email: str, *, legal_basis: str, started_by: str, started_by_sub: str,
-                           context: WorkspaceContext | None,
-                           invoke: Callable[[str, dict[str, Any]], Any]) -> dict[str, Any]:
-    """Start the boards-limited erasure of ``email`` (the person's stored address) in the request's scope
-    (``context``: its resolved membership, None for the deployment's), and return its job row. ConflictError while
-    another erasure runs in the workspace (nothing written); ServiceError when the worker cannot be started (the job
-    marked failed, the lock freed)."""
-    function = os.environ.get(RETENTION_FUNCTION_ENV, '')
-    if not function or aggregates is None:
-        raise ConfigurationError('Retention worker not configured')
-    value = email.strip().lower()
-    now = datetime.now(UTC)
-    job = _job_row(value, legal_basis, started_by, started_by_sub, context, aggregates, now)
-    put_job_row(aggregates, job, context, now)
+def is_participant_erasure(field: object, source: object) -> bool:
+    """Whether an erasure of ``field`` in ``source`` may carry ``origin: participant``: the boards erasure of an
+    address only (the settings route's check, api/settings_handler.py ``_erasure_request``)."""
+    return field == _FIELD and source == FEATURE_REQUESTS_SOURCE
+
+
+def _claims(event: Mapping[str, Any]) -> dict[str, str]:
+    """The caller's verified authorizer claims, as API Gateway gave them to this request (text values only)."""
+    context = event.get('requestContext')
+    authorizer = context.get('authorizer') if isinstance(context, Mapping) else None
+    claims = authorizer.get('claims') if isinstance(authorizer, Mapping) else None
+    if not isinstance(claims, Mapping):
+        return {}
+    return {str(name): value for name, value in claims.items() if isinstance(value, str)}
+
+
+def _refusal(result: DomainResult) -> ApiError:
+    """The settings route's answer as this route's error: its message, code and details kept for a refusal."""
+    body = result.payload if isinstance(result.payload, Mapping) else {}
+    message = body.get('error')
+    text = message if isinstance(message, str) and message else 'The erasure of the person\'s board +1s was refused'
+    error_type = _REFUSALS.get(result.status_code)
+    if error_type is None:
+        return ServiceError(_NOT_STARTED)
+    code = body.get('code')
+    details = {key: value for key, value in body.items() if key not in {'success', 'error', 'code', 'message'}}
+    return error_type(text, code=code if isinstance(code, str) else None, details=details or None)
+
+
+def start_supports_erasure(event: Mapping[str, Any], email: str, *, legal_basis: str,
+                           context: WorkspaceContext | None, call: Call | None = None) -> dict[str, Any]:
+    """Start the boards-limited erasure of ``email`` (the person's stored address) through the settings API, as the
+    caller of ``event``, in the request's scope (``context``: its resolved membership, None for the deployment's), and
+    return the settings route's job view. The route's refusal re-raised (a 409 while another erasure runs in the
+    workspace); ServiceError when it cannot be reached or fails; ConfigurationError without the settings API. ``call``:
+    shared/mcp_delegate.py ``call_domain`` unless a test gives its own."""
+    function = os.environ.get(SETTINGS_FUNCTION_ENV, '')
+    if not function:
+        raise ConfigurationError('Settings API not configured')
+    body = {'field': _FIELD, 'value': email.strip().lower(), 'source': FEATURE_REQUESTS_SOURCE,
+            'legal_basis': legal_basis, 'origin': ORIGIN}
     try:
-        invoke(function, job_event(job['job_id'], value, context))
-    except Exception as exc:
-        logger.warning('Failed to start the erasure worker', extra={'error_type': type(exc).__name__})
-        fail_unstarted_job(aggregates, job, context, datetime.now(UTC))
-        raise ServiceError('Failed to start the erasure of the person\'s board +1s') from exc
-    logger.info('Erasure job started', extra={'job_id': job['job_id'], 'field': _FIELD, 'origin': ORIGIN})
-    return job
-
-
-def _job_row(value: str, legal_basis: str, started_by: str, started_by_sub: str, context: WorkspaceContext | None,
-             aggregates: Any, now: datetime) -> dict[str, Any]:
-    """The row as the settings API writes one (api/settings_handler.py ``_new_erasure_job``): a fresh erasure of its
-    own (its ``erasure_id`` its job id), the value's hash only, never the value."""
-    job_id = f'{ERASURE_JOB_PREFIX}{int(now.timestamp() * 1000):012x}'
-    digest = sha256_hex(value)
-    row: dict[str, Any] = {
-        'pk': job_partition(None), 'sk': job_id, 'job_id': job_id, 'status': 'queued', 'field': _FIELD,
-        'value_hash': digest, 'legal_basis': legal_basis, 'deleted_items': 0, 'deleted_objects': 0,
-        'started_by': started_by, 'created_at': now.isoformat(), 'erasure_id': job_id, 'restart_hash': digest,
-        'source': FEATURE_REQUESTS_SOURCE, 'origin': ORIGIN}
-    if started_by_sub:
-        row['started_by_sub'] = started_by_sub
-    return scoped_job_row(row, context, aggregates)
+        result = (call or call_domain)(DomainCall(function_name=function, method='POST', path=_PATH, body=body),
+                      claims=_claims(event), workspace=context.ws if context is not None else None)
+    except DelegationUnavailable as exc:
+        logger.warning('The settings API did not start the erasure', extra={'error_type': type(exc).__name__})
+        raise ServiceError(_NOT_STARTED) from exc
+    if not result.ok:
+        raise _refusal(result)
+    job = result.payload.get('job') if isinstance(result.payload, Mapping) else None
+    if not isinstance(job, Mapping):
+        raise ServiceError(_NOT_STARTED)
+    logger.info('Erasure job started', extra={'job_id': job.get('job_id'), 'field': _FIELD, 'origin': ORIGIN})
+    return dict(job)
 
 
 def stored_address(person: Mapping[str, Any]) -> str | None:

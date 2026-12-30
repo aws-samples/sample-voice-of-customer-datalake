@@ -44,11 +44,16 @@ from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'RETENTION_FUNCTION_ENV', 'STATUS_PENDING',
-           'STATUS_SWEPT', 'SWEEP_PREFIX', 'delete_with_copies', 'folder_of', 'queue_sweep', 'sweep_if_late']
+           'STATUS_SWEPT', 'SWEEP_PREFIX', 'SWEEP_ROW_ATTRIBUTES', 'delete_with_copies', 'folder_of', 'queue_sweep',
+           'sweep_if_late']
 
 #: voc-retention's mode for one sweep row (jobs/retention/handler.py).
 MODE: Final = 'board_raw_gone'
 SWEEP_PREFIX: Final = 'RAWGONE#'
+#: (8.00.00, review cdk-02) Every attribute a sweep row may hold (``sweep_row``): the engagement role's one write in the
+#: erasure job partitions is a PutItem of these alone (lib/stacks/api-participants-lambda.ts ``SWEEP_ROW_ATTRIBUTES``,
+#: LOCKSTEP), so it can write no erasure job row.
+SWEEP_ROW_ATTRIBUTES: Final = ('pk', 'sk', 'kind', 'entries', 'status', 'queued_at', 'cutoff', 'workspace_id')
 #: A deleted row (every version up to the sweep); an edit's copy archived after an erasure changed the row (up to the
 #: row's ``cutoff``); an erasure's own guard against a crash between its change and its second sweep (boards.py).
 KIND_DELETED: Final = 'deleted'

@@ -59,10 +59,13 @@ describe('voc-retention\'s invokers', () => {
 });
 
 const EXPECTED: string[] = [
-  // (8.00.00, G103) a participant's erasure by id (`DELETE /participants/people/{id}`, admins), held to `field: email`
-  // and the `feature_requests` source by the code (shared/participant_supports.py), not by IAM.
+  // (8.00.00, G82) a deleted or late board row's raw-copy sweep only (mode `board_raw_gone`,
+  // shared/feature_requests_raw_gone.py). It starts no erasure (review cdk-02): a participant's erasure by id goes
+  // through the settings API, and its one write in the erasure job partitions is a sweep row's PutItem held by
+  // `dynamodb:Attributes` (no `field`, `value_hash` or `legal_basis`: no job row), pinned in api-stack-engagement.test.ts.
   'VocApiStack/EngagementLambdaRole',
-  // `POST /settings/erasure` (admins; docs/source-policies.md): the settings API and its assist twin, through their
+  // `POST /settings/erasure` (admins; docs/source-policies.md), the one API role that starts an erasure (a
+  // participant's erasure by id included, review cdk-02): the settings API and its assist twin, through their
   // VocCoreStack policy (an AWS::IAM::ManagedPolicy the role attaches by ARN, so no `Roles` here).
   'VocCoreStack/SettingsApiCorePolicy (unattached)',
   // (8.00.00) the processor: a source's PII silver rewrite (`RequestPiiSilverRewrite`, lib/stacks/processing-roles.ts).

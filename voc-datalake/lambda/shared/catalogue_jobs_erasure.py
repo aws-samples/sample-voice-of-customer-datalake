@@ -74,8 +74,8 @@ ERASURE_FIELDS: Final = (
           'email lower-cased); never in the view or an export'),
     field('erasure_id', 'string', _ES, 'Erasure jobs: the erasure the job runs (an `er_` id): a restart of a failed '
           "job keeps that job's, else its own"),
-    field('origin', 'string', _ES, "Erasure jobs: what started it, when not the settings route (a participant's "
-          'erasure by id, limited to the feedback boards)', values=(ORIGIN,)),
+    field('origin', 'string', _ES, "Erasure jobs: what asked the settings route for it, when not Administration (a "
+          "participant's erasure by id, limited to the feedback boards)", values=(ORIGIN,)),
     field('legal_basis', 'string', _ES + _GS, 'Why the data may be erased, as the admin or operator typed it (at most '
           '300 characters)', pii='derived_text'),
     field('delta', 'string', _GS, 'Gone-copies jobs: the migration delta pass whose gone records the job reads'),

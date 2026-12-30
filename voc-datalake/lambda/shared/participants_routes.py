@@ -20,8 +20,6 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import engagement_config
 from shared.api import get_caller_subject
-from shared.aws import invoke_lambda_async
-from shared.caller_claims import first_claim
 from shared.delete_audit import actor_from_event, delete_target, record_before_delete, scoped_record_id
 from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
@@ -77,7 +75,6 @@ from shared.participants_store import (
 )
 from shared.request_body import json_body_value, json_object_body
 from shared.request_workspace import request_workspace
-from shared.tables import get_aggregates_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope, optional_scope
 
@@ -357,8 +354,9 @@ def put_person(person_id: str):
 def erase_person_route(person_id: str):
     """Admin: erase the scope's person under the body's ``legal_basis`` (docs/participants.md -> Erasure). First
     (8.00.00, G103) the erasure of their stored address on the scope's feedback boards starts, under the same basis
-    (shared/participant_supports.py: voc-retention re-keys their +1s), so a later promote finds no address to make a
-    participant of again; a person already gone (a cut erasure's tail) starts none."""
+    (shared/participant_supports.py, through the settings API: voc-retention re-keys their +1s), so a later promote
+    finds no address to make a participant of again; a person already gone (a cut erasure's tail) starts none. The
+    settings route's refusal is this route's, before the person is erased."""
     event = _event()
     scope = require_participants_reader(event, write=True)
     try:
@@ -369,10 +367,8 @@ def erase_person_route(person_id: str):
     person = get_person(_table(), erased_id, workspace=scope.workspace)
     address = stored_address(person) if person is not None else None
     if address is not None:
-        start_supports_erasure(
-            get_aggregates_table(), address, legal_basis=legal_basis,
-            started_by=first_claim(event, ('cognito:username', 'username', 'email')) or _sub(), started_by_sub=_sub(),
-            context=scope.context, invoke=invoke_lambda_async)
+        # (review cdk-02) through the settings API, as the caller: its gate, its job row, its start of voc-retention
+        start_supports_erasure(event, address, legal_basis=legal_basis, context=scope.context)
     erase_person(_table(), erased_id, legal_basis=legal_basis, actor=actor_from_event(event),
                  workspace=scope.workspace)
     return {'success': True}

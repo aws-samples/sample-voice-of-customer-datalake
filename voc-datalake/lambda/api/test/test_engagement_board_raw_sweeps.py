@@ -99,3 +99,16 @@ def test_an_edit_of_a_row_no_erasure_touched_queues_nothing(world, lambda_contex
     request_id = _file(lambda_context)['request']['request_id']
     ok(lambda_context, 'PUT', f'/feature-requests/{request_id}', claims=BOARD, body={'title': 'SAML SSO'})
     assert (_sweeps(world), world.sweep_invoke.call_count) == ([], 0)
+
+
+def test_a_sweep_row_holds_only_the_attributes_the_engagement_role_may_put():
+    """(8.00.00, review cdk-02) The role's one write in the erasure job partitions is a PutItem held by
+    ``dynamodb:Attributes`` to ``SWEEP_ROW_ATTRIBUTES`` (lib/stacks/api-participants-lambda.ts, LOCKSTEP): a sweep row
+    with every optional field fits it, and an erasure job row (its field, hash and basis) would not."""
+    from shared.ws_repo import WorkspaceScope
+
+    row = gone.sweep_row(WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), gone.KIND_LATE,
+                         [{'folder': 'ws/x/raw/feature_requests/2026/12/09/fr_1/', 'pk': 'FR#1', 'sk': 'META'}],
+                         cutoff='2026-12-09T10:00:00+00:00')
+    assert set(row) == set(gone.SWEEP_ROW_ATTRIBUTES)
+    assert not {'field', 'value_hash', 'legal_basis'} & set(gone.SWEEP_ROW_ATTRIBUTES)

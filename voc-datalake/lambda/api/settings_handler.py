@@ -153,6 +153,8 @@ from shared.model_config import (
 from shared.model_fallback import error_code
 from shared.model_picks import deployment_floor, picks_key
 from shared.model_profile import payload_fields
+from shared.participant_supports import ORIGIN as PARTICIPANT_ORIGIN
+from shared.participant_supports import is_participant_erasure
 from shared.participants_tables import transact
 from shared.prioritization_keys import ROOM_BALLOT_ID_RE
 from shared.project_gate import caller_from_event
@@ -3174,6 +3176,9 @@ class ErasureRequest:
     value: str
     source: str | None
     legal_basis: str
+    #: (review cdk-02) ``participant``: a participant's erasure by id, started through this route by the engagement
+    #: API as its caller (shared/participant_supports.py); the boards erasure of an address only. Kept on the row.
+    origin: str | None = None
 
 
 def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureRequest:
@@ -3183,7 +3188,10 @@ def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureReq
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     field, value, source = _erasure_target(body, context)
-    return ErasureRequest(field, value, source, legal_basis)
+    origin = body.get('origin')
+    if origin is not None and (origin != PARTICIPANT_ORIGIN or not is_participant_erasure(field, source)):
+        raise ValidationError(f"origin may only be '{PARTICIPANT_ORIGIN}', on an erasure by email in feature_requests")
+    return ErasureRequest(field, value, source, legal_basis, origin)
 
 
 def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, str, str | None]:
@@ -3365,6 +3373,8 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
         item['started_by_sub'] = starter_sub
     if request.source:
         item['source'] = request.source
+    if request.origin:
+        item['origin'] = request.origin
     # The workspace the job erases in: the request's resolved membership only, never the body (shared/erasure_scope.py).
     item = scoped_job_row(item, context, _configured_table())
     if request.field == SOURCE_FIELD and context is None:

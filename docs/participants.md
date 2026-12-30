@@ -285,8 +285,12 @@ address guard (`EMAIL#…`) or a token's row, a person's `email_lc`, `token_hash
   address their row stores, limited to the boards' own source (`feature_requests`), under the same legal basis and in
   the same scope (`lambda/shared/participant_supports.py`; listed with the scope's erasures, `origin: participant`), so
   voc-retention re-keys their +1s and removes the address from the requests they filed, their contacts and the list
-  audiences. In a workspace it takes the workspace's one-live-erasure lock: while another erasure runs there the
-  delete answers **409** and changes nothing. The deployment's erasure also removes the address from every ask its
+  audiences. It is started through the settings API, as the caller (`POST /settings/erasure`, a synchronous invoke
+  with the caller's own claims and workspace; the PR #606 review, cdk-02), so the settings role is the one API role
+  that writes an erasure job row and starts voc-retention, and the route's gate there is the erasure gate's: the
+  deployment's `admins`, or the workspace's member admins (a platform admin who entered the workspace without being
+  one of its admins is refused, as in Administration). In a workspace it takes the workspace's one-live-erasure lock:
+  while another erasure runs there the delete answers **409** (naming the running erasure) and changes nothing. The deployment's erasure also removes the address from every ask its
   holder sent (`created_by_email`, the emails' Reply-To; matched as the guard matches, any case), reading the asks'
   listing a page a step (`gsi1`, `ASKS`, the keys and that address only), each ask recorded first
   (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis, the field and `deidentified_at`,

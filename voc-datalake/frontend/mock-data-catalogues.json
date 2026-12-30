@@ -4570,7 +4570,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "Erasure jobs: what started it, when not the settings route (a participant's erasure by id, limited to the feedback boards)",
+        "meaning": "Erasure jobs: what asked the settings route for it, when not Administration (a participant's erasure by id, limited to the feedback boards)",
         "name": "origin",
         "pii": "none",
         "set_by": [

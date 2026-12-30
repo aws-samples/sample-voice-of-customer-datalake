@@ -580,9 +580,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # -2 (7.558.00): its two link loops move to participants_lists.py (now `link_while_project_stands`).
     # 8.00.00 (participants per workspace): its 19 accessor calls take the request's scope.
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1}),
-    # 8.00.00 (G103): a person's erasure by id first starts the boards erasure of their stored address; the handle goes
-    # to shared/participant_supports.py, whose job row is keyed by the request's resolved context (scoped_job_row).
-    'lambda/shared/participants_routes.py': (3, {'get_aggregates_table': 1}),
+    # (8.00.00, G103: a person's erasure by id took the aggregates handle for the boards erasure's job row; since review
+    # cdk-02 the settings API writes it, so the route holds none.)
     # (feature_requests_routes.py, feature_requests_promote.py: none since 8.00.00, the promote takes the board's scope.)
     # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.
@@ -813,8 +812,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/run_caps_raise.py': (3, {'meta.client': 1, 'transact': 1}),
     # 8.00.00 (S4d): a recount's stored rows read in one batch in the scope it recounts (ingest_tables.table_view: the
     # deployment's counters through its DeploymentTable when the scope is the deployment's, a workspace's through its
-    # WorkspaceTable); a workspace's window reads through ws_table.
-    'lambda/shared/aggregates_recount.py': (2, {'batch': 1}),
+    # WorkspaceTable); a workspace's window reads through ws_table. (8.00.00, review cdk-01) +1: the rebuild's window,
+    # the scope's rows its counters index lists, read by key the same way (the deployment's listed on `COUNTERS`, no
+    # Scan of the table).
+    'lambda/shared/aggregates_recount.py': (2, {'batch': 2}),
     # (8.00.00, G138, S4f: a document's lineage takes its reader from shared/persona_grounding_routes.py
     # grounding_reader; no entry.)
     # 8.00.00: the deployment's batch delete of a project's rows (a workspace's through WorkspaceTable.batch_delete).

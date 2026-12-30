@@ -501,7 +501,7 @@ channels and customers connecting records across sources, TENETS.md D7) stays de
 | `value_hash` | string | Erasure jobs: the sha256 of the value as typed (the value itself is never stored) | erasure_start | none |  |  |
 | `restart_hash` | string | Erasure jobs: the value's sha256 as a restart's lookup compares it (an email lower-cased); never in the view or an export | erasure_start | none |  |  |
 | `erasure_id` | string | Erasure jobs: the erasure the job runs (an `er_` id): a restart of a failed job keeps that job's, else its own | erasure_start | none |  |  |
-| `origin` | string | Erasure jobs: what started it, when not the settings route (a participant's erasure by id, limited to the feedback boards) | erasure_start | none | `participant` |  |
+| `origin` | string | Erasure jobs: what asked the settings route for it, when not Administration (a participant's erasure by id, limited to the feedback boards) | erasure_start | none | `participant` |  |
 | `legal_basis` | string | Why the data may be erased, as the admin or operator typed it (at most 300 characters) | erasure_start, gone_copies_start | derived_text |  |  |
 | `delta` | string | Gone-copies jobs: the migration delta pass whose gone records the job reads | gone_copies_start | none |  |  |
 | `claimed_at` | string | Erasure and gone-copies jobs: when the latest invocation claimed the job, before it deleted anything (ISO 8601) | erasure_claim | none |  |  |

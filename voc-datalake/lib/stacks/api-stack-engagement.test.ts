@@ -14,6 +14,7 @@ import {
 import { SLUG_GUARD_READ_CONDITION } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { SWEEP_ROW_ATTRIBUTES } from './api-participants-lambda';
 
 const EMAIL_FROM = 'noreply@voc.example.com';
 
@@ -69,9 +70,9 @@ describe('voc-engagement-api Lambda', () => {
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
       // The request's workspace and the live platform-admin check of an entry (participants_access.py, 8.00.00).
       'USER_POOL_ID', 'WORKSPACES_TABLE',
-      // (8.00.00) G78's HMAC key for an anyone board's poster counters, and G103's boards erasure of a participant
-      // erased by id, started on voc-retention by name.
-      'DIGEST_KEY_PARAMETER', 'RETENTION_FUNCTION',
+      // (8.00.00) G78's HMAC key for an anyone board's poster counters, G82's raw-copy sweep on voc-retention by name,
+      // and (review cdk-02) the settings API by name, which starts a participant's boards erasure.
+      'DIGEST_KEY_PARAMETER', 'RETENTION_FUNCTION', 'SETTINGS_FUNCTION',
     ].sort(byCodeUnit));
   });
 
@@ -113,15 +114,28 @@ describe('voc-engagement-api IAM', () => {
     }
   });
 
-  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates but an erasure job\'s row', () => {
+  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates but a sweep row', () => {
     expect([...new Set(onTable(apiTemplate(), 'Projects'))])
       .toStrictEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem']);
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
-    // (8.00.00, G103) and the boards erasure's job row, put and updated on the erasure job partitions alone.
+    // (8.00.00, G82) and a board row's raw-copy sweep row, put on the erasure job partitions alone, (review cdk-02) of a
+    // sweep row's attributes alone (feature_requests_raw_gone.py SWEEP_ROW_ATTRIBUTES, LOCKSTEP): never an erasure
+    // job's row (its field, value hash and legal basis), never updated, never read back.
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false],
-      [['dynamodb:PutItem', 'dynamodb:UpdateItem'], false]]);
-    expect(JSON.stringify(apiTemplate().toJSON())).toContain(JSON.stringify({ 'ForAllValues:StringLike': {
-      'dynamodb:LeadingKeys': ['JOB#erasure', `WS#ws_${'?'.repeat(26)}#JOB#erasure`] } }));
+      [['dynamodb:PutItem'], false]]);
+    expect(SWEEP_ROW_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'kind', 'entries', 'status', 'queued_at', 'cutoff',
+      'workspace_id']);
+    expect(aggregates[1]?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['JOB#erasure', `WS#ws_${'?'.repeat(26)}#JOB#erasure`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': SWEEP_ROW_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    });
+  });
+
+  it('(review cdk-02) invokes voc-retention for the raw-copy sweep and the settings API for a participant\'s erasure, by name', () => {
+    const invokes = statements(apiTemplate()).filter((s) => s.actions.includes('lambda:InvokeFunction'));
+    const named = JSON.stringify(invokes.map((s) => s.resource));
+    for (const name of ['voc-engagement-api-', 'voc-retention-', 'voc-settings-api-']) expect(named, name).toContain(name);
   });
 
   it('only GetItems the workspaces table inline (the slug guard, the freeze rows)', () => {

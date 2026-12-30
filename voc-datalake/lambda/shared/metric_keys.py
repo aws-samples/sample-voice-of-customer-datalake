@@ -97,7 +97,7 @@ DEPLOYMENT_COUNTERS_PARTITION: Final = 'COUNTERS'
 
 
 #: The deployment's earliest-date watermark partition (shared/earliest_date.py ``meta_partition``): no counter.
-_DEPLOYMENT_META_PK: Final = 'METRIC#meta'
+_DEPLOYMENT_META_PK: Final = f'{METRIC_PARTITION_PREFIX}meta'
 
 #: A workspace's counter partition as the aggregator keys it (``metric_partition``): ``WS#{ws}#METRIC#…``.
 _WORKSPACE_COUNTER: Final = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
