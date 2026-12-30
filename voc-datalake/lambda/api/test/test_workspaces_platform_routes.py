@@ -1,5 +1,6 @@
 """workspaces_handler.py: POST and GET /platform/workspaces, and the live check on entering a workspace (moto-backed,
 docs/multi-workspace.md, Control plane and Credentials)."""
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -214,3 +215,26 @@ def test_a_failed_live_check_on_entry_is_a_fixed_500(world, lambda_context):
         {'Error': {'Code': 'TooManyRequestsException', 'Message': 'pool'}}, 'AdminListGroupsForUser')
     assert _call(world, lambda_context, 'GET', '/me/workspaces/current', headers={'X-Workspace-Id': WS}) == (
         500, {'success': False, 'error': 'Failed to open the workspace'})
+
+
+# ── the docs name the answers the routes give (8.00.00 live run: a client read `secret_status` in the docs) ──────────
+
+#: The steering's route table, which describes each answer (the agents building on this API read it).
+STEERING = Path(__file__).resolve().parents[4] / '.kiro' / 'steering' / 'structure.md'
+
+
+def _documented_keys(method: str, path: str, envelope: str) -> set[str]:
+    """The keys the steering's row for ``method path`` lists inside ``{envelope: {…}}`` or ``{envelope: [{…}]}``."""
+    row = next(line for line in STEERING.read_text(encoding='utf-8').splitlines()
+               if line.startswith(f'| {method} | `{path}` |'))
+    match = re.search(r'\{' + envelope + r': \[?\{([^}]*)\}', row)
+    assert match, row
+    return {part.split(':')[0].strip() for part in match.group(1).split(',')}
+
+
+def test_the_steering_names_the_workspace_create_and_list_answers_keys(world, lambda_context):
+    _, created = _call(world, lambda_context, 'POST', '/platform/workspaces', body=BODY)
+    _, listed = _call(world, lambda_context, 'GET', '/platform/workspaces')
+    assert _documented_keys('POST', '/platform/workspaces', 'workspace') == set(created['workspace'])
+    assert _documented_keys('GET', '/platform/workspaces', 'workspaces') == set(listed['workspaces'][0])
+    assert 'secret_status' not in set(created['workspace']) | set(listed['workspaces'][0])

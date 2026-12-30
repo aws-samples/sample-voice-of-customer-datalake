@@ -172,6 +172,11 @@ export interface FeedbackListResponse {
 }
 
 export interface MetricsSummary {
+  /**
+   * The days the answer covers: the requested `days` held to the scope's data history (its earliest-data watermark,
+   * inclusive), so a workspace whose first reviews arrived today answers 1 to a 30-day request. Every `/metrics/*`
+   * answer's `period_days` means the same (.kiro/steering/structure.md → Metrics).
+   */
   period_days: number
   total_feedback: number
   avg_sentiment: number
