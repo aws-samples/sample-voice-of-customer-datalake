@@ -56,7 +56,19 @@ export function marketplaceProductIdsOf(modelIds: readonly string[]): string[] {
 
 /**
  * The two statements a Marketplace model subscription needs: ViewSubscriptions on `"*"` (no condition key exists),
- * and Subscribe on `"*"` held by `aws-marketplace:ProductId` to `productIds` alone. `sids`, when given, names them.
+ * and Subscribe on `"*"` held by `aws-marketplace:ProductId` to `productIds`. `sids`, when given, names them.
+ *
+ * Why `ForAnyValue` stays (the PR #606 review, cdk-07 #2, checked 2026-12-30): the key is multivalued
+ * (`ArrayOfString` in the Service Authorization Reference, whose Subscribe row itself lists no condition key), so a
+ * Subscribe naming an allowed id together with another would pass. `ForAllValues:StringEquals` with
+ * `Null: {aws-marketplace:ProductId: false}` would close that, but only if the subscription Bedrock makes AS THE CALLER
+ * on a model's first InvokeModel (a request this app never builds: it has no Subscribe call of its own) carries the
+ * key, with exactly that model's id. Neither the Bedrock model-access guide (model-access.html, "Grant IAM permissions
+ * ... with a product ID", whose only example is `ForAnyValue`) nor the Marketplace buyer guide documents that request's
+ * shape, and nothing here can try it without AWS: a condition it failed would leave a fresh account's first image (or
+ * Fable) call denied, which no synth or test catches. So the documented form stays, held to the agreed models' ids;
+ * the residual reach is a Subscribe that also names an allowed id, by one of the few roles that hold this grant (the
+ * image model's callers and probe, the agreement and Fable custom resources). Tighten it once AWS documents the shape.
  */
 export function marketplaceSubscriptionStatements(
   productIds: readonly string[], sids?: { readonly view: string; readonly subscribe: string },

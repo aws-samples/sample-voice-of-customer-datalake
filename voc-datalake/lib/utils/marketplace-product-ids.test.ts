@@ -41,6 +41,9 @@ describe('marketplaceProductIdsOf', () => {
 });
 
 describe('marketplaceSubscriptionStatements', () => {
+  // `ForAnyValue`, the Bedrock guide's documented form, on purpose (the PR #606 review, cdk-07 #2: why it is not
+  // `ForAllValues` is in marketplaceSubscriptionStatements' comment; change both together once AWS documents the
+  // shape of the subscription Bedrock makes as the caller).
   it('conditions Subscribe on the product ids and keeps ViewSubscriptions apart', () => {
     const [view, subscribe] = marketplaceSubscriptionStatements(['prod-aaaaaaaaaaaaa']).map((s) => s.toStatementJson());
     expect(view).toStrictEqual({ Action: 'aws-marketplace:ViewSubscriptions', Effect: 'Allow', Resource: '*' });
