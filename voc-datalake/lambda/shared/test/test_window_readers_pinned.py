@@ -58,6 +58,7 @@ NO_WINDOW = frozenset({
     'lambda/shared/category_gate.py',            # read_restricted_sources
     'lambda/api/data_explorer_handler.py',       # PII policy only
     'lambda/shared/feedback_field_edits.py',     # PII policy only
+    'lambda/jobs/category_reprocess/pii_replay.py',  # PII policy only (8.00.00, G135: a raw replay's)
     'plugins/_shared/source_policy_gate.py',     # PII policy only
     'lambda/shared/legal_basis.py',              # names the field in its docstring
     'lambda/shared/radar_brands.py',             # names the field in its docstring

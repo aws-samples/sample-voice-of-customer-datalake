@@ -1258,7 +1258,8 @@ Callers that read no window (ids, names, PII policy, restriction, Radar brand) o
 `lambda/briefing/radar_cards.py`, `lambda/shared/prompt_labels_store.py`, `lambda/processor/handler.py`,
 `lambda/shared/category_gate.py`, `lambda/api/data_explorer_handler.py`, `lambda/shared/feedback_field_edits.py`,
 `plugins/_shared/source_policy_gate.py`, `lambda/shared/legal_basis.py`, `lambda/shared/radar_brands.py`,
-`lambda/conftest.py`, `lambda/custom_resources/source_policy_default.py`, `scripts/workspaces/migrate_copy.py`.
+`lambda/conftest.py`, `lambda/custom_resources/source_policy_default.py`, `scripts/workspaces/migrate_copy.py`,
+`lambda/jobs/category_reprocess/pii_replay.py` (8.00.00: a raw replay's PII policy).
 
 ### What moves: the row families
 
