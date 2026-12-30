@@ -389,7 +389,10 @@ holds no webhook secret, a signature made with another workspace's secret and an
 8.00.00 the signature check does the same work on every path: with no secret to check, the HMAC over the body is
 still computed (with a random key of the container's) and compared, then refused, so a large body costs the same
 whether the workspace routes or not. What still differs is the stored reads: a workspace that routes also costs
-its plugin row and, at most once a minute per container, its parameter.
+its plugin row and, at most once a minute per container, its parameter. This difference stays by design (the
+owner's decision of 2026-12-28): equalising it would add a DynamoDB read to every delivery that routes nowhere, a
+cost the platform pays per forged request (tenet 7), and what it leaks is small: one item read and, at most once a
+minute, one parameter read, close to a delivery's own network jitter.
 
 A warm Lambda container keeps a workspace's secret for 60 seconds and then reads it again, so a
 rotated webhook secret takes effect in every container within 60 s, and a flood of forged deliveries
