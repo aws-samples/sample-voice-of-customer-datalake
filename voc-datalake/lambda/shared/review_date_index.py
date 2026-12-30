@@ -34,6 +34,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.batch_get import batch_get_all
 from shared.dynamo_paging import read_capped
+from shared.dynamodb_errors import is_index_missing
 from shared.feedback_partitions import REVIEW_DATE_INDEX_PARTITION, REVIEW_DATE_INDEX_SORT, review_date_partition
 from shared.indexes import FEEDBACK_BY_REVIEW_DATE_INDEX, TABLE_KEY
 from shared.logging import logger
@@ -43,7 +44,7 @@ from shared.time_budget import ROW_CAP_PARTIAL_REASON, TIME_BUDGET_PARTIAL_REASO
 from shared.timestamps import ISO_DAY_RE
 from shared.ws_repo import WorkspaceScope, ws_table
 
-__all__ = ['index_ready', 'item_index_keys', 'mark_key', 'read_review_window']
+__all__ = ['cached_mark', 'index_ready', 'item_index_keys', 'mark_key', 'read_review_window']
 
 #: The mark's partition in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix) and its sort key.
 MARK_PARTITION: Final = 'REVIEW_INDEX'
@@ -132,22 +133,31 @@ def index_ready(scope: WorkspaceScope | None, *, table: Any = None,
     Read once per container while ready, every ``NOT_READY_TTL_SECONDS`` while not; a failed read is "not ready"
     (logged): the reader then walks the import days, which is always right, only slower.
     """
+    return cached_mark(_ready, scope, lambda: table if table is not None else get_aggregates_table(), _scope_ready,
+                       clock=clock, failed='[REVIEW INDEX] could not read the backfill mark; walking the import days')
+
+
+def cached_mark(cache: dict[str, tuple[float, bool]], scope: WorkspaceScope | None, table: Callable[[], Any],
+                read: Callable[[Any, WorkspaceScope | None], bool], *, clock: Callable[[], float], failed: str) -> bool:
+    """A one-off's scope mark as a warm container reads it (this module's and shared/feedback_rekey.py's):
+    ``read(table(), scope)``, kept in ``cache`` by scope ('' the deployment's) as ``(not-set-until, set)``: for the
+    container's life once set, ``NOT_READY_TTL_SECONDS`` while not. No table (``table()`` None) is "not set", unread;
+    a failed read is "not set", logged with ``failed``."""
     cache_key = scope.ws if scope is not None else ''
     now = clock()
-    cached = _ready.get(cache_key)
+    cached = cache.get(cache_key)
     if cached is not None and (cached[1] or now < cached[0]):
         return cached[1]
-    aggregates = table if table is not None else get_aggregates_table()
-    if aggregates is None:
+    resolved = table()
+    if resolved is None:
         return False
     try:
-        ready = _scope_ready(aggregates, scope)
+        found = read(resolved, scope)
     except (ClientError, BotoCoreError) as error:
-        logger.warning('[REVIEW INDEX] could not read the backfill mark; walking the import days',
-                       extra={'error': type(error).__name__})
-        ready = False
-    _ready[cache_key] = (now + NOT_READY_TTL_SECONDS, ready)
-    return ready
+        logger.warning(failed, extra={'error': type(error).__name__})
+        found = False
+    cache[cache_key] = (now + NOT_READY_TTL_SECONDS, found)
+    return found
 
 
 def window_days(cutoff_day: object, today: datetime | None = None) -> list[str]:
@@ -176,22 +186,13 @@ def _day_keys(table: Any, scope: WorkspaceScope | None, day: str, budget: WalkBu
             return query_partition(scope, table, REVIEW_DATE_INDEX_PARTITION, review_date_partition(scope, day),
                                    **kwargs)
         except ClientError as error:
-            if _index_missing(error):
+            if is_index_missing(error, FEEDBACK_BY_REVIEW_DATE_INDEX):
                 raise ReviewIndexUnavailable(str(error)) from error
             raise
 
     return read_capped(page, request, room, budget.exhausted,
                        lambda answer: ({name: row[name] for name in _TABLE_KEYS} for row in answer.get('Items', [])
                                        if all(isinstance(row.get(name), str) for name in _TABLE_KEYS)))
-
-
-def _index_missing(error: ClientError) -> bool:
-    """Whether ``error`` says the table has no review-date index: DynamoDB's ``ValidationException``, or a
-    ``ResourceNotFoundException`` that names the index (moto's answer; one naming no index is a missing table, raised)."""
-    details = error.response.get('Error', {})
-    code = details.get('Code')
-    return code == 'ValidationException' or (
-        code == 'ResourceNotFoundException' and FEEDBACK_BY_REVIEW_DATE_INDEX in str(details.get('Message', '')))
 
 
 def _window_keys(table: Any, scope: WorkspaceScope | None, days: Sequence[str], budget: WalkBudget,

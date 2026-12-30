@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from moto import mock_aws
 
-from shared import feedback_rekey
+from shared import review_date_index
 from shared.feedback_keys import feedback_item_id, feedback_item_key
 from shared.feedback_partitions import item_key, partition_source, source_partition
 from shared.feedback_rekey import (
@@ -84,7 +84,7 @@ class TestDone:
         assert not rekey_done(None, table=aggregates, clock=lambda: now[0])
         aggregates.put_item(Item={'pk': 'FEEDBACK_REKEY', 'sk': 'MARK'})
         assert not rekey_done(None, table=aggregates, clock=lambda: now[0])  # within the 5 minutes
-        now[0] = feedback_rekey.NOT_DONE_TTL_SECONDS + 1
+        now[0] = review_date_index.NOT_READY_TTL_SECONDS + 1
         assert rekey_done(None, table=aggregates, clock=lambda: now[0])
         aggregates.delete_item(Key={'pk': 'FEEDBACK_REKEY', 'sk': 'MARK'})
         assert rekey_done(None, table=aggregates, clock=lambda: now[0])

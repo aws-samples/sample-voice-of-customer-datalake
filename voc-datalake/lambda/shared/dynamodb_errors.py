@@ -25,3 +25,14 @@ def is_conditional_check_failure(error: Exception) -> bool:
     code = (response.get('Error') or {}).get('Code') if isinstance(response, dict) else None
     return (code == 'ConditionalCheckFailedException'
             or type(error).__name__ == 'ConditionalCheckFailedException')
+
+
+def is_index_missing(error: Exception, index: str) -> bool:
+    """True when a Query of ``index`` failed because the table has no such index: DynamoDB's ``ValidationException``,
+    or a ``ResourceNotFoundException`` that names the index (moto's answer; one naming no index is a missing table,
+    which the caller raises)."""
+    response = getattr(error, 'response', None)
+    details = (response.get('Error') or {}) if isinstance(response, dict) else {}
+    code = details.get('Code')
+    return code == 'ValidationException' or (
+        code == 'ResourceNotFoundException' and index in str(details.get('Message', '')))

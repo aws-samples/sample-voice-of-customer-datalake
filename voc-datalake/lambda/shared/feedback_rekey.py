@@ -34,10 +34,11 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.dynamodb_errors import is_conditional_check_failure
+from shared.dynamodb_errors import is_conditional_check_failure, is_index_missing
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition, item_key, source_partition
 from shared.indexes import FEEDBACK_BY_ID_INDEX, FEEDBACK_INDEX_KEYS
 from shared.logging import logger
+from shared.review_date_index import cached_mark
 from shared.review_date_index import mark_key as review_index_mark_key
 from shared.scoped_query import query_partition
 from shared.ws_repo import WorkspaceScope, ws_table
@@ -69,9 +70,6 @@ INDEX_ATTRIBUTES: Final = FEEDBACK_INDEX_KEYS
 #: The scope's mark in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix; its sort key the review-date
 #: mark's, ``MARK``).
 MARK_PARTITION: Final = 'FEEDBACK_REKEY'
-#: How long a warm container keeps "not done yet" (a run that ends is seen within this); "done" is kept for the
-#: container's life (a mark is never removed while its scope exists).
-NOT_DONE_TTL_SECONDS: Final = 300
 #: Rows of one gsi4 lookup: one review is listed once (a collision, two items of one id, at most a few).
 _LOOKUP_LIMIT: Final = 10
 
@@ -103,23 +101,12 @@ def _scope_done(table: Any, scope: WorkspaceScope | None) -> bool:
 def rekey_done(scope: WorkspaceScope | None, *, table: Any, clock: Callable[[], float] = time.monotonic) -> bool:
     """Whether ``scope``'s items are all under their new key: its own mark, the deployment's with ``all_scopes``, or a
     deployment born on 8.00.00 or later, read in ``table`` (voc-aggregates, its caller's own handle; None: not
-    configured, "not done"). Read once per container while done, every ``NOT_DONE_TTL_SECONDS`` while not; a failed
-    read is "not done" (logged): the readers then read both keys, which is always right, only slower."""
-    cache_key = scope.ws if scope is not None else ''
-    now = clock()
-    cached = _done.get(cache_key)
-    if cached is not None and (cached[1] or now < cached[0]):
-        return cached[1]
-    if table is None:
-        return False
-    try:
-        done = _scope_done(table, scope)
-    except (ClientError, BotoCoreError) as error:
-        logger.warning('[FEEDBACK REKEY] could not read the mark; reading both keys',
-                       extra={'error': type(error).__name__})
-        done = False
-    _done[cache_key] = (now + NOT_DONE_TTL_SECONDS, done)
-    return done
+    configured, "not done"). Read once per container while done, every ``NOT_READY_TTL_SECONDS`` while not (a run that
+    ends is seen within it; a mark is never removed while its scope exists: shared/review_date_index.py
+    ``cached_mark``); a failed read is "not done" (logged): the readers then read both keys, which is always right,
+    only slower."""
+    return cached_mark(_done, scope, lambda: table, _scope_done, clock=clock,
+                       failed='[FEEDBACK REKEY] could not read the mark; reading both keys')
 
 
 def is_moved_original(item: Mapping[str, Any] | None) -> bool:
@@ -235,22 +222,13 @@ def live_key(table: Any, scope: WorkspaceScope | None, source_platform: str, fee
         page = query_partition(scope, table, FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition(scope, feedback_id),
                                IndexName=FEEDBACK_BY_ID_INDEX, Limit=_LOOKUP_LIMIT)
     except ClientError as error:
-        if not _index_missing(error):
+        if not is_index_missing(error, FEEDBACK_BY_ID_INDEX):
             raise
         return None  # a table without gsi4 (a test's) holds no review under another key either
     for row in page.get('Items', []):
         if isinstance(row, Mapping) and not is_moved_original(row) and row.get('feedback_id') == feedback_id:
             return {'pk': str(row['pk']), 'sk': str(row['sk'])}
     return None
-
-
-def _index_missing(error: ClientError) -> bool:
-    """Whether ``error`` says the table has no gsi4: DynamoDB's ``ValidationException``, or a ``ResourceNotFound``
-    naming the index (moto's), as shared/review_date_index.py reads its own index's absence."""
-    details = error.response.get('Error', {})
-    code = details.get('Code')
-    return code == 'ValidationException' or (
-        code == 'ResourceNotFoundException' and FEEDBACK_BY_ID_INDEX in str(details.get('Message', '')))
 
 
 #: What a mirror never writes onto an original: its key, the index keys (the copy's alone) and the two re-key marks
