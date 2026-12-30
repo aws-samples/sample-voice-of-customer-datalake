@@ -86,7 +86,8 @@ profiled, `feedback_form` and `manual_import` included (`shared/source_profiles.
   audit row of its own.
 - **Switching a deployment upgraded from 7.09.05 or earlier**: Administration → Privacy & access → Source policies → Sources
   without a profile → Redact → Save. From then on, new items of those sources are redacted (stored items keep their
-  text: the policy is never re-applied), keep no raw archive, and their uploads are strict; authors are dropped, and
+  text until a raw-mode category reprocess replays them, which re-applies a stricter policy:
+  [categories](categories.md)), keep no raw archive, and their uploads are strict; authors are dropped, and
   a feedback form's contact names are dropped and its emails replaced unless `feedback_form` has its own `allow`
   profile. Until an admin has chosen, the page says the deployment was created before privacy by default and that new
   deployments redact by default. A rollback to 7.09.05 or earlier ignores the stored default, and its save drops it: save

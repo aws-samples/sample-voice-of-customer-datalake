@@ -21,6 +21,7 @@ import { isRecord, itemAt, recordAt } from '../test-support/guards';
 import {
   IamPolicySchema, WORKSPACE_STATUS_READ_CONDITION, allowedActions, allowedWithConditions, roleStatements,
 } from '../test-support/iam-statements';
+import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 import { WORKSPACE_CREATED_AT_ATTRIBUTES } from '../utils/workspace-resolution-grants';
 import { expectSelfInvokeOnly, findWorkerFunction } from '../test-support/worker-function';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -451,6 +452,14 @@ describe('category reprocess worker', () => {
     expect(actions).toStrictEqual(expect.arrayContaining([
       'bedrock:InvokeModel', 'comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage', 'translate:TranslateText',
     ]));
+  });
+
+  it('redacts a raw replay as ingestion does: DetectPiiEntities and the entity pass on (8.00.00, G135)', () => {
+    // lambda/jobs/category_reprocess/pii_replay.py: a source's stricter policy today, re-applied on a raw replay.
+    expect(statements().filter((s) => s.actions.includes('comprehend:DetectPiiEntities'))
+      .map((s) => [s.actions, s.resource])).toStrictEqual([[
+      ['comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage', 'comprehend:DetectPiiEntities'], '"*"']]);
+    expect(worker().Environment.Variables.PII_COMPREHEND).toBe(PII_REDACTION_ENV.PII_COMPREHEND);
   });
 
   it('may invoke only itself, by an unqualified colon-form ARN', () => {

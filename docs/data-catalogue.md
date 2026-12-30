@@ -89,7 +89,7 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `ingestion_method` | string | How the item entered: `manual`, `csv_upload`, `json_upload`, … | producer | none | kept / kept |  |  |
 | `import_run_id` | string | An S3 import row: the import-history run that read its file (docs/import-history.md; 8.00.00) | producer | none | kept / kept |  |  |
 | `import_file_uri` | string | An S3 import row: the kept copy of the file it came from (`s3://…/raw/s3_import/…`), when one was kept; an erasure lists that file (8.00.00) | producer | none | kept / kept |  |  |
-| `source_url` | string | Link to the item at its source (http/https; redacted under a `redact` policy) | producer, source_update, edit | personal | redacted / redacted |  |  |
+| `source_url` | string | Link to the item at its source (http/https; redacted under a `redact` policy) | producer, source_update, reprocess, edit | personal | redacted / redacted |  |  |
 | `source_created_at` | string | When the customer wrote it (ISO 8601, the source clock) | producer, source_update | none | kept / kept |  |  |
 | `ingested_at` | string | When the producer fetched it, or (a manual import, a data explorer save, an email, a form import) queued it (ISO 8601) | producer | none | kept / kept |  |  |
 | `processed_at` | string | When the processor stored it (ISO 8601 UTC) | processor | none | kept / kept |  | always |
@@ -102,10 +102,10 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `csv_content_hash` | string | Digest of a dataset row's content, compared by the next upload | producer, source_update | none | kept / kept |  |  |
 | `issue_attributes` | map | Issue-tracker fields (version, labels, state, reactions, …) of an update-capable source; sub-fields listed under `sub_fields` | producer, source_update | none | kept / kept |  |  |
 | `source_refreshed_at` | string | When a newer copy from the source last refreshed it | source_update | none | kept / kept |  |  |
-| `original_text` | string | The customer's text as received (after the source policy); under `summary_only` the model's summary or `[withheld]` | producer, storage_policy, source_update, edit | customer_text | redacted / replaced |  | always |
-| `title` | string | Title of the review / issue | producer, source_update | customer_text | redacted / dropped |  |  |
-| `author` | string | The author's name or handle (dropped under `redact`) | producer | personal | dropped / dropped |  |  |
-| `metadata` | map | Source-specific extra fields (e.g. app version, form custom fields; `email` lower-cased) | producer | personal | redacted / dropped |  |  |
+| `original_text` | string | The customer's text as received (after the source policy); under `summary_only` the model's summary or `[withheld]` | producer, storage_policy, source_update, reprocess, edit | customer_text | redacted / replaced |  | always |
+| `title` | string | Title of the review / issue | producer, source_update, reprocess | customer_text | redacted / dropped |  |  |
+| `author` | string | The author's name or handle (dropped under `redact`) | producer, reprocess | personal | dropped / dropped |  |  |
+| `metadata` | map | Source-specific extra fields (e.g. app version, form custom fields; `email` lower-cased) | producer, reprocess | personal | redacted / dropped |  |  |
 | `rating` | number | Star rating, 1 to 5 when the source has one | producer, source_update, edit | none | kept / kept |  |  |
 | `original_language` | string | Language of `original_text` (Comprehend, ISO 639-1) | enrichment, source_update, reprocess | none | kept / kept |  | always |
 | `normalized_text` | string | The text translated into the primary language; absent when it is already in it, or when the translation failed | enrichment, source_update, reprocess, edit | customer_text | from_redacted / dropped |  |  |
@@ -135,7 +135,7 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `enriched_at` | string | When the enriched fields were made (ISO 8601 UTC) | provenance | none | kept / kept |  | always |
 | `llm_metadata` | map | `{model_name, requested_model, prompt_version, latency_ms, error?}`: `model_name` answered, `requested_model` was asked (they differ after a capacity fallback) | provenance | none | kept / kept |  | always |
 | `enrichment` | string | `pending`: stored while Bedrock was out, before its enrichment: no category, sentiment, urgency or persona yet, counted in its day's total and its source only; the hourly re-enrich pass (jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched (docs/processing-pipeline.md) | processor, reprocess | none | kept / kept | `pending` |  |
-| `pii_policy` | string | The PII policy the item was stored under; absent = `allow` | storage_policy, source_update | none | kept / kept | `allow`, `redact`, `summary_only` |  |
+| `pii_policy` | string | The PII policy the item was stored under (a raw reprocess sets its source's stricter policy today, 8.00.00); absent = `allow` | storage_policy, source_update, reprocess | none | kept / kept | `allow`, `redact`, `summary_only` |  |
 | `updated_by` | map | `{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`) | source_update, edit | personal | kept / kept |  |  |
 | `updated_at` | string | When the item last changed in place (ISO 8601 UTC) | source_update, edit | none | kept / kept |  |  |
 | `change_reason` | string | Why it last changed in place | source_update, reprocess, edit | none | kept / kept | `category_edit`, `csv_correction`, `data_explorer_edit`, `dimensions_edit`, `enrichment_retry`, `pii_check`, `reprocess`, `source_update` |  |

@@ -14,6 +14,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { PII_REDACTION_ENV } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
@@ -88,7 +89,10 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
   grantWorkspaceStatusAndCreatedAtReads(role, deps.workspacesTable);
   // 'enrichment'/'utilities' surfaces are repointable via the picker (issue #96).
   grantClaudeModels(role, 'invoke');
-  grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage']);
+  // (8.00.00, G135) DetectPiiEntities: a raw replay re-applies a source's stricter PII policy through the ingestion
+  // path's redaction (lambda/jobs/category_reprocess/pii_replay.py), its name and address pass included.
+  grantTextAnalysis(role, ['comprehend:DetectSentiment', 'comprehend:DetectDominantLanguage',
+    'comprehend:DetectPiiEntities']);
   grantPendingEnrichment(role, deps);
   // Self hand-over: a deterministic ARN, not `fn.grantInvoke(role)` — the
   // function depends on its role, so a role policy GetAtt-ing the function
@@ -122,6 +126,8 @@ export function createCategoryReprocessWorker(stack: cdk.Stack, deps: CategoryRe
       // The Silver contract's pipeline_version (lambda/shared/silver_provenance.py).
       APP_VERSION: appVersion(),
       PRIMARY_LANGUAGE: deps.primaryLanguage,
+      // The entity pass of that redaction, as at ingestion (lib/utils/pii-redaction.ts).
+      ...PII_REDACTION_ENV,
       POWERTOOLS_SERVICE_NAME: CATEGORY_REPROCESS_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
     },

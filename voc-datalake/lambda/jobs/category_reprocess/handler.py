@@ -83,7 +83,9 @@ Invariants:
     review's scope, so a workspace's counters move and the deployment's do not
     (7.04.00). A review's PII rule is the one it was stored under (its
     ``pii_policy``, from its workspace's source profile when it was processed): a
-    summary-only review stays summary-only on either path.
+    summary-only review stays summary-only on either path. A raw replay runs under
+    the stricter of that and its source's policy today, and re-polices the stored
+    texts when today's is stricter, never loosening one (8.00.00, G135: pii_replay.py).
   * Every mode also (re)computes the heuristic ``usefulness`` band
     (``shared.usefulness``, no model call) from the stored text, so a reprocess
     backfills reviews stored before the band existed. A review whose category
@@ -100,6 +102,7 @@ from typing import Any
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from jobs.category_reprocess import pii_replay
 from shared import reprocess_changes, silver_provenance
 from shared import reprocess_jobs as jobs
 from shared.aws import (
@@ -523,21 +526,24 @@ def reprocess_band(item: dict, reprocessed: dict) -> str:
     return item_usefulness(reprocessed)
 
 
-def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dict, actor: dict) -> None:
+def keep_then_update(feedback_table: Any, item: dict, update: dict, changed: dict, actor: dict,
+                     redaction: silver_provenance.SilverRedaction | None = None) -> None:
     """Keep the review AS IT WAS, then update it in place (E-C1; 8.00.00: the version first).
 
     A version that cannot be kept raises ``SilverVersionNotKept`` before any write: the review is counted ``failed``
     and left as it was. A review a manual edit won meanwhile (or one gone) refuses the update after its version was
-    kept: a copy of the review as it was read.
+    kept: a copy of the review as it was read. ``redaction`` (a replay under a stricter PII policy, pii_replay.py):
+    the stricter texts the version holds instead of the review's.
     """
     changed_fields = sorted(field for field, value in changed.items() if item.get(field) != value)
     scope = partition_scope(item.get('pk'))
     if scope is None:
-        silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields)
+        silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields,
+                                              redaction=redaction)
     else:
         # A workspace's review: its version under ws/{ws}/silver/ (the job admitted only its own workspace's items).
         silver_provenance.keep_silver_version(item, actor=actor, reason=SILVER_REASON, changed_fields=changed_fields,
-                                              scope=scope)
+                                              scope=scope, redaction=redaction)
     feedback_table.update_item(**update)
     # A re-key copy's change reaches its original too until the scope's re-key is done (shared/feedback_rekey.py; the
     # read pages skip a moved original, so the copy alone is reprocessed). Its version is already kept: it stands.
@@ -650,21 +656,14 @@ def _recategorise(feedback_table: Any, item: dict, job: dict, categories_config:
     mode = str(job.get('mode'))
     actor = job_actor(job)
     if mode == jobs.MODE_RAW:
-        raw_record, archived = raw_input_for(item)
-        attributes = raw_attributes(item, categories_config, raw_record)
-        # Counted once the model call returned: a throttle raises before, and the review is read again
-        # (and would be counted again) when the job continues.
-        if not archived:
-            note_raw_fallback(counters, item)
-        llm_metadata = attributes.pop('llm_metadata', None) if attributes else None
-    else:
-        recorder = AnswerRecorder()
-        attributes = processed_attributes(item, categories_config, recorder)
-        llm_metadata = recorder.metadata()
-        if attributes and attributes['category'] == item.get('category') \
-                and attributes['subcategory'] == item.get('subcategory'):
-            # The category stays; the band may still be missing (a pre-band review).
-            return rate_usefulness(feedback_table, item, reprocess_band(item, item), actor)
+        return _replay_raw(feedback_table, item, job, categories_config, counters)
+    recorder = AnswerRecorder()
+    attributes = processed_attributes(item, categories_config, recorder)
+    llm_metadata = recorder.metadata()
+    if attributes and attributes['category'] == item.get('category') \
+            and attributes['subcategory'] == item.get('subcategory'):
+        # The category stays; the band may still be missing (a pre-band review).
+        return rate_usefulness(feedback_table, item, reprocess_band(item, item), actor)
     if attributes is None:
         return 'failed'
     attributes = {**attributes, USEFULNESS_FIELD: reprocess_band(item, {**item, **attributes})}
@@ -672,6 +671,35 @@ def _recategorise(feedback_table: Any, item: dict, job: dict, categories_config:
     stamped = {**attributes, **enrichment_stamps(mode, actor, now, llm_metadata)}
     update = build_update(item, stamped, job.get('include_manual') is True, now)
     keep_then_update(feedback_table, item, update, attributes, actor)
+    return 'updated'
+
+
+def _replay_raw(feedback_table: Any, item: dict, job: dict, categories_config: list[dict], counters: dict) -> str:
+    """Raw mode for one review, under the stricter of its stored PII policy and its source's today (8.00.00, G135:
+    pii_replay.py); the outcome counter to record."""
+    actor = job_actor(job)
+    replay = pii_replay.replay_policy(item)
+    raw_record, archived = raw_input_for(item)
+    attributes = raw_attributes(item, categories_config,
+                                pii_replay.policed_input(raw_record, item, replay, archived=archived))
+    # Counted once the model call returned: a throttle raises before, and the review is read again
+    # (and would be counted again) when the job continues.
+    if not archived:
+        note_raw_fallback(counters, item)
+    if attributes is None:
+        return 'failed'
+    llm_metadata = attributes.pop('llm_metadata', None)
+    tightened = pii_replay.tightened_fields(item, replay.policy, attributes) if replay.tightened else {}
+    attributes = {**attributes, **tightened}
+    attributes = {**attributes, USEFULNESS_FIELD: reprocess_band(item, {**item, **attributes})}
+    now = now_iso()
+    stamps = enrichment_stamps(jobs.MODE_RAW, actor, now, llm_metadata)
+    update = build_update(item, {**attributes, **stamps}, job.get('include_manual') is True, now)
+    redaction = (pii_replay.silver_redaction(item, tightened, change_stamps(actor, now), PRIMARY_LANGUAGE)
+                 if tightened else None)
+    keep_then_update(feedback_table, item, update, attributes, actor, redaction)
+    if tightened:
+        pii_replay.count_tightened()
     return 'updated'
 
 

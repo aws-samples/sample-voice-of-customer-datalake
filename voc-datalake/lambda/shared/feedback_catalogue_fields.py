@@ -106,7 +106,7 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('import_file_uri', 'string', ('producer',),
        'An S3 import row: the kept copy of the file it came from (`s3://…/raw/s3_import/…`), when one was kept; '
        'an erasure lists that file (8.00.00)'),
-    _f('source_url', 'string', ('producer', 'source_update', 'edit'),
+    _f('source_url', 'string', ('producer', 'source_update', 'reprocess', 'edit'),
        'Link to the item at its source (http/https; redacted under a `redact` policy)', pii='personal'),
     _f('source_created_at', 'string', ('producer', 'source_update'), 'When the customer wrote it (ISO 8601, the source clock)'),
     _f('ingested_at', 'string', ('producer',), 'When the producer fetched it, or (a manual import, a data explorer save,'
@@ -128,12 +128,12 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
        'sub-fields listed under `sub_fields`'),
     _f('source_refreshed_at', 'string', ('source_update',), 'When a newer copy from the source last refreshed it'),
     # ── the customer's words ─────────────────────────────────────────────────
-    _f('original_text', 'string', ('producer', 'storage_policy', 'source_update', 'edit'),
+    _f('original_text', 'string', ('producer', 'storage_policy', 'source_update', 'reprocess', 'edit'),
        "The customer's text as received (after the source policy); under `summary_only` the model's summary "
        'or `[withheld]`', pii='customer_text', always=True),
-    _f('title', 'string', ('producer', 'source_update'), 'Title of the review / issue', pii='customer_text'),
-    _f('author', 'string', ('producer',), "The author's name or handle (dropped under `redact`)", pii='personal'),
-    _f('metadata', 'map', ('producer',),
+    _f('title', 'string', ('producer', 'source_update', 'reprocess'), 'Title of the review / issue', pii='customer_text'),
+    _f('author', 'string', ('producer', 'reprocess'), "The author's name or handle (dropped under `redact`)", pii='personal'),
+    _f('metadata', 'map', ('producer', 'reprocess'),
        'Source-specific extra fields (e.g. app version, form custom fields; `email` lower-cased)', pii='personal'),
     _f('rating', 'number', ('producer', 'source_update', 'edit'), 'Star rating, 1 to 5 when the source has one'),
     # ── enrichment ───────────────────────────────────────────────────────────
@@ -188,8 +188,9 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
        "yet, counted in its day's total and its source only; the hourly re-enrich pass "
        '(jobs/category_reprocess/pending.py) fills them and removes it. Absent = enriched '
        '(docs/processing-pipeline.md)'),
-    _f('pii_policy', 'string', ('storage_policy', 'source_update'),
-       'The PII policy the item was stored under; absent = `allow`'),
+    _f('pii_policy', 'string', ('storage_policy', 'source_update', 'reprocess'),
+       "The PII policy the item was stored under (a raw reprocess sets its source's stricter policy today, 8.00.00); "
+       'absent = `allow`'),
     _f('updated_by', 'map', ('source_update', 'edit'), '`{sub, kind}` of the last in-place change (`system` for a source; a plan step adds its `plan_id`)',
        pii='personal'),
     _f('updated_at', 'string', ('source_update', 'edit'), 'When the item last changed in place (ISO 8601 UTC)'),

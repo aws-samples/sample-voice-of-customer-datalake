@@ -376,6 +376,17 @@ slice, and a **Resume** button on a partial job.
 - **Summary-only sources.** Raw mode never writes `normalized_text` or
   `direct_customer_quote` back on a summary-only review (it removes them), matching what the
   processor stores for such a source ([source policies](source-policies.md)).
+- **The source's PII policy today, only when it is stricter (8.00.00).** Raw mode runs each review under the
+  stricter of the policy it was stored under (`pii_policy`; none = `allow`) and its source's policy today, in the
+  review's own scope (a workspace's review: its workspace's profiles). A replay never loosens a review: one stored
+  under `redact` whose source allows personal data today stays `redact`, and its archived raw item is redacted
+  before the model reads it. When today's policy is stricter, the review's stored texts are re-policed through the
+  ingestion path's redaction (`original_text`, `title`, `source_url` and `metadata` redacted, `author` removed; under
+  `summary_only` only derived fields kept and `original_text` the summary), `pii_policy` is set, and the Silver
+  version kept before the update holds the stricter texts and its earlier derived texts redacted, naming them under
+  `redacted` (`lambda/jobs/category_reprocess/pii_replay.py`). The archived raw item itself is write-once and stays
+  as it was. A review whose profile cannot be read, or whose name and address check fails, is counted `failed` and
+  left as it was. Processed and dimensions modes rewrite no text and read no policy.
 - **What it changed, item by item (8.00.00).** Each review the job rewrote is recorded once its
   update landed (`lambda/shared/reprocess_changes.py`): its id, its source and, per changed field,
   the value before and after. Only the labels a reprocess derives keep their values (category,
