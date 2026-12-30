@@ -77,6 +77,22 @@ def _version(radar, workspace=None):
     return radar.get_item(Key=radar_version_key(workspace)).get('Item', {}).get(VERSION_ATTRIBUTE)
 
 
+def test_a_demoted_admin_is_refused_by_a_fresh_read_never_the_warm_cache(world, lambda_context):
+    """8.00.00 review (auth-11): the key's gate resolves fresh as the middleware does; the warm cache (which still
+    holds ``admin`` here, a fresh read never filling it) is not what decides, so nothing is stored or removed."""
+    def membership(role):
+        return WorkspaceContext(ws=WS, role=role, name='Acme', slug='acme', platform_admin=False)
+
+    def gate_read(_event, _error, *, fresh=False, **_more):
+        return membership('editor' if fresh else 'admin')
+
+    with patch.object(radar_handler, 'request_workspace', return_value=membership('editor')), \
+            patch.object(radar_exa_routes, 'request_workspace', side_effect=gate_read):
+        for method, body in (('PUT', {'api_key': KEY}), ('DELETE', None)):
+            assert _call(world, lambda_context, method, '/radar/settings/exa-key', body=body)[0] == 403
+    assert (_stored(), _audit()) == (None, [])
+
+
 def test_an_admin_saves_the_workspaces_own_key_audited_first_and_its_version_bumped(world, lambda_context):
     radar, _ = world
     status, body, _ = _call_in(world, lambda_context, 'PUT', '/radar/settings/exa-key', body={'api_key': f' {KEY} '})

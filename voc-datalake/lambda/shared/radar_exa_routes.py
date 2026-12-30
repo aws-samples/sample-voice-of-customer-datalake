@@ -86,10 +86,10 @@ def settings_view(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, 
 def _admin_scope() -> WorkspaceScope | None:
     """The scope the caller changes the key of, after its admin gate: the request's workspace (its admins, acting as
     themselves), or None for the deployment's (its ``admins`` group). The including handler's middleware has just
-    resolved the request fresh (lambda/api/radar_handler.py); this read is served from the warm cache that read filled,
-    so it reads no row again and a platform admin's entry is checked and audited once."""
+    resolved the request fresh (lambda/api/radar_handler.py), and so does this gate (8.00.00 review: a fresh read fills
+    no cache, so a resolve from the warm 30 s cache would let a just-demoted admin change the key)."""
     event = app.current_event.raw_event
-    context = request_workspace(event, FAILED_WORKSPACE)
+    context = request_workspace(event, FAILED_WORKSPACE, fresh=True)
     require_settings_admin(event, context)
     return None if context is None else scope_of(context)
 
