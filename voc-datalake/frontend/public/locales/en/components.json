@@ -799,6 +799,17 @@
     "sourceRequired": "An id is unique only within its source: choose the source.",
     "start": "Erase",
     "startError": "The erasure was not started: {{reason}}",
+    "running": {
+      "banner": "An erasure is running (started {{time}}, {{stage}})",
+      "unknownStart": "recently",
+      "stage": {
+        "starting": "starting",
+        "items": "erasing reviews",
+        "exports": "clearing exports",
+        "waiting": "waiting until {{until}} for an export to end",
+        "other": "in progress"
+      }
+    },
     "jobsTitle": "Recent erasures",
     "deploymentJobsTitle": "Deployment-wide erasures by email (every workspace)",
     "noJobs": "None yet.",

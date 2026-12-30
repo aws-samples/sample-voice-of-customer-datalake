@@ -26,6 +26,7 @@ import type { ErasureJob, ErasureList } from '../../api/sourceProfilesApi'
 import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
 import type { HeaderScope } from '../../api/baseUrl'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { runningErasureOf } from '../../api/runningErasure'
 import { jobInScope } from './erasureOutcome'
 import { scopeKeyPart } from './erasureScope'
 
@@ -136,7 +137,8 @@ export function usePersonErasureSources() {
 /**
  * Start an erasure job: `onAccepted(job)` after a 202 (`job` is null when its
  * body did not parse), `onRefused()` after a failure; an accepted job
- * refreshes the shared job list.
+ * refreshes the shared job list, and so does a start refused because another
+ * erasure runs (8.00.00, FX5: the list then shows it, and is polled while it runs).
  */
 export function useStartErasure<T>(start: (input: T) => Promise<ErasureJob | null>,
   { onAccepted, onRefused }: { onAccepted: (job: ErasureJob | null) => void; onRefused: () => void }) {
@@ -147,7 +149,10 @@ export function useStartErasure<T>(start: (input: T) => Promise<ErasureJob | nul
       onAccepted(job)
       void queryClient.invalidateQueries({ queryKey: erasureJobsKey() })
     },
-    onError: onRefused,
+    onError: (error) => {
+      onRefused()
+      if (runningErasureOf(error) !== null) void queryClient.invalidateQueries({ queryKey: erasureJobsKey() })
+    },
   })
 }
 

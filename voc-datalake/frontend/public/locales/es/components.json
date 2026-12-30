@@ -823,6 +823,17 @@
     "sourceRequired": "Un id solo es único dentro de su fuente: elija la fuente.",
     "start": "Borrar",
     "startError": "No se inició el borrado: {{reason}}",
+    "running": {
+      "banner": "Hay un borrado en curso (iniciado {{time}}, {{stage}})",
+      "unknownStart": "hace poco",
+      "stage": {
+        "starting": "iniciándose",
+        "items": "borrando reseñas",
+        "exports": "limpiando exportaciones",
+        "waiting": "esperando hasta las {{until}} a que termine una exportación",
+        "other": "en curso"
+      }
+    },
     "jobsTitle": "Borrados recientes",
     "deploymentJobsTitle": "Eliminaciones por correo electrónico de toda la implementación (todos los espacios de trabajo)",
     "noJobs": "Ninguno todavía.",

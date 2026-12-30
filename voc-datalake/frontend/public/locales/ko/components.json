@@ -799,6 +799,17 @@
     "sourceRequired": "ID는 해당 소스 안에서만 고유합니다. 소스를 선택하세요.",
     "start": "삭제",
     "startError": "삭제를 시작하지 못했습니다: {{reason}}",
+    "running": {
+      "banner": "삭제가 진행 중입니다(시작 {{time}}, {{stage}})",
+      "unknownStart": "조금 전",
+      "stage": {
+        "starting": "시작하는 중",
+        "items": "리뷰 삭제 중",
+        "exports": "내보내기 정리 중",
+        "waiting": "{{until}}까지 내보내기 종료를 기다리는 중",
+        "other": "진행 중"
+      }
+    },
     "jobsTitle": "최근 삭제",
     "deploymentJobsTitle": "배포 전체의 이메일 기준 삭제(모든 워크스페이스)",
     "noJobs": "아직 없습니다.",

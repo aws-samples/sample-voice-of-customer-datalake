@@ -799,6 +799,17 @@
     "sourceRequired": "Eine ID ist nur innerhalb ihrer Quelle eindeutig: Wählen Sie die Quelle.",
     "start": "Löschen",
     "startError": "Die Löschung wurde nicht gestartet: {{reason}}",
+    "running": {
+      "banner": "Eine Löschung läuft (gestartet {{time}}, {{stage}})",
+      "unknownStart": "vor Kurzem",
+      "stage": {
+        "starting": "wird gestartet",
+        "items": "Bewertungen werden gelöscht",
+        "exports": "Exporte werden bereinigt",
+        "waiting": "wartet bis {{until}}, bis ein Export endet",
+        "other": "in Bearbeitung"
+      }
+    },
     "jobsTitle": "Letzte Löschungen",
     "deploymentJobsTitle": "Bereitstellungsweite Löschungen nach E-Mail (alle Arbeitsbereiche)",
     "noJobs": "Noch keine.",

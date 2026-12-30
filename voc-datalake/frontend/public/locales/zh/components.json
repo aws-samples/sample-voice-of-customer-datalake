@@ -799,6 +799,17 @@
     "sourceRequired": "ID 仅在其来源内唯一：请选择来源。",
     "start": "删除",
     "startError": "未能开始删除:{{reason}}",
+    "running": {
+      "banner": "正在执行一项擦除（开始于 {{time}}，{{stage}}）",
+      "unknownStart": "刚才",
+      "stage": {
+        "starting": "正在开始",
+        "items": "正在擦除评论",
+        "exports": "正在清理导出",
+        "waiting": "正在等待导出结束，直到 {{until}}",
+        "other": "进行中"
+      }
+    },
     "jobsTitle": "最近的删除",
     "deploymentJobsTitle": "整个部署按电子邮件的删除（所有工作区）",
     "noJobs": "暂无。",

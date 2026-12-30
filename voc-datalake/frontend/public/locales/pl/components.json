@@ -847,6 +847,17 @@
     "sourceRequired": "Identyfikator jest unikalny tylko w obrębie źródła: wybierz źródło.",
     "start": "Usuń",
     "startError": "Nie rozpoczęto usuwania: {{reason}}",
+    "running": {
+      "banner": "Trwa usuwanie (rozpoczęte {{time}}, {{stage}})",
+      "unknownStart": "niedawno",
+      "stage": {
+        "starting": "rozpoczynanie",
+        "items": "usuwanie opinii",
+        "exports": "czyszczenie eksportów",
+        "waiting": "oczekiwanie do {{until}} na zakończenie eksportu",
+        "other": "w toku"
+      }
+    },
     "jobsTitle": "Ostatnie usunięcia",
     "deploymentJobsTitle": "Usunięcia według adresu e-mail w całym wdrożeniu (wszystkie obszary robocze)",
     "noJobs": "Brak.",

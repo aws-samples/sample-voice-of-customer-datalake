@@ -823,6 +823,17 @@
     "sourceRequired": "Um id só é único dentro da sua fonte: escolha a fonte.",
     "start": "Apagar",
     "startError": "A exclusão não foi iniciada: {{reason}}",
+    "running": {
+      "banner": "Uma eliminação está em andamento (iniciada {{time}}, {{stage}})",
+      "unknownStart": "há pouco",
+      "stage": {
+        "starting": "iniciando",
+        "items": "eliminando avaliações",
+        "exports": "limpando exportações",
+        "waiting": "aguardando até {{until}} o fim de uma exportação",
+        "other": "em andamento"
+      }
+    },
     "jobsTitle": "Exclusões recentes",
     "deploymentJobsTitle": "Apagamentos por e-mail de toda a implementação (todos os espaços de trabalho)",
     "noJobs": "Nenhuma ainda.",

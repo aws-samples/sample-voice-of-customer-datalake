@@ -397,6 +397,8 @@ const ErasureJobSchema = z.object({
   ...OutcomeCountersSchema.shape,
   started_by: z.string().catch(''),
   created_at: z.string().catch(''),
+  /** 8.00.00 (FX5): when the worker claimed it; absent while queued and on an older server. */
+  started_at: optionalText,
   finished_at: optionalText,
   error: optionalText,
   /** The worker's phase (lambda/jobs/retention/handler.py `_phases`): the registries check, reviews, a form's test
@@ -406,6 +408,9 @@ const ErasureJobSchema = z.object({
   /** 7.332.00: a running job waiting for the migration into the default workspace to finish a step
    *  (lambda/jobs/retention/runs.py `note_waiting`); any other value reads as not waiting. */
   waiting_for: z.enum([WAITING_FOR_MIGRATION]).optional().catch(undefined),
+  /** 8.00.00 (FX5): while its exports phase waits for an export that was running to end, until when
+   *  (lambda/jobs/retention/runs.py `note_exports_wait`). */
+  waiting_until: optionalText,
   /** (8.00.00) The server's report of the row (lambda/shared/erasure_outcome.py), read by
    *  components/SourcesManager/erasureServerReport.ts `reportOf`; absent from an older server. */
   report: z.unknown().optional(),

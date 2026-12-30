@@ -121,6 +121,8 @@ const errorBodySchema = z.object({
   checks: z.array(z.unknown()).max(MAX_FAILING_CHECKS).optional().catch(undefined),
   // A paste confirmed again (7.184.00, manual_import_handler.py _claim_job): its first import's count and time.
   imported: z.object({ count: z.number().int().nonnegative(), at: z.string().max(40) }).optional().catch(undefined),
+  // A second erasure's 409 in a workspace names the running one (8.00.00 FX5; api/sourceProfilesApi.ts parses it).
+  running_job: z.record(z.string(), z.unknown()).optional().catch(undefined),
 })
 
 interface ServerAnswer {
@@ -129,16 +131,19 @@ interface ServerAnswer {
   readonly runId: string | undefined
   readonly checks: unknown[] | undefined
   readonly imported: ImportedBefore | undefined
+  readonly runningJob: Record<string, unknown> | undefined
 }
 
-const NO_ANSWER: ServerAnswer = { message: undefined, code: undefined, runId: undefined, checks: undefined, imported: undefined }
+const NO_ANSWER: ServerAnswer = {
+  message: undefined, code: undefined, runId: undefined, checks: undefined, imported: undefined, runningJob: undefined,
+}
 
 async function serverAnswer(response: Response): Promise<ServerAnswer> {
   try {
     const parsed = errorBodySchema.safeParse(JSON.parse(await response.text()))
     return parsed.success
       ? { message: parsed.data.message ?? parsed.data.error, code: parsed.data.code, runId: parsed.data.run_id,
-        checks: parsed.data.checks, imported: parsed.data.imported }
+        checks: parsed.data.checks, imported: parsed.data.imported, runningJob: parsed.data.running_job }
       : NO_ANSWER
   } catch {
     // No body, a non-JSON body (an API Gateway error page), or a body that was
@@ -155,9 +160,9 @@ async function serverAnswer(response: Response): Promise<ServerAnswer> {
  * `fetchApi` for a board session (its 401 path ends the APP session).
  */
 export async function apiErrorFor(response: Response): Promise<ApiError> {
-  const { message, code, runId, checks, imported } = await serverAnswer(response)
+  const { message, code, runId, checks, imported, runningJob } = await serverAnswer(response)
   // An absent message takes ApiError's default (`API Error: {status}`).
-  return new ApiError(response.status, message, code, runId, checks, imported)
+  return new ApiError(response.status, message, code, runId, checks, imported, runningJob)
 }
 
 async function handleUnauthorized<T>(

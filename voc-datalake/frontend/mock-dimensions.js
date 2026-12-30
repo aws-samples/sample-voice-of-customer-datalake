@@ -662,10 +662,13 @@ function pastTheMoveRefusal(field, workspace) {
 const isLive = (job) => job.status === 'queued' || job.status === 'running';
 
 /** Store a new job; in a workspace, first its one-live-erasure lock, every field alike (shared/erasure_scope.py
- *  `put_job_row`: 409 while another erasure of the workspace is live). */
+ *  `put_job_row`: 409 while another erasure of the workspace is live, naming it, 8.00.00 FX5: `running_job`, never
+ *  what it erases). */
 function queueErasure({ field, value, source, legalBasis, workspace }) {
-  if (workspace !== null && state.erasureJobs.some((j) => isLive(j) && j.workspace_id === workspace)) {
-    return [409, { success: false, error: WORKSPACE_ERASURE_RUNNING }];
+  const running = workspace === null ? undefined : state.erasureJobs.find((j) => isLive(j) && j.workspace_id === workspace);
+  if (running) {
+    const { job_id, started_at = running.created_at, phase, waiting_until } = running;
+    return [409, { success: false, error: WORKSPACE_ERASURE_RUNNING, running_job: { job_id, started_at, phase, waiting_until } }];
   }
   const job = {
     job_id: `er_${randomHex()}`, status: 'queued', field, source, value_hash: sha256(value), legal_basis: legalBasis,

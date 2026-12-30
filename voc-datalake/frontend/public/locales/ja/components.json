@@ -799,6 +799,17 @@
     "sourceRequired": "IDはソース内でのみ一意です。ソースを選択してください。",
     "start": "消去",
     "startError": "消去を開始できませんでした: {{reason}}",
+    "running": {
+      "banner": "消去を実行中です（開始 {{time}}、{{stage}}）",
+      "unknownStart": "少し前",
+      "stage": {
+        "starting": "開始中",
+        "items": "レビューを消去中",
+        "exports": "エクスポートを削除中",
+        "waiting": "エクスポートの終了を {{until}} まで待機中",
+        "other": "処理中"
+      }
+    },
     "jobsTitle": "最近の消去",
     "deploymentJobsTitle": "デプロイメント全体のメールによる消去（すべてのワークスペース）",
     "noJobs": "まだありません。",

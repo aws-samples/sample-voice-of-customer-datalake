@@ -39,9 +39,12 @@ export class ApiError extends Error {
   /** What a refused repeat already did (`imported`: a paste confirmed again, 7.184.00: its first import's queued
    *  reviews and when), if the body said. */
   readonly imported: ImportedBefore | undefined
+  /** The erasure a second start's 409 names as running (`running_job`, 8.00.00 FX5), as sent:
+   *  api/sourceProfilesApi.ts `runningErasureOf` reads it. */
+  readonly runningJob: unknown
 
   constructor(status: number, message = `API Error: ${String(status)}`, code?: string, runId?: string, checks?: unknown[],
-    imported?: ImportedBefore) {
+    imported?: ImportedBefore, runningJob?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -49,6 +52,7 @@ export class ApiError extends Error {
     this.runId = runId
     this.checks = checks
     this.imported = imported
+    this.runningJob = runningJob
   }
 }
 

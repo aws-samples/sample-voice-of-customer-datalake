@@ -823,6 +823,17 @@
     "sourceRequired": "Un identifiant n’est unique que dans sa source : choisissez la source.",
     "start": "Effacer",
     "startError": "L'effacement n'a pas démarré : {{reason}}",
+    "running": {
+      "banner": "Un effacement est en cours (démarré {{time}}, {{stage}})",
+      "unknownStart": "récemment",
+      "stage": {
+        "starting": "démarrage",
+        "items": "effacement des avis",
+        "exports": "nettoyage des exports",
+        "waiting": "attente jusqu'à {{until}} de la fin d'un export",
+        "other": "en cours"
+      }
+    },
     "jobsTitle": "Effacements récents",
     "deploymentJobsTitle": "Effacements par e-mail de tout le déploiement (tous les espaces de travail)",
     "noJobs": "Aucun pour l'instant.",

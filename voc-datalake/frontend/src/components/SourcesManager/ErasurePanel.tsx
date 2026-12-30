@@ -6,7 +6,8 @@
  * The value is sent once and cleared from the form when the job is accepted;
  * the job list shows only what the server keeps (a hash of the value, the legal
  * basis, counts, and any uploaded file that was kept because it holds other rows).
- * The list polls while a job is queued or running.
+ * The list polls while a job is queued or running, and a live job shows above the form ("An erasure is running",
+ * 8.00.00 FX5: RunningErasureNote.tsx), as does a start the server refused because one runs (its 409 names it).
  *
  * Once the deployment has moved into default, an erasure by email is the deployment's, which reaches every workspace,
  * and its jobs show in a list of their own beside the current workspace's; the other fields still name the current
@@ -31,10 +32,10 @@ import type { ErasureField, ErasureJob, ErasureJobField, SourceProfile } from '.
 import type { HeaderScope, RequestScope } from '../../api/baseUrl'
 import { sourceLabel } from '../../utils/displayLabels'
 import {
-  ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
+  ErasureJobDetails, ErasureSection, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
 } from './erasureParts'
 import {
-  errorReason, useErasureJobs, useErasureNextCursor, useOlderErasureJobs, usePersonErasureSources, useStartErasure,
+  useErasureJobs, useErasureNextCursor, useOlderErasureJobs, usePersonErasureSources, useStartErasure,
 } from './useErasureJobs'
 import { reportOf } from './erasureServerReport'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
@@ -42,6 +43,7 @@ import { useDeploymentMoved } from '../../workspace/workspacesRequired'
 import { personErasureScope, readMoveAgain, useMoveReadOnFocus } from './erasureScope'
 import { Tooltip } from '../Tooltip/Tooltip'
 import AgentMemoryLift from './AgentMemoryLift'
+import { ErasureStartRefusal, RunningErasureBanner } from './RunningErasureNote'
 
 const FIELD_COPY: Record<ErasureJobField, { labelKey: string }> = {
   author: { labelKey: 'components:erasure.fields.author' },
@@ -231,9 +233,11 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
     },
     onRefused: () => setConfirming(null),
   })
+  const refused = start.isError ? start.error : null
 
   return (
     <ErasureSection icon={Eraser} title={t('title')} description={t('description')}>
+      <RunningErasureBanner jobs={jobs} refused={refused} />
       <div className="grid gap-3 sm:grid-cols-3">
         <MatchOnField field={field} onChange={setField} />
         <div>
@@ -255,7 +259,7 @@ export default function ErasurePanel({ profiles }: Readonly<{ profiles: readonly
         disabled={value.trim() === '' || needsSource || !isLegalBasis(legalBasis) || start.isPending} className="btn btn-danger">
         <Eraser size={14} aria-hidden="true" /> {t('start')}
       </button>
-      {start.isError && <ErasureStartError text={t('startError', { reason: errorReason(start.error) })} />}
+      <ErasureStartRefusal error={refused} />
       <JobList title={t('jobsTitle')} jobs={jobs} scope="workspace" />
       {moved && <JobList title={t('deploymentJobsTitle')} jobs={deploymentJobs} scope="deployment" enabled={moved} />}
       <AgentMemoryLift />
