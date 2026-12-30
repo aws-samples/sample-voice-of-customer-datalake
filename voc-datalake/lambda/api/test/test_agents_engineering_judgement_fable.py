@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -19,11 +20,14 @@ from kiro_listing_fixtures import stored_listing as _listed
 from engineering.judgement_fable import NO_LISTED_FABLE, SEATS, SETTING_SK
 from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
+from shared.agents_engineering_judgement_routes import _audit
 from shared.engineering_settings_rows import setting_partition
+from shared.ws_repo import WorkspaceScope
 
 ROUTE = '/agents/engineering/judgement-fable'
 FABLE = 'global.anthropic.claude-fable-5-2'
 WORKSPACE_ADMIN = {'sub': 'ws-admin-sub', 'cognito:username': 'wendy'}
+WORKSPACE_ID = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
 RETAINED = {'ENGINEERING_FABLE_RETENTION': 'aws_review',
             'ENGINEERING_MODEL_PRICES': json.dumps({FABLE: {'input': '8', 'output': '40'}})}
 
@@ -52,6 +56,19 @@ def test_an_administrator_turns_it_on_and_off_each_audited(lambda_context: Any) 
     assert (on[0], on[1]['on'], on[1]['by'], off[1]['on'], row['on'], _audits()) == (
         200, True, 'alice', False, False,
         [('judgement_fable.off', 'requested', 'alice'), ('judgement_fable.on', 'requested', 'alice')])
+
+
+def test_a_workspaces_audit_row_lands_in_its_own_settings_partition_never_the_deployments() -> None:
+    """(8.00.00 review) A set inside a workspace is audited in ``WS#{ws}#SETTINGS#engineering`` (``AUDIT#`` sort key,
+    its registry row beside it), where the workspace's export and hard delete find it; nothing in ``AUDIT#engineering``."""
+    workspace, at = WorkspaceScope(WORKSPACE_ID), datetime(2026, 12, 30, 9, 0, tzinfo=UTC)
+    _audit(store.get_agents_table(), 'judgement_fable.on', 'requested', by='wendy', at=at, row_id='ab12cd34',
+           workspace=workspace)
+    partition = setting_partition('engineering', workspace)
+    rows = store.get_agents_table().query(KeyConditionExpression='pk = :pk',
+                                          ExpressionAttributeValues={':pk': partition})['Items']
+    assert ([(row['sk'], row['kind'], row['actor'], row['workspace_id']) for row in rows], _audits()) == (
+        [(f'AUDIT#{at.isoformat()}#ab12cd34#requested', 'judgement_fable.on', 'wendy', WORKSPACE_ID)], [])
 
 
 def test_a_get_after_turning_it_on_reads_the_stored_row(lambda_context: Any) -> None:
