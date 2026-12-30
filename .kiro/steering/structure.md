@@ -498,7 +498,7 @@ Plan mode adds to the `scrapers` pack: client write `run_source` (admin; → `PO
 | PUT | `/settings/design-system/integrations` | Set or clear the Figma and GitHub tokens (admin, write-only) |
 | POST | `/settings/design-system/references` | Add a reference, an upload (201 with a presigned PUT) or a website (admin) |
 | DELETE | `/settings/design-system/references/{ref_id}` | Remove a reference (admin) |
-| POST | `/settings/design-system/references/{ref_id}/refresh` | Read and summarise it again in the background → 202 (admin) |
+| POST | `/settings/design-system/references/{ref_id}/refresh` | Read and summarise it again in the background → 202 (admin); an upload's upload-complete call (after its presigned PUT), `409` `not_uploaded` with the reference failed when its file is not in the bucket |
 | POST | `/settings/design-system/references/{ref_id}/apply` | The design system merged with a reference's extracted design, as a draft: nothing is saved (admin) |
 | POST | `/settings/design-system/references/{ref_id}/logo` | A reference's logo candidate put into the draft `{logo_id, logo_url}`: nothing is saved (admin) |
 | GET/PUT | `/settings/my-briefing` (+ `GET …/brief`, `POST …/refresh`, `PUT …/cards`) | The caller's morning brief: preferences (email only to their own verified address), the newest brief, a rebuild now, cards marked seen / dismissed / acted (self only); with `X-Workspace-Id` the caller's rows in that workspace (`WS#{ws}#BRIEF`, any member, 8.00.00), without it the deployment's |

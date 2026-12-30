@@ -210,7 +210,14 @@ component whose name, description or a variant name names a hidden category is l
 
 A reference is one of `website` (a live page), `github`, `figma`, `html` (upload) or `screenshot` (upload).
 Each is processed in the background (`status` `pending` → `ready` | `error`) into a short
-`extracted_summary` (what prompts read) and, when anything was found, an **`extracted_design`**:
+`extracted_summary` (what prompts read) and, when anything was found, an **`extracted_design`**.
+A link is read from its `POST …/references`. An upload's create answers its presigned PUT; once the PUT ends, the
+client makes the **upload-complete call**, `POST …/references/{id}/refresh`: it checks the file is in the bucket (one
+HEAD) and starts the read. When the file is not there (the PUT failed, or the call came first), the reference is marked
+`error` with "The file did not arrive; add the reference again" and the answer is a `409` `not_uploaded`, with nothing
+read. The web app makes the call after every PUT, and offers **Fetch again** on an upload that is read or failed (it
+reads the file again). Before 8.00.00 the web app never made it, and an uploaded screenshot stayed `pending`
+("Reading…") until someone called the route by hand:
 
 ```
 {colors: [{name, value}], typography: [{role, family, size?, weight?}], spacing: [{name, value}],

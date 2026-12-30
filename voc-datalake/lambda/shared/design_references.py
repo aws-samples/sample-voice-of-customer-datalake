@@ -434,6 +434,30 @@ def upload_key(ref_id: str, ext: str, *, workspace: WorkspaceScope | None) -> st
     return f'{design_prefix(workspace)}{ref_id}.{ext}'
 
 
+#: The S3 error codes of an object that is not there (a HEAD answers '404'; a GET 'NoSuchKey').
+_MISSING_OBJECT_CODES: Final = ('NoSuchKey', '404', 'NotFound')
+#: An upload's refresh (its upload-complete call) when the file is not in the bucket: recorded on the reference and
+#: answered as a 409 ``not_uploaded`` by the settings API, nothing started.
+UPLOAD_NOT_ARRIVED: Final = 'The file did not arrive; add the reference again'
+UPLOAD_NOT_ARRIVED_CODE: Final = 'not_uploaded'
+
+
+def upload_landed(s3: Any, bucket: str, item: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
+    """Whether an upload reference's file is in ``bucket`` under ``workspace``'s design prefix (one HEAD, which the
+    role's GetObject on that prefix allows; its bucket listing makes a missing key a 404). A key outside the prefix,
+    or none, never landed; any other S3 error propagates."""
+    key = item.get('s3_key')
+    if not bucket or not isinstance(key, str) or not key.startswith(design_prefix(workspace)):
+        return False
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+    except ClientError as exc:
+        if exc.response.get('Error', {}).get('Code') in _MISSING_OBJECT_CODES:
+            return False
+        raise
+    return True
+
+
 def _read_upload(deps: ProcessDeps, item: dict) -> tuple[bytes, str]:
     key, kind = item.get('s3_key'), item.get('kind')
     if not isinstance(key, str) or not key.startswith(design_prefix(deps.workspace)):
@@ -441,7 +465,7 @@ def _read_upload(deps: ProcessDeps, item: dict) -> tuple[bytes, str]:
     try:
         obj = deps.s3.get_object(Bucket=deps.bucket, Key=key)
     except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') in ('NoSuchKey', '404', 'NotFound'):
+        if exc.response.get('Error', {}).get('Code') in _MISSING_OBJECT_CODES:
             raise ReferenceFetchError('The file has not been uploaded yet') from exc
         raise
     content_type = str(obj.get('ContentType')).split(';')[0].strip().lower()

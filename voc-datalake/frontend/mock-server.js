@@ -3543,8 +3543,16 @@ function routeDesignReference(req, url) {
   if (!reference) return [404, { success: false, error: 'Reference not found' }];
   if (req.method === 'DELETE' && !match[2]) { reference.status = 'archived'; return [200, { reference }]; }
   if (req.method === 'POST' && match[2]) {
+    // An upload's refresh is its upload-complete call (settings_handler.py `_require_uploaded`): no file, a 409 and
+    // the reference failed with the reason; nothing is read.
+    const isUpload = reference.kind === 'screenshot' || reference.kind === 'html';
+    if (isUpload && !reference.uploaded) {
+      const error = 'The file did not arrive; add the reference again';
+      Object.assign(reference, { status: 'error', error });
+      return [409, { success: false, error, code: 'not_uploaded' }];
+    }
     // Re-read: back to pending until the worker records the outcome (the next GETs, mock-design-extract.js).
-    Object.assign(reference, { status: 'pending', error: undefined });
+    Object.assign(reference, { status: 'pending', error: undefined, reading: true });
     return [202, { reference }];
   }
   return [405, { success: false, error: 'Method not allowed' }];
@@ -3661,7 +3669,8 @@ function handleMemoryContextRoutes(req, res, url, send) {
       const place = contextAt(uploadMatch[1] === 'logo' ? uploadMatch[2] : url.searchParams.get('place') ?? 'current') ?? deploymentContext;
       if (uploadMatch[1] === 'logo') place.designSystem.logo_url = '/kiro-ghost.svg';
       const reference = place.designSystem.references.find((r) => r.id === uploadMatch[2]);
-      if (reference) Object.assign(reference, { status: 'ready', extracted_summary: 'Uploaded in the mock: dark surfaces, purple accent.' });
+      // The file landed; the read starts only with the upload-complete call (POST …/refresh), as on the API.
+      if (reference) reference.uploaded = true;
       send(200, { success: true });
     });
     return true;

@@ -60,7 +60,8 @@ export function ReferencesPanel({ references, canEdit, apply, onLogoDrafted }: R
   const queryClient = useQueryClient()
   const [archiving, setArchiving] = useState<DesignReference | null>(null)
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: designSystemKey() })
-  const refresh = useMutation({ mutationFn: designSystemApi.refreshReference, onSuccess: invalidate })
+  // Settled, not only on success: an upload's refresh refused (409, its file never arrived) marked the row failed.
+  const refresh = useMutation({ mutationFn: designSystemApi.refreshReference, onSettled: invalidate })
   const archive = useMutation({
     mutationFn: designSystemApi.archiveReference,
     onSuccess: () => { setArchiving(null); invalidate() },
@@ -153,7 +154,8 @@ function ReferenceRow({ reference, canEdit, refreshing, onRefresh, onArchive, pr
 
 /**
  * Open link, and the edits (Fetch again, Archive) in the row's ⋯ menu: two controls a row (docs/kiro-design-system.md
- * rule 10). Fetch again is left out while the reference is being read.
+ * rule 10). Fetch again is left out while the reference is being read; an upload has it too once read or failed (it
+ * reads the uploaded file again: the retry of an upload that failed, 8.00.00).
  */
 function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Readonly<{
   reference: DesignReference
@@ -164,7 +166,7 @@ function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Re
 }>) {
   const { t } = useTranslation('settings')
   const linkHref = httpHref(reference.url)
-  const canRefresh = !UPLOAD_KINDS.has(reference.kind) && !refreshing && reference.status !== 'pending'
+  const canRefresh = !refreshing && reference.status !== 'pending'
   const entries: RowMenuEntry[] = [
     ...(canRefresh ? [{ kind: 'action' as const, id: 'refresh', label: t('designSystem.refresh'), icon: RefreshCw, onSelect: onRefresh }] : []),
     { kind: 'action', id: 'archive', label: t('designSystem.archive'), icon: Archive, onSelect: onArchive },

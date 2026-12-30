@@ -2249,6 +2249,18 @@ def _record_refresh_start_failure(table, ref_id: str, error_type: str, workspace
         workspace=workspace)
 
 
+def _require_uploaded(table, item: dict, workspace: WorkspaceScope | None) -> None:
+    """An upload's refresh is its upload-complete call: the file must be in the bucket. When it is not (the call came
+    before the PUT, or the PUT failed), the reference is marked failed with the reason, so it never stays "Reading…",
+    and the answer is a 409 ``not_uploaded``; nothing is started (no model call)."""
+    if design_references.upload_landed(get_s3_client(), RAW_DATA_BUCKET, item, workspace=workspace):
+        return
+    now = now_iso()
+    design_references.record_outcome(table, item['id'], design_references.error_outcome(
+        design_references.UPLOAD_NOT_ARRIVED, now), now, workspace=workspace)
+    raise ConflictError(design_references.UPLOAD_NOT_ARRIVED, code=design_references.UPLOAD_NOT_ARRIVED_CODE)
+
+
 def _upload_target(item: dict, size_bytes: int) -> dict:
     url = get_s3_client().generate_presigned_url(
         ClientMethod='put_object',
@@ -2289,8 +2301,9 @@ def _require_public_url(url: str) -> None:
 @app.post("/settings/design-system/references")
 @tracer.capture_method
 def create_design_reference_route():
-    """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT;
-    call ``…/refresh`` once uploaded). Figma/GitHub → 201 ``{reference}`` with the
+    """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT), then the client calls
+    ``…/refresh`` once the PUT ends: that is the upload-complete call, which checks the file landed (409
+    ``not_uploaded`` and the reference failed otherwise) and starts the read. Figma/GitHub → 201 ``{reference}`` with the
     fetch + AI summary started in the background (poll GET /settings/design-system). In a workspace (its admins)
     the row, the upload and what the read copies are the workspace's, a website's capture included (part 2b)."""
     scope = _require_design_admin()
@@ -2327,13 +2340,16 @@ def create_design_reference_route():
 @tracer.capture_method
 def refresh_design_reference_route(ref_id: str):
     """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``; in a workspace, its own
-    reference (another scope's id is the 404 of one that exists nowhere), a website's read by the capture there."""
+    reference (another scope's id is the 404 of one that exists nowhere), a website's read by the capture there. For an
+    upload it is also the upload-complete call: a file not in the bucket is the 409 ``not_uploaded`` (``_require_uploaded``)."""
     scope = _require_design_admin()
     workspace = scope.workspace
     table = _configured_table()
     item = _reference_or_404(table, ref_id, workspace)
     if item.get('status') == 'archived':
         raise ConflictError('Restore is not supported; add the reference again')
+    if item.get('kind') in company_context.UPLOAD_KINDS:
+        _require_uploaded(table, item, workspace)
     table_view(workspace, table).update_item(
         company_context.reference_key(ref_id, workspace=workspace),
         UpdateExpression='SET #st = :pending, #u = :u REMOVE #e',
