@@ -247,7 +247,7 @@ def tsc  stream,stream-static               "tsc: stream Lambda"                
 def tsc  cdk,cdk-static                     "tsc: CDK app"                       'cd "$CDK" && npx tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile "$TSC_CACHE/cdk.tsbuildinfo"'
 def tsc  cdk,cdk-static                     "tsc: CDK scripts + configs"         'cd "$CDK" && npx tsc -p tsconfig.tools.json'
 def lint cdk,cdk-static                     "eslint: CDK app"                    'cd "$CDK" && npx eslint . --max-warnings 0 --concurrency "$VALIDATE_ESLINT_CONCURRENCY"'
-def lint frontend,frontend-static           "eslint: frontend"                   'cd "$FRONTEND" && npx eslint . --max-warnings 0 --concurrency "$VALIDATE_ESLINT_CONCURRENCY"'
+def lint frontend,frontend-static           "eslint: frontend"                   'cd "$FRONTEND" && NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=6144" npx eslint . --max-warnings 0 --concurrency "$VALIDATE_ESLINT_CONCURRENCY"'
 def lint stream,stream-static               "eslint: stream Lambda"              'cd "$STREAM" && npx eslint . --max-warnings 0 --concurrency "$VALIDATE_ESLINT_CONCURRENCY"'
 # The gate code itself (eslint-rules/eslint.config.mjs): no package config can reach outside its directory.
 def lint repo,cdk,cdk-static                 "eslint: gate rules (eslint-rules/)"  'cd "$ROOT/eslint-rules" && "$CDK/node_modules/.bin/eslint" . --max-warnings 0'
