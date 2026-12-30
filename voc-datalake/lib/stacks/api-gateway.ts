@@ -510,7 +510,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
         // request costs three operations: a get_item for the form, an optional
         // conditional update_item to anchor its brand (_anchor_form_brand), and
         // an SQS send_message. It never writes the feedback table — and cannot:
-        // this role holds feedbackTable.grantReadData only (see above).
+        // this role reads voc-feedback with one Query per form partition only
+        // (grantExactReads in api-engagement-lambdas.ts) and holds no write on it.
         //
         // The write happens in lambda/processor/handler.py, off the queue, and
         // it does not arrive alone: each enqueued record drives Comprehend
