@@ -1,18 +1,22 @@
-"""The write contract (TENETS.md D4, D6; 8.00.00, G139): every REST write of the projects, documents, settings, boards
-and forms APIs records who or what made it and with which version (shared/write_audit.py), and nothing lets a new
-write path skip it.
+"""The write contract (TENETS.md D4, D6; 8.00.00, G136 and G139): every REST write of the API records who or what made
+it and with which version (shared/write_audit.py), and nothing lets a new write path skip it.
 
 The test reads the handlers with ``ast``, as test_route_admin_gates.py does, and holds them to three tables:
 
-* ``AUDITED``: the handlers whose every accepted write gets a write audit row. Each must install
-  ``write_audit.middleware`` with ``app.use`` (module-level, so a route added later is covered with no edit of its
-  own); every mutating route of the handler and of the routers it includes must map to a deployment table by the
-  middleware's ``tables``; each of its ``reads`` must be a POST route it serves; and each route argument must be an id
-  (``ID_ARGS``, written) or a capability (shared/write_audit.py ``CAPABILITY_ARGS``, never written).
+* ``AUDITED``: the handlers whose every accepted write gets a write audit row (since 8.00.00, G139, every API but the
+  two below). Each must install ``write_audit.middleware`` with ``app.use`` (module-level, so a route added later is
+  covered with no edit of its own); every mutating route of the handler and of the routers it includes must map to a
+  deployment table by the middleware's ``tables``; each of its ``reads`` must be a POST route it serves; and each route
+  argument must be an id (``ID_ARGS``, written), a capability (shared/write_audit.py ``CAPABILITY_ARGS``) or possibly
+  personal data (``PERSONAL_ARGS``), neither ever written.
 * ``READ_ONLY``: handlers with no mutating route (checked).
-* ``OWN_RECORD``: every other handler, with the record its writes keep today (outside G136's scope).
+* ``OWN_RECORD``: the two that record their writes themselves, by decision: the ballots API (a room vote's open and
+  close, ``record_scoped_write``, checked) and the global MCP endpoint (no write of its own: each tool calls a domain
+  API, which records it).
 
-A new handler in none of them fails, and so does a table entry naming a handler that no longer exists.
+A new handler in none of them fails, and so does a table entry naming a handler that no longer exists. The job workers
+are the documented exception (D6): their writes are named by their job's id in the row of the route that started them
+(``WORKERS`` below).
 """
 from __future__ import annotations
 
@@ -169,6 +173,19 @@ def test_every_handler_is_classified_once_and_every_entry_exists():
 @pytest.mark.parametrize('name', sorted(READ_ONLY))
 def test_a_read_only_handler_has_no_mutating_route(name):
     assert _handler_routes(name) == []
+
+
+def test_only_the_two_decided_handlers_keep_their_own_record():
+    """(8.00.00, G139) Every other API installs the write audit: a new exception is a decision, made here."""
+    assert sorted(OWN_RECORD) == ['ballots_handler', 'mcp_global_handler']
+    assert all(reason.strip() for reason in OWN_RECORD.values())
+
+
+def test_the_ballots_api_writes_its_room_vote_rows_itself():
+    calls = [node for node in ast.walk(_tree(API_DIR / 'ballots_handler.py')) if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute) and node.func.attr == 'record_scoped_write'
+             and isinstance(node.func.value, ast.Name) and node.func.value.id == 'write_audit']
+    assert calls, 'the ballots API no longer writes a room vote\'s audit row (shared/write_audit.py record_scoped_write)'
 
 
 @pytest.mark.parametrize('name', sorted(AUDITED))

@@ -694,25 +694,35 @@ Projects UI/API → Jobs → Bedrock → Projects table + S3 artifact assets
 ## Write audit
 
 Since 8.00.00 (TENETS.md D4) every accepted REST write (a POST, PUT, PATCH or DELETE that answered 2xx, by a
-signed-in caller) of the projects API (projects, documents, the Documents Library, review links, the company personas,
-prioritization), the settings API, the engagement API (feedback boards and participants) and the feedback forms API
-leaves one audit row, written by one middleware each handler installs (`lambda/shared/write_audit.py`):
+signed-in caller) of every API leaves one audit row, written by one middleware each handler installs
+(`lambda/shared/write_audit.py`): the projects API (projects, documents, the Documents Library, review links, the
+company personas, prioritization), the settings API, the engagement API (feedback boards and participants) and the
+feedback forms API, and (G139) the chat, workspaces, users, agents, memory, Radar, integrations, scrapers, manual
+import, S3 import, data explorer, feedback edit, logs and MCP tokens APIs. Two keep a record of their own by decision:
+the ballots API writes a room vote's open and close row itself, its actor's kind alone
+([prioritization](prioritization.md)), and the global MCP endpoint writes nothing of its own (each tool calls a domain
+API as the token's minter, which records it). The job workers write no row of their own: a started job is named by its
+`job_id` in the row of the route that started it (TENETS.md D6).
+
+| Field | Holds |
 
 | Field | Holds |
 |-------|-------|
 | `kind` | `write` |
 | `operation` | the route as declared, `PUT /projects/<project_id>` |
-| `target` | the route's ids by name, and a started job's `job_id`; a review link's id (a capability) never |
+| `target` | the route's ids by name, and a started job's `job_id`; a review link's id (a capability) and a user pool username (it can be an address) never |
 | `actor` | `{sub, kind}`: a person, an admin, an agent, an MCP token or a plan step (with its `plan_id`); never an email |
 | `version` | the app release that made the write (`APP_VERSION`) |
 | `status`, `scope`, `at` | the answer's status; the workspace id, `deployment` or `unattributed`; when |
 
 A workspace's write goes to its own `AUDIT#WS#{ws}` in voc-workspaces, which its export carries (the `audit` entity)
 and its hard delete keeps; the deployment's to `AUDIT#write#{YYYY-MM-DD}` in the table of the API's rows
-(voc-projects, voc-aggregates, voc-feature-requests or voc-participants). No row holds a request's or an answer's
-content, and none expires. An erasure by email does not touch them: they name Cognito subs, never addresses. The
+(voc-projects for the projects and MCP tokens APIs, voc-feature-requests or voc-participants for the engagement API,
+voc-conversations for the chat API, voc-workspaces for the workspaces API's platform routes, voc-aggregates for every
+other). No row holds a request's or an answer's content, and none expires. An erasure by email does not touch them: they name Cognito subs, never addresses. The
 read POSTs (a project's chat context, the persona wizards' preview, the evidence pack, the library's context, a model
-test) and the public widget and unsubscribe routes leave none. A row that cannot be written never fails its write:
+test, a memory retrieve, a workflow's validation, an import's column detection) and the public routes (the widget,
+unsubscribe, the OAuth client's own calls) leave none. A row that cannot be written never fails its write:
 it is logged and counted in the `WriteAuditFailures` metric (namespace `VoC`). `lambda/api/test/test_write_audit_contract.py`
 fails for a new API handler or route argument outside the contract.
 

@@ -1,11 +1,13 @@
-"""One audit row per accepted write of the projects, documents, settings, boards and forms APIs (TENETS.md D4).
+"""One audit row per accepted REST write of every API (TENETS.md D4; 8.00.00, G136 and G139).
 
 D4: every write records who or what made it, when, and with which version. A feedback item's in-place change
 already does (shared/silver_provenance.py), and so does a delete (shared/delete_audit.py); this module records every
-other REST write of the API Lambdas that serve projects and their documents (api/projects_handler.py), the settings
-(api/settings_handler.py), the feedback boards and participants (api/engagement_handler.py) and the feedback forms
-(api/feedback_form_handler.py). Each handler installs ``middleware`` once (``app.use``), so a route added later is
-recorded with no edit of its own; lambda/api/test/test_write_audit_contract.py holds every handler to it (G139).
+other REST write of the API Lambdas. Each handler installs ``middleware`` once (``app.use``), so a route added later is
+recorded with no edit of its own; lambda/api/test/test_write_audit_contract.py holds every handler to it: the projects,
+settings, engagement (boards and participants) and feedback forms APIs since G136, and since G139 every other one but
+two decided exceptions, the ballots API (below) and the global MCP endpoint, which writes nothing of its own (each tool
+calls a domain API, which records it). The job workers write no row of their own: the route that started a job names it
+by its ``job_id`` (D6).
 
 A write is a POST, PUT, PATCH or DELETE that answered 2xx, made by a signed-in caller (a public route's anonymous
 call, a widget's submit or a one-click unsubscribe, names no one and is not recorded: the response it stores is the
@@ -38,9 +40,10 @@ workspace resolves, the same scope that tags its log lines):
 - a workspace's write: that workspace's own audit, ``AUDIT#WS#{ws}`` in voc-workspaces (shared/workspace.py
   ``audit_key``), beside its entry, membership and delete records (the X5 precedent), so the workspace's export carries
   it (its ``audit`` entity, jobs/workspace_export/entities.py) and its hard delete keeps it (as every ``AUDIT#WS#`` row);
-- the deployment's: ``AUDIT#write#{YYYY-MM-DD}`` (one partition a day) in the table that holds the handler's rows
-  (``tables``: voc-projects, voc-aggregates, voc-feature-requests or voc-participants), as ``AUDIT#delete`` is; a
-  request no workspace resolved for is the deployment's, its row's ``scope`` ``unattributed``.
+- the deployment's: ``AUDIT#write#{YYYY-MM-DD}`` (one partition a day) in the table the handler names (``tables``:
+  voc-projects, voc-aggregates, voc-feature-requests, voc-participants, voc-conversations or voc-workspaces), as
+  ``AUDIT#delete`` is; a request no workspace resolved for is the deployment's, its row's ``scope`` ``unattributed``.
+  Each role that puts them is named their writer by lib/utils/audit-row-guard.ts (lib/utils/write-audit-grants.ts).
 
 The sort key is ``{at}#{random}`` (shared/workspace.py ``audit_sort_key``) and each row is put only if new
 (shared/audit_rows.py ``put_new_audit_row``); no row carries a ``ttl``: an audit trail never expires.
