@@ -30,7 +30,6 @@ import {
 } from '@aws-sdk/client-bedrock-runtime';
 import { currentAttribution, logBedrockUsage } from '../lib/usage-meter.js';
 import { countTokens, refuseOverCap } from '../lib/workspace-token-cap.js';
-import { capOutputTokens } from './custom-models.js';
 import { invocationModelId, takesThinkingBudget } from './model-override.js';
 import { CHAT_SURFACE_DEFAULT } from './model-fallback.js';
 import { MAX_OUTPUT_TOKENS } from '../history-budget.js';
@@ -115,7 +114,7 @@ function buildTools(tools: Tool[] | undefined, cache: boolean): Tool[] | undefin
 
 /**
  * Whether the model takes a tool result's `status` and a replayed `reasoningContent` block: Claude and Nova do; any
- * other model a deployment adds (`-c customModels`: Llama, an imported model) is sent neither, so a tool round with an
+ * other model is sent neither, so a tool round with an
  * error, or a turn replayed after a Claude one, never fails on a field it does not know (7.66.00). An error's result
  * text still says so ("Error: …").
  */
@@ -166,11 +165,9 @@ export async function* converseStream(
     messages: cache ? withMessageCachePoint(messages, params.cacheMessageIndex) : messages,
     system: buildSystem(params, cache),
     toolConfig: toolList ? { tools: toolList } : undefined,
-    // A custom model's own output cap (custom-models.ts); a Claude's is above the stream's.
-    inferenceConfig: { maxTokens: capOutputTokens(resolvedModel, maxTokens) },
+    inferenceConfig: { maxTokens },
     // Models with always-on adaptive thinking (Sonnet 5 / 5.5) reject an
-    // explicit budget — omit the field and let their thinking run automatically;
-    // a custom model gets none (Anthropic's field).
+    // explicit budget — omit the field and let their thinking run automatically.
     ...(takesThinkingBudget(resolvedModel)
       ? {
           additionalModelRequestFields: {

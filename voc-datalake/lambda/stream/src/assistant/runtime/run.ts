@@ -22,10 +22,8 @@ import type {
   WebSourceRef,
 } from '../types.js';
 import { resolveChatModelId } from '../../bedrock/converse-stream.js';
-import { chatModelForAttachments, checkedStart } from '../../bedrock/model-fallback.js';
+import { checkedStart } from '../../bedrock/model-fallback.js';
 import type { Verdicts } from '../../bedrock/model-pick.js';
-import { customContextWindow, shownModelId } from '../../bedrock/custom-models.js';
-import { historyBudgetFor } from '../../history-budget.js';
 import { ValidationError } from '../../lib/errors.js';
 import { attributeFrom } from '../../lib/usage-meter.js';
 import { ProjectAccessLedger } from '../tools/project-access.js';
@@ -35,7 +33,7 @@ import { events, type Emitter } from './emitter.js';
 import { NoModelAvailableError, isClientError, toRunError } from './errors.js';
 import { extractCallerClaims, getBodyText, isAdminCaller, type LambdaEvent } from './event.js';
 import { flatTurnsToBedrock, flattenHistory } from './flatten.js';
-import { enforceLimits, isUserMessage, lastUserIndex, parseForwardedProps, parseRunAgentInput, partsOf, textOfParts } from './input.js';
+import { enforceLimits, isUserMessage, lastUserIndex, parseForwardedProps, parseRunAgentInput, textOfParts } from './input.js';
 import { runAgentLoop, type ConverseFn } from './loop.js';
 import { briefForRun, buildCompanyBlock, type LoadCompanyBrief } from './company-brief.js';
 import { restrictionForRun, type LoadCategoryRestriction } from './category-restriction.js';
@@ -148,8 +146,6 @@ interface ConversationInput {
   dataBlocks: readonly (string | undefined)[];
   /** Library files attached to the newest user message (library-mentions.ts), after the person's own. */
   documents: readonly ContentBlock[];
-  /** The run's chat model: a custom one's window sizes the replayed history (history-budget.ts). */
-  modelId: string;
 }
 
 /** A project's personas and documents are mentioned on its page only; a library item on any page. */
@@ -215,8 +211,8 @@ async function libraryForRun(deps: RuntimeDeps, props: ForwardedProps, user: Use
   });
 }
 
-function buildConversation({ split, resume, toolset, dataBlocks, documents, modelId }: ConversationInput): Conversation {
-  const history = flatTurnsToBedrock(flattenHistory(split.before, historyBudgetFor(customContextWindow(modelId))));
+function buildConversation({ split, resume, toolset, dataBlocks, documents }: ConversationInput): Conversation {
+  const history = flatTurnsToBedrock(flattenHistory(split.before));
   const structured = split.idsValid && split.toolNames.every((name) => toolset.byName.has(name));
   const tail = buildTail(split.user, split.after, resume, structured ? 'structured' : 'text');
   const fallback = structured && tail.hasToolCalls ? buildTail(split.user, split.after, resume, 'text') : undefined;
@@ -313,17 +309,13 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   const pageToolset = deps.getToolset({ page, isAdmin, deploymentAdmin, webSearch, alsoInclude: split.toolNames });
   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
   // deployment's chat model, as anyone's.
-  const asked = chatModelForAttachments(
-    resolveChatModelId(await deps.resolveModel(claims['voc:workspace'])),
-    partsOf(split.user.content).some((part) => part.type !== 'text'));
+  const asked = resolveChatModelId(await deps.resolveModel(claims['voc:workspace']));
   // (the model check: the chat is a run, refused before any model call when no model of its walk passes, after its
-  // membership refusal; a pick that stopped passing runs on the walk's first model; the attachments' swap first, so the
-  // walk judges the model sent)
+  // membership refusal; a pick that stopped passing runs on the walk's first model)
   const verdicts = await deps.checkVerdicts(claims['voc:workspace']);
   const modelId = checkedModel(asked, verdicts);
   // Packs never change below (only project write tools can be dropped), so the context event goes out first.
-  // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)
-  emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
+  emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: modelId, webSearch }));
   const readScope = readScopeFor(session, claims);
   const ctx: AssistantRunContext = {
     // The web search the run offers (asked for and configured), which the tools read as props.useWebSearch.
@@ -370,7 +362,6 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
       library.block,
     ],
     documents: library.documents,
-    modelId,
   });
   console.log(JSON.stringify({
     event: 'assistant_run', page: page.kind, packs: toolset.packs, model: modelId,

@@ -3,14 +3,10 @@
  * refused before any model call (after its membership check), with the check's words and the code `model_unavailable`
  * (so the chat shows its own words and a link to Administration -> AI models), counted `ModelRefused`; a pick that
  * stopped passing runs on the walk's first model (the chat default's line, newest first), counted `ModelCheckFall` and
- * logged once per container; the attachments' swap is judged after it; the capacity walk takes only usable models; with
- * no check, every model.
+ * logged once per container; the capacity walk takes only usable models; with no check, every model.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { EventType } from '@ag-ui/core';
-import { CUSTOM_MODELS_ENV } from '../../bedrock/custom-models.js';
 import { modelCheckCounts as counts } from './__fixtures__/model-check-counts.js';
 import { NO_MODEL, type Verdicts } from '../../bedrock/model-pick.js';
 import { parseLambdaEvent } from './event.js';
@@ -28,10 +24,6 @@ const HAIKU55 = 'global.anthropic.claude-haiku-5-5';
 const HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
 const OPUS55 = 'global.anthropic.claude-opus-5-5';
 const EVERY_CHAT_MODEL = [SONNET55, SONNET5, SONNET46, HAIKU55, HAIKU45];
-/** A custom model of the CDK's fixture registry that the chat may run, and that reads no attachments. */
-const LLAMA = 'us.meta.llama3-3-70b-instruct-v1:0';
-const REGISTRY = readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'lib', 'test-support', 'custom-models-env.json'),
-  'utf8');
 
 /** Every Bedrock call by model: a model in `failing` is throttled, the others answer. */
 function triedModels(h: Harness, failing: readonly string[] = []): string[] {
@@ -94,21 +86,6 @@ describe('runAssistant — the model check', () => {
     checked(h, { [OPUS55]: false });
     await run(runBody(), h);
     expect([tried, counts()]).toStrictEqual([[SONNET55], [['ModelCheckFall', 'chat']]]);
-  });
-
-  it('judges the model the attachments\' swap sends, not the pick it swapped', async () => {
-    vi.stubEnv(CUSTOM_MODELS_ENV, REGISTRY);
-    try {
-      const h = harness([]);
-      const tried = triedModels(h);
-      h.deps.resolveModel = () => Promise.resolve(LLAMA);
-      checked(h, { [LLAMA]: false });
-      const image = { type: 'image', source: { type: 'data', value: 'aGk=', mimeType: 'image/png' } };
-      await run(runBody({ messages: [{ id: 'u1', role: 'user', content: [{ type: 'text', text: 'see' }, image] }] }), h);
-      expect([tried, counts()]).toStrictEqual([[SONNET55], []]);
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 
   it('logs a fall once per container and counts it every run', async () => {

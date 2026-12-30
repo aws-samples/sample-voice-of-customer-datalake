@@ -12,9 +12,7 @@
  * The allowlist and the adaptive-thinking capability set MIRROR
  * lambda/shared/model_config.py and are enforced here too, so a tampered DB
  * value can't steer inference to an arbitrary model. The Python lockstep tests
- * read this file and assert the allowlist matches. A per-surface pick may also
- * name one of the deployment's own models (7.65.00, custom-models.ts) that
- * declares the surface and calls tools; the other levels stay Claude.
+ * read this file and assert the allowlist matches.
  *
  * Inside a workspace (8.00.00, every feature per workspace; LOCKSTEP with lambda/shared/model_config.py
  * `_workspace_picks` and shared/model_picks.py `deployment_floor`) the picks are that workspace's,
@@ -28,7 +26,6 @@ import { GetCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 
 import { WORKSPACE_ID } from '../lib/workspace-id.js';
-import { customModel, streamCustomModel } from './custom-models.js';
 import { CHECK_KEY, ofThisRelease, releaseNow, verdictsOf, type Verdicts } from './model-pick.js';
 
 const settingsRecordSchema = z.record(z.string(), z.unknown());
@@ -83,10 +80,10 @@ export function usesAdaptiveThinking(modelId: string): boolean {
   return ADAPTIVE_THINKING_IDS.has(modelId);
 }
 
-/** True when a request may carry an explicit `thinking` budget: not an adaptive-thinking Claude, never a custom
- *  model (Anthropic's field). Mirrors model_config.py::takes_thinking_budget. */
+/** True when a request may carry an explicit `thinking` budget: not an adaptive-thinking Claude. Mirrors
+ *  model_config.py::takes_thinking_budget. */
 export function takesThinkingBudget(modelId: string): boolean {
-  return !usesAdaptiveThinking(modelId) && customModel(modelId) === undefined;
+  return !usesAdaptiveThinking(modelId);
 }
 
 const CACHE_TTL_MS = 60_000;
@@ -270,7 +267,7 @@ export async function resolveModelOverride(
   const surfaces = settingsRecordSchema.safeParse(item.surfaces);
   if (surfaces.success) {
     const picked = surfaces.data[surface];
-    const perSurface = streamCustomModel(picked, surface) ?? allowlisted(picked);
+    const perSurface = allowlisted(picked);
     if (perSurface) return perSurface;
   }
   return allowlisted(item.model_id) ?? allowlisted(item[DEPLOYMENT_DEFAULT]);

@@ -6,7 +6,6 @@
 import { ConverseCommand, type ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 
 import { meteredConverse } from './converse-stream.js';
-import { capOutputTokens } from './custom-models.js';
 import { invocationModelId, usesAdaptiveThinking } from './model-override.js';
 import { tokenCount } from '../lib/usage-meter.js';
 
@@ -35,9 +34,9 @@ export interface TextAnswer {
 }
 
 /** The output tokens a short call to `modelId` may spend at most for `maxTokens` of answer: `THINKING_HEADROOM_TOKENS`
- *  more for an adaptive-thinking model, a custom model's own cap below it. */
+ *  more for an adaptive-thinking model. */
 export function answerTokenCap(modelId: string, maxTokens: number): number {
-  return capOutputTokens(modelId, maxTokens + (usesAdaptiveThinking(modelId) ? THINKING_HEADROOM_TOKENS : 0));
+  return maxTokens + (usesAdaptiveThinking(modelId) ? THINKING_HEADROOM_TOKENS : 0);
 }
 
 /** One short Converse call's text and tokens: `system` and `user` to `modelId` (on the wire under the deployment's

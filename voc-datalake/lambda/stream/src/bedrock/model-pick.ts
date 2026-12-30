@@ -11,7 +11,7 @@
  * - **A model the row holds** is usable if it passes, if its status is transient (the check could not read it), or if
  *   its quota is not listed (lasting, but no evidence it cannot be called). It is not usable only for a lasting
  *   failure (no access, not subscribed, not in the region, no quota).
- * - **A model the row does not hold** (a custom model, never checked) is usable.
+ * - **A model the row does not hold** (an id the check never held) is usable.
  * - **The walk:** the resolved model and the surface's capacity fallback order, each only if usable; when the resolved
  *   model itself is not usable (a pick that stopped passing), the surface's home line first (its default's line),
  *   newest first (the highest `rank`), each of those line-mates in `allowed`, then the chain. `home` undefined: no
@@ -111,7 +111,7 @@ export function usable(verdicts: Verdicts, modelId: string): boolean {
   return verdicts === undefined || !Object.hasOwn(verdicts, modelId) || verdicts[modelId] === true;
 }
 
-/** `modelId`'s line, newest first, itself included (none for a model with no line: a custom model). */
+/** `modelId`'s line, newest first, itself included (none for a model with no line). */
 function lineMates(modelId: string, ranked: Readonly<Record<string, readonly [string, number]>>): string[] {
   const line = Object.hasOwn(ranked, modelId) ? ranked[modelId] : undefined;
   if (line === undefined) return [];

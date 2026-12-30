@@ -11,7 +11,6 @@
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { EventType, type StepFinishedEvent, type StepStartedEvent } from '@ag-ui/core';
 import { answerText } from '../../../bedrock/answer-text.js';
-import { capOutputTokens } from '../../../bedrock/custom-models.js';
 import { invocationModelId, takesThinkingBudget } from '../../../bedrock/model-override.js';
 import { isSupportedLanguage, type SupportedLanguage } from '../../../context/language.js';
 import { buildSinglePersonaPrompt } from '../../../context/persona-prompt.js';
@@ -79,7 +78,7 @@ export function personaConverseCommand(modelId: string, systemPrompt: string, qu
     system: [{ text: systemPrompt }],
     messages: [{ role: 'user', content: [{ text: question }] }],
     // Temperature is never sent (adaptive models reject it; it is not needed here).
-    inferenceConfig: { maxTokens: budget ? PERSONA_MAX_TOKENS + PERSONA_THINKING_BUDGET : capOutputTokens(modelId, PERSONA_MAX_TOKENS) },
+    inferenceConfig: { maxTokens: budget ? PERSONA_MAX_TOKENS + PERSONA_THINKING_BUDGET : PERSONA_MAX_TOKENS },
     ...(budget
       ? { additionalModelRequestFields: { thinking: { type: 'enabled', budget_tokens: PERSONA_THINKING_BUDGET } } }
       : {}),
