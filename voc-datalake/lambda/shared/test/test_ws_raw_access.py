@@ -98,7 +98,8 @@ S3_RESOURCES: Final = frozenset({'Object', 'Bucket'})
 #: The layer's private handle (shared/ws_repo.py ``WorkspaceTable``): any use of it elsewhere is raw access.
 LAYER_PRIVATE: Final = '_unscoped_table'
 #: The data path's table getters (shared/tables.py): a table they return is reached without the layer. The projects'
-#: and jobs' too (phase 3: projects move under their workspace once the layer has scoped transactions).
+#: and jobs' too: a workspace's projects and jobs are reached through the layer (``ws_table``) since 8.00.00, so what
+#: these count is the deployment's own scope and the rows the tables keep deployment-wide (MCP tokens, job rows).
 RAW_GETTERS: Final = frozenset({'get_feedback_table', 'get_aggregates_table', 'cached_table', 'get_projects_table',
                                 'get_jobs_table'})
 #: The ingestors' deployment-wide table (shared/ingest_tables.py): built directly, or asked for with no scope.
@@ -658,9 +659,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # move, the acting admin's check), like a workspace's creation; no data-path key.
     'lambda/shared/workspace_rename.py': (0, {'meta.client': 1, 'transact': 1}),
     # The projects' and jobs' tables (get_projects_table, get_jobs_table) and the PROJECT# / TYPE#PROJECT keys,
-    # counted since phase 3's project key builder (shared/project_keys.py): the projects, their jobs and
-    # every reader of those tables move with projects (phase 3), the MCP tokens' and grants' rows in them
-    # included.
+    # counted since the project key builder (shared/project_keys.py): since 8.00.00 a workspace's projects and jobs
+    # go through the layer, and these counts are the deployment's own scope and the rows kept deployment-wide (the
+    # MCP tokens' and grants' rows included).
     # The platform's listing of workspaces (the control plane), to sweep each workspace's memories.
     'lambda/memory/retention/handler.py': (0, {'Table': 1}),
     'lambda/api/mcp_global_handler.py': (3, {'get_jobs_table': 2, 'get_projects_table': 3}),
