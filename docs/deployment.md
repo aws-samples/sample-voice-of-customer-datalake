@@ -2152,6 +2152,35 @@ It adds that one attribute and changes nothing else (no content, version or id; 
 is left, and a second `--apply` marks none. The table is the core stack's `ProjectsTableName` output, or
 `--projects-table`.
 
+### Upgrading to 8.00.00: the avatar thumbnails backfill
+
+Since 8.00.00 a new persona avatar is stored with a 256 px WebP copy that the app shows
+([project-workspace.md](project-workspace.md), "Thumbnails"); an avatar made earlier still names its 1536 px original.
+Run the one-off backfill once after deploying 8.00.00 (from `voc-datalake/`, with credentials for the target account;
+it needs Pillow, `pip install -r lambda/layers/signing-deps/requirements.txt`). It finds every persona row, a project's
+and a company persona's, of the deployment and of every workspace, whose `avatar_url` names an original under the
+persona's own prefix and no thumbnail, makes the thumbnail with the generator's function (`shared/avatar.py`
+`store_thumbnail`) beside the original with the original's owner stamp, and sets the row's `avatar_url` to it only
+while the row still names that original:
+
+```bash
+# Dry run (default): counts the personas without a thumbnail and why the others are left. Writes nothing.
+.venv/bin/python scripts/projects/backfill_avatar_thumbnails.py --region us-east-1
+
+# Apply: store each thumbnail, then point its row at it (conditional on the row naming the same original).
+.venv/bin/python scripts/projects/backfill_avatar_thumbnails.py --region us-east-1 --apply --operator <your id>
+```
+
+`--workspace ws_…` takes one workspace's personas only. The original is never overwritten or deleted, and nothing is
+deleted. A persona regenerated or edited meanwhile is left (its new avatar has its own thumbnail); the copy made for it
+stays beside its original until the next regeneration's or the persona's delete sweeps them. It leaves, counted, an
+avatar on a legacy flat key (`avatars/{id}.png`), an original gone or without an owner stamp, or stamped for another
+container: those keep their original until regenerated. Safe to interrupt and re-run: a thumbnail an earlier run
+stored is reused, and a second `--apply` changes nothing. It costs one Scan of voc-projects (persona rows' keys and
+avatars), a HEAD per candidate, and per persona it points one GetObject (1-2 MB), one PutObject (about 10 KB) and one
+conditional UpdateItem. The table is the core stack's `ProjectsTableName` output, or `--projects-table`; the bucket
+its `RawDataBucketName`, or `--bucket`.
+
 ### Upgrading from 7.09.05 or earlier: the workspace counters' and the plans' registry backfills
 
 Since 8.00.00 no operator step is needed: voc-retention runs both backfills itself

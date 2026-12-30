@@ -658,7 +658,7 @@ def _store_avatar_image(
     # Earlier images are NOT removed here: the persona row still names one of
     # them until the caller saves this URL. A regeneration sweeps them after
     # its update (delete_superseded_avatars); a new persona has none.
-    thumbnail = _store_thumbnail(s3_client, image_data, s3_key, s3_bucket, owner_metadata)
+    thumbnail = store_thumbnail(s3_client, image_data, s3_key, s3_bucket, owner_metadata)
     return f"s3://{s3_bucket}/{thumbnail or s3_key}"
 
 
@@ -672,11 +672,12 @@ def _put_avatar_object(s3_client, s3_bucket: str, key: str, body: bytes, image_f
     )
 
 
-def _store_thumbnail(s3_client, image_data: bytes, original_key: str, s3_bucket: str,
+def store_thumbnail(s3_client, image_data: bytes, original_key: str, s3_bucket: str,
                      owner_metadata: dict[str, str]) -> str | None:
     """Store the 256 px copy of an avatar beside its original (shared/avatar_thumbnail.py) with the same owner
     stamp; its key, the one the persona row names and the app shows. None (logged) when no thumbnail was made or its
-    upload failed: the row names the original, as before 8.00.00. The original is never touched."""
+    upload failed: the row names the original, as before 8.00.00. The original is never touched. Also the backfill's
+    (scripts/projects/backfill_avatar_thumbnails.py) for avatars made before 8.00.00, so both make the same copy."""
     thumbnail = make_thumbnail(image_data)
     if thumbnail is None:
         logger.info(f"[PERSONA_AVATAR] No thumbnail for {original_key}: the original is shown")
