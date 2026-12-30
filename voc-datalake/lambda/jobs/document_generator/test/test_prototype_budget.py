@@ -10,6 +10,9 @@ import pytest
 
 from jobs.document_generator import handler as H
 from shared.prompt_budget import prompt_char_budget
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 PROJECT, JOB = 'proj_1', 'job_1'
 PRD = {'document_id': 'p1', 'content': 'P' * 23_000}
