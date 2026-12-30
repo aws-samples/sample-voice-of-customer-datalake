@@ -24,6 +24,8 @@ BLOCKED_STATUSES: Final = frozenset({401, 403, 429})
 CLIENT_ERROR_FROM: Final = 400
 SERVER_ERROR_FROM: Final = 500
 _HTTP_LABEL_PREFIX: Final = 'HTTP '
+#: The way round a page the capture cannot read: the design is read from what the admin uploads instead.
+UPLOAD_INSTEAD: Final = 'upload a screenshot or the HTML instead'
 
 
 class CaptureError(Exception):
@@ -40,7 +42,7 @@ class CaptureError(Exception):
 
 
 def _blocked(label: str, status: int) -> CaptureError:
-    return CaptureError(f'The site blocked the secure browser ({label}); upload a screenshot or the HTML instead',
+    return CaptureError(f'The site blocked the secure browser ({label}); {UPLOAD_INSTEAD}',
                         reason='blocked', http_status=status)
 
 
@@ -52,7 +54,9 @@ def _by_status(status: int) -> CaptureError | None:
     if status in BLOCKED_STATUSES:
         return _blocked(label, status)
     if status >= SERVER_ERROR_FROM:
-        return CaptureError(f'The site answered with an error ({label}); try Fetch again later',
+        # Some sites answer an automated browser with a 5xx page rather than a 403 (8.00.00 live run: a large
+        # retailer's 503 on every try): the upload is the way round when Fetch again keeps failing.
+        return CaptureError(f'The site answered with an error ({label}); try Fetch again later, or {UPLOAD_INSTEAD}',
                             reason='site_error', http_status=status)
     if status >= CLIENT_ERROR_FROM:
         return CaptureError(f'The site refused the request ({label}); check the address, then Fetch again',

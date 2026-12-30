@@ -23,10 +23,13 @@ def test_a_refusal_status_is_a_block_with_the_upload_next_step(status):
 
 
 @pytest.mark.parametrize('status', [500, 502, 503])
-def test_a_server_error_says_the_site_errored_and_to_try_later(status):
+def test_a_server_error_says_the_site_errored_and_to_try_later_or_upload(status):
+    """8.00.00 live run: a retailer answered the capture browser 503 on every try; the reason now names the way
+    round (a screenshot or the HTML), as a block's does."""
     problem = page_problem(status, f'HTTP {status}')
     assert problem is not None
-    assert str(problem) == f'The site answered with an error (HTTP {status}); try Fetch again later'
+    assert str(problem) == (f'The site answered with an error (HTTP {status}); try Fetch again later, '
+                            'or upload a screenshot or the HTML instead')
     assert problem.reason == 'site_error'
 
 

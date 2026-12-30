@@ -362,9 +362,26 @@ managed sandbox, outside the platform's network. A bot wall is reported (`The si
 (Cloudflare) …`), never read as a design. A failed page says what happened and what to do next
 (`lambda/design_capture/page_outcome.py`): a bot challenge or HTTP 401 / 403 / 429 is **blocked** (upload a
 screenshot or the HTML instead), 404 / 410 is **not found** (check the address), 5xx is a **site error** (try
-again later) and any other 4xx a **refused request**. The capture log's `Design capture finished` line names the
+again later, or upload a screenshot or the HTML) and any other 4xx a **refused request**. The capture log's `Design capture finished` line names the
 reference id, the page's host (never the URL, so no credentials or query), the managed browser session id, and on
 failure a `reason` code and the `http_status`. Page text and statistics reach the model fenced as DATA.
+
+**When a site will not let the capture browser in.** The capture opens the page in the AWS-managed browser
+(`aws.browser.v1`: no Web Bot Auth signature, no saved browser profile, no stealth settings), as one visitor from an
+AWS address. Many large sites answer such a browser with a bot wall instead of the page, and the platform does not try
+to get past one. The reference then shows **Failed** with the reason in its row, and **Fetch again** in its ⋯ menu:
+
+| What the site answered | What the row says |
+|---|---|
+| A bot challenge, 401, 403 or 429 (8.00.00 live run: an airline's site, 403 "Access Denied") | "The site blocked the secure browser (HTTP 403); upload a screenshot or the HTML instead" |
+| A 5xx (the same run: a large retailer's 503 on every try, its bot page) | "The site answered with an error (HTTP 503); try Fetch again later, or upload a screenshot or the HTML instead" |
+
+Fetch again reads the page again (a passing outage clears), but a site that walls the browser answers the same each
+time. **The way round is a screenshot or the HTML**: open the page in your own browser, take a screenshot of it (PNG,
+JPEG or WebP, ≤ 5 MB; the whole first screen, the header and the footer read best) or save it as HTML (≤ 2 MB), and add
+it as a `screenshot` or `html` reference. One model call reads it into the same summary and structured design
+(colours, type, spacing, radius, components); a screenshot gives no logo file, so upload the logo itself under
+**Logo** (Upload logo). The upload is read once the file lands ([References](#references-what-is-read-and-the-extracted-design)).
 
 **Apply.** `POST …/references/{id}/apply` merges the reference's `extracted_design` into the CURRENT design system
 and returns the draft without saving: a token with the same name (role, for typography) is replaced in place,
