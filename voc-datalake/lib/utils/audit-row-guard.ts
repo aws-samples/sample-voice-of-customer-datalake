@@ -163,7 +163,9 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // (G139) the deployment's write audit (AUDIT#write#<day>).
   { table: 'aggregatesTable', rolePathSuffix: '/LogsLambdaRole',
     partitionKey: ['AUDIT#delete', WRITE_AUDIT_PARTITION_PATTERN] },
-  { table: 'aggregatesTable', rolePathSuffix: '/UsersLambdaRole', partitionKey: 'AUDIT#platform-admins' },
+  // and since 8.00.00 (G139) its write audit (AUDIT#write#<day>; a username in a path is never kept).
+  { table: 'aggregatesTable', rolePathSuffix: '/UsersLambdaRole',
+    partitionKey: ['AUDIT#platform-admins', WRITE_AUDIT_PARTITION_PATTERN] },
   // Project, persona, document, revision, product doc and comment deletes (the projects API and its assist twin);
   // a replace regeneration's removed personas (the persona generator).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsLambdaRole' },

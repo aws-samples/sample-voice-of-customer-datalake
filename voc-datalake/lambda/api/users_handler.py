@@ -48,6 +48,7 @@ from shared import (
     user_admin_guard,
     user_flags,
     workspace_members,
+    write_audit,
 )
 from shared.api import (
     DEFAULT_CATEGORIES,
@@ -124,6 +125,11 @@ PLATFORM_ADMIN_REVOKE: Final = 'platform_admin_revoke'
 MAX_PARALLEL_GROUP_LISTINGS = 4
 
 app = create_api_resolver()
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates (D4,
+# G139, shared/write_audit.py): the operation and the actor; a username in the path is never kept (it can be an
+# address).
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 # Admin gating uses the shared require_admin/get_caller_groups (shared/api.py):

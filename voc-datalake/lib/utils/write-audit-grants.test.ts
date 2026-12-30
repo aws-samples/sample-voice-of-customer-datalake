@@ -15,7 +15,7 @@ import { WRITE_AUDIT_PARTITION } from './write-audit-grants';
  *  table-wide), by logical-id prefix. */
 const PINNED_WRITERS = ['DataExplorerLambdaRole', 'FeedbackEditLambdaRole', 'S3ImportLambdaRole'];
 /** The roles that put them through the table-wide PutItem they already held for their own rows. */
-const TABLE_WRITERS = ['IntegrationsLambdaRole', 'ManualImportLambdaRole', 'ScrapersLambdaRole'];
+const TABLE_WRITERS = ['IntegrationsLambdaRole', 'ManualImportLambdaRole', 'ScrapersLambdaRole', 'UsersLambdaRole'];
 
 const FunctionSchema = z.object({ Properties: z.object({
   Role: z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) }),

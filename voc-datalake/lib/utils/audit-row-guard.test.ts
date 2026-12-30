@@ -197,12 +197,13 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
   });
 
+  // (8.00.00, G139) and its write audit's rows, a partition a day.
   it.each([
-    ['VocApiStack/UsersLambdaRole', 'AUDIT#platform-admins'],
-  ])('%s may put only %s in voc-aggregates (no retention row, no tombstone, no other audit)', (role, partition) => {
+    ['VocApiStack/UsersLambdaRole', ['AUDIT#platform-admins', 'AUDIT#write#*']],
+  ])('%s may put only %s in voc-aggregates (no retention row, no tombstone, no other audit)', (role, partitions) => {
     const deny = aggregatesPutDeny(role);
     expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION,
-      'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': [partition] } });
+      'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': partitions } });
   });
 
   // 7.122.00: also the changes of a scope's default PII policy, the deployment's AUDIT#source_default and a

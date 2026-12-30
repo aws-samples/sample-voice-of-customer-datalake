@@ -32,7 +32,7 @@ MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 AUDITED = frozenset({
     'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler', 'feedback_form_handler',
     'integrations_handler', 'logs_handler', 'manual_import_handler', 'projects_handler', 's3_import_handler',
-    'scrapers_handler', 'settings_handler', 'workspaces_handler',
+    'scrapers_handler', 'settings_handler', 'users_handler', 'workspaces_handler',
 })
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
@@ -50,8 +50,6 @@ OWN_RECORD: dict[str, str] = {
     'mcp_tokens_handler': 'a mint and a revoke are recorded in the token audit',
     'memory_handler': 'every memory change is an audit event (MEMEVT#, no content)',
     'radar_handler': "the brand list stamped updated_by; a workspace's search key change audited in AUDIT#WS#",
-    'users_handler': 'platform-admin grants in AUDIT#platform-admins, membership removals in AUDIT#WS#; the Cognito '
-                     "user pool's own changes in CloudTrail",
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
@@ -209,13 +207,20 @@ def test_each_read_post_is_a_post_the_handler_serves(name):
 @pytest.mark.parametrize('name', sorted(AUDITED))
 def test_every_route_argument_is_an_id_or_a_capability(name):
     arguments = {argument for route in _handler_routes(name) for argument in _ARG.findall(route)}
-    assert sorted(arguments - ID_ARGS - write_audit.CAPABILITY_ARGS) == [], (
-        'a new route argument: an id goes in ID_ARGS (it is written), a capability in CAPABILITY_ARGS (never)')
+    assert sorted(arguments - ID_ARGS - write_audit.UNWRITTEN_ARGS) == [], (
+        'a new route argument: an id goes in ID_ARGS (it is written), a capability in CAPABILITY_ARGS and one that '
+        'may be personal data in PERSONAL_ARGS (never)')
 
 
 def test_the_review_link_id_is_a_capability_and_never_an_id():
     assert 'share_id' in write_audit.CAPABILITY_ARGS
-    assert not ID_ARGS & write_audit.CAPABILITY_ARGS
+    assert not ID_ARGS & write_audit.UNWRITTEN_ARGS
+
+
+def test_a_username_is_personal_and_never_an_id():
+    """(8.00.00, G139) A user pool username can be an address: the users API's rows never keep it."""
+    assert 'username' in write_audit.PERSONAL_ARGS
+    assert write_audit.UNWRITTEN_ARGS == write_audit.CAPABILITY_ARGS | write_audit.PERSONAL_ARGS
 
 
 def test_every_row_names_its_actor_and_version():
