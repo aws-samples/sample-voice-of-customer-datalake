@@ -245,6 +245,11 @@ BACKFILL_MARK: Final = {'pk': f'{PLAN_PK_PREFIX}registry_backfill', 'sk': 'MARK'
 #: counters through ``gsi2-by-workspace-counter``. Beside the plans' mark, in the plans' key space, because the
 #: hard delete's role reads voc-aggregates only on a workspace's own keys and reads ``PLAN#*`` here already.
 COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'WS_COUNTER'}
+#: (8.00.00, review cdk-01) The mark of the deployment counters' ``ws_counter`` backfill (voc-retention,
+#: layout_backfills.py, step ``deployment_counters``): every deployment counter row written before 8.00.00 carries
+#: ``COUNTERS``, so the aggregates rebuild lists the deployment's counters on ``gsi2-by-workspace-counter`` instead of
+#: a Scan of voc-aggregates. Beside the other marks, where the rebuild's role reads it (one GetItem).
+DEPLOYMENT_COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'DEPLOYMENT_COUNTERS'}
 #: The attribute a born deployment's mark carries (custom_resources/born_mark.py).
 BORN_FIELD: Final = 'born'
 
@@ -269,10 +274,28 @@ def counters_backfill_done(table: Any) -> bool:
     """Whether the counters' ``ws_counter`` backfill has run to its end (``COUNTERS_BACKFILL_MARK``), or the deployment
     was born on workspaces (the plans' mark with ``born``: created on 8.00.00 or later, it holds no counter row written
     before 7.616.00)."""
-    if _get(table, COUNTERS_BACKFILL_MARK, 'read the counters backfill mark') is not None:
+    return _marked_or_born(table, COUNTERS_BACKFILL_MARK, 'read the counters backfill mark')
+
+
+def _marked_or_born(table: Any, mark: Mapping[str, str], what: str) -> bool:
+    """Whether ``mark`` is written, or the plans' mark says the deployment was born on workspaces (``born``)."""
+    if _get(table, mark, what) is not None:
         return True
     plans_mark = _get(table, BACKFILL_MARK, 'read the plans backfill mark')
     return plans_mark is not None and plans_mark.get(BORN_FIELD) is True
+
+
+class DeploymentCountersBackfillPending(RuntimeError):
+    """(8.00.00, review cdk-01) The deployment counters' ``ws_counter`` backfill has not written its mark: a rebuild of
+    the deployment's counters stops here, by this name, instead of leaving a row written before 8.00.00 unzeroed
+    (voc-retention writes the mark within a day or two of the upgrade; then start the rebuild again)."""
+
+
+def deployment_counters_backfill_done(table: Any) -> bool:
+    """Whether the deployment counters' backfill has run to its end (``DEPLOYMENT_COUNTERS_BACKFILL_MARK``), or the
+    deployment was born on workspaces (the plans' mark with ``born``: created on 8.00.00 or later, every deployment
+    counter row it holds was written with ``COUNTERS``)."""
+    return _marked_or_born(table, DEPLOYMENT_COUNTERS_BACKFILL_MARK, 'read the deployment counters backfill mark')
 
 
 def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:

@@ -341,7 +341,7 @@ channels and customers connecting records across sources, TENETS.md D7) stays de
 | `sum` | number | `METRIC#daily_sentiment_avg` only: the sum of the day's sentiment scores (the average is sum / count) | aggregator, rebuild | none |  |  |
 | `app_feedback_items` | number | `METRIC#daily_total` only: the VoC app's own micro-feedback that day, counted nowhere else | aggregator, rebuild | none |  |  |
 | `metric_type` | string | The breakdown a row belongs to (source, persona, tag, channel, usefulness, a dimension, a profile facet; a workspace: `WS#{ws}#{type}`): the metric_type index | aggregator, rebuild | none |  | key |
-| `ws_counter` | string | `WS#{ws}#COUNTERS` on every workspace counter: its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete | aggregator, rebuild | none |  | key |
+| `ws_counter` | string | `WS#{ws}#COUNTERS` on every workspace counter, `COUNTERS` on every deployment counter (8.00.00): its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete and the rebuild | aggregator, rebuild | none |  | key |
 | `updated_at` | string | When the row last moved (ISO 8601) | aggregator, rebuild, watermark, source_counters_from | none |  | always |
 | `date` | string | `METRIC#meta` only: on `earliest_date` the earliest day with data (an all-time window starts there); on `source_counters_from` the day the per-source category and subcategory counters are whole from (a window that starts before it is a partial count) | watermark, source_counters_from | none |  |  |
 <!-- catalogue:aggregates:end -->

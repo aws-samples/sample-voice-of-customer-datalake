@@ -114,7 +114,7 @@
       {
         "always_present": false,
         "key": true,
-        "meaning": "`WS#{ws}#COUNTERS` on every workspace counter: its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete",
+        "meaning": "`WS#{ws}#COUNTERS` on every workspace counter, `COUNTERS` on every deployment counter (8.00.00): its sparse keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete and the rebuild",
         "name": "ws_counter",
         "pii": "none",
         "set_by": [

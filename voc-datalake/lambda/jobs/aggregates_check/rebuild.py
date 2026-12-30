@@ -15,9 +15,14 @@ script leaves it), more than ``MAX_DAY_ITEMS`` (``days_too_large``) or an item p
 It checkpoints after every day and hands over to itself before its time runs out. A workspace's job stops, cancelled,
 when its workspace is not active (a hard delete's fence), and a job row that does not name the workspace of the
 partition it was read in fails. It never deletes and reads no other scope's rows: a workspace's through the workspace
-layer, the deployment's counters by a filtered Scan of voc-aggregates (they have no listing index).
+layer, each scope's stored counters through its own partition of the counters index (``WS#{ws}#COUNTERS``, the
+deployment's ``COUNTERS``; 8.00.00, review cdk-01: no Scan of voc-aggregates). A deployment counter row written before
+8.00.00 is on that index only once voc-retention's layout backfill stamped it (jobs/retention/layout_backfills.py): until
+its mark is written (shared/plans_store.py ``DEPLOYMENT_COUNTERS_BACKFILL_MARK``, or a born deployment's plans mark), a
+deployment job ends failed, by name (``DEPLOYMENT_LISTING_PENDING_ERROR``), before it reads or writes a counter, instead
+of leaving an unlisted row as it was.
 
-Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``.
+Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``WORKSPACES_TABLE``, ``AGENTS_TABLE`` (the mark).
 """
 from __future__ import annotations
 
@@ -26,6 +31,7 @@ from typing import Any, Final
 
 from jobs.aggregates_check import after_cancel
 from shared import aggregates_rebuild_jobs as rebuild_jobs
+from shared import plans_store
 from shared import reprocess_jobs as jobs
 from shared.aggregate_rebuild import Plan, write_rows, write_watermark, zero_targets
 from shared.aggregates_check import MAX_DAY_ITEMS, SETTLE_MINUTES
@@ -44,12 +50,19 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope
 #: Hand over when less than this is left of the invocation (a day's recount and puts fit well inside it).
 TIME_RESERVE_MS: Final = 3 * 60 * 1000
 WORKSPACE_NOT_ACTIVE_ERROR: Final = 'The workspace is being deleted: the rebuild stopped'
+DEPLOYMENT_LISTING_PENDING_ERROR: Final = ('The deployment\'s counters are still being listed for the rebuild (an '
+                                           'upgrade step that runs on its own within a day or two): start it again then')
 _TABLE_ENVS: Final = ('FEEDBACK_TABLE', 'AGGREGATES_TABLE')
 
 
 def _tables() -> tuple[Any, Any]:
     tables = env_tables(_TABLE_ENVS)
     return tables['FEEDBACK_TABLE'], tables['AGGREGATES_TABLE']
+
+
+def deployment_listing_ready() -> bool:
+    """Whether every deployment counter row is on the counters index (the module docstring): the mark in voc-agents."""
+    return plans_store.deployment_counters_backfill_done(env_tables(('AGENTS_TABLE',))['AGENTS_TABLE'])
 
 
 def _progress(job: dict[str, Any]) -> dict[str, int]:
@@ -162,6 +175,10 @@ def run_job(event: dict[str, Any], context: Any) -> dict[str, Any]:
         logger.error('Aggregates rebuild row names another scope', extra={'job_id': job_id})
         return _finish(aggregates, str(job_id), jobs.STATUS_FAILED, token, scope, WRONG_WORKSPACE_ERROR)
     try:
+        if scope is None and not deployment_listing_ready():
+            logger.warning('Aggregates rebuild refused: the deployment counters backfill is pending', extra={
+                'job_id': job_id, 'error_type': plans_store.DeploymentCountersBackfillPending.__name__})
+            return _finish(aggregates, str(job_id), jobs.STATUS_FAILED, token, scope, DEPLOYMENT_LISTING_PENDING_ERROR)
         return _walk(feedback, aggregates, context, job, token, scope)
     except Exception as error:  # noqa: BLE001 - any failure ends the job failed, on its own row
         # The error's type only: a message could quote a stored value.

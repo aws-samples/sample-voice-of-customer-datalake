@@ -41,9 +41,9 @@ from shared.metric_keys import (
     METRIC_PARTITION_PREFIX,
     SENTIMENT_AVG_PK,
     WORKSPACE_COUNTER_ATTRIBUTE,
+    counter_listing_partition,
     metric_partition,
     metric_type_partition,
-    workspace_counter_partition,
 )
 from shared.source_counters_from import lower_request as lower_source_counters_from_request
 from shared.ws_repo import WorkspaceScope, partition_scope, ws_table
@@ -221,14 +221,14 @@ def desired_item(pk: str, day: str, values: dict[str, Any], now_iso: str,
                  scope: WorkspaceScope | None = None) -> dict[str, Any]:
     """The full row a put writes: values, `updated_at`, `metric_type` where the GSI needs it, no ttl; `pk` (the
     deployment's spelling) and `metric_type` named in the workspace with `scope`, as the aggregator names them; and
-    with `scope`, `ws_counter` (7.616.00, P3-3: the workspace's counters partition, on every row the aggregator writes
-    for it), so a rebuilt or zeroed row stays on `gsi2-by-workspace-counter` and goes with the workspace's delete."""
+    `ws_counter` (7.616.00, P3-3: the scope's counters partition, on every row the aggregator writes for it; the
+    deployment's `COUNTERS` since 8.00.00), so a rebuilt or zeroed row stays on `gsi2-by-workspace-counter`: it goes with
+    a workspace's delete, and the next rebuild lists it."""
     item: dict[str, Any] = {'pk': metric_partition(scope, pk), 'sk': day, **values, 'updated_at': now_iso}
     metric_type = get_metric_type(pk)
     if metric_type:
         item['metric_type'] = metric_type_partition(scope, metric_type)
-    if scope is not None:
-        item[WORKSPACE_COUNTER_ATTRIBUTE] = workspace_counter_partition(scope)
+    item[WORKSPACE_COUNTER_ATTRIBUTE] = counter_listing_partition(scope)
     return item
 
 

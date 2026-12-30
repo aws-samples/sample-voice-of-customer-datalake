@@ -429,8 +429,10 @@ The index `gsi1-by-metric-type` (`metric_type`, `pk`) finds the metric partition
 such as every source or persona counter. The index `gsi2-by-workspace-counter` (`ws_counter`, `pk`,
 keys only, sparse) finds every counter partition of one workspace: the aggregator sets `ws_counter` =
 `WS#{ws}#COUNTERS` on each workspace counter it writes, which writes the index once per new row and never on an
-increment, and the workspace's hard delete reads it, so no counter outlives the workspace whatever its items. A
-deployment's rows carry no `ws_counter`. Common key families include:
+increment, and the workspace's hard delete reads it, so no counter outlives the workspace whatever its items. Since
+8.00.00 a deployment's counter rows carry `ws_counter` = `COUNTERS` (the watermark row `METRIC#meta` none), so the
+aggregates rebuild lists them there instead of scanning the table; voc-retention's layout backfill stamps the rows
+written before (step `deployment_counters`, `lambda/jobs/retention/layout_backfills.py`). Common key families include:
 
 | Key pattern | Purpose |
 |-------------|---------|

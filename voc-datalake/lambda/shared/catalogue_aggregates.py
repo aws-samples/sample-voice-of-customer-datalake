@@ -95,8 +95,9 @@ FIELDS: Final = (
           'that day, counted nowhere else'),
     field('metric_type', 'string', _A, 'The breakdown a row belongs to (source, persona, tag, channel, usefulness, '
           'a dimension, a profile facet; a workspace: `WS#{ws}#{type}`): the metric_type index', key=True),
-    field(WORKSPACE_COUNTER_ATTRIBUTE, 'string', _A, '`WS#{ws}#COUNTERS` on every workspace counter: its sparse '
-          'keys-only index (gsi2-by-workspace-counter) lists them for the workspace delete', key=True),
+    field(WORKSPACE_COUNTER_ATTRIBUTE, 'string', _A, '`WS#{ws}#COUNTERS` on every workspace counter, `COUNTERS` on '
+          'every deployment counter (8.00.00): its sparse keys-only index (gsi2-by-workspace-counter) lists them for '
+          'the workspace delete and the rebuild', key=True),
     field('updated_at', 'string', _A + _META, 'When the row last moved (ISO 8601)', always=True),
     # The two METRIC#meta rows store their day under one name (shared/earliest_date.py, source_counters_from.py).
     field(EARLIEST_DATE_ATTRIBUTE, 'string', _META, f'`{METRIC_META_PK}` only: on `{EARLIEST_DATE_SK}` the earliest '

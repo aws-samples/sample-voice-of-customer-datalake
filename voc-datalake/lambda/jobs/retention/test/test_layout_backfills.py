@@ -73,15 +73,15 @@ class TestOrderAndMarks:
 
         with patch.object(lb, 'step', spy):
             _run(tables, T0)
-        assert lb.STEPS == ('ws_counter', 'plans_registry')
-        assert order[:2] == list(lb.STEPS)
+        assert lb.STEPS == ('ws_counter', 'plans_registry', 'deployment_counters')
+        assert order[:3] == list(lb.STEPS)
         assert order.index('plans_registry') > max(i for i, name in enumerate(order) if name == 'ws_counter')
 
     def test_the_first_pass_fixes_the_old_rows_and_marks_nothing(self, tables):
         tables['aggregates'].put_item(Item=COUNTER)
         plan_id = _old_plan(tables)
         result, _reinvoke = _run(tables, T0)
-        assert result == {'status': 'completed', 'pending': ['ws_counter', 'plans_registry']}
+        assert result == {'status': 'completed', 'pending': ['ws_counter', 'plans_registry', 'deployment_counters']}
         assert _counter(tables)[WORKSPACE_COUNTER_ATTRIBUTE] == f'WS#{WS}#COUNTERS'
         assert _registry(tables) == [f'PLAN#{plan_id}']
         assert not ps.backfill_done(tables['agents'])
@@ -139,11 +139,14 @@ class TestABornDeployment:
     def test_its_plans_mark_with_born_stands_for_the_counters_mark(self, tables):
         tables['agents'].put_item(Item={**ps.BACKFILL_MARK, 'by': 'deployment', ps.BORN_FIELD: True})
         assert ps.counters_backfill_done(tables['agents']) is True
-        assert lb.pending(tables['agents']) == ['ws_counter']
+        assert ps.deployment_counters_backfill_done(tables['agents']) is True
+        # The steps still run once on a born deployment (they find nothing to fix), and then mark themselves.
+        assert lb.pending(tables['agents']) == ['ws_counter', 'deployment_counters']
 
     def test_a_plans_mark_without_born_does_not(self, tables):
         tables['agents'].put_item(Item={**ps.BACKFILL_MARK, 'by': 'operator'})
         assert ps.counters_backfill_done(tables['agents']) is False
+        assert ps.deployment_counters_backfill_done(tables['agents']) is False
 
 
 class TestTheDailyWindow:

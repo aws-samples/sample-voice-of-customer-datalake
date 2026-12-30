@@ -5,9 +5,8 @@ The bucketing is shared/aggregate_rebuild.py's, the operator script's own (the a
 this module only reads. A day's items come from voc-feedback's ``gsi1-by-date`` partition of the scope
 (``DATE#{day}``, or ``WS#{ws}#DATE#{day}`` through the workspace layer), never a Scan of the feedback table; the stored
 counter rows from voc-aggregates by their keys (BatchGetItem), or, for the rebuild's zeroing, every stored row of the
-scope in a window: a workspace's through its counters index (``gsi2-by-workspace-counter``, keys only, then their
-rows by key), the deployment's by a filtered Scan of voc-aggregates (the deployment's counters have no listing index;
-the operator script reads them the same way).
+scope in a window: its partition of the counters index (``gsi2-by-workspace-counter``, keys only, then their rows by
+key; the deployment's ``COUNTERS`` since 8.00.00, review cdk-01: no Scan of the table).
 
 Only the two figures a reader sums are compared: ``count`` and, on the average row, ``sum``. A counter of the day
 that the recount does not produce (a bucket whose last item left that day) is not among the keys the check reads: the
@@ -15,19 +14,18 @@ check does not see it, a rebuild zeroes it.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 
-from shared.aggregate_rebuild import METRIC_PREFIX, Plan, RowKey, recompute, remember_existing
-from shared.earliest_date import meta_partition
+from shared.aggregate_rebuild import Plan, RowKey, recompute, remember_existing
 from shared.feedback_partitions import date_partition
 from shared.indexes import AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.ingest_tables import table_view
-from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, metric_partition, workspace_counter_partition
+from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, counter_listing_partition, metric_partition
 from shared.scoped_query import iter_partition
-from shared.ws_repo import WorkspaceScope, ws_table
+from shared.ws_repo import WorkspaceScope
 
 #: The figures compared: what the metrics reads sum (a row's other fields, the app feedback sentinel among them,
 #: are bookkeeping no reader adds up).
@@ -107,41 +105,18 @@ def mismatches(plan: Plan, stored: Mapping[RowKey, Mapping[str, Any]]) -> list[M
     return found
 
 
-def _deployment_rows(aggregates: Any, first: str, last: str) -> Iterator[dict[str, Any]]:
-    """Every stored counter row of the deployment dated ``first`` to ``last`` (the watermark row left out): a filtered
-    Scan, page by page."""
-    request: dict[str, Any] = {
-        'FilterExpression': 'begins_with(#pk, :metric) AND #pk <> :meta AND #sk BETWEEN :first AND :last',
-        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
-        'ExpressionAttributeValues': {':metric': METRIC_PREFIX, ':meta': meta_partition(None), ':first': first,
-                                      ':last': last},
-    }
-    while True:
-        page = aggregates.scan(**request)
-        yield from page.get('Items') or []
-        following = page.get('LastEvaluatedKey')
-        if not following:
-            return
-        request['ExclusiveStartKey'] = following
-
-
-def _workspace_rows(aggregates: Any, scope: WorkspaceScope, first: str, last: str) -> list[dict[str, Any]]:
-    """Every stored counter row of the workspace dated ``first`` to ``last``: its counters index (keys only, through
-    the workspace layer), then the rows by key."""
+def existing_rows(aggregates: Any, scope: WorkspaceScope | None, first: str, last: str) -> list[dict[str, Any]]:
+    """Every stored counter row of ``scope`` dated ``first`` to ``last`` (the rebuild zeroes the ones its recount did
+    not produce): the scope's partition of the counters index (``gsi2-by-workspace-counter``, keys only: a workspace's
+    ``WS#{ws}#COUNTERS`` through the workspace layer, the deployment's ``COUNTERS`` since 8.00.00), then the rows by
+    key. The deployment's rows written before 8.00.00 are listed once voc-retention's layout backfill stamped them: the
+    rebuild worker refuses a deployment job until its mark is written (jobs/aggregates_check/rebuild.py)."""
     keys = [{'pk': row['pk'], 'sk': row['sk']} for row in iter_partition(
-        scope, aggregates, WORKSPACE_COUNTER_ATTRIBUTE, workspace_counter_partition(scope),
+        scope, aggregates, WORKSPACE_COUNTER_ATTRIBUTE, counter_listing_partition(scope),
         IndexName=AGGREGATES_BY_WORKSPACE_COUNTER_INDEX, FilterExpression='#day BETWEEN :first AND :last',
         ExpressionAttributeNames={'#day': 'sk'}, ExpressionAttributeValues={':first': first, ':last': last})]
     unique = list({(str(key['pk']), str(key['sk'])): key for key in keys}.values())
-    return ws_table(scope, aggregates).batch_get_item(unique) if unique else []
-
-
-def existing_rows(aggregates: Any, scope: WorkspaceScope | None, first: str, last: str) -> list[dict[str, Any]]:
-    """Every stored counter row of ``scope`` dated ``first`` to ``last`` (the rebuild zeroes the ones its recount
-    did not produce)."""
-    if scope is None:
-        return list(_deployment_rows(aggregates, first, last))
-    return _workspace_rows(aggregates, scope, first, last)
+    return table_view(scope, aggregates).batch_get_item(unique) if unique else []
 
 
 def attach_existing(plan: Plan, rows: list[dict[str, Any]]) -> None:

@@ -237,13 +237,14 @@ def test_a_stored_row_off_the_counters_index_is_rewritten_not_taken_as_unchanged
     assert set(_counters_index(tables['rebuilt'], f'WS#{WS}#').values()) == {f'WS#{WS}#COUNTERS'}
 
 
-def test_the_deployments_rebuild_writes_no_workspace_counters_partition(rebuild, tables):
-    """The deployment's own rows name no workspace, as the aggregator writes them (no scope, no ``ws_counter``)."""
+def test_the_deployments_rebuild_writes_the_deployments_counters_partition(rebuild, tables):
+    """The deployment's own rows name no workspace, and (8.00.00, review cdk-01) the deployment's own partition of the
+    counters index, ``COUNTERS``, as the aggregator writes them."""
     _put_feedback(tables['feedback'], ITEMS)
 
     rebuild.run(tables['feedback'], tables['rebuilt'], apply=True)
 
-    assert set(_counters_index(tables['rebuilt'], '').values()) == {None}
+    assert set(_counters_index(tables['rebuilt'], '').values()) == {'COUNTERS'}
 
 
 def test_the_workspace_option_refuses_what_is_not_a_workspace_id(rebuild):

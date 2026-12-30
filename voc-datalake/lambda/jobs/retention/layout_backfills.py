@@ -8,13 +8,18 @@ them in the old one until an operator's script ran:
   (scripts/retention/backfill_ws_counter.py);
 - ``plans_registry`` (7.617.00): a plan approved in a workspace before it is in no agents registry
   (``WS#{ws}#AGENT_REGISTRY``), so the workspace's export and delete may miss it
-  (scripts/workspaces/plans_registry_backfill.py).
+  (scripts/workspaces/plans_registry_backfill.py);
+- ``deployment_counters`` (8.00.00, review cdk-01): a deployment counter row (``METRIC#…`` but the watermark's
+  ``METRIC#meta``) written before 8.00.00 carries no ``ws_counter`` (``COUNTERS``), so the aggregates rebuild, which
+  lists the deployment's counters on ``gsi2-by-workspace-counter`` instead of a Scan, would not see it; the rebuild
+  refuses a deployment job by name (``DeploymentCountersBackfillPending``) until the mark is there.
 
 Here each is a step of the worker's own mode (``MODE``), in that order (``STEPS``), started by every daily retention
-window while a mark is missing (``start_if_pending``), and handing over to itself until both marks are written. The
-marks are in voc-agents, in the plans' key space, where the export's and the delete's roles read them
-(shared/plans_store.py ``BACKFILL_MARK``, ``COUNTERS_BACKFILL_MARK``); until a mark is there, the export and the delete
-refuse by name (``PlansBackfillPending``, ``CountersBackfillPending``) instead of missing rows. The scripts stay as a
+window while a mark is missing (``start_if_pending``), and handing over to itself until every mark is written. The
+marks are in voc-agents, in the plans' key space, where the export's, the delete's and the rebuild's roles read them
+(shared/plans_store.py ``BACKFILL_MARK``, ``COUNTERS_BACKFILL_MARK``, ``DEPLOYMENT_COUNTERS_BACKFILL_MARK``); until a
+mark is there, the export, the delete and the rebuild refuse by name (``PlansBackfillPending``,
+``CountersBackfillPending``, ``DeploymentCountersBackfillPending``) instead of missing rows. The scripts stay as a
 manual fallback; a mark they wrote is taken as done.
 
 Each step is one page of a Scan, keys only, filtered to the rows still in the old layout:
@@ -23,6 +28,8 @@ Each step is one page of a Scan, keys only, filtered to the rows still in the ol
   of the table and its indexes: lib/stacks/retention-person-data.ts ``ScanBriefKeys``), ``begins_with(pk, 'WS#')`` and
   no ``ws_counter``; each workspace counter row found gets it by a conditional UpdateItem (the row still there, still
   none), nothing else is written or deleted;
+- the deployment counters: the same Scan, ``begins_with(pk, 'METRIC#')``, not ``METRIC#meta`` and no
+  ``ws_counter``; each such row gets ``COUNTERS`` the same conditional way;
 - the plans: voc-agents, a plan's ``META`` (``PLAN#…`` / ``META``) with a ``workspace_id``, ``pk``, ``sk`` and
   ``workspace_id`` alone; each well-formed one's registry row is put create-only (``attribute_not_exists(pk)``), so a
   row already there stays byte for byte.
@@ -37,7 +44,7 @@ and writes the mark. A pass that ends unsettled waits for a later window (``wait
 start), ``pass_at`` (this pass's), ``start`` (the Scan's next key), ``step_no``, ``done``, ``fixed`` (rows set or put);
 moved conditionally on the ``step_no`` read (``_save``), so two runners never move it back.
 
-Cost: two Scans of voc-aggregates (keys only; billed by the size read) and two of voc-agents (three attributes) per
+Cost: four Scans of voc-aggregates (keys only; billed by the size read) and two of voc-agents (three attributes) per
 deployment, once; one UpdateItem per old counter row and one PutItem per old plan; then one GetItem per mark per day.
 """
 from __future__ import annotations
@@ -54,8 +61,15 @@ from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared import plans_store
 from shared.agents_store import META_SK
 from shared.aws import put_new, update_unless_condition_fails
+from shared.earliest_date import EARLIEST_DATE_KEY
 from shared.logging import logger
-from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE, counter_partition, counter_partition_update
+from shared.metric_keys import (
+    METRIC_PARTITION_PREFIX,
+    WORKSPACE_COUNTER_ATTRIBUTE,
+    counter_partition,
+    counter_partition_update,
+    deployment_counter_partition,
+)
 from shared.plan_schema import is_plan_id
 from shared.project_walk import checked_key, scan_page
 from shared.status_words import DONE
@@ -65,8 +79,10 @@ from shared.workspace_ids import is_workspace_id
 MODE: Final = 'layout_backfills'
 STEP_COUNTERS: Final = 'ws_counter'
 STEP_PLANS: Final = 'plans_registry'
-#: The steps, in order: the counters first (the delete's counter sweep comes before its plans sweep).
-STEPS: Final = (STEP_COUNTERS, STEP_PLANS)
+STEP_DEPLOYMENT_COUNTERS: Final = 'deployment_counters'
+#: The steps, in order: the counters first (the delete's counter sweep comes before its plans sweep); the deployment
+#: counters' (8.00.00, the rebuild's) last, so an upgraded deployment's workspace steps keep their order.
+STEPS: Final = (STEP_COUNTERS, STEP_PLANS, STEP_DEPLOYMENT_COUNTERS)
 PROGRESS_PK: Final = 'LAYOUTBACKFILL'
 FIRST_AT: Final = 'first_at'
 STARTED_AT: Final = 'pass_at'   # this pass's start (the stored field keeps its name)
@@ -109,6 +125,23 @@ def _fix_counter(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> boo
     return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
 
 
+def _deployment_counters_page(aggregates: Any,
+                              start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
+    return scan_page(aggregates, start, ProjectionExpression='#p, #s, #c', Select='SPECIFIC_ATTRIBUTES',
+                     FilterExpression='begins_with(#p, :metric) AND #p <> :meta AND attribute_not_exists(#c)',
+                     Limit=SCAN_PAGE, ExpressionAttributeNames={'#p': 'pk', '#s': 'sk', '#c': WORKSPACE_COUNTER_ATTRIBUTE},
+                     ExpressionAttributeValues={':metric': METRIC_PARTITION_PREFIX, ':meta': EARLIEST_DATE_KEY['pk']})
+
+
+def _fix_deployment_counter(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> bool:
+    """Set ``ws_counter`` (``COUNTERS``) on a deployment counter row that still has none; False for any other row, or
+    one gone or set meanwhile."""
+    value = deployment_counter_partition(row.get('pk'))
+    if value is None or not isinstance(row.get('sk'), str) or WORKSPACE_COUNTER_ATTRIBUTE in row:
+        return False
+    return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
+
+
 def _plans_page(agents: Any, start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
     return scan_page(agents, start, ProjectionExpression='#p, #s, #w', Select='SPECIFIC_ATTRIBUTES',
                      FilterExpression='begins_with(#p, :plan) AND #s = :meta AND attribute_exists(#w)',
@@ -129,6 +162,8 @@ def _fix_plan(agents: Any, meta: Mapping[str, Any], now: datetime) -> bool:
 STEP_TABLE: Final = {
     STEP_COUNTERS: Step(STEP_COUNTERS, plans_store.COUNTERS_BACKFILL_MARK, 'aggregates', _counters_page, _fix_counter),
     STEP_PLANS: Step(STEP_PLANS, plans_store.BACKFILL_MARK, STORE_AGENTS, _plans_page, _fix_plan),
+    STEP_DEPLOYMENT_COUNTERS: Step(STEP_DEPLOYMENT_COUNTERS, plans_store.DEPLOYMENT_COUNTERS_BACKFILL_MARK, 'aggregates',
+                                   _deployment_counters_page, _fix_deployment_counter),
 }
 
 

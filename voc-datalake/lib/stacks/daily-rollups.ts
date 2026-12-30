@@ -36,5 +36,6 @@ export function addDailyRollups(stack: Construct, props: DailyRollupsProps): voi
   const counters = { uniqueName, layer, kmsKey, feedbackTable, aggregatesTable, workspacesTable };
   createAggregatesCheckWorker(stack, 'AggregatesCheckWorker', counters);
   // A rebuild's end reaches the admin who started it (shared/reprocess_jobs.py finish_job, docs/realtime.md).
-  grantRealtimePublish(props.realtime, 'jobs', [createAggregatesRebuildWorker(stack, 'AggregatesRebuildWorker', counters)]);
+  grantRealtimePublish(props.realtime, 'jobs', [createAggregatesRebuildWorker(stack, 'AggregatesRebuildWorker',
+    { ...counters, agentsTable: props.agentsTable })]);
 }

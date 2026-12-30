@@ -87,9 +87,17 @@ def metric_partition(scope: WorkspaceScope | None, pk: str) -> str:
 #: (7.616.00, P3-3) The attribute every counter row of a workspace carries, ``WS#{ws}#COUNTERS``
 #: (``workspace_counter_partition``, inside the workspace's own keys, as its view requires): the sparse, keys-only ``gsi2-by-workspace-counter`` index lists the workspace's
 #: counters whatever their items, so its delete reaches a counter no stored item, setting or metric type names
-#: (a free-text subcategory whose items were erased, a category an item left). A deployment's rows carry none.
+#: (a free-text subcategory whose items were erased, a category an item left). Since 8.00.00 (review cdk-01) a
+#: deployment's counter rows carry ``COUNTERS`` (``DEPLOYMENT_COUNTERS_PARTITION``), so the rebuild lists them on the
+#: same index instead of a Scan of the table; the rows written before are stamped by voc-retention's layout backfill
+#: (jobs/retention/layout_backfills.py, step ``deployment_counters``).
 WORKSPACE_COUNTER_ATTRIBUTE: Final = 'ws_counter'
+#: (8.00.00, review cdk-01) The ``gsi2-by-workspace-counter`` partition of the deployment's own counters.
+DEPLOYMENT_COUNTERS_PARTITION: Final = 'COUNTERS'
 
+
+#: The deployment's earliest-date watermark partition (shared/earliest_date.py ``meta_partition``): no counter.
+_DEPLOYMENT_META_PK: Final = 'METRIC#meta'
 
 #: A workspace's counter partition as the aggregator keys it (``metric_partition``): ``WS#{ws}#METRIC#…``.
 _WORKSPACE_COUNTER: Final = re.compile(r'WS#(?P<ws>[^#]+)#METRIC#.+')
@@ -112,6 +120,22 @@ def counter_partition_update(row: Mapping[str, Any], value: str) -> dict[str, An
 def workspace_counter_partition(scope: WorkspaceScope) -> str:
     """The ``gsi2-by-workspace-counter`` partition of a workspace's counters: ``WS#{ws}#COUNTERS``."""
     return scope.key('COUNTERS')
+
+
+def counter_listing_partition(scope: WorkspaceScope | None) -> str:
+    """The ``gsi2-by-workspace-counter`` partition of the scope's counters: the workspace's ``WS#{ws}#COUNTERS``, the
+    deployment's ``COUNTERS`` (8.00.00): the ``ws_counter`` every counter row the aggregator and the rebuild write
+    carries."""
+    return DEPLOYMENT_COUNTERS_PARTITION if scope is None else workspace_counter_partition(scope)
+
+
+def deployment_counter_partition(pk: object) -> str | None:
+    """The ``ws_counter`` value of a deployment counter row's ``pk`` (``COUNTERS``): a ``METRIC#…`` partition other
+    than the earliest-date watermark's ``METRIC#meta`` (no counter); None for any other row (the layout backfill,
+    jobs/retention/layout_backfills.py)."""
+    if not isinstance(pk, str) or not pk.startswith(METRIC_PARTITION_PREFIX) or pk == _DEPLOYMENT_META_PK:
+        return None
+    return DEPLOYMENT_COUNTERS_PARTITION if len(pk) > len(METRIC_PARTITION_PREFIX) else None
 
 
 def metric_type_partition(scope: WorkspaceScope | None, kind: str) -> str:

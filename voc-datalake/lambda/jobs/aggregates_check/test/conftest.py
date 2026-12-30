@@ -1,18 +1,23 @@
 """The counters' workers' moto world (8.00.00, G134/G135): voc-feedback with its day index, voc-aggregates with its
 counter indexes, voc-workspaces with the listing, and stored items of the deployment and two workspaces whose
 counters are written by the shared recount itself (shared/aggregate_rebuild.py: the operator script's test holds it
-equal to the live aggregator's), so a test drifts a counter on purpose."""
+equal to the live aggregator's), so a test drifts a counter on purpose; and voc-agents holding the deployment counters'
+backfill mark (an upgraded deployment whose layout backfill ran: shared/plans_store.py
+``DEPLOYMENT_COUNTERS_BACKFILL_MARK``)."""
 from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
 from moto import mock_aws
 
+from jobs.aggregates_check import rebuild
+from shared import plans_store
 from shared.aggregate_rebuild import write_rows
 from shared.aggregates_recount import recount_day
 from shared.test.moto_tables import (
@@ -58,7 +63,9 @@ def world() -> Iterator[dict[str, Any]]:
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         made = {'feedback': create_feedback_table_by_date_and_id('feedback', resource),
                 'aggregates': create_aggregates_table_with_metric_index('aggregates', resource),
-                'workspaces': create_pk_sk_table('workspaces', resource)}
+                'workspaces': create_pk_sk_table('workspaces', resource),
+                'agents': create_pk_sk_table('agents', resource)}
+        made['agents'].put_item(Item={**plans_store.DEPLOYMENT_COUNTERS_BACKFILL_MARK, 'by': 'voc-retention'})
         for ws, status in ((ACME, 'active'), (BIRCH, 'active'), (GONE, 'deleting')):
             made['workspaces'].put_item(Item={'pk': 'WORKSPACES', 'sk': f'Example#{ws}', 'workspace_id': ws,
                                               'status': status})
@@ -72,3 +79,22 @@ def world() -> Iterator[dict[str, Any]]:
             counted(made['aggregates'], rows, scope)
         made['stored'] = stored
         yield made
+
+
+@pytest.fixture
+def context() -> MagicMock:
+    worker = MagicMock()
+    worker.function_name = 'voc-aggregates-rebuild'
+    worker.get_remaining_time_in_millis.return_value = 900_000
+    return worker
+
+
+@pytest.fixture
+def run(world: dict[str, Any], context: MagicMock) -> Iterator[Any]:
+    """``run_job`` against the world, every workspace active and time enough unless a test says otherwise."""
+    with patch.object(rebuild, '_tables', return_value=(world['feedback'], world['aggregates'])), \
+            patch.object(rebuild, 'workspace_active', return_value=True), \
+            patch.object(rebuild, 'env_tables', side_effect=lambda envs: dict.fromkeys(envs, world['agents'])), \
+            patch.object(rebuild, 'invoke_lambda_async') as invoke:
+        world['invoke'] = invoke
+        yield lambda event: rebuild.run_job(event, context)

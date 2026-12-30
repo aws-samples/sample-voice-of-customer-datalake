@@ -609,8 +609,17 @@ started, the earliest-date watermark lowered, the scope's data version bumped. I
   up (its `IteratorAge` alarm says when it does not).
 - **Per workspace.** A workspace's job reads its own day partitions and its own counters (its rows on
   `gsi2-by-workspace-counter`, then by key) through the workspace layer, and stops, cancelled, once
-  the workspace is being deleted. The deployment's job finds its stored counters with a filtered Scan
-  of voc-aggregates (they have no listing index), as the script does.
+  the workspace is being deleted. The deployment's job finds its stored counters the same way, on the
+  index's `COUNTERS` partition (8.00.00: the worker has no Scan of voc-aggregates; the operator script
+  still scans with the operator's credentials).
+- **After an upgrade to 8.00.00.** Deployment counters written before 8.00.00 carry no `ws_counter`, so
+  voc-retention stamps them first, on its own (the layout backfill's `deployment_counters` step, started by
+  the daily retention window; its mark `PLAN#registry_backfill` / `DEPLOYMENT_COUNTERS` in voc-agents is
+  written by a second pass at least 12 hours after the first). Until the mark is there a deployment job
+  ends `failed` with "The deployment's counters are still being listed for the rebuild": nothing is read
+  or written, and no row is left unzeroed silently. Start it again a day or two after the upgrade. A
+  deployment created on 8.00.00 or later needs no wait (its plans mark says `born`). A workspace's job is
+  not affected.
 - **After a cancelled workspace delete** (8.00.00). While a workspace is `deleting` the aggregator skips
   its stream records, and records each one's day on the workspace's stale days (`WSDELETE` /
   `{ws}#STALE` in voc-workspaces, day strings only; `lambda/shared/stale_counter_days.py`). A cancel marks

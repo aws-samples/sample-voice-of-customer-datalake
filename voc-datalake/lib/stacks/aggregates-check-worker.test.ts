@@ -99,10 +99,23 @@ describe('the voc-aggregates-rebuild worker', () => {
       .toStrictEqual([leading([...JOB_PARTITIONS, ...META_PARTITIONS]), AFTER_CANCEL_UPDATE]);
   });
 
-  it('never deletes or batch-writes', () => {
+  it('never Scans, deletes or batch-writes (8.00.00, review cdk-01: no Scan of voc-aggregates)', () => {
     const actions = [...new Set(dynamodb(role()).flatMap((s) => s.actions))].sort(byCodeUnit);
     expect(actions).toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query',
-      'dynamodb:Scan', 'dynamodb:UpdateItem']);
+      'dynamodb:UpdateItem']);
+  });
+
+  it('lists each scope\'s counters on its own partition of the counters index, the deployment\'s `COUNTERS` too', () => {
+    const listing = dynamodb(role()).filter((s) => s.resource.includes('gsi2-by-workspace-counter'));
+    expect(listing.map((s) => [s.actions, s.condition])).toStrictEqual([
+      [['dynamodb:Query'], leading(['COUNTERS', `WS#${ONE}#COUNTERS`])]]);
+  });
+
+  it('reads the layout backfills\' marks in voc-agents by key, nothing else there (a deployment job waits for its mark)', () => {
+    const marks = dynamodb(role()).filter((s) => JSON.stringify(s.condition ?? {}).includes('PLAN#registry_backfill'));
+    expect(marks.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:GetItem'],
+      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['PLAN#registry_backfill'] } }]]);
+    expect(Object.keys(rebuild().Environment.Variables)).toContain('AGENTS_TABLE');
   });
 });
 

@@ -4,7 +4,6 @@ never deleted), leaves every other scope's rows alone, skips a day it cannot reb
 stops for a workspace being deleted, and refuses a row naming another scope."""
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -22,28 +21,10 @@ from shared.ws_repo import WorkspaceScope
 START = datetime(2026, 12, 10, 8, 0, tzinfo=NOW.tzinfo)
 
 
-@pytest.fixture
-def context() -> MagicMock:
-    worker = MagicMock()
-    worker.function_name = 'voc-aggregates-rebuild'
-    worker.get_remaining_time_in_millis.return_value = 900_000
-    return worker
-
-
 def _set_count(world: dict[str, Any], pk: str, count: int) -> None:
     """Drift a stored counter of ``DAY`` on purpose."""
     world['aggregates'].update_item(Key={'pk': pk, 'sk': DAY}, UpdateExpression='SET #c = :c',
                                     ExpressionAttributeNames={'#c': 'count'}, ExpressionAttributeValues={':c': count})
-
-
-@pytest.fixture
-def run(world: dict[str, Any], context: MagicMock) -> Iterator[Any]:
-    """``run_job`` against the world, every workspace active and time enough unless a test says otherwise."""
-    with patch.object(rebuild, '_tables', return_value=(world['feedback'], world['aggregates'])), \
-            patch.object(rebuild, 'workspace_active', return_value=True), \
-            patch.object(rebuild, 'invoke_lambda_async') as invoke:
-        world['invoke'] = invoke
-        yield lambda event: rebuild.run_job(event, context)
 
 
 def _start(world: dict[str, Any], scope: str | None, first: str = DAY, last: str = DAY) -> dict[str, Any]:

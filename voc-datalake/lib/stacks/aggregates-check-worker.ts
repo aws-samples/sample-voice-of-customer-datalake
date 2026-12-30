@@ -15,13 +15,14 @@
  * - `voc-aggregates-rebuild`, the rebuild an admin starts from Administration (G135, rebuild.py; the settings API
  *   invokes it by name): one scope and date range per job. Least privilege:
  *     - voc-feedback: the same day Query;
- *     - voc-aggregates: Scan (the deployment's counter rows have no listing index: the code filters to `METRIC#`,
- *       IAM cannot condition a Scan), Query of `gsi2-by-workspace-counter` on `WS#<one id>#COUNTERS` (a workspace's
- *       rows, keys only), GetItem and BatchGetItem; PutItem only on `METRIC#*` and `WS#<one id>#METRIC#*` (the
+ *     - voc-aggregates: Query of `gsi2-by-workspace-counter` on `COUNTERS` and `WS#<one id>#COUNTERS` (the scope's
+ *       counter rows, keys only; no Scan since 8.00.00, review cdk-01), GetItem and BatchGetItem; PutItem only on `METRIC#*` and `WS#<one id>#METRIC#*` (the
  *       counters, absolute and conditional); UpdateItem only on the job partitions (`JOB#category_reprocess`,
  *       `WS#<one id>#JOB#category_reprocess`: claim, checkpoint, finish, the replay lock) and the scope's
  *       `METRIC#meta` (the earliest-date watermark, the data version);
  *     - voc-workspaces: a workspace's status (it stops for one being deleted);
+ *     - voc-agents: GetItem of the layout backfills' marks (`PLAN#registry_backfill`: a deployment job waits for the
+ *       deployment counters' mark, lambda/jobs/retention/layout_backfills.py);
  *     - its own async invoke, the Core key, the `jobs` publish (its end notice). No delete anywhere.
  *   (8.00.00, G114) It also runs once a day at 05:10 UTC (an EventBridge rule, `{mode: after_cancel}`: pay per use) to
  *   rebuild the days a cancelled workspace delete left stale (after_cancel.py; its grants: `grantAfterCancel`).
@@ -47,6 +48,7 @@ import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceAttributeRead, grantWorkspaceStatusRead,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
+import { LAYOUT_BACKFILL_MARK_PARTITION } from './retention-layout-backfills';
 import { WORKSPACE_DATE_PARTITIONS } from './workspace-export-worker';
 
 const CHECK_MEMORY_MB = 512;
@@ -63,8 +65,9 @@ export const CHECK_PARTITIONS = ['AGGREGATES_CHECK', `WS#${WORKSPACE_ID_PATTERN}
 export const JOB_PARTITIONS = ['JOB#category_reprocess', `WS#${WORKSPACE_ID_PATTERN}#JOB#category_reprocess`];
 /** The scope's watermark and data version (lambda/shared/earliest_date.py `meta_partition`). */
 export const META_PARTITIONS = ['METRIC#meta', `WS#${WORKSPACE_ID_PATTERN}#METRIC#meta`];
-/** A workspace's counters index partition (lambda/shared/metric_keys.py `workspace_counter_partition`). */
-const WORKSPACE_COUNTERS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#COUNTERS`;
+/** The counters index partitions (lambda/shared/metric_keys.py `counter_listing_partition`): the deployment's and one
+ *  workspace id's. */
+const COUNTER_LISTING_PARTITIONS = ['COUNTERS', `WS#${WORKSPACE_ID_PATTERN}#COUNTERS`];
 /** (8.00.00, G114) The daily run after cancelled workspace deletes (lambda/jobs/aggregates_check/after_cancel.py, LOCKSTEP:
  * `MODE`, `ROW_ATTRIBUTES`; the stale days: lambda/shared/stale_counter_days.py). At 05:10 UTC, after the check. */
 export const AFTER_CANCEL_MODE = 'after_cancel';
@@ -86,6 +89,11 @@ const WORKSPACE_LISTING_PK = 'WORKSPACES';
 export interface AggregatesWorkersProps extends DailyJobProps {
   feedbackTable: dynamodb.ITable;
   workspacesTable: dynamodb.ITable;
+}
+
+/** The rebuild's: voc-agents too, for the layout backfills' marks. */
+export interface AggregatesRebuildWorkerProps extends AggregatesWorkersProps {
+  agentsTable: dynamodb.ITable;
 }
 
 function dayQuery(role: iam.IRole, feedbackTable: dynamodb.ITable): void {
@@ -162,22 +170,23 @@ export function createAggregatesCheckWorker(scope: Construct, id: string, props:
 
 /** The rebuild an admin starts (G135). */
 export function createAggregatesRebuildWorker(scope: Construct, id: string,
-  props: AggregatesWorkersProps): lambda.Function {
+  props: AggregatesRebuildWorkerProps): lambda.Function {
   const worker = new Construct(scope, id);
   const functionName = props.uniqueName(AGGREGATES_REBUILD_FUNCTION_BASE_NAME);
   const role = workerRole(worker, 'AggregatesRebuildRole');
   const { aggregatesTable } = props;
   dayQuery(role, props.feedbackTable);
   role.addToPolicy(new iam.PolicyStatement({
-    sid: 'ScanDeploymentCounters',
-    actions: ['dynamodb:Scan'],
-    resources: [aggregatesTable.tableArn],
-  }));
-  role.addToPolicy(new iam.PolicyStatement({
-    sid: 'QueryWorkspaceCounters',
+    sid: 'QueryListedCounters',
     actions: ['dynamodb:Query'],
     resources: [`${aggregatesTable.tableArn}/index/${WORKSPACE_COUNTER_INDEX}`],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_COUNTERS_PARTITION] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': COUNTER_LISTING_PARTITIONS } },
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ReadLayoutBackfillMarks',
+    actions: ['dynamodb:GetItem'],
+    resources: [props.agentsTable.tableArn],
+    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [LAYOUT_BACKFILL_MARK_PARTITION] } },
   }));
   // The counter rows by key (the recount's targets, and a workspace's listed rows read whole); the job's own row comes
   // back from its claim and checkpoint (UpdateItem's ALL_NEW), so no read of the job partitions.
@@ -199,7 +208,8 @@ export function createAggregatesRebuildWorker(scope: Construct, id: string,
     memorySize: REBUILD_MEMORY_MB,
     // Async-invoked by the settings API; a hidden re-drive would race the job's own claim. The job row records it.
     retryAttempts: 0,
-    environment: { ...workerEnvironment(props), POWERTOOLS_SERVICE_NAME: AGGREGATES_REBUILD_FUNCTION_BASE_NAME,
+    environment: { ...workerEnvironment(props), AGENTS_TABLE: props.agentsTable.tableName,
+      POWERTOOLS_SERVICE_NAME: AGGREGATES_REBUILD_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO' },
     layers: [props.layer],
     logGroup: new logs.LogGroup(worker, 'AggregatesRebuildLogs', {
