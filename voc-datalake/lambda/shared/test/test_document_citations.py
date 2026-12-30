@@ -122,6 +122,7 @@ def test_any_text_is_cited_as_the_old_mark_cited_it(text):
     assert cite_reviews(text, REVIEWS, ALLOWED) == _reference(text, REVIEWS, ALLOWED)
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize('text', [
     '[Review 0' + ',  0' * 5_000,              # the exponential case: two runs of spaces in every repetition
     '[Review 1' + ' and #  2' * 5_000,

@@ -262,7 +262,12 @@ def test_the_docs_and_the_upstream_pull_request_are_out_of_the_token_s_scope(ope
 @pytest.mark.parametrize('operation', [POST_COMMENT, LABEL_ISSUE])
 def test_the_issue_writes_pass_the_kind_check_and_wait_for_the_owner_s_go(operation: str) -> None:
     """(8.00.00, G256) The kind lets the issue's comment and labels on: their go is ``_issue_token``'s."""
-    broker_module._require_kind(FINE_GRAINED, operation)
+    refused: list[str] = []
+    try:
+        broker_module._require_kind(FINE_GRAINED, operation, 'issue')
+    except FineGrainedRefused as error:
+        refused.append(error.code)
+    assert refused == []
 
 
 def test_the_app_s_token_on_this_kind_reads_only_so_the_token_never_comes_out_of_it() -> None:
