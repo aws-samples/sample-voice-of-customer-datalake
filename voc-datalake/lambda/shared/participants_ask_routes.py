@@ -271,9 +271,9 @@ def _ask_fields(scope: ParticipantsScope, body: Mapping[str, Any], event: dict[s
 
 
 def _check_capacity(table: Any, active: int, capped_sender: str, workspace: WorkspaceScope | None) -> None:
-    """400 without recipients; 429 over the sender's own cap (when they have one), the scope's daily cap (its own
-    settings' ``daily_send_cap`` against its own count) or, in a workspace, every scope's count under the deployment's
-    ceiling (shared/participants_asks.py ``claim_send``, 8.00.00)."""
+    """400 without recipients; 429 over the sender's own cap (when they have one), the scope's daily cap (its effective
+    ``daily_send_cap``, a workspace's at most the deployment's maximum, against its own count) or every scope's count
+    under the deployment's ceiling (shared/participants_asks.py ``claim_send``, 8.00.00)."""
     if not active:
         raise ValidationError('no_recipients')
     if capped_sender and sent_today_by(table, capped_sender) + active > PER_SENDER_DAILY_CAP:
@@ -281,7 +281,7 @@ def _check_capacity(table: Any, active: int, capped_sender: str, workspace: Work
     settings = branded_scope_settings(table, workspace=workspace)
     if sent_today(table, workspace=workspace) + active > int(settings['daily_send_cap']):
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
-    if workspace is not None and sent_today_by_everyone(table) + active > DEPLOYMENT_DAILY_CEILING:
+    if sent_today_by_everyone(table) + active > DEPLOYMENT_DAILY_CEILING:
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
 
 

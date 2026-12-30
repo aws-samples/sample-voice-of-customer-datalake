@@ -14,7 +14,8 @@ const MAX_DAILY_CAP = 5000;
 const EMAIL = /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/iu;
 
 const fail = (status, error) => [status, { success: false, error }];
-const SETTINGS_FIELDS = ['company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name'];
+// (`workspace_daily_max`, 8.00.00: the deployment's row only, the most a workspace's cap counts)
+const SETTINGS_FIELDS = ['company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name', 'workspace_daily_max'];
 const MAX_PEOPLE_LISTED = 500;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
@@ -36,6 +37,8 @@ function settingsProblem(body) {
   const cap = body.daily_send_cap;
   if ('daily_send_cap' in body && (!Number.isInteger(cap) || cap < 1 || cap > MAX_DAILY_CAP)) return 'daily_send_cap must be a whole number from 1 to 5000';
   if ('sender_name' in body && (text(body.sender_name) === '' || text(body.sender_name).length > 80)) return 'sender_name must be 1-80 characters';
+  const max = body.workspace_daily_max;
+  if ('workspace_daily_max' in body && (!Number.isInteger(max) || max < 1 || max > MAX_DAILY_CAP)) return 'workspace_daily_max must be a whole number from 1 to 5000';
   return null;
 }
 

@@ -24,7 +24,7 @@ const list = (id, name, kind, description) => ({
 export const state = {
   settings: {
     company_domains: ['example.com'], allow_external_people: true, daily_send_cap: 500, sender_name: 'Example Air',
-    updated_at: isoAgo(5), updated_by: 'mock-admin',
+    workspace_daily_max: 1000, updated_at: isoAgo(5), updated_by: 'mock-admin',
   },
   /** EMAIL_FROM set in the mock, so the composer can send. */
   emailEnabled: true,

@@ -56,7 +56,14 @@ from shared.participants_lists import (
     require_list,
     update_list,
 )
-from shared.participants_settings import from_item, may_add_person, settings_key, validate_changes
+from shared.participants_settings import (
+    from_item,
+    in_workspace,
+    load_settings,
+    may_add_person,
+    settings_key,
+    validate_changes,
+)
 from shared.participants_store import (
     MAX_PEOPLE_LISTED,
     PERSON_NOT_FOUND,
@@ -136,8 +143,12 @@ def put_settings():
     workspace's ``WS#{ws}#SETTINGS`` / ``engagement``, shared/participants_settings.py ``settings_key``, for its
     admins; the deployment's for its ``admins``)."""
     scope = require_participants_reader(_event(), write=True)
+    # In a workspace its daily cap may be at most the deployment's maximum (8.00.00), which only the deployment's
+    # administrators set, on the deployment's row.
+    deployment = None if scope.workspace is None else load_settings(_table(), workspace=None)
     try:
-        changes = validate_changes(json_body_value(app))
+        changes = validate_changes(json_body_value(app), workspace_max=None if deployment is None else
+                                   int(deployment['workspace_daily_max']))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     key = settings_key(workspace=scope.workspace)
@@ -146,7 +157,8 @@ def put_settings():
     item = {**stored, **changes, **key, 'updated_at': now_iso(), 'updated_by': _sub()}
     calls.put_item(Item=item)
     logger.info('Engagement settings saved', extra={'fields': sorted(changes)})
-    return {'settings': from_item(item, engagement_config.brand_name(workspace=scope.workspace))}
+    settings = from_item(item, engagement_config.brand_name(workspace=scope.workspace))
+    return {'settings': settings if deployment is None else in_workspace(settings, deployment)}
 
 
 # ── Lists ─────────────────────────────────────────────────────────────────────

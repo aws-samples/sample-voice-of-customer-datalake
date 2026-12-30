@@ -32,7 +32,7 @@ def _list(ctx, name='Beta customers', kind='beta', claims=None):
 def test_settings_defaults_carry_the_brand_name_and_the_feature_flags(lambda_context):
     body = ok(lambda_context, 'GET', '/participants/settings', claims=USER)
     assert body['settings'] == {'company_domains': [], 'allow_external_people': True, 'daily_send_cap': 500,
-                                'sender_name': 'Example Air'}
+                                'sender_name': 'Example Air', 'workspace_daily_max': 1000}
     assert body['email_enabled'] is True
     assert body['board_enabled'] is True
     assert body['board_url'] == 'https://voc.example.com/board'

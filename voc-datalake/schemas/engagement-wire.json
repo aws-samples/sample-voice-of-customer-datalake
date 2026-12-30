@@ -1835,7 +1835,8 @@
       "daily_send_cap": 100,
       "sender_name": "Example Air research",
       "updated_at": "2026-10-29T12:59:36.111939+00:00",
-      "updated_by": "admin-sub"
+      "updated_by": "admin-sub",
+      "workspace_daily_max": 1000
     }
   },
   "settings_put": {
@@ -1848,7 +1849,8 @@
       "daily_send_cap": 100,
       "sender_name": "Example Air research",
       "updated_at": "2026-10-29T12:59:36.111939+00:00",
-      "updated_by": "admin-sub"
+      "updated_by": "admin-sub",
+      "workspace_daily_max": 1000
     }
   },
   "success": {

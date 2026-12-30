@@ -80,7 +80,7 @@ def test_settings_read_leniently_from_dynamodb():
             'daily_send_cap': Decimal('42'), 'sender_name': '  Team  '}
     assert participants_settings.from_item(item, 'Brand') == {
         'company_domains': ['example.com'], 'allow_external_people': False, 'daily_send_cap': 42,
-        'sender_name': 'Team'}
+        'sender_name': 'Team', 'workspace_daily_max': 1000}
     assert participants_settings.from_item({'daily_send_cap': Decimal('99999')})['daily_send_cap'] == 5000
     assert participants_settings.from_item({'daily_send_cap': 'x'})['daily_send_cap'] == 500
     assert participants_settings.from_item(None, '')['sender_name'] == 'Customer research'

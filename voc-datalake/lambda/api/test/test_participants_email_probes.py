@@ -218,7 +218,7 @@ def test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one(world: 
            body={**ASK, 'list_ids': [_own_list(lambda_context, email)]})
     run_send_job(lambda_context, world)
     # (and the deployment's count too, so on a quiet day near its cap `daily_cap` tells a skip from a send no more)
-    assert _send_counts(world) == {'COUNT': 2, f'SENDER#{USER["sub"]}': 2}
+    assert _send_counts(world) == {'COUNT': 2, 'SCOPE#deployment': 2, f'SENDER#{USER["sub"]}': 2}
 
 
 def _an_ask_to_unsubscribed_pat(world: Any, ctx: Any) -> None:
@@ -241,7 +241,7 @@ def test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it(worl
     job.settings = {'daily_send_cap': 500, 'sender_name': 'Example Air'}
     for _ in range(2):
         _send_one(job, ask, row, person)
-    assert _send_counts(world) == {'COUNT': 1, f'SENDER#{USER["sub"]}': 1}
+    assert _send_counts(world) == {'COUNT': 1, 'SCOPE#deployment': 1, f'SENDER#{USER["sub"]}': 1}
 
 
 def test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send(world: Any, lambda_context: Any) -> None:
@@ -252,10 +252,11 @@ def test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send(world: A
     from shared.participants_settings import DEFAULT_DAILY_CAP
     _an_ask_to_unsubscribed_pat(world, lambda_context)
     day = datetime.now(UTC).date().isoformat()
-    world.participants.put_item(Item={'pk': f'SENDCOUNT#{day}', 'sk': 'COUNT', 'count': DEFAULT_DAILY_CAP})
+    # (8.00.00) the deployment's own count, which its cap holds
+    world.participants.put_item(Item={'pk': f'SENDCOUNT#{day}', 'sk': 'SCOPE#deployment', 'count': DEFAULT_DAILY_CAP})
     run_send_job(lambda_context, world)
     # (the sender's claim, given back when the deployment's cap refused it, leaves its row at 0)
-    assert _send_counts(world) == {'COUNT': DEFAULT_DAILY_CAP, f'SENDER#{USER["sub"]}': 0}
+    assert _send_counts(world) == {'SCOPE#deployment': DEFAULT_DAILY_CAP, f'SENDER#{USER["sub"]}': 0}
 
 
 @pytest.mark.usefixtures('world')

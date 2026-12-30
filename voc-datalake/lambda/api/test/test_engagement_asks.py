@@ -310,7 +310,7 @@ def test_an_administrators_ask_is_bounded_by_the_deployment_cap_only(world, lamb
     ids = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
     _ask(lambda_context, person_ids=ids)
     run_send_job(lambda_context, world)
-    assert _send_counts(world) == {'COUNT': 3}
+    assert _send_counts(world) == {'COUNT': 3, 'SCOPE#deployment': 3}
 
 
 def test_the_sender_cap_is_fifty_a_day():
@@ -327,20 +327,20 @@ def test_the_sender_cap_stops_sending_mid_job_and_counts_nothing_it_refused(worl
     errors = [r['error'] for r in ok(lambda_context, 'GET', f'/participants/asks/{second["ask_id"]}')['recipients']]
     assert ok(lambda_context, 'GET', f'/participants/asks/{first["ask_id"]}')['ask']['counts']['sent'] == 2
     assert errors == ['sender_daily_cap']
-    assert _send_counts(world) == {'COUNT': 2, f'SENDER#{USER["sub"]}': 2}
+    assert _send_counts(world) == {'COUNT': 2, 'SCOPE#deployment': 2, f'SENDER#{USER["sub"]}': 2}
 
 
 def test_a_deployment_cap_refusal_gives_the_sender_claim_back(world, lambda_context):
     _ask(lambda_context, claims=USER, list_ids=[_users_list(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')])
     ok(lambda_context, 'PUT', '/participants/settings', body={'daily_send_cap': 2})
     run_send_job(lambda_context, world)
-    assert _send_counts(world) == {'COUNT': 2, f'SENDER#{USER["sub"]}': 2}
+    assert _send_counts(world) == {'COUNT': 2, 'SCOPE#deployment': 2, f'SENDER#{USER["sub"]}': 2}
 
 
 def test_an_ask_without_a_sender_counts_against_the_deployment_cap_only(world):
     from shared.participants_asks import claim_send
     assert claim_send(world.participants, 5, '', workspace=None) is None
-    assert _send_counts(world) == {'COUNT': 1}
+    assert _send_counts(world) == {'COUNT': 1, 'SCOPE#deployment': 1}
 
 
 def test_a_failing_deployment_claim_gives_the_sender_claim_back_and_propagates(world, monkeypatch):
@@ -355,7 +355,7 @@ def test_a_failing_deployment_claim_gives_the_sender_claim_back_and_propagates(w
     monkeypatch.setattr(participants_asks, '_claim', deployment_claim_fails)
     with pytest.raises(ClientError):
         participants_asks.claim_send(world.participants, 5, 'sub-1', workspace=None)
-    assert _send_counts(world) == {'SENDER#sub-1': 0}
+    assert _send_counts(world) == {'SENDER#sub-1': 0, 'SCOPE#deployment': 0}
 
 
 # ── A workspace's own daily cap (G24) ─────────────────────────────────────────
@@ -393,7 +393,8 @@ def test_the_scopes_count_today_is_its_own(world):
     claim_send(world.participants, 5, '', workspace=None)
     counts = (sent_today(world.participants, workspace=WS_A), sent_today(world.participants, workspace=WS_B),
               sent_today(world.participants, workspace=None), sent_today_by_everyone(world.participants))
-    assert counts == (1, 0, 2, 2)
+    # (8.00.00) the deployment's own count is its own too; every scope's together is COUNT
+    assert counts == (1, 0, 1, 2)
 
 
 def test_the_job_continues_with_a_cursor(world, lambda_context, monkeypatch):

@@ -20,7 +20,7 @@ from shared import engagement_config
 from shared.engagement_common import id_list, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.ingest_tables import scoped_calls
-from shared.participants_settings import load_settings, may_add_person
+from shared.participants_settings import in_workspace, load_settings, may_add_person
 from shared.participants_store import (
     PERSON_NOT_FOUND,
     PERSON_PREFIX,
@@ -51,8 +51,10 @@ class Intake:
 def scope_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The scope's effective engagement settings (shared/participants_settings.py ``load_settings``), read through the
     participants' layer: the table itself for the deployment's row, the workspace's view in one (8.00.00: the settings
-    route, an ask's daily cap and the send job read the scope's own row)."""
-    return load_settings(scoped_calls(table, workspace), brand_name, workspace=workspace)
+    route, an ask's daily cap and the send job read the scope's own row). In a workspace its daily cap is held to the
+    deployment's ``workspace_daily_max`` (``in_workspace``: the deployment's row read too, a limit, no data)."""
+    own = load_settings(scoped_calls(table, workspace), brand_name, workspace=workspace)
+    return own if workspace is None else in_workspace(own, load_settings(table, workspace=None))
 
 
 def branded_scope_settings(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, Any]:

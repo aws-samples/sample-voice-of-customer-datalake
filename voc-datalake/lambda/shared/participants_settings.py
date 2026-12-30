@@ -15,8 +15,12 @@ read the deployment's row (their workspace forms are their own slices).
 Fields and defaults:
     company_domains        lower-case domains, at most 20 (empty = nobody may join the board)
     allow_external_people  people outside company_domains may be added (default true)
-    daily_send_cap         emails per UTC day, 1-5000 (default 500)
+    daily_send_cap         emails per UTC day, 1-5000 (default 500); in a workspace at most the deployment's
+                           workspace_daily_max (``in_workspace``: a stored larger cap counts as that maximum)
     sender_name            the From display name, at most 80 (default = the brand name)
+    workspace_daily_max    the deployment's row only: the most one workspace's daily_send_cap may be, 1-5000 (default
+                           1000; 8.00.00), set by the deployment's administrators, so no one workspace's asks use up
+                           the 5,000 a day every scope shares (shared/participants_asks.py DEPLOYMENT_DAILY_CEILING)
 """
 from __future__ import annotations
 
@@ -35,9 +39,14 @@ MAX_SENDER_NAME: Final = 80
 DEFAULT_DAILY_CAP: Final = 500
 MIN_DAILY_CAP: Final = 1
 MAX_DAILY_CAP: Final = 5000
+#: The most one workspace's ``daily_send_cap`` may be until the deployment's administrators set another
+#: (``workspace_daily_max``, 8.00.00): a fifth of the 5,000 every scope shares.
+DEFAULT_WORKSPACE_DAILY_MAX: Final = 1000
+#: The settings only the deployment's row holds (refused in a workspace's).
+DEPLOYMENT_FIELDS: Final = ('workspace_daily_max',)
 FALLBACK_SENDER_NAME: Final = 'Customer research'
 _DOMAIN: Final = re.compile(r'^(?=.{1,253}\Z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\Z')
-_FIELDS: Final = ('company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name')
+_FIELDS: Final = ('company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name', *DEPLOYMENT_FIELDS)
 
 
 def defaults(brand_name: str = '') -> dict[str, Any]:
@@ -46,6 +55,7 @@ def defaults(brand_name: str = '') -> dict[str, Any]:
         'allow_external_people': True,
         'daily_send_cap': DEFAULT_DAILY_CAP,
         'sender_name': (brand_name or FALLBACK_SENDER_NAME)[:MAX_SENDER_NAME],
+        'workspace_daily_max': DEFAULT_WORKSPACE_DAILY_MAX,
     }
 
 
@@ -55,10 +65,10 @@ def _stored_domains(value: object) -> list[str]:
     return [entry for entry in value if isinstance(entry, str) and _DOMAIN.match(entry)][:MAX_DOMAINS]
 
 
-def _stored_cap(value: object) -> int:
-    """The stored cap (DynamoDB answers a Decimal), clamped; the default for anything unreadable."""
+def _stored_cap(value: object, default: int = DEFAULT_DAILY_CAP) -> int:
+    """A stored cap (DynamoDB answers a Decimal), clamped; ``default`` for anything unreadable."""
     if isinstance(value, bool) or not isinstance(value, int | Decimal):
-        return DEFAULT_DAILY_CAP
+        return default
     return min(max(int(value), MIN_DAILY_CAP), MAX_DAILY_CAP)
 
 
@@ -71,12 +81,24 @@ def from_item(item: Mapping[str, Any] | None, brand_name: str = '') -> dict[str,
     if isinstance(item.get('allow_external_people'), bool):
         settings['allow_external_people'] = item['allow_external_people']
     settings['daily_send_cap'] = _stored_cap(item.get('daily_send_cap', DEFAULT_DAILY_CAP))
+    settings['workspace_daily_max'] = _stored_cap(item.get('workspace_daily_max'), DEFAULT_WORKSPACE_DAILY_MAX)
     sender = item.get('sender_name')
     if isinstance(sender, str) and sender.strip():
         settings['sender_name'] = sender.strip()[:MAX_SENDER_NAME]
     for meta in ('updated_at', 'updated_by'):
         if isinstance(item.get(meta), str):
             settings[meta] = item[meta]
+    return settings
+
+
+def in_workspace(own: Mapping[str, Any], deployment: Mapping[str, Any]) -> dict[str, Any]:
+    """A workspace's effective settings (``own``, its row read by ``from_item``) under the deployment's (``deployment``):
+    its ``daily_send_cap`` at most the deployment's ``workspace_daily_max``, that maximum as ``daily_send_max``, and no
+    deployment-only field."""
+    maximum = int(deployment.get('workspace_daily_max') or DEFAULT_WORKSPACE_DAILY_MAX)
+    settings = {name: value for name, value in own.items() if name not in DEPLOYMENT_FIELDS}
+    settings['daily_send_cap'] = min(int(own.get('daily_send_cap') or DEFAULT_DAILY_CAP), maximum)
+    settings['daily_send_max'] = maximum
     return settings
 
 
@@ -114,9 +136,10 @@ def validated_domains(value: object, field: str = 'company_domains', max_items: 
     return domains
 
 
-def _validated_cap(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not MIN_DAILY_CAP <= value <= MAX_DAILY_CAP:
-        raise ValueError(f'daily_send_cap must be a whole number from {MIN_DAILY_CAP} to {MAX_DAILY_CAP}')
+def _validated_cap(value: object, field: str = 'daily_send_cap', maximum: int = MAX_DAILY_CAP,
+                   where: str = '') -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not MIN_DAILY_CAP <= value <= maximum:
+        raise ValueError(f'{field} must be a whole number from {MIN_DAILY_CAP} to {maximum}{where}')
     return value
 
 
@@ -126,13 +149,17 @@ def _validated_sender(value: object) -> str:
     return value.strip()
 
 
-def validate_changes(body: object) -> dict[str, Any]:
-    """The settings fields present in ``body``, validated; ValueError (a 400) otherwise."""
+def validate_changes(body: object, *, workspace_max: int | None) -> dict[str, Any]:
+    """The settings fields present in ``body``, validated; ValueError (a 400) otherwise. ``workspace_max``: None for the
+    deployment's row; for a workspace's, the deployment's ``workspace_daily_max``, the most its ``daily_send_cap`` may
+    be (and a deployment-only field is refused there)."""
     if not isinstance(body, dict):
         raise ValueError('the request body must be a JSON object')
     unknown = sorted(set(body) - set(_FIELDS))
     if unknown:
         raise ValueError(f'unknown settings field: {unknown[0]}')
+    if workspace_max is not None and (named := sorted(set(body) & set(DEPLOYMENT_FIELDS))):
+        raise ValueError(f"{named[0]} is the deployment's setting: its administrators set it outside a workspace")
     changes: dict[str, Any] = {}
     if 'company_domains' in body:
         changes['company_domains'] = validated_domains(body['company_domains'])
@@ -141,7 +168,11 @@ def validate_changes(body: object) -> dict[str, Any]:
             raise ValueError('allow_external_people must be true or false')
         changes['allow_external_people'] = body['allow_external_people']
     if 'daily_send_cap' in body:
-        changes['daily_send_cap'] = _validated_cap(body['daily_send_cap'])
+        changes['daily_send_cap'] = (_validated_cap(body['daily_send_cap']) if workspace_max is None else
+                                     _validated_cap(body['daily_send_cap'], maximum=workspace_max,
+                                                    where=' in a workspace'))
+    if 'workspace_daily_max' in body:
+        changes['workspace_daily_max'] = _validated_cap(body['workspace_daily_max'], 'workspace_daily_max')
     if 'sender_name' in body:
         changes['sender_name'] = _validated_sender(body['sender_name'])
     return changes

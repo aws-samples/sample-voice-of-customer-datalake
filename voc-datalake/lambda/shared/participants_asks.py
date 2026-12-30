@@ -6,8 +6,9 @@ Tokens are minted at SEND time, one per email: ``TOKEN#{sha256}`` / ``RESPONSE``
 (attributes a form answer to the recipient) and ``TOKEN#{sha256}`` / ``UNSUB``
 (unsubscribes the person). Only the hash is stored; the plaintext is in the email.
 ``SENDCOUNT#{day}`` / ``COUNT`` counts the emails sent per UTC day, every scope's, ``SENDCOUNT#{day}`` /
-``SCOPE#{ws}`` those of one workspace's asks (8.00.00, G24) and ``SENDCOUNT#{day}`` / ``SENDER#{sub}`` those of one
-sender's asks (TTL +3 days; counts only, on the deployment's one sending account).
+``SCOPE#{ws}`` those of one workspace's asks (8.00.00, G24), ``SENDCOUNT#{day}`` / ``SCOPE#deployment`` those of the
+deployment's own asks (8.00.00) and ``SENDCOUNT#{day}`` / ``SENDER#{sub}`` those of one sender's asks (TTL +3 days;
+counts only, on the deployment's one sending account).
 
 In a workspace (7.454.00, working; docs/multi-workspace.md, the project plan, 3d) the asks, their recipients and
 mirrors and their listing are the workspace's own (shared/participants_keys.py ``ask_partition``,
@@ -71,12 +72,15 @@ CAP_SENDER_FIELD: Final = 'cap_sender'
 SENDER_CAP_REFUSAL: Final = 'sender_daily_cap'
 DAILY_CAP_REFUSAL: Final = 'daily_cap'
 SEND_COUNT_TTL: Final = timedelta(days=3)
-#: The limit on every scope's emails of a day together, when a workspace's ask counts one (8.00.00, G24): the most
-#: any one scope's ``daily_send_cap`` may be (shared/participants_settings.py), the total the shared count already held
-#: before (a cap was checked against every scope's count). Decided (owner, 2026-12-26): 5,000 a UTC day for every scope
-#: together, fixed here and not a setting, since every scope sends from the one SES account and shares its sending
-#: reputation (docs/participants.md). The SES account's own quota stays the deployment's, by design.
+#: The limit on every scope's emails of a day together (8.00.00, G24): the most any one scope's ``daily_send_cap`` may
+#: be (shared/participants_settings.py). Decided (owner, 2026-12-26): 5,000 a UTC day for every scope together, fixed
+#: here and not a setting, since every scope sends from the one SES account and shares its sending reputation
+#: (docs/participants.md). The SES account's own quota stays the deployment's, by design. Each scope's own cap counts
+#: its own emails only (``SCOPE#{ws}``, ``SCOPE#deployment``), and a workspace's is at most the deployment's
+#: ``workspace_daily_max`` (1,000 by default), so no one scope's asks use up another's.
 DEPLOYMENT_DAILY_CEILING: Final = MAX_DAILY_CAP
+#: The deployment's own count's sort key, beside the workspaces' ``SCOPE#{ws}`` (a workspace id is ``ws_…``).
+DEPLOYMENT_SCOPE_SK: Final = 'SCOPE#deployment'
 RCPT_QUEUED: Final = 'queued'
 RCPT_SENT: Final = 'sent'
 RCPT_FAILED: Final = 'failed'
@@ -430,10 +434,10 @@ def _count_key(day: str) -> dict[str, str]:
     return {'pk': f'SENDCOUNT#{day}', 'sk': 'COUNT'}
 
 
-def _scope_count_key(day: str, workspace: WorkspaceScope) -> dict[str, str]:
-    """One workspace's count of the day, beside the deployment's in the day's partition: a count, no row of the
-    workspace's own (it expires with the day's rows, as the deployment's does)."""
-    return {'pk': f'SENDCOUNT#{day}', 'sk': f'SCOPE#{workspace.ws}'}
+def _scope_count_key(day: str, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """One scope's own count of the day, a workspace's or the deployment's (``DEPLOYMENT_SCOPE_SK``), beside every
+    scope's in the day's partition: a count, no row of the workspace's own (it expires with the day's rows)."""
+    return {'pk': f'SENDCOUNT#{day}', 'sk': DEPLOYMENT_SCOPE_SK if workspace is None else f'SCOPE#{workspace.ws}'}
 
 
 def _sender_count_key(day: str, sender: str) -> dict[str, str]:
@@ -450,10 +454,9 @@ def _sent(table: Any, key: Mapping[str, str]) -> int:
 
 
 def sent_today(table: Any, *, workspace: WorkspaceScope | None) -> int:
-    """Emails counted today against the scope's own cap: a workspace's own (``SCOPE#{ws}``), or the deployment's
-    (``COUNT``, which is every scope's)."""
-    day = _today().date().isoformat()
-    return _sent(table, _count_key(day) if workspace is None else _scope_count_key(day, workspace))
+    """Emails counted today against the scope's own cap: a workspace's own (``SCOPE#{ws}``), or the deployment's own
+    (``SCOPE#deployment``, 8.00.00: before, the deployment's cap was held against every scope's)."""
+    return _sent(table, _scope_count_key(_today().date().isoformat(), workspace))
 
 
 def sent_today_by_everyone(table: Any) -> int:
@@ -479,12 +482,11 @@ def _claim(table: Any, key: Mapping[str, str], cap: int, now: datetime) -> bool:
 
 def _claims(day: str, cap: int, sender: str, workspace: WorkspaceScope | None) -> list[tuple[dict[str, str], int, str]]:
     """Each count one email takes, in order, with its limit and the refusal it answers: the sender's own (when
-    capped), the workspace's own under its cap (in a workspace), and every scope's (``COUNT``): under the scope's cap
-    for the deployment's own ask, under ``DEPLOYMENT_DAILY_CEILING`` for a workspace's."""
+    capped), the scope's own under its cap (a workspace's, or the deployment's), and every scope's (``COUNT``) under
+    ``DEPLOYMENT_DAILY_CEILING``."""
     claims = [(_sender_count_key(day, sender), PER_SENDER_DAILY_CAP, SENDER_CAP_REFUSAL)] if sender else []
-    if workspace is not None:
-        claims.append((_scope_count_key(day, workspace), cap, DAILY_CAP_REFUSAL))
-    claims.append((_count_key(day), cap if workspace is None else DEPLOYMENT_DAILY_CEILING, DAILY_CAP_REFUSAL))
+    claims.append((_scope_count_key(day, workspace), cap, DAILY_CAP_REFUSAL))
+    claims.append((_count_key(day), DEPLOYMENT_DAILY_CEILING, DAILY_CAP_REFUSAL))
     return claims
 
 
@@ -494,9 +496,11 @@ def claim_send(table: Any, cap: int, sender: str, *, workspace: WorkspaceScope |
     None when it was counted; otherwise the limit that refused it (``'sender_daily_cap'`` or ``'daily_cap'``), with
     nothing left counted: each claim made before a refusal (or a failure) is given back. An ask without a capped sender
     (an administrator's, or one created before 5.65) takes no sender count, never one shared empty-sender bucket. A
-    workspace's emails count against its own ``cap`` (``SCOPE#{ws}``), so another workspace's sends never use it up,
-    and with every scope's under ``DEPLOYMENT_DAILY_CEILING`` (8.00.00, G24): one sending account. The sender's own cap
-    is the person's, whichever scope they send in.
+    scope's emails count against its own ``cap`` (``SCOPE#{ws}``, the deployment's ``SCOPE#deployment``), so another
+    scope's sends never use it up, and with every scope's under ``DEPLOYMENT_DAILY_CEILING`` (8.00.00, G24): one
+    sending account. ``cap`` is the scope's effective one (a workspace's held to the deployment's maximum,
+    shared/participants_intake.py ``scope_settings``). The sender's own cap is the person's, whichever scope they send
+    in.
     """
     now = _today()
     taken: list[dict[str, str]] = []
