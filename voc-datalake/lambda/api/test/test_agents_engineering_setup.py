@@ -107,6 +107,19 @@ def test_the_guide_is_an_administrators_alone(lambda_context: Any, claims: dict[
     assert _call(lambda_context, 'PUT', PATH, claims=claims, body={'revision': 0, 'intro': 'skipped'})[0] == 403
 
 
+def test_the_deployments_guide_is_409_once_its_engineering_agents_moved_into_default(
+        lambda_context: Any, env: AgentsEnv, monkeypatch: pytest.MonkeyPatch) -> None:
+    """8.00.00 review (auth-08): gated as every /agents/engineering/* route (shared/engineering_gate.py), so a request
+    naming no workspace after the move is the 409 ``moved_into_default`` and nothing is read or saved."""
+    from shared import deployment_freeze_routes
+
+    monkeypatch.setattr(deployment_freeze_routes, 'engineering_workspace', lambda: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    for method, body in (('GET', None), ('PUT', {'revision': 0, 'intro': 'skipped'})):
+        status, answer = _call(lambda_context, method, PATH, body=body)
+        assert (status, answer['code']) == (409, 'moved_into_default')
+    assert _history(env) == []
+
+
 def test_the_guide_is_404_while_the_module_is_off(lambda_context: Any, env: AgentsEnv,
                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv('ENGINEERING_AGENTS')

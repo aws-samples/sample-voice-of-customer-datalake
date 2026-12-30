@@ -35,11 +35,11 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.agents_gate import require_agents_admin
 from shared.agents_store import require_agents_table as _table
 from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.dynamo_values import text_or_none as _text
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_gate import require_engineering_admin
 from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
 from shared.engineering_workspace import engineering_scope
 from shared.exceptions import (
@@ -176,8 +176,10 @@ def get_engineering_setup():
     while the module is off."""
     event = app.current_event.raw_event
     _engineering_on()
-    context, workspace = engineering_scope(event, fresh=False)
-    require_agents_admin(event, context)
+    # Gated as every /agents/engineering/* route (8.00.00 review: the 409 once the deployment's moved into
+    # default), then its store scope.
+    require_engineering_admin(event)
+    _context, workspace = engineering_scope(event, fresh=False)
     try:
         return read_setup(_table(), workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
@@ -192,8 +194,10 @@ def put_engineering_setup():
     first visit's choice, saved with its history row; 409 when the guide changed since the revision read."""
     event = app.current_event.raw_event
     _engineering_on()
-    context, workspace = engineering_scope(event, fresh=True)
-    require_agents_admin(event, context)
+    # Gated as every /agents/engineering/* route (8.00.00 review: the 409 once the deployment's moved into
+    # default), then its store scope.
+    require_engineering_admin(event)
+    _context, workspace = engineering_scope(event, fresh=True)
     caller = caller_from_event(event)
     revision, steps, intro = setup_change(json_object_body(app))
     try:
