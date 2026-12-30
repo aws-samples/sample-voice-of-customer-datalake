@@ -93,7 +93,7 @@ class TestEveryFailedReadIsA500NamingItsCause:
 
 class TestAccessRowRead:
     def test_reads_the_subjects_row(self) -> None:
-        row = {**ca.access_key('u1'), 'categories': ['app']}
+        row = {**ca.access_key('u1', workspace=None), 'categories': ['app']}
         table = _table({'Item': row})
         assert category_gate.read_access_row(table, 'u1', workspace=None) == row
         table.get_item.assert_called_once_with(Key={'pk': 'CATEGORY_ACCESS', 'sk': 'USER#u1'})
@@ -125,7 +125,7 @@ class TestScopeForCaller:
         table = _table({}, {})
         assert category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None, workspace_admin=False) == ca.UNRESTRICTED
         assert table.get_item.call_args_list == [
-            call(Key=ca.access_key('u1')), call(Key=SOURCES_SETTINGS_KEY, ConsistentRead=True)]
+            call(Key=ca.access_key('u1', workspace=None)), call(Key=SOURCES_SETTINGS_KEY, ConsistentRead=True)]
 
     def test_restricted_row_adds_owned_categories_from_the_config(self) -> None:
         config = [{'name': 'delivery', 'owners': [{'sub': 'u1'}]}]

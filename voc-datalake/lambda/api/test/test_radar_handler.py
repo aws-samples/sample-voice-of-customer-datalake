@@ -137,7 +137,7 @@ def test_a_restricted_caller_gets_the_us_side_of_its_own_sources_and_only_their_
     """G226 (8.00.00): a caller granted none of our sources gets an empty "us" side summed over the sources it may see
     (shared/radar_ours.py, its own moto test), never the plain counters that count every source."""
     _, aggregates = tables
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing'], 'sources': ['rival_reviews']})
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing'], 'sources': ['rival_reviews']})
     with patch.object(radar_handler, 'visible_own_sources', return_value=()) as visible:
         _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare', claims=RESTRICTED_CLAIMS)
     assert visible.call_count == 1

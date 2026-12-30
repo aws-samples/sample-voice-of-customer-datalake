@@ -67,7 +67,7 @@ def table():
         table.put_item(Item={'pk': DESIGN_SYSTEM_PK, 'sk': CONFIG_SK, 'guidelines': GUIDELINES, 'tokens': {
             'colors': [{'name': 'primary', 'value': '#8e48ff'}, {'name': 'hardware-quality', 'value': 'red'}]},
             'components': COMPONENTS})
-        table.put_item(Item={**access_key(VIEWER['sub']), 'categories': ['technical_support']})
+        table.put_item(Item={**access_key(VIEWER['sub'], workspace=None), 'categories': ['technical_support']})
         # And the workspace's own (a workspace never reads the deployment's row, 7.456.00).
         table.put_item(Item={**access_key(VIEWER['sub'], workspace=WorkspaceScope(WS)),
                              'categories': ['technical_support']})

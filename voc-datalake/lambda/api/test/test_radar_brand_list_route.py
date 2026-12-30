@@ -257,7 +257,7 @@ class TestSingleReview:
 
     def test_a_category_the_caller_may_not_see_is_a_404(self, tables, lambda_context):
         _, aggregates = tables
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         assert _call(tables, lambda_context, 'GET', self.PATH, claims=RESTRICTED_CLAIMS)[0] == 404
         assert _call(tables, lambda_context, 'GET', self.PATH, claims=ADMIN)[0] == 200
 

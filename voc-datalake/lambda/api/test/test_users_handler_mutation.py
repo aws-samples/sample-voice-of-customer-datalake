@@ -635,7 +635,7 @@ class TestCategoryAccess:
         assert decoded == {'success': True, 'username': 'alice', 'all': True, 'categories': ['*'],
                            'sources': None, 'owned_categories': [], 'updated_at': None}
         cognito.admin_get_user.assert_called_once_with(UserPoolId=POOL, Username='alice')
-        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-alice'), ConsistentRead=True)
+        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-alice', workspace=None), ConsistentRead=True)
 
     @pytest.mark.parametrize(('categories', 'all_'), [(['billing'], False), (['*'], True)])
     @pytest.mark.usefixtures('cognito')
@@ -643,7 +643,7 @@ class TestCategoryAccess:
             self, categories, all_, api_gateway_event, lambda_context):
         owner = [{'sub': 'sub-alice'}]
         table = aggregates_with(
-            {**access_key('sub-alice'), 'categories': categories, 'updated_at': '2026-01-02T00:00:00+00:00'},
+            {**access_key('sub-alice', workspace=None), 'categories': categories, 'updated_at': '2026-01-02T00:00:00+00:00'},
             {**CONFIG_ROW, 'categories': [{'name': 'zed', 'owners': owner}, {'name': 'app', 'owners': owner},
                                           {'name': 'other'}]})
         with patch.object(users_handler, 'aggregates_table', table):
@@ -677,7 +677,7 @@ class TestCategoryAccess:
             status, decoded = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/category-access',
                                     {'categories': ['billing']})
 
-        row = {**access_key('sub-alice'), 'categories': ['billing'], 'updated_by': CALLER_SUB,
+        row = {**access_key('sub-alice', workspace=None), 'categories': ['billing'], 'updated_by': CALLER_SUB,
                'updated_at': '2026-03-04T00:00:00+00:00'}
         assert status == 200
         # every read of the clock in the request (the cache-version bump stamps too) is a UTC one
@@ -763,7 +763,7 @@ class TestUserSubject:
 
         _call(api_gateway_event, lambda_context, 'GET', '/users/alice/category-access')
 
-        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-2'), ConsistentRead=True)
+        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-2', workspace=None), ConsistentRead=True)
 
 
 class TestFlags:

@@ -19,7 +19,7 @@ CONFIG = [
 
 
 def _row(categories):
-    return {**ca.access_key('sub-alice'), 'categories': categories}
+    return {**ca.access_key('sub-alice', workspace=None), 'categories': categories}
 
 
 # The source half of `GET /feedback/access` when no source is hidden.
@@ -40,7 +40,7 @@ def _scope_from_present_config(value: object) -> CategoryScope:
 
 class TestAccessRow:
     def test_access_key_is_the_documented_aggregates_key(self):
-        assert ca.access_key('sub-alice') == {'pk': 'CATEGORY_ACCESS', 'sk': 'USER#sub-alice'}
+        assert ca.access_key('sub-alice', workspace=None) == {'pk': 'CATEGORY_ACCESS', 'sk': 'USER#sub-alice'}
 
     def test_stored_categories_distinguishes_no_row_malformed_and_listed(self):
         assert ca.stored_categories(None) is None

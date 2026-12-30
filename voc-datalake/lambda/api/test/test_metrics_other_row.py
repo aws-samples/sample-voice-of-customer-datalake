@@ -61,7 +61,7 @@ def _seed_aggregates(table, access: dict | None) -> None:
     table.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
                          'categories': [{'name': name} for name in CONFIGURED]})
     if access is not None:
-        table.put_item(Item={**access_key(RESTRICTED_SUB), **access})
+        table.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), **access})
     per_category: dict[str, int] = {}
     for category in DAY_REVIEWS:
         name = category or 'other'

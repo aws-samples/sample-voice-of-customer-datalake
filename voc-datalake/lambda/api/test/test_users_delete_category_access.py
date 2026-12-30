@@ -30,7 +30,7 @@ def tables() -> Iterator[Any]:
         workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'name': 'Acme Outfitters', 'slug': 'acme',
                                   'status': 'active'})
         _member(workspaces, GUS, 'viewer')
-        aggregates.put_item(Item={**access_key(GUS), 'categories': ['billing']})
+        aggregates.put_item(Item={**access_key(GUS, workspace=None), 'categories': ['billing']})
         aggregates.put_item(Item={**access_key(GUS, workspace=WorkspaceScope(WS)), 'categories': ['returns']})
         with patch.object(users_handler, 'aggregates_table', aggregates), \
                 patch.object(users_handler, 'workspaces_table', workspaces):

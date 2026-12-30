@@ -84,7 +84,7 @@ def test_an_unknown_review_is_404(tables, lambda_context):
 
 
 def test_a_review_outside_the_callers_scope_is_404(tables, lambda_context):
-    tables[1].put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing']})
+    tables[1].put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing']})
     status, _ = put(tables, lambda_context, {'tags': ['x']}, claims=RESTRICTED_CLAIMS)
     assert status == 404
     assert 'tags' not in _stored(tables)

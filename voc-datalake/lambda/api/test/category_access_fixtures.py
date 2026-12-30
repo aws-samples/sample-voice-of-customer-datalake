@@ -31,7 +31,7 @@ def aggregates_with(*items: dict) -> MagicMock:
 def restricted_to(*categories: str) -> MagicMock:
     """Aggregates for a caller restricted to `categories`, with the categories config."""
     return aggregates_with(
-        {**access_key(RESTRICTED_SUB), 'categories': list(categories)}, CATEGORIES_CONFIG)
+        {**access_key(RESTRICTED_SUB, workspace=None), 'categories': list(categories)}, CATEGORIES_CONFIG)
 
 
 def get_metrics_route(api_gateway_event: Any, lambda_context: Any, path: str, query: dict | None, *,

@@ -355,7 +355,7 @@ class TestThePerRequestCaches:
         with patch('metrics_handler.feedback_table', fb_table), patch('metrics_handler.aggregates_table', aggregates):
             call_route(lambda_handler, api_gateway_event, lambda_context, method='GET',
                        path='/feedback/d1/similar', claims=RESTRICTED_CLAIMS)
-        access_reads = [c for c in aggregates.get_item.call_args_list if c.kwargs['Key'] == access_key(RESTRICTED_SUB)]
+        access_reads = [c for c in aggregates.get_item.call_args_list if c.kwargs['Key'] == access_key(RESTRICTED_SUB, workspace=None)]
         assert len(access_reads) == 1
 
 

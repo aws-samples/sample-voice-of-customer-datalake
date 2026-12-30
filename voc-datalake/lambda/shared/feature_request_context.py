@@ -200,7 +200,7 @@ def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | Non
                                    board_ids=config.get(BOARD_IDS_FIELD), days=config.get('days'), workspace=workspace)
 
 
-def document_context(doc_config: Mapping[str, Any], *, workspace: WorkspaceScope | None = None,
+def document_context(doc_config: Mapping[str, Any], *, workspace: WorkspaceScope | None,
                      inherited: bool = False) -> FeatureRequestContext:
     """``feature_request_context`` for a document job's ``doc_config``, in ``workspace`` (None: the deployment's)."""
     return feature_request_context(asked=document_wants_feature_requests(doc_config, inherited=inherited),

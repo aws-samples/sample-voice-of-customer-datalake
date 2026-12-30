@@ -50,11 +50,12 @@ FALLBACK_CATEGORY: Final = 'other'
 MAX_ACCESS_CATEGORIES: Final = 50
 
 
-def access_key(subject: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def access_key(subject: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The aggregates-table key of ``subject``'s access row: the deployment's (``CATEGORY_ACCESS``), or, inside a
     workspace, that workspace's own (``WS#{ws}#CATEGORY_ACCESS``, shared/scoped_keys.py ``scoped_pk``). A workspace
     reads only its own row, never the deployment's: no row there means every category (the owner's 2026-12-07
-    choice (a), docs/multi-workspace.md "Category access per workspace")."""
+    choice (a), docs/multi-workspace.md "Category access per workspace"). ``workspace`` has no default (8.00.00
+    review): every caller names the scope it means."""
     return {'pk': scoped_pk(workspace, ACCESS_PK), 'sk': f'{ACCESS_SK_PREFIX}{subject}'}
 
 

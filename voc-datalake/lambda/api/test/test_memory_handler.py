@@ -237,7 +237,7 @@ def _file_under(world, memory: dict, categories: list[str]) -> None:
 
 def _restrict(world, claims: dict, categories: list[str]) -> None:
     from shared.category_access import access_key
-    world.aggregates.put_item(Item={**access_key(claims['sub']), 'categories': categories})
+    world.aggregates.put_item(Item={**access_key(claims['sub'], workspace=None), 'categories': categories})
 
 
 def test_company_memories_about_a_hidden_category_are_hidden_like_its_reviews(call, world):

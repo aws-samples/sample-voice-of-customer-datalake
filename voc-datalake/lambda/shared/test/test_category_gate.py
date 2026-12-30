@@ -23,7 +23,7 @@ def _event(claims):
 
 
 def _grant(table, sub, categories):
-    table.put_item(Item={**ca.access_key(sub), 'categories': categories})
+    table.put_item(Item={**ca.access_key(sub, workspace=None), 'categories': categories})
 
 
 def test_admin_is_decided_without_a_read():

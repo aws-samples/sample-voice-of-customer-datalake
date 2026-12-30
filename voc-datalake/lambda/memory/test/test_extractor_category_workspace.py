@@ -51,7 +51,7 @@ def _restricted_in_a(world, monkeypatch, worker_context) -> bool:
 
 @pytest.mark.usefixtures('workspace_a')
 def test_the_deployments_restriction_does_not_restrict_a_workspaces_session(world, monkeypatch, worker_context):
-    world.aggregates.put_item(Item={**access_key(OWNER), 'categories': ['billing']})
+    world.aggregates.put_item(Item={**access_key(OWNER, workspace=None), 'categories': ['billing']})
     assert _restricted_in_a(world, monkeypatch, worker_context) is False
 
 

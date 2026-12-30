@@ -55,13 +55,13 @@ def test_sets_a_subcategory_when_given(tables, lambda_context):
 
 def test_restricted_caller_needs_both_categories(tables, lambda_context):
     _, aggregates = tables
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
     status, _ = _put(tables, lambda_context, {'category': 'billing'}, claims=RESTRICTED_CLAIMS)
     assert status == 404
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing']})
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing']})
     status, _ = _put(tables, lambda_context, {'category': 'billing'}, claims=RESTRICTED_CLAIMS)
     assert status == 404
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing', 'delivery']})
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing', 'delivery']})
     status, body = _put(tables, lambda_context, {'category': 'billing'}, claims=RESTRICTED_CLAIMS)
     assert status == 200
     assert 'by_sub' not in body['feedback']['category_override']

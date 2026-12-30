@@ -70,7 +70,7 @@ def _world() -> Generator[tuple, None, None]:
         feedback = _table(resource, 'e2e-feedback', [('gsi1-by-date', 'gsi1pk', 'gsi1sk')])
         aggregates = _table(resource, 'e2e-aggregates', [(AGGREGATES_BY_METRIC_TYPE_INDEX, 'metric_type', 'pk')])
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
-        aggregates.put_item(Item={**access_key(RESTRICTED['sub']), 'categories': ['delivery']})
+        aggregates.put_item(Item={**access_key(RESTRICTED['sub'], workspace=None), 'categories': ['delivery']})
         processor._settings_cache.clear()
         processor._failed_settings.clear()
         processor._settings_cache.update({'dimensions': (float('inf'), []),

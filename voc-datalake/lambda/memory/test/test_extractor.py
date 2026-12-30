@@ -94,7 +94,7 @@ def test_only_new_messages_are_read_on_the_next_pass(world, worker_context):
 
 
 def test_restricted_owner_gets_general_statements(world, worker_context):
-    world.aggregates.put_item(Item={**access_key(OWNER), 'categories': ['billing']})
+    world.aggregates.put_item(Item={**access_key(OWNER, workspace=None), 'categories': ['billing']})
     _session(world, MESSAGES)
     world.converse.return_value = model_reply([{
         'statement': 'Customers said "the refund took three weeks and nobody replied" about billing',

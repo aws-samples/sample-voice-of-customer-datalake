@@ -47,7 +47,7 @@ def _seed_feedback(table) -> None:
 def _seed_aggregates(table, access: dict) -> None:
     table.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
                          'categories': [{'name': name} for name in CATEGORIES]})
-    table.put_item(Item={**access_key(RESTRICTED_SUB), **access})
+    table.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), **access})
     for offset in range(3):
         for category, count in (('delivery', 1), ('billing', 2), ('app', 2)):
             table.put_item(Item={'pk': f'METRIC#daily_category#{category}', 'sk': _day(offset), 'count': count})

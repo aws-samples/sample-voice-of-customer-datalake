@@ -46,7 +46,7 @@ class TestFeedbackFormSubmissions:
 
     def test_submissions_and_stats_cover_only_visible_categories(self, api_gateway_event, lambda_context):
         aggregates = aggregates_with(
-            self.FORM, CATEGORIES_CONFIG, {**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+            self.FORM, CATEGORIES_CONFIG, {**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         _, body = self._call(api_gateway_event, lambda_context, '/feedback-forms/f1/submissions', aggregates)
         assert [s['feedback_id'] for s in body['submissions']] == ['a']
         assert body['stats'] == {'total_submissions': 1, 'avg_rating': 5.0, 'rating_count': 1}
@@ -89,7 +89,7 @@ class TestUserCategoryAccess:
         assert status == 200
         assert body['categories'] == ['delivery']
         assert body['all'] is False
-        stored = aggregates.get_item(Key=access_key(RESTRICTED_SUB))['Item']
+        stored = aggregates.get_item(Key=access_key(RESTRICTED_SUB, workspace=None))['Item']
         assert stored['categories'] == ['delivery']
         assert stored['updated_by'] == 'test-user-id'
         _, body = self._call(api_gateway_event, lambda_context, aggregates, 'GET')
@@ -158,7 +158,7 @@ class TestGetCategoriesConfig:
 
     def test_restricted_caller_gets_scoped_categories_without_owner_identity(
             self, api_gateway_event, lambda_context):
-        aggregates = aggregates_with(self.CONFIG, {**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+        aggregates = aggregates_with(self.CONFIG, {**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         body = self._get(api_gateway_event, lambda_context, aggregates, claims=RESTRICTED_CLAIMS)
         assert body == {'categories': [{'name': 'delivery', 'product': 'Shop', 'owners': [{'username': 'olga'}]}],
                         'updated_at': 'then'}

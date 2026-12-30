@@ -86,5 +86,5 @@ def test_without_a_workspace_a_sub_is_not_taken_as_a_member(api_gateway_event, l
                                   claims=DEPLOYMENT_ADMIN, ws=None, pool_sub='sub-other')
     assert status == 200
     cognito.admin_get_user.assert_called_once()
-    assert 'Item' not in world.get_item(Key=access_key(REN))
-    assert world.get_item(Key=access_key('sub-other'))['Item']['categories'] == ['billing']
+    assert 'Item' not in world.get_item(Key=access_key(REN, workspace=None))
+    assert world.get_item(Key=access_key('sub-other', workspace=None))['Item']['categories'] == ['billing']

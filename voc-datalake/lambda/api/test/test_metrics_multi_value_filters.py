@@ -51,7 +51,7 @@ def get(api_gateway_event, lambda_context):
         clear_categories_cache()
         feedback = dated_feedback_table('multi-feedback', REVIEWS, _review)
         aggregates = aggregates_with_categories('multi-aggregates', ['delivery', 'billing', 'app'])
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'sources': ['web', 'app']})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'sources': ['web', 'app']})
         stack.enter_context(patch('metrics_handler.feedback_table', feedback))
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))
 

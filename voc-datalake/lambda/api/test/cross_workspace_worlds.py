@@ -625,7 +625,7 @@ def _seed_users() -> None:
     for pk, mark in (('SETTINGS#categories', 'before_workspaces'), (f'WS#{WS_A}#SETTINGS#categories', A_MARK),
                      (f'WS#{WS_B}#SETTINGS#categories', B_MARK)):
         aggregates.put_item(Item={'pk': pk, 'sk': 'config', 'categories': [{'name': f'{mark}_gear'}]})
-    for key, mark in ((access_key('sub-vic'), 'before_workspaces'),
+    for key, mark in ((access_key('sub-vic', workspace=None), 'before_workspaces'),
                       (access_key('sub-vic', workspace=WorkspaceScope(WS_A)), A_MARK),
                       (access_key(BEA['sub'], workspace=WorkspaceScope(WS_B)), B_MARK)):
         aggregates.put_item(Item={**key, 'categories': [f'{mark}_gear']})

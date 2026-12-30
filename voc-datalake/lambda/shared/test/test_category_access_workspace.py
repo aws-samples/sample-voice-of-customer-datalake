@@ -5,6 +5,8 @@ restricts is not restricted in a workspace until that workspace's admins restric
 B; and a request that names no workspace reads the deployment's row as before. Against moto."""
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from shared import category_access as ca
@@ -35,8 +37,20 @@ def _scope(table, workspace):
 
 
 def test_a_workspaces_row_is_its_own_partition():
-    assert ca.access_key(SUB) == {'pk': 'CATEGORY_ACCESS', 'sk': 'USER#sub-ren'}
+    assert ca.access_key(SUB, workspace=None) == {'pk': 'CATEGORY_ACCESS', 'sk': 'USER#sub-ren'}
     assert ca.access_key(SUB, workspace=A) == {'pk': f'WS#{A.ws}#CATEGORY_ACCESS', 'sk': 'USER#sub-ren'}
+
+
+def test_a_key_names_its_scope_or_is_refused():
+    """8.00.00 review (auth-10): ``workspace`` has no default, so a caller that forgets it fails instead of reading or
+    writing the deployment's row (D8); the same for a document's board requests (auth-09)."""
+    from shared import feature_request_context as frc
+
+    nothing: dict[str, Any] = {}   # (no keyword at all, without a type checker's suppression)
+    with pytest.raises(TypeError, match='workspace'):
+        ca.access_key(SUB, **nothing)
+    with pytest.raises(TypeError, match='workspace'):
+        frc.document_context({}, **nothing)
 
 
 def test_the_deployments_restriction_does_not_reach_a_workspace(table):

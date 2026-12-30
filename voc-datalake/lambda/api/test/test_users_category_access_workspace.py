@@ -61,7 +61,7 @@ def test_a_workspace_admin_sets_a_members_access_in_that_workspace_only(api_gate
     assert (status, body['categories']) == (200, ['returns'])
     stored = world.get_item(Key=access_key(REN, workspace=A))['Item']
     assert (stored['categories'], stored['updated_by']) == (['returns'], 'sub-ada')
-    assert 'Item' not in world.get_item(Key=access_key(REN))  # the deployment's row untouched
+    assert 'Item' not in world.get_item(Key=access_key(REN, workspace=None))  # the deployment's row untouched
     status, body = _call(api_gateway_event, lambda_context, world, 'GET', claims=ADA, ws=A)
     assert (status, body['all'], body['categories']) == (200, False, ['returns'])
 
@@ -86,7 +86,7 @@ def test_the_workspaces_own_categories_are_the_grantable_ones(api_gateway_event,
 
 
 def test_the_deployments_row_is_not_what_a_workspace_reads(api_gateway_event, lambda_context, world):
-    world.put_item(Item={**access_key(REN), 'categories': ['billing']})
+    world.put_item(Item={**access_key(REN, workspace=None), 'categories': ['billing']})
     status, body = _call(api_gateway_event, lambda_context, world, 'GET', claims=ADA, ws=A)
     assert (status, body['all']) == (200, True)
 
@@ -122,5 +122,5 @@ def test_without_a_workspace_the_deployments_admins_set_the_deployments_row(api_
     status, _body = _call(api_gateway_event, lambda_context, world, 'PUT', claims=DEPLOYMENT_ADMIN,
                           body={'categories': ['billing']})
     assert status == 200
-    assert world.get_item(Key=access_key(REN))['Item']['categories'] == ['billing']
+    assert world.get_item(Key=access_key(REN, workspace=None))['Item']['categories'] == ['billing']
     assert 'Item' not in world.get_item(Key=access_key(REN, workspace=A))

@@ -87,7 +87,7 @@ class TestEveryRefusalNamesItsCause:
     @pytest.mark.parametrize('visible', [['delivery'], ['billing']])
     def test_a_hidden_current_or_new_category_is_the_same_404(self, tables, lambda_context, visible):
         _, aggregates = tables
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': visible})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': visible})
         status, body = _put(tables, lambda_context, {'category': 'billing'}, claims=RESTRICTED_CLAIMS)
         assert (status, body) == (404, {'success': False, 'error': NOT_FOUND})
 

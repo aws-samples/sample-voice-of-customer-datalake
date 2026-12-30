@@ -401,7 +401,7 @@ class TestUnknownCategoryAccessIsRestricted:
         table = self._aggregates(monkeypatch, row)
         with patch.object(logger, 'warning') as warning:
             assert extractor.is_restricted(OWNER, workspace=None) is restricted
-        table.get_item.assert_called_once_with(Key=access_key(OWNER))
+        table.get_item.assert_called_once_with(Key=access_key(OWNER, workspace=None))
         warning.assert_not_called()
 
 

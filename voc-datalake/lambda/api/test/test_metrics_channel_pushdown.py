@@ -94,7 +94,7 @@ def world():
         stack.enter_context(patch.object(metrics_handler, 'MAX_FEEDBACK_OFFSET', CAP))
         aggregates = aggregates_with_categories('channel-aggregates', list(CATEGORIES))
         # A restricted viewer who may see one category (and every non-restricted source).
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['ksef']})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['ksef']})
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))
         tables = {}
         for with_index in (True, False):

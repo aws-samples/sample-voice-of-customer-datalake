@@ -62,7 +62,7 @@ def test_nothing_is_read_unless_asked():
     with patch.object(frc, 'load_feature_request_evidence') as load:
         assert frc.config_context({'days': 30}, workspace=None) == frc.NO_FEATURE_REQUESTS
         assert frc.config_context({'include_feature_requests': 'true'}, workspace=None) == frc.NO_FEATURE_REQUESTS
-        assert frc.document_context({'data_sources': {'feature_requests': False}}) == frc.NO_FEATURE_REQUESTS
+        assert frc.document_context({'data_sources': {'feature_requests': False}}, workspace=None) == frc.NO_FEATURE_REQUESTS
     load.assert_not_called()
 
 
@@ -72,7 +72,7 @@ def test_the_job_input_is_re_read_leniently():
         context = frc.config_context({'include_feature_requests': True, 'days': 0,
                                       'feature_request_board_ids': ['brd_sales', 'bad']}, workspace=None)
         frc.document_context({'data_sources': {'feature_requests': True}, 'days': 7,
-                              'feature_request_board_ids': 'brd_sales'})
+                              'feature_request_board_ids': 'brd_sales'}, workspace=None)
     assert context.ids == ('fr_0000000000000001',)
     first, second = load.call_args_list
     assert first.kwargs == {'board_ids': ['brd_sales'], 'days': None, 'limit': frc.MAX_INPUT_FEATURE_REQUEST_IDS,

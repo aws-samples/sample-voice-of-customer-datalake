@@ -101,7 +101,7 @@ def tables() -> Iterator[None]:
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
                                   'categories': [{'name': name} for name in CATEGORIES]})
         aggregates.put_item(Item={'pk': 'SETTINGS#dimensions', 'sk': 'config', 'dimensions': DIMENSIONS})
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['delivery', 'billing']})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery', 'billing']})
         clear_categories_cache()
         with patch('metrics_handler.feedback_table', feedback), patch('metrics_handler.aggregates_table', aggregates), \
                 patch('metrics_handler.MAX_FEEDBACK_OFFSET', LOWERED_CAP):

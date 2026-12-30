@@ -23,8 +23,8 @@ from shared.ws_repo import WorkspaceScope
 
 HOLDER = 'migration-m2-cat123'
 ROWS = [
-    {**access_key('sub-ada'), 'categories': ['billing'], 'updated_by': 'sub-root', 'updated_at': '2026-12-01'},
-    {**access_key('sub-ed'), 'categories': ['*'], 'sources': ['tickets'], 'updated_by': 'sub-root'},
+    {**access_key('sub-ada', workspace=None), 'categories': ['billing'], 'updated_by': 'sub-root', 'updated_at': '2026-12-01'},
+    {**access_key('sub-ed', workspace=None), 'categories': ['*'], 'sources': ['tickets'], 'updated_by': 'sub-root'},
 ]
 # Rows the step must leave alone: another workspace's own restriction and another family's row (objectives').
 LEFT = [

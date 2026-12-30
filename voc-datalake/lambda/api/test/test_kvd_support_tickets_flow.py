@@ -147,7 +147,7 @@ def metrics_tables(stored_ticket) -> Iterator[tuple[MagicMock, MagicMock]]:
     feedback.get_item.side_effect = lambda Key, **_: {'Item': next(i for i in items if i['sk'] == Key['sk'])}
     rows = {(r['pk'], r['sk']): r for r in [
         PROFILES_ROW, DIMENSIONS_ROW,
-        {**access_key(SUPPORT_LEAD['sub']), 'categories': ['*'], 'sources': ['support_tickets']},
+        {**access_key(SUPPORT_LEAD['sub'], workspace=None), 'categories': ['*'], 'sources': ['support_tickets']},
     ]}
     aggregates = MagicMock()
     aggregates.get_item.side_effect = lambda Key, **_: {'Item': rows[(Key['pk'], Key['sk'])]} \

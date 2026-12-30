@@ -130,7 +130,7 @@ def test_a_hidden_or_unknown_brand_is_a_404(seeded, lambda_context):
 
 def test_the_callers_category_scope_applies(seeded, lambda_context):
     _, aggregates = seeded
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing'], 'sources': ['rival_reviews']})
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing'], 'sources': ['rival_reviews']})
     _, everything = _reviews(seeded, lambda_context, claims=RESTRICTED_CLAIMS)
     assert {r['category'] for r in everything['reviews']} == {'billing'}
     _, hidden = _reviews(seeded, lambda_context, claims=RESTRICTED_CLAIMS, category='delivery')
