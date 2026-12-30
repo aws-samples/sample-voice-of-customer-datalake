@@ -218,7 +218,7 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // the deployment's rows in voc-aggregates' AUDIT#write#<day> alone (lib/utils/write-audit-grants.ts); a workspace's
   // go through the stack's resolution policy, above.
   ...writeAuditWriters(['/DataExplorerLambdaRole', '/FeedbackEditLambdaRole', '/IntegrationsLambdaRole',
-    '/ManualImportLambdaRole', '/S3ImportLambdaRole', '/ScrapersLambdaRole']),
+    '/ManualImportLambdaRole', '/MemoryLambdaRole', '/S3ImportLambdaRole', '/ScrapersLambdaRole']),
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
   // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
   // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.

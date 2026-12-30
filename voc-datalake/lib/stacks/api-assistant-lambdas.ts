@@ -42,6 +42,7 @@ import { SKILL_PARTITIONS } from './engineering-proposals';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 import { grantAgentsDelete } from './api-agents-delete';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`, the scope `default`
@@ -328,6 +329,8 @@ export function createAssistantLambdas(
   // (8.00.00, W7b item 6) a merged memory indexed by its memories' reviews (lambda/shared/review_citations.py): its
   // index rows put and the erasure marks read, MEMCITE partitions only, no delete.
   grantMemoryCitationWrites(memoryRole, aggregatesTable);
+  // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
+  grantWriteAudit(aggregatesTable, memoryRole);
   kmsKey.grantEncryptDecrypt(memoryRole);
   memoryRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [memoryExtractQueueArn] }));
   rawDataBucket.grantRead(memoryRole, 'memory-imports/*');

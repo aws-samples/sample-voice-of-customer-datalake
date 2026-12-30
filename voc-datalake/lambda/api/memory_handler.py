@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from aws_lambda_powertools.event_handler import Response, content_types
 
-from shared import deployment_freeze, user_flags
+from shared import deployment_freeze, user_flags, write_audit
 from shared import memory_policy as policy
 from shared import memory_run_notes as run_notes
 from shared import memory_store as store
@@ -121,6 +121,10 @@ def workspace_middleware(app, next_middleware):
 
 
 app.use(middlewares=[workspace_middleware])
+# Every accepted memory write gets its write audit row, in the request's workspace or the deployment's
+# voc-aggregates (D4, G139, shared/write_audit.py), beside its own audit event (MEMEVT#); a retrieve is a read.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'}, reads=frozenset({'POST /memory/retrieve'}))
+app.use(middlewares=[audit_writes])
 
 
 def _workspace_context() -> WorkspaceContext | None:

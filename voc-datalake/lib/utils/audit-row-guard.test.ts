@@ -46,7 +46,8 @@ describe('the workspace audit partition (7.106.00)', () => {
 /** (8.00.00, G139) The APIs whose only audit rows in voc-aggregates are their write audit's, AUDIT#write#* alone
  *  (lambda/shared/write_audit.py; lib/utils/write-audit-grants.ts). */
 const WRITE_AUDIT_ONLY = ['VocApiStack/DataExplorerLambdaRole', 'VocApiStack/FeedbackEditLambdaRole',
-  'VocApiStack/IntegrationsLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/S3ImportLambdaRole',
+  'VocApiStack/IntegrationsLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/MemoryLambdaRole',
+  'VocApiStack/S3ImportLambdaRole',
   'VocApiStack/ScrapersLambdaRole'];
 
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
