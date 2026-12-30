@@ -25,6 +25,12 @@ const F7_SCOPE_ATTR = 'data-e2e-f7-scope'
 const FORM_THEME_STEP = 'form-builder-theme'
 /** The Settings › Appearance colour fields (feedbackForms.json theme.colours). */
 const THEME_COLOUR_FIELDS = ['Primary', 'Background', 'Text'] as const
+/**
+ * The Appearance presets the new form is NOT on (theme/PresetPicker.tsx, the group "Preset"): each toggle's dots show
+ * that preset's own colours (High contrast's blue, #0552c2), not the form's. The pressed one is the form's own theme
+ * and stays judged.
+ */
+const OTHER_PRESETS = '[role="group"][aria-label="Preset"] button[aria-pressed="false"]'
 
 /**
  * F7: the five screens the off-palette blue was seen on. `open` lands on the
@@ -35,7 +41,7 @@ const THEME_COLOUR_FIELDS = ['Primary', 'Background', 'Text'] as const
 /** Longer than the app's `.btn` colour transition, so a sampled fill is the resting one. */
 const HOVER_TRANSITION_SETTLE_MS = 400
 
-const F7_SCREENS: ReadonlyArray<{ step: string; scope?: string; open: (page: Page) => Promise<void> }> = [
+const F7_SCREENS: ReadonlyArray<{ step: string; scope?: string; ignore?: string; open: (page: Page) => Promise<void> }> = [
   { step: 'home', open: async (page) => { await openScreen(page, '/') } },
   { step: 'dashboard', open: async (page) => { await openScreen(page, '/dashboard') } },
   { step: 'prioritization', open: async (page) => { await openScreen(page, '/prioritization') } },
@@ -44,6 +50,7 @@ const F7_SCREENS: ReadonlyArray<{ step: string; scope?: string; open: (page: Pag
     step: FORM_THEME_STEP,
     // Only the builder (its header, tabs and the Settings panel), never the forms list's own colours (user data).
     scope: `[${F7_SCOPE_ATTR}]`,
+    ignore: OTHER_PRESETS,
     open: async (page) => {
       await openScreen(page, '/feedback-forms/new')
       await page.getByRole('button', { name: /^Blank form\b/ }).click()
@@ -133,7 +140,7 @@ test.describe('F7 off-palette swatch', () => {
       test(`F7 ${screen.step} [${theme}]`, async ({ page }, testInfo) => {
         await pinTheme(page, theme)
         await screen.open(page)
-        const fills = await offPaletteFills(page, screen.scope)
+        const fills = await offPaletteFills(page, screen.scope, screen.ignore ?? null)
         const appFills = fills.filter((f) => !f.inline)
         const userFills = fills.filter((f) => f.inline)
         if (userFills.length > 0) {

@@ -42,10 +42,12 @@ export interface OffPaletteFill {
  * `color(srgb …)` values Tailwind 4 emits are judged as well as `rgb()`.
  * Inline-styled fills are returned marked `inline`: they render user data (a
  * form's chosen brand colour), which the palette rule does not govern.
- * `rootSelector` limits the scan to one subtree (an open dialog).
+ * `rootSelector` limits the scan to one subtree (an open dialog). `ignoreSelector` leaves out the elements inside
+ * a match: previews of something other than the screen's own colours (the form theme's preset toggles, whose dots
+ * show each preset's palette, High contrast's own blue included).
  */
-export async function offPaletteFills(page: Page, rootSelector = 'body'): Promise<OffPaletteFill[]> {
-  return page.evaluate(({ palette, tolerance, root }: { palette: string[]; tolerance: number; root: string }) => {
+export async function offPaletteFills(page: Page, rootSelector = 'body', ignoreSelector: string | null = null): Promise<OffPaletteFill[]> {
+  return page.evaluate(({ palette, tolerance, root, ignore }: { palette: string[]; tolerance: number; root: string; ignore: string | null }) => {
     const canvas = document.createElement('canvas')
     canvas.width = 1
     canvas.height = 1
@@ -68,6 +70,7 @@ export async function offPaletteFills(page: Page, rootSelector = 'body'): Promis
       const rect = el.getBoundingClientRect()
       const style = getComputedStyle(el)
       if (rect.width === 0 || rect.height === 0 || style.visibility === 'hidden' || style.display === 'none') continue
+      if (ignore !== null && el.closest(ignore) !== null) continue
       const value = style.backgroundColor
       if (value === '' || value === 'transparent' || value === 'rgba(0, 0, 0, 0)') continue
       const c = rgba(value)
@@ -80,7 +83,7 @@ export async function offPaletteFills(page: Page, rootSelector = 'body'): Promis
       found.set(`${selector}|${color}`, { selector, color, inline })
     }
     return Array.from(found.values())
-  }, { palette: PALETTE, tolerance: PALETTE_TOLERANCE, root: rootSelector })
+  }, { palette: PALETTE, tolerance: PALETTE_TOLERANCE, root: rootSelector, ignore: ignoreSelector })
 }
 
 export async function designAudit(page: Page): Promise<DesignAudit> {

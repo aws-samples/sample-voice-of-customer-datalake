@@ -68,8 +68,12 @@ const HIDDEN_FIELD = 'plan_tier'
 const DESKTOP = { width: 1280, height: 900 }
 const PHONE = { width: 390, height: 844 }
 
-/** Open answers of the live responses: the CSV must quote each off as a formula. */
-const FORMULA_ANSWERS = ['=SUM(A1:A9)', '+1 555 0100 call me', '@mention the team']
+/**
+ * Open answers of the live responses: the CSV must quote each off as a formula. The `+` one holds no phone number:
+ * in a workspace a source without a profile is redacted by default (docs/source-policies.md, 8.00.00 "Privacy by
+ * default"), so `+1 555 0100 call me` was stored as `[PHONE] call me` and never reached the CSV as typed.
+ */
+const FORMULA_ANSWERS = ['=SUM(A1:A9)', '+SUM(1,2) call me', '@mention the team']
 
 interface Shared {
   readonly created: Map<string, string>
