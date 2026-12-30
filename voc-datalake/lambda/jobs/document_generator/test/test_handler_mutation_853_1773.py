@@ -414,7 +414,7 @@ class TestGeneratePrototype:
         )
         assert build.converse.call_args.kwargs == {
             'prompt': build.prompt, 'system_prompt': H.PROTOTYPE_HTML_SYSTEM_PROMPT,
-            'surface': 'prototype', 'max_tokens': 32000, 'step_name': 'build_prototype',
+            'surface': 'prototype', 'max_tokens': 64000, 'step_name': 'build_prototype',
         }
         build['_extract_html'].assert_called_once_with('RAW')
         # The model's HTML with the server's walkthrough block (the base's steps; a revision keeps them).

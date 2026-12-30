@@ -7,7 +7,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict, Unpack, overload
+from typing import Any, Final, Literal, TypedDict, Unpack, overload
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
@@ -64,6 +64,13 @@ _JITTER_RNG = secrets.SystemRandom()
 # thinking counts against maxTokens. See TestStrictJsonTokenHeadroom for the
 # enforced per-site floors.
 DEFAULT_MAX_CONTINUATIONS = 8
+# Prompt caching (8.00.00): a Converse ``cachePoint`` after the system prompt, and in a continuation at the end of the
+# replayed answer, which is sent as one text block per chunk so each continuation's prefix is the previous one's plus
+# its newest chunk: the next continuation reads every earlier chunk from the cache (at about a tenth of the input
+# price) and writes only the newest. The first call carries no message point: a one-shot call would pay the cache
+# write (about 1.25x input) for nothing. Only a built-in Claude model gets a point (another model can refuse the block
+# with a ValidationException); a prefix under the model's minimum (about 1,024 tokens) is silently not cached.
+_CACHE_POINT: Final = {'cachePoint': {'type': 'default'}}
 # Output tokens an adaptive-thinking model (Sonnet 5 / 5.5, Haiku 5.5, Opus) may spend
 # thinking before its visible answer; they count against maxTokens. A caller that asks
 # for a short answer (a JSON object, a one-line prompt) adds this, or a review that makes
@@ -79,21 +86,21 @@ def with_thinking_headroom(answer_tokens: int, headroom: int = THINKING_HEADROOM
 # instead of continuing (an empty assistant replay is rejected by Converse).
 _MAX_EMPTY_BUDGET_RAISES = 2
 # Must sit ABOVE the largest caller budget or the retry is inert exactly where it
-# is needed most: `build_prototype` asks for 32000 on the 'prototype' surface,
+# is needed most: `build_prototype` asks for 64000 (PROTOTYPE_MAX_TOKENS, 8.00.00) on the 'prototype' surface,
 # whose default is Opus 5.5 — adaptive thinking, i.e. the likeliest caller to spend
 # everything on thinking. At the previous 16384 that caller got zero retries (and
-# before the upward-only clamp, a HALVED budget). 64000 lets 32000 double once,
-# and is well inside Opus 5's 128K output limit (Opus 5.5's is not verified; a
+# before the upward-only clamp, a HALVED budget). 128000 lets 64000 double once:
+# non-streaming Converse takes 128000 on Opus, Sonnet and Haiku 5.5 (verified); a
 # lower limit only hits the ValidationException degrade path in the raise
-# helper); the binding constraint is wall-clock, hence the deadline below.
-_EMPTY_RAISE_CEILING = 64000
+# helper; the binding constraint is wall-clock, hence the deadline below.
+_EMPTY_RAISE_CEILING = 128000
 # A raise doubles the budget, so the retry can run substantially longer than the
 # call that just failed. Skip it once the invocation has already spent this long:
 # being killed mid-retry returns NOTHING, which is strictly worse than returning
 # the empty result and letting the caller decide.
 #
 # DEFAULT ONLY — calibrated for the long-budget job Lambdas, where this guard can
-# actually bind: `DocumentGeneratorJob` runs 15 minutes and is the 32000-token
+# actually bind: `DocumentGeneratorJob` runs 15 minutes and is the 64000-token
 # caller. Short-timeout callers (API handlers, 1500-4096 tokens) can never reach
 # 420s, but their doubled retry is correspondingly cheap, so an inert guard there
 # is harmless rather than wrong. Any caller that needs the guard to bind sooner
@@ -298,7 +305,7 @@ def _raised_empty_budget(current_max: int) -> int | None:
 
     `_EMPTY_RAISE_CEILING` is kept above every in-repo caller budget so that
     returning None means "genuinely out of headroom", not "this caller was always
-    excluded". See that constant for why 64000.
+    excluded". See that constant for why 128000.
     """
     raised = min(current_max * 2, _EMPTY_RAISE_CEILING)
     return raised if raised > current_max else None
@@ -377,6 +384,7 @@ def _build_request(
         model_id, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens,
         temperature=None if explicit_thinking else temperature,
     )
+    kwargs = _cached_system(kwargs, model_id)
 
     # Add extended thinking if the resolved model takes an explicit budget
     # (decided above, alongside the temperature it constrains).
@@ -403,6 +411,33 @@ def _build_request(
     effective_thinking = thinking_budget if explicit_thinking else 'omitted'
     logger.info(f"[BEDROCK] Effective params: temperature={effective_temperature}, thinking={effective_thinking}")
     return kwargs, explicit_thinking
+
+
+def supports_prompt_cache(model_id: str) -> bool:
+    """True when a request to ``model_id`` may carry ``cachePoint`` blocks: a built-in Claude 4 or later model.
+
+    Never a custom model (shared/custom_models.py) or an older or unknown id, which can refuse the block."""
+    return custom_model(model_id) is None and 'anthropic.claude' in model_id and 'claude-3' not in model_id
+
+
+def _cached_system(kwargs: dict, model_id: str) -> dict:
+    """``kwargs`` with a cache point after its system prompt, for a model that takes one (else unchanged)."""
+    if 'system' not in kwargs or not supports_prompt_cache(model_id):
+        return kwargs
+    return {**kwargs, 'system': [*kwargs['system'], _CACHE_POINT]}
+
+
+def continuation_messages(prompt: str, chunks: Sequence[str], model_id: str) -> list[dict]:
+    """The messages of a continuation: the prompt, the answer so far (one text block per chunk, then a cache point
+    for a model that takes one) and the resume nudge."""
+    answer: list[dict] = [{'text': chunk} for chunk in chunks]
+    if supports_prompt_cache(model_id):
+        answer.append(_CACHE_POINT)
+    return [
+        {'role': 'user', 'content': [{'text': prompt}]},
+        {'role': 'assistant', 'content': answer},
+        {'role': 'user', 'content': [{'text': _CONTINUE_PROMPT}]},
+    ]
 
 
 def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) -> dict:
@@ -800,6 +835,7 @@ def _converse_on_model(
     )
     try:
         result, stop_reason = invoke(kwargs)
+        chunks = [result]
 
         # Auto-continue while the model is hitting the maxTokens ceiling. Each
         # turn appends the prior (truncated) assistant text plus a resume nudge,
@@ -820,6 +856,7 @@ def _converse_on_model(
                     break
                 empty_budget_raises += 1
                 kwargs, result, stop_reason = retried
+                chunks = [result]
                 continue
             # (7.66.00) The model's window: the prompt, the answer
             # so far and the next turn's maxTokens must fit, else the answer so far is kept, truncated, rather than sent
@@ -838,16 +875,12 @@ def _converse_on_model(
                 f"[BEDROCK] Step '{step_name}' hit maxTokens — auto-continuing "
                 f"({continuations}/{max_continuations}), {len(result)} chars so far"
             )
-            cont_messages = [
-                {'role': 'user', 'content': [{'text': prompt}]},
-                {'role': 'assistant', 'content': [{'text': result}]},
-                {'role': 'user', 'content': [{'text': _CONTINUE_PROMPT}]},
-            ]
-            cont_kwargs = {**kwargs, 'messages': cont_messages}
+            cont_kwargs = {**kwargs, 'messages': continuation_messages(prompt, chunks, used_model)}
             chunk, stop_reason = invoke(cont_kwargs, f"_cont{continuations}")
             if not chunk:
                 logger.warning(f"[BEDROCK] Step '{step_name}' continuation returned no text; stopping")
                 break
+            chunks.append(chunk)
             result += chunk
 
         if stop_reason == 'max_tokens':
@@ -1146,6 +1179,8 @@ def _converse_with_retry(
     output_tokens = usage.get('outputTokens', 0)
     logger.info(
         f"[BEDROCK] Usage: input_tokens={input_tokens}, output_tokens={output_tokens}, "
+        f"cache_read_tokens={usage.get('cacheReadInputTokens', 0)}, "
+        f"cache_write_tokens={usage.get('cacheWriteInputTokens', 0)}, "
         f"stop_reason={stop_reason}"
     )
     return response

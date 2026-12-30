@@ -1068,6 +1068,11 @@ def _complete_with_existing(project_id: str, job_id: str, existing: dict, *,
 #
 # Adapted from the "Prototype Builder" CLAUDE.md. Brand is resolved from
 # doc_config (named brand → use it; otherwise neutral defaults) and the brief.
+#
+# The prototype's output budget (both the build and the draft): 64,000 (8.00.00; 32,000 before, where a long
+# prototype was cut and continued, each continuation re-sending its prompt). Every allowlisted Claude model writes
+# 64,000 output tokens; a custom model's own ``maxOutputTokens`` caps it (shared/converse.py build_blocks_request).
+PROTOTYPE_MAX_TOKENS: Final = 64_000
 PROTOTYPE_HTML_SYSTEM_PROMPT = """You are a clickable prototype builder. The user brings a PRD / PR-FAQ / brief; you produce a SINGLE, self-contained, clickable HTML prototype that looks and feels like a real product.
 
 You are NOT building a real application — only a visual, click-through mockup a stakeholder can open in a browser and tap through.

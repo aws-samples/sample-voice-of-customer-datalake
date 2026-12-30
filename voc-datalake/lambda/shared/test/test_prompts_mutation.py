@@ -118,6 +118,13 @@ class TestEveryPromptFileConstantNamesARealFile:
         config = load_prompt_file(PERSONA_IMPORT_PROMPTS)
         assert set(config['user_prompts']) >= {'text', 'image'}
 
+    @pytest.mark.usefixtures('repo_prompts')
+    def test_the_prd_document_step_writes_up_to_16000_tokens(self):
+        """8.00.00: at 8,000 a PRD was cut and continued up to 7 times, each continuation re-sending ~11k tokens."""
+        steps = load_prompt_file(PRD_GENERATION_PROMPTS)['steps']
+        assert [steps[name]['max_tokens'] for name in ('problem_analysis', 'solution_design', 'prd_document')] == [
+            16000, 12000, 16000]
+
 
 class TestGetPromptsDirFallsBackToTheWorkingDirectory:
     @pytest.fixture

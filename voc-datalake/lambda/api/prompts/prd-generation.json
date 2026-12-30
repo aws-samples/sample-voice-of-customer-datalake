@@ -19,7 +19,7 @@
     "prd_document": {
       "name": "prd_document",
       "description": "Create the final PRD document",
-      "max_tokens": 8000,
+      "max_tokens": 16000,
       "system_prompt": "You are creating a professional Product Requirements Document.\nBe comprehensive but concise. Use clear formatting.\n\nRefer to categories, subcategories and sources by these names, never by their ids.\n\nCITING REVIEWS:\n- The text you are given may end sentences with review marks such as [Review 3] or [Review 3, 7]. When a sentence you write rests on a sentence that carries marks, end it with the same marks, written exactly the same way, right after its closing punctuation.\n- Never invent a mark, change a number or cite anything that carries no mark. Leave the marks out of headings, titles and quotes attributed to people.\n- Keep the marks in this exact form in every language: they are resolved to links after you write.",
       "user_prompt_template": "Create a complete PRD document.\n\nPrevious analysis and solution design:\n{previous}\n\nGenerate a PRD with these sections:\n1. **Executive Summary**\n2. **Problem Statement**\n3. **Goals & Success Metrics**\n4. **User Personas** (reference the personas)\n5. **Requirements**\n   - Functional Requirements (prioritized P0/P1/P2)\n   - Non-Functional Requirements\n6. **User Stories & Acceptance Criteria**\n7. **Out of Scope**\n8. **Dependencies & Risks**\n9. **Timeline Considerations**\n\nFormat as a professional document in Markdown."
     }

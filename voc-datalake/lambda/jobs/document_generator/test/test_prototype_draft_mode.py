@@ -211,7 +211,7 @@ class TestADraft:
         assert INSTRUCTION in prompt
         assert prompt.index('<change_summary>') < prompt.index('EXISTING PROTOTYPE')
         kwargs = world.converse.call_args.kwargs
-        assert (kwargs['surface'], kwargs['max_tokens']) == ('prototype', 32000)
+        assert (kwargs['surface'], kwargs['max_tokens']) == ('prototype', 64000)
         assert 'THIS REQUEST IS A DRAFT REVISION' in kwargs['system_prompt']
 
     def test_an_answer_without_html_fails_the_job_and_writes_nothing(self, world):

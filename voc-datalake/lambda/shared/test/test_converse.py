@@ -67,7 +67,8 @@ class TestConverse:
         converse('Hello', system_prompt='You are helpful.')
 
         call_args = mock_client.converse.call_args
-        assert call_args.kwargs['system'] == [{'text': 'You are helpful.'}]
+        # A Claude model's system prompt ends with a cache point (8.00.00, test_converse_cache_points.py).
+        assert call_args.kwargs['system'] == [{'text': 'You are helpful.'}, {'cachePoint': {'type': 'default'}}]
 
     @patch('shared.converse.get_bedrock_client')
     def test_extended_thinking_budget(self, mock_get_client):
@@ -744,10 +745,10 @@ class TestConverseAutoContinuation:
 
     @pytest.mark.parametrize(('current_max', 'expected'), [
         (3000, 6000),        # room to double
-        (32000, 64000),      # the build_prototype budget doubles onto the ceiling
-        (40000, 64000),      # doubling overshoots — capped, but still a raise
-        (64000, None),       # AT the ceiling: a retry would be byte-identical
-        (100000, None),      # ABOVE it: a cap would LOWER the budget
+        (64000, 128000),     # the build_prototype budget doubles onto the ceiling
+        (80000, 128000),     # doubling overshoots — capped, but still a raise
+        (128000, None),      # AT the ceiling: a retry would be byte-identical
+        (200000, None),      # ABOVE it: a cap would LOWER the budget
     ])
     def test_raised_empty_budget_never_lowers_the_ceiling(self, current_max, expected):
         """The empty-text retry must clamp UPWARD ONLY.
@@ -764,10 +765,10 @@ class TestConverseAutoContinuation:
         """The ceiling must sit ABOVE the largest known caller, or the retry is
         inert precisely where it is needed most.
 
-        `build_prototype` asks for 32000 on the 'prototype' surface, whose default
-        is Opus 5 — adaptive thinking, i.e. the likeliest caller to spend the whole
+        `build_prototype` asks for 64000 (8.00.00) on the 'prototype' surface, whose default
+        is Opus 5.5 — adaptive thinking, i.e. the likeliest caller to spend the whole
         budget on thinking and land in the empty-text branch. A ceiling at or below
-        32000 means that caller can never be retried.
+        64000 means that caller can never be retried.
 
         Scope is deliberately "known", not "every": the budget below is
         hand-maintained rather than grepped out of the callers, because `shared/`
@@ -776,13 +777,13 @@ class TestConverseAutoContinuation:
         trip this — it is caught instead by the ValidationException fallback,
         which degrades to the empty result rather than crashing."""
         from shared.converse import _EMPTY_RAISE_CEILING, _raised_empty_budget
-        largest_known_caller_budget = 32000  # jobs/document_generator/handler.py
+        largest_known_caller_budget = 64000  # jobs/document_generator/handler.py PROTOTYPE_MAX_TOKENS
         assert largest_known_caller_budget < _EMPTY_RAISE_CEILING
         assert _raised_empty_budget(largest_known_caller_budget) is not None
 
     @patch('shared.converse.get_bedrock_client')
     def test_empty_max_tokens_result_retries_the_prototype_budget(self, mock_get_client):
-        """The 32000-token prototype caller DOES get a raise (to 64000).
+        """The 64000-token prototype caller DOES get a raise (to 128000).
 
         This is the surface the whole branch exists for; an earlier ceiling of
         16384 left it with no retry at all."""
@@ -793,11 +794,11 @@ class TestConverseAutoContinuation:
         ]
         mock_get_client.return_value = mock_client
         from shared.converse import converse
-        result = converse('Build this', step_name='build_prototype', max_tokens=32000)
+        result = converse('Build this', step_name='build_prototype', max_tokens=64000)
         assert result == '<html>...</html>'
         budgets = [c.kwargs['inferenceConfig']['maxTokens']
                    for c in mock_client.converse.call_args_list]
-        assert budgets == [32000, 64000]
+        assert budgets == [64000, 128000]
 
     @patch('shared.converse.get_bedrock_client')
     def test_empty_max_tokens_result_does_not_retry_without_headroom(self, mock_get_client):
@@ -846,10 +847,10 @@ class TestConverseAutoContinuation:
         mock_client.converse.return_value = self._resp('', stop_reason='max_tokens')
         mock_get_client.return_value = mock_client
         from shared.converse import _raised_empty_budget, converse
-        # Headroom DOES exist at this budget (32000 -> 64000), so only the
+        # Headroom DOES exist at this budget (64000 -> 128000), so only the
         # deadline can be what stops the retry.
-        assert _raised_empty_budget(32000) == 64000
-        result = converse('Build this', step_name='build_prototype', max_tokens=32000,
+        assert _raised_empty_budget(64000) == 128000
+        result = converse('Build this', step_name='build_prototype', max_tokens=64000,
                           empty_raise_deadline_seconds=-1)
         assert result == ''
         mock_client.converse.assert_called_once()
@@ -859,7 +860,7 @@ class TestConverseAutoContinuation:
         """If the resolved model caps output below the raised budget, Bedrock
         400s the retry — degrade to the pre-retry outcome rather than crashing.
 
-        _EMPTY_RAISE_CEILING is sized against Opus 5's 128K output limit, but this
+        _EMPTY_RAISE_CEILING is sized against the 5.5 models' 128K output limit, but this
         branch is reachable for ANY resolved model, including an arbitrary
         `model_id=` override outside the allowlist. Turning a harmless empty
         result into a ValidationException would be worse than the failure the
@@ -869,13 +870,13 @@ class TestConverseAutoContinuation:
             self._resp('', stop_reason='max_tokens'),
             ClientError(
                 {'Error': {'Code': 'ValidationException',
-                           'Message': 'max_tokens: 64000 > 32000, the maximum for this model'}},
+                           'Message': 'max_tokens: 128000 > 64000, the maximum for this model'}},
                 'Converse',
             ),
         ]
         mock_get_client.return_value = mock_client
         from shared.converse import converse
-        result = converse('Build this', step_name='build_prototype', max_tokens=32000)
+        result = converse('Build this', step_name='build_prototype', max_tokens=64000)
         assert result == ''
         assert mock_client.converse.call_count == 2
 
@@ -894,7 +895,7 @@ class TestConverseAutoContinuation:
         mock_get_client.return_value = mock_client
         from shared.converse import converse
         with pytest.raises(ClientError):
-            converse('Build this', step_name='build_prototype', max_tokens=32000)
+            converse('Build this', step_name='build_prototype', max_tokens=64000)
 
     @patch('shared.converse.get_bedrock_client')
     def test_empty_max_tokens_result_stops_once_the_raise_hits_the_ceiling(self, mock_get_client):
@@ -904,7 +905,7 @@ class TestConverseAutoContinuation:
         Half the ceiling doubles onto it exactly, so the second raise has nowhere
         to go: 2 calls, not the 3 that _MAX_EMPTY_BUDGET_RAISES would allow. The
         start budget is derived from the ceiling so this cannot rot when the
-        ceiling moves (it already did, 16384 -> 64000)."""
+        ceiling moves (it already did, 16384 -> 64000 -> 128000)."""
         mock_client = MagicMock()
         mock_client.converse.return_value = self._resp('', stop_reason='max_tokens')
         mock_get_client.return_value = mock_client
