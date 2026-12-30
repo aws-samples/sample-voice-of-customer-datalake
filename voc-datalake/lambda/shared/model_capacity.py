@@ -5,15 +5,14 @@ Two read-mostly helpers behind ``POST /settings/model/test`` and
 ``GET /settings/model/capacity`` (settings_handler.py):
 
 - ``probe_model(model_id, probe)`` sends ONE minimal Converse request to exactly that
-  allowlisted or custom model — shaped by shared.converse.build_single_turn_request, the
+  allowlisted model — shaped by shared.converse.build_single_turn_request, the
   same per-model rules converse() applies, under the deployment's inference
   scope — and classifies the outcome. There is deliberately NO fallback chain
   and no retry: testing model X must never be answered by model Y, and a
   throttle is a result to report, not something to wait out. The probe (7.65.00)
   is ``basic`` (any answer), ``json`` (the answer must be the JSON object
   ``{"ok": true}``) or ``tools`` (the answer must call the probe's one tool); an
-  answer that does not is ``probe_failed``. A custom model (shared/custom_models.py)
-  has no Service Quotas reading here.
+  answer that does not is ``probe_failed``.
 - ``lookup_quota(model_id)`` finds the account's tokens-per-minute quota for the
   model's inference profile in Service Quotas (cached per container, stored in the
   aggregates table: shared/model_quota_store.py). A stored reading that is out of date
@@ -38,7 +37,6 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 from shared import model_quota_store
 from shared.aws import invoke_lambda_async
 from shared.converse import build_single_turn_request
-from shared.custom_models import custom_model
 from shared.llm_json import first_json_object
 from shared.logging import logger
 from shared.model_config import ALLOWED_MODELS, invocation_model_id, model_label, scope_bedrock_client
@@ -51,7 +49,7 @@ PROBES: Final = ("basic", "json", "tools")
 JSON_PROBE_PROMPT: Final = 'Reply with exactly this JSON object and nothing else: {"ok": true}'
 TOOLS_PROBE_PROMPT: Final = "Call the report_status tool with ok set to true."
 TOOLS_PROBE_TOOL: Final = "report_status"
-#: Room for a short answer and an adaptive-thinking Claude's thinking (a custom model's cap still applies).
+#: Room for a short answer and an adaptive-thinking Claude's thinking.
 CHECK_PROBE_MAX_TOKENS: Final = 512
 _PROBE_TOOL_CONFIG: Final = {"tools": [{"toolSpec": {
     "name": TOOLS_PROBE_TOOL,
@@ -177,11 +175,10 @@ def quota_name(model_id: str) -> str | None:
     """The Service Quotas name of ``model_id``'s tokens-per-minute quota under the scope in force.
 
     ``global.`` profiles use the global cross-region quota; a geo profile
-    (``eu.``, ``us.``) the cross-region one. None for a model outside the allowlist
-    (a custom model included: its quota is not an Anthropic one).
+    (``eu.``, ``us.``) the cross-region one. None for a model outside the allowlist.
     """
     label = model_label(model_id)
-    if label is None or custom_model(model_id) is not None:
+    if label is None:
         return None
     prefix = _GLOBAL_QUOTA_PREFIX if invocation_model_id(model_id).startswith("global.") else _GEO_QUOTA_PREFIX
     return prefix + label
@@ -446,14 +443,11 @@ def _passes(probe: str, response: Any) -> bool:
     return isinstance(answer, dict) and answer.get("ok") is True
 
 
-def _streams_tools(model_id: str, probe: str) -> bool:
+def _streams_tools(probe: str) -> bool:
     """Whether ``probe`` must be sent the way the assistant sends tools: ConverseStream (7.65.00). The chat surface
     streams every tool call, and a model can take tools on Converse yet not on ConverseStream, so the tools check of
-    a model that may serve chat (every Claude, a custom model declaring ``chat``) streams."""
-    if probe != "tools":
-        return False
-    custom = custom_model(model_id)
-    return custom is None or "chat" in custom.surfaces
+    every model (each may serve chat) streams."""
+    return probe == "tools"
 
 
 def _streamed_tool_call(response: Any) -> bool:
@@ -494,7 +488,7 @@ def _classify(outcome: _Outcome | ClientError, quota: Quota | None) -> _Outcome:
 
 
 def probe_model(model_id: str, probe: str = "basic") -> ProbeResult:
-    """Send ONE minimal ``probe`` request to exactly ``model_id`` (allowlisted or custom) and classify the outcome.
+    """Send ONE minimal ``probe`` request to exactly ``model_id`` (allowlisted) and classify the outcome.
 
     No fallback, no retry. The quota is looked up for every result (cached), and
     decides between ``no_capacity`` (quota 0: wait) and ``throttled`` (retry later).
@@ -502,7 +496,7 @@ def probe_model(model_id: str, probe: str = "basic") -> ProbeResult:
     kwargs = _probe_request(model_id, probe)
     invoked_id = str(kwargs["modelId"])
     started = time.monotonic()
-    response = _invoke_once(kwargs, probe, stream=_streams_tools(model_id, probe))
+    response = _invoke_once(kwargs, probe, stream=_streams_tools(probe))
     latency_ms = round((time.monotonic() - started) * 1000)
     quota = lookup_quota(model_id)
     status, code = _classify(response, quota)

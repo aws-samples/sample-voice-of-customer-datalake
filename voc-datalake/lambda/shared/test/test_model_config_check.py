@@ -286,8 +286,8 @@ def test_enrichments_capacity_walk_is_its_own_lines_while_every_model_passes(mon
 
 
 def test_an_explicit_model_is_its_own_ask_when_its_surface_has_nothing_usable(monkeypatch):
-    # (a custom model or a legacy id the check never holds, while every checked model of the surface fails)
-    explicit = 'arn:aws:bedrock:us-east-1:000000000000:imported-model/example'
+    # (a legacy id the check never holds, while every checked model of the surface fails)
+    explicit = 'example.legacy-model-v1:0'
     with stored_model_config(monkeypatch, {}, check=EVERY_FAILING):
         try:
             asked = model_config.requested_model_id('enrichment', explicit)

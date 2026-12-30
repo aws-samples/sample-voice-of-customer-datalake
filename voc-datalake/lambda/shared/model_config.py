@@ -45,16 +45,10 @@ One surface keeps its own default (7.104.00, owner decision 9): ``product_extrac
 (shared/product_extract.py), resolves to its own pick, else its built-in default (Sonnet 5.5): the pick for all
 surfaces and the deployment's default do not replace it silently, a model profile still does (an e2e run is on Haiku
 5.5), and its capacity fallback is Sonnet 5 alone (``_OWN_DEFAULT_SURFACES``), never a Haiku. It picks a Claude model
-only: its request asks for adaptive thinking, an effort (``supports_effort``) and a JSON schema, which a custom model
-does not take.
+only: its request asks for adaptive thinking, an effort (``supports_effort``) and a JSON schema.
 
-The deployment's own models (``-c customModels``, 7.65.00, shared/custom_models.py) are a third family: up to four
-Bedrock models, inference profiles or imported models, each offered only on the surfaces it declares, beside the
-Claude allowlist (``surface_allowlist`` is the Claude allowlist plus the custom models of that surface). Only a
-per-surface pick can name one: the pick for all surfaces, the deployment's default, the fallback chain and a model
-profile stay Claude. Their capability flags shape each request (``omits_temperature``, ``takes_thinking_budget``,
-``max_output_tokens``, ``model_for_documents``; the JSON instruction in shared/converse.py). The engineering harness,
-the avatars and the embeddings pick no model here and stay fixed.
+Only allowlisted serverless models are offered (8.00.00 removed the deployment's own models, ``-c customModels``). The
+engineering harness, the avatars and the embeddings pick no model here and stay fixed.
 
 Lambdas without the AGGREGATES_TABLE environment variable, or without read
 access to the table, silently use the surface default — the lookup must
@@ -69,7 +63,6 @@ from collections.abc import Set as AbstractSet
 
 from shared import usage_meter
 from shared.aws import BEDROCK_MODEL_ID, get_dynamodb_resource
-from shared.custom_models import custom_ids_for, custom_model
 from shared.logging import logger
 from shared.model_pick import (
     CHECK_KEY,
@@ -346,10 +339,9 @@ _LABELS = {m["id"]: m["label"] for m in _EVERY_ROW}
 
 
 def model_label(model_id: str) -> str | None:
-    """The display label of an allowlisted or custom ``model_id`` (e.g. "Claude Sonnet 5.5"), None for any other
-    id: a stored provenance stamp may name a model that has since left the allowlist."""
-    custom = custom_model(model_id)
-    return custom.label if custom is not None else _LABELS.get(model_id)
+    """The display label of an allowlisted ``model_id`` (e.g. "Claude Sonnet 5.5"), None for any other id: a stored
+    provenance stamp may name a model that has since left the allowlist."""
+    return _LABELS.get(model_id)
 
 # Window assumed for a model ID that is not in the allowlist — i.e. a legacy
 # BEDROCK_MODEL_ID value, or an override written before an allowlist change.
@@ -493,15 +485,11 @@ REFUSAL_FALLBACKS: dict[str, str] = {PRODUCT_EXTRACT_SURFACE: _SONNET5}
 
 
 def surface_allowlist(surface: str) -> AbstractSet[str]:
-    """The model ids ``surface`` may pick: the web search surface's GPT models, else the Claude allowlist plus the
-    deployment's custom models that declare ``surface`` (shared/custom_models.py)."""
+    """The model ids ``surface`` may pick: the web search surface's GPT models, else the Claude allowlist."""
     family = _OWN_FAMILY_SURFACES.get(surface)
     if family is not None:
         return family[0]
-    if surface in _OWN_DEFAULT_SURFACES:
-        return ALLOWED_MODEL_IDS
-    custom = custom_ids_for(surface)
-    return ALLOWED_MODEL_IDS | custom if custom else ALLOWED_MODEL_IDS
+    return ALLOWED_MODEL_IDS
 
 
 def keeps_own_default(surface: str) -> bool:
@@ -723,9 +711,8 @@ def refusal_fallback(surface: str, model_id: str) -> str | None:
 
 
 def omits_temperature(model_id: str) -> bool:
-    """True when the model rejects the `temperature` inference parameter (a custom model without ``temperature``)."""
-    custom = custom_model(model_id)
-    return not custom.temperature if custom is not None else model_id in _OMIT_TEMPERATURE_IDS
+    """True when the model rejects the `temperature` inference parameter."""
+    return model_id in _OMIT_TEMPERATURE_IDS
 
 
 def uses_adaptive_thinking(model_id: str) -> bool:
@@ -735,47 +722,14 @@ def uses_adaptive_thinking(model_id: str) -> bool:
 
 
 def supports_effort(model_id: str, level: str) -> bool:
-    """True when the model takes ``output_config.effort`` at ``level`` (its ``effort_levels``). Never a custom model
-    or an unknown id: a refused effort costs a failed request, a missing one only the model's own default."""
+    """True when the model takes ``output_config.effort`` at ``level`` (its ``effort_levels``). Never an unknown id: a
+    refused effort costs a failed request, a missing one only the model's own default."""
     return level in _EFFORT_LEVELS.get(model_id, frozenset())
 
 
 def takes_thinking_budget(model_id: str) -> bool:
-    """True when a request may carry an explicit ``thinking`` budget: not an adaptive-thinking Claude, and never a
-    custom model (Anthropic's field; another model refuses it)."""
-    return not uses_adaptive_thinking(model_id) and custom_model(model_id) is None
-
-
-def max_output_tokens(model_id: str) -> int | None:
-    """A custom model's ``maxOutputTokens`` (``maxTokens`` is capped to it), None for any other model."""
-    custom = custom_model(model_id)
-    return custom.max_output_tokens if custom is not None else None
-
-
-def model_for_documents(model_id: str, surface: str, *, visual: bool = False) -> str:
-    """The model a request with document or image blocks goes to: ``model_id``, unless it is a custom model that
-    reads none, then the surface's built-in default (a Claude model), logged. ``visual``: the request reads a PDF's
-    pages as images (its document block asks for ``citations``, as a scanned PDF's transcription does), which only a
-    Claude model does: a custom model, even one that reads documents, would get the text layer alone, and a scanned
-    page has none, so that request goes to the default too."""
-    custom = custom_model(model_id)
-    if custom is None or (custom.documents and not visual):
-        return model_id
-    fallback = surface_default(surface)
-    what = "a PDF's pages as images" if custom.documents else 'documents or images'
-    logger.info(f"Custom model '{custom.key}' reads no {what}; this request uses {fallback}")
-    return fallback
-
-
-def anthropic_model(model_id: str, surface: str) -> str:
-    """The model for a caller whose request body is Anthropic's own (``invoke_model`` with ``anthropic_version``):
-    ``model_id`` unless it is a custom model, then the surface's built-in default (a Claude model), logged."""
-    custom = custom_model(model_id)
-    if custom is None:
-        return model_id
-    fallback = surface_default(surface)
-    logger.info(f"Custom model '{custom.key}' takes no Anthropic request body; this call uses {fallback}")
-    return fallback
+    """True when a request may carry an explicit ``thinking`` budget: not an adaptive-thinking Claude."""
+    return not uses_adaptive_thinking(model_id)
 
 
 def supports_flex(model_id: str) -> bool:
@@ -796,13 +750,10 @@ CHARS_PER_TOKEN = 4
 def context_window_tokens(model_id: str) -> int:
     """Input context window, in tokens, for a model ID. Never raises.
 
-    A custom model's is its registry's ``contextWindow``. Unknown IDs get FALLBACK_CONTEXT_WINDOW_TOKENS — the
+    Unknown IDs get FALLBACK_CONTEXT_WINDOW_TOKENS — the
     narrowest allowlisted window — so a caller sizing a prompt against an unrecognised model
     under-fills rather than overflowing it.
     """
-    custom = custom_model(model_id)
-    if custom is not None:
-        return custom.context_window
     return _CONTEXT_WINDOWS.get(model_id, FALLBACK_CONTEXT_WINDOW_TOKENS)
 
 
@@ -1002,8 +953,8 @@ def _allowlisted(model_id, allowlist: AbstractSet[str] = ALLOWED_MODEL_IDS) -> s
     if isinstance(model_id, str) and model_id in allowlist:
         return model_id
     if model_id:
-        # A removed custom model, a tampered row: logged, and the next level of the resolution answers (the surface
-        # default last).
+        # A model no longer offered, a tampered row: logged, and the next level of the resolution answers (the
+        # surface default last).
         logger.warning(f"Configured model '{str(model_id)[:80]}' not in allowlist; ignoring")
     return None
 
@@ -1102,7 +1053,7 @@ def resolved_model_id(surface: str = DEFAULT_SURFACE) -> str:
     settings = _load_settings()
     surfaces = settings.get("surfaces")
     if isinstance(surfaces, dict):
-        # The surface's own allowlist: a custom model is picked per surface only, among those that declare it.
+        # The surface's own allowlist (the Claude one; the web search surface keeps its own family above).
         per_surface = _allowlisted(surfaces.get(surface), surface_allowlist(surface))
         if per_surface:
             return per_surface

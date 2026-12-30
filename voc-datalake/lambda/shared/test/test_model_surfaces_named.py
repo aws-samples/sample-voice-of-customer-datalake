@@ -6,7 +6,7 @@ runs silently on the wrong model. This reads the source, so it catches the name 
 
 - every ``surface='…'`` keyword argument given a string literal;
 - every string literal given positionally where a ``shared.model_config`` or ``shared.converse`` function takes its
-  ``surface`` parameter (``get_active_model_id('documents')``, ``anthropic_model(model, 'utility')``): the position is
+  ``surface`` parameter (``get_active_model_id('documents')``, ``fallback_chain(model, 'utility')``): the position is
   read from the function's own signature, so a new resolver is covered as soon as it exists;
 - every ``{'surface': '…'}`` entry of a dict literal (a ``converse_chain`` step), and the default of a
   ``step.get('surface', '…')``;
@@ -143,14 +143,14 @@ def test_the_scan_finds_the_surfaces_it_is_meant_to():
         "ROLE_SURFACES = {'worker': 'agent_worker', 'reviewer': 'agent_reviewr'}",
         "PICKED_SURFACES = ('chat', 'utility')",
         "get_active_model_id('documentz')",
-        "model_config.anthropic_model(model, 'utilty')",
+        "model_config.fallback_chain(model, 'utilty')",
         "steps = [{'prompt': p, 'surface': 'protoype'}]",
         "step.get('surface', 'documets')",
         "converse(prompt=p, surface='chat' if fast else 'documenst')",
         "step.get('model', 'utilities')",
         "converse(prompt=p, surface=SURFACE)",
         "converse(prompt=p, step_name='utilities')",
-        "anthropic_model('utilities', surface)",
+        "fallback_chain('utilities', surface)",
         "print('utilities')",
         "surface_label = 'utilities'",
         "NOT_A_SURFACE_NAME = 'utilities'",
@@ -177,9 +177,9 @@ def test_a_surface_name_the_resolver_does_not_know_is_warned_about_once_and_stil
 
 
 def test_the_resolvers_surface_positions_come_from_their_signatures():
-    assert {name: SURFACE_POSITIONS[name] for name in ('get_active_model_id', 'anthropic_model', 'answering_model',
+    assert {name: SURFACE_POSITIONS[name] for name in ('get_active_model_id', 'fallback_chain', 'answering_model',
                                                        'surface_context_window_tokens')} == {
-        'get_active_model_id': 0, 'anthropic_model': 1, 'answering_model': 1, 'surface_context_window_tokens': 0}
+        'get_active_model_id': 0, 'fallback_chain': 1, 'answering_model': 1, 'surface_context_window_tokens': 0}
 
 
 @pytest.mark.parametrize('name', ['utilities', 'Utility', 'agent-worker', ''])

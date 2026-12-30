@@ -36,7 +36,6 @@ from shared import (
     company_context,
     company_logo,
     config_write_guard,
-    custom_models,
     deployment_freeze,
     design_assets,
     design_icons,
@@ -348,9 +347,7 @@ def get_model_settings():
     (``available_models``) or, for the web search surface, ``web_search``
     (``web_search_models``, the OpenAI GPT models; empty, and the surface
     absent, unless a deployed plugin reads with it: shared/model_config.py).
-    A ``claude`` surface also offers the deployment's own models that declare it
-    (``custom_models``, ``-c customModels``: shared/custom_models.py, 7.65.00). To anyone but an administrator an
-    imported model is its ``key`` and ``label`` only, a surface's pick of it its ``key`` (7.66.00: its id is an ARN).
+    Only allowlisted models are offered (8.00.00 removed ``-c customModels``).
 
     The model check (shared/model_pick.py): the lists hold only the usable models (a pass, a transient
     read or a quota not listed; with no check yet, or another release's row, every model), each saying whether the
@@ -358,7 +355,7 @@ def get_model_settings():
     (``unavailable_models``, ``unavailable_web_search_models``) so every id the answer names has its label; each
     surface's ``default_id`` is its Automatic as its calls resolve it (the legacy global pick, the pinned default or its
     own default, walked by the check); a pick that stopped passing says
-    what it falls to (``fallback``); a custom model is ``checked: false``; ``model_check`` says when the check ran,
+    what it falls to (``fallback``); ``model_check`` says when the check ran,
     whether it is past its day and under way. A stale check is started by this read, whoever reads, when a worker
     twin is there to hand it to (its reader logged).
     """
@@ -383,8 +380,7 @@ def get_model_settings():
                 # The model tuned for it, apart from what Automatic runs (a pin): the page's "Recommended".
                 'built_in_default': surface_default(key),
                 # Ignore any stored value that has since left the surface's allowlist.
-                'selected': custom_models.shown_id(stored.get(key), admin=admin)
-                if stored.get(key) in surface_allowlist(key) else None,
+                'selected': stored.get(key) if stored.get(key) in surface_allowlist(key) else None,
                 'allowlist': 'web_search' if key == WEB_SEARCH_SURFACE else 'claude',
                 # Whether Automatic keeps the surface's own default under the pick for all surfaces or the
                 # deployment's default (7.104.00: the product extract and the web search surface).
@@ -400,7 +396,6 @@ def get_model_settings():
             'available_models': offered,
             # The models the check fails (to label every id this answer names; why is an administrator's, below).
             'unavailable_models': unavailable,
-            'custom_models': [{**row, 'checked': False} for row in custom_models.picker_rows(admin=admin)],
             'web_search_models': web_offered,
             'unavailable_web_search_models': web_unavailable,
             'model_check': _check_summary(check, read=check_read),
@@ -486,12 +481,12 @@ def save_model_settings():
 @app.post("/settings/model/test")
 @tracer.capture_method
 def run_model_test():
-    """Send ONE minimal request to exactly one allowlisted or custom model and report the outcome.
+    """Send ONE minimal request to exactly one allowlisted model and report the outcome.
 
     Admin-only (it spends a model call). No fallback and no retry: the answer is
     about the model named in the body, never a stand-in (shared/model_capacity.py).
     ``probe`` (7.65.00) is ``basic`` (default), ``json`` or ``tools``: what the
-    answer must be to pass, for a Claude or a custom model. The persona-avatar image
+    answer must be to pass, for a Claude model. The persona-avatar image
     model is accepted too, basic only: ONE minimal image call, nothing stored
     (shared/image_model_status.py). So is a GPT model of the web search surface while
     it is offered, basic only: ONE tiny Responses request on bedrock-mantle, no tool
@@ -506,14 +501,13 @@ def run_model_test():
     image_model_id = image_model_status.image_model_info()['id']
     web_search_ids = WEB_SEARCH_MODEL_IDS if web_search_offered() else frozenset()
     if probe != 'basic' and (model_id == image_model_id or (isinstance(model_id, str) and model_id in web_search_ids)):
-        raise ValidationError('probe json and tools test a Claude or custom model; this model takes basic only')
+        raise ValidationError('probe json and tools test a Claude model; this model takes basic only')
     if model_id == image_model_id:
         return image_model_status.probe_image_model()
     if isinstance(model_id, str) and model_id in web_search_ids:
         return web_search_model_probe.probe_web_search_model(model_id)
-    text_models = ALLOWED_MODEL_IDS | custom_models.custom_model_ids()
-    if not isinstance(model_id, str) or model_id not in text_models:
-        allowed = ', '.join([*sorted(text_models), *sorted(web_search_ids), image_model_id])
+    if not isinstance(model_id, str) or model_id not in ALLOWED_MODEL_IDS:
+        allowed = ', '.join([*sorted(ALLOWED_MODEL_IDS), *sorted(web_search_ids), image_model_id])
         raise ValidationError(f"model_id must be one of: {allowed}")
     return model_capacity.probe_model(model_id, probe)
 
@@ -644,8 +638,7 @@ def _fallback_of(picked: object, surface: str, check: model_check.Check | None, 
         to: str | None = fallback_chain(picked, surface, verdicts=verdicts)[0]
     except model_pick.NoModelAvailable:
         to = None
-    fallback: dict[str, object] = {'from': custom_models.shown_id(picked, admin=admin),
-                                   'to': custom_models.shown_id(to, admin=admin) if to else None}
+    fallback: dict[str, object] = {'from': picked, 'to': to}
     entry = check.models.get(picked) if check is not None else None
     if admin:  # (the row unread: the kept verdicts failed it, said so)
         fallback['why'] = (model_check.WHYS.get(entry.status, model_check.WHYS[model_check.MALFORMED])
@@ -695,7 +688,7 @@ def _this_release_verdicts(check: model_check.Check | None) -> dict[str, bool] |
 
 def _refuse_a_failing_pick(model_id: str) -> None:
     """Refuse a pick the stored model check fails lastingly, in its words; with no check yet, a model it does
-    not hold (a custom model, not checked), a transient read, enforcement off, or the check's row unread (logged), the
+    not hold, a transient read, enforcement off, or the check's row unread (logged), the
     pick stands."""
     if not check_enforced():
         return

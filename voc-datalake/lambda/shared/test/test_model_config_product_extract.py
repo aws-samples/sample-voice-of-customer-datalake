@@ -2,16 +2,13 @@
 
 ``product_extract`` is its own entry in Settings → AI models, defaulting to Sonnet 5.5: a pick for it applies, but
 neither the pick for all surfaces nor the deployment's default replaces it; the e2e model profile still does. Its
-capacity fallback is Sonnet 5 alone, and it takes no custom model. ``supports_effort`` says which models take which
+capacity fallback is Sonnet 5 alone, and it picks from the Claude allowlist. ``supports_effort`` says which models take which
 ``output_config.effort`` level: Haiku 4.5 takes none, Sonnet 4.6 no ``xhigh``.
 """
 from __future__ import annotations
 
-from unittest.mock import patch
-
 import pytest
 
-from shared import model_config
 from shared.model_config import (
     ALLOWED_MODEL_IDS,
     PICKER_SURFACES,
@@ -82,9 +79,8 @@ class TestTheSurface:
         assert {surface for surface in PICKER_SURFACES if keeps_own_default(surface)} == {
             'product_extract', 'web_reviews_search'}
 
-    def test_it_takes_no_custom_model(self):
-        with patch.object(model_config, 'custom_ids_for', return_value=frozenset({'custom.model'})):
-            assert surface_allowlist('product_extract') == ALLOWED_MODEL_IDS
+    def test_it_picks_from_the_claude_allowlist(self):
+        assert surface_allowlist('product_extract') == ALLOWED_MODEL_IDS
 
 
 class TestItsCapacityFallback:

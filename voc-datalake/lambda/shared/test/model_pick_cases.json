@@ -342,7 +342,7 @@
    "home": "global.anthropic.claude-sonnet-5-5"
   },
   {
-   "name": "a custom model the check does not hold: usable, not checked; it has no line",
+   "name": "a model the check does not hold (an explicit legacy id): usable, not checked; it has no line",
    "row": {
     "models": {
      "global.anthropic.claude-sonnet-5-5": {
@@ -353,17 +353,17 @@
      }
     }
    },
-   "primary": "arn:aws:bedrock:us-east-1:111111111111:imported-model/example",
+   "primary": "example.legacy-model-v1:0",
    "fallbacks": [
     "global.anthropic.claude-sonnet-5-5",
     "global.anthropic.claude-sonnet-5"
    ],
    "allowed": null,
    "expect": [
-    "arn:aws:bedrock:us-east-1:111111111111:imported-model/example",
+    "example.legacy-model-v1:0",
     "global.anthropic.claude-sonnet-5"
    ],
-   "home": "arn:aws:bedrock:us-east-1:111111111111:imported-model/example"
+   "home": "example.legacy-model-v1:0"
   },
   {
    "name": "a held surface walks only its own chain: a passing line-mate outside it never joins",

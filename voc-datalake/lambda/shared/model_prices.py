@@ -54,12 +54,7 @@ Price List's model name> Type=TERM_MATCH,Field=regionCode,Value=us-west-2`` (``A
 image models without the region filter) and ``--filters Type=TERM_MATCH,Field=regionCode,Value=<region>`` for
 ``comprehend`` and ``translate`` (publication dates 2026-12-22 for Bedrock, 2026-09-11 for Comprehend and Translate).
 
-The deployment's own models (``-c customModels``, shared/custom_models.py, 7.65.00) carry their price in the registry,
-required at synth: ``price.in`` per million input tokens, ``price.out`` per million output tokens, on every tier (the
-cache reads and writes at the input price, the registry naming no cache price). A custom model is never unpriced.
-An imported one's figure is only an estimate (``is_estimate``, 7.66.00): Custom Model Import bills the Custom Model
-Units of each copy for every 5-minute window it is active (and their storage by the month), not the token, so its
-registry price is the operator's own conversion and its cost line is ``complete: false``.
+Only the allowlisted models are priced here (8.00.00 removed the deployment's own models, ``-c customModels``).
 """
 from __future__ import annotations
 
@@ -69,7 +64,6 @@ from decimal import Decimal
 from types import MappingProxyType
 from typing import Final
 
-from shared.custom_models import custom_model
 from shared.model_config import ALLOWED_MODEL_IDS
 
 #: Tokens per priced unit: every price here is per million tokens (a page figure per 1,000 is recorded x 1,000).
@@ -235,27 +229,11 @@ def _tokens_usd(prices: TokenPrices, tokens: Mapping[str, int]) -> Decimal:
                Decimal(0))
 
 
-def custom_prices(model_id: str) -> TokenPrices | None:
-    """A custom model's registry price (the same on every tier), None for any other model."""
-    custom = custom_model(model_id)
-    if custom is None:
-        return None
-    return TokenPrices(input=custom.price_in, output=custom.price_out, cache_read=custom.price_in,
-                       cache_write=custom.price_in)
-
-
-def is_estimate(model_id: str) -> bool:
-    """Whether ``model_id``'s figure is only the registry's estimate: an imported model's (Custom Model Import bills
-    by the model's active copies, not the token: the module docstring)."""
-    custom = custom_model(model_id)
-    return custom is not None and custom.source == 'imported'
-
-
 def estimated_usd(model_id: str, service_tier: str, tokens: Mapping[str, int],
                   price_list: PriceList = PRICE_LIST, *, past: Mapping[str, int] | None = None) -> Decimal | None:
     """The list-price cost of ``tokens`` (the usage line's token fields and ``calls``; a missing one is 0) of
-    ``model_id`` on ``service_tier``, in USD; ``None`` for a model or tier the list has no price for. A custom model is
-    priced from the registry (``custom_prices``); (8.00.00) an image model by its calls (``image_prices``) and a
+    ``model_id`` on ``service_tier``, in USD; ``None`` for a model or tier the list has no price for. (8.00.00) An image
+    model by its calls (``image_prices``) and a
     metered service by its billed units (``service_prices``), on any tier.
 
     (8.00.00) A model with a long-context tier (``long_context``) is priced by ``past_threshold``: ``past``, when
@@ -267,7 +245,7 @@ def estimated_usd(model_id: str, service_tier: str, tokens: Mapping[str, int],
         return Decimal(tokens.get('calls', 0)) * per_image
     if (per_unit := price_list.service_prices.get(model_id)) is not None:
         return Decimal(tokens.get('input_tokens', 0)) * per_unit
-    prices = price_list.prices.get(model_id, {}).get(service_tier) or custom_prices(model_id)
+    prices = price_list.prices.get(model_id, {}).get(service_tier)
     if prices is None:
         return None
     tier = price_list.long_context.get(model_id)

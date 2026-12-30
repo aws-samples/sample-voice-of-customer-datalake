@@ -12,8 +12,7 @@ import type { IConstruct } from 'constructs';
 const REMOVED_CONTEXT: Readonly<Record<string, string>> = {
   customModels: 'was removed in 8.00.00: the AI model picker offers only the allowlisted serverless Bedrock models '
     + '(Claude, OpenAI GPT) the account can call, and no imported or custom model. Drop -c customModels (and '
-    + '"customModels" from cdk.context.json); a surface that picked a custom model uses its default '
-    + '(CHANGELOG.md 8.00.00, Upgrade notes).',
+    + '"customModels" from cdk.context.json; CHANGELOG.md 8.00.00, Upgrade notes).',
 };
 
 /** Throws, naming every removed key `scope`'s context still passes, with what replaced it. */

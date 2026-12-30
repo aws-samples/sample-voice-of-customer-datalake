@@ -1319,7 +1319,7 @@ def _fable_price_read(read: PriceRead, priced: TokenPrice, *, set_here: bool) ->
 #: What a person does about a model's access: the console, and the Settings page that shows each model's access,
 #: named only where a model the fix names is one of ``ALLOWED_MODELS`` ((7.616.00) the models Administration → AI
 #: models' access notice and "Test all models" show: shared/model_capacity.py ``capacity_overview``; Fable 5.2, the
-#: agents' own model, is in ``AGENT_ONLY_MODELS``, and a deployment's own ``-c customModels`` are not in that list).
+#: agents' own model, is in ``AGENT_ONLY_MODELS``).
 ACCESS_FIX: Final = 'In the Bedrock console (Model access), enable each model for this account and region'
 ACCESS_PAGE: Final = "; Administration → AI models shows each one's access."
 #: (7.616.00) Bedrock's agreement statuses (``GetFoundationModelAvailability``'s ``agreementAvailability.status``,

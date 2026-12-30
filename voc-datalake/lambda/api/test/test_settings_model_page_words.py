@@ -72,3 +72,17 @@ def test_a_gpt_model_the_check_fails_is_listed_apart_too(route, table, monkeypat
     _rows(table, check=_check(**{luna: 'no_access'}))
     _, payload = route('GET', '/settings/model')
     assert _ids(payload['unavailable_web_search_models']) == [luna]
+
+
+def test_the_picker_offers_allowlisted_models_only_and_an_inactive_one_is_not_selectable(route, table):
+    # (8.00.00: -c customModels removed) every model the answer lists is allowlisted, and one the account cannot call
+    # (its agreement not in force) is listed apart, unpickable: its save is refused in the check's words.
+    _rows(table, check=_check(**{OPUS55: 'not_subscribed'}))
+    _, payload = route('GET', '/settings/model')
+    listed = set(_ids(payload['available_models'])) | set(_ids(payload['unavailable_models']))
+    assert ('custom_models' in payload, listed <= {m['id'] for m in ALLOWED_MODELS}) == (False, True)
+    assert (OPUS55 in _ids(payload['available_models']), _ids(payload['unavailable_models'])) == (False, [OPUS55])
+    response, _ = route('PUT', '/settings/model', {'surface': 'chat', 'model_id': OPUS55})
+    assert response['statusCode'] == 400
+    response, _ = route('PUT', '/settings/model', {'surface': 'chat', 'model_id': 'amazon.nova-pro-v1:0'})
+    assert response['statusCode'] == 400

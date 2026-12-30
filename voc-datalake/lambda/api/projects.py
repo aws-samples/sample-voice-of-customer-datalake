@@ -20,7 +20,6 @@ from botocore.exceptions import ClientError
 from shared import (
     artifact_ai_mode,
     category_access,
-    custom_models,
     document_series,
     document_share,
     draft_intent,
@@ -2942,8 +2941,7 @@ def _build_persona_items(
             'created_at': now,
             'updated_at': now,
             'llm_metadata': {
-                # (an imported model by its key, never its ARN: every reader of the persona sees this)
-                'model': custom_models.stored_id(model_id),
+                'model': model_id,
                 'prompt_version': PERSONA_PROMPT_VERSION,
                 'generation_time_ms': llm_time
             },

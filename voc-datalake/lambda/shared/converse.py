@@ -13,7 +13,6 @@ from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
 
 from shared.aws import get_bedrock_client
-from shared.custom_models import JSON_INSTRUCTION, custom_model
 from shared.logging import logger, metrics
 from shared.model_config import (
     CHARS_PER_TOKEN,
@@ -26,8 +25,6 @@ from shared.model_config import (
     fallback_chain,
     get_active_model_id,
     invocation_model_id,
-    max_output_tokens,
-    model_for_documents,
     omits_temperature,
     requested_model_id,
     resolved_model_id,
@@ -252,11 +249,8 @@ def _wire_tier(requested_tier: str | None, model_id: str) -> str | None:
     for the same 'default' answer. Such a model is sent 'default' up front —
     the tier the refusal fallback would have landed on — which is a planned
     choice, not a fallback: no FlexFallback metric, ``flex_fallback`` stays
-    False, and ``requested_tier`` still records that Flex was asked for. A custom
-    model (shared/custom_models.py) is sent no tier at all: its tiers are not known.
+    False, and ``requested_tier`` still records that Flex was asked for.
     """
-    if custom_model(model_id) is not None:
-        return None
     if requested_tier != 'flex' or supports_flex(model_id):
         return requested_tier
     logger.info(f"[BEDROCK] Model {model_id} does not support the Flex service tier; sending 'default'")
@@ -332,13 +326,10 @@ def build_blocks_request(
 
     The shaping every request shares: the scoped invocation id, ``temperature``
     only where the model accepts it, no ``system`` block without a system prompt.
-    A custom model (shared/custom_models.py) also gets ``maxTokens`` at most its
-    ``maxOutputTokens`` and, when it returns JSON, the JSON instruction after the
-    system prompt. ``_build_request`` adds the thinking budget for a text turn on
+    ``_build_request`` adds the thinking budget for a text turn on
     top; nothing here adds a thinking budget or a service tier.
     """
-    cap = max_output_tokens(model_id)
-    inference_config: dict[str, float] = {'maxTokens': max_tokens if cap is None else min(max_tokens, cap)}
+    inference_config: dict[str, float] = {'maxTokens': max_tokens}
     if temperature is not None and not omits_temperature(model_id):
         inference_config['temperature'] = temperature
     kwargs: dict[str, Any] = {
@@ -346,12 +337,8 @@ def build_blocks_request(
         'messages': list(messages),
         'inferenceConfig': inference_config,
     }
-    custom = custom_model(model_id)
-    system = system_prompt
-    if custom is not None and custom.json:
-        system = f'{system_prompt}\n\n{JSON_INSTRUCTION}' if system_prompt else JSON_INSTRUCTION
-    if system:
-        kwargs['system'] = [{'text': system}]
+    if system_prompt:
+        kwargs['system'] = [{'text': system_prompt}]
     return kwargs
 
 
@@ -454,16 +441,6 @@ def _checked_model(model_id: str | None, surface: str) -> str:
     return primary if model_id and primary in usable else usable[0]
 
 
-#: The content block types a model reads only when it reads documents (a custom model's ``documents`` flag).
-_MEDIA_BLOCKS = ('document', 'image')
-
-
-def _reads_pages(content: Sequence[Mapping[str, Any]]) -> bool:
-    """Whether a document block asks for ``citations``: its PDF is read with its pages' images (a scanned PDF's
-    transcription), which a custom model cannot do (``model_for_documents``)."""
-    return any(isinstance(block.get('document'), Mapping) and block['document'].get('citations') for block in content)
-
-
 def converse_blocks(
     client: Any,
     content: Sequence[Mapping[str, Any]],
@@ -494,8 +471,6 @@ def converse_blocks(
     messages = [{'role': 'user', 'content': list(content)}]
 
     def send(model: str) -> dict[str, Any]:
-        if any(kind in block for block in content for kind in _MEDIA_BLOCKS):
-            model = model_for_documents(model, surface, visual=_reads_pages(content))
         kwargs = build_blocks_request(model, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens)
         return bedrock_call_with_retry(
             lambda: client.converse(**kwargs),
@@ -578,8 +553,7 @@ def _retry_with_raised_budget(
         return None
     current_max = kwargs['inferenceConfig']['maxTokens']
     raised = _raised_empty_budget(current_max)
-    cap = max_output_tokens(model_id)
-    if raised is None or (cap is not None and raised > cap):
+    if raised is None:
         logger.warning(
             f"[BEDROCK] Step '{step_name}' produced no visible text at "
             f"maxTokens={current_max}, which is already at/above the raise "
