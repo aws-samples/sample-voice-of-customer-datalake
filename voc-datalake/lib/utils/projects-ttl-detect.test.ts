@@ -3,28 +3,14 @@
  * off for an existing one, told apart by the deployed record and VocCoreStack's existence, with fake readers (no test
  * calls AWS); a value given decides alone. Through bin/: app-projects-ttl.test.ts.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import {
+  ACCOUNT, DETECTING, EXISTING, expectGivenDecidesAlone, fakeReaders, NEW, NO_RECORD,
+} from '../test-support/deployed-flag-readers';
 import { parseProjectsTtl, projectsTtlParameterName } from './projects-ttl';
-import { resolveProjectsTtl, type ProjectsTtlResolution } from './projects-ttl-detect';
-import type { StackRead, SwitchReaders } from './workspaces-native-detect';
+import { resolveProjectsTtl } from './projects-ttl-detect';
 import type { DeployedRead } from './workspaces-native';
-
-const ACCOUNT = '222222222222';
-/** bin/'s situation with no value given, run by the CDK CLI with an account. */
-const DETECTING: ProjectsTtlResolution = {
-  given: undefined, prefix: undefined, account: ACCOUNT, region: 'us-east-1', bootstrapQualifier: undefined,
-  viaCli: true,
-};
-const NO_RECORD: DeployedRead = { kind: 'not-found', account: 'deployment' };
-const NEW: StackRead = { kind: 'not-found' };
-const EXISTING: StackRead = { kind: 'found', status: 'UPDATE_COMPLETE', account: 'deployment' };
-
-/** Fake readers answering the record read with `record` and the stack read with `stack`. */
-function fakeReaders(record: DeployedRead, stack: StackRead = NEW) {
-  return { record: vi.fn<SwitchReaders['record']>().mockResolvedValue(record),
-    stack: vi.fn<SwitchReaders['stack']>().mockResolvedValue(stack) };
-}
 
 describe("voc-projects' TTL detected when none is given", () => {
   it('turns it on for a new deployment: no record, and VocCoreStack not there', async () => {
@@ -83,10 +69,7 @@ describe("voc-projects' TTL detected when none is given", () => {
 
 describe('what decides without a read', () => {
   it.each([true, false])('a value given (%s) decides alone', async (given) => {
-    const fake = fakeReaders(NO_RECORD);
-    await expect(resolveProjectsTtl({ ...DETECTING, given }, fake)).resolves.toStrictEqual({ on: given });
-    expect(fake.record).not.toHaveBeenCalled();
-    expect(fake.stack).not.toHaveBeenCalled();
+    await expectGivenDecidesAlone(resolveProjectsTtl, given, NEW);
   });
 
   it('a run the CDK CLI does not run builds it off and reads nothing', async () => {

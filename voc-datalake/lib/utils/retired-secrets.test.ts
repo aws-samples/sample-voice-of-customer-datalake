@@ -5,29 +5,14 @@
  * alone; and VocCoreStack builds them, their exports and their copy only when kept.
  */
 import type { Template } from 'aws-cdk-lib/assertions';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
+import {
+  ACCOUNT, DETECTING, EXISTING, expectGivenDecidesAlone, fakeReaders, NO_RECORD,
+} from '../test-support/deployed-flag-readers';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import type { DeployedFlagResolution } from './deployed-flag-detect';
 import { parseRetiredSecrets, resolveRetiredSecrets, retiredSecretsParameterName } from './retired-secrets';
-import type { StackRead, SwitchReaders } from './workspaces-native-detect';
-import type { DeployedRead } from './workspaces-native';
-
-const ACCOUNT = '222222222222';
-/** bin/'s situation with no value given, run by the CDK CLI with an account. */
-const DETECTING: DeployedFlagResolution = {
-  given: undefined, prefix: undefined, account: ACCOUNT, region: 'us-east-1', bootstrapQualifier: undefined,
-  viaCli: true,
-};
-const NO_RECORD: DeployedRead = { kind: 'not-found', account: 'deployment' };
-const NEW: StackRead = { kind: 'not-found' };
-const EXISTING: StackRead = { kind: 'found', status: 'UPDATE_COMPLETE', account: 'deployment' };
-
-function fakeReaders(record: DeployedRead, stack: StackRead = NEW) {
-  return { record: vi.fn<SwitchReaders['record']>().mockResolvedValue(record),
-    stack: vi.fn<SwitchReaders['stack']>().mockResolvedValue(stack) };
-}
 
 describe('the retired secrets detected when none is given', () => {
   it('are not built for a new deployment: no record, and VocCoreStack not there', async () => {
@@ -64,10 +49,7 @@ describe('the retired secrets detected when none is given', () => {
 
 describe('what decides without a read', () => {
   it.each([true, false])('an explicit -c keepRetiredSecrets=%s decides alone', async (given) => {
-    const fake = fakeReaders(NO_RECORD, EXISTING);
-    await expect(resolveRetiredSecrets({ ...DETECTING, given }, fake)).resolves.toStrictEqual({ on: given });
-    expect(fake.record).not.toHaveBeenCalled();
-    expect(fake.stack).not.toHaveBeenCalled();
+    await expectGivenDecidesAlone(resolveRetiredSecrets, given, EXISTING);
   });
 
   it('a run the CDK CLI does not run builds them (the upgrade shape the tests and the audit read)', async () => {

@@ -66,6 +66,16 @@ const engineeringStatements = (template: Template) => agentsGrants(template)
 /** The agents API's grants on voc-engineering whose condition names `fragment` (a partition's). */
 const engineeringGrantsNaming = (fragment: string) => engineeringStatements(on())
   .filter((statement) => JSON.stringify(statement.condition ?? {}).includes(fragment));
+/** Each of those grants as its sorted actions and its condition. */
+const actionsAndConditionsNaming = (fragment: string) => engineeringGrantsNaming(fragment)
+  .map((statement) => [[...statement.actions].sort(byCodeUnit), statement.condition]);
+/** PutItem and UpdateItem held by dynamodb:LeadingKeys to `family`'s partitions of `default` and one workspace id,
+ *  never `WS#*#…` (whose `*` crosses `#`: the PR #606 review). */
+const scopedPutAndUpdate = (family: string) => [
+  ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+  { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#default#${family}#*`, `WS#${ONE_WORKSPACE}#${family}#*`] },
+    Null: { 'dynamodb:LeadingKeys': 'false' } },
+];
 
 describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('are off with the module off: no switch, no table or bucket, no grant on either', () => {
@@ -199,24 +209,13 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
 
   it('write the run requests\' partition alone, PutItem and UpdateItem by dynamodb:LeadingKeys, no delete (7.53.00)', () => {
     // (a local assistant's request for a Run now over MCP, an administrator's confirm or decline: run_requests.py)
-    const writes = engineeringGrantsNaming('RUNREQ');
-    expect(writes.map((statement) => [[...statement.actions].sort(byCodeUnit), statement.condition])).toStrictEqual([[
-      ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      // `default` and one workspace id, never `WS#*#…` (whose `*` crosses `#`: the PR #606 review)
-      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUNREQ#*', `WS#${ONE_WORKSPACE}#RUNREQ#*`] },
-        Null: { 'dynamodb:LeadingKeys': 'false' } },
-    ]]);
+    expect(actionsAndConditionsNaming('RUNREQ')).toStrictEqual([scopedPutAndUpdate('RUNREQ')]);
   });
 
   it('write the agent memory\'s partitions alone, PutItem and UpdateItem by dynamodb:LeadingKeys, no delete (8.00.00, G204)', () => {
     // (an administrator's write, approval, edit, forget and restore of a repository's or a role's memory, and their own
     // REF# row: agent_memory/store.py's transactions; the retention pass forgets, it deletes nothing)
-    const writes = engineeringGrantsNaming('AMEM');
-    expect(writes.map((statement) => [[...statement.actions].sort(byCodeUnit), statement.condition])).toStrictEqual([[
-      ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`] },
-        Null: { 'dynamodb:LeadingKeys': 'false' } },
-    ]]);
+    expect(actionsAndConditionsNaming('AMEM')).toStrictEqual([scopedPutAndUpdate('AMEM')]);
     expect(agentMemoryPartitions(onStack())).toStrictEqual(['WS#default#AMEM#*', `WS#${ONE_WORKSPACE}#AMEM#*`]);
   });
 

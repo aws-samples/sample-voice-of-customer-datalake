@@ -31,7 +31,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, NotRequired, TypedDict, Unpack
 
 from botocore.exceptions import ClientError
 
@@ -185,6 +185,14 @@ def _counter_condition(expected: int | None) -> str:
         'accepted_version = :e AND accepted_version < :v'
 
 
+class DraftBy(TypedDict):
+    """Who drafts a tenets version (``TenetsStore.draft``, and the proposal writer's): ``author``, and the run it
+    drafts in (``run_id``; none for a person's)."""
+
+    author: Actor
+    run_id: NotRequired[str]
+
+
 @dataclass(frozen=True)
 class TenetsStore:
     #: A low-level DynamoDB client on ``voc-engineering``.
@@ -235,10 +243,10 @@ class TenetsStore:
             raise PackUnavailable('the accepted tenets version is not as its acceptance recorded it')
         return AcceptedTenets(row, digest)
 
-    def draft(self, ws: str, connection: str, record: Mapping[str, Any], *, author: Actor,
-              run_id: str = '') -> TenetsVersion | None:
+    def draft(self, ws: str, connection: str, record: Mapping[str, Any], **by: Unpack[DraftBy]) -> TenetsVersion | None:
         """``record`` as the next version, a draft by ``author`` (an agent of ``run_id``); None when the run drafted
         one already (its ``TENETSRUN#`` row)."""
+        author, run_id = by['author'], by.get('run_id', '')
         try:
             checked = tenets_record(dict(record))
         except TenetsError as exc:

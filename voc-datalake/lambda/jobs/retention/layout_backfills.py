@@ -116,13 +116,19 @@ def _counters_page(aggregates: Any, start: Mapping[str, Any] | None) -> tuple[li
                      ExpressionAttributeValues={':ws': 'WS#'})
 
 
-def _fix_counter(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> bool:
-    """Set ``ws_counter`` on a workspace counter row that still has none; False for any other row, or one gone or set
-    meanwhile."""
-    value = counter_partition(row.get('pk'))
-    if value is None or not isinstance(row.get('sk'), str) or WORKSPACE_COUNTER_ATTRIBUTE in row:
-        return False
-    return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
+def _counter_fix(partition_of: Callable[[object], str | None]) -> Callable[[Any, Mapping[str, Any], datetime], bool]:
+    """A step's fix that sets ``ws_counter`` (``partition_of`` the row's ``pk``) on a counter row that still has none;
+    False for any other row, or one gone or set meanwhile."""
+    def fix(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> bool:
+        value = partition_of(row.get('pk'))
+        if value is None or not isinstance(row.get('sk'), str) or WORKSPACE_COUNTER_ATTRIBUTE in row:
+            return False
+        return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
+    return fix
+
+
+#: A workspace counter row's fix (``WS#{ws}#COUNTERS``).
+_fix_counter: Final = _counter_fix(counter_partition)
 
 
 def _deployment_counters_page(aggregates: Any,
@@ -133,13 +139,8 @@ def _deployment_counters_page(aggregates: Any,
                      ExpressionAttributeValues={':metric': METRIC_PARTITION_PREFIX, ':meta': EARLIEST_DATE_KEY['pk']})
 
 
-def _fix_deployment_counter(aggregates: Any, row: Mapping[str, Any], _now: datetime) -> bool:
-    """Set ``ws_counter`` (``COUNTERS``) on a deployment counter row that still has none; False for any other row, or
-    one gone or set meanwhile."""
-    value = deployment_counter_partition(row.get('pk'))
-    if value is None or not isinstance(row.get('sk'), str) or WORKSPACE_COUNTER_ATTRIBUTE in row:
-        return False
-    return update_unless_condition_fails(aggregates, **counter_partition_update(row, value))
+#: A deployment counter row's fix (``COUNTERS``).
+_fix_deployment_counter: Final = _counter_fix(deployment_counter_partition)
 
 
 def _plans_page(agents: Any, start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:

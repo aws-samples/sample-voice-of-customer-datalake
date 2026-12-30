@@ -26,14 +26,24 @@ const ConditionSchema = z.object({
   Null: z.object({ 'dynamodb:Attributes': z.string() }),
 });
 
-/** Every statement the role's policy holds after `grant`, with its actions and its condition. */
-function statementsAfter(grant: (role: iam.Role, table: dynamodb.Table) => void) {
-  const stack = new cdk.Stack(new cdk.App(), 'Grants');
-  const table = new dynamodb.Table(stack, 'Workspaces', {
+/** A voc-workspaces-shaped table (`pk`, `sk`) in `stack`. */
+function workspacesTable(stack: cdk.Stack): dynamodb.Table {
+  return new dynamodb.Table(stack, 'Workspaces', {
     partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
     sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
   });
-  const role = new iam.Role(stack, 'Role', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+}
+
+/** A Lambda role in `stack`, granted nothing yet. */
+function lambdaRole(stack: cdk.Stack): iam.Role {
+  return new iam.Role(stack, 'Role', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+}
+
+/** Every statement the role's policy holds after `grant`, with its actions and its condition. */
+function statementsAfter(grant: (role: iam.Role, table: dynamodb.Table) => void) {
+  const stack = new cdk.Stack(new cdk.App(), 'Grants');
+  const table = workspacesTable(stack);
+  const role = lambdaRole(stack);
   grant(role, table);
   return Object.values(Template.fromStack(stack).findResources('AWS::IAM::Policy'))
     .flatMap((resource) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
@@ -93,11 +103,8 @@ function resolverTuple(name: string): string[] {
 
 describe('the stack\'s workspace-resolution policy (8.00.00 review)', () => {
   const stack = new cdk.Stack(new cdk.App(), 'Resolution');
-  const table = new dynamodb.Table(stack, 'Workspaces', {
-    partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
-    sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
-  });
-  grantWorkspaceResolution(table, new iam.Role(stack, 'Role', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') }));
+  const table = workspacesTable(stack);
+  grantWorkspaceResolution(table, lambdaRole(stack));
   const gets = policyStatementsUnder(Template.fromStack(stack), 'AWS::IAM::ManagedPolicy', 'WorkspaceResolutionPolicy')
     .filter((statement) => statementActions(statement).includes('dynamodb:GetItem'));
   const KeyedSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) }).loose();

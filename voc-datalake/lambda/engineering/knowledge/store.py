@@ -42,7 +42,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, TypedDict, Unpack
 
 from botocore.exceptions import ClientError
 
@@ -222,6 +222,16 @@ def _update_held(*names: str) -> str:
     return ', '.join(names)
 
 
+class DraftRow(TypedDict):
+    """A pack version's draft row as its writer names it (``PackStore.put_version``, and the proposal writer's)."""
+
+    author: Actor
+    reason: Literal['refresh', 'edit']
+    built_from: str
+    base_version: int
+    flagged: int
+
+
 @dataclass(frozen=True)
 class PackStore:
     #: A low-level DynamoDB client on ``voc-engineering``.
@@ -255,14 +265,15 @@ class PackStore:
             ReturnValues='UPDATED_NEW')
         return int(counted['Attributes']['versions']['N'])
 
-    def put_version(self, ws: str, connection: str, package: str, version: int, *, author: Actor,
-                    reason: Literal['refresh', 'edit'], built_from: str, base_version: int, flagged: int) -> PackVersion:
+    def put_version(self, ws: str, connection: str, package: str, version: int,
+                    **row: Unpack[DraftRow]) -> PackVersion:
         """Version ``version``'s row, a draft, create-only (its objects are written first: ``publish``)."""
+        author, reason, built_from = row['author'], row['reason'], row['built_from']
         item = {**repo_key(ws, connection, f'KPACK#{_segment(package)}#{version:06d}'),
                 'package': {'S': package}, 'version': {'N': str(version)}, 'status': {'S': DRAFT},
                 'author': {'S': author.id}, 'author_kind': {'S': author.kind}, 'reason': {'S': reason},
-                'built_from': {'S': built_from}, 'base_version': {'N': str(base_version)},
-                'created_at': {'S': self.now().isoformat()}, 'flagged': {'N': str(flagged)}}
+                'built_from': {'S': built_from}, 'base_version': {'N': str(row['base_version'])},
+                'created_at': {'S': self.now().isoformat()}, 'flagged': {'N': str(row['flagged'])}}
         if not self._put_draft(item):
             raise PackConflict(f'version {version} already has a row: the counter is behind')
         return PackVersion.from_item(item)

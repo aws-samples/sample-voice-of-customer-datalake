@@ -246,12 +246,7 @@ export class EngineeringBus extends Construct {
     ], 'The workspace bucket\'s object keys: reads of the runs\' objects the board recorded (their keys are known only at run time) and create-only writes of the reports; never another bucket');
     // A report is shown to people: never an agent's transcript or checkpoint under the runs' keys (the board's own
     // Deny; reports/ reads neither; the PR #606 review). Every scope's, as the board's.
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'NoTranscriptsOrCheckpoints', effect: iam.Effect.DENY, actions: ['s3:GetObject'],
-      resources: [...engineeringDenyKeysOf((scoped) => scoped.transcripts),
-        ...engineeringDenyKeysOf((scoped) => scoped.checkpoints)]
-        .map((pattern) => bucket.arnForObjects(pattern)),
-    }));
+    denyTranscriptsAndCheckpoints(role, bucket);
     // The table's, the bucket's and the DLQ's key (a failure record sent to it needs GenerateDataKey).
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 's3', 'sqs']);
     createWorkerFunction(this, 'Reports', {
@@ -394,12 +389,7 @@ export class EngineeringBus extends Construct {
       sid: 'ReadRecordedOutputs', actions: ['s3:GetObject'], resources: outputs,
     }));
     // Every scope's transcripts and checkpoints stay denied (`default`'s, M2's originals, and any workspace id's).
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
-      sid: 'NoTranscriptsOrCheckpoints', effect: iam.Effect.DENY, actions: ['s3:GetObject'],
-      resources: [...engineeringDenyKeysOf((scoped) => scoped.transcripts),
-        ...engineeringDenyKeysOf((scoped) => scoped.checkpoints)]
-        .map((pattern) => props.workspaceBucket.arnForObjects(pattern)),
-    }));
+    denyTranscriptsAndCheckpoints(role, props.workspaceBucket);
     acknowledgeNag(role, [{
       id: 'AwsSolutions-IAM5',
       reason: 'The knowledge packs\' objects in the workspace bucket (one prefix: their keys name the connection, package and version, known only at run time), the quality gate\'s record objects (the GO ledger reads only the key a run\'s final-go task recorded) and the outputs a done step\'s tasks recorded (its assertions read their keys only; never a transcript or a checkpoint), read only',
@@ -440,6 +430,17 @@ export class EngineeringBus extends Construct {
     const url = board.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.AWS_IAM }).url;
     return { fn: board, url };
   }
+}
+
+/** Every scope's agent transcripts and checkpoints under the runs' keys, denied to a role that may read the runs'
+ * objects (`default`'s, M2's originals and any workspace id's): what it builds is shown to people. */
+function denyTranscriptsAndCheckpoints(role: iam.Role, bucket: s3.IBucket): void {
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'NoTranscriptsOrCheckpoints', effect: iam.Effect.DENY, actions: ['s3:GetObject'],
+    resources: [...engineeringDenyKeysOf((scoped) => scoped.transcripts),
+      ...engineeringDenyKeysOf((scoped) => scoped.checkpoints)]
+      .map((pattern) => bucket.arnForObjects(pattern)),
+  }));
 }
 
 /**

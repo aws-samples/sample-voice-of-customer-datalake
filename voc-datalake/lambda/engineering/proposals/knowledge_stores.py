@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Unpack
 
-from engineering.knowledge.store import Actor, PackStore, PackVersion
-from engineering.knowledge.tenets import TenetsStore, TenetsVersion
+from engineering.knowledge.store import DraftRow, PackStore, PackVersion
+from engineering.knowledge.tenets import DraftBy, TenetsStore, TenetsVersion
 from engineering.proposals import wire
 from engineering.proposals.knowledge_writes import knowledge_request
 from engineering.proposals.stores import ProposalWriter
@@ -34,10 +34,9 @@ class ProposingTenetsStore(TenetsStore):
 
     writer: ProposalWriter = field(compare=False)
 
-    def draft(self, ws: str, connection: str, record: Mapping[str, Any], *, author: Actor,
-              run_id: str = '') -> TenetsVersion | None:
-        found = self.writer(knowledge_request(wire.TENETS_DRAFT, ws, connection, run_id, record=dict(record),
-                                              author=author))
+    def draft(self, ws: str, connection: str, record: Mapping[str, Any], **by: Unpack[DraftBy]) -> TenetsVersion | None:
+        found = self.writer(knowledge_request(wire.TENETS_DRAFT, ws, connection, by.get('run_id', ''),
+                                              record=dict(record), author=by['author']))
         if found.get('version') is None:
             return None
         return self.version(ws, connection, _number(found, 'version'))
@@ -55,11 +54,10 @@ class ProposingPackStore(PackStore):
         return _number(self.writer(knowledge_request(wire.PACK_COUNT, ws, connection, self.run_id, package=package)),
                        'version')
 
-    def put_version(self, ws: str, connection: str, package: str, version: int, *, author: Actor,
-                    reason: Literal['refresh', 'edit'], built_from: str, base_version: int, flagged: int) -> PackVersion:
+    def put_version(self, ws: str, connection: str, package: str, version: int,
+                    **row: Unpack[DraftRow]) -> PackVersion:
         self.writer(knowledge_request(wire.PACK_VERSION, ws, connection, self.run_id, package=package, version=version,
-                                      author=author, reason=reason, built_from=built_from, base_version=base_version,
-                                      flagged=flagged))
+                                      **row))
         return self.version(ws, connection, package, version)
 
     def claim_run(self, ws: str, connection: str, run_id: str, *, packages: Sequence[str],

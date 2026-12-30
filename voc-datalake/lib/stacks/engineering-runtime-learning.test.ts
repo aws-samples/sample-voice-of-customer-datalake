@@ -195,6 +195,9 @@ describe('the learning loop (a run\'s retrospective, lambda/engineering/learning
       ...Object.values(on.template.findResources('AWS::IAM::ManagedPolicy', roles))]
       .flatMap((policy) => StatementsSchema.parse(policy.Properties?.PolicyDocument?.Statement));
   }
+  /** The repositories' partitions read with GetItem alone (a triage's lock, a draft's number, a draft read back). */
+  const TENETS_READS = { Effect: 'Allow', Action: 'dynamodb:GetItem',
+    Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } } };
 
   it('(review cdk-04) writes no row of a repository\'s partition: its tenets and pack drafts are the proposal writer\'s', () => {
     const repositoryWriters = everyStatement().filter((found) => found.Effect === 'Allow'
@@ -202,10 +205,7 @@ describe('the learning loop (a run\'s retrospective, lambda/engineering/learning
       && /PutItem|UpdateItem|DeleteItem|BatchWriteItem/.test(JSON.stringify(found.Action)));
     expect(repositoryWriters.map((found) => found.Sid)).toStrictEqual([]);
     // It still reads them (a triage's lock, a draft's number, a draft read back): GetItem alone.
-    expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject({
-      Effect: 'Allow', Action: 'dynamodb:GetItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } },
-    });
+    expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject(TENETS_READS);
     // The drafts' attributes stay held equal to their stores' (knowledge/tenets.py, knowledge/store.py tests).
     const decided = ['accepted_version', 'accepted_digest', 'accepted_ids', 'decided_by', 'rendering_digest',
       'approved_version', 'approved_by', 'approved_at'];
@@ -240,10 +240,7 @@ describe('the learning loop (a run\'s retrospective, lambda/engineering/learning
 
   it('reads the tenets\' counter and the understanders\' tenets records alone for it, the delivery neither (7.52.00)', () => {
     // (the counter: the triage's hard lock and the draft's number)
-    expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject({
-      Effect: 'Allow', Action: 'dynamodb:GetItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } },
-    });
+    expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject(TENETS_READS);
     const records = everyStatement().find((found) => found.Sid === 'TenetsRecords');
     expect(records).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });
     expect(JSON.stringify(records?.Resource))
