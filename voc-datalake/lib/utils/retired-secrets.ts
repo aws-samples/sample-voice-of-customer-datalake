@@ -21,7 +21,6 @@ import * as cdk from 'aws-cdk-lib';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type { Node } from 'constructs';
 
-import { deploymentOf } from './context-record';
 import { optionalBooleanContext } from './context-flag';
 import { resolveDeployedFlag, type DeployedFlagResolution, type ResolvedDeployedFlag } from './deployed-flag-detect';
 import type { SwitchReaders } from './workspaces-native-detect';
@@ -57,12 +56,6 @@ export function writeRetiredSecretsRecord(stack: cdk.Stack, prefix: string | und
   }).applyRemovalPolicy(cdk.RemovalPolicy.DESTROY);
 }
 
-function undetectedNote(prefix: string | undefined): string {
-  return `${RETIRED_SECRETS_CONTEXT} is off for this synth of ${deploymentOf(prefix)}: it was not detected, the CDK ` +
-    `CLI having found no account (no credentials). Give -c ${RETIRED_SECRETS_CONTEXT}=true|false, or synthesize ` +
-    'with credentials.';
-}
-
 /** Whether the deployment builds the retired secrets, before any stack is built (the module comment). */
 export async function resolveRetiredSecrets(check: DeployedFlagResolution,
   readers: SwitchReaders): Promise<ResolvedDeployedFlag> {
@@ -74,11 +67,7 @@ export async function resolveRetiredSecrets(check: DeployedFlagResolution,
       subject: 'whether the retired secrets are kept as deployed',
       reason: `A synth given no -c ${RETIRED_SECRETS_CONTEXT} reads it to build what the last deploy built`,
     },
-    purpose: {
-      given: `no -c ${RETIRED_SECRETS_CONTEXT} and no deployed record of it`,
-      decides: 'to decide whether the secrets 8.00.00 retires are built (an existing deployment keeps them)',
-    },
+    decides: 'to decide whether the secrets 8.00.00 retires are built (an existing deployment keeps them)',
     withoutCli: true, withoutAccount: false, onNew: false, onExisting: true,
-    undetectedNote: undetectedNote(check.prefix),
   }, readers);
 }

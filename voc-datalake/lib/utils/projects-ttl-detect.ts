@@ -33,12 +33,6 @@ function existingProjectsTtlNotice(prefix: string | undefined): string {
     `deploy once with -c ${PROJECTS_TTL_CONTEXT}=true (later deploys keep it): docs/deployment.md#projects-ttl.`;
 }
 
-function undetectedNote(prefix: string | undefined): string {
-  return `${PROJECTS_TTL_CONTEXT} is off for this synth of ${deploymentOf(prefix)}: it was not detected, the CDK CLI ` +
-    `having found no account (no credentials). Give -c ${PROJECTS_TTL_CONTEXT}=true|false, or synthesize with ` +
-    'credentials.';
-}
-
 /** voc-projects' TTL for the deployment, before any stack is built (the module comment). */
 export async function resolveProjectsTtl(check: ProjectsTtlResolution,
   readers: SwitchReaders): Promise<ResolvedProjectsTtl> {
@@ -50,12 +44,8 @@ export async function resolveProjectsTtl(check: ProjectsTtlResolution,
       subject: "voc-projects' TTL as deployed",
       reason: `A synth given no -c ${PROJECTS_TTL_CONTEXT} reads it to keep the TTL the last deploy built`,
     },
-    purpose: {
-      given: `no -c ${PROJECTS_TTL_CONTEXT} and no deployed record of it`,
-      decides: "to decide voc-projects' TTL (an existing deployment keeps it off)",
-    },
+    decides: "to decide voc-projects' TTL (an existing deployment keeps it off)",
     withoutCli: false, withoutAccount: false, onNew: true, onExisting: false,
     existingNotice: existingProjectsTtlNotice(check.prefix),
-    undetectedNote: undetectedNote(check.prefix),
   }, readers);
 }
