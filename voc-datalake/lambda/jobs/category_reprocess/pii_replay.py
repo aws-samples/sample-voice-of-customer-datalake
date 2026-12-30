@@ -53,7 +53,7 @@ from shared.source_profiles import (
 )
 from shared.ws_repo import partition_scope
 
-__all__ = ['ReplayPolicy', 'count_tightened', 'policed_input', 'replay_policy', 'silver_redaction', 'tightened_fields']
+__all__ = ['count_tightened', 'policed_input', 'replay_policy', 'silver_redaction', 'tightened_fields']
 
 #: The metric counting the reviews whose stored texts a replay re-policed (counted once the update landed).
 TIGHTENED_METRIC: Final = 'ReprocessPiiTightened'

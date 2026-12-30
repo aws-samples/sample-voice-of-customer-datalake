@@ -43,7 +43,7 @@ from shared.project_walk import merged, query_page, sort_key
 from shared.retention import FREE_TEXT_COUNTER
 from shared.scoped_query import SK_EQUALS
 
-__all__ = ['PLAN_JSON', 'TEXT_FIELDS', 'redact_plan']
+__all__ = ['redact_plan']
 
 #: The approved document's field, rewritten as JSON (its values, never its keys).
 PLAN_JSON: Final = 'plan_json'

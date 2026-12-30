@@ -75,6 +75,10 @@ ALLOWED_UNUSED_EXPORTS: dict[str, frozenset[str]] = {
     # migration calls (scripts/workspaces/migrate_copy.py, outside the scanned folders), kept beside their saves.
     'lambda/shared/plugin_configs': frozenset({'delete_configs'}),
     'lambda/shared/workspace_credentials': frozenset({'delete_credentials', 'delete_design_tools'}),
+    # The whole-source erasure's upload ledger (8.00.00, G92, docs/source-policies.md): the row's key, writer and the
+    # source readers the operator's attribution sweep shares with the orphan_uploads phase
+    # (scripts/retention/attribute_json_uploads.py, outside the scanned folders).
+    'lambda/jobs/retention/orphan_uploads': frozenset({'LEDGER_PK', 'ledger_row', 'named_source', 'recorded_source'}),
 }
 
 
