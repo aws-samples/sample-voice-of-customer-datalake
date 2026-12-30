@@ -42,7 +42,7 @@ import {
 import { createScheduleDeadLetterQueue } from './ingestion-schedule-dlq';
 import { createProcessingQueues } from './ingestion-processing-queue';
 import { IngestorRoles } from './ingestion-roles';
-import { grantLateUploadHandOff } from './ingestion-late-uploads';
+import { grantRefusedUploadHandling } from './ingestion-import-plugin-check';
 import { LazyIngestorBrowser, WEB_REVIEWS_BROWSER_BASE_NAME } from './ingestion-browser';
 import { createEmailIntake } from './email-intake';
 import { INBOUND_EMAIL_BUCKET_BASE_NAME } from './retention-email-copies';
@@ -227,7 +227,7 @@ export class VocIngestionStack extends VocStack {
     // Setup S3 triggers for plugins that need them
     const s3TriggerPlugins = getPluginsWithS3Trigger(enabledPlugins);
     for (const plugin of s3TriggerPlugins) {
-      this.setupS3Trigger(plugin);
+      this.setupS3Trigger(plugin, workspacesTable);
     }
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
@@ -566,7 +566,7 @@ export class VocIngestionStack extends VocStack {
     return null;
   }
 
-  private setupS3Trigger(plugin: PluginManifest): void {
+  private setupS3Trigger(plugin: PluginManifest, workspacesTable: dynamodb.ITable): void {
     const s3Trigger = plugin.infrastructure.s3Trigger;
     if (!s3Trigger?.enabled) return;
 
@@ -582,8 +582,9 @@ export class VocIngestionStack extends VocStack {
     // The ingestor reads only records naming this bucket: the API also invokes it
     // directly (POST /s3-import/reprocess), so the bucket in an event is not trusted.
     fn.addEnvironment(S3_IMPORT_BUCKET_ENV, this.s3ImportBucket.bucketName);
-    // A refused upload in a workspace being deleted goes to its delete (8.00.00, G108; ingestion-late-uploads.ts).
-    grantLateUploadHandOff(this, fn, (baseName) => this.uniqueName(baseName));
+    // A refused upload in a workspace being deleted goes to its delete (8.00.00, G108; ingestion-late-uploads.ts), and
+    // one that lands with the plugin turned off there is left unread (ingestion-import-plugin-check.ts).
+    grantRefusedUploadHandling(this, fn, workspacesTable, plugin.id, (baseName) => this.uniqueName(baseName));
 
     // Add event notifications for each suffix
     for (const suffix of s3Trigger.suffixes) {

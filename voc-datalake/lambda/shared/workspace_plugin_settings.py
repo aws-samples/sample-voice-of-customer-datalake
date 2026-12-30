@@ -62,7 +62,7 @@ from shared.workspace_ids import MIGRATING
 from shared.workspace_members import NO_LONGER_ADMIN, VIA_MIGRATION
 from shared.workspace_plugins import plugin_partition
 
-__all__ = ['offered_plugin', 'parse_plugin_change', 'require_plugin_enabled', 'set_plugin_enabled', 'set_trial_plugin',
+__all__ = ['offered_plugin', 'parse_plugin_change', 'plugin_is_enabled', 'require_plugin_enabled', 'set_plugin_enabled', 'set_trial_plugin',
            'workspace_plugins']
 
 PLUGIN_ENABLED: Final = 'plugin_enabled'
@@ -108,14 +108,19 @@ def parse_plugin_change(body: dict[str, Any]) -> bool:
     return enabled
 
 
-def require_plugin_enabled(table: Any, ws: str, plugin_id: str) -> None:
-    """409 ``PLUGIN_NOT_ENABLED`` unless workspace ``ws`` enabled ``plugin_id`` (its ``PLUGIN#{plugin_id}`` /
-    ``WS#{ws}`` row exists: one strongly consistent GetItem of ``pk`` alone, as the attribute-limited grants of the
-    roles that call it require). A run in a workspace (Run now, a scraper's run) and a workspace webhook's delivery
-    take in only a plugin its admins turned on there, the rows the scheduled tick fans out over too. DynamoDB errors
-    propagate."""
+def plugin_is_enabled(table: Any, ws: str, plugin_id: str) -> bool:
+    """Whether workspace ``ws`` enabled ``plugin_id`` now: its ``PLUGIN#{plugin_id}`` / ``WS#{ws}`` row exists (one
+    strongly consistent GetItem of ``pk`` alone, as the attribute-limited grants of the roles that call it require).
+    DynamoDB errors propagate."""
     found = table.get_item(Key=plugin_key(plugin_id, ws), ConsistentRead=True, ProjectionExpression='pk')
-    if 'Item' not in found:
+    return 'Item' in found
+
+
+def require_plugin_enabled(table: Any, ws: str, plugin_id: str) -> None:
+    """409 ``PLUGIN_NOT_ENABLED`` unless workspace ``ws`` enabled ``plugin_id`` (``plugin_is_enabled``). A run in a
+    workspace (Run now, a scraper's run) and a workspace webhook's delivery take in only a plugin its admins turned on
+    there, the rows the scheduled tick fans out over too. DynamoDB errors propagate."""
+    if not plugin_is_enabled(table, ws, plugin_id):
         raise ConflictError(PLUGIN_NOT_ENABLED)
 
 

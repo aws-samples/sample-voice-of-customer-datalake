@@ -377,7 +377,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "7808d38fd6eaa151dd91e9b4f396e7f5084d683f80de3883136516b1bb0c807b",
+      "templateSha256": "2e5931bcbe0c3991a3e64390a242a87ae409885b0012891f5626f469d6f78bee",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",

@@ -22,6 +22,11 @@ whenever it names one); the deployment's own keys are ``<source>/<file>``, so no
 history row names the neutral source ``S3 - Import`` and no raw file (``raw_s3_key`` None); its file name goes into
 the error only when it has a supported extension.
 
+A file of a run in a workspace whose s3_import plugin is turned off there (a trial's pause included) is not read
+(8.00.00): the API issues no upload link, folder or reprocess then, but a link issued before still lands its file. The
+run reads the workspace's ``PLUGIN#{plugin}`` / ``WS#{ws}`` row once before its first file (``_plugin_paused``), and
+each such file gets a history row, ``PLUGIN_PAUSED``, and is left where it is (never moved or deleted: TENETS.md D1).
+
 An archived file (``processed/...``, a workspace's ``ws/{ws}/processed/...``) is never imported from the bucket's
 trigger: an event for it (an operator archiving it, or the migration copying it into default) is skipped unread
 (``ARCHIVE_SKIPPED``, no history row), whenever it is handled. It is read only by a reprocess (``POST
@@ -48,7 +53,15 @@ from dataclasses import dataclass, field
 
 import boto3
 
-from _shared.base_ingestor import WORKSPACE_NOT_ACTIVE, BaseIngestor, logger, metrics, run_in_workspace, tracer
+from _shared.base_ingestor import (
+    WORKSPACE_NOT_ACTIVE,
+    BaseIngestor,
+    logger,
+    metrics,
+    plugin_enabled_in,
+    run_in_workspace,
+    tracer,
+)
 from _shared.late_uploads import hand_late_uploads
 from _shared.raw_original import archive_original
 from _shared.raw_source import RAW_SOURCE_KEY
@@ -85,6 +98,12 @@ OUTSIDE_WORKSPACE = ("file is not in this workspace's import folder", "ImportFil
 IN_A_WORKSPACE_FOLDER = ("file is in a workspace's import folder", "ImportFileInWorkspaceFolder")
 #: The failed record of a file no parser reads (8.00.00; before, it wrote none).
 UNSUPPORTED_FILE = "unsupported file type: only .csv, .json and .jsonl files are imported"
+#: The record of a workspace's file that landed while the workspace had the plugin turned off (paused): an upload
+#: through a link issued before, or a reprocess started just before. Not read, kept where it is (TENETS.md D1).
+PLUGIN_PAUSED = ("skipped: plugin paused (the S3 import is turned off in this workspace); the file is kept in place: "
+                 "turn the plugin on, then reprocess it")
+#: The metric counting such a file.
+PLUGIN_PAUSED_METRIC = "ImportFilePluginPaused"
 
 # What normalizing one parsed row can raise: AttributeError for a JSON row that is
 # not an object (no `.get`), TypeError/ValueError for a value of an unexpected
@@ -306,6 +325,18 @@ class S3ImportIngestor(BaseIngestor):
     def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None, started_by: str | None = None):
         super().__init__(scope, execution_id=execution_id)
         self.started_by = started_by
+        # Whether the run's workspace has this plugin on, read once per run before its first file (``_plugin_paused``).
+        self._plugin_on: bool | None = None
+
+    def _plugin_paused(self) -> bool:
+        """In a workspace, whether the plugin is turned off there now (``plugin_enabled_in``: the API refuses a new
+        upload link, folder or reprocess then, 409, but a link issued before still lands its file). One read per run;
+        deployment-wide nothing is read. A failed read raises, so Lambda retries the S3 event."""
+        if self.scope is None:
+            return False
+        if self._plugin_on is None:
+            self._plugin_on = plugin_enabled_in(self.scope, self.source_platform)
+        return not self._plugin_on
 
     def fetch_new_items(self) -> Generator[dict, None, None]:
         """Not used — S3 import processes files directly via process_file."""
@@ -406,6 +437,12 @@ class S3ImportIngestor(BaseIngestor):
         parser = _get_parser(key)
         source_name = _get_source_from_key(staged, reprocess=reprocess)
         raw_s3_key = f"s3://{bucket}/{key}"
+        if self._plugin_paused():
+            # Before any S3 call: never read, never moved or deleted; the history row says so, and a reprocess once the
+            # plugin is back on reads it.
+            logger.warning("Skipping an import file: the plugin is turned off in this workspace", extra={"key": key})
+            metrics.add_metric(name=PLUGIN_PAUSED_METRIC, unit="Count", value=1)
+            return self._refuse_file(started_at, PLUGIN_PAUSED, source=source_name, raw_s3_key=raw_s3_key)
         if not parser:
             # (the bucket notifies this function of .csv, .json and .jsonl alone and the S3 import API takes no other,
             # so only a hand-made event reaches here; nobody sees a response for it either, so it is recorded, 8.00.00)

@@ -72,6 +72,8 @@ and `WS#{ws}#IMPORT_RUN#{run_id}`, and the history routes read them in that work
 import sent with `X-Workspace-Id` ([import-wizard.md](import-wizard.md#in-a-workspace)), and an S3 import run, which
 starts when a workspace's admin uploads a file to the workspace's folder of the import bucket, or reprocesses one,
 through the S3 import API with `X-Workspace-Id` ([data-lake-structure.md](data-lake-structure.md#s3-import-bucket)).
+A workspace's file that lands while the workspace does not have the S3 import on is recorded unread, `failed` with
+the error "skipped: plugin paused …", and kept in the bucket ([multi-workspace.md](multi-workspace.md)).
 
 The detail row is written first, so a listed run always has a detail. One partition holds every
 summary row; imports are a few per day, far below a partition's write limit. A row written by a

@@ -65,6 +65,7 @@ from shared.timestamps import now_iso
 from shared.workspace_brand import workspace_brand_name
 from shared.workspace_credentials import MalformedCredentials
 from shared.workspace_ids import WORKSPACE_NOT_ACTIVE
+from shared.workspace_plugin_settings import plugin_is_enabled
 from shared.workspace_plugins import workspaces_with_plugin
 from shared.workspaces_native import workspaces_native
 from shared.ws_repo import (
@@ -213,6 +214,17 @@ def workspace_active(scope: WorkspaceScope) -> bool:
     if _status_check is None:
         _status_check = WorkspaceStatusCheck(workspaces_table())
     return _status_check(scope)
+
+
+def plugin_enabled_in(scope: WorkspaceScope, plugin_id: str) -> bool:
+    """Whether the run's workspace has *plugin_id* enabled NOW (its ``PLUGIN#{plugin_id}`` / ``WS#{ws}`` row,
+    shared/workspace_plugin_settings.py ``plugin_is_enabled``, read through the control plane's table): never cached,
+    so a plugin turned off (a trial's pause included) a moment ago reads off. For a run that a work item started before
+    the plugin was turned off (an S3 upload through a link issued earlier). A failed read raises; so does a run
+    without ``WORKSPACES_TABLE``."""
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError("A run in a workspace needs WORKSPACES_TABLE to read whether its plugin is enabled")
+    return plugin_is_enabled(workspaces_table(), scope.ws, plugin_id)
 
 
 def _claim_the_tick(plugin_id: str, event: Mapping) -> bool:
