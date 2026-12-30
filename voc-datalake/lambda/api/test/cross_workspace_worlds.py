@@ -2582,10 +2582,8 @@ CASES: dict[tuple[str, str], RouteCase] = {
     # job and its hourly counter are that scope's; without the header the deployment's form, for any signed-in user.
     ('forms_report_routes.py', 'POST /settings/form-reports'): RouteCase(
         ids=_REPORT_FORM_IDS, ok_status=202, without_a_workspace=_AS_BEFORE,
-        body={'form_id': '{form_id}', 'answers': [{'response_id': 'fb_ride_1', 'text': 'The trail map came late'}]},
-        literals={'fb_ride_1': "a response id the browser read with the person's own access: the route reads no "
-                               'feedback row, it only labels what it was sent',
-                  'The trail map came late': 'an answer to summarize, text the browser sent'}),
+        # (8.00.00: the form and the view only; the worker reads the stored answers as the starter)
+        body={'form_id': '{form_id}', 'filters': {}}),
     # (its poll answers the caller's own assist job of the request's scope, as the drafts' poll does)
     ('forms_report_routes.py', 'GET /settings/form-reports/<job_id>'): RouteCase(
         ids=_DRAFT_JOB_IDS, without_a_workspace=_AS_BEFORE),

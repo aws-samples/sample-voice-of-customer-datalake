@@ -10,8 +10,8 @@
  *   newest AI summary as this reader may see it under the filters it was made with (`filters`), or
  *   `withheld: 'access'`.
  * - `GET /feedback-forms/{id}/compare?with=<ids>[&by=hidden.<id>]` → `{by, min_size, questions, forms, points}`.
- * - `POST /settings/form-reports` `{form_id, answers: [{response_id, text}], filters, last_response_at}` →
- *   202 `{job_id}`, polled at `GET /settings/form-reports/{job_id}` until `{success, form_id, report_id}` (or a refusal:
+ * - `POST /settings/form-reports` `{form_id, filters}` (8.00.00: the server reads the stored answers itself, as the
+ *   person who asked, never a text the browser sends) → 202 `{job_id}`, polled at `GET /settings/form-reports/{job_id}` until `{success, form_id, report_id}` (or a refusal:
  *   `no_summary`, `no_model`, `form_deleted`); the report then carries it.
  *
  * @module api/feedbackFormsReport
@@ -19,8 +19,6 @@
 import { z } from 'zod'
 import { parsedList as listOf } from './schemaList'
 import { count, countMap } from './feedbackFormsV2Results'
-import type { FormResponse } from './feedbackFormsV2Results'
-import type { FormV2 } from '../pages/FeedbackForms/model/formsV2'
 
 const score = z.number().nullable().optional().catch(undefined)
 /** One question's compact figure for a segment or a comparison's point. */
@@ -159,29 +157,4 @@ export type FormComparison = z.infer<typeof comparison>
 
 export function parseFormComparison(raw: unknown): FormComparison {
   return comparison.parse(typeof raw === 'object' && raw !== null ? raw : {})
-}
-
-/** One answer the AI summary reads: a response's free-text answers, joined. */
-export interface SummaryAnswer {
-  readonly response_id: string
-  readonly text: string
-}
-
-/** The most answers, and characters, one summary sends (the route's limits). */
-export const SUMMARY_LIMITS = { answers: 300, chars: 60_000, answerChars: 10_000 } as const
-
-/**
- * What a summary reads of `responses` (newest first): each one's free-text answers (an open text that asks for an
- * email or a phone number is a contact detail, never sent), joined in the form's order, within the route's limits.
- */
-export function summaryAnswers(form: FormV2, responses: readonly FormResponse[]): SummaryAnswer[] {
-  const questions = form.questions.filter((question) => question.type === 'open_text' && (question.long || question.input_type === 'text'))
-  const answers = responses.flatMap((response) => {
-    const texts = questions.map((question) => response.answers[question.id]).filter((value): value is string => typeof value === 'string' && value.trim() !== '')
-    const text = texts.join('\n').slice(0, SUMMARY_LIMITS.answerChars).trim()
-    return text === '' ? [] : [{ response_id: response.response_id, text }]
-  })
-  // (the newest first, up to the route's count and characters)
-  const totals = answers.map((_answer, index) => answers.slice(0, index + 1).reduce((sum, answer) => sum + answer.text.length, 0))
-  return answers.filter((_answer, index) => index < SUMMARY_LIMITS.answers && (totals[index] ?? 0) <= SUMMARY_LIMITS.chars)
 }

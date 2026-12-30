@@ -518,17 +518,21 @@ describe('category reprocess is started by the settings Lambda', () => {
     return itemAt(invokes, 0).resource;
   }
 
-  it('may invoke exactly that worker, the retention worker, the design capture and its assist twin (never itself)', () => {
+  it('may invoke exactly that worker, the retention worker, the design capture, the forms API and its assist twin (never itself)', () => {
     // The twin only (never itself): a design-reference refresh and every settings
     // assist job run on voc-settings-assist (api-assist-workers.ts).
     // The retention worker: POST /settings/erasure starts an erasure job.
     // voc-design-capture (VocIngestionStack): a live-website design reference.
     // (8.00.00, G135) voc-aggregates-rebuild: POST /settings/aggregates/rebuild starts the counters' rebuild.
+    // (8.00.00) voc-feedback-form-api: a form report's AI summary reads the stored answers as its starter.
     const resource = settingsInvokeResource();
-    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-', 'voc-aggregates-rebuild-'];
+    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-', 'voc-aggregates-rebuild-',
+      'voc-feedback-form-api-'];
     expect(names.filter((name) => !resource.includes(`:function:${name}`)), 'missing invoke targets').toStrictEqual([]);
     expect(resource.match(/:function:/g)).toHaveLength(names.length);
     expect(resource, 'settings must not invoke itself').not.toContain(':function:voc-settings-api-');
+    expect(JSON.stringify(lambdaEnv(apiTemplate(), 'settings_handler.lambda_handler').FEEDBACK_FORM_FUNCTION))
+      .toContain('voc-feedback-form-api-');
   });
 
   it('names the retention worker in RETENTION_FUNCTION (prefix-aware, like the processing stack)', () => {

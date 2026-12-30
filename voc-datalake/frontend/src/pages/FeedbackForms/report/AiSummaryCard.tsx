@@ -68,7 +68,7 @@ export default function AiSummaryCard({ form, formId, filters, report }: Readonl
   report: FormReport
 }>) {
   const { t } = useTranslation('feedbackForms')
-  const summarize = useSummarizeReport(formId, form, filters)
+  const summarize = useSummarizeReport(formId, filters)
   const answered = report.themes.reduce((sum, entry) => sum + entry.answered, 0)
   const ai = report.ai
   const mine = summaryOfView(report, filters)

@@ -7,8 +7,9 @@
 //                                                    filters
 //   GET  /feedback-forms/{id}/compare?with=&by=       the form beside others, questions matched by id and what their
 //                                                    figures mean; `by` only with another form
-//   POST /settings/form-reports                       an AI summary: 202 {job_id}; the job labels the answers it was
-//                                                    sent and stores the report (no model: the mock's own labels)
+//   POST /settings/form-reports {form_id, filters}    an AI summary: 202 {job_id}; the job labels the form's own stored
+//                                                    real responses (8.00.00: never a text the request carries) and
+//                                                    stores the report (no model: the mock's own labels)
 //   GET  /settings/form-reports/{job_id}              the job: {status, result: {success, form_id, report_id}}
 
 import { randomBytes } from 'node:crypto';
@@ -199,21 +200,30 @@ export function formCompare(item, forms, rowsOf, params) {
     questions: base.map((q) => ({ id: q.id, type: q.type, headline: questionHeadline(q, item.language ?? 'en') })), forms: formsOut, points }];
 }
 
-/** POST /settings/form-reports: the mock's own labels (the first words of each answer), stored at once. */
-export function startSummary(forms, body) {
+const MAX_SUMMARY_ANSWERS = 300;
+
+/** POST /settings/form-reports: the mock's own labels over the form's stored real responses (`responsesOf`, newest
+ *  first), stored at once; a form with none is the job's `no_summary`. */
+export function startSummary(forms, body, responsesOf) {
   const form = forms.find((candidate) => candidate.form_id === body.form_id);
-  if (!Array.isArray(body.answers) || body.answers.length === 0 || body.answers.length > 300) return fail(400, 'answers must be a list of 1 to 300 answers', { code: 'answers_invalid' });
   if (form === undefined) return fail(404, 'Form not found');
-  const ids = body.answers.map((answer) => answer.response_id);
+  const rows = responsesOf(form.form_id).filter((row) => !row.is_test)
+    .sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at))).slice(0, MAX_SUMMARY_ANSWERS);
+  const jobId = `job_${randomBytes(8).toString('hex')}`;
+  if (rows.length === 0) {
+    jobs.set(jobId, { job_id: jobId, job_type: 'assist_form_report', status: 'completed',
+      result: { success: false, code: 'no_summary', error: 'No answer in this view has text to summarize.' } });
+    return [202, { success: true, job_id: jobId, status: 'pending' }];
+  }
+  const ids = rows.map((row) => row.feedback_id ?? row.response_id);
   const reportId = `rpt_${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}${randomBytes(4).toString('hex')}`;
   stored.set(form.form_id, {
     report_id: reportId, created_at: new Date().toISOString(), created_by: { sub: 'mock-user', kind: 'user' }, responses_counted: ids.length,
-    last_response_at: body.last_response_at ?? null, filters: body.filters ?? {}, response_ids: ids,
+    last_response_at: rows[0]?.submitted_at ?? null, filters: body.filters ?? {}, response_ids: ids,
     summary: `People valued the hands-on parts most; ${ids.length} answers mention the pace or the setup.`,
     themes: [{ label: 'Hands-on parts', count: Math.ceil(ids.length / 2), sentiment: 'positive', quote_ids: ids.slice(0, MAX_QUOTES) },
       { label: 'Setup and pace', count: Math.floor(ids.length / 2), sentiment: 'negative', quote_ids: ids.slice(MAX_QUOTES, MAX_QUOTES * 2) }],
   });
-  const jobId = `job_${randomBytes(8).toString('hex')}`;
   jobs.set(jobId, { job_id: jobId, job_type: 'assist_form_report', status: 'completed', result: { success: true, form_id: form.form_id, report_id: reportId } });
   return [202, { success: true, job_id: jobId, status: 'pending' }];
 }

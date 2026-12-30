@@ -13,7 +13,7 @@ import { serviceQuotasReadSuppressions } from '../utils/nag-suppressions';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { SOURCE_PLACEHOLDER } from '../utils/naming';
 import {
-  AGGREGATES_REBUILD_FUNCTION_BASE_NAME,
+  AGGREGATES_REBUILD_FUNCTION_BASE_NAME, FEEDBACK_FORM_API_FUNCTION_BASE_NAME,
   FEEDBACK_EDIT_API_FUNCTION_BASE_NAME, INTEGRATIONS_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME,
   DESIGN_CAPTURE_FUNCTION_BASE_NAME, RETENTION_FUNCTION_BASE_NAME, SCRAPERS_API_FUNCTION_BASE_NAME, SETTINGS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
@@ -500,6 +500,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const settingsFunctionName = ctx.uniqueName(SETTINGS_API_FUNCTION_BASE_NAME);
   // Live-website design references are read by voc-design-capture (VocIngestionStack, deployed first).
   const designCaptureFunctionName = ctx.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME);
+  // (8.00.00) A form report's AI summary reads the stored answers through the forms API, as its starter
+  // (lambda/shared/forms_report_answers.py): synchronously, by name (the same stack).
+  const feedbackFormFunctionName = ctx.uniqueName(FEEDBACK_FORM_API_FUNCTION_BASE_NAME);
   const settingsWorkerName = assistWorkerName(ctx, SETTINGS_ASSIST_FUNCTION_BASE_NAME);
   // (8.00.00) The invokes and the deployment's design-tool tokens are in the role's
   // customer-managed policy in VocCoreStack (api-core-policies.ts: every ARN a deterministic name or a VocCoreStack
@@ -509,7 +512,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   settingsCore.addStatements(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
     resources: [categoryReprocessFunctionName, retentionFunctionName, settingsWorkerName, designCaptureFunctionName,
-      aggregatesRebuildFunctionName].map((resourceName) => functionArnByName(ctx, resourceName)),
+      aggregatesRebuildFunctionName, feedbackFormFunctionName].map((resourceName) => functionArnByName(ctx, resourceName)),
   }));
   // Assist jobs (category generation):
   // the job row in the jobs table (shared/assist_jobs.py).
@@ -606,6 +609,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       RETENTION_FUNCTION: retentionFunctionName,
       AGGREGATES_REBUILD_FUNCTION: aggregatesRebuildFunctionName,
       DESIGN_CAPTURE_FUNCTION: designCaptureFunctionName,
+      FEEDBACK_FORM_FUNCTION: feedbackFormFunctionName,
       [DESIGN_INTEGRATIONS_PARAMETER_ENV]: designIntegrationsParameterName,
       ...deploymentTokensEnv,
       ...designToolsEnv,

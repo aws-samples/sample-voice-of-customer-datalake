@@ -1,9 +1,10 @@
 """The AI summary of a form's report (7.63.00, docs/feedback-forms.md "Report"): optional, one model call.
 
-``POST /settings/form-reports`` (shared/forms_report_routes.py, on the settings API) checks the request
-(``validate_request``): the form, and the answers the browser already read with the person's own access (``answers:
-[{response_id, text}]``, at most ``MAX_ANSWERS`` and ``MAX_TOTAL_CHARS`` characters), so the settings API needs no
-read of the feedback table. The settings assist worker runs ``summarize``: one call on the deployment's ``utility``
+``POST /settings/form-reports`` (shared/forms_report_routes.py, on the settings API) checks the start
+(``validate_start``): the form and the view's filters, nothing a respondent wrote (8.00.00: the browser sent the
+answers' text before, and a summary of a text it made up was stored as the form's). The settings assist worker reads
+the stored answers the starter may see (shared/forms_report_answers.py, at most ``MAX_ANSWERS`` and ``MAX_TOTAL_CHARS``
+characters), checks them as a request (``validate_request``) and runs ``summarize``: one call on the deployment's ``utility``
 model (shared/converse.py), the answers in a ``form_answers`` DATA block, never as instructions. The model only labels
 themes and picks which responses belong to each (by id); ``sanitize`` keeps the ids it was sent and nothing else, so
 the stored report (shared/forms_v2_report.py) holds labels and ids, never a respondent's text, and its quotes are
@@ -25,7 +26,7 @@ from shared.item_facets import SENTIMENT_VALUES
 from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import data_block
 
-__all__ = ['REPORT_FAILURE', 'REPORT_JOB', 'summarize', 'validate_request']
+__all__ = ['REPORT_FAILURE', 'REPORT_JOB', 'summarize', 'validate_request', 'validate_start']
 
 REPORT_JOB: Final = 'assist_form_report'
 REPORT_FAILURE: Final = 'The AI could not summarize these answers. Try again in a moment.'
@@ -46,6 +47,10 @@ MAX_QUOTE_IDS: Final = 3
 RESPONSE_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:#-]{0,127}')
 FORM_ID: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}')
 _REQUEST_KEYS: Final = frozenset({'form_id', 'answers', 'filters', 'last_response_at'})
+#: What a start may name: the form and the view; ``answers``, ``last_response_at`` and ``responses`` (what a client
+#: before 8.00.00 sends) are accepted and never read (the worker reads the stored answers itself).
+_START_KEYS: Final = frozenset({'form_id', 'filters'})
+_IGNORED_START_KEYS: Final = frozenset({'answers', 'last_response_at', 'responses'})
 
 
 def _answers(value: object) -> list[dict[str, str]]:
@@ -82,6 +87,21 @@ def _filters(value: object) -> dict[str, str]:
     return out
 
 
+def _form_id(value: object) -> str:
+    if not isinstance(value, str) or not FORM_ID.fullmatch(value):
+        raise ValidationError('form_id must be the form being reported on')
+    return value
+
+
+def validate_start(body: Mapping[str, Any]) -> dict[str, Any]:
+    """``{form_id, filters?}`` of ``POST /settings/form-reports`` checked: the form and the view's filters (recorded
+    with the report, and the view the worker reads the stored answers under)."""
+    unknown = sorted(str(key)[:40] for key in body if key not in _START_KEYS | _IGNORED_START_KEYS)
+    if unknown:
+        raise ValidationError(f'the report request has unknown fields: {", ".join(unknown[:5])}')
+    return {'form_id': _form_id(body.get('form_id')), 'filters': _filters(body.get('filters'))}
+
+
 def validate_request(body: Mapping[str, Any]) -> dict[str, Any]:
     """``{form_id, answers, filters?, last_response_at?}`` checked: the form, the answers to summarize, and the view
     they were read under (recorded with the report: its filters and the newest response read, so the report can say
@@ -89,9 +109,7 @@ def validate_request(body: Mapping[str, Any]) -> dict[str, Any]:
     unknown = sorted(str(key)[:40] for key in body if key not in _REQUEST_KEYS)
     if unknown:
         raise ValidationError(f'the report request has unknown fields: {", ".join(unknown[:5])}')
-    form_id = body.get('form_id')
-    if not isinstance(form_id, str) or not FORM_ID.fullmatch(form_id):
-        raise ValidationError('form_id must be the form being reported on')
+    form_id = _form_id(body.get('form_id'))
     answers = _answers(body.get('answers'))
     last = body.get('last_response_at')
     if last is not None and (not isinstance(last, str) or len(last) > 40):

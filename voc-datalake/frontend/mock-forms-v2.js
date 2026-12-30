@@ -674,7 +674,7 @@ function sendCsv(res, item, url) {
 function writeRoute(shared, route, url, body, projectV1) {
   const input = isPlainObject(body) ? body : {};
   if (route.op === 'draft') return draftAnswer(input);
-  if (route.op === 'summary') return startSummary(shared.mockFeedbackForms, input);
+  if (route.op === 'summary') return startSummary(shared.mockFeedbackForms, input, responsesOf);
   if (route.op === 'create') return createV2(shared, input, projectV1);
   if (route.op === 'update' && route.item.imported && input.enabled === true) {
     return fail(409, 'An imported form stays off: it has no public link', { code: 'imported_form' });

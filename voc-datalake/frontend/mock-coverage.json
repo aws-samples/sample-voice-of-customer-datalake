@@ -1723,15 +1723,7 @@
         "path": "/settings/form-reports",
         "body": {
           "form_id": "fv2_event_a",
-          "answers": [
-            {
-              "response_id": "fb_fv2_event_a_0",
-              "text": "The hands-on labs made it click"
-            }
-          ],
-          "filters": {},
-          "responses": 14,
-          "last_response_at": null
+          "filters": {}
         }
       }
     ]

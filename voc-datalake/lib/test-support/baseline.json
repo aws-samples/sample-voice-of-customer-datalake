@@ -158,6 +158,7 @@
           "ENGINEERING_TOKEN_PARAMETER_PREFIX = /voc/engineering-token/",
           "ENGINEERING_WATERMARKS_TABLE = voc-watermarks-<AWS::AccountId>-<AWS::Region>",
           "EXPORT_FUNCTION = voc-workspace-export-<AWS::AccountId>-<AWS::Region>",
+          "FEEDBACK_FORM_FUNCTION = voc-feedback-form-api-<AWS::AccountId>-<AWS::Region>",
           "GITHUB_APP_PARAMETER_PREFIX = /voc/engineering/_github-app/",
           "MANUAL_IMPORT_PROCESSOR_FUNCTION = voc-manual-import-processor-<AWS::AccountId>-<AWS::Region>",
           "OPS_ALERTS_AGGREGATES_CHECK_SERVICE = voc-aggregates-check",
@@ -218,7 +219,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "fa1671e0d73ece06098e49b7095a34a8d2003666c89fc1b2677e6693267043ad",
+      "templateSha256": "680ace7741ad79e78b927c0221285d778a20a545b42b56d9136f3fa729c3e74d",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -349,6 +350,7 @@
           "arn:aws:lambda:us-east-1:111111111111:function:voc-engineering-app-tokens-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-engineering-board-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-engineering-start-<AWS::AccountId>-<AWS::Region>",
+          "arn:aws:lambda:us-east-1:111111111111:function:voc-feedback-form-api-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-projects-assist-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-retention-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-settings-assist-<AWS::AccountId>-<AWS::Region>",

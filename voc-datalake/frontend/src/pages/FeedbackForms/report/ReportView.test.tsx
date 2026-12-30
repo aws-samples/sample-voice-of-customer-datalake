@@ -77,19 +77,16 @@ describe('the Report', () => {
     expect(within(table).getByRole('row', { name: /^Design/ })).toHaveTextContent("Hidden with the small group, so its scores can't be worked out")
   })
 
-  it('asks the AI with the open answers only, never a contact detail', async () => {
+  it('asks the AI for the view only, never with an answer the browser read (8.00.00: the server reads them)', async () => {
     const user = userEvent.setup()
     renderWithDraft(<ResultsTab />, REPORT_FORM, { rest: ['report'] })
     await user.click(await screen.findByRole('button', { name: 'Summarize again' }))
     await waitFor(() => expect(summarizeReport).toHaveBeenCalledWith('f_test', expect.anything()))
     const [, request] = summarizeReport.mock.calls[0] ?? []
-    // (real responses only, whatever the view includes)
-    expect(getResponses).toHaveBeenCalledWith('f_test', expect.objectContaining({ includeTest: false }), expect.anything())
-    // (the newest response it read, and no count of the view: the server counts the answers it reads)
-    expect(request).toMatchObject({ answers: [{ response_id: 'fb_3', text: 'Loved the labs' }], lastResponseAt: '2026-11-18' })
+    expect(Object.keys(typeof request === 'object' && request !== null ? request : {})).toStrictEqual(['filters'])
+    // (no answer text, no contact address, the fixtures' p@ and q@, and no count of the view)
     const sent = JSON.stringify(request)
-    // (no contact address, the fixtures' p@ and q@, and no count of the view)
-    expect([/[pq]@/.test(sent), sent.includes('"responses"')]).toStrictEqual([false, false])
+    expect([sent.includes('Loved the labs'), /[pq]@/.test(sent), sent.includes('"responses"')]).toStrictEqual([false, false, false])
   })
 
   /** The form's Report open: the user and its Compare region. */

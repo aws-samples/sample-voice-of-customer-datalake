@@ -59,7 +59,7 @@ import { dailyLimitSchema } from './formDailyLimitApi'
 import { FAMILIAR_CSV, dispositionFilename, csvParams } from './feedbackFormsCsv'
 import type { CsvChoice, CsvFile } from './feedbackFormsCsv'
 import { parseFormComparison, parseFormReport } from './feedbackFormsReport'
-import type { FormComparison, FormReport, SummaryAnswer } from './feedbackFormsReport'
+import type { FormComparison, FormReport } from './feedbackFormsReport'
 
 /** A refusal from a forms route, with what its body says beyond the message. */
 export class FormsApiError extends ApiError {
@@ -335,13 +335,11 @@ function draftRefusal(status: number, code: string | undefined, message: string 
   return new FormsApiError(status, message, code, { errors: fieldErrors, retryAfterSeconds: null, current: null })
 }
 
-/** What the report's AI summary is asked for: the answers read, and the view they were read under. */
+/** What the report's AI summary is asked for: the view (8.00.00: the server reads that view's stored answers itself,
+ * as the person who asks, and records how many it read and the newest). */
 export interface SummaryRequest {
-  readonly answers: readonly SummaryAnswer[]
   /** The view's filters as the query string names them (recorded with the summary). */
   readonly filters: Readonly<Record<string, string>>
-  /** The newest response read (the summary is stale once a newer one comes in under its filters). */
-  readonly lastResponseAt: string | null
 }
 
 const summaryDone = z.object({ report_id: z.string().min(1) })
@@ -451,12 +449,12 @@ export const feedbackFormsV2Api = {
   },
 
   /**
-   * The report's AI summary of `request.answers` (read by the caller with their own access): a 202 job polled until it
-   * ends; resolves to the stored report's id (the report then carries the summary). `signal` stops the wait.
+   * The report's AI summary of the view's stored answers (the server reads them with the caller's own access): a 202
+   * job polled until it ends; resolves to the stored report's id (the report then carries the summary). `signal` stops the wait.
    */
   summarizeReport: (formId: string, request: SummaryRequest, signal?: AbortSignal): Promise<string> =>
     fetchApi<unknown>('/settings/form-reports', {
-      ...post({ form_id: formId, answers: request.answers, filters: request.filters, last_response_at: request.lastResponseAt }),
+      ...post({ form_id: formId, filters: request.filters }),
       // (spelled out as well: the mock-coverage gate reads a request's method from its options' text)
       method: 'POST',
       signal,

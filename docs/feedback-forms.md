@@ -1306,12 +1306,16 @@ and its Split by waits for one. Comparisons across workspaces, emailed schedules
 ### The AI summary
 
 Optional, one model call when someone asks (**Summarize with AI**; about 1–3 cents; nothing without it).
-`POST /settings/form-reports` `{form_id, answers: [{response_id, text}], filters?, last_response_at?}` takes the open
-answers the browser already read with the person's own access (`GET …/responses`, the newest 300 of the view: each
-response's free-text answers joined, never a contact detail; at most 300 answers and 60,000 characters), so the
-settings API needs no read of the feedback table. `filters` is the view's, by the query's own names plus the app's
-`days` (the range: `all` or its days; `from` is the time the range was measured from), and `last_response_at` the
-newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
+`POST /settings/form-reports` `{form_id, filters?}` names the form and the view; since 8.00.00 the server reads the
+answers itself (before, the browser sent their text, and the stored summary was built from whatever it posted: the
+PR #606 review). `filters` is the view's, by the query's own names plus the app's `days` (the range: `all` or its days;
+`from` is the time the range was measured from); `answers` and `last_response_at` from an older client are ignored.
+The worker reads the form's stored responses through the forms API's own route (`GET …/responses`, real responses
+only, under the view's filters, newest first, at most 10 pages of 100), invoked as the person who started the summary
+(their sub, groups and email from the start's token: `lambda/shared/forms_report_answers.py`), so the category and
+source access and the workspace membership applied are theirs; each response's free-text answers are joined, never a
+contact detail, at most 300 answers and 60,000 characters. A read the forms API refuses ends the job `form_deleted`, a
+view with no free text `no_summary`, and no model is called for either. newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
 Results since 8.00.00: the summary is a model call and a stored report);
 deployment-wide any signed-in user, only for a form of the request's own scope (`404` otherwise), 20 per person per
 hour (`429` `rate_limited`, `retry_after`; `FORMREPORTRATE#{sub}#{hour}` beside the drafts' counters, two days' TTL),
@@ -1321,11 +1325,12 @@ picks which responses belong to each; the worker keeps only ids it was sent, and
 partition, `FORMREPORT#{form_id}#{report_id}` (`WS#{ws}#FEEDBACK_FORM` in a workspace): `{form_id, report_id,
 created_at, created_by: {sub, kind}, reason: 'ai_summary', responses_counted (the answers it read), last_response_at,
 filters, response_ids, themes: [{label, count, sentiment, quote_ids}], ai: {model, prompt_version, summary}}`, labels
-and ids only, never a respondent's text, and no `ttl`. A form deleted while it ran gets none. **The job row keeps no
-respondent's text either**: its `config` carries the answers to the worker and is removed from the
-row when the job ends, completed or failed (`assist_jobs.Work.forget_config`); a job whose worker never ran keeps it
-until the row's one-day TTL. The worker does not read the answers itself: the settings role holds no read of the
-feedback table, and the access the answers were read with is the person's own. `GET /settings/form-reports/{job_id}` polls
+and ids only, never a respondent's text, and no `ttl`; `responses_counted`, `response_ids` and `last_response_at` are
+what the worker read. A form deleted while it ran gets none. **The job row keeps no respondent's text either**: its
+`config` carries the view and the starter's claims (`reader_claims`) to the worker and is removed from the row when the
+job ends, completed or failed (`assist_jobs.Work.forget_config`); a job whose worker never ran keeps it until the row's
+one-day TTL. The settings role holds no read of the feedback table: its one way to the answers is its invoke of the
+forms API (`voc-feedback-form-api`, by name, env `FEEDBACK_FORM_FUNCTION`). `GET /settings/form-reports/{job_id}` polls
 the caller's own job (`{success, form_id, report_id}`, or `{success: false, code: 'no_summary' | 'no_model' |
 'form_deleted'}`); the job's `job` notice wakes the page.
 
