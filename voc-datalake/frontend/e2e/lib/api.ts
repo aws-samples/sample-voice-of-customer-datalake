@@ -66,16 +66,42 @@ function mockHeaders(role: Role): Record<string, string> {
   return role === 'user' ? { 'Content-Type': 'application/json', 'x-mock-board-viewer': 'user' } : { 'Content-Type': 'application/json' }
 }
 
+/** The methods `apiCall` sends again after a transient network failure: reads, which change nothing. */
+const RETRIED_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
+/** The waits before each new try of a read (two more tries at most). */
+const NETWORK_RETRY_DELAYS_MS: readonly number[] = [500, 2_000]
+
+/** Node's fetch rejects with `TypeError: fetch failed` when the socket fails before any answer (no status at all). */
+function isNetworkFailure(error: unknown): boolean {
+  return error instanceof TypeError && error.message === 'fetch failed'
+}
+
+/**
+ * `send`, tried again after a transient network failure when `method` is a read (8.00.00 live run: a `fetch failed`
+ * from the runner while eight shards ran at once). A write is never sent twice: it may have landed before the socket
+ * failed. Any answer, a 5xx included, is returned as it is: only a failure with no answer is retried.
+ */
+export async function sendWithReadRetry(method: string, send: () => Promise<Response>, delays: readonly number[] = NETWORK_RETRY_DELAYS_MS): Promise<Response> {
+  try {
+    return await send()
+  } catch (error) {
+    const [delay, ...rest] = delays
+    if (delay === undefined || !RETRIED_METHODS.has(method.toUpperCase()) || !isNetworkFailure(error)) throw error
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    return sendWithReadRetry(method, send, rest)
+  }
+}
+
 export async function apiCall(role: Role, method: string, path: string, body?: unknown, options: ApiCallOptions = {}): Promise<ApiResult> {
   const started = performance.now()
   const headers: Record<string, string> = MOCK ? mockHeaders(role) : { Authorization: idTokenFor(role), 'Content-Type': 'application/json' }
   const workspace = await workspaceOf(role, options.workspace)
   if (workspace !== null) headers['X-Workspace-Id'] = workspace
-  const response = await e2eFetch(`${apiUrl()}${path}`, {
+  const response = await sendWithReadRetry(method, () => e2eFetch(`${apiUrl()}${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
-  }, { expect: options.expect })
+  }, { expect: options.expect }))
   return resultOf(response, started)
 }
 

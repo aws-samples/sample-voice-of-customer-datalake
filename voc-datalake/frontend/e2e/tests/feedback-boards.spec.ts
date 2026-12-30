@@ -6,7 +6,7 @@
  * - The sidebar's LISTEN item reads "Feedback boards" and opens `/feature-requests`, the board list
  *   (h1 "Feedback boards"), whose seeded Sales board card opens `/feature-requests/sales-feature-requests`.
  * - Admin: the card's Edit links to `/admin/access/boards/<id>`, the gear
- *   ("Configure boards") to `/admin/access/boards`.
+ *   ("Configure boards") to `/admin/access/boards`; inside a workspace (8.00.00) to `/workspace-settings/boards[/<id>]`.
  * - Admin: Administration → Privacy & access → Boards (the tab selected in the tab row, Boards in its section switch)
  *   lists the boards, then the Company domains and Participant email cards; Edit on the Sales board opens its editor
  *   (`/admin/access/boards/brd_sales`), and "Back to boards" returns.
@@ -21,14 +21,20 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, stringField } from '../lib/api'
-import { RUN_PREFIX, appPath, routerPath } from '../lib/env'
+import { MOCK, RUN_PREFIX, appPath, routerPath, runWorkspaceSlug } from '../lib/env'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { recordCreated } from '../lib/ledger'
 
 /** The board seeded on every deployment (shared/feature_boards_store.py) and in the dev mock. */
 const SALES = { id: 'brd_sales', slug: 'sales-feature-requests', name: 'Sales feature requests' } as const
-const BOARDS_ADMIN = '/admin/access/boards'
+/**
+ * Where admins configure the boards (FeatureRequests/boardContext.ts `useBoardsAdminPath`): inside a workspace its own
+ * settings page (8.00.00, `/workspace-settings/boards`: the workspace's admins are its boards' admins), else
+ * Administration → Privacy & access → Boards. The run acts in `E2E_WORKSPACE` when one is set (never on the mock).
+ */
+const IN_WORKSPACE = !MOCK && runWorkspaceSlug() !== null
+const BOARDS_ADMIN = IN_WORKSPACE ? '/workspace-settings/boards' : '/admin/access/boards'
 
 async function visit(page: Page, pathname: string): Promise<void> {
   await page.goto(site(pathname), { waitUntil: 'domcontentloaded' })
@@ -56,7 +62,7 @@ test.describe('feedback boards', () => {
     })
   })
 
-  test('admin: Edit and the gear lead to Administration → Privacy & access → Boards', async ({ page }, testInfo) => {
+  test('admin: Edit and the gear lead to the boards\' configuration (Administration, or the workspace\'s settings)', async ({ page }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'admin controls')
     await assertStep(page, 'admin', 'fb-03-admin-links', async () => {
       await visit(page, '/feature-requests')
@@ -73,11 +79,17 @@ test.describe('feedback boards', () => {
     })
     await assertStep(page, 'admin', 'fb-04-admin-section', async () => {
       await page.getByRole('link', { name: 'Configure boards' }).click()
-      // Main's tabs (7.59.00): Privacy & access selected in the tab row (a tablist from `md`, 1440 here), Boards in its
-      // section switch.
-      await expect(page.getByRole('tablist', { name: 'Administration tabs', exact: true }).getByRole('tab', { selected: true }))
-        .toHaveText(/^Privacy & access/)
-      await expect(page.getByRole('tablist', { name: 'Privacy & access', exact: true }).getByRole('tab', { selected: true })).toHaveText('Boards')
+      await expect.poll(() => new URL(page.url()).pathname).toBe(appPath(BOARDS_ADMIN))
+      if (IN_WORKSPACE) {
+        // The workspace's boards page (WorkspaceSettings/WorkspaceBoards.tsx): Administration's section, its way back.
+        await expect(page.getByRole('link', { name: 'Workspace settings', exact: true })).toBeVisible()
+      } else {
+        // Main's tabs (7.59.00): Privacy & access selected in the tab row (a tablist from `md`, 1440 here), Boards in its
+        // section switch.
+        await expect(page.getByRole('tablist', { name: 'Administration tabs', exact: true }).getByRole('tab', { selected: true }))
+          .toHaveText(/^Privacy & access/)
+        await expect(page.getByRole('tablist', { name: 'Privacy & access', exact: true }).getByRole('tab', { selected: true })).toHaveText('Boards')
+      }
       await expect(page.getByRole('heading', { name: 'Company domains', level: 2 })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Feedback boards', level: 2 })).toBeVisible()
       await page.getByRole('button', { name: `Edit ${SALES.name}` }).click()

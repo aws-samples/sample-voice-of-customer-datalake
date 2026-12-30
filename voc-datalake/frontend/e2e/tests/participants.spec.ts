@@ -40,7 +40,7 @@ import { assertStep, escapeRegExp, isApi, roleOf, settle, site } from '../lib/fi
 import { isRecord } from '../lib/guards'
 import { injectFailure } from '../lib/inject'
 import {
-  addPersonToList, createList, deleteListAs, e2eEmail, erasePersonAs, listIdNamed, personIdByEmail,
+  ERASURE_BUSY_WAIT_MS, addPersonToList, createList, deleteListAs, e2eEmail, erasePersonAs, listIdNamed, personIdByEmail,
   E2E_LEGAL_BASIS, GONE, listStatus, personStatus, readEngagementSettings,
 } from '../lib/participants'
 import { ensureE2eProject } from '../lib/projects'
@@ -99,6 +99,8 @@ test.describe('participants (admin)', () => {
 
   test.afterAll(async ({}, testInfo) => {
     if (roleOf(testInfo) !== 'admin') return
+    // Each erase may wait out the boards erasure the one before it started (lib/participants.ts erasePersonAs).
+    testInfo.setTimeout(testInfo.timeout + made.people.size * ERASURE_BUSY_WAIT_MS)
     for (const id of made.people) expect(await erasePersonAs(id), `person ${id} gone`).toBe(404)
     for (const id of made.lists) expect(await deleteListAs(id), `list ${id} gone`).toBe(404)
   })

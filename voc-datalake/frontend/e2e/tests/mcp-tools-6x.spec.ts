@@ -218,8 +218,13 @@ test.describe('global MCP tools (6.04)', () => {
   test('radar_read and prioritization_get answer like their REST routes', async () => {
     const radar = expectOk(await callTool(secret(), 'radar_read', {}), 'radar_read')
     expectedAudit.push({ tool: 'radar_read', outcome: 'ok', projectId: null })
-    expect(radar['settings'], 'the scan settings are left out').toBeUndefined()
-    expect(publicKeys(radar)).toEqual(publicKeys(await restBody(role, '/radar'), ['settings']))
+    // The scan settings are left out but whether the scope's Exa key is set (docs/mcp.md radar_read,
+    // mcp_global_tools_steps.py: `settings.exa_configured`, the same answer as the REST overview's), never the key.
+    const rest = await restBody(role, '/radar')
+    const restSettings = isRecord(rest['settings']) ? rest['settings'] : {}
+    const exa = restSettings['exa_configured']
+    expect(radar['settings'], 'only settings.exa_configured is kept').toEqual(typeof exa === 'boolean' ? { exa_configured: exa } : undefined)
+    expect(publicKeys(radar, ['settings'])).toEqual(publicKeys(rest, ['settings']))
 
     const board = expectOk(await callTool(secret(), 'prioritization_get', {}), 'prioritization_get')
     expectedAudit.push({ tool: 'prioritization_get', outcome: 'ok', projectId: null })

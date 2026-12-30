@@ -25,7 +25,7 @@
  */
 import { expect, request as playwrightRequest, type APIRequestContext, type APIResponse } from '@playwright/test'
 import { test } from '../lib/test'
-import { apiCall, listOf, stringField } from '../lib/api'
+import { apiCall, listOf, runWorkspaceId, stringField } from '../lib/api'
 import { RUN_PREFIX, apiUrl, siteUrl, type Role } from '../lib/env'
 import { roleOf } from '../lib/fixtures'
 import { readLedger, recordCreated } from '../lib/ledger'
@@ -116,9 +116,14 @@ interface Probe {
 
 async function probe(
   api: APIRequestContext, label: string, method: 'GET' | 'POST' | 'DELETE', path: string,
-  options: { role?: Role; body?: unknown; rawBody?: string; authorization?: string; origin?: string; expect?: ExpectedStatuses } = {},
+  options: {
+    role?: Role; body?: unknown; rawBody?: string; authorization?: string; origin?: string; expect?: ExpectedStatuses
+    /** The workspace the probe acts in (`X-Workspace-Id`, as `apiCall` sends it); absent, none. */
+    workspace?: string | null
+  } = {},
 ): Promise<Probe> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (options.workspace !== undefined && options.workspace !== null) headers['X-Workspace-Id'] = options.workspace
   // The refusal the probe is meant to get travels in the User-Agent (lib/trafficTag.ts), for the log sweep.
   if (options.expect !== undefined) headers['User-Agent'] = nodeUserAgentExpecting(options.expect)
   if (options.role !== undefined) headers['Authorization'] = idTokenFor(options.role)
@@ -165,11 +170,15 @@ function jsonBody(res: Probe): Record<string, unknown> | undefined {
   }
 }
 
-/** Polls `GET /scrapers/jobs/{id}` (its starter: the admin) until the job is completed or failed. */
-async function finishedAssistJob(jobId: string): Promise<{ status: string; error: string; text: string }> {
+/**
+ * Polls `GET /scrapers/jobs/{id}` (its starter: the admin) until the job is completed or failed, in the scope the job
+ * was started in: assist jobs are keyed per scope (`WS#{ws}#ASSIST#{sub}`, shared/assist_jobs.py), so a poll in
+ * another scope is the 404 of an unknown job.
+ */
+async function finishedAssistJob(jobId: string, workspace: string | null): Promise<{ status: string; error: string; text: string }> {
   const deadline = Date.now() + ASSIST_JOB_TIMEOUT_MS
   for (;;) {
-    const poll = await apiCall('admin', 'GET', `/scrapers/jobs/${encodeURIComponent(jobId)}`)
+    const poll = await apiCall('admin', 'GET', `/scrapers/jobs/${encodeURIComponent(jobId)}`, undefined, { workspace })
     expect(poll.status, 'GET /scrapers/jobs/{id}').toBe(200)
     // The poll answer IS the job view (assist_jobs.view: job_id, status, error, result…).
     const job = isRecord(poll.body) ? poll.body : undefined
@@ -265,13 +274,15 @@ test.describe('security probes (API level)', () => {
     const { url: redirectUrl, tried } = await workingRedirector()
     test.skip(redirectUrl === null, `no redirector answers a redirect (${tried.join('; ')}); set E2E_SSRF_REDIRECT_URL`)
     if (redirectUrl === null) return
-    const res = await probe(api, 'analyze-url redirect', 'POST', '/scrapers/analyze-url', { role: 'admin', body: { url: redirectUrl } })
+    // Started and polled in one scope: the run's workspace, as the SPA does inside it (8.00.00).
+    const workspace = await runWorkspaceId('admin')
+    const res = await probe(api, 'analyze-url redirect', 'POST', '/scrapers/analyze-url', { role: 'admin', body: { url: redirectUrl }, workspace })
     // An assist job (4.00.00): the first hop is public, so the start is a 202 and the
     // worker's fetch refuses the redirect; the job ends `failed` with that refusal.
     expect(res.status, 'analyze-url starts an assist job').toBe(202)
     const jobId = stringField(jsonBody(res), 'job_id') ?? ''
     expect(jobId, 'the 202 names its job').not.toBe('')
-    const job = await finishedAssistJob(jobId)
+    const job = await finishedAssistJob(jobId, workspace)
     testInfo.annotations.push({ type: 'redirect', description: `${redirectUrl} -> job ${job.status}: ${job.error}` })
     expect(job.status, 'never analysed: the redirect hop is refused').toBe('failed')
     expect(job.error).toMatch(/^Redirect refused/)
