@@ -131,3 +131,12 @@ def test_in_scope_tells_a_plans_scope():
     assert ps.in_scope({}, None) is True
     assert ps.in_scope({}, WS_A) is False
     assert ps.in_scope(None, None) is False
+
+
+def test_a_workspace_admin_demoted_a_moment_ago_cancels_no_members_plan(env, lambda_context):
+    """(the PR #606 review) A plan's write reads the role from the table: Wendy's admin role, cached by her read a
+    moment ago, no longer lets her cancel Bob's plan once she is a viewer."""
+    plan_id = _approved(lambda_context, IN_A)
+    assert _get(lambda_context, plan_id, IN_A, WENDY) == 200  # her role is now in the warm membership cache
+    env.add_member(WS_A, WENDY['sub'], role='viewer')
+    assert call(lambda_context, 'POST', f'/agents/plans/{plan_id}/cancel', claims=WENDY, headers=IN_A)[0] == 404

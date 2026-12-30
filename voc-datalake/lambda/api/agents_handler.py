@@ -930,7 +930,11 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
                             model_choice=model),
         client=_start_client(), function=function, now=store.utc_now())
     if started.run is None or started.answer is None:
-        raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS)
+        # Read again where the run and its lock are: the engineering scope, never the deployment's row (D8; the PR
+        # #606 review: a workspace's busy agent answered 404).
+        if not _engineering_agent(str(agent['agent_id'])).get('owner_sub'):
+            raise ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
+        raise ConflictError(RUN_IN_PROGRESS)
     answer, run = started.answer, started.run
     logger.info('Engineering agent run', extra={'agent_id': agent['agent_id'], 'run_id': run['run_id'],
                                                 'outcome': answer.outcome})
@@ -1503,8 +1507,12 @@ def _refuse_delegated(caller: Caller) -> None:
 def _plan_scope() -> WorkspaceContext | None:
     """The scope a plan's read or action is in (8.00.00): the workspace the request names, the caller a member of it
     (the one 404 otherwise; a platform admin only with their own membership, as at approval: ``elevate=False``), or
-    the deployment's. A plan is read and acted on only in the scope it was approved in (``plans_store.in_scope``)."""
-    return request_workspace(app.current_event.raw_event, FAILED_WORKSPACE, elevate=False)
+    the deployment's. A plan is read and acted on only in the scope it was approved in (``plans_store.in_scope``).
+    A write (a cancel, a hide, a step's decision) reads the role from the table, as ``_agents_workspace(write=True)``
+    does, so a member demoted a moment ago acts on nobody else's plan (the PR #606 review); a read keeps the warm
+    cache."""
+    write = app.current_event.http_method.upper() != 'GET'
+    return request_workspace(app.current_event.raw_event, FAILED_WORKSPACE, fresh=write, elevate=False)
 
 
 def _visible_plan(plan_id: str, caller: Caller, context: WorkspaceContext | None) -> dict:
