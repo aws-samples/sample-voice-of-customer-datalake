@@ -388,7 +388,8 @@ cd voc-datalake
 ```
 
 It costs one strongly consistent Scan of voc-feedback and, per copied item, one transaction of two writes; safe to
-interrupt and re-run. A deployment moving into `default` may run it before or after the move (the move copies both
+interrupt and re-run. Its report line per scope counts the copies this run wrote and its own Scan met again in a later
+page apart (`N items read (M of them copies this run wrote)`), never as copies from earlier runs. A deployment moving into `default` may run it before or after the move (the move copies both
 rows); after the move, `--scope default` re-keys default if the deployment's mark had no `all_scopes`.
 
 **Until a scope's mark exists** (each warm Lambda reads it at most every 5 minutes; `rekey_done`):

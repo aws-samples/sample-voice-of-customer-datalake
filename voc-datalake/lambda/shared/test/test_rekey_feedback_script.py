@@ -140,6 +140,24 @@ def test_a_re_run_copies_nothing_twice_and_keeps_the_marks(rekey, tables):
         == sorted(items, key=lambda row: (row['pk'], row['sk']))
 
 
+def test_the_report_counts_this_runs_own_copies_apart_from_an_earlier_runs(rekey, tables, monkeypatch, capsys):
+    """A Scan read a page at a time meets, in a later page, the copies this run just wrote: the report names them as
+    this run's, never as copies "from earlier runs" (live: "1500 items; 750 copies")."""
+    feedback, aggregates = tables
+    scan_all = rekey._scan
+    monkeypatch.setattr(rekey, '_scan', lambda table, **kwargs: scan_all(table, Limit=1, **kwargs))
+    report = rekey.run(feedback, aggregates, apply=True)
+    deployment = report.scopes['deployment']
+    assert (deployment.copied, deployment.own_copies, deployment.copies) == (1, 1, 0)
+    rekey._print(report, apply=True)
+    line = next(row for row in capsys.readouterr().out.splitlines() if row.startswith('deployment:'))
+    assert '3 items read (1 of them copies this run wrote)' in line
+    assert '0 copies and 0 moved originals from earlier runs' in line
+    # the next run's Scan meets them as an earlier run's
+    again = rekey.run(feedback, aggregates, apply=True).scopes['deployment']
+    assert (again.copies, again.own_copies) == (1, 0)
+
+
 def test_a_collision_leaves_both_items_and_the_scope_unmarked(rekey, tables):
     feedback, aggregates = tables
     # the same review stored again under its new key (a brand renamed, then re-ingested): not this one's copy

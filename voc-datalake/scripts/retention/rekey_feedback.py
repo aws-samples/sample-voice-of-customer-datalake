@@ -83,6 +83,8 @@ class ScopeCount:
     #: Copies the re-key made, and originals it moved (an earlier run's).
     copies: int = 0
     moved: int = 0
+    #: Copies this run wrote that its own Scan met again in a later page (``--apply`` only): not an earlier run's.
+    own_copies: int = 0
     #: Items to copy (dry run: would copy), copied, and those whose new key held another item.
     to_copy: int = 0
     copied: int = 0
@@ -180,7 +182,10 @@ def _visit(feedback: Any, item: Mapping[str, Any], scope: WorkspaceScope | None,
            apply: bool, at: str) -> None:
     count.scanned += 1
     if is_rekey_copy(item):
-        count.copies += 1
+        if item.get(REKEYED_AT) == at:
+            count.own_copies += 1
+        else:
+            count.copies += 1
         return
     if is_moved_original(item):
         count.moved += 1
@@ -228,8 +233,9 @@ def _print(report: Report, *, apply: bool) -> None:
     mode = 'copied' if apply else 'would copy'
     for name, count in sorted(report.scopes.items()):
         done = count.copied if apply else count.to_copy
-        print(f'{name}: {count.scanned} items; {count.in_place} at their new key; {count.to_copy} under an old key, '
-              f'{done} {mode}; {count.copies} copies and {count.moved} moved originals from earlier runs; '
+        own = f' ({count.own_copies} of them copies this run wrote)' if count.own_copies else ''
+        print(f'{name}: {count.scanned} items read{own}; {count.in_place} at their new key; '
+              f'{count.to_copy} under an old key, {done} {mode}; {count.copies} copies and {count.moved} moved originals from earlier runs; '
               f'{len(count.collided)} collided; {count.changed} changed meanwhile; {count.unplaced} without a source')
         for line in count.collided:
             print(f'  collided: {line}')
