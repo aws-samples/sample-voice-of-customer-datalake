@@ -273,9 +273,6 @@ before deploying over 7.09.05 or earlier.
 - **The leadership view** ([leadership-view.md](docs/leadership-view.md)): Insights → Leadership counts ideas taken to
   prototype, validated decisions and cycle times by month or quarter, with the time saved as a labelled estimate.
   AI-made artifacts record the way of working they were asked in, so "With AI" splits AI-assisted from AI-driven.
-- **Bring your own model** ([deployment.md](docs/deployment.md#bring-your-own-model--c-custommodels)):
-  `-c customModels` offers up to four Bedrock models, inference profiles or imported models on the AI surfaces each
-  declares, beside the Claude allowlist. Off by default.
 - **The model check:** the deployment checks which models it can call (each model's agreement, access and quota), and
   the model pickers, the assistant, plan steps, engineering runs and every other model call use only models that pass.
   Administration → AI models shows the result and offers a new check (`GET`/`POST /settings/model/check`);
@@ -553,7 +550,12 @@ before deploying over 7.09.05 or earlier.
   step, end of its export wait), and Administration → Privacy & access shows a running erasure above the form and when
   a start is refused. The retention worker logs `retention_phase` and `retention_exports_wait`
   ([source-policies.md](docs/source-policies.md)).
-
+- The retired CDN signing-key secret is deleted with the stack, not retained (its key pair lives in SSM).
+- New deployments no longer get the two Secrets Manager secrets 8.00.00 retires (about $0.80 a month); an existing
+  deployment keeps them for its upgrade, detected and recorded per deployment (`-c keepRetiredSecrets`,
+  [deployment.md → Upgrading to 8.00.00: secrets to SSM](docs/deployment.md#upgrading-to-80000-secrets-to-ssm)).
+- Claude Opus 5.5's context window is recorded as 1,000,000 tokens (it was 200,000): the prototype build and the
+  agent conductor and reviewer budget their prompts on it.
 
 ### Deprecated
 
@@ -658,17 +660,31 @@ before deploying over 7.09.05 or earlier.
 - **A dialog or side sheet opened on a document's page** (Versions) is no longer covered by the assistant's launcher
   and floating panel, which took the click on its Close button: every dialog now renders at the top of the page, above
   both ([kiro-design-system.md](docs/kiro-design-system.md)).
-- **A PRD reads the whole PR/FAQ it is written from:** a selected reference document reached the PRD's prompt as its
-  first 3,000 characters, so an agent's PR/FAQ arrived as the opening of its press release and the PRD said the PR/FAQ
-  text was missing. The document the methodology puts upstream now keeps 24,000 characters with a model window of
-  80,000 tokens or more ([project-workspace.md](docs/project-workspace.md)).
+- **Documents a model reads are budgeted by its context window, not fixed character caps:** a PRD read its PR/FAQ as
+  the first 3,000 characters (an agent's PRD said the PR/FAQ text was missing), a prototype its PRD and PR/FAQ as
+  12,000 each, a revision its prior HTML as 24,000, a merge 8,000 per document, research 5,000 per reference, the
+  persona review 60,000, the walkthrough draft 12,000 and Validate's criteria 40,000. Each now reads its documents
+  whole within the model's budget ((window − its answer and a 24,000-token frame, at least 40,000) × 0.5 × 4
+  characters: 1,920,000 on Claude Sonnet 5.5 and Opus 5.5); the document the methodology puts upstream comes first,
+  other references and the feedback corpus share what is left, and a document is cut only when it alone passes its
+  share, the prompt then saying so. Each call's input tokens stay on its `bedrock_usage` log line
+  ([project-workspace.md](docs/project-workspace.md)).
 - **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
   time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
   rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).
-- **An agent's final review reads the whole PRD:** it read the first 12,000 characters of PRDs of 17,000 to 23,000 and
-  failed them as "truncated mid-sentence". It now reads up to 24,000, and is told when a document goes on past its
-  share ([autonomous-agents.md](docs/autonomous-agents.md)).
-
+- **An agent's final review and persona panel read each artifact whole:** the final review read the first 12,000
+  characters of PRDs of 17,000 to 23,000 (and 20,000 of a PR/FAQ, 12,000 of a prototype) and failed them as
+  "truncated mid-sentence". They now read the PR/FAQ, the PRD and the prototype whole within the reviewing model's
+  window budget, and are told, outside the DATA block, when one goes on past its share
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- The branded invitation email is back, per workspace (its own brand, design system and logo), with a 7-day temporary
+  password.
+- An engineering agent's Run now while a run is busy answers 409 (was 404).
+- An S3 import in a workspace (a source folder, an upload link, a reprocess) needs the `s3_import` plugin enabled
+  there (409 otherwise).
+- A workspace's admin can delete a Prioritization row whose project was deleted.
+- The engineering setup guide answers 409 `moved_into_default` for the deployment's once its engineering agents moved
+  into default, as every other engineering route does.
 
 ### Security
 
@@ -727,7 +743,25 @@ before deploying over 7.09.05 or earlier.
 - A feedback board's raw copy archived after an erasure changed its request or +1 is swept (every erasure change stamps
   `erased_at`, and the edit routes check after their archive), and an erasure that stops between its change and its
   second sweep leaves a guard the next erasure sweeps; both kept the erased address before.
-
+- WAF logs (opt-in, `-c enableWaf=true`) redact the URI path, the query string and the Referer header, beside
+  Authorization and Cookie: ballot, review-link, OAuth and email-token ids never reach the log.
+- Engineering, retention and review-link grants are held to `default` and one workspace id per pattern, or to named
+  attributes (`dynamodb:Attributes`).
+- The engineering board refuses to act on a workspace's run for a request naming no scope.
+- Domain APIs read a workspace's member and META rows only through the resolver's attributes (never a member's email or
+  name).
+- Changing a workspace's Radar Exa key checks the caller's role fresh, so an admin demoted moments before is refused.
+- A chat run uses, and counts its tokens to, only a workspace its caller is a verified member of.
+- The aggregates rebuild (Administration) no longer scans voc-aggregates: it lists the deployment's counters on the
+  counters index, as a workspace's (`ws_counter` = `COUNTERS`).
+- A participant's erasure by id (Participants) starts its feedback-board erasure through the settings API as the
+  admin who asked, so the engagement API can no longer write an erasure job; inside a workspace it now needs one of
+  the workspace's own admins, as every erasure does.
+- A run's tenets and knowledge-pack drafts are written by the engineering proposals writer, so the runtime can no
+  longer replace a tenets or pack counter (and drop an acceptance or approval); the bus router and report builder
+  are denied the learning, repository, run-routing, write-claim and cache rows.
+- The Radar brand guard of a workspace has a partition of its own, so the Radar API can no longer write over a
+  source's config list; a guard written before keeps working until the next brand-list save moves it.
 
 ### Upgrade notes
 
@@ -939,6 +973,10 @@ before deploying over 7.09.05 or earlier.
   8.00.00 deploy, or the TTL turns off. Deploy credentials need `ssm:GetParameter` on `/[<prefix>-]voc/projects/ttl`.
 - **Engineering token connections:** existing fine-grained tokens keep working; for issue comments and labels, replace
   the token with one that also has Issues (Read and write).
+- **The deployment's counter rebuild waits for a layout stamp:** after the upgrade, voc-retention stamps the
+  deployment's older counter rows on its own (two daily windows, at least 12 hours apart). Until then a rebuild of the
+  deployment's counters ends failed with "The deployment's counters are still being listed for the rebuild": start it
+  again a day or two later. Workspace rebuilds and new deployments are not affected.
 
 
 ## [7.09.05] - 2026-12-24
