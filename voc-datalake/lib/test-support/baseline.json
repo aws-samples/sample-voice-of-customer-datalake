@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "4b608d2b2e6880ae95926a05fe1a42dd6ec70ae5e197fc7f482f9adf22aea665",
+      "templateSha256": "9e491f6ad441e812571fa0a5ba0a266a49b8a9cb5e0d3a4c6f2778ac6f53f5eb",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -84,7 +84,6 @@
         "policyResources": [
           "arn:aws:cloudwatch:us-east-1:111111111111:alarm:voc-alerts-<AWS::AccountId>-<AWS::Region>-*",
           "arn:aws:dynamodb:us-east-1:111111111111:table/voc-watermarks-<AWS::AccountId>-<AWS::Region>",
-          "arn:aws:events:us-east-1:111111111111:event-bus/voc-engineering-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-app_reviews_android-schedule-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-app_reviews_ios-schedule-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-github_issues-schedule-<AWS::AccountId>-<AWS::Region>",
@@ -217,7 +216,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "06819ec017f80760e9920d4d68fb22e2b68653acd9caf67e720766c2b2ba1eb0",
+      "templateSha256": "056df67b0c9b09f172b5b0260fb8ba9887b643e0f9db1da926305ec0af5fa492",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -340,6 +339,7 @@
         ],
         "policyResources": [
           "arn:aws:dynamodb:us-east-1:111111111111:table/voc-watermarks-<AWS::AccountId>-<AWS::Region>",
+          "arn:aws:events:us-east-1:111111111111:event-bus/voc-engineering-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-aggregates-rebuild-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-category-reprocess-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:lambda:us-east-1:111111111111:function:voc-design-capture-<AWS::AccountId>-<AWS::Region>",
