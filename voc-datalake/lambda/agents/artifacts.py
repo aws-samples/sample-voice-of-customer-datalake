@@ -5,6 +5,9 @@ listed in ``POST /projects/{id}/chat-context`` as the agent. Text documents come
 back from that same call; a prototype's HTML is then read from its S3 key
 (``shared.prototypes.prototype_s3_key``) and reduced to its visible text plus
 structure hints, which is what a persona can react to.
+
+The text comes back whole (8.00.00: it was cut at 30,000 characters): each reader shares its own prompt's budget out
+(``agents.llm.prompt_budget``) and says so when one document passes it.
 """
 from __future__ import annotations
 
@@ -16,7 +19,6 @@ from agents.fields import dict_field
 from shared.aws import get_s3_client
 from shared.prototypes import prototype_s3_key
 
-MAX_ARTIFACT_CHARS = 30000
 _SKIPPED_TAGS = frozenset({'script', 'style', 'noscript', 'svg'})
 _BLOCK_TAGS = frozenset({'h1', 'h2', 'h3', 'h4', 'button', 'a', 'label', 'li', 'p', 'section',
                          'nav', 'header', 'footer', 'form', 'input', 'div'})
@@ -54,7 +56,7 @@ def visible_text(html: str) -> str:
     parser = _VisibleText()
     parser.feed(html)
     lines = [' '.join(line.split()) for line in ' '.join(parser.parts).split('\n')]
-    return '\n'.join(line for line in lines if line)[:MAX_ARTIFACT_CHARS]
+    return '\n'.join(line for line in lines if line)
 
 
 def _listed(context: dict, document_id: str) -> dict | None:
@@ -83,7 +85,7 @@ def load_text(project_id: str, document_id: str, claims: dict[str, str]) -> tupl
     content = document.get('content')
     if not isinstance(content, str) or not content.strip():
         raise ArtifactUnavailable('document has no content')
-    return document_type or 'document', content[:MAX_ARTIFACT_CHARS]
+    return document_type or 'document', content
 
 
 def personas_of(project_id: str, claims: dict[str, str]) -> tuple[str, list[dict]]:

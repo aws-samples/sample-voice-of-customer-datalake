@@ -19,7 +19,8 @@ from agents import store
 from agents.fields import dict_field
 from shared.converse import converse, with_thinking_headroom
 from shared.llm_json import first_json_object
-from shared.model_config import ALLOWED_MODEL_IDS
+from shared.model_config import ALLOWED_MODEL_IDS, context_window_tokens, surface_context_window_tokens
+from shared.prompt_budget import prompt_char_budget
 
 ROLE_SURFACES = {
     'orchestrator': 'agent_orchestrator',
@@ -37,6 +38,19 @@ def model_override(agent: dict, role: str) -> str | None:
     models = dict_field(agent, 'models')
     candidate = models.get(role)
     return candidate if isinstance(candidate, str) and candidate in ALLOWED_MODEL_IDS else None
+
+
+def window_tokens(agent: dict, role: str) -> int:
+    """The context window of the model ``role`` runs for ``agent``: its override's, else its surface's."""
+    override = model_override(agent, role)
+    return context_window_tokens(override) if override else surface_context_window_tokens(ROLE_SURFACES[role])
+
+
+def prompt_budget(agent: dict, role: str, *, max_tokens: int) -> int:
+    """Characters one prompt of ``role`` may fill (shared/prompt_budget.py), its answer of ``max_tokens`` and the
+    thinking headroom ``invoke`` adds reserved (8.00.00: what a review reads is sized by the model, not a literal)."""
+    return prompt_char_budget(window_tokens(agent, role),
+                              output_tokens=with_thinking_headroom(max_tokens, AGENT_THINKING_HEADROOM))
 
 
 def reserve(agent: dict, run_id: str) -> None:

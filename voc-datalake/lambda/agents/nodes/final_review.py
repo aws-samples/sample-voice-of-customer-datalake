@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Final
 
-from agents import artifacts, context_blocks
+from agents import artifacts, context_blocks, llm
 from agents.conductor.planning import objections_text
 from agents.nodes.base import NodeContext, NodeFailure, done
+from shared.prompt_budget import document_shares
 
 CHECKLIST = (
     'The PR/FAQ addresses the aggregated customer problems and cites evidence.',
@@ -27,27 +28,39 @@ SYSTEM = (
 )
 
 
-#: Characters of each artifact the reviewer reads, its heading included. The PRDs agents write run 17,000-23,000
-#: characters (8.00.00: at 12,000 every one ended mid-sentence, and the review failed it as "truncated").
-ARTIFACT_CHARS: Final = {'prfaq': 20000, 'prd': 24000, 'prototype': 12000}
-#: Said after a clipped artifact (outside its DATA block: it is the platform's, not the document's).
-CLIPPED_NOTE: Final = ('(The {label} above is clipped for this review: its first {shown:,} of {total:,} characters. It continues '
-                'past that point: do not judge it truncated.)')
+#: The reviewer's answer, in tokens (its thinking headroom is added by agents/llm.py).
+ANSWER_TOKENS: Final = 1500
+#: The artifacts the reviewer reads, in prompt order.
+REVIEWED: Final = ('prfaq', 'prd', 'prototype')
 
 
-def _artifact_block(ctx: NodeContext, kind: str) -> str:
-    document_id = ctx.document(kind)
-    if not document_id:
-        return ''
-    try:
-        _, text = artifacts.load_text(ctx.require_project(), document_id, ctx.claims)
-    except artifacts.ArtifactUnavailable:
-        return f'({kind} unavailable)'
-    heading, limit = f'{kind.upper()}:\n', ARTIFACT_CHARS[kind]
-    block = context_blocks.wrap('artifact', f'{heading}{text}', limit)
-    if len(heading) + len(text) <= limit:
-        return block
-    return f'{block}\n{CLIPPED_NOTE.format(label=kind.upper(), shown=limit - len(heading), total=len(text))}'
+def _artifact_texts(ctx: NodeContext) -> dict[str, str | None]:
+    """Each reviewed artifact the run has: its whole text, or None when it cannot be read."""
+    texts: dict[str, str | None] = {}
+    for kind in REVIEWED:
+        document_id = ctx.document(kind)
+        if not document_id:
+            continue
+        try:
+            texts[kind] = artifacts.load_text(ctx.require_project(), document_id, ctx.claims)[1]
+        except artifacts.ArtifactUnavailable:
+            texts[kind] = None
+    return texts
+
+
+def _artifact_blocks(texts: dict[str, str | None], budget: int) -> dict[str, str]:
+    """Each artifact's block (8.00.00): whole within ``budget``, shared fairly only when they pass it together, a cut
+    one followed by its note outside the fence (agents/context_blocks.py ``document_block``)."""
+    readable = {kind: text for kind, text in texts.items() if text is not None}
+    headings = {kind: f'{kind.upper()}:\n' for kind in readable}
+    blocks = {kind: f'({kind} unavailable)' for kind, text in texts.items() if text is None}
+    room = (sum(context_blocks.document_room(kind.upper()) for kind in readable)
+            + sum(len(placeholder) + len(context_blocks.BLOCK_SEPARATOR) for placeholder in blocks.values()))
+    shares = document_shares([context_blocks.fenced_length(headings[k], t) for k, t in readable.items()],
+                             budget - room)
+    for (kind, text), share in zip(readable.items(), shares, strict=True):
+        blocks[kind] = context_blocks.document_block('artifact', kind.upper(), headings[kind], text, share)
+    return blocks
 
 
 def start(ctx: NodeContext) -> dict:
@@ -57,21 +70,26 @@ def start(ctx: NodeContext) -> dict:
     checklist = '\n'.join(f'- {item}' for item in CHECKLIST)
     if ctx.node.instructions:
         checklist += f'\n- {ctx.node.instructions[:2000]}'
-    prompt = context_blocks.join_blocks(
+    before = (
         context_blocks.company_context(),
         context_blocks.design_system(),
         # Company memories (the agent principal recalls company scope only).
         context_blocks.memories(ctx.claims, ctx.aggregate_text(800), project_id),
         context_blocks.wrap('reviews', ctx.aggregate_text(),
                             4000),  # pragma: no mutate  aggregate_text() is already clipped to 4000 in base.py
-        _artifact_block(ctx, 'prfaq'),
-        _artifact_block(ctx, 'prd'),
-        _artifact_block(ctx, 'prototype'),
+    )
+    after = (
         context_blocks.wrap('artifact', 'Remaining persona objections:\n' + (objections_text(verdicts) or 'none'), 4000),
         f'Checklist:\n{checklist}',
         'Return the JSON object now.',
     )
-    answer = ctx.ask_json(prompt, system_prompt=SYSTEM, max_tokens=1500)
+    # (8.00.00) The artifacts come whole, within what the model's window leaves beside the other blocks: they were
+    # cut at 20,000 / 12,000 (then 24,000) / 12,000 characters, and a cut PRD was failed as "truncated mid-sentence".
+    budget = llm.prompt_budget(ctx.agent, ctx.node.role, max_tokens=ANSWER_TOKENS)
+    others = len(context_blocks.join_blocks(*before, *after)) + len(context_blocks.BLOCK_SEPARATOR)
+    blocks = _artifact_blocks(_artifact_texts(ctx), budget - others)
+    prompt = context_blocks.join_blocks(*before, *(blocks.get(kind, '') for kind in REVIEWED), *after)
+    answer = ctx.ask_json(prompt, system_prompt=SYSTEM, max_tokens=ANSWER_TOKENS)
     if not answer or not isinstance(answer.get('pass'), bool):
         raise NodeFailure('the final review was not valid JSON')
     passed = answer['pass']

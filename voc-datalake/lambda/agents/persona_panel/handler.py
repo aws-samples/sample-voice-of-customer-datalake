@@ -109,6 +109,23 @@ def _consult(agent: dict, artifact_prompt: str, entry: tuple[str, dict]) -> dict
     return parse_verdict(text, persona)
 
 
+#: Said last in every persona's prompt.
+_VERDICT_NOW = 'Give your verdict as the JSON object now.'
+
+
+def _artifact_prompt(ctx: NodeContext, target: str, text: str, panel: list[tuple[str, dict]]) -> str:
+    """The prompt every persona reads: the conductor's brief, then the artifact whole within what the persona model's
+    window leaves (8.00.00: it was cut at 30,000 characters), a cut one followed by its note outside the fence. The
+    budget leaves room for the longest persona system prompt of the panel."""
+    message = context_blocks.wrap('conductor_message', ctx.envelope, 3000)
+    longest_system = max(len(persona_system_prompt(name, persona)) for name, persona in panel)
+    heading, label = f'{target.upper()}:\n', target.upper()
+    budget = (llm.prompt_budget(ctx.agent, 'persona', max_tokens=PERSONA_MAX_TOKENS) - longest_system
+              - len(context_blocks.join_blocks(message, _VERDICT_NOW)) - context_blocks.document_room(label))
+    block = context_blocks.document_block('artifact', label, heading, text, budget)
+    return context_blocks.join_blocks(message, block, _VERDICT_NOW)
+
+
 def review(ctx: NodeContext) -> dict:
     target = ctx.param('target', 'prfaq')
     if target not in REVIEW_TARGETS:
@@ -124,11 +141,7 @@ def review(ctx: NodeContext) -> dict:
     panel = _panel(ctx, project_id)
     if not panel:
         raise NodeFailure('no personas are available for the review')
-    artifact_prompt = context_blocks.join_blocks(
-        context_blocks.wrap('conductor_message', ctx.envelope, 3000),
-        context_blocks.wrap('artifact', f'{target.upper()}:\n{text}', artifacts.MAX_ARTIFACT_CHARS),
-        'Give your verdict as the JSON object now.',
-    )
+    artifact_prompt = _artifact_prompt(ctx, target, text, panel)
     for _ in panel:  # reserve on this thread: the budget write is not thread-safe
         llm.reserve(ctx.agent, ctx.run_id)
     # each persona in a copy of this thread's context: its call reads the run's workspace picks and is counted to it

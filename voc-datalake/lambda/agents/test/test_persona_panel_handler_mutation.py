@@ -30,7 +30,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agents import artifacts, context_blocks
+from agents import artifacts, context_blocks, llm
 from agents.graph import Node
 from agents.nodes.base import NodeContext, NodeFailure
 from agents.persona_panel import handler as panel
@@ -317,13 +317,28 @@ class TestReviewPlumbing:
         prompt = seams['invoke'].call_args.args[2]
         assert prompt.startswith('<conductor_message>\n' + 'e' * 3000 + '\n</conductor_message>')
 
-    def test_the_artifact_is_clipped_to_the_artifact_limit(self, seams):
-        seams['load_text'].return_value = ('prfaq', 'a' * artifacts.MAX_ARTIFACT_CHARS)
+    def test_a_150k_artifact_reaches_every_persona_whole_on_a_1m_window(self, seams):
+        # (8.00.00) it was cut at 30,000 characters
+        seams['load_text'].return_value = ('prfaq', 'a' * 150_000)
 
         panel.review(_ctx())
 
         prompt = seams['invoke'].call_args.args[2]
-        assert ('<artifact>\nPRFAQ:\n' + 'a' * (artifacts.MAX_ARTIFACT_CHARS - len('PRFAQ:\n')) + '\n</artifact>') in prompt
+        assert '<artifact>\nPRFAQ:\n' + 'a' * 150_000 + '\n</artifact>\n\nGive your verdict' in prompt
+        assert 'clipped for this prompt' not in prompt
+
+    def test_an_artifact_larger_than_the_window_budget_is_cut_and_says_so(self, seams, crew_context_window):
+        crew_context_window.return_value = 32_000  # a small custom model
+        seams['load_text'].return_value = ('prfaq', 'a' * 150_000)
+
+        panel.review(_ctx())
+
+        prompt = seams['invoke'].call_args.args[2]
+        system = seams['invoke'].call_args.kwargs['system_prompt']
+        budget = llm.prompt_budget(AGENT, 'persona', max_tokens=panel.PERSONA_MAX_TOKENS)
+        assert '\n</artifact>\n(The PRFAQ above is clipped for this prompt: its first ' in prompt
+        assert 'of 150,000 characters. It continues past that point: do not judge it truncated.)' in prompt
+        assert len(prompt) + len(system) <= budget
 
     @pytest.mark.usefixtures('seams')
     def test_three_workers_consult_the_panel(self):

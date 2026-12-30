@@ -47,6 +47,18 @@ def _create_table(name: str):
                               index_attributes=('gsi1pk', 'gsi1sk'))
 
 
+#: The window every crew role's default model has (Opus 5.5 and Sonnet 5.5: shared/model_config.py).
+CREW_CONTEXT_WINDOW_TOKENS = 1_000_000
+
+
+@pytest.fixture(autouse=True)
+def crew_context_window():
+    """Pin the window a review's budget reads (agents/llm.py ``window_tokens``), so no test resolves the live model
+    from the settings table; a test that sizes a small window patches it again."""
+    with patch('agents.llm.surface_context_window_tokens', return_value=CREW_CONTEXT_WINDOW_TOKENS) as window:
+        yield window
+
+
 @pytest.fixture
 def tables():
     import shared.aws

@@ -14,6 +14,7 @@ from shared.aws import get_dynamodb_resource
 from shared.company_context import company_context_block as _company_context_block
 from shared.company_context import design_system_block as _design_system_block
 from shared.logging import logger
+from shared.prompt_budget import clipped_note, note_room
 from shared.prompt_safety import neutralise_tags
 from shared.tables import optional_aggregates_table
 
@@ -94,5 +95,31 @@ def wrap(tag: str, text: str, limit: int) -> str:
     return f'<{tag}>\n{safe}\n</{tag}>'
 
 
+#: What join_blocks puts between two blocks.
+BLOCK_SEPARATOR = '\n\n'
+
+
+def fenced_length(heading: str, text: str) -> int:
+    """Characters ``document_block`` would fence for ``heading`` + ``text`` (DATA tags defused first)."""
+    return len(neutralise_tags(f'{heading}{text}'))
+
+
+def document_room(label: str, tag: str = 'artifact') -> int:
+    """What one ``document_block`` adds to its text at most: the ``<tag>`` fence, the separator join_blocks puts
+    after it and a clipped note naming ``label``."""
+    return len(f'<{tag}>\n\n</{tag}>') + len(BLOCK_SEPARATOR) + note_room(label)
+
+
+def document_block(tag: str, label: str, heading: str, text: str, chars: int) -> str:
+    """``heading`` + ``text`` inside ``<tag>`` (DATA tags defused), its first ``chars`` characters; when that cuts it,
+    the note after the fence, in the platform's words (shared/prompt_budget.py ``clipped_note``), so the reader does
+    not judge it truncated (8.00.00)."""
+    safe = neutralise_tags(f'{heading}{text}')
+    shown = max(chars, 0)
+    block = f'<{tag}>\n{safe[:shown]}\n</{tag}>'
+    note = clipped_note(label, max(shown - len(heading), 0), len(safe) - len(heading))
+    return f'{block}\n{note}' if shown < len(safe) else block
+
+
 def join_blocks(*blocks: str) -> str:
-    return '\n\n'.join(b for b in blocks if b)
+    return BLOCK_SEPARATOR.join(b for b in blocks if b)

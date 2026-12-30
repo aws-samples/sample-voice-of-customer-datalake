@@ -25,7 +25,8 @@ import pytest
 from agents import artifacts
 
 CLAIMS = {'sub': 'agent:ag_1'}
-LIMIT = 30000
+#: (8.00.00) The text comes back whole: a prototype's visible text of 150,000 characters, a PRD of 23,000.
+LONG = 150_000
 
 
 class TestVisibleTextLayout:
@@ -47,12 +48,9 @@ class TestVisibleTextLayout:
     def test_character_references_are_decoded(self):
         assert artifacts.visible_text('Fish &amp; Chips &lt;3') == 'Fish & Chips <3'
 
-    def test_the_text_is_clipped_to_the_limit(self):
-        text = artifacts.visible_text('x' * (LIMIT + 5))
-        assert len(text) == LIMIT
-
-    def test_text_at_the_limit_is_kept_whole(self):
-        assert artifacts.visible_text('y' * LIMIT) == 'y' * LIMIT
+    def test_a_long_prototype_s_text_is_kept_whole(self):
+        # (8.00.00) no 30,000-character cut here: each reader budgets its own prompt (agents/llm.py prompt_budget)
+        assert artifacts.visible_text('y' * LONG) == 'y' * LONG
 
 
 class TestControlsAreLabelled:
@@ -133,12 +131,12 @@ class TestLoadTextRefusals:
 
 
 class TestLoadTextDocuments:
-    def test_the_first_listed_match_is_returned_clipped(self, chat_context):
+    def test_the_first_listed_match_is_returned_whole(self, chat_context):
         chat_context.return_value = {'documents': [
-            {'document_id': 'd1', 'document_type': 'prfaq', 'content': 'z' * (LIMIT + 1)},
+            {'document_id': 'd1', 'document_type': 'prfaq', 'content': 'z' * LONG},
             {'document_id': 'd1', 'document_type': 'prd', 'content': 'second'},
         ]}
-        assert artifacts.load_text('p1', 'd1', CLAIMS) == ('prfaq', 'z' * LIMIT)
+        assert artifacts.load_text('p1', 'd1', CLAIMS) == ('prfaq', 'z' * LONG)
 
     @pytest.mark.parametrize('document_type', [None, ''])
     def test_a_document_without_a_type_is_a_document(self, chat_context, document_type):

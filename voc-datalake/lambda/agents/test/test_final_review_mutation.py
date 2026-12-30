@@ -8,7 +8,8 @@ everything else unobserved:
 * the PROMPT the reviewer reads — the six fixed checklist items word for word,
   the node's own instructions appended as a seventh (clipped to 2,000
   characters), the block order, the ``<reviews>`` / ``<artifact>`` fences, the
-  ``PRFAQ:`` / ``PROTOTYPE:`` headings, the 20,000 / 12,000 / 4,000 clips, the
+  ``PRFAQ:`` / ``PROTOTYPE:`` headings, the 4,000 clips (since 8.00.00 the artifacts are read whole within the
+  model's budget: TestEveryClipIsExact), the
   ``(prfaq unavailable)`` placeholder and the ``none`` fallback for objections;
 * the SYSTEM prompt (JSON contract + data notice) and the 1,500-token budget;
 * the verdict handling — a non-JSON or non-boolean ``pass`` raises the one
@@ -21,11 +22,12 @@ Every expectation here is the literal string, number or dict the module emits.
 from __future__ import annotations
 
 import json
+import re
 from unittest.mock import patch
 
 import pytest
 
-from agents import artifacts
+from agents import artifacts, llm
 from agents.graph import Node
 from agents.nodes import final_review
 from agents.nodes.base import NodeContext, NodeFailure
@@ -155,30 +157,49 @@ class TestThePromptIsBuiltBlockByBlock:
 
 
 class TestEveryClipIsExact:
-    @pytest.mark.parametrize(('kind', 'heading', 'limit'), [
-        ('prfaq', 'PRFAQ', 20000),
-        ('prd', 'PRD', 24000),
-        ('prototype', 'PROTOTYPE', 12000),
+    @pytest.mark.parametrize(('kind', 'length'), [
+        ('prfaq', 16_000), ('prd', 23_000), ('prototype', 150_000),
     ])
-    def test_each_artifact_is_clipped_to_its_own_limit(self, ask, kind, heading, limit):
+    def test_each_artifact_is_read_whole_on_a_1m_window(self, ask, kind, length):
+        # (8.00.00) it was cut at 20,000 / 12,000 (then 24,000) / 12,000 characters, and a cut PRD failed as "truncated"
         ctx = _ctx({'project_id': PROJECT, 'documents': {kind: 'd1'}})
-        with patch('agents.artifacts.load_text', side_effect=_texts(d1='x' * (limit + 1))):
+        with patch('agents.artifacts.load_text', side_effect=_texts(d1='x' * length)):
             final_review.start(ctx)
-        block = f'<artifact>\n{heading}:\n' + 'x' * (limit - len(heading) - 2) + '\n</artifact>'
-        assert block in _prompt(ask)
-        assert 'x' * (limit - len(heading) - 1) not in _prompt(ask)
-        # (8.00.00) the reviewer is told the document goes on, outside its DATA block: a clipped PRD is not "truncated"
-        note = (f'(The {heading} above is clipped for this review: its first {limit - len(heading) - 2:,} of '
-                f'{limit + 1:,} characters. It continues past that point: do not judge it truncated.)')
-        assert f'{block}\n{note}\n\n' in _prompt(ask)
+        assert f'<artifact>\n{kind.upper()}:\n' + 'x' * length + '\n</artifact>' in _prompt(ask)
+        assert 'clipped for this prompt' not in _prompt(ask)
 
-    @pytest.mark.parametrize('kind', ['prfaq', 'prd', 'prototype'])
-    def test_an_artifact_that_fits_carries_no_clipping_note(self, ask, kind):
-        limit = final_review.ARTIFACT_CHARS[kind]
-        ctx = _ctx({'project_id': PROJECT, 'documents': {kind: 'd1'}})
-        with patch('agents.artifacts.load_text', side_effect=_texts(d1='x' * (limit - len(kind) - 2))):
+    def test_all_three_whole_together(self, ask):
+        ctx = _ctx({'project_id': PROJECT, 'documents': {'prfaq': 'f', 'prd': 'd', 'prototype': 'p'}})
+        with patch('agents.artifacts.load_text', side_effect=_texts(f='f' * 16_000, d='d' * 23_000, p='p' * 150_000)):
             final_review.start(ctx)
-        assert 'clipped for this review' not in _prompt(ask)
+        for kind, text in (('PRFAQ', 'f' * 16_000), ('PRD', 'd' * 23_000), ('PROTOTYPE', 'p' * 150_000)):
+            assert f'<artifact>\n{kind}:\n{text}\n</artifact>' in _prompt(ask)
+
+    def test_an_artifact_larger_than_the_budget_is_cut_and_the_note_follows_the_fence(self, ask, crew_context_window):
+        crew_context_window.return_value = 32_000  # a small custom model: 32,000 characters for the whole prompt
+        ctx = _ctx({'project_id': PROJECT, 'documents': {'prd': 'd1'}})
+        with patch('agents.artifacts.load_text', side_effect=_texts(d1='x' * 150_000)):
+            final_review.start(ctx)
+        prompt = _prompt(ask)
+        match = re.search(r'<artifact>\nPRD:\n(x+)\n</artifact>\n\(The PRD above is clipped for this prompt: its first '
+                          r'([\d,]+) of 150,000 characters\. It continues past that point: do not judge it truncated\.\)'
+                          r'\n\n', prompt)
+        assert match is not None
+        assert len(match.group(1)) == int(match.group(2).replace(',', ''))
+        assert len(prompt) <= llm.prompt_budget(AGENT, 'reviewer', max_tokens=final_review.ANSWER_TOKENS)
+
+    def test_two_large_artifacts_share_the_budget_fairly_and_a_short_one_stays_whole(self, ask, crew_context_window):
+        crew_context_window.return_value = 32_000
+        ctx = _ctx({'project_id': PROJECT, 'documents': {'prfaq': 'f', 'prd': 'd', 'prototype': 'p'}})
+        with patch('agents.artifacts.load_text', side_effect=_texts(f='f' * 2_000, d='d' * 90_000, p='p' * 90_000)):
+            final_review.start(ctx)
+        prompt = _prompt(ask)
+        assert '<artifact>\nPRFAQ:\n' + 'f' * 2_000 + '\n</artifact>\n\n' in prompt
+        shown = {kind: int(n.replace(',', '')) for kind, n in re.findall(
+            r'\(The (PRD|PROTOTYPE) above is clipped for this prompt: its first ([\d,]+) of 90,000', prompt)}
+        assert set(shown) == {'PRD', 'PROTOTYPE'}
+        assert abs(shown['PRD'] - shown['PROTOTYPE']) <= len('PROTOTYPE')  # equal shares, headings included
+        assert len(prompt) <= llm.prompt_budget(AGENT, 'reviewer', max_tokens=final_review.ANSWER_TOKENS)
 
     def test_the_objection_block_is_clipped_to_4000_characters(self, ask):
         verdicts = [{'name': f'P{i:02d}', 'score': 1, 'objections': ['o' * 400]} for i in range(12)]
