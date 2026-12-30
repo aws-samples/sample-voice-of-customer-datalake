@@ -343,10 +343,11 @@ before deploying over 7.09.05 or earlier.
 - **Runtime alarms** `aggregates-mismatch`, `engineering-pull-request-unrecorded`, `plugin-secrets-refused`,
   `api-4xx-rate` and `retention-failures` (a retention run that died), with the retention runs' alarm also reading the
   worker's Lambda errors ([deployment.md](docs/deployment.md)).
-- **Expiring project rows** (`-c enableProjectsTtl=true`, off by default,
-  [deployment.md](docs/deployment.md#enableprojectsttl)): voc-projects expires review links 30 days past their expiry,
-  their routing and registry rows and reviewers' daily rate rows, and each removal gets an `AUDIT#delete` record from
-  the table's stream.
+- **Expiring project rows** (`-c enableProjectsTtl`, on by default for a new deployment, off for an existing one until
+  it deploys `-c enableProjectsTtl=true`; VocCoreStack records the choice in SSM `/[<prefix>-]voc/projects/ttl`, so
+  later deploys keep it, [deployment.md](docs/deployment.md#enableprojectsttl)): voc-projects expires review links 30
+  days past their expiry, their routing and registry rows and reviewers' daily rate rows, and each removal gets an
+  `AUDIT#delete` record from the table's stream. A value other than `true` / `false` fails the synth.
 - **Operator scripts**, each a dry run until `--apply`: `rebuild_radar_counters.py` ([radar.md](docs/radar.md)),
   `replay_stream_failures.py` ([processing-pipeline.md](docs/processing-pipeline.md)), `remove_orphan_ballots.py`
   ([prioritization.md](docs/prioritization.md)), `orphan_secret_keys.py`, which writes under the shared secret's
@@ -519,8 +520,8 @@ before deploying over 7.09.05 or earlier.
   design secrets, the identity pool kept for a 7.x import, the review registries marker reset, the retired shared
   plugin secret on workspaces, the cut-over hold schedules); the engineering agents and the voice personas are off
   in a workshop (their code lives in the CDK bootstrap bucket and image repository, which a Workshop account does not
-  have); `-c workspacesNative=true` is given, as a fresh deployment resolves it. Every other deployment's templates
-  are unchanged ([deployment.md](docs/deployment.md#workshop-studio-artifacts)).
+  have); `-c workspacesNative=true` and `-c enableProjectsTtl=true` are given, as a fresh deployment resolves them.
+  Every other deployment's templates are unchanged ([deployment.md](docs/deployment.md#workshop-studio-artifacts)).
 - **Feedback is keyed by its source alone:** `SOURCE#<source_platform>` (a workspace's
   `WS#<ws>#SOURCE#<source_platform>`), never the brand, so changing `brandName` no longer splits a source's reviews
   across partitions; the brand is a label on the review
@@ -918,6 +919,9 @@ before deploying over 7.09.05 or earlier.
   each workspace: to get the PRD, add a **Write the PRD** step in the workflow editor between the PR/FAQ's persona
   review (`agreed`) and **Build the prototype**.
 - A PR/FAQ or PRD job running during the deploy saves without sentence citations.
+- **Projects TTL on an existing deployment:** it stays off. Run `scan_projects_ttl.py`, then deploy once with
+  `-c enableProjectsTtl=true`. A deployment that already ran with `-c enableProjectsTtl=true` passes it on its first
+  8.00.00 deploy, or the TTL turns off. Deploy credentials need `ssm:GetParameter` on `/[<prefix>-]voc/projects/ttl`.
 
 
 ## [7.09.05] - 2026-12-24
