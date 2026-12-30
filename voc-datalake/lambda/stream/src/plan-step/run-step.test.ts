@@ -333,6 +333,14 @@ describe('preconditions, fallbacks and admin gating', () => {
       ]) expect(answer).toMatchObject({ status: 'failed', final: true });
     });
 
+    it('a missing output says why no retry is offered (the 8.00.00 live plan ended on the bare sentence)', async () => {
+      const missing = writeStep('build_prototype', { project_id: '{{s1.project_id}}', source_prfaq_id: '{{s5.document_id}}' }, { pack: 'project' });
+      expect(await runPlanStep(event(missing), harness().deps)).toMatchObject({
+        status: 'failed', final: true,
+        error: 'An earlier step did not record s1.project_id, s5.document_id. A retry would read the same outputs, so none is offered.',
+      });
+    });
+
     it('a failure before the write was built (the model) carries neither: its retry runs as planned', async () => {
       const free = writeStep('create_project', { name: 'Ancillaries', description: '{{free}}' });
       const result = await runPlanStep(event(free), harness(CREATED).deps);

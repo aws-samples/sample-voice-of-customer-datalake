@@ -163,11 +163,20 @@ async function attempt(deps: PlanStepDeps, c: WriteContext, toolName: string, ar
   }
 }
 
+/**
+ * A reference to an output no earlier step recorded: final, so the person reads why no retry is offered (it would read
+ * the same stored outputs; the 8.00.00 live run's plan ended with only the first sentence). The validators refuse a
+ * reference to an output its step never records (plan/step-outputs.ts), so this is left for an answer that lacked it.
+ */
+function missingOutputError(missing: string): string {
+  return `An earlier step did not record ${missing}. A retry would read the same outputs, so none is offered.`;
+}
+
 async function decide(deps: PlanStepDeps, c: WriteContext, tool: ClientToolDefinition): Promise<PlanStepResult> {
   const approved = approvedArgs(tool, c);
   if (approved !== undefined) return attempt(deps, c, tool.name, approved);
   const resolution = resolveReferences(c.event.step.write.args, c.event.resolved, c.event.think_outputs);
-  if (!resolution.ok) return finalFailure(`An earlier step did not record ${resolution.missing}.`);
+  if (!resolution.ok) return finalFailure(missingOutputError(resolution.missing));
   const final = await filledArgs(deps, c, resolution.args);
   const parsed = tool.argsSchema?.safeParse(final);
   if (parsed === undefined) return finalFailure(`${tool.name} has no argument schema.`);
