@@ -28,4 +28,22 @@ describe('the chat\'s agent reads, over the agents API\'s own answers', () => {
     expect(runs).toMatchObject({ runs: [{ run_id: 'ar_1' }] });
     expect(run).toMatchObject({ events: [{ seq: 1, kind: 'node_started' }] });
   });
+
+  it("get_agent_run shows a run's decision state and the AI judge's (8.00.00)", async () => {
+    const judge = { by: 'ai_judge', status: 'recommended', decision: 'accept', rationale: 'Minor objections only.' };
+    const deps = fakeDeps({
+      'GET /agents/ag_bug/runs/ar_1': { run: {
+        run_id: 'ar_1', status: 'needs_human', actions: ['accept', 'stop'], judge, judge_decisions: 1,
+        needs_human: { reason: 'no_fail_path', node_id: 'final', node_title: 'Final review', judge },
+        decision: null,
+      } },
+      'GET /agents/ag_bug/runs/ar_1/events': { items: [{ seq: 4, kind: 'decision', summary: 'The AI judge recommends', judge }] },
+    });
+    const ctx = fakeContext('agent', { agentId: 'ag_bug' });
+    const run = JSON.parse((await serverTool(deps, 'get_agent_run').execute({ run_id: 'ar_1', include_events: true }, ctx)).content) as unknown;
+    expect(run).toMatchObject({
+      run: { needs_human: { reason: 'no_fail_path', judge }, judge, judge_decisions: 1, actions: ['accept', 'stop'] },
+      events: [{ seq: 4, kind: 'decision', judge }],
+    });
+  });
 });

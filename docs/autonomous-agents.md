@@ -1087,6 +1087,11 @@ change; or why a person decides (no usable answer, its extra rounds spent, the o
 judge closed says "Decided by the AI judge: …" with its rationale, and one it took past a gate shows that decision.
 Home's decision cards show the same line. The decision email stays as it is (no model output in an email).
 
+**Readers.** The global MCP server's `agents_get_run` answers the run view as it is, so it carries `needs_human.judge`,
+`decision.by`, `judge` and `judge_decisions`; the assistant's `get_agent_run` / `list_agent_runs` now list the run's
+decision state (`needs_human`, `decision`, `actions`, `judge`, `judge_decisions`) and each journal event's `judge`. No
+tool writes the option or a judge's decision (a person decides through the Runs tab, as before).
+
 ### Email when a run waits (8.00.00, G258)
 
 The owner's decision: email for one thing only, a run that enters `needs_human`, opt-in per person, and only on a

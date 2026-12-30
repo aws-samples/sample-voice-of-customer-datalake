@@ -23,11 +23,13 @@ const AGENT_LIST_FIELDS = [
 const AGENT_FIELDS = [
   ...AGENT_LIST_FIELDS, 'instructions', 'personas', 'models', 'budget', 'created_at',
 ] as const;
+// (8.00.00) A run's decision state: why it waits (`needs_human`, with the AI judge's recommendation as `judge`), the
+// decision taken (`decision.by`: `ai_judge` for the AI judge's), and the AI judge's last call (`judge`); read only.
 const RUN_FIELDS = [
   'run_id', 'agent_id', 'status', 'trigger', 'started_at', 'finished_at', 'project_id', 'current_node_id',
-  'model_calls', 'error',
+  'model_calls', 'error', 'needs_human', 'decision', 'actions', 'judge', 'judge_decisions',
 ] as const;
-const EVENT_FIELDS = ['seq', 'at', 'kind', 'node_id', 'role', 'summary', 'ref'] as const;
+const EVENT_FIELDS = ['seq', 'at', 'kind', 'node_id', 'role', 'summary', 'ref', 'judge'] as const;
 
 const MAX_RUNS = 50;
 const DEFAULT_RUNS = 10;
