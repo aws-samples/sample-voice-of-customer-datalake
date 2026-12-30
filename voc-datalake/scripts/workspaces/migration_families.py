@@ -231,6 +231,11 @@ FORMS: Final[tuple[Form, ...]] = (
     # the feedback re-key's mark (shared/feedback_rekey.py, 8.00.00, G22/G23): the deployment's own, kept, like the
     # review-date mark; with ``all_scopes`` it holds for default too, else default is re-keyed and marked by its own run
     *_forms(_AGG, KEPT, 'platform', 'FEEDBACK_REKEY'),
+    # (8.00.00, G92) the operator's one-off record of the source of each JSON upload of before 8.00.00
+    # (scripts/retention/attribute_json_uploads.py, jobs/retention/orphan_uploads.py ``ledger_row``): the deployment's
+    # own partition, keyed by a file's whole key (a workspace's under ``ws/{ws}/``) and holding a source id, no row's
+    # content; kept, never moved: a record names one file, so it never stands for default's copy of it
+    *_forms(_AGG, KEPT, 'json_upload_sources', 'UPLOAD_SOURCE'),
     # (8.00.00, G113) the layout backfills' progress, one row per step (jobs/retention/layout_backfills.py): the
     # deployment's own control rows (keys, times and counts, no person's data), never moved; the marks they lead to
     # are voc-agents' (shared/plans_store.py)
