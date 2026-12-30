@@ -11,9 +11,12 @@ trigger (Cognito neither stores nor returns it), and only an admin API caller ca
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from shared.project_access import claims_from_event
+
+if TYPE_CHECKING:
+    from shared.workspace import WorkspaceContext
 
 __all__ = ['invitation_metadata']
 
@@ -31,16 +34,16 @@ def _inviter(event: Mapping[str, Any]) -> str:
     return next((c for c in (name, full) if c and '@' not in c), '')[:MAX_NAME_CHARS]
 
 
-def invitation_metadata(event: Mapping[str, Any], *, workspace_id: str | None = None,
-                        workspace_name: str = '') -> dict[str, dict[str, str]]:
-    """``{'ClientMetadata': {...}}`` for ``AdminCreateUser``: the inviter's name when the token has one, and the
-    workspace (id and name) for a workspace's invitation; ``{}`` when there is nothing to pass."""
+def invitation_metadata(event: Mapping[str, Any], *, workspace: WorkspaceContext | None = None) -> dict[str, dict[str, str]]:
+    """``{'ClientMetadata': {...}}`` for ``AdminCreateUser``: the inviter's name when the token has one, and, for a
+    workspace's invitation, the workspace the request resolved (``workspace``: its id and name, never an id a body
+    sent); ``{}`` when there is nothing to pass."""
     metadata: dict[str, str] = {}
     inviter = _inviter(event)
     if inviter:
         metadata['invited_by'] = inviter
-    if workspace_id:
-        metadata['workspace_id'] = workspace_id
-        if workspace_name.strip():
-            metadata['workspace_name'] = workspace_name.strip()[:MAX_NAME_CHARS]
+    if workspace is not None:
+        metadata['workspace_id'] = workspace.ws
+        if workspace.name.strip():
+            metadata['workspace_name'] = workspace.name.strip()[:MAX_NAME_CHARS]
     return {'ClientMetadata': metadata} if metadata else {}

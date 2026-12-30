@@ -66,12 +66,17 @@ PARTICIPANTS = 'participants'
 #: Moved under ``WS#{ws}#`` in phase 3 (decision 6: everything per workspace).
 WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     # Moved under its workspace; the deployment's row (a request with no workspace, the engagement API) is spelled
-    # once, in engagement_config.py.
-    'brand': frozenset({'lambda/shared/engagement_config.py'}),
+    # once, in engagement_config.py. (8.00.00, the PR #606 review's cdk-03) Also the invitation email's trigger, a
+    # self-contained Lambda that cannot import shared/ (lambda/auth/user_messages.py: the deployment's row and a
+    # workspace's own), and the CDK that grants its GetItem on those keys alone (lib/stacks/core-auth-messages.ts).
+    'brand': frozenset({'lambda/shared/engagement_config.py', 'lambda/auth/user_messages.py',
+                        'lib/stacks/core-auth-messages.ts'}),
     # (memory_store.py's own spelling left in company context per workspace, part 2a: its objective alignment takes
     # the key from company_context.py.)
     'company_context': frozenset({'lambda/shared/company_context.py'}),
-    'design_system': frozenset({'lambda/shared/company_context.py', 'lib/stacks/design-capture.ts'}),
+    # (and, like the brand, the invitation email's self-contained trigger and its CDK grant: the PR #606 review)
+    'design_system': frozenset({'lambda/shared/company_context.py', 'lib/stacks/design-capture.ts',
+                                'lambda/auth/user_messages.py', 'lib/stacks/core-auth-messages.ts'}),
     'categories': frozenset({'lambda/shared/categories_key.py', 'lambda/shared/category_gate.py'}),
     'dimensions': frozenset({'lambda/shared/dimension_config.py'}),
     # Since 7.122.00 also the deployment's first-deploy seed of its default PII policy (an inline custom resource that

@@ -361,6 +361,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # take ws_repo; its two key spellings are pinned to shared's (test_project_keys.py), its grants to those keys
     # (core-engagement.test.ts).
     'lambda/auth/board_triggers.py': (3, {'Table': 3, 'get_projects_table': 2}),
+    # 8.00.00 (the PR #606 review's cdk-03, main's invitation email restored): the app pool's message trigger, a
+    # self-contained bundle (no `shared/`, as board_triggers.py): one Table (voc-aggregates, the brand and design system
+    # rows: the deployment's, or the invited workspace's own `WS#{ws}#SETTINGS#…`, its grant those keys alone,
+    # core-auth-messages.ts) and the logo's one presigned GET (the deployment's logo, or one under `ws/{ws}/`).
+    'lambda/auth/logo_signing.py': (3, {'generate_presigned_url': 1}),
+    'lambda/auth/user_messages.py': (3, {'Table': 1}),
     'lambda/briefing/handler.py': (3, {'Table': 1}),
     # 8.00.00 (3h-S10): the brief per workspace; its counter, date and urgency reads go through the layer (only the
     # category-sentiment counter's deployment spelling and the urgent reviews' batch read on the scope's view stay).

@@ -423,7 +423,7 @@ def add_workspace_member():  # a Response: the resolver validates a return annot
             audit_account_creation(table, context, actor, new.email)
 
         # The invitation email names the inviter and this workspace, and shows its brand (lambda/auth/user_messages.py).
-        invitation = invitation_metadata(event, workspace_id=context.ws, workspace_name=context.name)
+        invitation = invitation_metadata(event, workspace=context)
         account = find_or_create_account(get_cognito_idp_client(), _user_pool(), new.email,
                                          may_create=is_admin(event), before_create=before_create,
                                          invitation=invitation)
