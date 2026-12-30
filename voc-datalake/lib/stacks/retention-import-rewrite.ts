@@ -31,7 +31,7 @@ export const REWRITE_ROLE_ENV = 'IMPORT_REWRITE_ROLE_ARN';
 export function createImportRewriteRole(scope: Construct, worker: iam.Role, bucket: s3.IBucket,
   key: kms.IKey): iam.Role {
   const role = new iam.Role(scope, 'ImportRewriteRole', {
-    description: 'voc-retention: rewrites a workspace\'s S3 import original without an erased person\'s records',
+    description: 'The retention worker\'s rewrite of a workspace\'s S3 import original without an erased person\'s records',
     assumedBy: new iam.ArnPrincipal(worker.roleArn),
   });
   const objects = bucket.arnForObjects(`${WORKSPACE_IMPORT_ORIGINALS}*`);

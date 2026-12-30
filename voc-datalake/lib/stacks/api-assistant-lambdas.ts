@@ -396,7 +396,7 @@ export function createAssistantLambdas(
   // a VocCoreStack policy of its own (api-core-policies.ts), the role's inline policy being at its 70% size check; the
   // audit-row guard names that policy the writer of AUDIT#write#* and puts its other-partition Deny in it.
   corePolicyFor(ctx, agentsRole, AGENTS_WRITE_AUDIT_POLICY_ID,
-    'The Agents API\'s write audit rows (AUDIT#write#<day>) in voc-aggregates, put only')
+    'The Agents API\'s write audit rows (AUDIT#write#<day>) in the aggregates table, put only')
     .addStatements(writeAuditStatement(aggregatesTable));
   // The stack's key only through the services that encrypt what this role reads and writes with it (7.03.01 audit):
   // DynamoDB here, for voc-agents, the aggregates table and, with the engineering module, voc-engineering; S3 for the
