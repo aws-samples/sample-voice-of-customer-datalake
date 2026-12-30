@@ -26,8 +26,9 @@ every rule:
 * ``insights_get_adoption`` (7.70.00): ``GET /metrics/adoption``, the leadership view (docs/leadership-view.md):
   counts only, never a person; its time saved is an estimate the answer labels with its baselines and assumptions. The
   route is an administrator's, so the tool is ``admin_only`` (a token an administrator minted, live-checked per call,
-  never a project-pinned one) and reads the deployment's view: inside a workspace a credential is never an admin, and
-  the route refuses it.
+  never a project-pinned one). A token made in a workspace reads that workspace's view while its minter is still the
+  workspace's admin (``adoption_metrics_routes.require_adoption_reader``, the role read again strongly consistent); a
+  token made in no workspace reads the deployment's, for a deployment admin.
 
 No import tool: every CSV / JSON / paste / S3 import route is admin-only (the
 manual-import and S3-import handlers gate every route with
