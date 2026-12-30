@@ -82,9 +82,10 @@ export function logsEndpoints(fetchApi: FetchApi) {
     getLogsSummary: (days?: number) =>
       fetchApi<{ summary: LogsSummary; days: number }>(`/logs/summary?${buildSearchParams({ days })}`),
 
-    // Admin-only server-side (403 for anyone else): the panel queries only for admins.
-    getSystemLogs: async (params: SystemLogsParams): Promise<SystemLogs> =>
-      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`)),
+    // The deployment's view for its `admins` (default, also from a workspace's path: as before), or (8.00.00) a
+    // workspace's own lines for its admins (`'workspace'`: the request's X-Workspace-Id).
+    getSystemLogs: async (params: SystemLogsParams, scope: 'workspace' | 'deployment' = 'deployment'): Promise<SystemLogs> =>
+      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`, undefined, scope)),
 
     // The three diagnostics beside it are admin-only too (shared/system_*.py).
     getSystemRequest: async (params: SystemRequestParams): Promise<SystemRequest> =>

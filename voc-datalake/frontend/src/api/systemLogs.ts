@@ -9,6 +9,7 @@
  * No workspace's content is shown (lambda/shared/system_log_scope.py): a line that names a
  * workspace is left out and counted (`withheld_workspace_lines`), and a line that is not the
  * deployment's for sure shows its time, function, level and error type only (`withheld`).
+ * Inside a workspace (8.00.00, `scope: 'workspace'`) the route answers that workspace's own lines, for its admins.
  *
  * The search is asynchronous: an answer with `status: 'running'` carries a
  * `query_id` to poll with. Every answer is normalized through a lenient Zod

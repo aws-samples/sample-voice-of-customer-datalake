@@ -7,7 +7,7 @@
  * the groups: the failure queues and the environment; the download carries all of it.
  * @module pages/Settings/SystemLogsPanel
  */
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle, ChevronDown, Download, Info, Loader2, RefreshCw } from 'lucide-react'
@@ -16,7 +16,7 @@ import { Tooltip } from '../../components/Tooltip/Tooltip'
 import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { useIsAdmin } from '../../store/authStore'
 import { formatDateTime } from '../../utils/dateUtils'
-import { SYSTEM_LOG_FILTERS, canShowRequest, type SystemLogFilter, type SystemLogGroup, type SystemLogLevel } from '../../api/systemLogs'
+import { SYSTEM_LOG_FILTERS, canShowRequest, type SystemLogFilter, type SystemLogGroup, type SystemLogLevel, type SystemLogs } from '../../api/systemLogs'
 import { LogsEmptyState } from './SourceLogList'
 import { SettingsNotice } from './SettingsNotice'
 import { formatTimestamp } from './logsFormat'
@@ -45,41 +45,51 @@ function shownMessage(group: SystemLogGroup, note: string): string {
   return group.message === '' ? note : `${group.message} — ${note}`
 }
 
-export default function SystemLogsPanel({ days }: { readonly days: number }) {
+/** Whose lines the panel reads (8.00.00): the deployment's, for its `admins` (Administration → System → Logs), or
+ *  the current workspace's own, for its admins (Workspace settings → Logs; `GET /logs/system` with X-Workspace-Id).
+ *  A workspace's view has no failure queues, environment, whole-request lines or download: those are the
+ *  deployment's alone. */
+export type SystemLogsScope = 'workspace' | 'deployment'
+
+const ScopeContext = createContext<SystemLogsScope>('deployment')
+
+export default function SystemLogsPanel({ days, scope = 'deployment' }: {
+  readonly days: number
+  readonly scope?: SystemLogsScope
+}) {
   const { t } = useTranslation('settings')
   const isAdmin = useIsAdmin()
   const [level, setLevel] = useState<SystemLogFilter>('error')
 
-  if (!isAdmin) return <SettingsNotice text={t('logs.system.adminOnly')} />
+  // A workspace's view is reached only by its admins (Workspace settings), whatever their deployment group.
+  if (scope === 'deployment' && !isAdmin) return <SettingsNotice text={t('logs.system.adminOnly')} />
 
   return (
-    <div className="space-y-3">
-      <Tooltip kind="label" content={t('logs.system.levelLabel')}>
-        <select
-          value={level}
-          onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
-          aria-label={t('logs.system.levelLabel')}
-          className="select-sm select w-auto"
-        >
-          <option value="error">{t('logs.system.levelError')}</option>
-          <option value="warning">{t('logs.system.levelWarning')}</option>
-        </select>
-      </Tooltip>
-      <SystemFailureQueues />
-      <SystemEnvironment />
-      <SystemLogsResult days={days} level={level} />
-    </div>
+    <ScopeContext.Provider value={scope}>
+      <div className="space-y-3">
+        <Tooltip kind="label" content={t('logs.system.levelLabel')}>
+          <select
+            value={level}
+            onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
+            aria-label={t('logs.system.levelLabel')}
+            className="select-sm select w-auto"
+          >
+            <option value="error">{t('logs.system.levelError')}</option>
+            <option value="warning">{t('logs.system.levelWarning')}</option>
+          </select>
+        </Tooltip>
+        {scope === 'deployment' && <><SystemFailureQueues /><SystemEnvironment /></>}
+        <SystemLogsResult days={days} level={level} />
+      </div>
+    </ScopeContext.Provider>
   )
 }
 
 function SystemLogsResult({ days, level }: { readonly days: number; readonly level: SystemLogFilter }) {
   const { t } = useTranslation('settings')
-  const queryClient = useQueryClient()
-  const { data, isLoading, isError, isFetching, refetch } = useSystemLogs(days, level)
-  // Loaded up front (also while the Environment block is closed) so the download carries them.
-  const queues = useSystemFailureQueues()
-  useSystemEnvironment()
-  const [exporting, setExporting] = useState(false)
+  const scope = useContext(ScopeContext)
+  const logs = useSystemLogs(days, level, scope)
+  const { data, isLoading, isError } = logs
 
   if (isLoading) return <SearchingState functions={0} />
   if (isError || data === undefined) return <SettingsNotice text={t('logs.system.loadFailed')} />
@@ -93,34 +103,9 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
         <p className="text-xs text-muted">
           {t('logs.system.searched', { count: data.log_groups })}
         </p>
-        <div className="flex items-center gap-2">
-          <Tooltip kind="description" content={t('logs.system.downloadTitle')}><button
-            type="button"
-            onClick={() => {
-              setExporting(true)
-              void downloadSystemLogs(queryClient, { data, days, level }).finally(() => setExporting(false))
-            }}
-            disabled={exporting}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5"
-          >
-            {exporting
-              ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              : <Download size={14} aria-hidden="true" />}
-            {t('logs.system.download')}
-          </button></Tooltip>
-          <button
-            type="button"
-            onClick={() => {
-              void refetch()
-              void queues.refetch()
-            }}
-            disabled={isFetching}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5"
-          >
-            <RefreshCw size={14} className={clsx(isFetching && 'animate-spin')} aria-hidden="true" />
-            {t('logs.refresh')}
-          </button>
-        </div>
+        {scope === 'deployment'
+          ? <DeploymentActions data={data} days={days} level={level} logs={logs} />
+          : <RefreshButton isFetching={logs.isFetching} onRefresh={() => { void logs.refetch() }} />}
       </div>
       {data.truncated && (
         <p className="flex items-center gap-2 text-xs text-muted">
@@ -137,6 +122,61 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
       {data.groups.length === 0
         ? <LogsEmptyState message={t('logs.system.empty')} icon={CheckCircle} />
         : <SystemLogGroupList groups={data.groups} />}
+    </div>
+  )
+}
+
+function RefreshButton({ isFetching, onRefresh }: { readonly isFetching: boolean; readonly onRefresh: () => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <button
+      type="button"
+      onClick={onRefresh}
+      disabled={isFetching}
+      className="btn btn-secondary btn-sm flex items-center gap-1.5"
+    >
+      <RefreshCw size={14} className={clsx(isFetching && 'animate-spin')} aria-hidden="true" />
+      {t('logs.refresh')}
+    </button>
+  )
+}
+
+/** The deployment's view's download and refresh: the download carries the failure queues and the environment,
+ *  loaded up front (also while the Environment block is closed). */
+function DeploymentActions({ data, days, level, logs }: Readonly<{
+  data: SystemLogs
+  days: number
+  level: SystemLogFilter
+  logs: { isFetching: boolean; refetch: () => Promise<unknown> }
+}>) {
+  const { t } = useTranslation('settings')
+  const queryClient = useQueryClient()
+  const queues = useSystemFailureQueues()
+  useSystemEnvironment()
+  const [exporting, setExporting] = useState(false)
+  return (
+    <div className="flex items-center gap-2">
+      <Tooltip kind="description" content={t('logs.system.downloadTitle')}><button
+        type="button"
+        onClick={() => {
+          setExporting(true)
+          void downloadSystemLogs(queryClient, { data, days, level }).finally(() => setExporting(false))
+        }}
+        disabled={exporting}
+        className="btn btn-secondary btn-sm flex items-center gap-1.5"
+      >
+        {exporting
+          ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          : <Download size={14} aria-hidden="true" />}
+        {t('logs.system.download')}
+      </button></Tooltip>
+      <RefreshButton
+        isFetching={logs.isFetching}
+        onRefresh={() => {
+          void logs.refetch()
+          void queues.refetch()
+        }}
+      />
     </div>
   )
 }
@@ -213,6 +253,8 @@ function SystemLogRow({ group, isExpanded, onToggle }: Readonly<{
 
 function SystemLogDetail({ group }: { readonly group: SystemLogGroup }) {
   const { t, i18n } = useTranslation('settings')
+  // A request's whole lines are the deployment's diagnostics (`GET /logs/system/request`): not in a workspace's view.
+  const scope = useContext(ScopeContext)
   return (
     <div className="p-3 bg-bg-accent border-t border-border text-sm space-y-2">
       <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
@@ -228,7 +270,7 @@ function SystemLogDetail({ group }: { readonly group: SystemLogGroup }) {
           <dd className="font-mono text-muted break-all">{group.request_id}</dd>
         </>}
       </dl>
-      {canShowRequest(group) && <SystemRequestLines group={group} />}
+      {scope === 'deployment' && canShowRequest(group) && <SystemRequestLines group={group} />}
     </div>
   )
 }

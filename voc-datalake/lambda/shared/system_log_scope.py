@@ -3,7 +3,8 @@
 Administration → System → Logs (``GET /logs/system*``, lambda/api/logs_handler.py) spans every workspace and is read by
 the deployment's ``admins``, whose group grants nothing inside a workspace. So what it shows is held to the
 deployment's own: a platform admin who needs a workspace's details enters that workspace (decision 2, live-checked
-and audited); nothing here is a way round that.
+and audited); nothing here is a way round that. Inside a workspace (8.00.00) ``GET /logs/system`` is that workspace's
+admins' and shows the lines tagged with it alone (``names_only``: none that names another workspace).
 
 * Attribution. Every line of the shared logger carries ``workspace_id`` (``tag_record``, a filter shared/usage_meter.py
   installs): the workspace the code resolved for this context, as the Bedrock meter counts it (``DEPLOYMENT`` once a
@@ -50,6 +51,19 @@ _WORKFLOW_ERROR: Final = re.compile(r'States\.[A-Za-z]+|(?:[A-Za-z_]\w*\.)*[A-Z]
 def names_a_workspace(text: str) -> bool:
     """Whether ``text`` holds a workspace id or a workspace key (``WS#…``)."""
     return _NAMES_A_WORKSPACE.search(text) is not None
+
+
+_WORKSPACE_ID: Final = re.compile(WORKSPACE_ID_TEXT)
+_WORKSPACE_KEY: Final = re.compile(r'(?<![A-Z])WS#')
+
+
+def names_only(text: str, workspace: str) -> bool:
+    """Whether every workspace ``text`` names is ``workspace``: each workspace id in it is that one, and each
+    workspace key (``WS#``) is followed by that id (8.00.00: a workspace admin's System errors, ``GET /logs/system``
+    with ``X-Workspace-Id``)."""
+    if any(found != workspace for found in _WORKSPACE_ID.findall(text)):
+        return False
+    return all(text.startswith(workspace, key.end()) for key in _WORKSPACE_KEY.finditer(text))
 
 
 def queue_body_shown(body: str) -> bool:

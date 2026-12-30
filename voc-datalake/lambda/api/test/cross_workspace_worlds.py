@@ -29,7 +29,7 @@ from collections.abc import Callable, Generator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from functools import cache
+from functools import cache, partial
 from typing import Any
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
@@ -49,6 +49,10 @@ from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
 from shared.test.moto_tables import create_aggregates_table_with_metric_index
 from shared.test.silver_fixtures import ensure_raw_bucket
+from shared.test.system_logs_fake import PATTERN as SYSTEM_LOG_PATTERN
+from shared.test.system_logs_fake import FakeLogs
+from shared.test.system_logs_fake import group as system_log_group
+from shared.test.system_logs_fake import row as system_log_row
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -1064,6 +1068,19 @@ def _seed_logs() -> None:
 _LOGS_STORES = resolution_stores(_seed_logs)
 
 
+def system_logs_fake(rows: list[list[dict[str, str]]]) -> FakeLogs:
+    """The CloudWatch Logs fake of ``GET /logs/system`` (shared/test/system_logs_fake.py): one Lambda log group of
+    this deployment answering ``rows``."""
+    return FakeLogs([system_log_group('projects-api')], rows=rows)
+
+
+def system_logs_search(client: Any, request: Any, *, budget: float) -> dict[str, Any]:
+    """shared/system_logs.py ``search`` with ``budget`` (imported here, after the world's environment is set)."""
+    from shared.system_logs import search
+
+    return search(client, request, budget=budget)
+
+
 @contextmanager
 def logs_world(lambda_context: Any) -> Generator[World]:
     """The deployment's trail and each workspace's: a validation and a processing row of ``LOG_SOURCE`` and a
@@ -1077,7 +1094,20 @@ def logs_world(lambda_context: Any) -> Generator[World]:
         aggregates, workspaces = _tables('aggregates', 'workspaces')
         stack.enter_context(patch.object(logs_handler, 'aggregates_table', aggregates))
         stack.enter_context(patch.object(logs_handler, 'get_workspaces_table', return_value=workspaces))
-        stack.enter_context(patch.dict('os.environ', {'ENABLED_SOURCES': f'["{LOG_SOURCE}"]'}))
+        stack.enter_context(patch.dict('os.environ', {'ENABLED_SOURCES': f'["{LOG_SOURCE}"]',
+                                                      'SYSTEM_LOG_GROUP_PATTERN': SYSTEM_LOG_PATTERN}))
+        # GET /logs/system (8.00.00): each place's error line, tagged as the shared logger tags it (moto runs no
+        # Logs Insights query); a zero poll budget answers the fake's completed query at once.
+        fake_logs = system_logs_fake([
+            system_log_row('projects-api', '2026-11-13 09:00:00.000', level='ERROR', message='trail failed',
+                           workspace_id='DEPLOYMENT'),
+            system_log_row('projects-api', '2026-11-13 09:01:00.000', level='ERROR',
+                           message=f'{A_MARK} avatar failed', workspace_id=WS_A),
+            system_log_row('projects-api', '2026-11-13 09:02:00.000', level='ERROR',
+                           message=f'{B_MARK} avatar failed', workspace_id=WS_B),
+        ])
+        stack.enter_context(patch.object(logs_handler, '_logs_client', lambda: fake_logs))
+        stack.enter_context(patch.object(logs_handler, 'search_system_logs', partial(system_logs_search, budget=0.0)))
         yield World(call=_caller(logs_handler, lambda_context), doubles={'cognito': cognito})
 
 
@@ -2276,6 +2306,9 @@ CASES: dict[tuple[str, str], RouteCase] = {
         [('logs_handler.py', route) for route in ('GET /logs/validation', 'GET /logs/processing', 'GET /logs/summary')],
         RouteCase(no_ids="the header is its only id: check 1 (each workspace has its own trail)",
                   without_a_workspace=_AS_BEFORE)),
+    ('logs_handler.py', 'GET /logs/system'): RouteCase(
+        no_ids="the header is its only id: check 1 (a workspace's admins read the lines tagged with their workspace)",
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('logs_handler.py', 'GET /logs/scraper/<scraper_id>'): RouteCase(
         # A's member naming B's scraper reads A's runs of that id: none, exactly as for an unknown one.
         ids=_LOG_SCRAPERS, refused_status=200, without_a_workspace=_AS_BEFORE),

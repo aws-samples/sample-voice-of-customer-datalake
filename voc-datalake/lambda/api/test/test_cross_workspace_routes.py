@@ -221,10 +221,11 @@ BY_DESIGN: dict[tuple[str, str], str] = {
         "the alarms on the deployment's own Lambdas and their recipients: a platform admin's, live-checked"),
     **dict.fromkeys(
         [('logs_handler.py', route) for route in (
-            'GET /logs/system', 'GET /logs/system/request', 'GET /logs/system/queues', 'GET /logs/system/environment')],
+            'GET /logs/system/request', 'GET /logs/system/queues', 'GET /logs/system/environment')],
         "the deployment's own diagnostics: its Lambdas' redacted log lines, its failure queues and environment, "
         "across every workspace (a failure queue's peeked bodies may hold a workspace's message): the deployment's "
-        "administrators, as before workspaces (a known D8 gap, TENETS.md)"),
+        "administrators, as before workspaces (a known D8 gap, TENETS.md; GET /logs/system is workspace-scoped since "
+        "8.00.00)"),
     **dict.fromkeys(
         [('mcp_oauth_routes.py', route) for route in (
             'GET /.well-known/oauth-protected-resource', 'GET /.well-known/oauth-protected-resource/mcp/global',

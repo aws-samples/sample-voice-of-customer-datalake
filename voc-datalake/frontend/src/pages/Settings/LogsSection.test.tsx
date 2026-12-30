@@ -22,7 +22,9 @@ vi.mock('./useBrandEditRight', () => ({
 // The Alerts card has its own suite (AlertsCard.test.tsx) and its own API module.
 vi.mock('./AlertsCard', () => ({ default: () => <p>alerts-card</p> }))
 // The System errors tab has its own suite (SystemLogsPanel.test.tsx).
-vi.mock('./SystemLogsPanel', () => ({ default: ({ days }: { days: number }) => <p>system-logs-panel {days}</p> }))
+vi.mock('./SystemLogsPanel', () => ({
+  default: ({ days, scope }: { days: number; scope?: string }) => <p>system-logs-panel {days} {scope ?? 'deployment'}</p>,
+}))
 
 // Mock API client
 const mockGetLogsSummary = vi.fn<(...args: unknown[]) => unknown>()
@@ -128,17 +130,24 @@ describe('LogsSection', () => {
     it("shows the deployment's system errors over 7 days and its alerts, reading no validation logs yet", () => {
       renderSection()
 
-      expect(screen.getByText('system-logs-panel 7')).toBeInTheDocument()
+      expect(screen.getByText('system-logs-panel 7 deployment')).toBeInTheDocument()
       expect(screen.getByText('alerts-card')).toBeInTheDocument()
       expect(mockGetValidationLogs).not.toHaveBeenCalled()
     })
 
-    it("in a workspace's settings (8.00.00): opens on Validation Failures, without the deployment's system errors and alerts", async () => {
+    it("in a workspace's settings (8.00.00): opens on the workspace's own system errors, without the alerts", () => {
       renderWithQueryClient(<LogsSection apiEndpoint={API_ENDPOINT} withDeploymentViews={false} />)
 
-      expect(screen.queryByRole('button', { name: /System errors/i })).toBeNull()
-      expect(screen.getByRole('button', { name: /Validation Failures/i })).toHaveAttribute('aria-pressed', 'true')
-      expect([screen.queryByText(/system-logs-panel/), screen.queryByText('alerts-card')]).toStrictEqual([null, null])
+      expect(screen.getByRole('button', { name: /System errors/i })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByText('system-logs-panel 7 workspace')).toBeInTheDocument()
+      expect(screen.queryByText('alerts-card')).toBeNull()
+      expect(mockGetValidationLogs).not.toHaveBeenCalled()
+    })
+
+    it("in a workspace's settings: Validation Failures reads the workspace's trail", async () => {
+      renderWithQueryClient(<LogsSection apiEndpoint={API_ENDPOINT} withDeploymentViews={false} />)
+
+      await userEvent.click(screen.getByRole('button', { name: /Validation Failures/i }))
       await waitFor(() => { expect(mockGetValidationLogs).toHaveBeenCalledWith({ days: 7, limit: 100 }) })
     })
 
@@ -232,7 +241,7 @@ describe('LogsSection', () => {
 
       await user.selectOptions(screen.getByRole('combobox'), '30')
 
-      expect(screen.getByText('system-logs-panel 30')).toBeInTheDocument()
+      expect(screen.getByText('system-logs-panel 30 deployment')).toBeInTheDocument()
     })
 
     it('switches to processing tab when clicked', async () => {

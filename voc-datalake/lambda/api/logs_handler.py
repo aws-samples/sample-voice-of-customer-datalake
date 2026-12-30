@@ -612,12 +612,17 @@ def _logs_client() -> Any:
 @app.get("/logs/system")
 @tracer.capture_method
 def get_system_logs():
-    require_admin(app.current_event.raw_event)
+    """The System errors search (shared/system_logs.py): the deployment's lines for its ``admins`` (no
+    ``X-Workspace-Id``, as before); inside a workspace (8.00.00) that workspace's own lines, for its admins
+    (``require_settings_admin``: a member admin, or a platform admin who entered it, live-checked and audited)."""
+    context = _logs_workspace()
+    require_settings_admin(app.current_event.raw_event, context)
     params = app.current_event.query_string_parameters or {}
     request = SearchRequest(
         days=validate_days(params.get('days'), default=SYSTEM_DAYS_DEFAULT, min_val=1, max_val=SYSTEM_DAYS_MAX),
         level=parse_level(params.get('level')),
         query_ids=parse_query_ids(params.get('query_id')),
+        workspace=None if context is None else scope_of(context).ws,
     )
     return search_system_logs(_logs_client(), request)
 

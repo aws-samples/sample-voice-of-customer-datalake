@@ -27,9 +27,13 @@ const mockGetQueues = vi.fn<() => Promise<unknown>>()
 const mockGetEnvironment = vi.fn<() => Promise<unknown>>()
 const mockGetValidationLogs = vi.fn<(params: unknown) => Promise<unknown>>()
 const mockGetProcessingLogs = vi.fn<(params: unknown) => Promise<unknown>>()
+const mockSystemLogsScope = vi.fn<(scope: unknown) => void>()
 vi.mock('../../api/client', () => ({
   api: {
-    getSystemLogs: (params: unknown) => mockGetSystemLogs(params).then(normalizeSystemLogs),
+    getSystemLogs: (params: unknown, scope?: unknown) => {
+      mockSystemLogsScope(scope)
+      return mockGetSystemLogs(params).then(normalizeSystemLogs)
+    },
     getSystemRequest: (params: unknown) => mockGetSystemRequest(params).then(normalizeSystemRequest),
     getSystemFailureQueues: () => mockGetQueues().then(normalizeSystemFailureQueues),
     getSystemEnvironment: () => mockGetEnvironment().then(normalizeSystemEnvironment),
@@ -273,5 +277,40 @@ describe('SystemLogsPanel', () => {
     // An unknown level reads as ERROR and a bad count as 1; the string row is dropped.
     expect(screen.getAllByText('ERROR')).toHaveLength(2)
     expect(screen.getByText('chat-stream')).toBeInTheDocument()
+  })
+})
+
+describe("SystemLogsPanel in a workspace's settings (8.00.00)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.isAdmin = false
+  })
+
+  it("reads the workspace's own lines for its admin outside the deployment's admins, without the deployment's diagnostics", async () => {
+    const user = userEvent.setup()
+    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP]))
+    renderWithQueryClient(<SystemLogsPanel days={7} scope="workspace" />)
+
+    await user.click(await screen.findByRole('button', { name: /projects-assist/ }))
+    expect([mockSystemLogsScope.mock.calls, mockGetSystemLogs.mock.calls])
+      .toStrictEqual([[['workspace']], [[{ days: 7, level: 'error', query_id: undefined }]]])
+    // The queues, the environment, the whole request and the download are the deployment's alone.
+    expect([mockGetQueues, mockGetEnvironment].map((mock) => mock.mock.calls.length)).toStrictEqual([0, 0])
+    expect([
+      screen.queryByRole('button', { name: 'Show the whole request' }),
+      screen.queryByRole('button', { name: /Download/ }),
+    ]).toStrictEqual([null, null])
+    expect(screen.getByRole('button', { name: /Refresh/ })).toBeInTheDocument()
+  })
+
+  it("the deployment's view asks for the deployment's lines, also from a workspace's path", async () => {
+    auth.isAdmin = true
+    mockGetQueues.mockResolvedValue(QUEUES)
+    mockGetEnvironment.mockResolvedValue(ENVIRONMENT)
+    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP]))
+    renderPanel()
+
+    expect(await screen.findByText('projects-assist')).toBeInTheDocument()
+    expect(mockSystemLogsScope.mock.calls).toStrictEqual([['deployment']])
   })
 })

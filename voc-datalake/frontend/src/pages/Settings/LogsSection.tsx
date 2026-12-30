@@ -5,9 +5,10 @@
  * Displays system errors (CloudWatch), validation failures, processing errors, and scraper logs.
  *
  * Inside a workspace the validation, processing and scraper views and the summary are that workspace's own trail
- * (lambda/api/logs_handler.py: the request's `X-Workspace-Id`); the system errors and the alerts stay the
- * deployment's (its own Lambdas, queues and environment). Workspace settings (8.00.00) shows the workspace's views
- * alone to its admins (`withDeploymentViews={false}`), who need not be in the deployment's `admins` to reach them.
+ * (lambda/api/logs_handler.py: the request's `X-Workspace-Id`); the alerts stay the deployment's (its own Lambdas,
+ * queues and environment). Workspace settings (8.00.00) shows the workspace's views alone to its admins
+ * (`withDeploymentViews={false}`), who need not be in the deployment's `admins` to reach them, and since 8.00.00 its
+ * own system errors too (the lines tagged with the workspace; the deployment's view stays in Administration).
  */
 
 import { useState } from 'react'
@@ -41,13 +42,14 @@ type LogTab = 'system' | 'validation' | 'processing' | 'scrapers'
 
 interface LogsSectionProps {
   readonly apiEndpoint: string
-  /** The deployment's own views, the system errors and the alerts (default): false in a workspace's settings. */
+  /** The deployment's views (default): the alerts, and the system errors of the deployment; false in a workspace's
+   *  settings, whose system errors are the workspace's own. */
   readonly withDeploymentViews?: boolean
 }
 
 export default function LogsSection({ apiEndpoint, withDeploymentViews = true }: LogsSectionProps) {
   const { t } = useTranslation('settings')
-  const [activeTab, setActiveTab] = useState<LogTab>(withDeploymentViews ? 'system' : 'validation')
+  const [activeTab, setActiveTab] = useState<LogTab>('system')
   const [days, setDays] = useState(7)
 
   if (!apiEndpoint) {
@@ -66,7 +68,8 @@ export default function LogsSection({ apiEndpoint, withDeploymentViews = true }:
   }
 
   const tabs = [
-    ...(withDeploymentViews ? [{ id: 'system' as const, label: t('logs.system.tab'), icon: ServerCrash }] : []),
+    // Since 8.00.00 a workspace's settings have the tab too: that workspace's own system errors.
+    { id: 'system' as const, label: t('logs.system.tab'), icon: ServerCrash },
     { id: 'validation' as const, label: t('logs.validationFailures'), icon: AlertTriangle },
     { id: 'processing' as const, label: t('logs.processingErrors'), icon: XCircle },
     { id: 'scrapers' as const, label: t('logs.scraperRuns'), icon: RefreshCw },
@@ -103,7 +106,9 @@ export default function LogsSection({ apiEndpoint, withDeploymentViews = true }:
       {withDeploymentViews && <AlertsCard />}
 
       {/* Tab Content */}
-      {withDeploymentViews && activeTab === 'system' && <SystemLogsPanel days={days} />}
+      {activeTab === 'system' && (
+        <SystemLogsPanel days={days} scope={withDeploymentViews ? 'deployment' : 'workspace'} />
+      )}
       {activeTab === 'validation' && <ValidationLogsPanel days={days} />}
       {activeTab === 'processing' && <ProcessingLogsPanel days={days} />}
       {activeTab === 'scrapers' && <ScraperLogsPanel days={days} />}

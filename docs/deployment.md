@@ -1375,7 +1375,14 @@ or failed agreement shows there as a warning.
   the page adds a note in the reader's language), and a state machine's failure its type and error, never its
   cause. A request's lines are withheld whole when any names a workspace. A failure queue shows a body only when it
   parses as JSON, names no workspace and holds no long encoded run; the others are counted in `withheld`. The page,
-  and the JSON download, say how many were not shown. The erasure by email and the retention window
+  and the JSON download, say how many were not shown. **A workspace's own System errors (8.00.00):** `GET /logs/system`
+  with `X-Workspace-Id` is that workspace's admins' (a member admin, or a platform admin who entered it, live-checked
+  and audited; the one 404 for anyone else), in Workspace settings → Logs → System errors: it shows only the lines
+  tagged with that workspace's id, whole and redacted as every line; one of them that also names another workspace is
+  left out and counted (`withheld_workspace_lines`); the deployment's lines and every other workspace's are not shown
+  there. The failure queues, the environment, a request's whole lines and the download stay the deployment's. The
+  deployment's `admins` see, without the header, what they saw before (the Administration page asks for the
+  deployment's view also from a workspace's path); a platform admin reads a workspace's lines by entering it. The erasure by email and the retention window
   (voc-retention) tag each step inside one workspace with that workspace's id (`lambda/jobs/retention/workspaces.py`
   `inside`), so those lines are held back here; a retention window's own lines read `DEPLOYMENT`. So does each
   scope's pass of a scheduled fan-out (8.00.00): the memory scanner and memory retention, the brief dispatch, the

@@ -19,6 +19,10 @@ No workspace's content is shown (shared/system_log_scope.py, TENETS.md D8): a li
 dropped and counted (`withheld_workspace_lines`); a line tagged as the deployment's, Lambda's own fixed lines and the
 API access log read as before; any other line shows its time, function, level and error type only (its group's
 `withheld`, its message the type alone, its sample empty).
+
+A workspace's admins (8.00.00, ``SearchRequest.workspace``, the route's ``X-Workspace-Id``) read only the lines
+tagged with their workspace, whole (redacted as every line); one that also names another workspace is dropped and
+counted.
 """
 from __future__ import annotations
 
@@ -58,6 +62,7 @@ from shared.system_log_scope import (
     error_type,
     line_tag,
     names_a_workspace,
+    names_only,
     runtime_line,
     workflow_error,
 )
@@ -104,6 +109,9 @@ class SearchRequest:
     days: int
     level: str
     query_ids: tuple[str, ...]
+    #: The workspace whose admin reads (8.00.00, ``X-Workspace-Id``): only that workspace's own lines; None, the
+    #: deployment's ``admins``: the deployment's lines, every workspace's withheld (shared/system_log_scope.py).
+    workspace: str | None = None
 
 
 def parse_level(value: str | None) -> str:
@@ -246,9 +254,15 @@ def _scoped(row: dict[str, str], line: LogLine) -> LogLine:
                    timestamp=line.timestamp, request_id=line.request_id, source=line.source, withheld=True)
 
 
-def _lines(answers: list[dict], targets: dict[str, LogTarget], level: str) -> tuple[list[LogLine], bool, int]:
-    """Classified lines of every answer, whether any query hit the row cap, and how many lines named a workspace
-    (dropped: `_scoped` holds the rest to what the deployment's admins may read).
+def _lines(answers: list[dict], targets: dict[str, LogTarget], level: str,
+           workspace: str | None = None) -> tuple[list[LogLine], bool, int]:
+    """Classified lines of every answer, whether any query hit the row cap, and how many lines were withheld.
+
+    The deployment's view (``workspace`` None): a line that names a workspace is dropped and counted, `_scoped` holds
+    the rest to what the deployment's admins may read. A workspace's view: only the lines tagged with ``workspace``
+    (``line_tag``: the workspace the code resolved, never a header's word), whole (redacted by `group_lines` as every
+    line); one of them that names another workspace is dropped and counted; every other line is not the workspace's
+    and is left out uncounted.
 
     A row from a log group outside this deployment is dropped: `GetQueryResults` is
     granted on `*`, so a query id is never trusted to belong to this search.
@@ -265,11 +279,21 @@ def _lines(answers: list[dict], targets: dict[str, LogTarget], level: str) -> tu
             line = _classify(row, target, LEVELS[level]) if target is not None else None
             if line is None:
                 continue
-            if names_a_workspace(' '.join(row.values())):
-                dropped += 1
-            else:
-                lines.append(_scoped(row, line))
+            shown, withheld = _admitted(row, line, workspace)
+            dropped += withheld
+            if shown is not None:
+                lines.append(shown)
     return lines, truncated, dropped
+
+
+def _admitted(row: dict[str, str], line: LogLine, workspace: str | None) -> tuple[LogLine | None, bool]:
+    """What of ``line`` the reader sees (`_lines` says who reads what), and whether it was withheld and counted."""
+    text = ' '.join(row.values())
+    if workspace is None:
+        return (None, True) if names_a_workspace(text) else (_scoped(row, line), False)
+    if line_tag(row, json_object(row.get('@message', ''))) != workspace:
+        return None, False
+    return (line, False) if names_only(text, workspace) else (None, True)
 
 
 def _source_counts(targets: list[LogTarget]) -> dict[str, int]:
@@ -305,7 +329,8 @@ def search(client: Any, request: SearchRequest, *, now: float | None = None,
         return {**base, 'status': 'running', 'query_id': ','.join(ids)}
     if status == 'failed':
         return {**base, 'status': 'failed', 'message': FAILED_MESSAGE}
-    lines, truncated, dropped = _lines(answers, {target.name: target for target in targets}, request.level)
+    lines, truncated, dropped = _lines(answers, {target.name: target for target in targets}, request.level,
+                                       request.workspace)
     groups = group_lines(lines)
     return {**base, 'status': 'complete', 'truncated': truncated, 'count': len(groups), 'groups': groups,
             'withheld_workspace_lines': dropped}
