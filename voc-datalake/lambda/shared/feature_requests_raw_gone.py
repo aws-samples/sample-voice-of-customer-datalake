@@ -43,8 +43,8 @@ from shared.tables import configured_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'RETENTION_FUNCTION_ENV', 'STATUS_PENDING',
-           'STATUS_SWEPT', 'SWEEP_PREFIX', 'SWEEP_ROW_ATTRIBUTES', 'delete_with_copies', 'folder_of', 'queue_sweep',
+__all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'STATUS_PENDING',
+           'STATUS_SWEPT', 'SWEEP_PREFIX', 'delete_with_copies', 'folder_of', 'queue_sweep',
            'sweep_if_late']
 
 #: voc-retention's mode for one sweep row (jobs/retention/handler.py).

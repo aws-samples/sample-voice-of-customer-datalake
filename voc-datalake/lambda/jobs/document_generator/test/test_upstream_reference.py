@@ -81,7 +81,7 @@ def test_the_parts_of_one_prompt_never_pass_the_budget_together(window):
     assert len(gathered.personas_context) + len(gathered.feedback_context) <= budget
 
 
-def test_a_small_custom_model_keeps_the_upstream_document_first_and_the_others_a_fair_share():
+def test_a_small_window_keeps_the_upstream_document_first_and_the_others_a_fair_share():
     budget = prompt_char_budget(SMALL_WINDOW)
     shares = H.reference_shares([PRFAQ, RESEARCH, PRD], 'prd', budget)
     assert shares[0] == len(PRFAQ_TEXT)  # 16,000 of the 32,000: the PR/FAQ a PRD is written from, whole

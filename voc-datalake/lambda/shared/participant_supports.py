@@ -44,7 +44,7 @@ from shared.logging import logger
 from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, call_domain
 from shared.workspace import WorkspaceContext
 
-__all__ = ['ORIGIN', 'SETTINGS_FUNCTION_ENV', 'is_participant_erasure', 'start_supports_erasure', 'stored_address']
+__all__ = ['ORIGIN', 'is_participant_erasure', 'start_supports_erasure', 'stored_address']
 
 #: What the job row says started it (beside ``started_by``): a participant's erasure by id. The settings route takes it
 #: only with ``field: email`` and ``source: feature_requests`` (``is_participant_erasure``).

@@ -64,7 +64,6 @@ __all__ = [
     'BRAND_GUARD_BRANDS',
     'BRAND_GUARD_MOVED',
     'BRAND_GUARD_REV',
-    'BRAND_GUARD_SK',
     'CONFIGS_KEY',
     'LEGACY_BRAND_GUARD_SK',
     'ConfigRow',
