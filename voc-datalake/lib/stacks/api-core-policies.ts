@@ -11,7 +11,9 @@
  * What may go there: statements that name VocCoreStack's own resources, or ARNs built from deterministic names
  * (lib/utils/function-names.ts, `ctx.uniqueName`). VocCoreStack deploys first, so a statement naming a resource of
  * VocProcessingStack or VocApiStack stays inline (CDK refuses the cycle at synth). Statements that write a table the
- * audit-row guard covers stay inline too (lib/utils/audit-row-guard.ts would give the policy its own Denies).
+ * audit-row guard covers stay inline too (lib/utils/audit-row-guard.ts would give the policy its own Denies), but for
+ * a policy the guard names a writer of its one partition, which then holds its own Denies (8.00.00, G139: the Agents
+ * API's write audit put, `AgentsApiWriteAuditPolicy`; the pin form lookup policy is the precedent).
  *
  * The policy is made in VocCoreStack's scope by the VocApiStack builder that attaches it: VocCoreStack is found from a
  * VocCoreStack resource VocApiStack already takes (its KMS key), so the statements are built next to the role's other

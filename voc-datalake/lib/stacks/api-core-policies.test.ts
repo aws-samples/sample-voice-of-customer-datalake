@@ -17,7 +17,7 @@ import { MANAGED_POLICIES_PER_ROLE, managedPoliciesPerRole } from '../test-suppo
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { HISTORY_POLICY_ID_PREFIX } from '../utils/history-row-guard';
-import { AGENTS_ENGINEERING_POLICY_ID } from './api-assistant-lambdas';
+import { AGENTS_ENGINEERING_POLICY_ID, AGENTS_WRITE_AUDIT_POLICY_ID } from './api-assistant-lambdas';
 import { coreStackOf } from './api-core-policies';
 import { WORKSPACE_JOBS_POLICY_ID } from './api-workspace-export';
 
@@ -52,9 +52,11 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
       .toStrictEqual([]);
   });
 
-  it('attaches the Agents API role to its three VocCoreStack policies, by importing their ARNs', () => {
+  it('attaches the Agents API role to its four VocCoreStack policies, by importing their ARNs', () => {
+    // (8.00.00, G139) AgentsApiWriteAuditPolicy: its write audit put (lib/utils/write-audit-grants.test.ts).
     expect(corePolicyIdsOf(apiTemplate(), 'AgentsLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit))
-      .toStrictEqual(['AgentsApiEngineeringPolicy', 'AgentsApiKiroKeyWrites', 'DenyKiroListingWritesPolicy']);
+      .toStrictEqual(['AgentsApiEngineeringPolicy', 'AgentsApiKiroKeyWrites', 'AgentsApiWriteAuditPolicy',
+        'DenyKiroListingWritesPolicy']);
   });
 
   it('holds the run workspace\'s reads and the readiness checks in VocCoreStack, none of them inline', () => {
@@ -83,15 +85,16 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
       .toStrictEqual([]);
   });
 
-  it('keeps every role of VocApiStack within IAM\'s quota of managed policies, the Agents API\'s at three', () => {
+  it('keeps every role of VocApiStack within IAM\'s quota of managed policies, the Agents API\'s at four', () => {
     const counts = managedPoliciesPerRole(apiTemplate());
     expect([...counts].filter(([, count]) => count > MANAGED_POLICIES_PER_ROLE)).toStrictEqual([]);
-    expect([...counts].filter(([id]) => id.startsWith('AgentsLambdaRole')).map(([, count]) => count)).toStrictEqual([3]);
+    expect([...counts].filter(([id]) => id.startsWith('AgentsLambdaRole')).map(([, count]) => count)).toStrictEqual([4]);
   });
 
-  it('attaches the Agents API role to none of them without the engineering agents, the workspaces API still to its own', () => {
+  it('attaches the Agents API role to its write audit policy alone without the engineering agents, the workspaces API still to its own', () => {
     const off = apiTemplateEngineeringOff();
-    expect(corePolicyIdsOf(off, 'AgentsLambdaRole')).toStrictEqual([]);
+    expect(corePolicyIdsOf(off, 'AgentsLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')))
+      .toStrictEqual([AGENTS_WRITE_AUDIT_POLICY_ID]);
     expect(policyStatementsOf(off, 'AgentsLambdaRole').length).toBeGreaterThan(0);
     expect(corePolicyIdsOf(off, 'WorkspacesLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')))
       .toStrictEqual([WORKSPACE_JOBS_POLICY_ID, `${HISTORY_POLICY_ID_PREFIX}NoWrites`]);

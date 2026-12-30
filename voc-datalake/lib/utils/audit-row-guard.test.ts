@@ -48,7 +48,9 @@ describe('the workspace audit partition (7.106.00)', () => {
 const WRITE_AUDIT_ONLY = ['VocApiStack/DataExplorerLambdaRole', 'VocApiStack/FeedbackEditLambdaRole',
   'VocApiStack/IntegrationsLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/MemoryLambdaRole',
   'VocApiStack/RadarLambdaRole', 'VocApiStack/S3ImportLambdaRole',
-  'VocApiStack/ScrapersLambdaRole'];
+  'VocApiStack/ScrapersLambdaRole',
+  // The Agents API's: in its VocCoreStack policy of its own, its role's inline policy being at its size check.
+  'VocCoreStack/AgentsApiWriteAuditPolicy'];
 
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // The logs API since 7.77.00: the deployment's cleared validation trail (AUDIT#delete only).

@@ -7,7 +7,7 @@
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as iam from 'aws-cdk-lib/aws-iam';
-import { grantKeyScopedWrites } from './table-write-grants';
+import { grantKeyScopedWrites, keyScopedWriteStatement } from './table-write-grants';
 
 /** The deployment's write audit, one partition a day: `AUDIT#write#<YYYY-MM-DD>` (lambda/shared/write_audit.py
  *  `deployment_partition`). */
@@ -20,4 +20,13 @@ export const WRITE_AUDIT_PARTITION = 'AUDIT#write#*';
  */
 export function grantWriteAudit(table: dynamodb.ITable, role: iam.IGrantable): void {
   grantKeyScopedWrites(table, role, ['PutItem'], [WRITE_AUDIT_PARTITION]);
+}
+
+/**
+ * The same put as {@link grantWriteAudit}, as a statement for a customer-managed policy (the role holds the table key's
+ * actions itself): a role whose inline policy is at its size check (the Agents API's, lib/stacks/api-assistant-lambdas.ts).
+ * The audit-row guard names that policy the partition's writer, so it holds its own other-partition Deny.
+ */
+export function writeAuditStatement(table: dynamodb.ITable): iam.PolicyStatement {
+  return keyScopedWriteStatement(table, ['PutItem'], [WRITE_AUDIT_PARTITION]);
 }

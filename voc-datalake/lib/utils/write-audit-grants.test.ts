@@ -7,6 +7,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { apiTemplate } from '../test-support/api-stack-template';
+import { corePolicyStatementsOf } from '../test-support/core-held-policies';
 import { allowedWithConditions } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { WRITE_AUDIT_PARTITION } from './write-audit-grants';
@@ -52,7 +53,13 @@ describe('the write audit in voc-aggregates (8.00.00, G139)', () => {
     expect(aggregatesPuts(roleOf(prefix).roleId).map((s) => s.condition)).toContain(undefined);
   });
 
-  it.each([...PINNED_WRITERS, ...TABLE_WRITERS])('%s: every one of its functions names the table', (prefix) => {
+  it('the Agents API puts its rows there by its own VocCoreStack policy, held to AUDIT#write#* (its inline policy at its size check)', () => {
+    const puts = corePolicyStatementsOf(apiTemplate(), 'AgentsLambdaRole', ['AgentsApiWriteAuditPolicy']);
+    expect(puts.map((s) => [s.Action, s.Condition])).toStrictEqual([['dynamodb:PutItem', PINNED]]);
+    expect(JSON.stringify(puts.map((s) => s.Resource))).toContain('Aggregates');
+  });
+
+  it.each([...PINNED_WRITERS, ...TABLE_WRITERS, 'AgentsLambdaRole'])('%s: every one of its functions names the table', (prefix) => {
     const { environments } = roleOf(prefix);
     expect(environments.length).toBeGreaterThan(0);
     expect(environments.every((env) => 'AGGREGATES_TABLE' in env)).toBe(true);

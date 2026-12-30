@@ -41,7 +41,8 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ],
         "VocCoreStack/EngineeringTable4A6E1C35": [
           "dynamodb:ConditionCheckItem",

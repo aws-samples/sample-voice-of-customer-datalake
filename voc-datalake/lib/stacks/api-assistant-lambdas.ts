@@ -42,7 +42,7 @@ import { SKILL_PARTITIONS } from './engineering-proposals';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
-import { grantWriteAudit } from '../utils/write-audit-grants';
+import { grantWriteAudit, writeAuditStatement } from '../utils/write-audit-grants';
 import { grantAgentsDelete } from './api-agents-delete';
 
 /** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`, the scope `default`
@@ -77,6 +77,9 @@ const BENCH_CASE_PARTITIONS = 'WS#*#BENCH#*';
 /** The Agents API role's customer-managed policy in VocCoreStack (8.00.00, api-core-policies.ts): the run workspace's
  *  reads and the readiness checks' grants. */
 export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
+/** (8.00.00, G139) The Agents API role's VocCoreStack policy holding its write audit put (lib/utils/write-audit-grants.ts),
+ *  on every build. */
+export const AGENTS_WRITE_AUDIT_POLICY_ID = 'AgentsApiWriteAuditPolicy';
 
 /**
  * What the Agents API's role may do with the stack's key through DynamoDB alone: what a customer-managed table key
@@ -389,6 +392,12 @@ export function createAssistantLambdas(
   denyKiroListingWrites(ctx.stack, agentsRole, agentsTable, coreStackOf(ctx));
   // Category access (which agents a user may see), category config, model picker — all GetItem.
   aggregatesTable.grant(agentsRole, 'dynamodb:GetItem');
+  // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes to its AUDIT#WS#, under the put above): in
+  // a VocCoreStack policy of its own (api-core-policies.ts), the role's inline policy being at its 70% size check; the
+  // audit-row guard names that policy the writer of AUDIT#write#* and puts its other-partition Deny in it.
+  corePolicyFor(ctx, agentsRole, AGENTS_WRITE_AUDIT_POLICY_ID,
+    'The Agents API\'s write audit rows (AUDIT#write#<day>) in voc-aggregates, put only')
+    .addStatements(writeAuditStatement(aggregatesTable));
   // The stack's key only through the services that encrypt what this role reads and writes with it (7.03.01 audit):
   // DynamoDB here, for voc-agents, the aggregates table and, with the engineering module, voc-engineering; S3 for the
   // workspace's reports and SSM for the connections' parameters, in engineeringReads. The role calls KMS itself for

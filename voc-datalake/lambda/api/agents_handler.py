@@ -153,6 +153,7 @@ from shared import (
     project_access,
     workflow_methodology,
     workflow_schema,
+    write_audit,
 )
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
@@ -217,6 +218,11 @@ app = create_api_resolver()
 # 8.00.00 (W4): with the projects seam on, a request naming a workspace runs in that workspace's engineering scope,
 # once resolved (shared/engineering_workspace.py): every workspace's engineering agents are its own.
 app.use(middlewares=[engineering_scope_middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside the agents' and workflows' own stamps, revisions and run journals; a
+# workflow's validation stores nothing.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'}, reads=frozenset({'POST /workflows/validate'}))
+app.use(middlewares=[audit_writes])
 
 
 # --------------------------------------------------------------------------

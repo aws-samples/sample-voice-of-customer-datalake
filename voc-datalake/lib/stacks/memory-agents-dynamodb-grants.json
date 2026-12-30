@@ -162,7 +162,8 @@
           "dynamodb:UpdateItem"
         ],
         "Aggregates": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ],
         "Projects": [
           "dynamodb:GetItem"

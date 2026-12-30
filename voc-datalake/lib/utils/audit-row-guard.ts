@@ -217,7 +217,7 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // (8.00.00, G139) The other APIs that install the write audit (lambda/api/test/test_write_audit_contract.py AUDITED):
   // the deployment's rows in voc-aggregates' AUDIT#write#<day> alone (lib/utils/write-audit-grants.ts); a workspace's
   // go through the stack's resolution policy, above.
-  ...writeAuditWriters(['/DataExplorerLambdaRole', '/FeedbackEditLambdaRole', '/IntegrationsLambdaRole',
+  ...writeAuditWriters(['/AgentsApiWriteAuditPolicy', '/DataExplorerLambdaRole', '/FeedbackEditLambdaRole', '/IntegrationsLambdaRole',
     '/ManualImportLambdaRole', '/MemoryLambdaRole', '/RadarLambdaRole', '/S3ImportLambdaRole',
     '/ScrapersLambdaRole']),
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`

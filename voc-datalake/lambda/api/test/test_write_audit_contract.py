@@ -30,19 +30,13 @@ SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
 AUDITED = frozenset({
-    'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler', 'feedback_form_handler',
-    'integrations_handler', 'logs_handler', 'manual_import_handler', 'memory_handler', 'projects_handler',
-    'radar_handler', 's3_import_handler', 'scrapers_handler', 'settings_handler', 'users_handler',
-    'workspaces_handler',
+    'agents_handler', 'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler',
+    'feedback_form_handler', 'integrations_handler', 'logs_handler', 'manual_import_handler', 'memory_handler',
+    'projects_handler', 'radar_handler', 's3_import_handler', 'scrapers_handler', 'settings_handler',
+    'users_handler', 'workspaces_handler',
 })
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
-    'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
-                      "the engineering agents' curation writes (memory, skills, knowledge, caps, Learn: 8.00.00) "
-                      "each recorded in the scope's engineering audit (shared/engineering_audit.py); a connection's "
-                      'own benchmark cases kept as create-only versions, each naming who, when and why (8.00.00, '
-                      'G251: engineering/benchmark/connection_cases.py); an automation on a flow that reviews a pull '
-                      'request refused before any write (8.00.00)',
     'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design; since '
                        "8.00.00 a vote's open and close each a write audit row, the actor's kind alone "
                        '(shared/write_audit.py record_scoped_write)',
@@ -52,10 +46,11 @@ OWN_RECORD: dict[str, str] = {
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
-    'app_id', 'ask_id', 'board_ref', 'comment_id', 'conversation_id', 'doc_id', 'document_id', 'domain', 'draft_id',
-    'feedback_id', 'form_id', 'item_id', 'job_id', 'key', 'list_id', 'member_sub', 'memory_id', 'person_id',
-    'persona_id', 'pin_id', 'plugin_id', 'project_id', 'proposal_id', 'ref_id', 'request_id', 'row_id',
-    'scraper_id', 'session_id', 'source', 'sub', 'support_id', 'version_id', 'ws',
+    'agent_id', 'app_id', 'ask_id', 'board_ref', 'case_id', 'comment_id', 'connection_id', 'conversation_id',
+    'doc_id', 'document_id', 'domain', 'draft_id', 'feedback_id', 'form_id', 'item_id', 'job_id', 'key', 'list_id',
+    'member_sub', 'memory_id', 'package', 'person_id', 'persona_id', 'pin_id', 'plan_id', 'plugin_id', 'project_id',
+    'proposal_id', 'ref_id', 'request_id', 'role', 'row_id', 'run_id', 'scraper_id', 'session_id', 'source',
+    'step_id', 'sub', 'support_id', 'version', 'version_id', 'workflow_id', 'ws',
 })
 _ARG = re.compile(r'<(\w+)>')
 
