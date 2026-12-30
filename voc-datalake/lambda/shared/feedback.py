@@ -368,7 +368,7 @@ def feedback_char_budget(
     Returns:
         A character budget, never negative.
 
-    The reserve is sized to the model: at most half its window (a 32,000-token custom model reserves 16,000, where
+    The reserve is sized to the model: at most half its window (a 32,000-token model reserves 16,000, where
     the fixed 40,000 left it nothing, and every document was written from one review); a window of 80,000 tokens or
     more reserves ``overhead_tokens`` as before, so Claude's budgets are unchanged.
     """

@@ -88,11 +88,6 @@
  * must first give one back (the strict model is the cheapest to fold: the submit's lenient one would then bound the
  * beacons, as it did before).
  *
- * 7.65.00 (bring your own model, `-c customModels`) spends none, with the flag or without: a custom model's exact
- * ARNs join the stack's shared Claude policies (lib/utils/claude-model-grant.ts) and its routes are the existing
- * `/settings/model` ones; the ceiling and the gate stay 425. 8.00.00 removed the flag (refused at synth) and changed
- * no resource.
- *
  * 7.360.00 spends 1 without giving one back, by the owner's decision on 7.355.00's Open (option 1: the stack's last
  * resource of headroom over the inline policy's size): the projects API's PinFormLookupPolicy, a managed policy. The
  * performance-tier synth goes 425 → 426: the ceiling is 426, and the gate moves with it (headroom 75 → 74).

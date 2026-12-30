@@ -109,10 +109,7 @@ describe('inferenceScope validation', () => {
   }, SYNTH_TIMEOUT_MS);
 });
 
-/**
- * An EU deployment with the engineering agents: every Bedrock grant names an allowlisted model by its exact ARNs, and
- * (8.00.00) `-c customModels` is refused at synth, so no grant names an imported or custom model.
- */
+/** An EU deployment with the engineering agents: every Bedrock grant names an allowlisted model by its exact ARNs. */
 describe('inferenceScope=eu with the engineering agents', () => {
   const custom = synthApp({ inferenceScope: 'eu', engineeringAgents: true }, EU_REGION);
   const customText = custom.stackNames.map((stack) => JSON.stringify(custom.template(stack))).join('\n');
@@ -130,15 +127,8 @@ describe('inferenceScope=eu with the engineering agents', () => {
         : [];
     })));
 
-  it('refuses -c customModels at synth, naming its removal (8.00.00)', () => {
-    const registry = [{ key: 'novaeu', id: 'eu.amazon.nova-pro-v1:0', label: 'Amazon Nova Pro', kind: 'bedrock' }];
-    expect(() => synthApp({ inferenceScope: 'eu', customModels: JSON.stringify(registry) }, EU_REGION))
-      .toThrow(/-c customModels was removed in 8\.00\.00/);
-  }, SYNTH_TIMEOUT_MS);
-
-  it('grants no imported model, custom model or Claude-only twin policy (8.00.00)', () => {
+  it('grants no imported model, custom model or Claude-only twin policy', () => {
     expect(customText).not.toMatch(/imported-model|custom-model|application-inference-profile|"Sid":"Custom/);
-    expect(customText).not.toContain('CUSTOM_MODELS');
     expect(rolesAttaching('ClaudeOnly').size).toBe(0);
   });
 

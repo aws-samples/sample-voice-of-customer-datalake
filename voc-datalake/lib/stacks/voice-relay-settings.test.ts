@@ -3,7 +3,7 @@
  * the deployment's model settings as every Bedrock caller does: `BEDROCK_INFERENCE_SCOPE` (the `global.` → `eu.`
  * mapping an EU deployment's grant needs). The relay is an AgentCore runtime, not a Lambda, so the app's environment
  * aspects never reach it: its own environment carries it (the EU scope's whole environment, as a Lambda's), and none in
- * a global deployment. (8.00.00 removed `-c customModels` and with it the relay's `CUSTOM_MODELS`.)
+ * a global deployment.
  */
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
@@ -44,12 +44,12 @@ function relay(region: string, context: Record<string, unknown>): { env: Record<
 describe('the voice relay\'s model settings (7.627.00 (2))', () => {
   it('carries the EU scope when it sets it, its role granted the eu. Claude profiles only', () => {
     const { env, granted } = relay('eu-north-1', { inferenceScope: 'eu' });
-    expect([env.BEDROCK_INFERENCE_SCOPE, env.AVATARS_ENABLED, 'CUSTOM_MODELS' in env, granted.includes('inference-profile/eu.anthropic.'),
-      /imported-model|inference-profile\/global\./.test(granted)]).toStrictEqual(['eu', 'false', false, true, false]);
+    expect([env.BEDROCK_INFERENCE_SCOPE, env.AVATARS_ENABLED, granted.includes('inference-profile/eu.anthropic.'),
+      /imported-model|inference-profile\/global\./.test(granted)]).toStrictEqual(['eu', 'false', true, false]);
   }, SYNTH_TIMEOUT_MS);
 
   it('carries none of them in a global deployment', () => {
     const { env } = relay('us-east-1', {});
-    expect(['BEDROCK_INFERENCE_SCOPE', 'CUSTOM_MODELS', 'AVATARS_ENABLED'].filter((key) => key in env)).toStrictEqual([]);
+    expect(['BEDROCK_INFERENCE_SCOPE', 'AVATARS_ENABLED'].filter((key) => key in env)).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
 });

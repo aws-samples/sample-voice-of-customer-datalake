@@ -821,7 +821,7 @@ def _converse_on_model(
                 empty_budget_raises += 1
                 kwargs, result, stop_reason = retried
                 continue
-            # (7.66.00) The model's window (a custom model's is its registry's contextWindow): the prompt, the answer
+            # (7.66.00) The model's window: the prompt, the answer
             # so far and the next turn's maxTokens must fit, else the answer so far is kept, truncated, rather than sent
             # past the window (a 400 that loses it all).
             sent_chars = len(system_prompt) + len(prompt) + len(result) + len(_CONTINUE_PROMPT)

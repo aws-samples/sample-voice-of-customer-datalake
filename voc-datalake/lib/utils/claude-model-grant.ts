@@ -22,8 +22,7 @@
  * The image model and the Titan embedder are in-Region models invoked directly; their exact ARNs stay in the
  * callers' own statements (model-allowlist.ts imageModelArn / embeddingModelArn).
  *
- * Only allowlisted serverless models are granted: 8.00.00 removed the deployment's own models (`-c customModels`,
- * 7.65.00), so no statement names an imported model, a custom model or any ARN outside the allowlist.
+ * Only allowlisted serverless models are granted: no statement names an ARN outside the allowlist.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';

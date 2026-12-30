@@ -12,8 +12,7 @@ shared/test/model_pick_cases.json, which both suites run:
   listed (``NOT_LISTED``, ruling S16-2: lasting, but no evidence it cannot be called). It is not usable only for a
   lasting failure (no access, not subscribed, not in the region, no quota). An expired row keeps its passes and fails
   what it says failed.
-- **A model the row does not hold** (a custom model, never checked; a model offered since the row) is usable (the
-  GET marks a custom model ``checked: false``; S4's page words the rest).
+- **A model the row does not hold** (a model offered since the row) is usable (S4's page words it).
 - **The walk:** the resolved model and the surface's capacity fallback order (its chain, as before the check, which
   shared/model_config.py has filtered to the surface's allowlist), each only if usable; and when the resolved model
   itself is not usable (a pick that stopped passing), the surface's home line first (its default's line: enrichment's
@@ -135,7 +134,7 @@ def usable(verdicts: Mapping[str, bool] | None, model_id: str) -> bool:
 
 
 def line_mates(model_id: str, ranked: Mapping[str, tuple[str, int]]) -> list[str]:
-    """``model_id``'s line, newest first, itself included (none for a model with no line: a custom model)."""
+    """``model_id``'s line, newest first, itself included (none for a model with no line)."""
     line = ranked.get(model_id)
     if line is None:
         return []

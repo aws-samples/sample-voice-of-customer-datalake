@@ -2,8 +2,7 @@
 
 ``basic`` is the request it always was; ``json`` asks for the object ``{"ok": true}`` and ``tools`` offers one tool
 and asks for its call, through ConverseStream; an answer that is not what the probe asked for is ``probe_failed``.
-Only allowlisted models are probed (8.00.00 removed ``-c customModels``). The stubbed clients:
-model_capacity_fixtures.py.
+The stubbed clients: model_capacity_fixtures.py.
 """
 from __future__ import annotations
 

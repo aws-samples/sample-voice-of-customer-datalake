@@ -13,8 +13,7 @@
  * agreements from ALLOWED_FOUNDATION_MODEL_IDS — both derived from the one
  * list below.
  *
- * No model outside this list is granted or offered: 8.00.00 removed the deployment's own models (`-c customModels`,
- * 7.65.00). This list stays Claude only.
+ * No model outside this list is granted or offered. This list stays Claude only.
  *
  * Note on Opus 5 and Opus 4.8: each is a selectable model in its own right AND
  * a safety-fallback target — Opus 5.5 re-runs a request its classifiers decline

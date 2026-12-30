@@ -165,7 +165,7 @@ describe('managed-policy size', () => {
   );
 });
 
-describe('grantClaudeModels names allowlisted models only (8.00.00: -c customModels removed)', () => {
+describe('grantClaudeModels names allowlisted models only', () => {
   it.each([['us-west-2', {}], ['eu-central-1', { inferenceScope: 'eu' }]])(
     'grants no imported model, custom model, application profile or Claude-only twin (%s)', (region, context) => {
       const policies = managedPolicies(stackWithRoles(region, context, [['RoleA', 'invoke'], ['RoleB', 'stream']]));

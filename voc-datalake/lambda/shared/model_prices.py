@@ -54,7 +54,7 @@ Price List's model name> Type=TERM_MATCH,Field=regionCode,Value=us-west-2`` (``A
 image models without the region filter) and ``--filters Type=TERM_MATCH,Field=regionCode,Value=<region>`` for
 ``comprehend`` and ``translate`` (publication dates 2026-12-22 for Bedrock, 2026-09-11 for Comprehend and Translate).
 
-Only the allowlisted models are priced here (8.00.00 removed the deployment's own models, ``-c customModels``).
+Only the allowlisted models are priced here.
 """
 from __future__ import annotations
 

@@ -376,7 +376,7 @@ function buildProcessingStack(coreStack: VocCoreStack, ingestionStack: VocIngest
   });
   // (7.616.00) Where the engineering agents' retention resource sets the account's Bedrock data retention to aws_review,
   // a warning for each feature that grants models never checked under it (lib/stacks/engineering-fable-retention.ts):
-  // the web search surface's GPT models, Nova Sonic, the deployment's own custom models. No template changes.
+  // the web search surface's GPT models, Nova Sonic. No template changes.
   warnAwsReviewUnchecked(processingStack, AGENT_ROLES, { webSearchModels });
   // A trial workspace's end (7.71.00, lib/stacks/trial-expiry.ts): its one-time schedules' group and voc-trial-expiry on
   // VocProcessingStack, which pause a trial and delete nothing; the workspaces API builds the same names for its grants.

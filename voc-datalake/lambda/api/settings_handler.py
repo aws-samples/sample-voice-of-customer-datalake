@@ -347,7 +347,7 @@ def get_model_settings():
     (``available_models``) or, for the web search surface, ``web_search``
     (``web_search_models``, the OpenAI GPT models; empty, and the surface
     absent, unless a deployed plugin reads with it: shared/model_config.py).
-    Only allowlisted models are offered (8.00.00 removed ``-c customModels``).
+    Only allowlisted models are offered.
 
     The model check (shared/model_pick.py): the lists hold only the usable models (a pass, a transient
     read or a quota not listed; with no check yet, or another release's row, every model), each saying whether the

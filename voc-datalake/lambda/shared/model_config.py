@@ -47,8 +47,7 @@ surfaces and the deployment's default do not replace it silently, a model profil
 5.5), and its capacity fallback is Sonnet 5 alone (``_OWN_DEFAULT_SURFACES``), never a Haiku. It picks a Claude model
 only: its request asks for adaptive thinking, an effort (``supports_effort``) and a JSON schema.
 
-Only allowlisted serverless models are offered (8.00.00 removed the deployment's own models, ``-c customModels``). The
-engineering harness, the avatars and the embeddings pick no model here and stay fixed.
+Only allowlisted serverless models are offered. The engineering harness, the avatars and the embeddings pick no model here and stay fixed.
 
 Lambdas without the AGGREGATES_TABLE environment variable, or without read
 access to the table, silently use the surface default — the lookup must

@@ -562,8 +562,7 @@ describe('the settings Lambda can test models and read their quotas', () => {
 
   it('may stream every model it may invoke (Check tools on the chat surface calls ConverseStream, 7.66.00)', () => {
     // shared/model_capacity.py _streamed_tool_call: without InvokeModelWithResponseStream every tools check of a
-    // model that may serve chat answers no_access. The custom models' statements are the same policies' (the stream
-    // variant keeps its actions on them: lib/utils/claude-model-grant.test.ts).
+    // model that may serve chat answers no_access.
     expect(statementsWithoutStream(claudeRoleGrantOf('Api', apiTemplate().toJSON(), ROLE))).toStrictEqual([]);
   });
 
