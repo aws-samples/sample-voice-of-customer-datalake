@@ -76,7 +76,7 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'adaptive_thinking': True,
                 'supports_flex': False,
                 'effort_levels': EVERY_EFFORT,
-                'context_window': 200_000,
+                'context_window': 1_000_000,
             },
             {
                 'key': 'sonnet55',
@@ -211,12 +211,14 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
 
 
 class TestContextWindows:
-    @pytest.mark.parametrize('model_id', [OPUS55, SONNET5, SONNET46, OPUS5, OPUS48, HAIKU55, HAIKU45])
-    def test_every_model_but_sonnet55_has_a_200k_window(self, model_id):
+    @pytest.mark.parametrize('model_id', [SONNET5, SONNET46, OPUS5, OPUS48, HAIKU55, HAIKU45])
+    def test_every_model_but_the_5_5_sonnet_and_opus_has_a_200k_window(self, model_id):
         assert context_window_tokens(model_id) == 200_000
 
-    def test_sonnet55_has_a_1m_window(self):
-        assert context_window_tokens(SONNET55) == 1_000_000
+    @pytest.mark.parametrize('model_id', [SONNET55, OPUS55])
+    def test_sonnet55_and_opus55_have_a_1m_window(self, model_id):
+        # Opus 5.5: owner-confirmed 2026-12-30 and the Bedrock model card (8.00.00)
+        assert context_window_tokens(model_id) == 1_000_000
 
     def test_fallback_is_the_narrowest_allowlisted_window(self):
         assert FALLBACK_CONTEXT_WINDOW_TOKENS == 200_000
@@ -225,7 +227,8 @@ class TestContextWindows:
     def test_surface_window_follows_the_resolved_model(self, monkeypatch):
         with stored_model_config(monkeypatch, {'surfaces': {'documents': SONNET55}}):
             assert surface_context_window_tokens('documents') == 1_000_000
-            assert surface_context_window_tokens('prototype') == 200_000
+            assert surface_context_window_tokens('prototype') == 1_000_000  # Opus 5.5, its default (8.00.00)
+            assert surface_context_window_tokens('enrichment') == 200_000  # Haiku 5.5
 
     def test_surface_window_falls_back_and_says_why_when_resolution_raises(self):
         with patch('shared.model_config.get_active_model_id', side_effect=RuntimeError('boom')), \

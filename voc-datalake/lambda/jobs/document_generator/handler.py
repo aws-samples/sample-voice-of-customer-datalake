@@ -91,7 +91,7 @@ from shared.feature_request_context import (
     sources_used_feature_requests,
 )
 from shared.feedback import (
-    feedback_char_budget,
+    FEEDBACK_TRUNCATED_NOTE,
     feedback_item_limit,
     format_feedback_for_llm,
     query_feedback_by_date,
@@ -112,6 +112,7 @@ from shared.model_config import surface_context_window_tokens
 from shared.model_profile import model_profile_scope, payload_fields, profile_from_payload
 from shared.persona_context import personas_prompt_context
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
+from shared.prompt_budget import clipped_note, document_shares, note_room, prompt_char_budget
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
 from shared.prototype_drafts import (
@@ -292,20 +293,15 @@ def _gather_context(
     used_persona_ids: list[str] = []
     selected_document_count = 0
     skipped_document_ids: tuple[str, ...] = ()
-
-    # Gather feedback
-    feedback = NO_FEEDBACK
-    # ON unless the request says false (M1): the route stores the default, and a job
-    # config from before it (no `data_sources`) reads feedback too.
-    if data_sources.get('feedback', True) is not False:
-        ctx.update_progress(20, 'fetching_feedback')
-        feedback = _feedback_context(feedback_table, doc_config, workspace=workspace)
-    feedback_context = feedback.context
+    # (8.00.00) One budget for the prompt, from the documents surface's model (shared/prompt_budget.py): the personas
+    # and the documents the step is written from come first and whole, then the other references, the board requests
+    # and, last, the feedback corpus fills what is left (the budget it always had when nothing else is in the prompt).
+    budget = _documents_budget()
 
     # Gather personas
     personas: list[dict] = []
     if data_sources.get('personas'):
-        ctx.update_progress(30, 'fetching_personas')
+        ctx.update_progress(20, 'fetching_personas')
         personas = _project_rows(projects_table, project_id, PERSONA_PREFIXES, workspace=workspace)
         personas_context, used_persona_ids = _persona_context(personas, doc_config)
 
@@ -313,12 +309,11 @@ def _gather_context(
     documents: list[dict] = []
     doc_text = ''
     if data_sources.get('documents') or data_sources.get('research'):
-        ctx.update_progress(40, 'fetching_documents')
+        ctx.update_progress(30, 'fetching_documents')
         documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
                                   fields=REFERENCE_DOCUMENT_FIELDS)
         doc_text, used_sources, selected_document_count = _reference_documents(
-            documents, doc_config,
-            upstream_chars=upstream_document_chars(surface_context_window_tokens('documents')))
+            documents, doc_config, budget=max(budget - len(personas_context), 0))
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
 
     # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.00.00 a request
@@ -326,6 +321,19 @@ def _gather_context(
     read = [*(p for p in personas if p.get('persona_id') in used_persona_ids),
             *_selected_reference_docs(documents, doc_config)[:REFERENCE_DOCUMENT_CAP]]
     feature_requests = _board_requests(doc_config, workspace=workspace, read=read)
+
+    # Gather feedback, within what the parts above left
+    feedback = NO_FEEDBACK
+    # ON unless the request says false (M1): the route stores the default, and a job
+    # config from before it (no `data_sources`) reads feedback too.
+    if data_sources.get('feedback', True) is not False:
+        ctx.update_progress(40, 'fetching_feedback')
+        others = len(personas_context) + len(doc_text) + len(feature_requests.section)
+        # Beside other parts, room for the corpus's cut-short note and the line breaks that join the documents; at
+        # least 1 (0 means no limit to truncate_feedback_context).
+        left = budget - others - (len(FEEDBACK_TRUNCATED_NOTE) + 2 if others else 0)
+        feedback = _feedback_context(feedback_table, doc_config, workspace=workspace, char_budget=max(left, 1))
+    feedback_context = feedback.context
     if feature_requests.section:
         feedback_context = f"{feedback_context}{feature_requests.section}"
     if doc_text:
@@ -383,19 +391,24 @@ def _derivation(gathered: GatheredContext, product_context_included: bool, groun
 NO_FEEDBACK = FeedbackSample('', 0, False)
 
 
-def _feedback_context(feedback_table, doc_config: dict, *, workspace: WorkspaceScope | None) -> FeedbackSample:
-    """The feedback block for the prompts, budgeted to the resolved model (#231), from ``workspace``'s feedback window
+def _documents_budget() -> int:
+    """The character budget of one PR/FAQ or PRD prompt: the 'documents' surface's model's (shared/prompt_budget.py)."""
+    return prompt_char_budget(surface_context_window_tokens('documents'))
+
+
+def _feedback_context(feedback_table, doc_config: dict, *, workspace: WorkspaceScope | None,
+                      char_budget: int | None = None) -> FeedbackSample:
+    """The feedback block for the prompts, within ``char_budget`` characters, from ``workspace``'s feedback window
     and labels (the deployment's for None).
 
-    Uses the same derivation as persona generation (shared/feedback.py): a
-    character budget from the 'documents' surface's context window, and a fetch
-    limit derived from that budget, so neither cap silently decides how much of
-    the corpus the model sees. This replaced a fixed ``limit=100`` followed by a
-    ``[:30]`` slice that discarded 70% of every full fetch without saying so.
+    ``char_budget`` is what the prompt's other parts left of its budget (``_gather_context``); None is the whole
+    budget (``_documents_budget``: the derivation persona generation uses, from the 'documents' surface's context
+    window). The fetch limit is derived from it, so neither cap silently decides how much of the corpus the model sees
+    (#231). This replaced a fixed ``limit=100`` followed by a ``[:30]`` slice that discarded 70% of every full fetch
+    without saying so.
     """
-    char_budget = feedback_char_budget(
-        window_tokens=surface_context_window_tokens('documents'),
-    )
+    if char_budget is None:
+        char_budget = _documents_budget()
     fetch_limit = feedback_item_limit(char_budget)
     # The route's pre-check reads these very filters (shared/document_feedback.py): the window bounded, the date
     # basis validated (issue #150) and the starter's scope captured at job start (projects_handler).
@@ -462,35 +475,47 @@ def _capped_reference_ids(project_items: list, doc_config: dict) -> tuple[str, .
     return tuple(str(d.get('document_id')) for d in docs if d.get('document_id'))
 
 
-#: Characters of one reference document's text in the block.
-REFERENCE_DOCUMENT_CHARS: Final = 3000
-#: (8.00.00) Characters of a document the methodology puts upstream of the one being written (a PRD's PR/FAQ:
-#: shared/methodology.py UPSTREAM), so it reads the whole of it: the PR/FAQs agents write run 14,000-17,000. Only with
-#: a window of at least UPSTREAM_DOCUMENT_MIN_WINDOW tokens (the size from which feedback_char_budget keeps its full
-#: reserve); a smaller window keeps REFERENCE_DOCUMENT_CHARS.
-UPSTREAM_DOCUMENT_CHARS: Final = 24000
-UPSTREAM_DOCUMENT_MIN_WINDOW: Final = 80000
 #: The methodology step each reference prefix holds.
 _REFERENCE_STEP: Final = {'PRFAQ#': 'prfaq', 'PRD#': 'prd'}
+REFERENCE_DOCUMENTS_HEADING: Final = '## Reference Documents\n\n'
 
 
-def upstream_document_chars(window_tokens: int) -> int:
-    """How much of an upstream document's text reaches the prompt, for the model's context window."""
-    return UPSTREAM_DOCUMENT_CHARS if window_tokens >= UPSTREAM_DOCUMENT_MIN_WINDOW else REFERENCE_DOCUMENT_CHARS
+def _reference_label(document: Mapping[str, Any]) -> str:
+    """How a cut-short note names a reference document."""
+    return f'document "{document.get("title", "Untitled")}"'
 
 
-def _reference_chars(document: Mapping[str, Any], doc_type: str, upstream_chars: int) -> int:
-    """The share of ``document`` the block keeps: ``upstream_chars`` when it is a step upstream of ``doc_type``."""
+def _is_upstream(document: Mapping[str, Any], doc_type: str) -> bool:
+    """Is ``document`` a step the methodology puts upstream of ``doc_type`` (a PRD's PR/FAQ: shared/methodology.py)?"""
     sk = str(document.get('sk'))
     step = next((name for prefix, name in _REFERENCE_STEP.items() if sk.startswith(prefix)), None)
-    return upstream_chars if step in methodology.UPSTREAM.get(doc_type, ()) else REFERENCE_DOCUMENT_CHARS
+    return step in methodology.UPSTREAM.get(doc_type, ())
 
 
-def _reference_documents(project_items: list, doc_config: dict, *,
-                         upstream_chars: int = REFERENCE_DOCUMENT_CHARS) -> tuple[str, list[dict], int]:
+def reference_shares(docs: Sequence[Mapping[str, Any]], doc_type: str, budget: int) -> list[int]:
+    """How many characters of each reference document's text reach the prompt, within ``budget`` (8.00.00).
+
+    The documents upstream of ``doc_type`` come first and whole (shared fairly only when they pass the budget
+    together). The other references share what is left, each at most an equal share with the feedback corpus, which
+    fills the rest (``_gather_context``): a large reference never crowds the reviews out.
+    """
+    lengths = [len(str(d.get('content') or '')) for d in docs]
+    upstream = [i for i, d in enumerate(docs) if _is_upstream(d, doc_type)]
+    others = [i for i in range(len(docs)) if i not in upstream]
+    shares = [0] * len(docs)
+    for index, share in zip(upstream, document_shares([lengths[i] for i in upstream], budget), strict=True):
+        shares[index] = share
+    left = max(budget - sum(shares), 0)
+    fair = left // (len(others) + 1)
+    for index in others:
+        shares[index] = min(lengths[index], fair)
+    return shares
+
+
+def _reference_documents(project_items: list, doc_config: dict, *, budget: int) -> tuple[str, list[dict], int]:
     """The reference-documents block, the derivation sources that reached it,
-    and how many documents were selected. A document upstream of the one being written keeps ``upstream_chars``
-    of its text, every other one REFERENCE_DOCUMENT_CHARS."""
+    and how many documents were selected. Each document keeps its ``reference_shares`` of ``budget``; one cut short
+    is followed by the platform's note that it goes on (shared/prompt_budget.py ``clipped_note``)."""
     selected_ids = doc_config.get('selected_document_ids', [])
     docs = _selected_reference_docs(project_items, doc_config)
     if not docs:
@@ -502,13 +527,18 @@ def _reference_documents(project_items: list, doc_config: dict, *,
     # dropped ones in the methodology block (M7). Recording each document from THIS
     # loop (rather than from selected_ids) is what makes the recorded provenance the
     # documents that actually reached the model.
-    for d in docs[:REFERENCE_DOCUMENT_CAP]:
-        text = d.get('content', '')[:_reference_chars(d, doc_type, upstream_chars)]
-        doc_parts.append(f"### {d.get('title', 'Untitled')}\n{text}")
+    kept = docs[:REFERENCE_DOCUMENT_CAP]
+    # Each document's heading and its possible note are paid for first, so the block stays inside ``budget``.
+    frame = len(REFERENCE_DOCUMENTS_HEADING) + sum(
+        len(f"### {d.get('title', 'Untitled')}\n\n\n") + note_room(_reference_label(d)) for d in kept)
+    for d, share in zip(kept, reference_shares(kept, doc_type, max(budget - frame, 0)), strict=True):
+        title, content = d.get('title', 'Untitled'), str(d.get('content') or '')
+        note = clipped_note(_reference_label(d), share, len(content))
+        doc_parts.append(f"### {title}\n{content[:share]}" + (f'\n{note}' if note else ''))
         source = derivation_source(d.get('document_id'), ROLE_REFERENCE)
         if source:
             used_sources.append(source)
-    doc_text = "## Reference Documents\n\n" + '\n\n'.join(doc_parts)
+    doc_text = REFERENCE_DOCUMENTS_HEADING + '\n\n'.join(doc_parts)
     return doc_text, used_sources, len(selected_ids)
 
 
@@ -1264,11 +1294,10 @@ RESEARCH_PER_DOC_CAP = 3000
 
 #: Ceiling on the whole research section, however many reports were named.
 #:
-#: Sized against the other caps in `_generate_prototype` rather than picked: the
-#: PRD, the PR/FAQ and the product-context block each get PER_DOC_CAP (12000),
-#: and a revision's prior prototype HTML gets PRIOR_CAP (24000). Research is
-#: corroborating evidence, not the thing being built, so the whole selection is
-#: allowed no more than a single spec document gets — one PER_DOC_CAP.
+#: Sized when the PRD, the PR/FAQ and the product-context block each got 12000 characters in `_generate_prototype`
+#: (since 8.00.00 the PRD and the PR/FAQ are read whole within the prompt's budget; the product context keeps
+#: PRODUCT_CONTEXT_CAP). Research is corroborating evidence, not the thing being built, so the whole selection is
+#: allowed no more than the product context gets.
 #:
 #: The per-report cap alone was not a bound on the section: RESEARCH_PER_DOC_CAP
 #: x MAX_SELECTED_RESEARCH_IDS is 30000, more than the PRD and PR/FAQ combined,
@@ -1418,10 +1447,32 @@ def _base_prototype(projects_table, project_id: str, base_prototype_id: str, *, 
     return item
 
 
-# Prompt budget for each source document (PRD, PR/FAQ, product context) and for
-# the prior prototype a revision is built from.
-PROTOTYPE_PER_DOC_CAP = 12000
-PROTOTYPE_PRIOR_CAP = 24000
+#: Cap on the product-context block in a prototype prompt (an other reference, beside the research's
+#: RESEARCH_TOTAL_CAP). The PRD, the PR/FAQ and a revision's prior HTML have no fixed cap since 8.00.00: they are what
+#: the prototype is built from, read whole within ``_prototype_budget`` (shared/prompt_budget.py).
+PRODUCT_CONTEXT_CAP = 12000
+#: The answer a prototype build or draft may write (its thinking included).
+PROTOTYPE_MAX_TOKENS: Final = 32000
+#: Room for the logo instruction the build adds after its sources are shared out.
+_LOGO_ROOM: Final = max(len(LOGO_INSTRUCTION), len(LOGO_REMOVED_INSTRUCTION)) + 2
+
+
+def _prototype_budget() -> int:
+    """The character budget of one prototype prompt: the 'prototype' surface's model's (shared/prompt_budget.py)."""
+    return prompt_char_budget(surface_context_window_tokens('prototype'), output_tokens=PROTOTYPE_MAX_TOKENS)
+
+
+def _clipped(label: str, text: str, chars: int | None) -> str:
+    """``text`` cut to ``chars`` (None: whole), followed on its own line by the note that it goes on when cut."""
+    shown = len(text) if chars is None else max(chars, 0)
+    note = clipped_note(label, shown, len(text))
+    return text[:shown] + (f'\n{note}' if note else '')
+
+
+def _revision_prior_html(raw: str) -> str:
+    """A base prototype's HTML as a revision's model reads it: without our pin widget and walkthrough (both
+    re-injected after generation), its inlined company logo back to the placeholder (base64 is no markup)."""
+    return with_logo_placeholder(strip_walkthrough(strip_pin_widget(raw)))
 
 
 def _visual_brief_section(project_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, list[str]]:
@@ -1468,13 +1519,12 @@ def _product_context_section(project_id: str, doc_config: dict, *, workspace: Wo
     product_context_block, included = _product_context(project_id, workspace=workspace)
     if not included:
         return '', False
-    # Capped like every other injected block here (PROTOTYPE_PER_DOC_CAP,
-    # PROTOTYPE_PRIOR_CAP). `build_product_context_block` budgets uploaded
+    # Capped (PRODUCT_CONTEXT_CAP): `build_product_context_block` budgets uploaded
     # document text at 50k chars, which unbounded would crowd out the PRD this
     # prompt is actually built from.
     section = (
         f'\n\nPRODUCT CONTEXT (what this product is, who it is for):\n'
-        f'{product_context_block[:PROTOTYPE_PER_DOC_CAP]}'
+        f'{product_context_block[:PRODUCT_CONTEXT_CAP]}'
     )
     return section, True
 
@@ -1516,19 +1566,16 @@ def _base_steps(project_id: str, base: dict | None, *, workspace: WorkspaceScope
 
 
 def _revision_feedback_section(project_id: str, base: dict | None, feedback: str, prior: str | None = None, *,
-                               workspace: WorkspaceScope | None) -> str:
+                               workspace: WorkspaceScope | None, prior_chars: int | None = None) -> str:
     """The USER FEEDBACK prompt section of a feedback-driven revision (``prior``: the base's HTML, read once
-    by the caller; else read here)."""
-    # Cap the prior HTML so the prompt stays within budget; the model gets
-    # enough to understand structure/style and revise it toward the feedback.
-    # The pin widget and the walkthrough are ours, not the model's: both are re-injected
-    # (the widget with the revision's own form, the base's steps) after generation, so the
-    # model never sees them.
-    # An inlined company logo goes back to its placeholder: base64 would eat the prior-HTML cap.
+    by the caller; else read here). The prior HTML (``_revision_prior_html``) is read whole, or its first
+    ``prior_chars`` (its share of the prompt's budget, ``_generate_prototype``) with a note that it goes on (8.00.00:
+    a fixed 24,000-character cut handed the model a fragment of the prototype it was to revise whole)."""
     raw = _prior_prototype_html(project_id, base, workspace=workspace) if prior is None else prior
-    prior_html = with_logo_placeholder(strip_walkthrough(strip_pin_widget(raw)))
+    prior_html = _revision_prior_html(raw)
     prior_block = (
-        f'\n\nEXISTING PROTOTYPE (revise this):\n{prior_html[:PROTOTYPE_PRIOR_CAP]}' if prior_html else ''
+        f'\n\nEXISTING PROTOTYPE (revise this):\n{_clipped("existing prototype", prior_html, prior_chars)}'
+        if prior_html else ''
     )
     return (
         f'\n\nUSER FEEDBACK — make this the PRIMARY focus of the revision:\n{feedback}\n'
@@ -1600,10 +1647,30 @@ def _ui_language_hint(doc_config: dict, *, otherwise: str) -> str:
     return 'Write the UI text in Korean.' if korean else otherwise
 
 
-def _prototype_source_section(label: str, document: dict | None) -> str:
-    """The prompt's section of one source document (``label``), its content capped; '' without content."""
-    text = (document or {}).get('content', '')[:PROTOTYPE_PER_DOC_CAP]
-    return f'\n\n{label}:\n{text}' if text else ''
+def _source_text(document: Mapping[str, Any] | None) -> str:
+    """A prototype source document's text ('' without one)."""
+    return str((document or {}).get('content') or '')
+
+
+def _prototype_source_section(label: str, document: dict | None, chars: int | None = None) -> str:
+    """The prompt's section of one source document (``label``): whole, or its first ``chars`` with a note; '' without
+    content."""
+    text = _source_text(document)
+    return f'\n\n{label}:\n{_clipped(label, text, chars)}' if text else ''
+
+
+def _shared_prototype_sources(prd: dict | None, prfaq: dict | None, prior_length: int,
+                              others: Sequence[str]) -> tuple[str, str, int]:
+    """The PRD and PR/FAQ sections of a prototype prompt, and how much of a revision's prior HTML (``prior_length``
+    characters) it reads (8.00.00). The three share the prototype surface's budget less the prompt's ``others`` parts
+    (and room for the logo instruction and the notes): whole when they fit, else fairly (shared/prompt_budget.py),
+    each cut followed by its note."""
+    room = _LOGO_ROOM + note_room('PRD') + note_room('PR/FAQ') + note_room('existing prototype')
+    prd_chars, prfaq_chars, prior_chars = document_shares(
+        [len(_source_text(prd)), len(_source_text(prfaq)), prior_length],
+        _prototype_budget() - sum(map(len, others)) - room)
+    return (_prototype_source_section('PRD', prd, prd_chars), _prototype_source_section('PR/FAQ', prfaq, prfaq_chars),
+            prior_chars)
 
 
 def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
@@ -1656,9 +1723,6 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
 
     title = doc_config.get('title') or default_prototype_title(prd, prfaq, f'Prototype: {project_name}')
 
-    prd_section = _prototype_source_section('PRD', prd)
-    prfaq_section = _prototype_source_section('PR/FAQ', prfaq)
-
     lang_hint = _ui_language_hint(doc_config, otherwise='Match the language of the brief.')
 
     # Optional brand targeting: doc_config.brand (e.g. "UNNI" or a domain). When
@@ -1698,8 +1762,6 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     base = _base_prototype(projects_table, project_id, base_prototype_id, workspace=workspace)
     # Read once: a feedback revision's prompt and the steps it keeps come from the same HTML.
     prior = _prior_prototype_html(project_id, base, workspace=workspace) if feedback and base is not None else None
-    feedback_section = (_revision_feedback_section(project_id, base, feedback, prior, workspace=workspace)
-                        if feedback else '')
 
     # The company design system + company knowledge (Settings → Company and the
     # company memories), read only once every source above resolved. Both ''
@@ -1715,6 +1777,14 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     design_system_included = _design_system_record(with_design_system, design_system_section)
     logo = _company_logo(with_design_system, workspace=workspace)
     logo_url = logo.data_url
+
+    # (8.00.00) What the prototype is built from comes first and whole, within the budget the other parts leave.
+    prd_section, prfaq_section, prior_chars = _shared_prototype_sources(
+        prd, prfaq, len(_revision_prior_html(prior or '')) if feedback else 0,
+        (project_name, brand_section, design_system_section, company_context_section, visual_brief_section,
+         product_context_section, research_section, lang_hint, feedback))
+    feedback_section = (_revision_feedback_section(project_id, base, feedback, prior, workspace=workspace,
+                                                   prior_chars=prior_chars) if feedback else '')
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'
     elif has_logo_placeholder(feedback_section):
@@ -1743,7 +1813,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         prompt=user_prompt,
         system_prompt=system_prompt,
         surface='prototype',
-        max_tokens=32000,
+        max_tokens=PROTOTYPE_MAX_TOKENS,
         step_name='build_prototype',
     )
 
@@ -2001,9 +2071,8 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
     base = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_id, workspace=workspace) if base_id else None
     if base is None:
         raise NotFoundError('The prototype version this draft was asked on no longer exists.')
-    # The company logo WE inlined goes back to its placeholder, as in a revision: base64 would eat the prior-HTML cap.
-    prior_html = with_logo_placeholder(
-        strip_walkthrough(strip_pin_widget(_base_version_html(project_id, base, workspace=workspace))))
+    # The company logo WE inlined goes back to its placeholder, as in a revision: base64 is no markup to revise.
+    prior_html = _revision_prior_html(_base_version_html(project_id, base, workspace=workspace))
     instruction = str(doc_config.get('instruction') or '').strip()
     if not instruction:
         raise ValidationError('The draft has no instruction.')
@@ -2030,8 +2099,10 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
     elif has_logo_placeholder(prior_html):
         design_system_section += f'\n\n{LOGO_REMOVED_INSTRUCTION}'
     sections = {'project_name': project_name, 'design_system_section': design_system_section,
-                'company_context_section': company_context_section, 'lang_hint': lang_hint,
-                'prior_html': prior_html[:PROTOTYPE_PRIOR_CAP]}
+                'company_context_section': company_context_section, 'lang_hint': lang_hint}
+    # (8.00.00) The version to revise comes whole, within the prototype surface's budget less the other parts.
+    others = sum(map(len, (*sections.values(), instruction, pins_block))) + note_room('existing prototype')
+    sections['prior_html'] = _clipped('existing prototype', prior_html, _prototype_budget() - others)
     if feedback:
         user_prompt = PROTOTYPE_INCORPORATE_USER_TEMPLATE.format(pins_block=pins_block, **sections)
         rules = PROTOTYPE_INCORPORATE_OUTPUT_RULES
@@ -2042,7 +2113,7 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
 
     ctx.update_progress(40, 'invoking_bedrock')
     reply = converse_detailed(prompt=user_prompt, system_prompt=system_prompt, surface='prototype',
-                              max_tokens=32000, step_name='draft_prototype')
+                              max_tokens=PROTOTYPE_MAX_TOKENS, step_name='draft_prototype')
     summary, rest = parse_change_summary(reply.text)
     detail: dict = {}
     if feedback:

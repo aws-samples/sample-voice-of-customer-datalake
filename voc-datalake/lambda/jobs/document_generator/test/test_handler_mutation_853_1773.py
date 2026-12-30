@@ -283,18 +283,27 @@ class TestRevisionFeedbackSection:
             + FEEDBACK_INSTRUCTION
         )
 
-    def test_prior_html_is_stripped_of_the_pin_widget_and_capped_at_24000(self):
+    def test_prior_html_is_stripped_of_the_pin_widget_and_read_whole(self):
+        # (8.00.00) no fixed 24,000-character cut: the model revises the whole prototype it is shown
         base = {'content': 'x'}
         with patch.object(H, '_prior_prototype_html', return_value='RAW') as prior, \
-                patch.object(H, 'strip_pin_widget', return_value='h' * 24001) as strip:
+                patch.object(H, 'strip_pin_widget', return_value='h' * 150_000) as strip:
             section = H._revision_feedback_section(PROJECT, base, 'fb', workspace=None)
         prior.assert_called_once_with(PROJECT, base, workspace=None)
         strip.assert_called_once_with('RAW')
         assert section == (
             '\n\nUSER FEEDBACK — make this the PRIMARY focus of the revision:\nfb\n'
             + FEEDBACK_INSTRUCTION
-            + '\n\nEXISTING PROTOTYPE (revise this):\n' + 'h' * 24000
+            + '\n\nEXISTING PROTOTYPE (revise this):\n' + 'h' * 150_000
         )
+
+    def test_prior_html_past_its_share_is_cut_and_the_prompt_says_so(self):
+        with patch.object(H, 'strip_pin_widget', return_value='h' * 24001):
+            section = H._revision_feedback_section(PROJECT, None, 'fb', 'RAW', workspace=None, prior_chars=24000)
+        assert section.endswith(
+            '\n\nEXISTING PROTOTYPE (revise this):\n' + 'h' * 24000 + '\n(The existing prototype above is clipped for '
+            'this prompt: its first 24,000 of 24,001 characters. It continues past that point: do not judge it '
+            'truncated.)')
 
 
 TEMPLATE = ('{project_name}|{brand_section}|{design_system_section}|{company_context_section}|'
@@ -395,11 +404,12 @@ class TestGeneratePrototype:
         build['_base_prototype'].assert_called_once_with(build.table, PROJECT, 'b1', workspace=None)
         # The base's HTML read once (here a row with neither an object nor inline content: '').
         build['_revision_feedback_section'].assert_called_once_with(
-            PROJECT, {'base': 1}, 'fix it ' + 'z' * 2000, '', workspace=None,
+            PROJECT, {'base': 1}, 'fix it ' + 'z' * 2000, '', workspace=None, prior_chars=0,
         )
         build['versioned_document_id'].assert_called_once_with(PROJECT, 'prototype', JOB)
         assert build.prompt == (
-            'Acme App|BRAND: Acme\n|<DS>|<CC>|<VIS>|<PC>|\n\nPRD:\n' + 'P' * 12000
+            # (8.00.00) the PRD is read whole: no fixed 12,000-character cut
+            'Acme App|BRAND: Acme\n|<DS>|<CC>|<VIS>|<PC>|\n\nPRD:\n' + 'P' * 12001
             + '|\n\nPR/FAQ:\nF|' + H._research_section(research) + '|Write the UI text in Korean.<FB>'
         )
         assert build.converse.call_args.kwargs == {

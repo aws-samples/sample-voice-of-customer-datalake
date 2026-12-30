@@ -43,7 +43,7 @@ def _sample(reviews: list[dict]) -> tuple[handler.FeedbackSample, MagicMock]:
 
 def _sample_within_600_chars(reviews: list[dict]) -> handler.FeedbackSample:
     """``_feedback_context`` over ``reviews`` with a 600-character feedback budget."""
-    with patch.object(handler, 'feedback_char_budget', return_value=600), \
+    with patch.object(handler, '_documents_budget', return_value=600), \
             patch.object(handler, 'query_feedback_by_date', return_value=reviews):
         return handler._feedback_context(MagicMock(), {}, workspace=None)
 

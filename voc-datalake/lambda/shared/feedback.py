@@ -419,6 +419,10 @@ def count_feedback_records(context: str) -> int:
     return context.count(REVIEW_BLOCK_MARKER)
 
 
+#: Said after a feedback block cut short; it comes on top of ``max_chars`` (a caller sharing a budget leaves room).
+FEEDBACK_TRUNCATED_NOTE = '\n\n[... additional feedback truncated ...]'
+
+
 def truncate_feedback_context(context: str, max_chars: int) -> tuple[str, int, bool]:
     """Trim a formatted feedback block to ``max_chars`` on a record boundary.
 
@@ -447,7 +451,7 @@ def truncate_feedback_context(context: str, max_chars: int) -> tuple[str, int, b
         head = head[:cut]
     records_used = count_feedback_records(head)
     return (
-        head + '\n\n[... additional feedback truncated ...]',
+        head + FEEDBACK_TRUNCATED_NOTE,
         records_used,
         True,
     )

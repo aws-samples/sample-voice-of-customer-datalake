@@ -50,6 +50,8 @@ GOLDEN_INSTRUCTIONS = Path(__file__).parent / 'golden' / 'prototype_org_instruct
 GOLDEN_SYSTEM_PROMPT = Path(__file__).parent / 'golden' / 'prototype_system_prompt.txt'
 LAMBDA_DIR = str(Path(os.path.abspath(handler.__file__)).parents[2])
 FETCH_LIMIT = feedback_item_limit(feedback_char_budget(window_tokens=TEST_CONTEXT_WINDOW_TOKENS))
+#: The budget of a PR/FAQ or PRD prompt on that window (shared/prompt_budget.py).
+BUDGET = feedback_char_budget(window_tokens=TEST_CONTEXT_WINDOW_TOKENS)
 ENV_NAMES = ('PROJECTS_TABLE', 'FEEDBACK_TABLE', 'RAW_DATA_BUCKET')
 
 
@@ -119,7 +121,8 @@ class TestGatherContext:
         with patch.object(handler, '_feedback_context', return_value=handler.FeedbackSample('FB', 2, False)) as read:
             gathered = handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', doc_config, workspace=None)
         read.assert_called_once()
-        assert read.call_args.kwargs == {'workspace': None}
+        # (8.00.00) nothing else is in the prompt: the corpus keeps the whole budget, as it always had
+        assert read.call_args.kwargs == {'workspace': None, 'char_budget': handler._documents_budget()}
         assert gathered.feedback.items_used == 2
 
     def test_each_source_reports_its_progress_in_order(self):
@@ -129,7 +132,8 @@ class TestGatherContext:
             handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', {'data_sources': sources},
                                     workspace=None)
         assert ctx.update_progress.call_args_list == [
-            call(20, 'fetching_feedback'), call(30, 'fetching_personas'), call(40, 'fetching_documents'),
+            # (8.00.00) the feedback corpus is read last: it fills what the personas and documents leave of the budget
+            call(20, 'fetching_personas'), call(30, 'fetching_documents'), call(40, 'fetching_feedback'),
         ]
 
     def test_project_items_are_read_by_prefix_consistently(self):
@@ -198,7 +202,7 @@ class TestFeedbackFetch:
     def test_a_short_read_logs_what_was_left_out(self):
         reviews = [{'original_text': f'r{i}', 'source_platform': 'ws'} for i in range(2)]
         with patch.object(handler, 'query_feedback_by_date', return_value=reviews), \
-                patch.object(handler, 'feedback_char_budget', return_value=100_000), \
+                patch.object(handler, '_documents_budget', return_value=100_000), \
                 patch.object(handler, 'feedback_item_limit', return_value=2), \
                 patch.object(handler, 'logger') as log:
             sample = handler._feedback_context(MagicMock(), {}, workspace=None)
@@ -222,14 +226,14 @@ class TestPersonaContext:
 
 class TestReferenceDocuments:
     def test_nothing_matching_is_an_empty_block_with_the_selected_count(self):
-        assert handler._reference_documents([], {'selected_document_ids': ['a', 'b']}) == ('', [], 2)
+        assert handler._reference_documents([], {'selected_document_ids': ['a', 'b']}, budget=BUDGET) == ('', [], 2)
 
     def test_every_document_type_prefix_is_a_reference(self):
         items = [
             {'sk': f'{prefix}{i}', 'document_id': str(i), 'title': prefix, 'content': 'c'}
             for i, prefix in enumerate(('PRFAQ#', 'DOC#', 'PERSONA#'))
         ]
-        text, sources, count = handler._reference_documents(items, {})
+        text, sources, count = handler._reference_documents(items, {}, budget=BUDGET)
         assert text == '## Reference Documents\n\n### PRFAQ#\nc\n\n### DOC#\nc'
         assert [s['document_id'] for s in sources] == ['0', '1']
         assert count == 0
@@ -239,8 +243,9 @@ class TestReferenceDocuments:
             {'sk': 'RESEARCH#r1', 'document_id': 'r1', 'content': 'x' * 3001},
             {'sk': 'PRD#d1', 'document_id': 'd1', 'title': 'Old PRD'},
         ]
-        text, _, _ = handler._reference_documents(items, {})
-        assert text == f'## Reference Documents\n\n### Untitled\n{"x" * 3000}\n\n### Old PRD\n'
+        # (8.00.00) no fixed 3,000-character cut: a reference within the budget reaches the prompt whole
+        text, _, _ = handler._reference_documents(items, {}, budget=BUDGET)
+        assert text == f'## Reference Documents\n\n### Untitled\n{"x" * 3001}\n\n### Old PRD\n'
 
 
 class TestPinWidgetDegrades:
