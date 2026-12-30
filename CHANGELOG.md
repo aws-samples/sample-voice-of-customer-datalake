@@ -132,7 +132,10 @@ before deploying over 7.09.05 or earlier.
   or through a fork), and GitLab, on gitlab.com or a self-managed instance whose public https address is named once when
   the connection is created. Token connections refuse private repositories and classic tokens. A GitLab project access
   token gets a rotation reminder 14 days before it expires, and Administration's Needs attention lists the tokens to
-  rotate. A connected repository can also feed the GitHub Issues source.
+  rotate. A connected repository can also feed the GitHub Issues source. A run on a fine-grained-token connection
+  comments on and labels its own issue, through the broker only and behind the token owner's own go (the comment says
+  whose token posted it); the token card asks for Issues (Read and write) only for that, and without it those writes
+  are refused while the run goes on.
 - **Engineering agents inside a workspace** ([autonomous-agents.md](docs/autonomous-agents.md)): a workspace admin's
   agents list seeds the workspace's own Issue triage, Bug fixer and Feature builder (disabled), so its setup guide finds
   them. The `voc-agent` label is asked for with the workspace's own GitHub App key, and Check installation moves a
@@ -573,6 +576,8 @@ before deploying over 7.09.05 or earlier.
   is a path instead.
 - The aggregator no longer brings down a pre-6.x persona row when it reverses an item; `rebuild_aggregates.py` zeroes
   those rows, and `/metrics/personas` no longer flags a row at 0.
+- The engineering skills' never-routed shared seed, the unused text diff renderer and the agent memory store's
+  pending-drafts read; template adoption stays the way skills are seeded.
 
 ### Fixed
 
@@ -922,6 +927,8 @@ before deploying over 7.09.05 or earlier.
 - **Projects TTL on an existing deployment:** it stays off. Run `scan_projects_ttl.py`, then deploy once with
   `-c enableProjectsTtl=true`. A deployment that already ran with `-c enableProjectsTtl=true` passes it on its first
   8.00.00 deploy, or the TTL turns off. Deploy credentials need `ssm:GetParameter` on `/[<prefix>-]voc/projects/ttl`.
+- **Engineering token connections:** existing fine-grained tokens keep working; for issue comments and labels, replace
+  the token with one that also has Issues (Read and write).
 
 
 ## [7.09.05] - 2026-12-24
