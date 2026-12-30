@@ -665,11 +665,11 @@ def test_the_applied_revision_is_a_new_version_and_its_threads_show_addressed(ca
     [new] = [row for row in v3 if row.get('document_id') == result['applied_version']['document_id']]
     assert (new['version'], new['edit_kind'], new['content'], new['edited_by']) == (
         3, 'revise', 'Final draft of the launch.', {'sub': 'editor-sub', 'kind': 'user'})
-    assert new['llm_metadata'] == {'model': REVISE_MODEL, 'prompt_version': '1.0.0'}
-    assert (result['model_id'], result['prompt_version']) == (REVISE_MODEL, '1.0.0')
+    assert new['llm_metadata'] == {'model': REVISE_MODEL, 'prompt_version': '1.1.0'}
+    assert (result['model_id'], result['prompt_version']) == (REVISE_MODEL, '1.1.0')
     with patch('projects.projects_table', table):
         [listed_v3, *_] = call('GET', '/projects/p1/documents/d2/versions', VIEWER)[1]['versions']
-    assert listed_v3['llm_metadata'] == {'model': REVISE_MODEL, 'prompt_version': '1.0.0',
+    assert listed_v3['llm_metadata'] == {'model': REVISE_MODEL, 'prompt_version': '1.1.0',
                                          'model_label': 'Claude Sonnet 5.5'}
     assert table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'PRFAQ#d2'})['Item']['content'] == V2['content']
 

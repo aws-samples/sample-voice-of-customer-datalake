@@ -69,10 +69,15 @@ are about. By default it takes every thread of the series that is resolved or re
 API caller or MCP (`documents_revise_from_comments`) may name up to 50 threads instead. It is one model call on the `documents` surface
 (as persona review), an assist job: `POST …/revise-from-comments` answers 202 and the page polls the job.
 
-What it reads: this version's Markdown (at most 60,000 characters; a longer document is refused), each
+What it reads: this version's Markdown, each
 thread's quote and heading, status, comment and its last 10 replies with their author kind (never a
 name or address), and at most 20 of the reviews the document was written from (`input_feedback_ids`,
-read under the starter's category access: a review they cannot see never reaches the model). All of it
+read under the starter's category access: a review they cannot see never reaches the model). Since 8.00.00 these
+share one budget, the `documents` model's context window less its answer (`lambda/shared/prompt_budget.py`), not a
+fixed 60,000 characters: the document comes whole, then the threads whole; when they do not fit, the oldest resolved
+threads are left out first, then the reviews from the last, the prompt says how many it left out, and the result names
+the threads (`left_out_thread_ids`). Only a document that does not fit with its open threads (or with any one thread)
+is refused, with the same 400 ("This document is too long to revise from comments …"). All of it
 goes to the model as data, never as instructions. A comment, reply, quote heading or review that reads
 like an instruction to the AI (the **Check wording** screen) is withheld from the prompt and says so.
 
@@ -101,7 +106,7 @@ The job's `result`:
  "recommendations": [{"thread_id", "text"}],
  "changes": [{"change_id", "thread_ids", "before", "after", "reason"}],
  "applied_version": {"document_id", "version"} | null,
- "addressed_thread_ids": [str], "dropped": int,
+ "addressed_thread_ids": [str], "dropped": int, "left_out_thread_ids": [str],
  "model_id": str, "prompt_version": str}
 ```
 

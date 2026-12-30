@@ -82,10 +82,12 @@ class TestTheRefusalsSayWhatToDo:
             rev.require_revisable({'content': '# \n\n'}, [{}])
         assert _message(caught) == 'The document is empty; write something to revise first'
 
-    def test_a_document_of_exactly_the_cap_is_revisable(self):
-        rev.require_revisable({'content': 'x' * rev.MAX_DOCUMENT_CHARS}, [{}])
+    def test_a_document_that_just_fits_its_budget_is_revisable(self):
+        thread = {'comment_id': 'c1', 'status': 'open', 'text': 'Say the price', 'anchor': None}
+        exact = len(rev.user_prompt('x' * 1_000, [thread], ()))
+        rev.require_revisable({'content': 'x' * 1_000}, [thread], budget=exact)
         with pytest.raises(ValidationError) as caught:
-            rev.require_revisable({'content': 'x' * (rev.MAX_DOCUMENT_CHARS + 1)}, [{}])
+            rev.require_revisable({'content': 'x' * 1_001}, [thread], budget=exact)
         assert _message(caught) == rev.TOO_LONG
 
     def test_an_unknown_outcome_and_an_unreadable_answer(self, table):

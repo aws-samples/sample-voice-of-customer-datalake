@@ -129,7 +129,6 @@ def test_at_most_fifty_threads_are_considered():
 
 
 @pytest.mark.parametrize(('content', 'threads', 'message'), [
-    ('x' * (rev.MAX_DOCUMENT_CHARS + 1), [{}], 'too long'),
     ('', [{}], 'empty'),
     (CONTENT, [], 'No comments'),
 ])
@@ -306,7 +305,7 @@ def test_recommendations_write_nothing_and_ask_for_no_change(table):
     result, _ = _run(table, _reply_for(), outcome=rev.OUTCOME_RECOMMENDATIONS)
     assert result == {'outcome': 'recommendations', 'base_document_id': 'd1', 'base_version': 1,
                       'recommendations': [{'thread_id': thread['comment_id'], 'text': 'Do 1'}], 'changes': [],
-                      'applied_version': None, 'addressed_thread_ids': [], 'dropped': 0,
+                      'applied_version': None, 'addressed_thread_ids': [], 'dropped': 0, 'left_out_thread_ids': [],
                       'model_id': MODEL, 'prompt_version': rev.REVISE_PROMPT_VERSION}
     assert _stored(table, thread['comment_id']).get('addressed') is None
 
@@ -395,6 +394,7 @@ def test_a_stand_in_that_reports_no_model_records_the_surfaces_model(table):
 #: version -> sha256 of the prompts a pass sends at that version. Append only: a new version adds its pair.
 PINNED_PROMPTS = {
     '1.0.0': 'bfb82e097a0ededb0eff3920f0d1973f22d27f5db9749d02fcf7f8ed1733a4a7',
+    '1.1.0': 'd50707c44ace26ee5ab4565f539d01fd1a5bcc8abf252b9cd9d39f0e92e5aaec',
 }
 
 
@@ -414,6 +414,8 @@ def _prompts_digest() -> str:
     assert user.count(rev.WITHHELD) == 3, 'the fixture trips every WITHHELD branch'
     assert steer not in user
     parts.append(user)
+    # the note a prompt that left threads and reviews out ends with (1.1.0)
+    parts.append(rev.user_prompt(CONTENT, [thread], evidence[:1], threads_left_out=2, reviews_left_out=1))
     return hashlib.sha256('\x00'.join(parts).encode('utf-8')).hexdigest()
 
 

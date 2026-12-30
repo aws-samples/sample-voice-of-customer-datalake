@@ -31,6 +31,13 @@ and if so the caller's own mode picks applied or proposal (``writing_outcome``):
 names at least one considered thread; at most ``MAX_CHANGES`` are kept. Every other change counts in
 ``dropped``.
 
+**Budget** (8.00.00). The prompt's parts share one character budget, the ``documents`` model's
+(shared/prompt_budget.py ``surface_prompt_budget``, its answer's ``REVISE_MAX_TOKENS`` reserved): the document comes
+whole (a change is grounded in its exact text), then the threads whole; when they do not fit, the oldest resolved
+threads are left out first, then the evidence reviews from the last; the prompt says what it left out
+(``LEFT_OUT_NOTE``) and the result names the threads (``left_out_thread_ids``). A pass is refused (``TOO_LONG``) only
+when the document with its open threads alone, or with no thread at all, passes the budget.
+
 **Injection screening.** Every thread, reply and review reaches the prompt inside a DATA block
 (``shared.prompt_safety``); a comment or reply ``flagged`` as instruction-shaped when it was written
 (shared/document_comments.py) is withheld from the prompt and says so, and so is an anchor's
@@ -49,8 +56,9 @@ import itertools
 import secrets
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
@@ -71,6 +79,7 @@ from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger
 from shared.memory_store import parse_json_object
+from shared.prompt_budget import surface_prompt_budget
 from shared.prompt_safety import DATA_NOTICE, WITHHELD, data_block, injection_findings
 from shared.text_clip import stripped_head
 from shared.timestamps import now_iso
@@ -86,11 +95,10 @@ OUTCOMES: Final = (OUTCOME_RECOMMENDATIONS, OUTCOME_PROPOSAL, OUTCOME_APPLIED)
 #: (``llm_metadata.prompt_version``), so a revised version says which prompt wrote it. Bump it with ANY change
 #: to those prompts: shared/test/test_document_revision.py pins each version to a digest of the
 #: rendered prompts (append only), so a prompt edit without a bump fails.
-REVISE_PROMPT_VERSION: Final = '1.0.0'
+REVISE_PROMPT_VERSION: Final = '1.1.0'
 
 MAX_THREADS: Final = comments.MAX_ADDRESSED_THREADS
 MAX_CHANGES: Final = 20
-MAX_DOCUMENT_CHARS: Final = 60_000
 MAX_BEFORE_CHARS: Final = 2_000
 MAX_AFTER_CHARS: Final = 4_000
 MAX_REASON_CHARS: Final = 500
@@ -101,7 +109,10 @@ MAX_EVIDENCE_ITEMS: Final = 20
 MAX_EVIDENCE_TEXT_CHARS: Final = 600
 REVISE_MAX_TOKENS: Final = 8_000
 NO_THREADS: Final = 'No comments to revise from yet: reply to a comment or resolve it first'
-TOO_LONG: Final = f'This document is too long to revise from comments (over {MAX_DOCUMENT_CHARS:,} characters)'
+TOO_LONG: Final = 'This document is too long to revise from comments with the AI model in use'
+#: Said after the DATA blocks when the prompt left threads or reviews out (the platform's words, not the data's).
+LEFT_OUT_NOTE: Final = ('(Left out of this prompt, as they did not fit beside the document: {parts}. Recommend and '
+                        'change only for the threads above.)')
 
 
 _RECOMMEND_ONLY: Final = (
@@ -175,14 +186,15 @@ def select_threads(threads: Iterable[Mapping[str, Any]], document: Mapping[str, 
     return chosen[:MAX_THREADS]
 
 
-def require_revisable(document: Mapping[str, Any], threads: Sequence[Mapping[str, Any]]) -> None:
-    """The synchronous refusals (400) before a job starts."""
-    if len(str(document.get('content') or '')) > MAX_DOCUMENT_CHARS:
-        raise ValidationError(TOO_LONG)
+def require_revisable(document: Mapping[str, Any], threads: Sequence[Mapping[str, Any]], *,
+                      budget: int | None = None) -> None:
+    """The synchronous refusals (400) before a job starts; ``budget`` None: ``revision_budget()``."""
     if not plain_text(document.get('content')):
         raise ValidationError('The document is empty; write something to revise first')
     if not threads:
         raise ValidationError(NO_THREADS)
+    fit_prompt(str(document.get('content') or ''), threads, (),
+               revision_budget() if budget is None else budget)
 
 
 # ── Evidence ────────────────────────────────────────────────────────────────
@@ -272,12 +284,61 @@ def system_prompt(document_type: str, outcome: str) -> str:
             f'readers left on it. {_RULES}{task} {DATA_NOTICE}')
 
 
-def user_prompt(markdown: str, threads: Sequence[Mapping[str, Any]], evidence: Sequence[Mapping[str, Any]]) -> str:
+def left_out_note(threads: int, reviews: int) -> str:
+    """``LEFT_OUT_NOTE`` for ``threads`` comment threads and ``reviews`` evidence reviews left out ('' for none)."""
+    parts = [f'{count} {noun}{"" if count == 1 else "s"}' for count, noun in (
+        (threads, 'older resolved comment thread'), (reviews, 'evidence review')) if count]
+    return LEFT_OUT_NOTE.format(parts=' and '.join(parts)) if parts else ''
+
+
+def user_prompt(markdown: str, threads: Sequence[Mapping[str, Any]], evidence: Sequence[Mapping[str, Any]], *,
+                threads_left_out: int = 0, reviews_left_out: int = 0) -> str:
     refs = list(thread_refs(threads))
     thread_text = '\n\n'.join('\n'.join(_thread_lines(ref, t)) for ref, t in zip(refs, threads, strict=True))
     blocks = [data_block('document', markdown), data_block('reference', thread_text),
-              data_block('reviews', _evidence_block(evidence))]
+              data_block('reviews', _evidence_block(evidence)), left_out_note(threads_left_out, reviews_left_out)]
     return '\n\n'.join(block for block in blocks if block)
+
+
+def revision_budget() -> int:
+    """Characters a pass's prompt may fill on the model the ``documents`` surface runs now, its answer reserved."""
+    return surface_prompt_budget(SURFACE, output_tokens=REVISE_MAX_TOKENS)
+
+
+@dataclass(frozen=True)
+class FittedPrompt:
+    """A pass's user prompt within its budget: the threads it holds, and the ids of those it left out."""
+    text: str
+    threads: list[dict[str, Any]]
+    left_out_thread_ids: list[str] = field(default_factory=list)
+    reviews_left_out: int = 0
+
+
+def fit_prompt(markdown: str, threads: Sequence[Mapping[str, Any]], evidence: Sequence[Mapping[str, Any]],
+               budget: int) -> FittedPrompt:
+    """The prompt within ``budget`` characters (the module docstring's **Budget**); ``TOO_LONG`` when the document
+    and the threads that may not be left out (the open ones, or a last one) do not fit."""
+    kept = [dict(thread) for thread in threads]
+    left_out: list[str] = []
+
+    def size(shown: Sequence[Mapping[str, Any]]) -> int:
+        return len(user_prompt(markdown, kept, shown, threads_left_out=len(left_out),
+                               reviews_left_out=len(evidence) - len(shown)))
+
+    resolved = [thread for thread in kept if thread.get('status') == comments.STATUS_RESOLVED]
+    for thread in resolved:
+        if size(()) <= budget or len(kept) == 1:
+            break
+        kept.remove(thread)
+        left_out.append(str(thread['comment_id']))
+    if size(()) > budget:
+        raise ValidationError(TOO_LONG)
+    shown = list(evidence)
+    while shown and size(shown) > budget:
+        shown.pop()
+    return FittedPrompt(user_prompt(markdown, kept, shown, threads_left_out=len(left_out),
+                                    reviews_left_out=len(evidence) - len(shown)),
+                        kept, left_out, len(evidence) - len(shown))
 
 
 # ── Reading the answer ──────────────────────────────────────────────────────
@@ -394,11 +455,11 @@ def new_revise_id() -> str:
 
 def _result(outcome: str, document: Mapping[str, Any], recommendations: list, changes: list, dropped: int,
             *, model_id: str, applied_version: dict | None = None,
-            addressed: list[str] | None = None) -> dict[str, Any]:
+            addressed: list[str] | None = None, left_out: Sequence[str] = ()) -> dict[str, Any]:
     return {'outcome': outcome, 'base_document_id': str(document.get('document_id') or ''),
             'base_version': int(document['version']) if document.get('version') is not None else None,
             'recommendations': recommendations, 'changes': changes, 'applied_version': applied_version,
-            'addressed_thread_ids': addressed or [], 'dropped': dropped,
+            'addressed_thread_ids': addressed or [], 'dropped': dropped, 'left_out_thread_ids': list(left_out),
             'model_id': model_id, 'prompt_version': REVISE_PROMPT_VERSION}
 
 
@@ -415,25 +476,29 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
         raise ValidationError('Unknown revise outcome')
     threads = select_threads(comments.list_threads(table, project_id, series_id, workspace=workspace), document,
                              wanted)
-    require_revisable(document, threads)
+    budget = revision_budget()
+    require_revisable(document, threads, budget=budget)
     if outcome == OUTCOME_APPLIED:
         # A version saved since the pass read this one: the write would be refused, so the model is never asked.
         require_series_head(table, project_id, dict(document), workspace=workspace)
     markdown = str(document.get('content') or '')
+    fitted = fit_prompt(markdown, threads, evidence, budget)
+    threads = fitted.threads
     refs = thread_refs(threads)
-    reply = invoke(user_prompt(markdown, threads, evidence), system_prompt(document_type, outcome))
+    result = partial(_result, left_out=fitted.left_out_thread_ids)
+    reply = invoke(fitted.text, system_prompt(document_type, outcome))
     model_id = answering_model(reply, SURFACE)
     answer = parse_json_object(reply.text)
     if answer is None:
         raise ValidationError('The AI answer could not be read. Please try again.')
     recommendations = parse_recommendations(answer, refs)
     if outcome == OUTCOME_RECOMMENDATIONS:
-        return _result(outcome, document, recommendations, [], 0, model_id=model_id)
+        return result(outcome, document, recommendations, [], 0, model_id=model_id)
     changes, dropped = ground_changes(answer, markdown, refs, citable=citable_ids(document))
     if outcome == OUTCOME_PROPOSAL:
-        return _result(outcome, document, recommendations, changes, dropped, model_id=model_id)
+        return result(outcome, document, recommendations, changes, dropped, model_id=model_id)
     if not changes:
-        return _result(OUTCOME_RECOMMENDATIONS, document, recommendations, [], dropped, model_id=model_id)
+        return result(OUTCOME_RECOMMENDATIONS, document, recommendations, [], dropped, model_id=model_id)
     answered = list(dict.fromkeys(tid for change in changes for tid in change['thread_ids']))
     item = revise_document(table, project_id, dict(document), apply_changes(markdown, changes), revise_id=revise_id,
                            now=now_iso(), actor=dict(actor), llm_metadata=pass_llm_metadata(model_id),
@@ -443,7 +508,7 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
                                      by_kind=comments.ADDRESSED_BY_AI, by_sub=str(actor.get('sub') or ''))
     marked = _mark_best_effort(table, [t for t in threads if t['comment_id'] in answered], entry,
                                workspace=workspace)
-    return _result(outcome, document, recommendations, changes, dropped, model_id=model_id,
+    return result(outcome, document, recommendations, changes, dropped, model_id=model_id,
                    applied_version={'document_id': str(item['document_id']), 'version': version},
                    addressed=marked)
 
