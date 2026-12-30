@@ -360,6 +360,20 @@ def test_a_workspace_rows_delete_closes_its_own_room_vote(world):
     assert _session(world, 'vs_1', None)['status'] == 'open'
 
 
+def test_a_workspaces_admin_deletes_a_row_whose_project_was_deleted(world):
+    """8.00.00 review (auth-05): a deleted project's rows stay on A's board, so A's admin may still delete one (the
+    clean-up pass the deployment's admins have, without the tombstone's 404); an editor still may not."""
+    _row_id(world, ED, P_A, WS_A)
+    row_id = _composed_row_with_an_open_vote(world, ED, P_A, WS_A)
+    world.world.table.update_item(Key={'pk': _project_pk(WS_A, P_A), 'sk': 'META'},
+                                  UpdateExpression='SET #status = :deleted', ExpressionAttributeNames={'#status': 'status'},
+                                  ExpressionAttributeValues={':deleted': 'deleted'})
+    assert world('DELETE', f'/projects/prioritization/rows/{row_id}', ED, ws=WS_A)[0] == 403
+    status, answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', ADA, ws=WS_A)
+    assert status == 200, answer
+    assert row_id not in {item['sk'].removeprefix('ROW#') for item in _rows(world, BOARD_A)}
+
+
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────
 
 def test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header(world, monkeypatch):

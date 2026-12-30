@@ -110,7 +110,7 @@ def require_project_level(
     API, the ballots, the documents library's links, an MCP credential's pin). ``reach_a_stopped_delete`` is the
     project's own delete's. ``for_cleanup``: a route that tidies what a project's delete leaves behind (the board
     admin's delete of a deleted project's row, a vote's close and its status read) keeps the admin's pass without the
-    read, as before 7.198.00.
+    read, as before 7.198.00; in a workspace, its admin (``admin_bypass``, an elevation audited) keeps the same pass.
 
     A workspace's project (since 7.101.00, slice 3h-S2): decided from ``membership``, the caller's membership of
     that workspace as the route resolved it (shared/workspace.py ``membership_of``; any other, or none, is a
@@ -134,6 +134,10 @@ def require_project_level(
             return ProjectAccess(role=project_access.ROLE_ADMIN)
     elif not project_access.workspace_admits(caller, membership):
         raise NotFoundError(missing_message)
+    elif for_cleanup and project_access.admin_bypass(caller, membership):
+        # A workspace's admin tidies what a delete left on its own board (the row's partition is the workspace's), as
+        # the deployment's admins do theirs: no META read (8.00.00 review).
+        return ProjectAccess(role=project_access.ROLE_ADMIN)
     meta = read_meta()
     stopped = (membership is not None and reach_a_stopped_delete and isinstance(meta, dict)
                and meta.get('status') == PROJECT_DELETING_STATUS)

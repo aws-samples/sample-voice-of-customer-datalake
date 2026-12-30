@@ -274,3 +274,34 @@ def test_an_elevated_platform_admins_resume_records_the_elevation():
     assert access.role == project_access.ROLE_ADMIN
     # (The gate's view check and its manage check each need the elevation, so each asks for its audit.)
     assert record.call_count == 2
+
+
+# ── A clean-up route in a workspace (8.00.00 review, auth-05) ─────────────────────────────────────────────────────
+
+def _cleanup(subject: str, role: str, **elevation: Any):
+    """The board's row delete of a deleted project (``edit``, ``for_cleanup``) in ``WS_ID``; META must not be read."""
+    from shared.project_access import WorkspaceMembership
+    from shared.ws_repo import WorkspaceScope
+
+    scope = WorkspaceScope(WS_ID)
+    read = MagicMock(return_value=_stopped('deleted'))
+    access = project_gate.require_project_level(
+        read, Caller(subject=subject), project_access.LEVEL_EDIT, workspace=scope,
+        membership=WorkspaceMembership(scope=scope, subject=subject, role=role, **elevation), for_cleanup=True)
+    return access, read
+
+
+def test_a_workspaces_admin_tidies_a_deleted_projects_row_without_a_read():
+    access, read = _cleanup(STRANGER, 'admin')
+    assert (access.role, read.called) == (project_access.ROLE_ADMIN, False)
+
+
+def test_an_elevated_platform_admins_clean_up_records_the_elevation():
+    record = MagicMock()
+    access, _ = _cleanup(STRANGER, 'admin', member_role='editor', record_elevation=record)
+    assert (access.role, record.call_count) == (project_access.ROLE_ADMIN, 1)
+
+
+def test_a_clean_up_route_is_still_the_404_for_a_workspace_editor():
+    with pytest.raises(NotFoundError):
+        _cleanup(EDITOR, 'editor')
