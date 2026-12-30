@@ -21,11 +21,9 @@
  * processing-stack-retention.test.ts and, in the eu scope with every opt-in, app-inference-scope.test.ts. No fixed cost.
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
-import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
 import { claudeModelStatementsFor } from '../utils/claude-model-grant';
-import { readsCustomModelRegistry } from '../utils/custom-models';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 
 /**
@@ -52,10 +50,4 @@ export function grantSilverPiiPass(worker: Construct, role: iam.Role, primaryLan
   policy.addStatements(piiDetectionStatement(),
     ...claudeModelStatementsFor(policy, 'invoke', SILVER_PII_MODEL_IDS, SILVER_PII_CLAUDE_SID));
   return { policy, environment: { ...PII_REDACTION_ENV, PRIMARY_LANGUAGE: primaryLanguage } };
-}
-
-/** The worker is a Bedrock caller: it reads the custom models' registry as every caller does (the model check's walk
- *  and the surface's allowed set; lib/utils/custom-models.ts), though it calls none of them. */
-export function silverPiiPassFunction(fn: lambda.IFunction): void {
-  readsCustomModelRegistry(fn);
 }

@@ -295,7 +295,7 @@ describe('the models checked under aws_review', () => {
         'AWS_REVIEW_NOT_CHECKED', 'Nova Sonic', 'GPT models',
         'which, with AWS_REVIEW_NOT_CHECKED, a test holds to every model the deployment grants',
         'voc:awsReviewUnchecked:region', 'pluginStatus.web_reviews false in cdk.context.json',
-        'drop them from -c customModels', 'switched on or off, the synth warns',
+        'switched on or off, the synth warns',
         '-c engineeringFableRetention=false only stops this deployment setting the mode',
         'by another deployment or application) keeps it, and its unchecked models may be refused there',
         'only where this deployment set it', 'FableRetentionPut output true',
@@ -435,7 +435,6 @@ const SEE_DOCS = 'To see the account\'s mode and how to set it back, see docs/de
 /** Each feature's own way out, written out. */
 const WEB_SEARCH_OFF = 'disable the web reviews plugin (pluginStatus.web_reviews false in cdk.context.json; its web '
   + 'search reads with them)';
-const CUSTOM_OFF = 'drop them from -c customModels';
 /** A feature warning's end: its own way out, the switch's (switched on), the pointer, its ack id. */
 function tail(turnOff: string, switchWay: string, id: string): string {
   return `; or ${turnOff}${switchWay}. ${SEE_DOCS} [ack: voc:awsReviewUnchecked:${id}]`;
@@ -448,31 +447,11 @@ function warningsOf(stack: cdk.Stack): string[] {
   return Annotations.fromStack(stack).findWarning('*', Match.anyValue()).map((found) => String(found.entry.data));
 }
 
-/** A valid in-Region custom model (custom-models.test.ts's shape). */
-const CUSTOM_MODEL = { key: 'nova', id: 'amazon.nova-pro-v1:0', label: 'A model', kind: 'bedrock', surfaces: ['documents'],
-  eu: false, capabilities: { tools: true, documents: true, json: true, temperature: true }, price: { in: 0.8, out: 3.2 } };
 // The engineering agents on and every other feature off, each case turning on the one it reads (the voice personas
 // are on by default in the checked Region).
 const ENGINEERING = { engineeringAgents: 'true', voicePersonas: 'false' };
 
-/** The one warning of a synth under `context` with the custom model, once it is checked to be the custom models' one. */
-function customModelsWarning(context: Record<string, unknown>): string {
-  const stack = stackWith({ ...context, customModels: [CUSTOM_MODEL] });
-  expect(warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true })).toStrictEqual(
-    ['voc:awsReviewUnchecked:customModels']);
-  const [warning = ''] = warningsOf(stack);
-  return warning;
-}
-
 describe('the synth-time warning for models never checked under aws_review', () => {
-  it('warns of the deployment\'s own custom models, naming each, how the others were checked and the ways out', () => {
-    const warning = customModelsWarning(ENGINEERING);
-    expect(warning).toBe(`${LEAD_ON}; it grants models that no aws_review check has covered: `
-      + 'amazon.nova-pro-v1:0 (the deployment\'s own -c customModels: nothing checks them under aws_review). Check each '
-      + `under aws_review in a test account as the others were (${CHECKS_SAID}) and add it as a check of its own to `
-      + `AWS_REVIEW_CHECKED (lib/stacks/engineering-fable-retention.ts)${tail(CUSTOM_OFF, SWITCH_ON, 'customModels')}`);
-  });
-
   it('warns of neither the web search models nor Nova Sonic: both were checked on 2026-12-23', () => {
     const stack = stackWith({ ...ENGINEERING, voicePersonas: 'true' });
     expect([warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true }), warningsOf(stack)])
@@ -495,8 +474,10 @@ describe('the synth-time warning for models never checked under aws_review', () 
       fresh.warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true });
       const texts = assertions.Annotations.fromStack(stack).findWarning('*', assertions.Match.anyValue())
         .map((found) => String(found.entry.data));
-      expect(texts).toStrictEqual([expect.stringContaining(
-        'covered: openai.gpt-9 (in no check and not in AWS_REVIEW_NOT_CHECKED). Check each')]);
+      expect(texts).toStrictEqual([`${LEAD_ON}; it grants models that no aws_review check has covered: openai.gpt-9 (in no `
+        + `check and not in AWS_REVIEW_NOT_CHECKED). Check each under aws_review in a test account as the others were `
+        + `(${CHECKS_SAID}) and add it as a check of its own to AWS_REVIEW_CHECKED `
+        + `(lib/stacks/engineering-fable-retention.ts)${tail(WEB_SEARCH_OFF, SWITCH_ON, 'webSearch')}`]);
       expect(texts[0]?.endsWith(tail(WEB_SEARCH_OFF, SWITCH_ON, 'webSearch'))).toBe(true);
     } finally {
       vi.doUnmock('../utils/web-search-models');
@@ -505,36 +486,22 @@ describe('the synth-time warning for models never checked under aws_review', () 
   });
 
   it('warns switched off too: the account may already be at aws_review, which turning the switch off never lowers', () => {
-    const warning = customModelsWarning({ ...ENGINEERING, engineeringFableRetention: 'false' });
-    expect(warning.startsWith(`${LEAD_OFF}; it grants models that no aws_review check has covered`), warning).toBe(true);
-    expect(warning.endsWith(tail(CUSTOM_OFF, '', 'customModels')), warning).toBe(true);
+    const stack = stackWith({ ...ENGINEERING, engineeringFableRetention: 'false' }, UNCHECKED_REGION);
+    expect(warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true })).toStrictEqual(['voc:awsReviewUnchecked:region']);
+    const [warning = ''] = warningsOf(stack);
+    expect(warning.startsWith(`${LEAD_OFF}; the models in AWS_REVIEW_CHECKED were checked`), warning).toBe(true);
+    expect(warning.endsWith(`(lib/stacks/engineering-fable-retention.ts). ${SEE_DOCS} [ack: voc:awsReviewUnchecked:region]`),
+      warning).toBe(true);
   });
 
   it('never tells the operator to set the mode back or to acknowledge the warning: the docs say when that is safe', () => {
     const texts = [{}, { engineeringFableRetention: 'false' }].flatMap((switched) => {
-      const stack = stackWith({ ...ENGINEERING, ...switched, customModels: [CUSTOM_MODEL] }, UNCHECKED_REGION);
+      const stack = stackWith({ ...ENGINEERING, ...switched }, UNCHECKED_REGION);
       warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true });
       return warningsOf(stack);
     });
-    expect(texts).toHaveLength(4);
+    expect(texts).toHaveLength(2);
     expect(texts.flatMap((text) => NEVER_SAID.filter((said) => said.test(text)).map(String))).toStrictEqual([]);
-  });
-
-  it('warns of the deployment\'s own custom models with their way out, and not of Nova Sonic (checked)', () => {
-    const voice = stackWith({ ...ENGINEERING, voicePersonas: 'true' });
-    const custom = stackWith({ ...ENGINEERING, customModels: [CUSTOM_MODEL] });
-    expect([warnAwsReviewUnchecked(voice, AGENT_ROLES, { webSearchModels: false }),
-      warnAwsReviewUnchecked(custom, AGENT_ROLES, { webSearchModels: false })]).toStrictEqual(
-      [[], ['voc:awsReviewUnchecked:customModels']]);
-    expect(warningsOf(custom)[0]?.endsWith(tail(CUSTOM_OFF, SWITCH_ON, 'customModels'))).toBe(true);
-  });
-
-  it('warns of no custom model a check answered, by its id or its profile\'s', () => {
-    const profile = { ...CUSTOM_MODEL, key: 'profile', id: 'us.anthropic.claude-sonnet-5',
-      regions: ['us-east-1', 'us-east-2', 'us-west-2'] };
-    const stack = stackWith({ ...ENGINEERING,
-      customModels: [{ ...CUSTOM_MODEL, key: 'plain', id: 'amazon.titan-embed-text-v2:0' }, profile] });
-    expect(warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: false })).toStrictEqual([]);
   });
 
   it('warns once of the region where the deployment is in none of the checks\' regions, or its region is unknown', () => {
@@ -560,7 +527,7 @@ describe('the synth-time warning for models never checked under aws_review', () 
       .toStrictEqual([[], []]);
     // (a warning is the assembly's metadata, not the template: the same stack with and without it)
     const template = (warn: boolean): string => {
-      const stackOf = stackWith({ ...ENGINEERING, customModels: [CUSTOM_MODEL] });
+      const stackOf = stackWith(ENGINEERING, UNCHECKED_REGION);
       const warned = warn ? warnAwsReviewUnchecked(stackOf, AGENT_ROLES, { webSearchModels: true }) : [];
       return `${warned.length} warned: ${JSON.stringify(Template.fromStack(stackOf).toJSON())}`;
     };
@@ -571,7 +538,7 @@ describe('the synth-time warning for models never checked under aws_review', () 
     ['the engineering agents off', ENGINEERING_OFF],
     ['every role on Kiro', { ...ENGINEERING, engineeringHarness: 'kiro' }],
   ])('warns of nothing where the deployment has no retention resource: %s', (_, context) => {
-    const stack = stackWith({ ...context, voicePersonas: 'true', customModels: [CUSTOM_MODEL] }, 'us-east-1');
+    const stack = stackWith({ ...context, voicePersonas: 'true' }, UNCHECKED_REGION);
     expect(warnAwsReviewUnchecked(stack, AGENT_ROLES, { webSearchModels: true })).toStrictEqual([]);
   });
 

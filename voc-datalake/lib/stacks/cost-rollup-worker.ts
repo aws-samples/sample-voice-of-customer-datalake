@@ -32,7 +32,6 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
-import { readsCustomModelRegistry } from '../utils/custom-models';
 import { grantLogsInsightsQueries, logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
@@ -114,7 +113,5 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
       SYSTEM_EXTRA_LOG_GROUPS: `product-doc-extractor=${extractorLogGroupPrefix(props.aggregatesTable)}`,
     },
   });
-  // A -c customModels model's tokens are priced from the registry (shared/model_prices.py), though the job calls no model.
-  readsCustomModelRegistry(fn);
   return fn;
 }

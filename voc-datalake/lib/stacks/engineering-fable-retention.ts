@@ -51,7 +51,6 @@ import { BEDROCK_SDK_LAYER_DIR, dependencyLayer } from '../utils/dependency-laye
 import { inferenceScopeOf } from '../utils/inference-scope';
 import { AGENT_ONLY_MODEL_IDS, toFoundationModelId } from '../utils/model-allowlist';
 import { marketplaceProductIdsOf, marketplaceSubscriptionStatements } from '../utils/marketplace-product-ids';
-import { stackCustomModels } from '../utils/custom-models';
 import { voiceSettings } from '../utils/voice-personas';
 import { WEB_SEARCH_MODELS } from '../utils/web-search-models';
 import { engineeringAgentsEnabled } from './engineering-broker';
@@ -215,8 +214,6 @@ function checkedModels(): Set<string> {
   return new Set(AWS_REVIEW_CHECKED.flatMap((check) => check.models.map(foundationOf)));
 }
 
-/** Why a custom model is in the warning: no list can hold the deployment's own models. */
-const CUSTOM_UNCHECKED = 'the deployment\'s own -c customModels: nothing checks them under aws_review';
 /** Why a granted model is in the warning when AWS_REVIEW_NOT_CHECKED does not name it (its test then fails too). */
 const UNLISTED = 'in no check and not in AWS_REVIEW_NOT_CHECKED';
 /** Where the warning sends the operator for the account's mode and the way back (written there once, not here). */
@@ -242,11 +239,11 @@ function switchWayOut(on: boolean): string {
 }
 
 /** The warning's text for `models` one feature grants, with that feature's own way out. */
-function uncheckedWarning(feature: string, models: readonly string[], turnOff: string, on: boolean): string {
+function uncheckedWarning(models: readonly string[], turnOff: string, on: boolean): string {
   // (the models that share a why, named together before it)
   const byWhy = new Map<string, string[]>();
   for (const id of models) {
-    const why = feature === 'customModels' ? CUSTOM_UNCHECKED : (AWS_REVIEW_NOT_CHECKED[id] ?? UNLISTED);
+    const why = AWS_REVIEW_NOT_CHECKED[id] ?? UNLISTED;
     byWhy.set(why, [...(byWhy.get(why) ?? []), id]);
   }
   const named = [...byWhy].map(([why, ids]) => `${ids.join(', ')} (${why})`);
@@ -273,8 +270,8 @@ function regionWarning(region: string, on: boolean): string {
  * the mode, switched off the account may already be at it (switching off never lowers it), and the text says which.
  * One for each feature that grants models no check in {@link AWS_REVIEW_CHECKED} answered: the web search surface's GPT
  * models (`webSearch`: an enabled plugin reads with them, web-search-models.ts webSearchModelsInUse, on by default
- * with the web reviews plugin; only bin/ knows the plugins), the voice relay's Nova Sonic (`voicePersonas`) and the
- * deployment's own `-c customModels` (`customModels`); and one (`region`) where the stack's region is no check's
+ * with the web reviews plugin; only bin/ knows the plugins) and the voice relay's Nova Sonic (`voicePersonas`); and
+ * one (`region`) where the stack's region is no check's
  * region, or is not known at synth. Returns the ack ids it warned.
  */
 export function warnAwsReviewUnchecked(stack: cdk.Stack, roles: readonly string[],
@@ -287,11 +284,10 @@ export function warnAwsReviewUnchecked(stack: cdk.Stack, roles: readonly string[
     ['webSearch', features.webSearchModels ? WEB_SEARCH_MODELS : [],
       'disable the web reviews plugin (pluginStatus.web_reviews false in cdk.context.json; its web search reads with them)'],
     ['voicePersonas', voice === undefined ? [] : [voice.modelId], 'deploy with -c voicePersonas=false'],
-    ['customModels', stackCustomModels(stack).map((model) => model.id), 'drop them from -c customModels'],
   ];
   const warnings = granted.map(([feature, models, turnOff]) => {
     const unchecked = models.filter((id) => !checked.has(foundationOf(id)));
-    return [feature, unchecked.length === 0 ? undefined : uncheckedWarning(feature, unchecked, turnOff, on)] as const;
+    return [feature, unchecked.length === 0 ? undefined : uncheckedWarning(unchecked, turnOff, on)] as const;
   });
   const checkedHere = AWS_REVIEW_CHECKED.some((check) => check.region === stack.region);
   const all = [...warnings, ['region', checkedHere ? undefined : regionWarning(stack.region, on)] as const];

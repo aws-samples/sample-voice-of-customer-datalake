@@ -90,7 +90,8 @@
  *
  * 7.65.00 (bring your own model, `-c customModels`) spends none, with the flag or without: a custom model's exact
  * ARNs join the stack's shared Claude policies (lib/utils/claude-model-grant.ts) and its routes are the existing
- * `/settings/model` ones; the ceiling and the gate stay 425.
+ * `/settings/model` ones; the ceiling and the gate stay 425. 8.00.00 removed the flag (refused at synth) and changed
+ * no resource.
  *
  * 7.360.00 spends 1 without giving one back, by the owner's decision on 7.355.00's Open (option 1: the stack's last
  * resource of headroom over the inline policy's size): the projects API's PinFormLookupPolicy, a managed policy. The
@@ -158,18 +159,6 @@ describe('VocApiStack resource budget with the engagement API', () => {
     const count = resourceCount(tier.toJSON().Resources);
     console.info(`VocApiStack resources, all plugins + performanceTier: ${count}`);
     expect(count).toBeLessThanOrEqual(ENGAGEMENT_RELEASE_CEILING);
-  }, SYNTH_TIMEOUT_MS * 2);
-
-  it('adds no resource with -c customModels (7.65.00: the models join the shared Claude policies, no policy of their own)', () => {
-    const customModels = JSON.stringify([{
-      key: 'nova', id: 'amazon.nova-pro-v1:0', label: 'Amazon Nova Pro', kind: 'bedrock', surfaces: ['chat', 'documents'],
-      eu: false, capabilities: { tools: true, documents: true, json: true, temperature: true }, price: { in: 0.8, out: 3.2 },
-    }]);
-    const withCustom = synthApiTemplate({ customModels }, discoverPluginIds());
-    const count = resourceCount(withCustom.toJSON().Resources);
-    console.info(`VocApiStack resources, all plugins + customModels: ${count}`);
-    expect(count).toBe(resourceCount(apiTemplateAllPlugins().toJSON().Resources));
-    expect(JSON.stringify(withCustom.toJSON())).toContain('foundation-model/amazon.nova-pro-v1:0');
   }, SYNTH_TIMEOUT_MS * 2);
 
   it('adds no resource with -c emailFrom (the board authorizer is on every deployment since 5.45.00)', () => {

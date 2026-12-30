@@ -19,7 +19,7 @@
  * The execution role (exact; lib/stacks/voice-relay.test.ts pins every statement and the negative pins):
  * - `bedrock:InvokeModel` on the one Nova Sonic model ARN in the deployment's Region (the action that authorizes
  *   `InvokeModelWithBidirectionalStream`; there is no other): no stream invoke, no profile;
- * - (7.627.00) invoke on the Claude allowlist and the deployment's own `-c customModels`, through the app's one
+ * - (7.627.00) invoke on the Claude allowlist, through the app's one
  *   shared model grant (lib/utils/claude-model-grant.ts `grantClaudeModels`, 'invoke'): the persona turn's citations, one short Converse call after the turn with the
  *   model the session's start chose through the model check (the utility surface's, voice_sessions.py `cite_model`);
  * - `dynamodb:UpdateItem` on voc-projects, held by `dynamodb:LeadingKeys` to `VOICE#*` (a session's own partition,
@@ -52,7 +52,6 @@ import { Construct } from 'constructs';
 
 import { agentCoreTrust, grantRuntimeLogs } from '../utils/agentcore-trust';
 import { grantClaudeModels } from '../utils/claude-model-grant';
-import { CUSTOM_MODELS_ENV, customModelsEnvValue, stackCustomModels } from '../utils/custom-models';
 import { inferenceScopeEnv, inferenceScopeOf } from '../utils/inference-scope';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { agentCoreName, DeploymentNaming } from '../utils/naming';
@@ -206,18 +205,12 @@ class VoiceRelay extends Construct {
 
 /**
  * The deployment's model settings the citation call reads (lambda/stream/src/bedrock/answer-text.ts: its model id
- * under the inference scope, a custom model's limits), as the app's aspects give the Lambdas (inference-scope.ts to
- * every one, custom-models.ts to those whose role holds the custom-model grant, as the relay's does), which never
- * reach the relay, an AgentCore runtime: the EU scope's environment (`BEDROCK_INFERENCE_SCOPE`, with
- * `AVATARS_ENABLED`, which the relay does not read), and `CUSTOM_MODELS` when the deployment lists its own models;
- * none of them otherwise.
+ * under the inference scope), as the app's aspects give the Lambdas (inference-scope.ts), which never reach the
+ * relay, an AgentCore runtime: the EU scope's environment (`BEDROCK_INFERENCE_SCOPE`, with `AVATARS_ENABLED`, which
+ * the relay does not read); none otherwise.
  */
 function citationModelSettings(scope: Construct): Record<string, string> {
-  const models = stackCustomModels(scope);
-  return {
-    ...inferenceScopeEnv(inferenceScopeOf(scope)),
-    ...(models.length === 0 ? {} : { [CUSTOM_MODELS_ENV]: customModelsEnvValue(models) }),
-  };
+  return inferenceScopeEnv(inferenceScopeOf(scope));
 }
 
 /**

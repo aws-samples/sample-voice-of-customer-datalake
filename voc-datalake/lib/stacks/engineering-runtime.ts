@@ -459,12 +459,12 @@ class EngineeringRuntime extends Construct {
     }));
     // The bucket's key, only through S3 (its reads and its own puts): never a direct KMS call.
     role.addToPolicy(viaServices(kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['s3']));
-    // The Claude allowlist only: the native harness runs Claude's adaptive thinking (Q17), never a -c customModels model;
+    // The Claude allowlist: the native harness runs Claude's adaptive thinking (Q17);
     // (7.607.00) and the agents' own models (Fable 5.2) the deployment prices (-c engineeringModelPrices), where its
     // inference scope has their profile; never to a role on Kiro, which never runs one (model_choice.native_only).
     // (8.00.00) InvokeModel and InvokeModelWithResponseStream on the same model ARNs: the native harness's calls are
     // ConverseStream (runtime/harness/stream.py), the benchmark's and a Converse fallback InvokeModel.
-    grantClaudeModels(role, 'stream', { customModels: false, agentModels: agentModelsOf(this, agentRole, AGENT_ROLES) });
+    grantClaudeModels(role, 'stream', { agentModels: agentModelsOf(this, agentRole, AGENT_ROLES) });
     return role;
   }
 
@@ -577,7 +577,7 @@ class EngineeringRuntime extends Construct {
     }]);
     // (the skills, the roles' lessons, a flow's memory steps, the late reactions: engineering-learning-grants.ts)
     grantLearningTables(role, engineeringTable);
-    grantClaudeModels(role, 'invoke', { customModels: false });   // the coach asks Claude only (coach/model.py)
+    grantClaudeModels(role, 'invoke');   // the coach asks Claude only (coach/model.py)
     grantInvokeByName(cdk.Stack.of(this), role, [functionName], 'LearningHandsOnToItself');
     grantBenchmark(role, engineeringTable, workspaceBucket);   // (8.00.00, G249: engineering-benchmark-grants.ts)
   }

@@ -3,7 +3,8 @@
  * once every stack is built, and every per-stack test fixture (lib/test-support/*-fixture.ts,
  * api-stack-template.ts) applies them to its own app, so a per-stack test asserts the template that deploys.
  *
- * In this order (registration order is the order the aspects visit a construct in):
+ * First, a context key a release removed fails the synth (removed-context.ts: 8.00.00's `-c customModels`). Then, in
+ * this order (registration order is the order the aspects visit a construct in):
  *
  *   0. the audit-row Denies (audit-row-guard.ts) on every role that writes one of the `auditRowTables` option (the
  *      tables holding `AUDIT#*` rows: pass VocCoreStack, or a fixture's dependency props; `{}` when the scope has none).
@@ -14,8 +15,6 @@
  *   1. every Lambda logs to its own retained log group and its role writes only that group (log-retention.ts);
  *   2. `protectData` (on unless `-c protectData=false`): every log group is retained on stack deletion;
  *   3. `-c inferenceScope=eu`: the EU inference env on every Lambda (inference-scope.ts; a no-op for `global`);
- *      then `-c customModels`: the checked registry (`CUSTOM_MODELS`) on every Lambda of a stack that grants the
- *      models, but a Claude-only role's (custom-models.ts; a no-op without the key);
  *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
  *      windows' upgrade step reads it);
  *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
@@ -38,7 +37,6 @@
  */
 import type { IConstruct } from 'constructs';
 import { applyAuditRowGuard, auditRowGuardFor, type AuditRowTables } from './audit-row-guard';
-import { applyCustomModelsEnv } from './custom-models';
 import { shouldProtectData } from './data-protection';
 import { applyEngineeringWorkspaceEnv } from './engineering-workspace';
 import { applyExactGrants } from './exact-grants';
@@ -48,6 +46,7 @@ import { applyInferenceScopeEnv } from './inference-scope';
 import { applyModelCheckEnforceEnv } from './model-check-enforce';
 import { applyOneWriterRowGuard, oneWriterRowsFor } from './one-writer-rows';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
+import { refuseRemovedContext } from './removed-context';
 import { applyWorkspacesNativeEnv } from './workspaces-native';
 import { applyWorkspaceTokenCap } from './workspace-token-cap';
 
@@ -77,6 +76,7 @@ export function applyAppAspects(scope: IConstruct,
     throw new Error(`applyAppAspects: ${scope.node.path || '<app>'} overlaps ${overlapping.node.path || '<app>'}, already rewritten`);
   }
   applied.add(scope);
+  refuseRemovedContext(scope);
   applyAuditRowGuard(scope, auditRowGuardFor(auditRowTables));
   applyHistoryRowGuard(scope, auditRowTables.aggregatesTable);
   applyOneWriterRowGuard(scope, oneWriterRowsFor(auditRowTables));
@@ -84,7 +84,6 @@ export function applyAppAspects(scope: IConstruct,
   applyProtectedLogRetention(scope, shouldProtectData(scope.node.tryGetContext('protectData')));
   applyInferenceScopeEnv(scope);
   applyModelCheckEnforceEnv(scope);
-  applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
   applyWorkspacesNativeEnv(scope, workspacesNative);
   applyEngineeringWorkspaceEnv(scope, engineeringWorkspace);

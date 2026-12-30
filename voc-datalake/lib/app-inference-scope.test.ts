@@ -110,21 +110,11 @@ describe('inferenceScope validation', () => {
 });
 
 /**
- * `-c customModels` (7.65.00, lib/utils/custom-models.ts) in an EU deployment with the engineering agents: each
- * custom model is granted by its exact ARNs in the shared policies (an `eu.` profile through the profile in each
- * destination Region, an imported model in the app Region), the registry reaches every Bedrock caller but the
- * engineering runtime (Claude-only, on its twin policies), and nothing is a wildcard or provisioned throughput.
+ * An EU deployment with the engineering agents: every Bedrock grant names an allowlisted model by its exact ARNs, and
+ * (8.00.00) `-c customModels` is refused at synth, so no grant names an imported or custom model.
  */
-describe('inferenceScope=eu with -c customModels', () => {
-  const CAPABILITIES = { tools: true, documents: true, json: true, temperature: true };
-  const IMPORTED = `arn:aws:bedrock:${EU_REGION}:111111111111:imported-model/abc123def456`;
-  const registry = [
-    { key: 'novaeu', id: 'eu.amazon.nova-pro-v1:0', label: 'Amazon Nova Pro', kind: 'bedrock',
-      surfaces: ['chat', 'documents', 'enrichment'], eu: true, capabilities: CAPABILITIES, price: { in: 0.8, out: 3.2 } },
-    { key: 'ownmodel', id: IMPORTED, label: 'Example imported model', kind: 'imported', surfaces: ['memory'], eu: true,
-      capabilities: { tools: false, documents: false, json: true, temperature: false }, price: { in: 0.5, out: 1.5 } },
-  ];
-  const custom = synthApp({ inferenceScope: 'eu', engineeringAgents: true, customModels: JSON.stringify(registry) }, EU_REGION);
+describe('inferenceScope=eu with the engineering agents', () => {
+  const custom = synthApp({ inferenceScope: 'eu', engineeringAgents: true }, EU_REGION);
   const customText = custom.stackNames.map((stack) => JSON.stringify(custom.template(stack))).join('\n');
   const customResources = (stack: string) => Object.entries(TemplateSchema.parse(custom.template(stack)).Resources);
   const ManagedPolicySchema = z.object({
@@ -140,12 +130,16 @@ describe('inferenceScope=eu with -c customModels', () => {
         : [];
     })));
 
-  it('grants the eu. profile in each destination Region and the imported model by its ARN', () => {
-    expect(customText).toContain('inference-profile/eu.amazon.nova-pro-v1:0');
-    for (const region of ['eu-central-1', 'eu-north-1', 'eu-south-1', 'eu-south-2', 'eu-west-1', 'eu-west-3']) {
-      expect(customText).toContain(`arn:aws:bedrock:${region}::foundation-model/amazon.nova-pro-v1:0`);
-    }
-    expect(customText).toContain(`"${IMPORTED}"`);
+  it('refuses -c customModels at synth, naming its removal (8.00.00)', () => {
+    const registry = [{ key: 'novaeu', id: 'eu.amazon.nova-pro-v1:0', label: 'Amazon Nova Pro', kind: 'bedrock' }];
+    expect(() => synthApp({ inferenceScope: 'eu', customModels: JSON.stringify(registry) }, EU_REGION))
+      .toThrow(/-c customModels was removed in 8\.00\.00/);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('grants no imported model, custom model or Claude-only twin policy (8.00.00)', () => {
+    expect(customText).not.toMatch(/imported-model|custom-model|application-inference-profile|"Sid":"Custom/);
+    expect(customText).not.toContain('CUSTOM_MODELS');
+    expect(rolesAttaching('ClaudeOnly').size).toBe(0);
   });
 
   it('grants no wildcard model, no global. profile and no provisioned throughput anywhere', () => {
@@ -159,33 +153,7 @@ describe('inferenceScope=eu with -c customModels', () => {
     expect(customText).not.toContain('claude-fable');
   });
 
-  it('keeps the engineering runtime on its Claude-only twin, with no custom model', () => {
-    const twins = rolesAttaching('ClaudeOnly');
-    expect(twins.size).toBeGreaterThan(0);
-    const shared = rolesAttaching('ClaudeInvoke');
-    expect([...twins.keys()].filter((role) => shared.has(role))).toStrictEqual([]);
-    expect([...twins.values()].filter((document) => /amazon\.nova|imported-model/.test(document))).toStrictEqual([]);
-  });
-
-  it('gives the registry to every Bedrock-calling Lambda but a Claude-only role\'s, and to its two readers only', () => {
-    const twins = rolesAttaching('ClaudeOnly');
-    const functions = custom.stackNames.flatMap((stack) => customResources(stack).flatMap(([id, resource]) => {
-      const fn = FunctionSchema.safeParse(resource);
-      if (!fn.success) return [];
-      const role = fn.data.Properties.Role?.['Fn::GetAtt'][0];
-      return [{ id: `${stack}/${id}`, role: role === undefined ? undefined : `${stack}/${role}`, env: fn.data.Properties.Environment?.Variables ?? {} }];
-    }));
-    const callers = new Set(custom.stackNames.flatMap((stack) => [...bedrockRolesOf(custom.template(stack))].map((role) => `${stack}/${role}`)));
-    const missing = functions.filter((fn) => fn.role !== undefined && callers.has(fn.role) && !twins.has(fn.role) && fn.env.CUSTOM_MODELS === undefined);
-    const leaked = functions.filter((fn) => fn.role !== undefined && twins.has(fn.role) && fn.env.CUSTOM_MODELS !== undefined);
-    expect([missing.map((fn) => fn.id), leaked.map((fn) => fn.id)]).toStrictEqual([[], []]);
-    // The readers that call no model: the cost rollup (prices) and the logs API (System → Environment).
-    const readers = functions.filter((fn) => fn.role !== undefined && !callers.has(fn.role) && fn.env.CUSTOM_MODELS !== undefined);
-    expect(readers.map((fn) => fn.id.replace(/[0-9A-F]{8}$/, '')).sort((a, b) => a.localeCompare(b)))
-      .toStrictEqual(['VocApiStack/LogsApi', 'VocProcessingStack/CostRollupWorkerCostRollup']);
-  });
-
-  it('leaves the avatar image model\'s grant as it is without the key', () => {
+  it('leaves the avatar image model\'s grant as the default scope\'s', () => {
     const imageStatements = (text: string) => text.match(/\{[^{}]*foundation-model\/stability\.[^{}]*\}/g) ?? [];
     expect(imageStatements(customText)).toStrictEqual(imageStatements(allTemplatesText));
   });
@@ -202,9 +170,4 @@ describe('inferenceScope=eu with -c customModels', () => {
     expect(sizes.filter(([, size]) => size >= managedQuota)).toStrictEqual([]);
   });
 
-  it('refuses a global. custom model at synth', () => {
-    const global = [{ ...registry[0], key: 'lite', id: 'global.amazon.nova-2-lite-v1:0' }];
-    expect(() => synthApp({ inferenceScope: 'eu', customModels: JSON.stringify(global) }, EU_REGION))
-      .toThrow(/global\. profile is refused under -c inferenceScope=eu/);
-  }, SYNTH_TIMEOUT_MS);
 });

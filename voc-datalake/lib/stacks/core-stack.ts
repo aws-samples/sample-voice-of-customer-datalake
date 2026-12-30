@@ -608,9 +608,8 @@ export class VocCoreStack extends VocStack {
       workspacesTable: this.workspacesTable, aggregatesTable: this.aggregatesTable,
     });
     this.kmsKey.grantEncryptDecrypt(productDocExtractor);
-    // Claude only: a stdlib Lambda whose own resolver reads the Claude allowlist alone (MODEL_ALLOWLIST), never the
-    // -c customModels registry.
-    grantClaudeModelsToFunction(productDocExtractor, 'invoke', { customModels: false });
+    // Claude only: a stdlib Lambda whose own resolver reads the Claude allowlist alone (MODEL_ALLOWLIST).
+    grantClaudeModelsToFunction(productDocExtractor, 'invoke');
     notifyProductDocExtractor(this.rawDataBucket, productDocExtractor);
 
     // bin/voc-datalake.ts gives this stack no stack-wide acknowledgement, so

@@ -210,7 +210,7 @@ import { grantLayoutBackfills } from './retention-layout-backfills';
 import { grantArchiveWrites, writeObjectWritesAfterDefault } from './retention-object-writes';
 import { grantWholeFileRewrites } from './retention-whole-files';
 import { createImportRewriteRole, REWRITE_ROLE_ENV } from './retention-import-rewrite';
-import { grantSilverPiiPass, silverPiiPassFunction } from './retention-silver-pii';
+import { grantSilverPiiPass } from './retention-silver-pii';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -954,7 +954,6 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // would fail its first read: the walks' Query, the migration's guard GetItem).
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
-  silverPiiPassFunction(fn);
   writeObjectWritesAfterDefault(role);   // (2026-12-29: a deploy that moves statements between them fits at each step)
 
   // (8.00.00) Every other managed policy of the worker is this role's alone: their guards' Denies go to `denies` too,
