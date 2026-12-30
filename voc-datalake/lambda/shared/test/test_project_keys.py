@@ -122,7 +122,7 @@ def test_project_id_of_reads_a_partition_for_one_scope(partition_key, scope, exp
 
 def test_a_store_not_per_workspace_refuses_one():
     require_deployment(None, PROJECT_JOB_WORK_STORE)
-    with pytest.raises(NotPerWorkspaceError, match=r'^Project job work is not per workspace yet$'):
+    with pytest.raises(NotPerWorkspaceError, match=r'^Project job work is not marked per workspace$'):
         require_deployment(A, PROJECT_JOB_WORK_STORE)
 
 

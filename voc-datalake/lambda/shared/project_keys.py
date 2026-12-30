@@ -164,7 +164,7 @@ def require_deployment(workspace: WorkspaceScope | None, store: str) -> None:
     project store is per workspace (docs/multi-workspace.md), for a work its caller does not mark as per workspace (a
     project job's work, shared/jobs.py ``_require_work_in_scope``; an assist's, shared/assist_jobs.py ``_run_work``)."""
     if workspace is not None:
-        raise NotPerWorkspaceError(f'{store} is not per workspace yet')
+        raise NotPerWorkspaceError(f'{store} is not marked per workspace')
 
 
 def _project_prefix(workspace: WorkspaceScope | None) -> str:

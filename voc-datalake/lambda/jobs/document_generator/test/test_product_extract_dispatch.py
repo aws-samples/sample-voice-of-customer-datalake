@@ -96,4 +96,4 @@ def test_every_other_work_of_a_workspaces_job_is_refused_before_it_runs(doc_type
         H.handle_job(event)
     resource.Table.assert_not_called()
     assert (status.call_args.args[2], status.call_args.kwargs['workspace']) == ('failed', WorkspaceScope(WS))
-    assert status.call_args.kwargs['error'] == 'Document generation failed: Project job work is not per workspace yet'
+    assert status.call_args.kwargs['error'] == 'Document generation failed: Project job work is not marked per workspace'

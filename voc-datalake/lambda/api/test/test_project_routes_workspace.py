@@ -749,7 +749,7 @@ def test_the_reviewer_routes_never_resolve_a_workspace(world, method, path):
     with patch.object(project_request_scope, 'request_workspace', side_effect=AssertionError('resolved')), \
             patch('projects_handler.logger') as log:
         status, answer = world(method, path, ED, ws=WS_A, body={})
-    assert 'is not per workspace yet' not in str(log.exception.call_args)
+    assert 'is not marked per workspace' not in str(log.exception.call_args)
     assert (status, answer.get('code') if isinstance(answer, dict) else None) != (409, 'not_per_workspace_yet')
     assert 'resolved' not in str(log.exception.call_args)
 

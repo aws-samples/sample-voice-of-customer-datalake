@@ -5,8 +5,9 @@ shared/jobs.py, shared/job_notices.py, shared/assist_jobs.py and agents/plan_wai
 assist outside a project), listed at ``WS#{ws}#STATUS#{status}``, every call through shared/ws_repo.py ``ws_table``;
 without one every request is the one sent before (pinned here on a recording table, and by the mutation suites). A
 job's worker reads its workspace from its event (shared/ws_repo.py ``event_scope``: an invoke's own ``workspace_id``,
-or a state machine state's ``run_scope``) and keys every job-row call by it, but the work is not per workspace yet: it
-marks its own row failed and runs nothing. No route passes a workspace yet.
+or a state machine state's ``run_scope``) and keys every job-row call by it; a work its handler does not mark as per
+workspace (``job_handler``'s ``per_workspace``) marks its own row failed and runs nothing (the fail-safe of
+shared/project_keys.py ``require_deployment``).
 """
 from __future__ import annotations
 
@@ -194,7 +195,7 @@ def test_a_job_event_that_names_a_workspace_fails_its_own_row_and_runs_nothing(t
     assert row is not None
     assert row['status'] == 'failed'
     assert row['gsi1pk'] == f'WS#{WS_A}#STATUS#failed'
-    assert row['error'] == 'Document generation failed: Project job work is not per workspace yet'
+    assert row['error'] == 'Document generation failed: Project job work is not marked per workspace'
     assert _rows(table, project_pk(PROJECT, workspace=None)) == []
 
 
@@ -385,5 +386,5 @@ def test_an_agent_run_in_a_workspace_carries_its_claim():
 
 
 def test_the_work_refusals_name_their_stores():
-    with pytest.raises(NotPerWorkspaceError, match='Project job work is not per workspace yet'):
+    with pytest.raises(NotPerWorkspaceError, match='Project job work is not marked per workspace'):
         require_deployment(A, PROJECT_JOB_WORK_STORE)

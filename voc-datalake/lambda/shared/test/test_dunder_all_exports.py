@@ -49,7 +49,7 @@ ALLOWED_UNUSED_EXPORTS: dict[str, frozenset[str]] = {
         'OutOfScopeError', 'PARTITION_ATTRIBUTES', 'metric_pk', 'metric_type', 'project_claim',
         'release_project_claim', 'scope_from_key', 'scope_from_message', 'scope_of',
     }),
-    # The error the stores not per workspace yet raise through `require_deployment` (docs/multi-workspace.md, the
+    # The error a store not marked per workspace raises through `require_deployment` (docs/multi-workspace.md, the
     # project plan): what a caller would catch, raised by name nowhere else; each slice that threads a store keeps it
     # until the last refusal goes. project_partitions and its ProjectPartition (7.27.00, the project plan 3b): the
     # partitions keyed by a project's id alone, for the workspace export and the hard delete's projects entry (3g) and the
