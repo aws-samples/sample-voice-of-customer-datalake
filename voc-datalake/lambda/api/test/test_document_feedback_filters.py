@@ -4,7 +4,6 @@ an input cannot reach one and not the other; and the job bounds the window as th
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -12,9 +11,7 @@ import pytest
 
 import projects
 from jobs.document_generator import handler
-from shared import category_access, methodology
-from shared.exceptions import ValidationError
-from shared.feature_request_context import FeatureRequestContext
+from shared import category_access
 from shared.feedback import context_query_args
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
@@ -58,31 +55,3 @@ def test_the_job_bounds_its_window_as_the_route_does(days, read):
     """A stored window the route would bound (a string, past the cap, absent) is read bounded: the job no longer passes
     the raw value on."""
     assert _job_read({'days': days})['days'] == read
-
-
-BOARDS_ONLY: dict[str, Any] = {**DOC_CONFIG, 'data_sources': {'feedback': True, 'feature_requests': True}}
-
-
-def _check_with(*, feedback: bool, requests: tuple[str, ...]) -> MagicMock:
-    """Run the pre-check on ``BOARDS_ONLY`` with the feedback probe and the board read doubled; the board read's mock."""
-    boards = MagicMock(return_value=FeatureRequestContext(section='x' if requests else '', ids=requests))
-    with patch.object(projects, 'feedback_exists', return_value=feedback), \
-            patch.object(projects, 'document_context', boards):
-        projects.ensure_document_feedback(BOARDS_ONLY, [], workspace=None)
-    return boards
-
-
-def test_asking_for_board_requests_alone_is_no_evidence_when_none_matches():
-    """8.00.00 review (auth-04): the Feature requests box no longer skips the check; with no review and no matching
-    request the route answers the empty-feedback 400 (tenet 2: no brief-only document)."""
-    with pytest.raises(ValidationError, match=re.escape(methodology.DOCUMENT_NO_FEEDBACK_MESSAGE)):
-        _check_with(feedback=False, requests=())
-
-
-def test_a_matching_board_request_is_evidence_read_in_the_request_scope():
-    boards = _check_with(feedback=False, requests=('fr_1',))
-    assert boards.call_args.kwargs == {'workspace': None}
-
-
-def test_the_boards_are_not_read_when_a_review_matches():
-    assert not _check_with(feedback=True, requests=()).called
