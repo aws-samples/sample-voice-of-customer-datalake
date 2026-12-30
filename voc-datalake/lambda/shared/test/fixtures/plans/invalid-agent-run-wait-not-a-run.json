@@ -17,21 +17,21 @@
   },
   "plan": {
     "schema": "voc-plan/1",
-    "goal": "Run the triage agent and wait for its run",
+    "goal": "Cancel an earlier triage run and wait for a run",
     "steps": [
       {
         "id": "s1",
-        "pack": "core",
+        "pack": "agents",
         "kind": "write",
-        "title": "Create the triage project",
+        "title": "Cancel the earlier triage run",
         "write": {
-          "tool": "create_project",
+          "tool": "cancel_agent_run",
           "args": {
-            "name": "Triage"
+            "agent_id": "ag_triage",
+            "run_id": "ar_0123456789abcdef0123"
           }
         },
         "produces": [
-          "project_id",
           "run_id"
         ]
       },

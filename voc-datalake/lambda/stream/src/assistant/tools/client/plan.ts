@@ -7,6 +7,7 @@
  *     schema): a valid plan ends the run with the ordinary approval interrupt and
  *     the SPA shows a plan card; an invalid one is answered with the error list
  *     so the model can fix it — no card (in a workspace, so is a plan that runs an agent: none starts there yet).
+ *     A valid plan's PRD after its PR/FAQ is wired to read it (plan/plan-documents.ts), before the card.
  *     Its precheck refuses a plan whose personas, document or research job has no import before it when the
  *     workspace holds no reviews in the jobs' window (plan/review-rules.ts, P3-1); a failed read refuses nothing.
  *     On approval the SPA calls
@@ -17,6 +18,7 @@
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
+import { withPlanPrfaq } from '../../plan/plan-documents.js';
 import { withPlanPersonas } from '../../plan/plan-personas.js';
 import { holdsReviews, jobsWithoutImport, noReviewsErrors, SOURCES_IN_JOB_WINDOW } from '../../plan/review-rules.js';
 import { catalogueArgsSchemaFor } from '../../plan/catalogue-args.js';
@@ -31,8 +33,15 @@ const MAX_ERROR_TEXT = 4000;
 
 const STEP_PROPERTY = {
   type: 'object',
-  description: '{id: "s1", pack, kind: write|wait|think, title, after?: [step ids], produces?: [output names], '
+  description: `{id: "s1", pack, kind: write|wait|think, title (a short label, at most ${PLAN_FIELD_LIMITS.titleChars} `
+    + 'characters), after?: [step ids], produces?: [output names: only those its tool or wait records], '
     + 'write?: {tool, args}, wait?: {for, ...}, think?: {brief}} — see plan_catalogue for the rules.',
+  properties: {
+    title: {
+      type: 'string', minLength: 1, maxLength: PLAN_FIELD_LIMITS.titleChars,
+      description: `The step's label on the plan card: at most ${PLAN_FIELD_LIMITS.titleChars} characters; details go in the brief or the arguments.`,
+    },
+  },
 };
 
 const PROPOSE_DESCRIPTION = 'Propose a multi-step plan the user approves ONCE; it then runs in the background '
@@ -90,8 +99,9 @@ function proposePlan(catalogue: CatalogueSource, deps: ToolDeps): ClientToolDefi
         argsSchemaFor: catalogueArgsSchemaFor(catalogue()),
       });
       if (!result.ok) return { ok: false, error: errorText(result.errors) };
-      // A document after the plan's own personas is written for them, set before the card (plan/plan-personas.ts).
-      return { ok: true, args: withPlanPersonas(result.plan) };
+      // A document after the plan's own personas is written for them, and a PRD after its PR/FAQ reads that PR/FAQ,
+      // set before the card (plan/plan-personas.ts, plan/plan-documents.ts).
+      return { ok: true, args: withPlanPrfaq(withPlanPersonas(result.plan)) };
     },
     precheck: (args, ctx) => reviewsRefusal(deps, args, ctx),
     summarize(args) {

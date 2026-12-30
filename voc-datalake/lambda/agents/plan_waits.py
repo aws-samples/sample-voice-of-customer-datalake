@@ -4,7 +4,7 @@
 |---------------|-------------------------------------------------------------------|-----------------------------------------|
 | `source_run`  | aggregates ``SOURCE_RUN#{source}`` / ``{execution_id}``           | ``completed``                           |
 | `scraper_run` | aggregates ``SCRAPER_RUN#{scraper_id}`` / ``{execution_id}``      | ``completed`` / ``completed_with_errors`` |
-| `project_job` | jobs ``PROJECT#{project_id}`` / ``JOB#{job_id}``                  | ``completed``                           |
+| `project_job` | jobs ``PROJECT#{project_id}`` / ``JOB#{job_id}`` (+ ``result.document_id``) | ``completed``                 |
 | `agent_run`   | voc-agents ``AGENT#{agent_id}`` / ``RUN#{run_id}``                | ``completed``                           |
 
 Rows are written by ``POST /sources/{source}/run`` + the ingestor, ``POST /scrapers/{id}/run`` + the web
@@ -12,8 +12,11 @@ scraper, ``shared/jobs.py``, and ``POST /agents/{id}/run`` + the run interpreter
 that stops for a person's answer (``needs_human``) keeps its wait pending until the timeout, and a timed-out
 agent-run wait names the run (:func:`timeout_error`). An agent-run wait reads only a run the plan's own run_agent
 step started (its run_id is that step's output, the agents API's answer to the approver's own request:
-plan/wait-rules.ts), so the approver's access to the agent is not re-checked at each poll. A wait only ever learns a status and a count — never row content — so a
-reference to a job the approver cannot see leaks nothing but "it ended". An id may be a literal or a
+plan/wait-rules.ts), so the approver's access to the agent is not re-checked at each poll. A wait learns a status and a
+count, never row content, so a reference to a job the approver cannot see leaks nothing but "it ended". The one id it
+records is a project job's document (``document_id``, 8.00.00), and only for a job a step of the plan started as the
+approver (its ``job_id`` a ``{{sN.job_id}}`` reference): a later PRD step reads the plan's PR/FAQ by it, and a
+prototype step its PRD and PR/FAQ. An id may be a literal or a
 ``{{sN.output}}`` reference to an earlier step's recorded output.
 
 In a workspace (``poll``'s keyword-only ``workspace``, since 7.29.00) a source run's and a scraper run's row are that
@@ -148,6 +151,23 @@ def _stopped(row: Mapping[str, Any]) -> bool:
     return isinstance(decision, Mapping) and decision.get('decision') == 'stop'
 
 
+#: The output a project job's wait records from its job's row (step-outputs.ts ``WAIT_DOCUMENT_OUTPUT``).
+DOCUMENT_OUTPUT: Final = CONTRACT['wait_document_output']
+_MAX_ID_CHARS: Final = 500
+
+
+def _document_output(target: _Target, wait: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, str]:
+    """A done project job's document (``result.document_id``, which a document job writes as it ends: shared/jobs.py
+    ``update_job_status``), when the wait's ``job_id`` is a reference: the job one of the plan's own steps started as
+    the approver (the validators allow ``produces: [document_id]`` only for a document job step's job). A literal job
+    id could be anyone's job, so its wait still learns only that it ended."""
+    if target is not _TARGETS['project_job'] or _REFERENCE_RE.fullmatch(str(wait.get('job_id'))) is None:
+        return {}
+    result = row.get('result')
+    document = result.get('document_id') if isinstance(result, Mapping) else None
+    return {DOCUMENT_OUTPUT: document[:_MAX_ID_CHARS]} if isinstance(document, str) and document else {}
+
+
 def poll(wait: Mapping[str, Any], resolved: Mapping[str, str], *,
          workspace: WorkspaceScope | None) -> WaitResult:
     """One look at the job's status row (the workspace's when given: only for ``WORKSPACE_KINDS``; a project job's
@@ -174,7 +194,7 @@ def poll(wait: Mapping[str, Any], resolved: Mapping[str, str], *,
         outputs = {'status': status}
         if row.get('items_found') is not None:
             outputs['items_found'] = str(row['items_found'])
-        return WaitResult(WAIT_DONE, outputs)
+        return WaitResult(WAIT_DONE, {**outputs, **_document_output(target, wait, row)})
     if status in target.failed:
         return WaitResult(WAIT_FAILED, error=target.failure)
     return WaitResult(WAIT_PENDING)

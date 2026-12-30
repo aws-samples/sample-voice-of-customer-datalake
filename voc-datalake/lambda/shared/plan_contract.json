@@ -284,5 +284,130 @@
     "feature_idea",
     "custom_instructions",
     "reason"
-  ]
+  ],
+  "write_outputs": {
+    "create_project": [
+      "project_id"
+    ],
+    "remember": [
+      "memory_id"
+    ],
+    "update_company_memory": [
+      "memory_id"
+    ],
+    "set_problem_resolved": [],
+    "set_feedback_category": [],
+    "update_document": [
+      "document_id"
+    ],
+    "create_document": [
+      "document_id"
+    ],
+    "delete_document": [],
+    "update_persona": [],
+    "add_persona_note": [
+      "note_id"
+    ],
+    "update_project": [],
+    "update_product_context": [],
+    "start_research": [
+      "job_id"
+    ],
+    "generate_document": [
+      "job_id"
+    ],
+    "generate_personas": [
+      "job_id"
+    ],
+    "merge_documents": [
+      "job_id"
+    ],
+    "build_prototype": [
+      "job_id"
+    ],
+    "update_feedback_form": [],
+    "run_scraper": [
+      "execution_id"
+    ],
+    "create_scraper": [
+      "scraper_id"
+    ],
+    "update_scraper": [
+      "scraper_id"
+    ],
+    "create_app_connector": [
+      "app_config_id",
+      "source_platform"
+    ],
+    "run_source": [
+      "execution_id"
+    ],
+    "set_source_enabled": [],
+    "forget_memory": [
+      "memory_id"
+    ],
+    "confirm_memory": [
+      "memory_id"
+    ],
+    "merge_memories": [
+      "memory_id"
+    ],
+    "resolve_memory_conflict": [
+      "memory_id"
+    ],
+    "create_agent": [
+      "agent_id"
+    ],
+    "update_agent": [
+      "agent_id"
+    ],
+    "enable_agent": [
+      "agent_id"
+    ],
+    "disable_agent": [
+      "agent_id"
+    ],
+    "run_agent": [
+      "run_id"
+    ],
+    "cancel_agent_run": [
+      "run_id"
+    ],
+    "create_workflow": [
+      "workflow_id"
+    ],
+    "update_workflow": [
+      "workflow_id"
+    ],
+    "duplicate_workflow": [
+      "workflow_id"
+    ],
+    "update_company_context": [],
+    "update_my_context": [],
+    "update_design_system": []
+  },
+  "wait_outputs": {
+    "source_run": [
+      "status",
+      "items_found"
+    ],
+    "scraper_run": [
+      "status",
+      "items_found"
+    ],
+    "project_job": [
+      "status",
+      "document_id"
+    ],
+    "agent_run": [
+      "status"
+    ]
+  },
+  "document_job_tools": [
+    "generate_document",
+    "merge_documents",
+    "start_research",
+    "build_prototype"
+  ],
+  "wait_document_output": "document_id"
 }

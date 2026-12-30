@@ -16,6 +16,7 @@
  *      `{{free}}` only on that tool's FREE_TEXT_FIELDS; nothing else may contain
  *      `{{` or `}}`;
  *   6. literals against the tool's own argument schema (`ctx.argsSchemaFor`).
+ * Beside 4, a step declares in `produces` only an output it records (step-outputs.ts: its tool's or wait kind's).
  * After the placeholder rules, an `agent_run` wait must wait for the run of a `run_agent` step it runs after, of
  * that step's agent (wait-rules.ts).
  * A choosing step (a `think` with `choose_from`) has rules of its own beside 3 and 5 (choice-rules.ts).
@@ -40,6 +41,7 @@ import { choiceReferenceError, choiceStepErrors } from './choice-rules.js';
 import {
   FREE_TEXT_FIELDS, JOB_TOOLS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan,
 } from './schema.js';
+import { stepOutputErrors } from './step-outputs.js';
 import { agentRunWaitErrors } from './wait-rules.js';
 
 interface PlanValidationError {
@@ -203,7 +205,7 @@ function literalErrors(step: PlanStep, ctx: PlanValidationContext): Errors {
 function stepErrors(plan: VocPlan, ctx: PlanValidationContext): Errors {
   const facts: StepFacts = { byId: new Map(plan.steps.map((step) => [step.id, step])), ancestors: ancestorsOf(plan.steps) };
   return plan.steps.flatMap((step) => [
-    ...packErrors(step, ctx), ...choiceStepErrors(step), ...placeholderErrors(step, facts),
+    ...packErrors(step, ctx), ...choiceStepErrors(step), ...stepOutputErrors(step, facts.byId), ...placeholderErrors(step, facts),
     ...agentRunWaitErrors(step, facts.byId, facts.ancestors), ...literalErrors(step, ctx),
   ]);
 }

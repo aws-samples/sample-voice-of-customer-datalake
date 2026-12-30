@@ -113,7 +113,7 @@ Step kinds:
 | Kind | Runs | Model? | Notes |
 |---|---|---|---|
 | `write` | exactly one write tool with its declared arguments | no, unless it has `{{free}}` fields | most steps |
-| `wait` | polls a background job until done, failed or timed out (default timeout 60 minutes, at most 1440) | no | `source_run` (`SOURCE_RUN#{source}` rows written by `POST /sources/{source}/run`; `WS#{ws}#SOURCE_RUN#{source}` for a plan approved in a workspace), `scraper_run` (likewise in the plan's workspace), `project_job` (`voc-jobs`: the workspace's `WS#{ws}#PROJECT#{id}` partition when the projects are per workspace, `workspacesNative`, else the deployment's), `agent_run` (`AGENT#{agent_id}` / `RUN#{run_id}` in `voc-agents`: the run a `run_agent` step it runs after started, `run_id` as `{{sN.run_id}}` and `agent_id` exactly that step's; a run waiting for a person's answer stays pending until the timeout, which names the run; a run a person stopped fails the wait; in a workspace, the plan's workspace's run, `lambda/agents/plan_waits.py` `WORKSPACE_KINDS`) |
+| `wait` | polls a background job until done, failed or timed out (default timeout 60 minutes, at most 1440) | no | `source_run` (`SOURCE_RUN#{source}` rows written by `POST /sources/{source}/run`; `WS#{ws}#SOURCE_RUN#{source}` for a plan approved in a workspace), `scraper_run` (likewise in the plan's workspace), `project_job` (`voc-jobs`: the workspace's `WS#{ws}#PROJECT#{id}` partition when the projects are per workspace, `workspacesNative`, else the deployment's; its job's `document_id` once done, for a document job of the plan: "Outputs"), `agent_run` (`AGENT#{agent_id}` / `RUN#{run_id}` in `voc-agents`: the run a `run_agent` step it runs after started, `run_id` as `{{sN.run_id}}` and `agent_id` exactly that step's; a run waiting for a person's answer stays pending until the timeout, which names the run; a run a person stopped fails the wait; in a workspace, the plan's workspace's run, `lambda/agents/plan_waits.py` `WORKSPACE_KINDS`) |
 | `think` | a focused agent with read-only server tools and the step's brief | yes | produces text (summaries, findings) for later `{{free}}` fields; with `choose_from`, a choosing step that picks one of 2-8 approved candidates (below) |
 
 Argument values in a `write`:
@@ -131,11 +131,36 @@ Argument values in a `write`:
   flags and a job's scoping text ("Scoping a job") are never free.
 - Any other string containing `{{` or `}}` is invalid. A `wait` takes literal ids or references, never `{{free}}`.
 
+### Outputs
+
+A step's `produces` names only outputs the step records (`stream/src/assistant/plan/step-outputs.ts`, in
+`lambda/shared/plan_contract.json` for `lambda/shared/plan_outputs.py`). Both validators refuse any other name, at
+proposal and again at approval (`POST /agents/plans`, 400 at the step and `produces`), so a reference to an output
+nothing records cannot reach run time (8.00.00: a plan declared `document_id` on `generate_document` for a later
+`build_prototype`, passed both checks and failed at run time with "An earlier step did not record …").
+
+- A **write** records the ids its route's answer carries: `create_project` `project_id`; `create_app_connector`
+  `app_config_id` and `source_platform`; `run_source` and `run_scraper` `execution_id`; `create_scraper` and
+  `update_scraper` `scraper_id`; `create_document` and `update_document` `document_id`; `add_persona_note` `note_id`;
+  the memory writes `memory_id`; the agent writes `agent_id`; `run_agent` and `cancel_agent_run` `run_id`; the
+  workflow writes `workflow_id`; every job write (`start_research`, `generate_personas`, `generate_document`,
+  `merge_documents`, `build_prototype`) `job_id` only. The other writes record nothing.
+- A **wait** records `status`; a `source_run` or `scraper_run` wait also `items_found`; a `project_job` wait also
+  `document_id`, the document its job wrote (the job row's `result.document_id`), only when its `job_id` is
+  `{{sN.job_id}}` of a `generate_document`, `merge_documents`, `start_research` or `build_prototype` step it runs
+  after: the job the plan started as the approver. A literal job id could be anyone's job, so its wait learns only
+  that it ended (`lambda/agents/plan_waits.py`).
+- A **think** step's outputs are its text, under any name (a choosing step's: below).
+
+So a later step reads a document the plan wrote through its job's wait: a PRD's `document_ids`
+`["{{sN.document_id}}"]`, a prototype's `source_prfaq_id` and `source_prd_id`.
+
 Limits, checked when the assistant proposes the plan and again at approval:
 
 | Limit | Value |
 |---|---|
 | Steps | 20 |
+| A step's title | 120 characters (the refusal names the step, the field, the limit and the title's length; the limit is also in `propose_plan`'s step schema and the plan rules) |
 | Writes | 12 |
 | Waits | 7 (6 before 8.00.00) |
 | Think steps | 4 |
@@ -167,11 +192,12 @@ prototype for it" is one plan and one approval (the assistant's guidance, `strea
    it to read each new source with `list_feedback {source}` (the source's stored name) and to quote what it counts;
 4. `create_project`, then `generate_personas` (`custom_instructions` from the pick, `sources` the connectors'
    `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources),
-   `generate_document` `prd` (the same `feature_idea` and sources; since 8.00.00) and `build_prototype`, each followed by
-   its `project_job` wait.
+   `generate_document` `prd` (the same `feature_idea` and sources; since 8.00.00), which reads the PR/FAQ
+   (`document_ids` its wait's `{{sN.document_id}}`), and `build_prototype` (`source_prfaq_id` and `source_prd_id`
+   those waits' `{{sN.document_id}}`), each followed by its `project_job` wait.
 
 The PR/FAQ is written for the personas the plan makes: a persona job answers with its job id only,
-and a wait learns a status, never the ids made, so no step can name them. `propose_plan` sets `all_personas: true` on
+and its wait learns a status, never the persona ids, so no step can name them. `propose_plan` sets `all_personas: true` on
 each `generate_document` step that names no personas and runs after the `project_job` wait of a `generate_personas`
 step of the same project, when the plan creates that project (`create_project`), before the card, so the step is
 approved as it runs (`stream/src/assistant/plan/plan-personas.ts`). Its request turns personas on with none named,
@@ -181,6 +207,14 @@ flag is `propose_plan`'s alone: one the model wrote on any other document step i
 `all_personas` is not an exception to the reviews check below: those personas do not exist when the plan is proposed.
 A plan with no personas step, or a document not after the personas' wait, is unchanged but for a flag the model
 wrote there, which is dropped.
+
+The PRD builds on the PR/FAQ the plan writes (8.00.00; before, every plan's PRD said "This PRD is made without a
+PR/FAQ: it was not selected"). `propose_plan` wires each `generate_document` `prd` step that runs after the
+`project_job` wait of a `generate_document` `prfaq` step of the same project: that wait produces `document_id`, and
+the PRD's `document_ids` gains `{{<wait>.document_id}}` unless it names it already. It is set before the card, like
+`all_personas` (`stream/src/assistant/plan/plan-documents.ts`). The PRD's request then reads documents with the
+PR/FAQ selected (`selected_document_ids`), as the Project page's wizard sends it, so its methodology block records the
+PR/FAQ as read. A PRD whose `document_ids` is full (20), or whose wait already declares 8 outputs, is left as it is.
 
 The caps leave room for three imports and four connectors (the guidance computes both from them): with more apps or
 pages, the assistant proposes the four the user ranks first and says the others can follow. Since 8.00.00 the plan
@@ -407,8 +441,9 @@ runtime and MCP tokens use.
     appears where no retry is offered.
   - **Not offered** for a failure a retry would meet again, which `voc-plan-step` marks `final`: a refusal the API
     made (invalid, not permitted, not found, too large, not configured) or the write's precondition made, a tool that
-    cannot run as a plan step or needs an administrator, an earlier step's output missing, a write that cannot be
-    built. Nor for
+    cannot run as a plan step or needs an administrator, an earlier step's output missing (a retry reads the same
+    stored outputs; since 8.00.00 both validators refuse a reference to an output its step never records, so this is
+    caught before approval: "Outputs"), a write that cannot be built. Nor for
     what the conductor itself refuses (an unexpected answer, an empty analysis result, the approval tripwires, a
     paused write it could not verify, a cap, a refused approver), for an offer too large to store, for a wait, or in
     a plan that no longer runs: a plan stopped while the offer was written ends it again.

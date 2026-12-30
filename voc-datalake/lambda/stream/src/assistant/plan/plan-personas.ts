@@ -1,8 +1,8 @@
 /**
  * A plan's PR/FAQ or PRD after the personas the plan makes is written for them (O7, 7.617.00). P3-1's flow is the
  * reviews, then the personas, then the documents grounded in them; but a persona job answers with its job id only, and
- * a wait learns a status and a count, never the ids it made (lambda/agents/plan_waits.py), so no later step can name
- * them. So propose_plan sets `all_personas` on each `generate_document` step that names no personas and runs after
+ * its wait learns a status, never the ids it made (lambda/agents/plan_waits.py records only a document job's
+ * document: plan-documents.ts), so no later step can name them. So propose_plan sets `all_personas` on each `generate_document` step that names no personas and runs after
  * the wait for a `generate_personas` job of the same project, when the plan creates that project (its `project_id` is
  * a `create_project` step's): its request turns personas on with none named (write-requests-project.ts
  * `generateDocument`), which the job reads as every persona of the project, and in a project the plan made those are

@@ -219,7 +219,19 @@ export const FREE_TEXT_FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 const stepId = z.string().regex(STEP_ID_RE, 'must be s<digits>');
 const outputName = z.string().regex(OUTPUT_NAME_RE, 'must be 1-32 of a-z and _');
-const title = z.string().trim().min(1).max(PLAN_FIELD_LIMITS.titleChars);
+/**
+ * What a step title too long or empty is refused with: the field, the limit and the title's own length, so the model
+ * fixes it in one retry (the 8.00.00 live run: the first propose_plan of 3 of 3 conversations failed on a title over
+ * the limit, with zod's bare "Too big"). The limit is also in propose_plan's step schema and in the plan rules.
+ */
+export function titleLimitMessage(length: number): string {
+  return `the step title must be 1-${PLAN_FIELD_LIMITS.titleChars} characters (it has ${length}): `
+    + 'shorten it to a short label; put details in the brief or the arguments';
+}
+const lengthOf = (input: unknown) => (typeof input === 'string' ? input.length : 0);
+const title = z.string().trim()
+  .min(1, { error: (issue) => titleLimitMessage(lengthOf(issue.input)) })
+  .max(PLAN_FIELD_LIMITS.titleChars, { error: (issue) => titleLimitMessage(lengthOf(issue.input)) });
 /** A literal id or a `{{step.output}}` reference (never `{{free}}`). */
 const waitRef = z.string().regex(WAIT_VALUE_RE, 'must be an id or a {{step.output}} reference');
 const timeoutMinutes = z.number().int().min(1).max(PLAN_FIELD_LIMITS.waitTimeoutMinutesMax).optional();

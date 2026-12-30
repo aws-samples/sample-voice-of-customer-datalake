@@ -8,7 +8,8 @@ each side pins it). The shared fixtures in ``test/fixtures/plans/`` are validate
 TypeScript validators.
 
 :func:`validate_plan` applies rules 1-5 of ``validate.ts`` (shape, limits and size, ids and the
-dependency graph, packs/tools/admin gating, placeholders, then an ``agent_run`` wait's own rule, wait-rules.ts).
+dependency graph, packs/tools/admin gating, the outputs a step may declare (shared/plan_outputs.py), placeholders, then
+an ``agent_run`` wait's own rule, wait-rules.ts).
 It does NOT check literal arguments
 against each tool's schema (rule 6, zod-only): the stream validated them when it proposed the plan,
 and every write is re-validated by its REST route when it runs. Errors are
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from shared.plan_canonical import CanonicalJsonError, canonical_json, js_length, js_trim
+from shared.plan_outputs import OutputRules
 
 CONTRACT: Final[dict[str, Any]] = json.loads(Path(__file__).with_name('plan_contract.json').read_text(encoding='utf-8'))
 
@@ -66,6 +68,8 @@ _REFERENCE_RE: Final = _PATTERNS['reference']
 _WAIT_VALUE_RE: Final = _PATTERNS['wait_value']
 _SOURCE_RE: Final = _PATTERNS['source_id']
 CANDIDATE_ID_RE: Final = _PATTERNS['candidate_id']
+# What each step records: a step declares only those in ``produces`` (step-outputs.ts, shared/plan_outputs.py).
+_OUTPUT_RULES: Final = OutputRules(CONTRACT, _REFERENCE_RE)
 
 _STEP_KINDS: Final = frozenset(CONTRACT['step_kinds'])
 _STEP_BASE_KEYS: Final = frozenset({'id', 'pack', 'title', 'after', 'produces', 'kind'})
@@ -113,7 +117,8 @@ class _Shape:
             return None
         text = js_trim(value)
         if not 1 <= js_length(text) <= max_chars:
-            self.fail(field, f'must be 1-{max_chars} characters')
+            # The length too: a draft fixed in one retry (8.00.00: a step title over 120 characters, 3 of 3 times).
+            self.fail(field, f'must be 1-{max_chars} characters (it has {js_length(text)})')
             return None
         return text
 
@@ -445,6 +450,12 @@ def _placeholder_errors(step: Mapping[str, Any], facts: tuple[Mapping[str, Mappi
     return errors
 
 
+def _output_errors(step: Mapping[str, Any],
+                   facts: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, set[str]]]) -> list[PlanError]:
+    """An output ``step`` declares but never records (its tool's or wait kind's catalogue: step-outputs.ts)."""
+    return [_error(message, step['id'], 'produces') for message in _OUTPUT_RULES.errors(step, facts[0])]
+
+
 _RUN_ID_MESSAGE: Final = 'an agent_run wait must wait for the run_id of a run_agent step this one runs after'
 
 
@@ -482,5 +493,6 @@ def validate_plan(raw: object, *, is_admin: bool, packs_allowed: list[str] | tup
     facts = ({step['id']: step for step in plan['steps']}, _ancestors(plan['steps']))
     errors = [error for step in plan['steps']
               for error in (*_pack_errors(step, is_admin, allowed), *_choice_step_errors(step),
-                            *_placeholder_errors(step, facts), *_agent_run_wait_errors(step, facts))]
+                            *_output_errors(step, facts), *_placeholder_errors(step, facts),
+                            *_agent_run_wait_errors(step, facts))]
     return (None, errors) if errors else (plan, [])

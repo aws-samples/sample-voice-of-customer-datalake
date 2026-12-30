@@ -29,6 +29,7 @@ import {
   planWriteTools,
 } from '../../plan/schema.js';
 import { THINK_DEFAULT_OUTPUT } from '../../plan/outputs.js';
+import { DOCUMENT_JOB_TOOLS, WAIT_DOCUMENT_OUTPUT, WAIT_OUTPUTS, WRITE_OUTPUTS } from '../../plan/step-outputs.js';
 import { seg, serverTool } from './common.js';
 
 export type CatalogueSource = () => readonly AssistantToolDefinition[];
@@ -150,8 +151,20 @@ const IMPORT_EXAMPLE = {
 const REACH_RULE = 'Read tools are reached only through plan_lookup, as each read line\u2019s call shows; '
   + 'a write tool only as a plan step\u2019s write.';
 
+/** `tool (out, …)` for every write that records an output, in the catalogue's order. */
+function writeOutputsLine(): string {
+  return Object.entries(WRITE_OUTPUTS).filter(([, names]) => names.length > 0)
+    .map(([tool, names]) => `${tool} (${names.join(', ')})`).join('; ');
+}
+
+/** `kind (out, …)` for every wait kind. */
+function waitOutputsLine(): string {
+  return Object.entries(WAIT_OUTPUTS).map(([kind, names]) => `${kind} (${names.join(', ')})`).join('; ');
+}
+
 const PLAN_RULES = [
-  'Plan rules (voc-plan/1): steps {id: "s1".., pack, kind, title, after?: [ids], produces?: [output names]}.',
+  'Plan rules (voc-plan/1): steps {id: "s1".., pack, kind, title, after?: [ids], produces?: [output names]}. '
+    + `A title is a short label of at most ${PLAN_FIELD_LIMITS.titleChars} characters (a longer one is refused): put details in the brief or the arguments.`,
   `kind "write" {write: {tool, args}} — one write tool of the step's pack (at most ${PLAN_LIMITS.writes});`,
   `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}`
     + ' | agent_run {agent_id, run_id: "{{sN.run_id}}" of a run_agent step this one runs after, agent_id exactly that step\'s}}}'
@@ -170,8 +183,13 @@ const PLAN_RULES = [
   `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
-  'Outputs a write produces: project_id, job_id, execution_id, app_config_id, source_platform (create_app_connector: the source '
-    + 'its reviews are stored under), document_id, persona_ids, run_id, workflow_id, agent_id.',
+  `A step's produces names only outputs it records (any other is refused). A write records: ${writeOutputsLine()}. `
+    + 'create_app_connector\u2019s source_platform is the source its reviews are stored under. '
+    + `A wait records: ${waitOutputsLine()}. A job write records its job_id only: the document a `
+    + `${DOCUMENT_JOB_TOOLS.join(', ')} job writes is the ${WAIT_DOCUMENT_OUTPUT} of the project_job wait on that job_id `
+    + `(that wait produces ["${WAIT_DOCUMENT_OUTPUT}"]). So a PRD builds on the plan\u2019s PR/FAQ: generate_document prd with `
+    + 'document_ids ["{{sN.document_id}}"], sN the PR/FAQ job\u2019s wait; build_prototype with source_prfaq_id and source_prd_id '
+    + 'from those waits.',
   'Scope every generation job to the plan\u2019s subject with LITERALS the user approves: generate_personas.custom_instructions, '
     + 'generate_document.feature_idea and merge_documents.instructions are never "{{free}}" or a step reference — write them '
     + 'out (e.g. custom_instructions "Example Air customers, from Example Air reviews only"), and pin the job\u2019s feedback with '

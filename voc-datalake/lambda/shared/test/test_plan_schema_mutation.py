@@ -89,9 +89,9 @@ class TestPlanShape:
 
     @pytest.mark.parametrize(('goal', 'error'), [
         (5, 'must be a string'),
-        ('', 'must be 1-500 characters'),
-        (' \u3000 ', 'must be 1-500 characters'),
-        ('g' * 501, 'must be 1-500 characters'),
+        ('', 'must be 1-500 characters (it has 0)'),
+        (' \u3000 ', 'must be 1-500 characters (it has 0)'),
+        ('g' * 501, 'must be 1-500 characters (it has 501)'),
     ])
     def test_goal_bounds(self, goal, error):
         assert _errors(_plan(_write('s1'), goal=goal)) == [_err(error, field='goal')]
@@ -143,8 +143,8 @@ class TestStepShape:
 
     @pytest.mark.parametrize(('title', 'error'), [
         (None, 'must be a string'),
-        ('  ', 'must be 1-120 characters'),
-        ('t' * 121, 'must be 1-120 characters'),
+        ('  ', 'must be 1-120 characters (it has 0)'),
+        ('t' * 121, 'must be 1-120 characters (it has 121)'),
     ])
     def test_title_bounds(self, title, error):
         assert _errors(_plan({**_write('s1'), 'title': title})) == [_err(error, 's1', 'title')]
@@ -251,7 +251,8 @@ class TestThinkShape:
         assert _errors(_plan(step)) == [_err('unknown keys: tone', 's1', 'think')]
 
     @pytest.mark.parametrize(('brief', 'error'), [
-        (None, 'must be a string'), ('', 'must be 1-2000 characters'), ('b' * 2001, 'must be 1-2000 characters'),
+        (None, 'must be a string'), ('', 'must be 1-2000 characters (it has 0)'),
+        ('b' * 2001, 'must be 1-2000 characters (it has 2001)'),
     ])
     def test_brief_bounds(self, brief, error):
         assert _errors(_plan(_think('s1', brief=brief))) == [_err(error, 's1', 'think.brief')]
@@ -410,7 +411,9 @@ class TestPlaceholders:
         assert _errors(raw) == [_err(message, 's3', 'write.args.name'), _err(message, 's4', 'wait.execution_id')]
 
     def test_write_output_may_fill_any_field(self):
-        _ok(_plan(_write('s1', produces=['execution_id']), _wait('s2', _source_run(execution_id='{{s1.execution_id}}'), after=['s1'])))
+        # (an output its tool records: create_project answers project_id, shared/plan_outputs.py)
+        job = {'for': 'project_job', 'project_id': '{{s1.project_id}}', 'job_id': 'job_1'}
+        _ok(_plan(_write('s1', produces=['project_id']), _wait('s2', job, after=['s1'])))
 
 
 class TestConductorTables:

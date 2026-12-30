@@ -140,6 +140,17 @@ def test_an_invalid_plan_is_400_with_the_step_and_field(env, lambda_context):
     env.sfn.start_execution.assert_not_called()
 
 
+def test_a_step_declaring_an_output_it_never_records_is_400_before_anything_starts(env, lambda_context):
+    """The 8.00.00 live plan: generate_document declared document_id (it answers a job id) for a later build_prototype;
+    approved, it failed at run time. The server refuses it at the step and field, whatever the client checked."""
+    plan = fixture_plan('invalid-document-id-on-a-document-job-write')
+    status, body = _approve(lambda_context, plan=plan, claims=ADMIN)
+    assert status == 400
+    assert {(error['step'], error['field']) for error in body['errors']} == {('s5', 'produces'), ('s7', 'produces')}
+    env.sfn.start_execution.assert_not_called()
+    assert _approve(lambda_context, plan=fixture_plan('valid-documents-from-their-waits'), claims=ADMIN)[0] == 202
+
+
 @pytest.mark.usefixtures('env')
 def test_an_admin_pack_is_refused_for_a_user_and_accepted_for_an_admin(lambda_context):
     plan = fixture_plan('valid-example')

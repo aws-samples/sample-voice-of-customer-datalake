@@ -39,6 +39,7 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/plan/placeholders.ts',
   'src/assistant/plan/plan-fixtures.ts',
   'src/assistant/plan/schema.ts',
+  'src/assistant/plan/step-outputs.ts',
   'src/assistant/plan/validate.ts',
   'src/assistant/plan/wait-rules.ts',
   'src/assistant/session/persona-result.ts',

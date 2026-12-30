@@ -79,8 +79,10 @@ const PLAN_GUIDANCE = [
     + 'list_feedback {source} (the stored names, e.g. "ExampleAir_iOS", "web_trustpilot_example_air") and to quote the '
     + 'reviews it counts; then create_project, generate_personas (custom_instructions "{{sN.custom_instructions}}", '
     + 'sources the connectors\u2019 {{sN.source_platform}}), generate_document prfaq (feature_idea "{{sN.feature_idea}}", '
-    + 'the same sources), generate_document prd (the same feature_idea and sources: the methodology\u2019s step between '
-    + 'the PR/FAQ and the prototype) and build_prototype, each job followed by its project_job wait. The caps '
+    + 'the same sources; its wait produces ["document_id"]), generate_document prd (the same feature_idea and sources, '
+    + 'document_ids ["{{sN.document_id}}"] of the PR/FAQ\u2019s wait: the methodology\u2019s step between the PR/FAQ and '
+    + 'the prototype, built on the PR/FAQ; its wait produces ["document_id"] too) and build_prototype (source_prfaq_id and '
+    + 'source_prd_id those waits\u2019 {{sN.document_id}}), each job followed by its project_job wait. The caps '
     + `(${PLAN_LIMITS.jobs} jobs, ${PLAN_LIMITS.waits} waits, ${PLAN_LIMITS.writes} writes, ${PLAN_LIMITS.steps} steps) `
     + `leave room for ${ONE_PLAN_RUNS} imports and ${ONE_PLAN_CONNECTORS} connectors: with more apps or pages, propose `
     + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. `

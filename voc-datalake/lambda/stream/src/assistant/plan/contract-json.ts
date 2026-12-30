@@ -36,6 +36,7 @@ import {
   planWriteTools,
 } from './schema.js';
 import { THINK_DEFAULT_OUTPUT } from './outputs.js';
+import { DOCUMENT_JOB_TOOLS, WAIT_DOCUMENT_OUTPUT, WAIT_OUTPUTS, WRITE_OUTPUTS } from './step-outputs.js';
 
 const PLAN_CONTRACT_REGENERATE = 'cd voc-datalake/lambda/stream && npx jiti scripts/write-plan-contract.mjs > ../shared/plan_contract.json';
 
@@ -75,6 +76,11 @@ function planContract(): Record<string, unknown> {
     free_text_fields: FREE_TEXT_FIELDS,
     choice_fields: CHOICE_FIELDS,
     choice_outputs: CHOICE_OUTPUTS,
+    // What each step can record (step-outputs.ts): a step declares only those in `produces`.
+    write_outputs: WRITE_OUTPUTS,
+    wait_outputs: WAIT_OUTPUTS,
+    document_job_tools: DOCUMENT_JOB_TOOLS,
+    wait_document_output: WAIT_DOCUMENT_OUTPUT,
   };
 }
 

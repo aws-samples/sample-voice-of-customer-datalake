@@ -320,7 +320,10 @@
           "for": "project_job",
           "project_id": "{{s12.project_id}}",
           "job_id": "{{s15.job_id}}"
-        }
+        },
+        "produces": [
+          "document_id"
+        ]
       },
       {
         "id": "s17",
@@ -342,6 +345,9 @@
               "{{s2.source_platform}}",
               "{{s3.source_platform}}",
               "{{s4.source_platform}}"
+            ],
+            "document_ids": [
+              "{{s16.document_id}}"
             ]
           }
         },
@@ -361,7 +367,10 @@
           "for": "project_job",
           "project_id": "{{s12.project_id}}",
           "job_id": "{{s17.job_id}}"
-        }
+        },
+        "produces": [
+          "document_id"
+        ]
       },
       {
         "id": "s19",
@@ -375,7 +384,9 @@
           "tool": "build_prototype",
           "args": {
             "project_id": "{{s12.project_id}}",
-            "title": "Top issue prototype"
+            "title": "Top issue prototype",
+            "source_prfaq_id": "{{s16.document_id}}",
+            "source_prd_id": "{{s18.document_id}}"
           }
         },
         "produces": [
