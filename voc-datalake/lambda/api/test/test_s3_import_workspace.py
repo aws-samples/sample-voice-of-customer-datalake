@@ -24,6 +24,7 @@ from moto_helpers import pk_sk_table, rest_event, seed_members
 import s3_import_handler as h
 from shared import s3_import_runs
 from shared.workspace import NOT_FOUND
+from shared.workspace_plugin_settings import PLUGIN_NOT_ENABLED, plugin_key
 from shared.workspace_request import RequestWorkspace
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -64,6 +65,8 @@ def world() -> Iterator[World]:
         aggregates, workspaces = pk_sk_table('aggregates'), pk_sk_table('workspaces')
         seed_members(workspaces, ((WS_A, ADMIN_A, 'admin'), (WS_A, EDITOR_A, 'editor'), (WS_A, VIEWER_A, 'viewer'),
                                   (WS_B, ADMIN_B, 'admin')))
+        for ws in (WS_A, WS_B):  # both enabled the s3_import plugin (an import there needs it)
+            workspaces.put_item(Item=plugin_key('s3_import', ws))
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         for key in OBJECTS:
@@ -389,3 +392,27 @@ class TestPollingARunInAWorkspace:
         run_a = self._start(lambda_context, body={'key': 'reviews/june.csv'})
         assert _call(lambda_context, 'GET', f'/s3-import/reprocess/{run_a}', claims=DEPLOYMENT_ADMIN, ws=None) == (
             404, {'success': False, 'error': 'Run not found'})
+
+
+class TestAnImportNeedsThePluginEnabled:
+    """(the PR #606 review) A workspace that turned the s3_import plugin off, or a paused trial, starts no import: no
+    upload link, no folder, no reprocess (409); its files stay listed and deletable."""
+
+    @pytest.fixture(autouse=True)
+    def plugin_off(self, world: World) -> None:
+        del world  # the world first: its workspaces table holds A's plugin row
+        boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces').delete_item(
+            Key=plugin_key('s3_import', WS_A))
+
+    @pytest.mark.parametrize(('path', 'body'), [
+        ('/s3-import/upload-url', {'filename': 'july.csv', 'source': 'reviews'}),
+        ('/s3-import/sources', {'name': 'surveys'}),
+        ('/s3-import/reprocess', {'key': 'reviews/june.csv'}),
+    ])
+    def test_a_start_is_refused(self, lambda_context, world: World, path: str, body: dict) -> None:
+        status, answer = _call(lambda_context, 'POST', path, body=body)
+        assert (status, answer.get('error') or answer.get('message')) == (409, PLUGIN_NOT_ENABLED)
+        world.ingestor.assert_not_called()
+
+    def test_its_files_stay_listed(self, lambda_context) -> None:
+        assert 'reviews/june.csv' in _files(lambda_context)

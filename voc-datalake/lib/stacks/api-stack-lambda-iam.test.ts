@@ -221,8 +221,9 @@ describe.each([
   ['IntegrationsLambdaRole', PLUGIN_KEY_READ], ['ScrapersLambdaRole', PLUGIN_KEY_READ],
   // The manual import (7.67.00, the import wizard): an import in a workspace.
   ['ManualImportLambdaRole', []],
-  // The S3 import: its files under ws/{ws}/ and its runs in WS#{ws}#SOURCE_RUN#s3_import.
-  ['S3ImportLambdaRole', []],
+  // The S3 import: its files under ws/{ws}/ and its runs in WS#{ws}#SOURCE_RUN#s3_import; an import there only with
+  // the s3_import plugin enabled (the PR #606 review).
+  ['S3ImportLambdaRole', PLUGIN_KEY_READ],
 ])('%s resolves X-Workspace-Id', (role, own) => {
   it('attaches the one workspace-resolution policy and writes nothing in voc-workspaces from its own', () => {
     const { policies, attached } = resolutionPolicyAttachment(role);

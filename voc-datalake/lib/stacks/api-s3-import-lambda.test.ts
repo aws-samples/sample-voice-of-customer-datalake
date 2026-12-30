@@ -47,7 +47,9 @@ describe('with the s3_import plugin enabled', () => {
 
   it('reads and writes the aggregates table only in the run partition the handler uses', () => {
     expect(S3_IMPORT_RUN_PARTITION).toBe(pythonRunPartition());
-    const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')));
+    // (the workspaces table's PLUGIN# key read is api-stack-lambda-iam.test.ts's)
+    const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:'))
+      && !JSON.stringify(s.resource).includes('Workspaces'));
     // Query is the duplicate-run check (409); the LeadingKeys condition still pins it to the run partition. And
     // (8.00.00, G139) a write's audit row, the put alone, on AUDIT#write#* alone (lib/utils/write-audit-grants.ts).
     expect(dynamo).toStrictEqual([{
@@ -89,7 +91,8 @@ describe('with the s3_import plugin disabled', () => {
   it('grants no invoke and no aggregates access but its write audit put, and sets no ingestor name', () => {
     const statements = policyStatementsOf(apiTemplate(), ROLE);
     expect(statements.filter((s) => s.actions.includes('lambda:InvokeFunction'))).toStrictEqual([]);
-    expect(statements.filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')))).toStrictEqual([WRITE_AUDIT_PUT]);
+    expect(statements.filter((s) => s.actions.some((a) => a.startsWith('dynamodb:'))
+      && !JSON.stringify(s.resource).includes('Workspaces'))).toStrictEqual([WRITE_AUDIT_PUT]);
     expect(serviceEnvironment(apiTemplate(), SERVICE)['S3_IMPORT_INGESTOR_FUNCTION']).toBeUndefined();
   });
 });

@@ -24,7 +24,9 @@ import { functionArnByName } from './api-assist-workers';
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { IMPORT_STAGED_EXPIRATION_DAYS } from './ingestion-stack';
-import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
+import {
+  PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS, grantRequestWorkspace, grantWorkspaceAttributeRead,
+} from '../utils/workspace-resolution-grants';
 import { grantWriteAudit } from '../utils/write-audit-grants';
 
 /** The S3 import plugin (`infrastructure.s3Trigger`, lib/plugin-capabilities.ts: never its id, TENETS.md tenet 5). */
@@ -82,6 +84,8 @@ export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boo
   // X-Workspace-Id as the manual import resolves it: the stack's one workspace-resolution policy (membership reads, a
   // platform admin's entry audited) and the live platform-admin check in Cognito.
   const workspaceEnv = grantRequestWorkspace(workspacesTable, s3ImportRole, userPool);
+  // An import in a workspace needs the s3_import plugin enabled there: its PLUGIN# row's key, read (the PR #606 review).
+  grantWorkspaceAttributeRead(s3ImportRole, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
   // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
   grantWriteAudit(aggregatesTable, s3ImportRole);
 

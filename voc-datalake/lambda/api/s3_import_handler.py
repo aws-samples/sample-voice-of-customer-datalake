@@ -69,6 +69,7 @@ from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.aws import get_s3_client, is_missing_s3_object
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.logging import logger, tracer
+from shared.plugin_identity import S3_IMPORT_SOURCE
 from shared.request_body import json_object_body
 from shared.tables import get_aggregates_table
 from shared.workspace_request import ResolvedRoutes
@@ -115,6 +116,13 @@ app = create_api_resolver()
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
 app.use(middlewares=[audit_writes])
+
+
+def _require_import_enabled() -> None:
+    """In a workspace, 409 unless it enabled the S3 import plugin (``PLUGIN#s3_import`` / ``WS#{ws}``): a workspace that
+    turned it off, or a trial its pause turned off, starts no import (an upload link, a new folder, a reprocess); the
+    reads and a delete stay. Deployment-wide nothing is read (the PR #606 review)."""
+    _request.require_plugin_enabled(S3_IMPORT_SOURCE)
 
 
 def _reserved(source: str) -> str:
@@ -266,6 +274,7 @@ def list_sources():
 def create_source():
     """Create a new source folder in the request's place."""
     _request.require_request_admin()
+    _require_import_enabled()
     if not S3_IMPORT_BUCKET:
         raise ConfigurationError('S3 import bucket not configured')
 
@@ -378,6 +387,7 @@ def _file_entry(obj: dict, scope: WorkspaceScope | None, include_processed: bool
 def get_upload_url():
     """Presign a create-only PUT for one import file of the request's place (409 when the key is taken)."""
     _request.require_request_admin()
+    _require_import_enabled()
     if not S3_IMPORT_BUCKET:
         raise ConfigurationError('S3 import bucket not configured')
 
@@ -452,6 +462,7 @@ def reprocess_file():
     and the ingestor's event names it (shared/s3_import_runs.py `start_run`).
     """
     _request.require_request_admin()
+    _require_import_enabled()
     if not S3_IMPORT_BUCKET:
         raise ConfigurationError('S3 import bucket not configured')
     table = get_aggregates_table()
