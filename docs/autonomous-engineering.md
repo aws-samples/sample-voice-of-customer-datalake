@@ -1228,7 +1228,7 @@ Agents → Skills → a connection → Benchmark cases): same callers (administr
 Rows `WS#<ws>#BENCH#<connection>`: `HEAD#<case>` and one create-only `CASE#<case>#V<nnnnnn>` per version (who, when,
 why), written in one transaction held to `expected_version`. Nothing is overwritten or deleted (D1): a retired case
 is a version of its own, no longer run, and a later version brings it back. Grant `BenchmarkCaseWrites`: PutItem on
-`WS#default#BENCH#*` and `WS#<one workspace id>#BENCH#*` only.
+`WS#<scope>#BENCH#*` only (`default` and one workspace id per pattern).
 Each announcement is kept on the `LOG#` row and (8.00.00) said on the bus after the transaction
 (`skills/announce.py`): an acceptance to the run the accepted version came from, a rollback to the run of the version it
 replaced, from the Agents API's source as the person (its grant's detail types gain `skill.accepted` and
