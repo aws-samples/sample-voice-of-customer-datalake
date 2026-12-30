@@ -34,6 +34,7 @@ import {
 } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 import { grantBrandGuardCheck } from '../utils/radar-brand-guard-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
@@ -173,6 +174,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // workspace bumps the workspace's own (`WS#{one id}#METRIC#meta`).
   grantCacheVersionBump(aggregatesTable, feedbackEditRole, AGGREGATES_VERSION_PARTITION);
   grantWorkspaceCacheVersionBump(aggregatesTable, feedbackEditRole);
+  // (8.00.00, G139) An edit's write audit row, the deployment's (a workspace's goes through the resolution policy).
+  grantWriteAudit(aggregatesTable, feedbackEditRole);
   kmsKey.grantEncryptDecrypt(feedbackEditRole);
   // The review as it was before each edit (lambda/shared/silver_provenance.py): write-once Put under silver/ only,
   // and a workspace's review under one workspace's ws/{ws}/silver/.

@@ -160,9 +160,10 @@ describe('feedback edit Lambda (PUT /feedback/{id}/category, PUT /feedback/{id}/
 
   it('reads aggregates (category config + CATEGORY_ACCESS rows) and bumps only the cache version row', () => {
     // UpdateItem is the data_version bump, pinned to the METRIC#meta partition by
-    // api-stack-cache-versions.test.ts.
+    // api-stack-cache-versions.test.ts; PutItem (8.00.00, G139) an edit's write audit row, AUDIT#write#* alone
+    // (lib/utils/write-audit-grants.test.ts).
     expect(allowedActions(apiTemplate(), ROLE, 'dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
   });
 
   it('cannot reach projects, conversations, the processing queue or S3 beyond keeping Silver versions', () => {

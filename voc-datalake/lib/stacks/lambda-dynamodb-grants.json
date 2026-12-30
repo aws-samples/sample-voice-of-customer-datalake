@@ -376,6 +376,7 @@
       "grants": {
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
+          "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],

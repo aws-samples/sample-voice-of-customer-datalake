@@ -29,8 +29,10 @@ API_DIR = Path(__file__).resolve().parent.parent
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
-AUDITED = frozenset({'projects_handler', 'settings_handler', 'engagement_handler', 'feedback_form_handler',
-                     'chat_handler', 'workspaces_handler'})
+AUDITED = frozenset({
+    'chat_handler', 'engagement_handler', 'feedback_edit_handler', 'feedback_form_handler', 'projects_handler',
+    'settings_handler', 'workspaces_handler',
+})
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
     'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
@@ -44,7 +46,6 @@ OWN_RECORD: dict[str, str] = {
                        '(shared/write_audit.py record_scoped_write)',
     'data_explorer_handler': 'a feedback edit stamps updated_by and keeps the item as it was under silver/; raw '
                              'objects are write-once with connector metadata',
-    'feedback_edit_handler': 'a category or dimensions edit stamps updated_by and keeps the item under silver/',
     'integrations_handler': 'plugin config lists stamped updated_by / updated_at, each replaced list a history row '
                             '(IAM-guarded: lib/utils/history-row-guard.ts)',
     'logs_handler': "the alarms' and recipients' changes are CloudWatch and SNS calls (CloudTrail); a cleared trail is "
@@ -63,9 +64,10 @@ OWN_RECORD: dict[str, str] = {
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
-    'ask_id', 'board_ref', 'comment_id', 'conversation_id', 'doc_id', 'document_id', 'draft_id', 'form_id', 'item_id', 'job_id',
-    'list_id', 'member_sub', 'person_id', 'plugin_id', 'persona_id', 'pin_id', 'project_id', 'proposal_id', 'ref_id',
-    'request_id', 'row_id', 'session_id', 'sub', 'support_id', 'version_id', 'ws',
+    'ask_id', 'board_ref', 'comment_id', 'conversation_id', 'doc_id', 'document_id', 'draft_id', 'feedback_id',
+    'form_id', 'item_id', 'job_id', 'list_id', 'member_sub', 'person_id', 'persona_id', 'pin_id', 'plugin_id',
+    'project_id', 'proposal_id', 'ref_id', 'request_id', 'row_id', 'session_id', 'sub', 'support_id', 'version_id',
+    'ws',
 })
 _ARG = re.compile(r'<(\w+)>')
 

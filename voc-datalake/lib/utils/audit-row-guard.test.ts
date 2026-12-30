@@ -43,13 +43,17 @@ describe('the workspace audit partition (7.106.00)', () => {
 
 /** Table → the roles that may PUT an audit row there (the audit writers; the settings API only `AUDIT#delete`, the
  *  users API only `AUDIT#platform-admins`). */
+/** (8.00.00, G139) The APIs whose only audit rows in voc-aggregates are their write audit's, AUDIT#write#* alone
+ *  (lambda/shared/write_audit.py; lib/utils/write-audit-grants.ts). */
+const WRITE_AUDIT_ONLY = ['VocApiStack/FeedbackEditLambdaRole'];
+
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // The logs API since 7.77.00: the deployment's cleared validation trail (AUDIT#delete only).
   AggregatesTable: ['VocApiStack/BallotsLambdaRole', 'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/LogsLambdaRole',
     'VocApiStack/SettingsLambdaRole',
     'VocApiStack/UsersLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionRole',
     // A workspace's hard delete: its tombstones (AUDIT#tombstone#* only, the one-partition Deny below).
-    'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
+    'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole', ...WRITE_AUDIT_ONLY].sort(byCodeUnit),
   ProjectsTable: ['VocApiStack/PersonaGeneratorRole', 'VocApiStack/ProjectsLambdaRole'],
   // voc-retention since 7.72.00 (projects 3g2): a participant's tombstone and delete record, its PutItem pinned to
   // those two partitions (lib/stacks/retention-worker.ts).
@@ -239,7 +243,13 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       'VocApiStack/PersonaGeneratorRole', 'VocApiStack/SettingsLambdaRole',
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
       'VocProcessingStack/RetentionWorkerRetentionRole',
-      'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole']);
+      'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole',
+      ...WRITE_AUDIT_ONLY].sort(byCodeUnit));
+  });
+
+  it.each(WRITE_AUDIT_ONLY)('%s may put only its write audit rows (AUDIT#write#*) in voc-aggregates (8.00.00, G139)', (role) => {
+    expect(aggregatesPutDeny(role).Condition).toStrictEqual({ ...AUDIT_CONDITION,
+      'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#write#*'] } });
   });
 
   // (7.72.00; since 7.84.00 its reads policy too, which holds the participants' update: named a writer of the same two;

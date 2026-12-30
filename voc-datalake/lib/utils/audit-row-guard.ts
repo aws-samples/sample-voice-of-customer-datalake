@@ -121,10 +121,22 @@ interface GuardIdReplacer {
   readonly partitionKey: string;
 }
 
+/** One named audit writer: a table, the role (or policy) by its construct-path suffix, the partitions it may put. */
+interface AuditWriterEntry {
+  readonly table: keyof AuditRowTables;
+  readonly rolePathSuffix: string;
+  readonly partitionKey?: string | readonly string[];
+}
+
+/** The write audit's writers of voc-aggregates (8.00.00, G139), each of `AUDIT#write#*` alone. */
+function writeAuditWriters(rolePathSuffixes: readonly string[]): AuditWriterEntry[] {
+  return rolePathSuffixes.map((rolePathSuffix) => (
+    { table: 'aggregatesTable', rolePathSuffix, partitionKey: WRITE_AUDIT_PARTITION_PATTERN }));
+}
+
 /** Every audit writer, per table (lambda/shared/delete_audit.py's callers, voc-retention, shared/workspace.py). Each entry is pinned over
  *  the whole app by audit-row-guard.test.ts. */
-const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly rolePathSuffix: string;
-  readonly partitionKey?: string | readonly string[] }[] = [
+const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // voc-retention: AUDIT#retention (run rows) and AUDIT#tombstone#<source> (one per deleted item, batched), which
   // since 7.170.00 includes AUDIT#tombstone#prioritization (one record and one outcome per erasure job by email, naming
   // no board, row or person: lambda/jobs/retention/board_ballots.py, put only if new).
@@ -198,6 +210,10 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // deployment's in voc-aggregates' AUDIT#write#<day> (the write audit's partitions).
   { table: 'workspacesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#WS#*' },
   { table: 'aggregatesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: WRITE_AUDIT_PARTITION_PATTERN },
+  // (8.00.00, G139) The other APIs that install the write audit (lambda/api/test/test_write_audit_contract.py AUDITED):
+  // the deployment's rows in voc-aggregates' AUDIT#write#<day> alone (lib/utils/write-audit-grants.ts); a workspace's
+  // go through the stack's resolution policy, above.
+  ...writeAuditWriters(['/FeedbackEditLambdaRole']),
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
   // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
   // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.

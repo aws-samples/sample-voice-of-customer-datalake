@@ -41,7 +41,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Attr, ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access
+from shared import category_access, write_audit
 from shared.api import api_handler, create_api_resolver
 from shared.app_feedback_tag import RESERVED_MESSAGE, refuses_tag_edit
 from shared.category_access import CategoryScope
@@ -87,6 +87,10 @@ from shared.ws_repo import WorkspaceScope, optional_scope
 FEEDBACK_NOT_FOUND = 'Feedback not found'
 
 app = create_api_resolver()
+# Every accepted feedback edit gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside the edit's own updated_by stamp and Silver version.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 # The workspace an edit acts in (shared/workspace_request.py): its warm container's memberships (30 s).
 _workspace = RequestWorkspace()
 
