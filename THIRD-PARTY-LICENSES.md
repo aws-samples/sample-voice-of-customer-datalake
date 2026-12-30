@@ -301,6 +301,41 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
+[Pillow@13.0.0](https://github.com/python-pillow/Pillow) - MIT-CMU (the persona avatars' 256 px thumbnails, 8.00.00: voc-datalake/lambda/layers/signing-deps, the projects API's and the persona jobs' layer, used by lambda/shared/avatar_thumbnail.py; approved by the owner, 2026-12-30). Its licence, word for word (the wheel's LICENSE file also carries the licences of the image libraries it bundles):
+
+```
+The Python Imaging Library (PIL) is
+
+    Copyright © 1997-2011 by Secret Labs AB
+    Copyright © 1995-2011 by Fredrik Lundh and contributors
+
+Pillow is the friendly PIL fork. It is
+
+    Copyright © 2010 by Jeffrey 'Alex' Clark and contributors
+
+Like PIL, Pillow is licensed under the open source MIT-CMU License:
+
+By obtaining, using, and/or copying this software and/or its associated
+documentation, you agree that you have read, understood, and will comply
+with the following terms and conditions:
+
+Permission to use, copy, modify and distribute this software and its
+documentation for any purpose and without fee is hereby granted,
+provided that the above copyright notice appears in all copies, and that
+both that copyright notice and this permission notice appear in supporting
+documentation, and that the name of Secret Labs AB or the author not be
+used in advertising or publicity pertaining to distribution of the software
+without specific, written prior permission.
+
+SECRET LABS AB AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+IN NO EVENT SHALL SECRET LABS AB OR THE AUTHOR BE LIABLE FOR ANY SPECIAL,
+INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE
+OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
 Engineering images, the code knowledge base's indexer (voc-datalake/templates/orchestration/images/common/kb, KB-2: installed into /opt/voc/kb/site, each wheel's licence copied to /opt/voc/kb/licenses; the tags.scm queries adapted from the grammars' own are in voc-datalake/lambda/engineering/codekb/queries, with their NOTICE; approved by the owner on 2026-11-26, docs/dependencies.md):
 [tree-sitter@0.27.0](https://github.com/tree-sitter/py-tree-sitter) - MIT
 [tree-sitter-bash@0.25.1](https://github.com/tree-sitter/tree-sitter-bash) - MIT

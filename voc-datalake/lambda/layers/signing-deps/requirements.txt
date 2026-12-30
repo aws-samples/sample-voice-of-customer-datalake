@@ -9,3 +9,8 @@ cryptography>=51.0.1
 # Pure Python. Exact pin: what reads an uploaded file must not move under it; 7.4.2 adds memory and work limits
 # against crafted PDFs (CMap entries, /ToUnicode, ASCII85, embedded files, indexed colour tables, named destinations).
 pypdf==7.4.2
+# Pillow (MIT-CMU; THIRD-PARTY-LICENSES.md): the persona avatars' 256 px thumbnails (lambda/shared/avatar_thumbnail.py,
+# 8.00.00), made where an avatar is generated: the projects API, its assist twin and the persona generator and
+# importer jobs (SIGNING_LAYER_FUNCTION_IDS), here for the same reason as pypdf. A native wheel (manylinux aarch64,
+# cp315; about 6.5 MB, 21.6 MB unpacked). Exact pin: what decodes the image model's bytes must not move under it.
+Pillow==13.0.0

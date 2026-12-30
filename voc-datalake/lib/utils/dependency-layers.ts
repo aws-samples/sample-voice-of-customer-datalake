@@ -42,8 +42,12 @@ export const SIGNING_LAYER_DIR = 'lambda/layers/signing-deps';
  * them: they write avatars and prototype HTML to S3 and never build a CDN URL (the projects API signs them
  * per request, issue #229; none of the three has a CDN or signing variable). They had the layer only because
  * py_layers once carried one bundle's lazy imports into the next (scripts/audit/py_graph.py, 7.04.00).
+ * Since 8.00.00 the persona generator and importer carry it again, for Pillow alone: they write the avatar's 256 px
+ * thumbnail (`shared/avatar_thumbnail.py`, an import under an ImportError guard), as the projects API and its twin do.
  */
-export const SIGNING_LAYER_FUNCTION_IDS: readonly string[] = ['ProjectsApi', 'ProjectsAssistWorker'];
+export const SIGNING_LAYER_FUNCTION_IDS: readonly string[] = [
+  'ProjectsApi', 'ProjectsAssistWorker', 'PersonaGeneratorJob', 'PersonaImporterJob',
+];
 
 /*
  * The same cryptography also VERIFIES RS256 signatures on the global MCP endpoint (`shared/mcp_oauth_jwt.py`,

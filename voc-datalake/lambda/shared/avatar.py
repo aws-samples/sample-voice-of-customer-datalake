@@ -28,6 +28,7 @@ from shared.avatar_failure import (
     failure_from_exception,
     log_avatar_failure,
 )
+from shared.avatar_thumbnail import is_thumbnail_of, make_thumbnail, thumbnail_key
 from shared.logging import logger, tracer
 from shared.prompts import format_prompt, get_avatar_prompt_config
 from shared.s3_versions import delete_every_version
@@ -363,7 +364,7 @@ def delete_superseded_avatars(
     if previous_key and previous_key not in candidates:
         candidates.append(previous_key)
     for key in dict.fromkeys(candidates):
-        if key == keep:
+        if _same_image(key, keep):
             continue
         owner = avatar_object_owner(s3_client, bucket, key)
         ours = owner == project_id if owner is not None else key == previous_key
@@ -376,6 +377,12 @@ def delete_superseded_avatars(
             continue
         if refused:
             logger.warning(f"[PERSONA_AVATAR] {refused} version(s) of superseded {key} could not be removed")
+
+
+def _same_image(key: str, keep: str) -> bool:
+    """True when ``key`` is the kept image itself, its original (the row names a thumbnail, 8.00.00) or its
+    thumbnail: a regeneration's sweep keeps all three."""
+    return key == keep or is_thumbnail_of(keep, key) or is_thumbnail_of(key, keep)
 
 
 def _stable_seed(persona_id: str) -> int:
@@ -645,20 +652,44 @@ def _store_avatar_image(
     # present on a half-failed upload. No key at all without a project (an
     # empty map writes no metadata), so "unowned" never reads as an owner.
     owner_metadata = {AVATAR_OWNER_METADATA_KEY: project_id} if project_id else {}
-    s3_client.put_object(
-        Bucket=s3_bucket,
-        Key=s3_key,
-        Body=image_data,
-        # No jpg/jpeg special case needed: get_image_model_config() has already
-        # constrained the format to _SUPPORTED_OUTPUT_FORMATS.
-        ContentType=f"image/{image_format}",
-        CacheControl=AVATAR_CACHE_CONTROL,
-        Metadata=owner_metadata,
-    )
+    # No jpg/jpeg special case needed: get_image_model_config() has already
+    # constrained the format to _SUPPORTED_OUTPUT_FORMATS.
+    _put_avatar_object(s3_client, s3_bucket, s3_key, image_data, image_format, owner_metadata)
     # Earlier images are NOT removed here: the persona row still names one of
     # them until the caller saves this URL. A regeneration sweeps them after
     # its update (delete_superseded_avatars); a new persona has none.
-    return f"s3://{s3_bucket}/{s3_key}"
+    thumbnail = _store_thumbnail(s3_client, image_data, s3_key, s3_bucket, owner_metadata)
+    return f"s3://{s3_bucket}/{thumbnail or s3_key}"
+
+
+def _put_avatar_object(s3_client, s3_bucket: str, key: str, body: bytes, image_format: str,
+                       owner_metadata: dict[str, str]) -> None:
+    """One avatar object (an original or its thumbnail): its image type, cached for good (a new key per image) and
+    its owner stamp, written by the same put as the bytes."""
+    s3_client.put_object(
+        Bucket=s3_bucket, Key=key, Body=body, ContentType=f"image/{image_format}",
+        CacheControl=AVATAR_CACHE_CONTROL, Metadata=owner_metadata,
+    )
+
+
+def _store_thumbnail(s3_client, image_data: bytes, original_key: str, s3_bucket: str,
+                     owner_metadata: dict[str, str]) -> str | None:
+    """Store the 256 px copy of an avatar beside its original (shared/avatar_thumbnail.py) with the same owner
+    stamp; its key, the one the persona row names and the app shows. None (logged) when no thumbnail was made or its
+    upload failed: the row names the original, as before 8.00.00. The original is never touched."""
+    thumbnail = make_thumbnail(image_data)
+    if thumbnail is None:
+        logger.info(f"[PERSONA_AVATAR] No thumbnail for {original_key}: the original is shown")
+        return None
+    key = thumbnail_key(original_key, thumbnail.image_format)
+    try:
+        _put_avatar_object(s3_client, s3_bucket, key, thumbnail.data, thumbnail.image_format, owner_metadata)
+    except Exception as e:  # noqa: BLE001 - the original is stored: the row names it instead
+        logger.warning(f"[PERSONA_AVATAR] Could not store the thumbnail of {original_key}: {e}")
+        return None
+    logger.info(f"[PERSONA_AVATAR] Thumbnail stored: {key} ({len(thumbnail.data)} bytes, "
+                f"original {len(image_data)} bytes)")
+    return key
 
 
 #: The deployment's avatars path on the CDN (``AVATARS_CDN_URL`` ends in it): a workspace's avatars are served beside

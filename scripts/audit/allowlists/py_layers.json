@@ -9,6 +9,11 @@
       "key": "VocProcessingStack/EngineeringBrokerSigningDepsLayer*::pypdf",
       "kind": "unused-distribution",
       "reason": "The engineering broker (with the engineering agents, on by default) installs its own copy of voc-datalake/lambda/layers/signing-deps for cryptography; since 7.62.00 that directory also pins pypdf, the projects API's Documents Library reader (shared/library_extract.py), which the broker never imports. One requirements file per layer directory, and VocApiStack has no room for a layer of its own (api-engagement-budget.test.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBrokerSigningDepsLayer*::pillow",
+      "kind": "unused-distribution",
+      "reason": "The engineering broker's copy of voc-datalake/lambda/layers/signing-deps (for cryptography) also ships Pillow since 8.00.00: the persona avatars' thumbnails (shared/avatar_thumbnail.py, the projects API and the persona jobs), which the broker never imports. One requirements file per layer directory, and VocApiStack has no room for a layer of its own (api-engagement-budget.test.ts)."
     }
   ]
 }

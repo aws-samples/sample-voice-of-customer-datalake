@@ -357,6 +357,8 @@ class TestGeneratePersonaAvatarHappyPath:
             '[PERSONA_AVATAR] Invoking image model: test.image-model',
             '[PERSONA_AVATAR] test.image-model generated 1 image(s)',
             f'[PERSONA_AVATAR] Uploading avatar to S3: s3://b/{KEY}',
+            # 8.00.00: these bytes are no image, so no thumbnail is made and the row names the original.
+            f'[PERSONA_AVATAR] No thumbnail for {KEY}: the original is shown',
             f'[PERSONA_AVATAR] SUCCESS - Avatar generated for Test Persona: s3://b/{KEY}',
         ]
 
