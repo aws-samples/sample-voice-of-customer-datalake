@@ -20,7 +20,7 @@ Pure functions, no AWS.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 
 from shared.focus_group_documents import cited_only
@@ -28,9 +28,15 @@ from shared.focus_group_documents import cited_only
 __all__ = ['cite_reviews', 'cited_analysis', 'review_numbers']
 
 #: A mark as the prompts ask for it, and the shapes a model writes it in: ``[Review 3]``, ``[Review #3]``,
-#: ``[Reviews 3, 7]``, ``[Review 3 and 7]``. The spaces before it go with it when it resolves to nothing.
+#: ``[Reviews 3, 7]``, ``[Review 3 and 7]``. Each run of spaces has one way to match (``\s*(?:#\s*)?``, never
+#: ``\s*#?\s*``, whose two runs could split the spaces between them in every repetition: exponential backtracking on
+#: a long ``[Review 1,  2,  3, …`` with no closing bracket), and the mark starts at its bracket: the spaces before it,
+#: which go with it when it resolves to nothing, are taken by ``_cited_marks`` (a leading ``[ \t]*`` would rescan a
+#: long run of spaces from each of its positions).
 REVIEW_MARK: Final = re.compile(
-    r'(?P<lead>[ \t]*)\[\s*reviews?\s*#?\s*(?P<numbers>\d+(?:\s*(?:,|and|&)\s*#?\s*\d+)*)\s*\]', re.IGNORECASE)
+    r'\[\s*reviews?\s*(?:#\s*)?(?P<numbers>\d+(?:\s*(?:,|and|&)\s*(?:#\s*)?\d+)*)\s*\]', re.IGNORECASE)
+#: The spaces a mark that resolves to nothing takes with it: those right before its bracket.
+_LEAD: Final = ' \t'
 
 
 def review_numbers(items: Sequence[Mapping[str, Any]], used: int) -> tuple[str, ...]:
@@ -60,11 +66,24 @@ def cite_reviews(text: str, reviews: Sequence[str], allowed: Collection[str]) ->
     ``input_feedback_ids``); every other citation removed."""
     kept = frozenset(allowed)
 
-    def replace(match: re.Match[str]) -> str:
-        ids = [one for one in _resolved(match.group('numbers'), reviews) if one in kept]
-        return f"{match.group('lead')}{''.join(f'[fb:{one}]' for one in ids)}" if ids else ''
+    def citations(match: re.Match[str]) -> str:
+        return ''.join(f'[fb:{one}]' for one in _resolved(match.group('numbers'), reviews) if one in kept)
 
-    return cited_only(REVIEW_MARK.sub(replace, text), sorted(kept))
+    return cited_only(_cited_marks(text, citations), sorted(kept))
+
+
+def _cited_marks(text: str, citations: Callable[[re.Match[str]], str]) -> str:
+    """``text`` with each mark replaced by its ``citations``; a mark that resolves to none goes with the spaces right
+    before it (after the previous mark, so a space it kept is never taken)."""
+    parts: list[str] = []
+    end = 0
+    for match in REVIEW_MARK.finditer(text):
+        cited = citations(match)
+        before = text[end:match.start()]
+        parts += [before if cited else before.rstrip(_LEAD), cited]
+        end = match.end()
+    parts.append(text[end:])
+    return ''.join(parts)
 
 
 def cited_analysis(analysis: Mapping[str, Any], reviews: Sequence[str], allowed: Collection[str]) -> dict[str, Any]:
