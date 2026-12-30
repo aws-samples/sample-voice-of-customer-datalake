@@ -25,6 +25,7 @@ import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { IMPORT_STAGED_EXPIRATION_DAYS } from './ingestion-stack';
 import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 
 /** The S3 import plugin (`infrastructure.s3Trigger`, lib/plugin-capabilities.ts: never its id, TENETS.md tenet 5). */
 const S3_IMPORT_PLUGIN_ID = s3ImportPlugin();
@@ -71,7 +72,7 @@ function grantReprocess(ctx: ApiStackContext, role: iam.Role, ingestorDeployed: 
 /** *ingestorDeployed*: `s3ImportIngestorDeployed` of the stack's enabled plugins (loaded once, in api-data-lambdas.ts). */
 export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boolean): lambda.Function {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
-  const { kmsKey, s3ImportBucket, workspacesTable, userPool } = ctx.props;
+  const { kmsKey, s3ImportBucket, workspacesTable, userPool, aggregatesTable } = ctx.props;
 
   const s3ImportRole = ctx.role('S3ImportLambdaRole');
   s3ImportBucket.grantReadWrite(s3ImportRole);
@@ -81,6 +82,8 @@ export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boo
   // X-Workspace-Id as the manual import resolves it: the stack's one workspace-resolution policy (membership reads, a
   // platform admin's entry audited) and the live platform-admin check in Cognito.
   const workspaceEnv = grantRequestWorkspace(workspacesTable, s3ImportRole, userPool);
+  // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
+  grantWriteAudit(aggregatesTable, s3ImportRole);
 
   return new lambda.Function(stack, 'S3ImportApi', {
     functionName: ctx.uniqueName('voc-s3-import-api'),
@@ -96,6 +99,8 @@ export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boo
       // The reprocess 404 names the import bucket's real staged-file expiry (lambda/api/s3_import_handler.py).
       IMPORT_STAGED_EXPIRATION_DAYS: String(IMPORT_STAGED_EXPIRATION_DAYS),
       POWERTOOLS_SERVICE_NAME: 'voc-s3-import-api', LOG_LEVEL: 'INFO', ...reprocessEnv, ...workspaceEnv,
+      // The write audit's table (lambda/shared/write_audit.py), with or without the reprocess.
+      AGGREGATES_TABLE: aggregatesTable.tableName,
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('S3ImportApiLogs', ctx.uniqueName('voc-s3-import-api')),

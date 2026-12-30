@@ -1196,7 +1196,10 @@ def test_an_operator_module_installs_the_shared_resolver_before_every_route(hand
     assert [ast.unparse(stmt) for stmt in assigned] == [f'_request = {SHARED_RESOLVER}(app)']
     uses = [stmt.value for stmt in tree.body if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
             and _called_name(stmt.value) == 'use']
-    assert [ast.unparse(use) for use in uses] == ['app.use(middlewares=[_request.middleware])']
+    # The resolver first; then (8.00.00, G139) the write audit, innermost, which reads the scope the resolver set
+    # (shared/write_audit.py, api/test/test_write_audit_contract.py).
+    assert [ast.unparse(use) for use in uses] == ['app.use(middlewares=[_request.middleware])',
+                                                  'app.use(middlewares=[audit_writes])']
 
 
 def test_the_shared_middleware_resolves_before_it_hands_on():

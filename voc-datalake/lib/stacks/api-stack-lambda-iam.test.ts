@@ -694,9 +694,10 @@ describe('the data explorer never deletes customer data', () => {
   });
 
   it('reads the aggregates table (the categories config a category edit is validated against) and bumps only the version row', () => {
-    // UpdateItem: the data_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts).
+    // UpdateItem: the data_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts); PutItem (8.00.00,
+    // G139) a write's audit row, AUDIT#write#* alone (lib/utils/write-audit-grants.test.ts).
     expect(allowedActions(apiTemplate(), ROLE, 'dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
     expect(lambdaEnv(apiTemplate(), 'data_explorer_handler.lambda_handler').AGGREGATES_TABLE).toBeDefined();
   });
 

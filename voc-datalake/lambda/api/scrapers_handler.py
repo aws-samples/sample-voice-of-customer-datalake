@@ -81,7 +81,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import assist_jobs, config_write_guard
+from shared import assist_jobs, config_write_guard, write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.app_connector_listing import CONNECTOR_SOURCES, connector_configs, connector_view
 from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
@@ -155,6 +155,10 @@ app = create_api_resolver()
 # the stored scraper configs (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside the lists' updated_by stamps and history rows; an analysis names its job.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 _request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
 #: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`): the one whose manifest declares
 #: `capabilities.scraperConfigs` (shared/plugin_capabilities.py: never its id, TENETS.md tenet 5); '' without one.

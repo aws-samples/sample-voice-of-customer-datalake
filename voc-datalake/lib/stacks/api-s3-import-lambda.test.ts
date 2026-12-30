@@ -16,6 +16,11 @@ import { S3_IMPORT_RUN_PARTITION, S3_IMPORT_WORKSPACE_RUN_PARTITION } from './ap
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 const ROLE = 'S3ImportLambdaRole';
+/** (8.00.00, G139) The write audit's put on voc-aggregates, on either path. */
+const WRITE_AUDIT_PUT = {
+  actions: ['dynamodb:PutItem'], resource: expect.stringContaining('Aggregates'),
+  condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#write#*'] } },
+};
 const SERVICE = 'voc-s3-import-api';
 
 function pythonRunPartition(): string {
@@ -43,7 +48,8 @@ describe('with the s3_import plugin enabled', () => {
   it('reads and writes the aggregates table only in the run partition the handler uses', () => {
     expect(S3_IMPORT_RUN_PARTITION).toBe(pythonRunPartition());
     const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')));
-    // Query is the duplicate-run check (409); the LeadingKeys condition still pins it to the run partition.
+    // Query is the duplicate-run check (409); the LeadingKeys condition still pins it to the run partition. And
+    // (8.00.00, G139) a write's audit row, the put alone, on AUDIT#write#* alone (lib/utils/write-audit-grants.ts).
     expect(dynamo).toStrictEqual([{
       actions: ['dynamodb:PutItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:Query'],
       resource: expect.stringContaining('Aggregates'),
@@ -52,7 +58,7 @@ describe('with the s3_import plugin enabled', () => {
           'dynamodb:LeadingKeys': ['SOURCE_RUN#s3_import', `WS#${WORKSPACE_ID_PATTERN}#SOURCE_RUN#s3_import`],
         },
       },
-    }]);
+    }, WRITE_AUDIT_PUT]);
   });
 
   it('pins the workspace run partition to exactly one workspace id', () => {
@@ -80,10 +86,10 @@ describe('on either path (X-Workspace-Id)', () => {
 });
 
 describe('with the s3_import plugin disabled', () => {
-  it('grants no invoke and no aggregates access, and sets no ingestor name', () => {
+  it('grants no invoke and no aggregates access but its write audit put, and sets no ingestor name', () => {
     const statements = policyStatementsOf(apiTemplate(), ROLE);
     expect(statements.filter((s) => s.actions.includes('lambda:InvokeFunction'))).toStrictEqual([]);
-    expect(statements.filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')))).toStrictEqual([]);
+    expect(statements.filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')))).toStrictEqual([WRITE_AUDIT_PUT]);
     expect(serviceEnvironment(apiTemplate(), SERVICE)['S3_IMPORT_INGESTOR_FUNCTION']).toBeUndefined();
   });
 });

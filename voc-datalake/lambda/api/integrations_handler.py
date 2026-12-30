@@ -49,7 +49,7 @@ from typing import Any, Final
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import config_write_guard, deployment_freeze
+from shared import config_write_guard, deployment_freeze, write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin
 from shared.app_review_locale import with_review_locale
 from shared.audit_rows import put_new_audit_row
@@ -157,6 +157,10 @@ CONFIGS_HAVE_THEIR_OWN_ROUTES: Final = (
 # stored credentials (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside the config lists' updated_by stamps and history rows; never a credential.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 _request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
 
 # ---------------------------------------------------------------------------

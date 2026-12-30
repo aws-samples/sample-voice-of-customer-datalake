@@ -605,8 +605,9 @@ class TestTheInventoryIsOneHandlers:
     def test_every_route_calls_the_two_path_admin_gate_first(self):
         """The state the docstring above describes, pinned (#242; 7.67.00: the import works in a workspace).
 
-        The module's one middleware resolves the request's workspace (`_request.middleware`, shared/workspace_request.py
-        ResolvedRoutes); each route's first statement is then the two-path admin gate
+        The module's first middleware resolves the request's workspace (`_request.middleware`, shared/workspace_request.py
+        ResolvedRoutes), and its only other one (8.00.00, G139) records an accepted write after the route
+        (`audit_writes`, shared/write_audit.py); each route's first statement is then the two-path admin gate
         (`_request.require_request_admin()`: the deployment's `admins`, or the workspace's admin role), and none calls
         the deployment-only `require_admin` (it would refuse a workspace's admin). `test_import_admin_gates.py` asserts
         the behaviour.
@@ -621,7 +622,7 @@ class TestTheInventoryIsOneHandlers:
             for kw in stmt.value.keywords if kw.arg == 'middlewares' and isinstance(kw.value, ast.List)
             for elt in kw.value.elts
         ]
-        assert installed == ['_request.middleware']
+        assert installed == ['_request.middleware', 'audit_writes']
         routes = _route_functions(module)
         assert {name: _first_statement_call(node) for name, node in routes.items()} == dict.fromkeys(routes, ADMIN_GATE)
         assert {name for name, node in routes.items() if 'require_admin' in plain_calls_in(node)} == set()

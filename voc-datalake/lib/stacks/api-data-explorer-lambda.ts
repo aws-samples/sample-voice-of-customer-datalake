@@ -18,6 +18,7 @@ import {
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
 import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 import { grantExactReads } from '../utils/table-write-grants';
 import type { ApiStackContext } from './api-context';
 import { createApiPythonFunction } from './api-python-function';
@@ -47,6 +48,8 @@ export function createDataExplorerLambda(ctx: ApiStackContext): lambda.Function 
   // (`WS#{one id}#METRIC#meta`).
   grantCacheVersionBump(aggregatesTable, dataExplorerRole, AGGREGATES_VERSION_PARTITION);
   grantWorkspaceCacheVersionBump(aggregatesTable, dataExplorerRole);
+  // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
+  grantWriteAudit(aggregatesTable, dataExplorerRole);
   kmsKey.grantEncryptDecrypt(dataExplorerRole);
   dataExplorerRole.addToPolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'], resources: [processingQueueArn] }));
   // A put to raw/ that is re-queued gets its source's PII policy first.

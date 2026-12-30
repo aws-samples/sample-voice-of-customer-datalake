@@ -45,7 +45,9 @@ describe('the workspace audit partition (7.106.00)', () => {
  *  users API only `AUDIT#platform-admins`). */
 /** (8.00.00, G139) The APIs whose only audit rows in voc-aggregates are their write audit's, AUDIT#write#* alone
  *  (lambda/shared/write_audit.py; lib/utils/write-audit-grants.ts). */
-const WRITE_AUDIT_ONLY = ['VocApiStack/FeedbackEditLambdaRole'];
+const WRITE_AUDIT_ONLY = ['VocApiStack/DataExplorerLambdaRole', 'VocApiStack/FeedbackEditLambdaRole',
+  'VocApiStack/IntegrationsLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/S3ImportLambdaRole',
+  'VocApiStack/ScrapersLambdaRole'];
 
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // The logs API since 7.77.00: the deployment's cleared validation trail (AUDIT#delete only).
@@ -188,7 +190,7 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   it('a non-writer\'s one deny names every write (put, batch, update, delete), on audit keys only', () => {
-    const deny = denied(byRole.get('VocApiStack/ScrapersLambdaRole') ?? [], AUDIT_DENY_WRITE_SID);
+    const deny = denied(byRole.get('VocApiStack/ManualImportProcessorRole') ?? [], AUDIT_DENY_WRITE_SID);
     expect(deny.Effect).toBe('Deny');
     expect(actionsOf(deny).sort(byCodeUnit))
       .toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);

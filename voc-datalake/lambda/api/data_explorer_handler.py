@@ -59,6 +59,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import PutObjectRequestTypeDef
 
+from shared import write_audit
 from shared.api import api_handler, create_api_resolver
 from shared.aws import (
     S3_CONDITIONAL_WRITE_CONFLICTS,
@@ -167,6 +168,10 @@ app = create_api_resolver()
 # route; each route then gates on the admin role on its path (see the module docstring).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside a feedback edit's updated_by stamp and Silver version.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 def _root(scope: WorkspaceScope | None) -> str:

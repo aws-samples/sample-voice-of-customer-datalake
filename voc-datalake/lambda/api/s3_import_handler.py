@@ -64,7 +64,7 @@ from botocore.exceptions import ClientError
 # Add shared module to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from shared import s3_import_runs
+from shared import s3_import_runs, write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.aws import get_s3_client, is_missing_s3_object
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
@@ -111,6 +111,10 @@ app = create_api_resolver()
 # route; each route then gates on the admin role on its path (see the module docstring).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside a reprocess's run row.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 def _reserved(source: str) -> str:

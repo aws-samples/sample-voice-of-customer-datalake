@@ -44,6 +44,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from shared import write_audit
 from shared.api import api_handler, create_api_resolver, decimal_default, get_caller_subject
 from shared.aws import (
     get_dynamodb_resource,
@@ -113,6 +114,10 @@ app = create_api_resolver()
 # resolved before every route; each route then gates on the admin role on its path (see the module docstring).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
+# Every accepted import gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside its import history; a column detection stores nothing.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'}, reads=frozenset({'POST /scrapers/manual/detect'}))
+app.use(middlewares=[audit_writes])
 
 MAX_CHARACTERS = 10000
 JOB_TTL_SECONDS = 3600  # 1 hour
