@@ -509,6 +509,12 @@
     },
     {
       "rule": "boto3-in-function",
+      "path": "voc-datalake/lambda/jobs/retention/file_rewrite.py",
+      "scope": "rewrite_role_s3",
+      "reason": "(8.00.00, G91) the rewrite role's session, named for the erasure run (AssumeRole, then an S3 client of its temporary credentials, never the worker's own), so it cannot be built once; asked at most once per invocation (FileRewriter keeps it) and only by an erasure that rewrites a workspace's S3 import original"
+    },
+    {
+      "rule": "boto3-in-function",
       "path": "voc-datalake/lambda/engineering/runtime/harness/main.py",
       "scope": "_benchmark",
       "reason": "the engineering harness's benchmark command, once per process inside an agent's MicroVM (not a Lambda; shared.aws is not shipped in the images), as the main entry; its tests hand it a fake s3"
