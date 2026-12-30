@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "5a0af355dcfc3433912fad076a7f737d82fc1378ac241e0a139f563a2c48fb1b",
+      "templateSha256": "4b608d2b2e6880ae95926a05fe1a42dd6ec70ae5e197fc7f482f9adf22aea665",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "ab7f2b803aa54eefd29521622f559db81fcbd17b1721047c1a9b83d6367419d9",
+      "templateSha256": "bd8ae117ecad3f9321428e680d359ea86227082f79cf83c2ecf5f68d588e0707",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -294,6 +294,7 @@
           "VocCoreStack:ExportsOutputRefAccessLogsBucket8398268993F214BC",
           "VocCoreStack:ExportsOutputRefAgentsApiEngineeringPolicy52D100C2B53C8896",
           "VocCoreStack:ExportsOutputRefAgentsApiKiroKeyWrites3E1718D01E7E0653",
+          "VocCoreStack:ExportsOutputRefAgentsApiWriteAuditPolicy6556EAC73970D373",
           "VocCoreStack:ExportsOutputRefAgentsTable78E0948F50F42CF9",
           "VocCoreStack:ExportsOutputRefAggregatesTable0F8EFB129CB80975",
           "VocCoreStack:ExportsOutputRefCdnSigningKeySecret1F5BD0A95EE94953",
@@ -436,7 +437,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "ba500ca63a51771ad65d8aacc2172a6621c90a4eddc2640d0f5f7c56176cede8",
+      "templateSha256": "3f1dddf349172a2ccd7101700042852d9762d8073507100a2572804595bc9097",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
