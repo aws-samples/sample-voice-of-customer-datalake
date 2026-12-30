@@ -6,6 +6,7 @@ client the same, tenet 4): it checks the file is in the bucket (one HEAD), then 
 there is a 409 ``not_uploaded`` with the reference marked failed and its reason, never left "Reading…", and no worker
 started. Against a moto table and bucket."""
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, NamedTuple
 from unittest.mock import MagicMock, patch
 
@@ -32,7 +33,7 @@ class Doubles(NamedTuple):
 
 @pytest.fixture
 def doubles() -> Iterator[Doubles]:
-    for _table in settings_aggregates():
+    with contextmanager(settings_aggregates)():  # the moto aggregates table, which the handler reads itself
         bucket = boto3.client('s3', region_name='us-east-1')
         bucket.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
         with patch.object(settings_handler, 'get_s3_client', return_value=bucket), \
