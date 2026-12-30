@@ -642,6 +642,9 @@ before deploying over 7.09.05 or earlier.
   bytes exceeded"): the worker's object-writes policy is created only after its default policy has shrunk, and its S3
   statements are joined, so the role's inline policies stay at 8,529 of 10,240 bytes during and after the update.
 - docs/source-policies.md no longer says a running Radar "Scan now" escapes an erasure.
+- **A dialog or side sheet opened on a document's page** (Versions) is no longer covered by the assistant's launcher
+  and floating panel, which took the click on its Close button: every dialog now renders at the top of the page, above
+  both ([kiro-design-system.md](docs/kiro-design-system.md)).
 
 
 ### Security
