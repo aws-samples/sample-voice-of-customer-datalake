@@ -54,7 +54,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import agent_run_decisions, agents_on, workflow_schema
+from shared import agent_run_decisions, agents_on, gate_decider, workflow_schema
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.agent_run_decisions import RUN_NEEDS_HUMAN
 from shared.aws import (
@@ -187,6 +187,8 @@ _LANGUAGE_RE: Final = re.compile(r'[a-z][a-z0-9+-]{0,31}')
 EDITABLE_FIELDS: Final = (
     'name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas',
     'triggers', 'models', 'output', 'workflow_id', 'budget', 'engineering',
+    # (8.00.00) Who decides at its runs' gates, over its workflow's (shared/gate_decider.py); None = the workflow's.
+    'gate_decider',
 )
 
 
@@ -733,7 +735,18 @@ def normalize_agent(body: Mapping[str, Any], categories_config: list[dict],
         'workflow_id': workflow_id,
         'budget': _budget(merged.get('budget'), engineering=engineering is not None),
         'engineering': engineering,
+        'gate_decider': _gate_decider(merged.get('gate_decider'), engineering=engineering is not None),
     }
+
+
+def _gate_decider(value: object, *, engineering: bool) -> str | None:
+    """The agent's own ``gate_decider`` (None: its workflow's); an engineering agent's flow has no such gates."""
+    decider, wrong = gate_decider.parse_option(value)
+    if wrong:
+        raise ValidationError(wrong)
+    if decider is not None and engineering:
+        raise ValidationError('an engineering agent has no gate decider: its board decides')
+    return decider
 
 
 # --------------------------------------------------------------------------

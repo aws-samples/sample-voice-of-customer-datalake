@@ -263,7 +263,7 @@ class TestAgentShapes:
             'agent_id': AGENT_ID, 'name': 'n', 'description': None, 'enabled': None, 'owner_sub': None,
             'scope': None, 'instructions': None, 'personas': None, 'triggers': None, 'models': None,
             'output': None, 'workflow_id': None, 'budget': {'monthly_call_cap': 3}, 'engineering': None,
-            'status': 'active', 'owner_username': None,
+            'gate_decider': None, 'status': 'active', 'owner_username': None,
             'created_by': 'c', 'created_at': 'ca', 'updated_at': 'ua',
             # (7.52.00: an administrator's pause, exact: never inferred from the runs)
             'paused': False, 'paused_at': None, 'paused_by': None, 'seed': None, 'stats': EMPTY_STATS,

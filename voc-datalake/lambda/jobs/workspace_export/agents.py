@@ -76,7 +76,7 @@ SKIPPED: Final = 'agents_registry_skipped'
 AGENT_FIELDS: Final = (
     'pk', 'sk', 'agent_id', 'name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas',
     'triggers', 'models', 'output', 'workflow_id', 'budget', 'status', 'created_by', 'created_at', 'updated_by',
-    'updated_at', 'paused', 'paused_at', 'paused_by',
+    'updated_at', 'paused', 'paused_at', 'paused_by', 'gate_decider',
 )
 #: A pause or resume history row (``set_paused``): who, when, what and through what.
 LOG_FIELDS: Final = ('pk', 'sk', 'event', 'at', 'via', 'by', 'username')

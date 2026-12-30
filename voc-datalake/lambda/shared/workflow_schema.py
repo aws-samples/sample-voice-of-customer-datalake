@@ -40,6 +40,8 @@ Unknown top-level keys (``exported_from`` on an imported file, say) are dropped 
 normalisation; unknown keys inside nodes and edges are dropped too. An engineering flow's
 ``budget`` (``workflow_engineering.budget_of``) and, since 7.52.00, its declared ``inputs``
 (``workflow_engineering.inputs_of``: what a run of it takes, and what a call of it may name) are kept only when set.
+An agents workflow's ``gate_decider`` (8.00.00, shared/gate_decider.py: ``human``, ``ai`` or ``ai_then_human``, who
+decides at a gate) is kept only when set too; an engineering flow refuses it.
 
 A stored definition from before 3.00.00 may still carry ``pass``/``fail`` arrows
 out of a custom step. They are normalised ON READ (:func:`decode_definition`,
@@ -58,6 +60,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from shared import gate_decider
 from shared import workflow_engineering as engineering
 from shared.workflow_loop_rules import loop_gate_issues
 
@@ -352,7 +355,23 @@ def _parse(raw: object, out: _Collector) -> dict[str, Any] | None:
         out.add('only an engineering flow declares inputs')
     elif inputs is not None:
         parsed['inputs'] = inputs
+    decider = _gate_decider_of(raw, schema, out)
+    if decider is not None:
+        parsed[gate_decider.FIELD] = decider
     return parsed
+
+
+def _gate_decider_of(raw: Mapping[str, Any], schema: str, out: _Collector) -> str | None:
+    """(8.00.00) Who decides at a gate (shared/gate_decider.py), kept only when set: a flow saved before reads as
+    ``human``, today's behaviour. An engineering flow has its own gates (its board), not these."""
+    decider, wrong = gate_decider.parse_option(raw.get(gate_decider.FIELD))
+    if wrong:
+        out.add(wrong)
+        return None
+    if decider is not None and schema == SCHEMA_V2:
+        out.add('only an agents workflow sets who decides at a gate')
+        return None
+    return decider
 
 
 # --------------------------------------------------------------------------
@@ -620,7 +639,7 @@ def diff_definitions(before: Mapping[str, Any] | None, after: Mapping[str, Any])
     """What ``after`` adds, removes and changes relative to ``before`` (None = new).
 
     ``{nodes: {added, removed, changed: [{id, fields}]}, edges: {...}, loops_changed,
-    meta_changed: ['name'|'description'|'budget'], unchanged}``. A moved node lists
+    meta_changed: ['name'|'description'|'budget'|'gate_decider'], unchanged}``. A moved node lists
     ``position`` among its changed fields so a preview can show or hide moves.
     """
     before = before or {}
@@ -629,7 +648,8 @@ def diff_definitions(before: Mapping[str, Any] | None, after: Mapping[str, Any])
     edges = _diff_items(_by_id(before.get('edges')), _by_id(after.get('edges')), edge_fields)
     loops_before = sorted(_loop_key(loop) for loop in before.get('loops') or [])
     loops_after = sorted(_loop_key(loop) for loop in after.get('loops') or [])
-    meta = [name for name in ('name', 'description', 'budget') if before.get(name) != after.get(name)]
+    meta = [name for name in ('name', 'description', 'budget', gate_decider.FIELD)
+            if before.get(name) != after.get(name)]
     loops_changed = loops_before != loops_after
     unchanged = not (meta or loops_changed or any(nodes.values()) or any(edges.values()))
     return {'nodes': nodes, 'edges': edges, 'loops_changed': loops_changed,
@@ -734,4 +754,7 @@ def default_template() -> dict[str, Any]:
             {'node_ids': ['prototype_review', 'prfaq_rework', 'prototype_feedback', 'prototype_revise'],
              'until': 'persona_agreement', 'max_rounds': 2},
         ],
+        # (8.00.00, the owner's decision) The Autonomous Product agent's flow lets the AI judge decide at its gates,
+        # within its owner's way of working (shared/gate_decider.py).
+        gate_decider.FIELD: gate_decider.AI,
     }

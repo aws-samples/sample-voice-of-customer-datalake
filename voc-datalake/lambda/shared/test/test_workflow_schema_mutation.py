@@ -629,8 +629,9 @@ class TestDiff:
 
 # sha256 of encode_definition(default_template()). The template seeds `wf_default` in every deployment and is
 # what an agent runs without a workflow of its own: change it deliberately, then update this digest. 8.00.00: the
-# "Write the PRD" step between the agreed PR/FAQ and the prototype.
-TEMPLATE_DIGEST = '1f6d9ed396aeee2667f17a830a1318b53fe20ab8bc563f261ce79fccd6b5dc94'
+# "Write the PRD" step between the agreed PR/FAQ and the prototype; and its gates decided by the AI judge
+# (``gate_decider: ai``, shared/gate_decider.py).
+TEMPLATE_DIGEST = 'ff15c7457ac6cf1f8362513b13db512df44d9e19a1bd9cf4f536b8c84b519eb3'
 
 
 class TestTemplate:

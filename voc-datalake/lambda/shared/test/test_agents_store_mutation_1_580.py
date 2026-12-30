@@ -381,6 +381,7 @@ class TestTheAgentBody:
             'triggers': [{'kind': 'new_reviews'}], 'models': {'worker': A_MODEL_ID},
             'output': {'visibility': 'public'}, 'workflow_id': 'wf_default',
             'budget': {'max_scheduled_runs_per_day': 0, 'max_model_calls_per_run': 10, 'monthly_call_cap': 0},
+            'gate_decider': 'ai_then_human',
         }, CATEGORIES)
         assert fields == {
             'name': 'Crew', 'description': 'd', 'enabled': True, 'owner_sub': 'sub-1',
@@ -391,7 +392,7 @@ class TestTheAgentBody:
             'models': {'orchestrator': None, 'worker': A_MODEL_ID, 'reviewer': None, 'persona': None},
             'output': {'visibility': 'public'}, 'workflow_id': 'wf_default',
             'budget': {'max_scheduled_runs_per_day': 0, 'max_model_calls_per_run': 10, 'monthly_call_cap': 0},
-            'engineering': None,
+            'engineering': None, 'gate_decider': 'ai_then_human',
         }
 
     def test_omitted_fields_take_their_defaults(self) -> None:
@@ -403,7 +404,7 @@ class TestTheAgentBody:
             'models': {'orchestrator': None, 'worker': None, 'reviewer': None, 'persona': None},
             'output': {'visibility': 'private'}, 'workflow_id': None,
             'budget': {'max_scheduled_runs_per_day': 2, 'max_model_calls_per_run': 150, 'monthly_call_cap': 5000},
-            'engineering': None,
+            'engineering': None, 'gate_decider': None,
         }
 
     def test_unknown_fields_are_named_in_order(self) -> None:

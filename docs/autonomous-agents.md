@@ -1023,6 +1023,26 @@ decided) or the agent already has another active run. The run view carries `need
   judges a resumed run's staleness (24 h) from `resumed_at`. The memory extractor is queued again when the resumed
   run finishes; duplicates of what the first stop taught are merged (same supporter, no extra weight).
 
+### Who decides at a gate: a person or the AI judge (8.00.00)
+
+The owner's decision: the AI takes part and may decide at a gate before a person, and who decides is an option. A
+workflow sets `gate_decider` (stored on its definition, kept only when set; `shared/gate_decider.py`, validated by
+`shared/workflow_schema.py`; the workflow editor's settings) and an agent may override it (its own `gate_decider`,
+null = the workflow's; agent settings):
+
+| `gate_decider` | At a gate |
+|---|---|
+| `human` | the run waits for a person, as before. The default: every workflow saved before 8.00.00 reads as `human` |
+| `ai` | the AI judge decides and the run goes on (`accept`, `another_round`) or closes (`stop`) without waiting |
+| `ai_then_human` | the AI judge recommends; the run waits for a person, who sees its decision pre-selected and may change it |
+
+The built-in "Reviews → Prototype" (`wf_default`, which the Autonomous Product agent runs) sets `ai`. An engineering
+flow (`voc-workflow/2`) and an engineering agent refuse the option: their board decides.
+
+**The owner's way of working bounds it** (the conductor's rule, never only the SPA's; `shared/ai_writing.py`
+`owner_way_of_working`, the agent owner's `ai_mode`): `ai` only for an owner working AI-driven; AI-assisted gets
+`ai_then_human`; Human-driven, no owner, or a mode that cannot be read gets `human` (fails closed).
+
 ### Email when a run waits (8.00.00, G258)
 
 The owner's decision: email for one thing only, a run that enters `needs_human`, opt-in per person, and only on a

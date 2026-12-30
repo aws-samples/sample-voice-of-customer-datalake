@@ -32,6 +32,10 @@ the project's owner when that is someone else.
 person's own memory (an engineering run's note of what it did): live only for a person
 working AI-driven, else ``proposed`` for them to keep or forget (docs/memory.md).
 
+``owner_way_of_working`` (8.00.00) is the same dial for an agent run's gate (shared/gate_decider.py): the AI judge
+decides only for an owner working AI-driven, recommends for one working AI-assisted, and stays out for a
+Human-driven owner, no owner, or a mode that cannot be read (fails closed: a person decides).
+
 The kind comes from the request's claims (``writing_kind``): an ``agent:`` or
 ``mcp:`` subject, or a plan step (``voc:principal`` = ``plan:…``), is autonomous;
 API Gateway builds claims from the verified JWT alone, so a browser can produce
@@ -177,3 +181,15 @@ def autonomous_write_is_live(table: Any, subject: str) -> bool:
     except ModeUnreadableError:
         return False
     return mode.mode == ai_mode.MODE_AI_DRIVEN
+
+
+def owner_way_of_working(table: Any, subject: object) -> str | None:
+    """(8.00.00) The agent owner's ``mode`` for the AI judge at a run's gate (shared/gate_decider.py ``applied``);
+    None when there is no person to evaluate (a blank or synthetic subject) or the mode cannot be read: a person
+    decides then, never the judge on a guess. ``table`` None (no aggregates table configured) is unreadable too."""
+    if table is None or not isinstance(subject, str):
+        return None
+    try:
+        return _mode_of(table, subject, _refusal(KIND_AUTONOMOUS, KIND_AUTONOMOUS, AI_WRITING_REFUSED)).mode
+    except AuthorizationError:
+        return None
