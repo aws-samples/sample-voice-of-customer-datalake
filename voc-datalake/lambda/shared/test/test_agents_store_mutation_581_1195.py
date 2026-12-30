@@ -599,6 +599,8 @@ class TestRunRows:
             'model_calls': 4, 'error': None, 'workflow_id': None, 'workflow_revision': None,
             'kind': None, 'engineering_run_id': None, 'issue': None, 'prd': None, 'feedback_count': None,
             'expansion': None, 'needs_human': None, 'decision': None, 'actions': [],
+            # (8.00.00) the AI judge's last call (shared/gate_decider.py) and the gates it decided
+            'judge': None, 'judge_decisions': 0,
         }
 
     def test_a_needs_human_run_view_carries_its_payload_and_actions(self) -> None:

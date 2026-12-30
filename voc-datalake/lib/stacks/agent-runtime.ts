@@ -182,7 +182,7 @@ export class AgentRuntime extends Construct {
   }
 
   private createConductor(): lambda.Function {
-    const { memoryExtractQueue, jobsTable, userPool, workspacesTable } = this.props;
+    const { memoryExtractQueue, jobsTable, userPool, workspacesTable, rawDataBucket } = this.props;
     // A workspace plan's approver is re-checked as a member of its workspace (agents/plan_identity.py): the member
     // row's role and the workspace's status, held to the resolver's projections.
     const workspaceEnv: Record<string, string> = { WORKSPACES_TABLE: workspacesTable.tableName };
@@ -217,9 +217,14 @@ export class AgentRuntime extends Construct {
         if (decisionMail !== undefined) {
           grantInvokeByName(cdk.Stack.of(this), role, [decisionMail], 'InvokeDecisionMail');
         }
+        // (8.00.00) The AI judge at a gate reads the prototype under review, as the persona panel does: the
+        // deployment's or its workspace's run's (agents/judge.py). Reads only.
+        rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
       },
       environment: {
         MEMORY_EXTRACT_QUEUE_URL: memoryExtractQueue.queueUrl,
+        RAW_DATA_BUCKET: rawDataBucket.bucketName,
         JOBS_TABLE: jobsTable.tableName,
         USER_POOL_ID: userPool.userPoolId,
         ...workspaceEnv,

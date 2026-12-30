@@ -397,9 +397,10 @@ describe('agent runtime (VocProcessingStack)', () => {
     }
   });
 
-  it('lets the nodes and the persona panel read a workspace\'s prototypes beside the deployment\'s (W1)', () => {
-    // (7.617.00: a workspace's run judges its own prototype, under `ws/{one id}/prototypes/*`; never another prefix)
-    for (const role of ['AgentRuntimeAgentNodesRole', 'AgentRuntimeAgentPersonaPanelRole']) {
+  it('lets the nodes, the persona panel and the conductor read a workspace\'s prototypes beside the deployment\'s (W1)', () => {
+    // (7.617.00: a workspace's run judges its own prototype, under `ws/{one id}/prototypes/*`; never another prefix.
+    // 8.00.00: the conductor's AI judge reads the prototype under review at a gate.)
+    for (const role of ['AgentRuntimeAgentNodesRole', 'AgentRuntimeAgentPersonaPanelRole', 'AgentRuntimeAgentConductorRole']) {
       const resources = s3Resources(template, role);
       expect(resources, role).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
       expect(resources, role).toContain('/prototypes/*');

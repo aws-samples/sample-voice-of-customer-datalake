@@ -41,7 +41,7 @@ from decimal import Decimal
 from typing import Any
 
 from agents.failure_reason import reason_text
-from shared import agent_run_decisions, methodology
+from shared import agent_run_decisions, gate_decider, methodology
 from shared import agents_store as shared_store
 from shared.agents_store import (
     RUN_CANCELLED,
@@ -236,12 +236,13 @@ def update_running(agent_id: str, run_id: str, sets: dict[str, Any], *, remove: 
 
 
 def finish_run(agent_id: str, run_id: str, status: str, error: str | None = None,
-               needs_human: Mapping[str, Any] | None = None) -> bool:
+               needs_human: Mapping[str, Any] | None = None, decision: Mapping[str, Any] | None = None) -> bool:
     """running → terminal. False when the run had already left RUNNING.
 
     A ``needs_human`` finish writes its payload in the SAME update (no second write
     can race a human's decision) and drops any earlier decision, so the human may
-    decide again on this new stop.
+    decide again on this new stop. ``decision`` (8.00.00): the AI judge's on a run it closed
+    (shared/gate_decider.py), written in the same update as the end; never with ``needs_human``.
     """
     if status not in TERMINAL_STATUSES:
         raise ValueError(f'not a terminal status: {status}')
@@ -258,6 +259,9 @@ def finish_run(agent_id: str, run_id: str, status: str, error: str | None = None
         values[':needs_human'] = dynamo_value(dict(needs_human))
         sets.append('needs_human = :needs_human')
         removes.append('decision')
+    elif decision is not None:
+        values[':decision'] = dynamo_value(dict(decision))
+        sets.append('decision = :decision')
     request = {'Key': _run_key(agent_id, run_id),
                'UpdateExpression': f"SET {', '.join(sets)} REMOVE {', '.join(removes)}",
                'ConditionExpression': '#status = :running', 'ExpressionAttributeNames': names,
@@ -324,11 +328,13 @@ def _next_seq(agent_id: str, run_id: str, counter: str) -> int:
 def append_event(agent_id: str, run_id: str, kind: str, summary: str, *,
                  node_id: str | None = None, role: str | None = None,
                  ref: Mapping[str, object] | None = None, detail: object = None,
-                 methodology_block: object = None) -> int:
+                 methodology_block: object = None, judge: Mapping[str, Any] | None = None) -> int:
     """Journal one event. ``summary`` is for people; ``detail`` (masked, one line) is the technical log.
 
     ``methodology_block``: a step's methodology block (shared/methodology.py), bounded by ``compact``
-    and stored as ``methodology``; anything that is not a block is dropped.
+    and stored as ``methodology``; anything that is not a block is dropped. ``judge`` (8.00.00): the AI judge's
+    record on its ``decision`` event (shared/gate_decider.py ``record``: the decision, its rationale, the model, the
+    tokens and the documents it judged), stored as ``judge``; anything that is not one is dropped.
     """
     if kind not in EVENT_KINDS:
         raise ValueError(f'unknown event kind: {kind}')
@@ -350,6 +356,9 @@ def append_event(agent_id: str, run_id: str, kind: str, summary: str, *,
     block = methodology.compact(methodology_block)
     if block is not None:
         item['methodology'] = block
+    judged = gate_decider.view(judge)
+    if judged is not None:
+        item['judge'] = dynamo_value(judged)
     _calls().put_item(Item=item)
     return seq
 
@@ -443,6 +452,32 @@ def reserve_web_queries(agent: dict, run_id: str, wanted: int) -> int:
             return 0
         raise
     return grant
+
+
+def reserve_judge_call(agent: dict, run_id: str) -> int:
+    """(8.00.00) Take one AI-judge call from the run's own judge allowance, or raise BudgetExhausted.
+
+    The judge has its own bound (``judge_calls`` < ``gate_decider.MAX_JUDGE_CALLS_PER_RUN``), not the crew's call
+    ceiling, so a spent budget can still be judged (accept what exists or stop: never more budget); every judge call
+    is also counted in ``model_calls`` and in the agent's month, as any call.
+    """
+    try:
+        response = _calls().update_item(
+            Key=_run_key(agent['agent_id'], run_id),
+            UpdateExpression=('SET judge_calls = if_not_exists(judge_calls, :zero) + :one, '
+                              'model_calls = if_not_exists(model_calls, :zero) + :one'),
+            ConditionExpression='#status = :running AND (attribute_not_exists(judge_calls) OR judge_calls < :max)',
+            ExpressionAttributeNames={'#status': 'status'},
+            ExpressionAttributeValues={':zero': 0, ':one': 1, ':running': RUN_RUNNING,
+                                       ':max': gate_decider.MAX_JUDGE_CALLS_PER_RUN},
+            ReturnValues='UPDATED_NEW',
+        )
+    except Exception as exc:
+        if is_conditional_check_failure(exc):
+            raise BudgetExhausted('the AI judge spent its calls, or the run is not running') from exc
+        raise
+    shared_store.count_month_calls(_table(), agent, 1, now=datetime.now(UTC), workspace=bound_scope())
+    return _counter_value(response['Attributes']['judge_calls'])
 
 
 def max_calls_for(agent: dict) -> int:

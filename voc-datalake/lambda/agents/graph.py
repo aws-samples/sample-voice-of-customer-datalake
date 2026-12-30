@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agents.fields import clipped_text, dict_field
+from shared import gate_decider
 from shared.workflow_schema import SCHEMA, normalise_custom_step_arrows
 
 NODE_TYPES = frozenset({
@@ -153,6 +154,11 @@ class WorkflowGraph:
         ]
         if not any(n.type == 'end' for n in nodes):
             raise WorkflowError('a workflow needs an end node')
+        # (8.00.00) Who decides at its gates (shared/gate_decider.py; ``human`` when unset) and what it is for: the
+        # AI judge reads the workflow's name and description as its goal (agents/judge.py).
+        self.gate_decider = gate_decider.requested({}, definition)
+        parts = (clipped_text(definition.get('name'), 120), clipped_text(definition.get('description'), 2000))
+        self.goal = '\n'.join(part for part in parts if part)
 
     def node(self, node_id: str) -> Node:
         try:

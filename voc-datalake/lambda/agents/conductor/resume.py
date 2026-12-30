@@ -11,7 +11,8 @@ then continues FROM THE GATE named in the payload instead of from ``start``:
   takes the failing outcome without counting it, so exactly one more round runs
   and the next failure stops it again.
 
-A human's note waits in ``context.human_note`` for the next revision step's brief.
+A human's note waits in ``context.human_note`` for the next revision step's brief; the AI judge's (8.00.00, its
+``another_round`` rationale, agents/conductor/gates.py) in ``context.judge_note``.
 """
 from __future__ import annotations
 
@@ -22,6 +23,9 @@ from agents.graph import Loop, Node
 from shared import agent_run_decisions as decisions
 
 HUMAN_NOTE_KEY: Final = 'human_note'
+JUDGE_NOTE_KEY: Final = 'judge_note'
+#: The notes a revision step's brief takes once, and who each is from.
+NOTE_KEYS: Final = {HUMAN_NOTE_KEY: 'a human', JUDGE_NOTE_KEY: 'the AI judge'}
 _PASSING: Final = {'persona_review': 'agreed'}
 _FAILING: Final = {'persona_review': 'not_agreed'}
 
@@ -50,9 +54,7 @@ def bare_payload(reason: str, node_id: str) -> dict[str, Any]:
 
 
 def with_human_note(brief: str, context: dict) -> str:
-    """The revision brief with the waiting human note appended (if any)."""
-    note = context.get(HUMAN_NOTE_KEY)
-    if not isinstance(note, str) or not note.strip():
-        return brief
-    line = f'Note from a human: {note.strip()}'
-    return f'{brief}\n\n{line}' if brief else line
+    """The revision brief with the waiting notes appended (a human's, the AI judge's; if any)."""
+    lines = [f'Note from {who}: {note.strip()}' for key, who in NOTE_KEYS.items()
+             if isinstance(note := context.get(key), str) and note.strip()]
+    return '\n\n'.join([brief, *lines] if brief else lines)

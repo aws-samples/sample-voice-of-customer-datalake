@@ -14,7 +14,8 @@ writes, in the SAME update as the status, a ``needs_human`` payload::
 - ``stop``           close the run as ``completed`` with no further work.
 
 The decision is stored on the run as ``{decision, note, by_username, by_sub, at}``;
-the run view shows all of it except ``by_sub``.
+the run view shows all of it except ``by_sub``. A decision the AI judge took (8.00.00, shared/gate_decider.py)
+carries ``by: 'ai_judge'`` and its rationale as the note; the view says ``by`` (``ai_judge``, or None for a person).
 """
 from __future__ import annotations
 
@@ -55,6 +56,8 @@ MAX_VERDICT_NAME_CHARS: Final = 120
 MAX_TITLE_CHARS: Final = 200
 
 RUN_NEEDS_HUMAN: Final = 'needs_human'
+#: Who a decision taken by the AI judge is by (8.00.00, shared/gate_decider.py ``JUDGE_BY``).
+DECIDED_BY_AI_JUDGE: Final = 'ai_judge'
 
 
 def max_calls_per_run(agent: Mapping[str, Any]) -> int:
@@ -115,11 +118,13 @@ def needs_human_view(run: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def decision_view(run: Mapping[str, Any]) -> dict[str, Any] | None:
-    """``{decision, note, by_username, at}`` of the last decision, else None."""
+    """``{decision, note, by_username, at, by}`` of the last decision, else None (``by``: ``ai_judge`` for the AI
+    judge's, None for a person's)."""
     decision = run.get('decision')
     if not isinstance(decision, Mapping):
         return None
-    return {key: decision.get(key) for key in ('decision', 'note', 'by_username', 'at')}
+    view = {key: decision.get(key) for key in ('decision', 'note', 'by_username', 'at')}
+    return {**view, 'by': DECIDED_BY_AI_JUDGE if decision.get('by') == DECIDED_BY_AI_JUDGE else None}
 
 
 def allowed_actions(run: Mapping[str, Any]) -> list[str]:

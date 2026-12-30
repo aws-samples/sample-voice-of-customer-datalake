@@ -1474,7 +1474,10 @@ def run_view(item: Mapping[str, Any]) -> dict[str, Any]:
     return {**view,
             'needs_human': agent_run_decisions.needs_human_view(data),
             'decision': agent_run_decisions.decision_view(data),
-            'actions': agent_run_decisions.allowed_actions(data)}
+            'actions': agent_run_decisions.allowed_actions(data),
+            # (8.00.00) The AI judge's last call on this run (shared/gate_decider.py), and how many gates it decided.
+            'judge': gate_decider.view(data.get('judge')),
+            'judge_decisions': data.get('judge_decisions') if isinstance(data.get('judge_decisions'), int) else 0}
 
 
 #: The one removal a run's update may send in a workspace beside the layer: its own active listing, on its end
@@ -1714,7 +1717,8 @@ def list_events(table: Any, run_id: str, *, after: int, limit: int,
         raise _service_error('list run events', exc) from exc
     # ``detail``: a failed step's technical reason (masked, bounded) beside its plain ``summary``.
     # ``methodology``: the block a methodology step's route or job answered (skipped steps, warnings).
-    keys = ('seq', 'at', 'kind', 'node_id', 'role', 'summary', 'detail', 'ref', 'methodology')
+    # ``judge`` (8.00.00): the AI judge's record on its decision event (shared/gate_decider.py).
+    keys = ('seq', 'at', 'kind', 'node_id', 'role', 'summary', 'detail', 'ref', 'methodology', 'judge')
     return [{k: v for k, v in plain(item).items() if k in keys} for item in page.get('Items', [])]
 
 

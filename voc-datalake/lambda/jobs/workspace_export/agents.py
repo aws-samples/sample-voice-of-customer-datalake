@@ -88,6 +88,8 @@ RUN_FIELDS: Final = (
     'finished_at', 'project_id', 'current_node_id', 'model_calls', 'error', 'workflow_id', 'workflow_revision', 'kind',
     'engineering_run_id', 'issue', 'prd', 'feedback_count', 'expansion', 'needs_human', 'decision', 'workspace_id',
     'context', 'steps', 'loop_rounds', 'pending_nodes', 'done_nodes',
+    # (8.00.00) The AI judge's last record, the gates it decided, its another-round decisions and calls.
+    'judge', 'judge_decisions', 'judge_rounds', 'judge_calls',
 )
 #: What a run's writers set that the export leaves out, each decided: the active listing's keys, the journal's and the
 #: transcript's sequence counters, the execution's ARN, the starter's model profile, the conductor's polling and the
@@ -96,7 +98,7 @@ RUN_LEFT_OUT: Final = frozenset({'gsi1pk', 'gsi1sk', 'event_seq', 'mate_seq', 'e
                                  'poll_attempts', 'resume', 'resume_count', 'web_queries'})
 #: (W6c) A run's journal event: what happened, when, at which node, by which role, with its technical line.
 RUN_EVENT_FIELDS: Final = ('pk', 'sk', 'run_id', 'seq', 'at', 'kind', 'summary', 'node_id', 'role', 'ref', 'detail',
-                           'methodology')
+                           'methodology', 'judge')
 #: (W6c) One message of the run's crew transcript: which role, at which node, which way, and its text.
 MATE_FIELDS: Final = ('pk', 'sk', 'seq', 'at', 'role', 'node_id', 'direction', 'text')
 #: A workflow's current row: the API's ``workflow_view`` fields as stored, and its key.

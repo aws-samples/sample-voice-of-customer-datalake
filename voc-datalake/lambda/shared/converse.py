@@ -6,7 +6,7 @@ Provides a unified interface for LLM interactions with optional tool use.
 import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal, TypedDict, Unpack, overload
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
@@ -161,6 +161,11 @@ class ConverseResult:
     # Why the model stopped (Bedrock's ``stopReason`` of the last turn, e.g. 'end_turn', 'max_tokens'; '' when no
     # response said). A strict-JSON caller that turns continuation off reads 'max_tokens' as "the answer was cut off".
     stop_reason: str = ''
+    # (8.00.00) The tokens Bedrock reported for every turn of the call on the model that answered (its ``usage``;
+    # 0 when none said): evidence a caller records (the AI judge's decision, agents/judge.py). Not compared: two
+    # answers of the same text and tier are the same answer.
+    input_tokens: int = field(default=0, compare=False)
+    output_tokens: int = field(default=0, compare=False)
 
     @property
     def model_fallback(self) -> bool:
@@ -193,6 +198,9 @@ class _TierState:
     requested: str | None = None
     resolved: str | None = None
     fell_back: bool = False
+    # (8.00.00) The tokens of every turn on this model (``usage`` of each response), for ``ConverseResult``.
+    input_tokens: int = 0
+    output_tokens: int = 0
 
     def apply(self, kwargs: dict) -> dict:
         """kwargs with the tier that should go on the wire now (or none)."""
@@ -205,6 +213,10 @@ class _TierState:
         reported = response.get('serviceTier')
         reported_type = reported.get('type') if isinstance(reported, dict) else None
         self.resolved = reported_type if isinstance(reported_type, str) else self.sending
+        usage = response.get('usage')
+        if isinstance(usage, dict):
+            self.input_tokens += _token_count(usage.get('inputTokens'))
+            self.output_tokens += _token_count(usage.get('outputTokens'))
 
     def fall_back(self, error: ClientError) -> None:
         """Switch to the default tier after Bedrock refused Flex. Never silent."""
@@ -223,6 +235,11 @@ class _TierState:
                 metric.add_dimension(name='Surface', value=self.surface)
         except Exception as metric_error:  # noqa: BLE001 - a metric must never fail inference
             logger.warning(f"[BEDROCK] Could not emit {FLEX_FALLBACK_METRIC}: {metric_error}")
+
+
+def _token_count(value: object) -> int:
+    """A ``usage`` count as Bedrock reports it, 0 for anything that is not a whole count."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
 def _is_tier_refusal(error: ClientError, tier_state: '_TierState') -> bool:
@@ -898,6 +915,8 @@ def _converse_on_model(
             flex_fallback=tier_state.fell_back,
             model_id=used_model,
             stop_reason=stop_reason,
+            input_tokens=tier_state.input_tokens,
+            output_tokens=tier_state.output_tokens,
         )
     except WorkspaceTokenCapReached:
         raise  # an expected refusal, logged once by shared/workspace_token_cap.py, never an ERROR line

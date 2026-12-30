@@ -1043,6 +1043,41 @@ flow (`voc-workflow/2`) and an engineering agent refuse the option: their board 
 `owner_way_of_working`, the agent owner's `ai_mode`): `ai` only for an owner working AI-driven; AI-assisted gets
 `ai_then_human`; Human-driven, no owner, or a mode that cannot be read gets `human` (fails closed).
 
+**The AI judge** (`agents/judge.py`, called by the conductor in place of pausing: `agents/conductor/gates.py`) is one
+model call on the agent's reviewer surface (`agent_reviewer`, Opus 5.5 by default, or the agent's own reviewer model;
+never a model id of its own). It reads, as data: the gate (why, where, the loop and its rounds), the documents under
+review (the one reviewed last first; whole within what the model's window leaves, `shared/prompt_budget.py`; the
+conductor reads a prototype as the persona panel does), the open objections, every round's history (the journal's
+verdicts and decisions), the agent's instructions and the workflow's goal (its name and description). It answers
+`{decision: accept|another_round|stop, rationale, objections_addressed, confidence}`, validated
+(`shared/gate_decider.py` `JudgeAnswer`, Pydantic). In the journal it shows as a step: "AI judge at {step}", then a
+`decision` event.
+
+**Rules, all enforced in the conductor:**
+
+- **Which gates.** `loop_exhausted`, `no_fail_path` and `budget`. An end step that asks for a human and a result that
+  could not be verified always wait for a person.
+- **A spent budget** is never another round: the judge is offered `accept` (close the run with the work as it is) and
+  `stop` only, and either closes the run. Its call is not the crew's: each run has its own judge allowance of 4 calls
+  (`judge_calls`; every one also counted in `model_calls` and the agent's month), so a spent budget can still be
+  judged and nothing loops.
+- **Bounded.** At most 2 `another_round` decisions by the judge per run (`gate_decider.MAX_JUDGE_ROUNDS`); past them
+  the judge only recommends (`rounds_spent`) and a person decides. The run's step ceiling still holds.
+- **No answer is a person.** An answer that does not parse, names a decision the gate does not allow, a failed call or
+  a spent allowance: the run waits as before, its payload saying so.
+- **Carrying it out.** `accept` takes the gate's passing arrow, `another_round` sets the loop's counter to
+  `max_rounds - 1` and takes the failing arrow (its rationale waits for the next revision's brief as "Note from the AI
+  judge: …"), both in the same execution with no round counted, as a person's decision would on a resume; `stop` closes
+  the run as `completed` with `decision = {decision, note: rationale, by: 'ai_judge', by_username: 'AI judge', at}`.
+
+**Evidence (tenet 2).** Every judge call writes a `decision` event carrying `judge`: `{by: 'ai_judge', status:
+decided|recommended|no_answer|not_asked, requested, applied, owner_mode, rounds_spent?, decision, rationale,
+objections_addressed, confidence, model_id, input_tokens, output_tokens, artifacts: [{type, document_id, read, sha256,
+chars}], at}` (`sha256`: the first 16 hex characters of the exact text it judged). The same record is the run's `judge`
+(the run view's `judge`, with `judge_decisions`, the gates it decided) and, on a run that waits, `needs_human.judge`
+(also for `not_asked`: which option applied, and why a person decides). A run the judge completed says so in its last
+line ("Workflow completed; the AI judge decided at N gate(s)."). Runs that were already waiting are left as they are.
+
 ### Email when a run waits (8.00.00, G258)
 
 The owner's decision: email for one thing only, a run that enters `needs_human`, opt-in per person, and only on a

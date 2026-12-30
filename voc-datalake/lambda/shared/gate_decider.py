@@ -45,13 +45,14 @@ MAX_JUDGE_ROUNDS: Final = 2
 #: judged); every one is also counted in the run's ``model_calls`` and the agent's month.
 MAX_JUDGE_CALLS_PER_RUN: Final = MAX_JUDGE_ROUNDS + 2
 #: Who a judge's decision is by (the run's ``decision.by``, the journal event's ``judge.by``).
-JUDGE_BY: Final = 'ai_judge'
+JUDGE_BY: Final = decisions.DECIDED_BY_AI_JUDGE
 JUDGE_USERNAME: Final = 'AI judge'
 
 #: Why the run waits for a person although the option asked for the judge (the payload's ``judge.status``).
 STATUS_DECIDED: Final = 'decided'          # the judge decided (``ai``): the run went on or closed
 STATUS_RECOMMENDED: Final = 'recommended'  # the judge recommends (``ai_then_human``, or past its rounds)
 STATUS_NO_ANSWER: Final = 'no_answer'      # the answer did not parse, or the call failed
+STATUS_NOT_ASKED: Final = 'not_asked'      # the owner's way of working leaves the gate to a person
 
 MAX_RATIONALE_CHARS: Final = 2000
 MAX_ADDRESSED: Final = 12
@@ -141,10 +142,11 @@ def artifacts_of(context: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_option: str, owner_mode: str | None,
-           evidence: Mapping[str, Any]) -> dict[str, Any]:
+           evidence: Mapping[str, Any], rounds_spent: bool = False) -> dict[str, Any]:
     """The judge's record (the needs_human payload's ``judge``, the journal event's and the run's ``judge``).
 
     ``evidence``: ``{model_id, input_tokens, output_tokens, artifacts, at}`` of the call (empty when none ran).
+    ``rounds_spent``: the judge took its :data:`MAX_JUDGE_ROUNDS` ``another_round`` decisions, so it only recommends.
     """
     body: dict[str, Any] = {
         'by': JUDGE_BY, 'status': status, 'requested': option, 'applied': applied_option,
@@ -152,13 +154,15 @@ def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_opti
         **{key: evidence.get(key) for key in ('model_id', 'input_tokens', 'output_tokens', 'artifacts', 'at')
            if evidence.get(key) is not None},
     }
+    if rounds_spent:
+        body['rounds_spent'] = True
     if answer is not None:
         body.update(decision=answer.decision, rationale=answer.rationale,
                     objections_addressed=list(answer.objections_addressed), confidence=answer.confidence)
     return body
 
 
-_VIEW_KEYS: Final = ('by', 'status', 'requested', 'applied', 'owner_mode', 'decision', 'rationale',
+_VIEW_KEYS: Final = ('by', 'status', 'requested', 'applied', 'owner_mode', 'rounds_spent', 'decision', 'rationale',
                      'objections_addressed', 'confidence', 'model_id', 'input_tokens', 'output_tokens',
                      'artifacts', 'at')
 

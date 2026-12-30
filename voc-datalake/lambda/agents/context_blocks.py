@@ -14,7 +14,7 @@ from shared.aws import get_dynamodb_resource
 from shared.company_context import company_context_block as _company_context_block
 from shared.company_context import design_system_block as _design_system_block
 from shared.logging import logger
-from shared.prompt_budget import clipped_note, note_room
+from shared.prompt_budget import clipped_note, document_shares, note_room
 from shared.prompt_safety import neutralise_tags
 from shared.tables import optional_aggregates_table
 
@@ -121,6 +121,21 @@ def document_block(label: str, heading: str, text: str, chars: int) -> str:
     block = f'<{ARTIFACT_TAG}>\n{safe[:shown]}\n</{ARTIFACT_TAG}>'
     note = clipped_note(label, max(shown - len(heading), 0), len(safe) - len(heading))
     return f'{block}\n{note}' if shown < len(safe) else block
+
+
+def artifact_blocks(texts: dict[str, str | None], budget: int) -> dict[str, str]:
+    """Each artifact's block, by kind (8.00.00): whole within ``budget``, shared fairly only when they pass it together,
+    a cut one followed by its note outside the fence (``document_block``); None (unreadable) a short placeholder. The
+    final review's and the AI judge's (agents/judge.py)."""
+    readable = {kind: text for kind, text in texts.items() if text is not None}
+    headings = {kind: f'{kind.upper()}:\n' for kind in readable}
+    blocks = {kind: f'({kind} unavailable)' for kind, text in texts.items() if text is None}
+    room = (sum(document_room(kind.upper()) for kind in readable)
+            + sum(len(placeholder) + len(BLOCK_SEPARATOR) for placeholder in blocks.values()))
+    shares = document_shares([fenced_length(headings[k], t) for k, t in readable.items()], budget - room)
+    for (kind, text), share in zip(readable.items(), shares, strict=True):
+        blocks[kind] = document_block(kind.upper(), headings[kind], text, share)
+    return blocks
 
 
 def join_blocks(*blocks: str) -> str:

@@ -11,7 +11,6 @@ from typing import Final
 from agents import artifacts, context_blocks, llm
 from agents.conductor.planning import objections_text
 from agents.nodes.base import NodeContext, NodeFailure, done
-from shared.prompt_budget import document_shares
 from shared.workflow_schema import REVIEW_TARGETS as REVIEWED  # the artifacts the reviewer reads, in prompt order
 
 CHECKLIST = (
@@ -47,21 +46,6 @@ def _artifact_texts(ctx: NodeContext) -> dict[str, str | None]:
     return texts
 
 
-def _artifact_blocks(texts: dict[str, str | None], budget: int) -> dict[str, str]:
-    """Each artifact's block (8.00.00): whole within ``budget``, shared fairly only when they pass it together, a cut
-    one followed by its note outside the fence (agents/context_blocks.py ``document_block``)."""
-    readable = {kind: text for kind, text in texts.items() if text is not None}
-    headings = {kind: f'{kind.upper()}:\n' for kind in readable}
-    blocks = {kind: f'({kind} unavailable)' for kind, text in texts.items() if text is None}
-    room = (sum(context_blocks.document_room(kind.upper()) for kind in readable)
-            + sum(len(placeholder) + len(context_blocks.BLOCK_SEPARATOR) for placeholder in blocks.values()))
-    shares = document_shares([context_blocks.fenced_length(headings[k], t) for k, t in readable.items()],
-                             budget - room)
-    for (kind, text), share in zip(readable.items(), shares, strict=True):
-        blocks[kind] = context_blocks.document_block(kind.upper(), headings[kind], text, share)
-    return blocks
-
-
 def start(ctx: NodeContext) -> dict:
     project_id = ctx.require_project()
     last_verdicts = ctx.context.get('last_verdicts')
@@ -86,7 +70,7 @@ def start(ctx: NodeContext) -> dict:
     # cut at 20,000 / 12,000 (then 24,000) / 12,000 characters, and a cut PRD was failed as "truncated mid-sentence".
     budget = llm.prompt_budget(ctx.agent, ctx.node.role, max_tokens=ANSWER_TOKENS)
     others = len(context_blocks.join_blocks(*before, *after)) + len(context_blocks.BLOCK_SEPARATOR)
-    blocks = _artifact_blocks(_artifact_texts(ctx), budget - others)
+    blocks = context_blocks.artifact_blocks(_artifact_texts(ctx), budget - others)
     prompt = context_blocks.join_blocks(*before, *(blocks.get(kind, '') for kind in REVIEWED), *after)
     answer = ctx.ask_json(prompt, system_prompt=SYSTEM, max_tokens=ANSWER_TOKENS)
     if not answer or not isinstance(answer.get('pass'), bool):

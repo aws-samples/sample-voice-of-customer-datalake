@@ -72,7 +72,12 @@ class TestActions:
         run = {'status': 'needs_human', 'needs_human': {'reason': 'budget'},
                'decision': {'decision': 'stop', 'note': None, 'by_username': 'alice', 'by_sub': 's', 'at': 'now'}}
         assert d.needs_human_view(run) == {'reason': 'budget'}
-        assert d.decision_view(run) == {'decision': 'stop', 'note': None, 'by_username': 'alice', 'at': 'now'}
+        assert d.decision_view(run) == {'decision': 'stop', 'note': None, 'by_username': 'alice', 'at': 'now',
+                                        'by': None}
+        # (8.00.00) a decision the AI judge took says so; any other ``by`` is a person's
+        judged = {**run['decision'], 'by': 'ai_judge', 'by_username': 'AI judge'}
+        assert d.decision_view({'decision': judged})['by'] == 'ai_judge'
+        assert d.decision_view({'decision': {**judged, 'by': 'alice'}})['by'] is None
         assert d.needs_human_view({**run, 'status': 'completed'}) is None
         assert d.needs_human_view({'status': 'needs_human', 'needs_human': 'x'}) is None
         assert d.decision_view({}) is None

@@ -17,7 +17,7 @@ from typing import Any
 
 from agents import store
 from agents.fields import dict_field
-from shared.converse import converse, with_thinking_headroom
+from shared.converse import ConverseOptions, ConverseResult, converse, converse_detailed, with_thinking_headroom
 from shared.llm_json import first_json_object
 from shared.model_config import ALLOWED_MODEL_IDS, context_window_tokens, surface_context_window_tokens
 from shared.prompt_budget import prompt_char_budget
@@ -71,18 +71,30 @@ def invoke(agent: dict, role: str, prompt: str, *, system_prompt: str = '',
     Split out so the persona panel can reserve on its main thread (boto3
     resources are not thread-safe) and then call concurrently.
     """
+    return converse(prompt=prompt, **_options(agent, role, system_prompt, max_tokens, step_name))
+
+
+def _options(agent: dict, role: str, system_prompt: str, max_tokens: int, step_name: str) -> ConverseOptions:
+    """One crew call's options: the role's surface (or the agent's override), the thinking headroom, no
+    continuation (a strict-JSON answer cut at maxTokens is no answer, never a second half)."""
     if role not in ROLE_SURFACES:
         raise ValueError(f'unknown role {role}')
-    return converse(
-        prompt=prompt,
-        system_prompt=system_prompt,
-        max_tokens=with_thinking_headroom(max_tokens, AGENT_THINKING_HEADROOM),
-        temperature=None,
-        model_id=model_override(agent, role),
-        surface=ROLE_SURFACES[role],
-        step_name=step_name,
-        max_continuations=0,
-    )
+    return {
+        'system_prompt': system_prompt,
+        'max_tokens': with_thinking_headroom(max_tokens, AGENT_THINKING_HEADROOM),
+        'temperature': None,
+        'model_id': model_override(agent, role),
+        'surface': ROLE_SURFACES[role],
+        'step_name': step_name,
+        'max_continuations': 0,
+    }
+
+
+def invoke_detailed(agent: dict, role: str, prompt: str, *, system_prompt: str, max_tokens: int,
+                    step_name: str) -> ConverseResult:
+    """``invoke``'s call answering its ConverseResult: the model that answered and the tokens it spent, for a caller
+    that records them as evidence (the AI judge, agents/judge.py). WITHOUT a reservation, as ``invoke``."""
+    return converse_detailed(prompt=prompt, **_options(agent, role, system_prompt, max_tokens, step_name))
 
 
 def ask(agent: dict, run_id: str, role: str, prompt: str, *, system_prompt: str = '',
