@@ -42,6 +42,7 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantWorkspaceSlugGuardRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import type { EmailSender } from '../utils/email-sender';
 import type { CoreBuildContext } from './core-cdn';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { KEEP_ORIGINAL_EMAIL, USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup, selfWritableAttributes } from './core-auth';
 
 /** Base physical names of the two trigger functions (lib/sizing/policy.ts sizes them). */
@@ -106,12 +107,14 @@ export const BOARD_TRIGGER_FILES = [
  * The voc-projects partitions the PreSignUp trigger may read: a review link's `DOCSHARE#{id}` row (a deployment's
  * link, or a workspace link's routing row, lambda/shared/review_share_audience.py) and, since 3h-S5, a workspace's
  * link row `WS#{ws}#DOCSHARE#{id}`, read only once that workspace's status says active; nothing else. Each pattern
- * names the id prefixes (`shk_` or `shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
+ * names the id prefixes (`shk_` or `shr_`) and a workspace's id exactly (`WORKSPACE_ID_PATTERN`, its 26 characters as
+ * `?`: `*` would cross `#`, the PR #606 review), so no other key family that might hold `#DOCSHARE#` falls inside it.
  * Since 8.00.00 (G78) a link is keyed by its id's hash, `shk_…` (lambda/shared/review_share_audience.py
  * `share_key_id`), which the trigger reads first; `shr_…` is a link made before, keyed by its id until it expires.
  */
 const BOARD_TRIGGER_PROJECT_KEYS = [
-  'DOCSHARE#shk_*', 'DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shk_*', 'WS#ws_*#DOCSHARE#shr_*',
+  'DOCSHARE#shk_*', 'DOCSHARE#shr_*',
+  `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#shk_*`, `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#shr_*`,
 ] as const;
 
 /** The partitions of voc-participants the PreSignUp trigger reads: the deployment's `SETTINGS` (its engagement settings
