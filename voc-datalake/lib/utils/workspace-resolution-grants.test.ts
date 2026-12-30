@@ -15,9 +15,9 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { itemAt } from '../test-support/guards';
-import { IamPolicySchema, statementActions, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import { IamPolicySchema, policyStatementsUnder, statementActions, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { byCodeUnit } from './compare';
-import { grantWorkspaceRoleAndStatusReads, grantWorkspaceStatusRead } from './workspace-resolution-grants';
+import { grantWorkspaceResolution, grantWorkspaceRoleAndStatusReads, grantWorkspaceStatusRead } from './workspace-resolution-grants';
 
 const ConditionSchema = z.object({
   'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }),
@@ -80,5 +80,43 @@ describe('a writer\'s workspace status reads', () => {
     expect(status[0]?.condition['ForAllValues:StringEquals']['dynamodb:Attributes']).toStrictEqual(statusRead);
     expect([...(roleAndStatus[0]?.condition['ForAllValues:StringEquals']['dynamodb:Attributes'] ?? [])].sort(byCodeUnit))
       .toStrictEqual([...new Set([...statusRead, ...memberRead])].sort(byCodeUnit));
+  });
+});
+
+/** The Python tuple `name: Final = ( ... )` in lambda/shared/workspace.py (the resolver's projections). */
+function resolverTuple(name: string): string[] {
+  const source = readFileSync(join(__dirname, '..', '..', 'lambda', 'shared', 'workspace.py'), 'utf8');
+  const listed = new RegExp(`${name}: Final = \\(([^)]*)\\)`).exec(source)?.[1];
+  if (listed === undefined) throw new Error(`${name} not found in workspace.py`);
+  return [...listed.matchAll(/'([^']+)'/g)].map((match) => match[1] ?? '');
+}
+
+describe('the stack\'s workspace-resolution policy (8.00.00 review)', () => {
+  const stack = new cdk.Stack(new cdk.App(), 'Resolution');
+  const table = new dynamodb.Table(stack, 'Workspaces', {
+    partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+    sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+  });
+  grantWorkspaceResolution(table, new iam.Role(stack, 'Role', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') }));
+  const gets = policyStatementsUnder(Template.fromStack(stack), 'AWS::IAM::ManagedPolicy', 'WorkspaceResolutionPolicy')
+    .filter((statement) => statementActions(statement).includes('dynamodb:GetItem'));
+  const KeyedSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) }).loose();
+  const onPartition = (partition: string) => gets.filter((statement) =>
+    KeyedSchema.parse(statement.Condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys'].includes(partition));
+
+  it('reads WS#* rows held to the resolver\'s projections, never a member\'s email or name', () => {
+    const expected = [...new Set([...resolverTuple('MEMBER_READ_ATTRIBUTES'), ...resolverTuple('META_READ_ATTRIBUTES')])];
+    expect(onPartition('WS#*').map((statement) => statement.Condition)).toStrictEqual([{
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': expected },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    }]);
+  });
+
+  it('reads an AUDIT#WS#* row whole (the audit read-back compares the row), on its own statement', () => {
+    expect(onPartition('AUDIT#WS#*').map((statement) => statement.Condition)).toStrictEqual([
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } },
+    ]);
   });
 });

@@ -2,7 +2,8 @@
  * What a domain API Lambda needs to act in a workspace (lambda/shared/request_workspace.py, docs/multi-workspace.md
  * "Request flow", step 3), in these keys of voc-workspaces only (`dynamodb:LeadingKeys`):
  *
- * - GetItem on `WS#*`: the caller's `MEMBER#{sub}` row and the workspace's `META` (consistent reads);
+ * - GetItem on `WS#*`: the caller's `MEMBER#{sub}` row and the workspace's `META` (consistent reads), held to the
+ *   resolver's projections (`WORKSPACE_RESOLVER_ATTRIBUTES`, `dynamodb:Attributes` required), never a member's email;
  * - GetItem and PutItem on `AUDIT#WS#*`: a platform admin's entry audit row, and a domain API's record of a delete
  *   it made in the workspace (the settings API's `design_reference_copies`, since 7.320.00), each written as a new row
  *   only and read back after a retried put (lambda/shared/audit_rows.py).
@@ -50,9 +51,12 @@ function resolutionPolicy(scope: iam.Role, workspacesTable: dynamodb.ITable): ia
   return new iam.ManagedPolicy(stack, WORKSPACE_RESOLUTION_POLICY_ID, {
     description: 'A domain API acting in a workspace: its membership reads and a platform admin\'s entry audit row',
     statements: [
+      // The membership reads, held to the resolver's projections (8.00.00 review: never a member's email or name).
+      workspaceAttributeReadStatement(workspacesTable, WORKSPACE_RESOLVER_ATTRIBUTES),
+      // The audit read-back compares the whole row (lambda/shared/audit_rows.py), so it names no attributes.
       new iam.PolicyStatement({
         actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
-        conditions: leadingKeys(['WS#*', WORKSPACE_AUDIT_PARTITION]),
+        conditions: leadingKeys([WORKSPACE_AUDIT_PARTITION]),
       }),
       new iam.PolicyStatement({
         actions: ['dynamodb:PutItem'], resources: [workspacesTable.tableArn],
