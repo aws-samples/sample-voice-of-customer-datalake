@@ -256,8 +256,8 @@ function AnswerAvatar({ url }: Readonly<{ url: string | undefined }>) {
   const [failed, setFailed] = useState(false)
   if (isSafeAvatar(url) && !failed) {
     return (
-      <img src={url} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
-        onError={() => setFailed(true)} />
+      <img src={url} alt="" width={32} height={32} loading="lazy" decoding="async"
+        className="h-8 w-8 flex-shrink-0 rounded-full object-cover" onError={() => setFailed(true)} />
     )
   }
   const icon = 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text'

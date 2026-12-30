@@ -25,6 +25,12 @@ describe('a persona answer\'s avatar', () => {
     expect(card().querySelector('img')).toHaveAttribute('src', SIGNED)
   })
 
+  it('reserves its 32 px box and loads lazily, off the main thread (a thread scrolls)', () => {
+    const img = card().querySelector('img')
+    expect([img?.getAttribute('width'), img?.getAttribute('height'), img?.getAttribute('loading'),
+      img?.getAttribute('decoding')]).toStrictEqual(['32', '32', 'lazy', 'async'])
+  })
+
   it('falls back to the icon once its link has expired, never a broken image', () => {
     const item = card()
     fireEvent.error(screen.getByRole('presentation'))

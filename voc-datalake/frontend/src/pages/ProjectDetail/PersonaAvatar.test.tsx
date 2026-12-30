@@ -53,4 +53,15 @@ describe('PersonaAvatar', () => {
   it('renders gradient background for fallback', () => {
     expect(renderFallback()).toHaveClass('bg-accent', 'text-accent-fg')
   })
+
+  it.each([
+    ['sm', '40', 'lazy'],
+    ['md', '48', 'lazy'],
+    ['lg', '96', 'eager'],
+  ] as const)('a %s image has its shown size, loads %s and decodes off the main thread', (size, px, loading) => {
+    render(<PersonaAvatar persona={mockPersona} size={size} />)
+    const img = screen.getByRole('img', { name: 'Test User' })
+    expect([img.getAttribute('width'), img.getAttribute('height'), img.getAttribute('loading'),
+      img.getAttribute('decoding')]).toStrictEqual([px, px, loading, 'async'])
+  })
 })
