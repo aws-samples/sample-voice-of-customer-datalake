@@ -98,7 +98,7 @@ from engineering.skills.resolve import kind_of as skill_error_kind
 from engineering.skills.templates import Templates, bundled, parse_template_label
 from engineering.workspace.layout import LayoutError
 from shared.engineering_run_scopes import RunScopeError, scope_of_run_here
-from shared.engineering_scope import SCOPE_FIELD, use_scope
+from shared.engineering_scope import SCOPE_FIELD, scope_of_event, use_scope
 from shared.logging import logger, metrics
 
 if TYPE_CHECKING:
@@ -1062,7 +1062,9 @@ def _run_scope(run_id: str) -> str:
 
 def _person_in_run_scope(built: BoardApi, person: Mapping[str, Any], named: object) -> dict[str, Any]:
     """A person's request, in its run's own scope; refused when the Agents API's request names another scope (its
-    ``engineering_scope``: the workspace it resolved), so no workspace's person acts on another's run."""
+    ``engineering_scope``: the workspace it resolved), so no workspace's person acts on another's run. A request that
+    names none is the deployment's own (``scope_of_event``, as every receiver reads it), so it reaches only the
+    deployment's runs, never a workspace's (the PR #606 review: D8 held here too, not only by the Agents API)."""
     run_id = person.get('run_id')
     if not (isinstance(run_id, str) and ULID.fullmatch(run_id)):
         return person_request(built.store, person, built.flows)   # (refused there, before anything is read)
@@ -1071,7 +1073,11 @@ def _person_in_run_scope(built: BoardApi, person: Mapping[str, Any], named: obje
     except (ClientError, BotoCoreError, RunScopeError):
         logger.exception('board: the run\'s workspace could not be read')
         return {'status': 'refused', 'kind': 'unavailable', 'message': 'the board could not be reached: retry'}
-    if named is not None and named != scope:
+    try:
+        asked = scope_of_event({SCOPE_FIELD: named})
+    except ValueError:
+        asked = None   # a malformed scope: no run is in it
+    if asked != scope:
         return {'status': 'refused', 'kind': 'not_found', 'message': 'no such run'}
     with use_scope(scope):
         return person_request(built.store, person, built.flows)

@@ -91,6 +91,9 @@ def test_a_persons_request_from_another_workspace_is_refused_as_no_such_run(bus:
         refused = handler({'person': person, SCOPE_FIELD: WS_B}, None)
         assert (refused['status'], refused['kind'], seen) == ('refused', 'not_found', [])
         assert handler({'person': person, SCOPE_FIELD: WS_A}, None) == {'status': 'ok'}
-        # (an Agents API of before names no scope: the run's own is taken)
-        assert handler({'person': person}, None) == {'status': 'ok'}
-    assert seen == [WS_A, WS_A]
+        # A request naming no scope is the deployment's own: never a workspace's run (the PR #606 review, D8).
+        unnamed = handler({'person': person}, None)
+        assert (unnamed['status'], unnamed['kind']) == ('refused', 'not_found')
+        malformed = handler({'person': person, SCOPE_FIELD: 'ws_*'}, None)
+        assert (malformed['status'], malformed['kind']) == ('refused', 'not_found')
+    assert seen == [WS_A]
