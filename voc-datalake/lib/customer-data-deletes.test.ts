@@ -327,8 +327,9 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // Since 4d-2 also a hard delete's request, cancel and resume: its job row (WSDELETE), the platform's audit rows
   // (AUDIT#workspace-deletes), and META's and the listing row's status (lib/stacks/api-workspace-delete.ts: on
   // `WS#{one id}` exactly).
-  'VocApiStack/WorkspacesLambdaRole': ['AUDIT#WS#*', 'AUDIT#workspace-deletes', 'PLUGIN#*', 'SLUG#*', 'USER#*',
-    'WORKSPACES', 'WS#*', `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
+  // (8.00.00, G139) and a platform route's write audit row, the deployment's AUDIT#write#<day> (lambda/shared/write_audit.py).
+  'VocApiStack/WorkspacesLambdaRole': ['AUDIT#WS#*', 'AUDIT#workspace-deletes', 'AUDIT#write#*', 'PLUGIN#*', 'SLUG#*',
+    'USER#*', 'WORKSPACES', 'WS#*', `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
   // The hard delete itself: its job row, its completed audit row, the slug guard's deleted_at (a discard's release of
   // the default's guard), the control rows.
   [DELETE_ROLE]: ['AUDIT#workspace-deletes', 'FORM#*', 'PLUGIN#*', 'SLUG#*', 'SLUG#default', 'USER#*', 'WORKSPACES',

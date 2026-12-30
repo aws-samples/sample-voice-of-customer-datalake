@@ -153,7 +153,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import deployment_freeze, deployment_freeze_routes, project_request_scope
+from shared import deployment_freeze, deployment_freeze_routes, project_request_scope, write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin, require_admin
 from shared.aws import (
     get_cognito_idp_client,
@@ -268,6 +268,10 @@ FAILED_EXTEND_TRIAL = 'Failed to extend the trial'
 FAILED_CONVERT_TRIAL = 'Failed to convert the trial'
 
 app = create_api_resolver()
+# Every accepted write gets its uniform write audit row beside the change's own AUDIT#WS# record: a /me/ route's in its
+# workspace's AUDIT#WS#, a /platform/ route's in voc-workspaces' AUDIT#write#<day> (D4, G139, shared/write_audit.py).
+audit_writes = write_audit.middleware(tables={'/': 'WORKSPACES_TABLE'})
+app.use(middlewares=[audit_writes])
 # The warm container's resolved memberships (30 s, shared/workspace.py).
 memberships = MembershipCache()
 

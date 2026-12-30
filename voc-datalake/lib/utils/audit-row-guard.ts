@@ -60,6 +60,7 @@ import { z } from 'zod';
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
 import { PolicyStatementSchema, StatementResourceSchema } from './policy-statement-schema';
 import { addRoleDeny } from './role-denies';
+import { WRITE_AUDIT_PARTITION } from './write-audit-grants';
 import { PIN_FORM_LOOKUP_POLICY_ID, WORKSPACE_RESOLUTION_POLICY_ID } from './workspace-resolution-grants';
 
 /** The partition-key pattern of every deployment-wide audit row. */
@@ -72,10 +73,10 @@ const AUDIT_PARTITION_PATTERN = 'AUDIT#*';
  * workspace row whose key holds `#AUDIT#` further on (a source or a project named so).
  */
 const WORKSPACE_AUDIT_PARTITION_PATTERN = `WS#${WORKSPACE_ID_PATTERN}#AUDIT#*`;
-/** The deployment's write audit, one partition a day: `AUDIT#write#<YYYY-MM-DD>` (8.00.00, G136,
- *  lambda/shared/write_audit.py `deployment_partition`). The projects and engagement APIs write it as their tables'
- *  audit writers; the settings and forms APIs, writers of a few voc-aggregates partitions, name it. */
-const WRITE_AUDIT_PARTITION_PATTERN = 'AUDIT#write#*';
+/** The deployment's write audit, one partition a day (8.00.00, G136 and G139: lib/utils/write-audit-grants.ts). The
+ *  projects, engagement, chat and workspaces APIs write it as their tables' audit writers; every other API that
+ *  installs the write audit, a writer of a few voc-aggregates partitions, names it. */
+const WRITE_AUDIT_PARTITION_PATTERN = WRITE_AUDIT_PARTITION;
 /** Sids of the statements this module adds. */
 export const AUDIT_DENY_CHANGE_SID = 'DenyAuditRowChanges';
 export const AUDIT_DENY_WRITE_SID = 'DenyAuditRowWritesByNonWriters';
@@ -196,7 +197,7 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // AUDIT#WS#<ws> (its PutItem there is pinned to that partition, lib/stacks/api-engagement-lambdas.ts), the
   // deployment's in voc-aggregates' AUDIT#write#<day> (the write audit's partitions).
   { table: 'workspacesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#WS#*' },
-  { table: 'aggregatesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: 'AUDIT#write#*' },
+  { table: 'aggregatesTable', rolePathSuffix: '/BallotsLambdaRole', partitionKey: WRITE_AUDIT_PARTITION_PATTERN },
   // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
   // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
   // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.

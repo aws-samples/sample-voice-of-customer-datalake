@@ -30,7 +30,7 @@ SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
 AUDITED = frozenset({'projects_handler', 'settings_handler', 'engagement_handler', 'feedback_form_handler',
-                     'chat_handler'})
+                     'chat_handler', 'workspaces_handler'})
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
     'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
@@ -60,13 +60,12 @@ OWN_RECORD: dict[str, str] = {
                         'row (IAM-guarded)',
     'users_handler': 'platform-admin grants in AUDIT#platform-admins, membership removals in AUDIT#WS#; the Cognito '
                      "user pool's own changes in CloudTrail",
-    'workspaces_handler': 'every member, plugin, export, rename and delete change audited first in AUDIT#WS#',
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
     'ask_id', 'board_ref', 'comment_id', 'conversation_id', 'doc_id', 'document_id', 'draft_id', 'form_id', 'item_id', 'job_id',
-    'list_id', 'member_sub', 'person_id', 'persona_id', 'pin_id', 'project_id', 'proposal_id', 'ref_id',
-    'request_id', 'row_id', 'session_id', 'support_id', 'version_id',
+    'list_id', 'member_sub', 'person_id', 'plugin_id', 'persona_id', 'pin_id', 'project_id', 'proposal_id', 'ref_id',
+    'request_id', 'row_id', 'session_id', 'sub', 'support_id', 'version_id', 'ws',
 })
 _ARG = re.compile(r'<(\w+)>')
 

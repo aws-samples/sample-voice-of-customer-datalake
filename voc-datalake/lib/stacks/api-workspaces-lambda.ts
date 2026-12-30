@@ -42,6 +42,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 
 import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { WRITE_AUDIT_PARTITION } from '../utils/write-audit-grants';
 import type { ApiStackContext } from './api-context';
 import { COST_PARTITIONS } from './cost-rollup-worker';
 import { TRIAL_ATTRIBUTES, TRIAL_FORM_ATTRIBUTES, TRIAL_FORM_PARTITIONS } from './trial-expiry';
@@ -51,7 +52,9 @@ const WORKSPACES_HANDLER_FILE = 'workspaces_handler.py';
 /** Where the workspaces API puts (platform_workspaces.py, workspace.py, workspace_members.py,
  * workspace_plugin_settings.py): a create's rows, an add's rows, the audits, and since 7.14.00 an enabled plugin's
  * `PLUGIN#{plugin}` / `WS#{ws}` row (the partition the plugin's scheduled ingestor fans out over). */
-const WORKSPACE_WRITE_PARTITIONS = ['AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*'];
+const WORKSPACE_WRITE_PARTITIONS = ['AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*',
+  // (8.00.00, G139) a platform route's write audit row (lambda/shared/write_audit.py), the deployment's own.
+  WRITE_AUDIT_PARTITION];
 /** A membership's two rows (lambda/shared/workspace_members.py): `WS#{ws}` / `MEMBER#{sub}` and `USER#{sub}` / `WS#{ws}`. */
 const MEMBERSHIP_PARTITIONS = ['USER#*', 'WS#*'];
 /** What the workspaces API deletes: a removal's two membership rows, a disabled plugin's

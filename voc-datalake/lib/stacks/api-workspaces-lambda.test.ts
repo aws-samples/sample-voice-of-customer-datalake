@@ -69,9 +69,10 @@ describe('the voc-workspaces-api Lambda', () => {
       { actions: ['dynamodb:DeleteItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
         'PLUGIN#*', 'WORKSPACES', 'USER#*', 'WS#*'] } } },
       { actions: ['dynamodb:GetItem', 'dynamodb:Query'], condition: undefined },
-      // A create's rows, an add's rows, the audits, and an enabled plugin's PLUGIN#{plugin} / WS#{ws} row (7.14.00).
+      // A create's rows, an add's rows, the audits, an enabled plugin's PLUGIN#{plugin} / WS#{ws} row (7.14.00) and
+      // (8.00.00, G139) a platform route's write audit row.
       { actions: ['dynamodb:PutItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-        'AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*'] } } },
+        'AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*', 'AUDIT#write#*'] } } },
       // A role change: `role` alone, on the MEMBER# and USER# rows.
       { actions: ['dynamodb:UpdateItem'], condition: {
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USER#*', 'WS#*'] },
@@ -211,7 +212,8 @@ describe('the voc-workspaces-api member notice and -c emailFrom', () => {
     const puts = shape(withEmail()).filter((s) => s.actions.includes('dynamodb:PutItem')
       && /ExportsOutputFnGetAttWorkspaces/.test(s.resource));
     expect(puts.map((s) => s.condition)).toContainEqual(
-      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*'] } });
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES', 'WS#*',
+        'AUDIT#write#*'] } });
   });
 });
 
