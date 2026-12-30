@@ -6,99 +6,96 @@ client the same, tenet 4): it checks the file is in the bucket (one HEAD), then 
 there is a 409 ``not_uploaded`` with the reference marked failed and its reason, never left "Reading…", and no worker
 started. Against a moto table and bucket."""
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, NamedTuple
 from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
-from botocore.config import Config
 from botocore.exceptions import ClientError
-from handler_events_fixtures import call_route
-from settings_fixtures import settings_aggregates
+from settings_fixtures import settings_aggregates, settings_route
 
 import settings_handler
-from settings_handler import lambda_handler
 from shared import design_references
 from shared.ws_repo import WorkspaceScope
 
 ADMIN = {'sub': 'admin-sub', 'cognito:username': 'alice', 'cognito:groups': 'admins'}
 SCREENSHOT = {'kind': 'screenshot', 'title': 'Home', 'content_type': 'image/png', 'size_bytes': 3}
+REFERENCES = '/settings/design-system/references'
+
+
+class Doubles(NamedTuple):
+    """The moto raw bucket's client the handler signs and HEADs with, and its async invoke (the read's start)."""
+
+    s3: Any
+    invoke: MagicMock
 
 
 @pytest.fixture
-def table() -> Iterator[Any]:
-    yield from settings_aggregates()
-
-
-@pytest.fixture
-def s3(table: Any) -> Iterator[Any]:  # noqa: ARG001 - the table puts this inside mock_aws
-    client = boto3.client('s3', region_name='us-east-1', config=Config(signature_version='s3v4'))
-    client.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
-    with patch.object(settings_handler, 'get_s3_client', return_value=client):
-        yield client
-
-
-@pytest.fixture
-def invoke() -> Iterator[MagicMock]:
-    with patch.object(settings_handler, 'invoke_lambda_async') as mock_invoke, \
-            patch.dict('os.environ', {'AWS_LAMBDA_FUNCTION_NAME': 'voc-settings-api'}):
-        yield mock_invoke
+def doubles() -> Iterator[Doubles]:
+    for _table in settings_aggregates():
+        bucket = boto3.client('s3', region_name='us-east-1')
+        bucket.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
+        with patch.object(settings_handler, 'get_s3_client', return_value=bucket), \
+                patch.object(settings_handler, 'invoke_lambda_async') as started, \
+                patch.dict('os.environ', {'AWS_LAMBDA_FUNCTION_NAME': 'voc-settings-api'}):
+            yield Doubles(bucket, started)
 
 
 def _call(api_gateway_event, lambda_context, method: str, path: str, body: dict | None = None):
-    return call_route(lambda_handler, api_gateway_event, lambda_context, method=method, path=path, body=body,
-                      claims=ADMIN)
+    return settings_route(path, ADMIN)(api_gateway_event, lambda_context, method, body)
 
 
 def _created(api_gateway_event, lambda_context) -> dict:
-    response, body = _call(api_gateway_event, lambda_context, 'POST', '/settings/design-system/references', SCREENSHOT)
+    response, body = _call(api_gateway_event, lambda_context, 'POST', REFERENCES, SCREENSHOT)
     assert response['statusCode'] == 201
     return body['reference']
 
 
 def _refresh(api_gateway_event, lambda_context, ref_id: str):
-    return _call(api_gateway_event, lambda_context, 'POST', f'/settings/design-system/references/{ref_id}/refresh')
+    return _call(api_gateway_event, lambda_context, 'POST', f'{REFERENCES}/{ref_id}/refresh')
 
 
-def test_the_upload_complete_call_starts_the_read_once_the_file_landed(api_gateway_event, lambda_context, s3, invoke):
+def _land(doubles: Doubles, reference: dict) -> None:
+    doubles.s3.put_object(Bucket=settings_handler.RAW_DATA_BUCKET, Key=reference['s3_key'], Body=b'png',
+                          ContentType='image/png')
+
+
+def test_the_upload_complete_call_starts_the_read_once_the_file_landed(api_gateway_event, lambda_context, doubles):
     reference = _created(api_gateway_event, lambda_context)
-    invoke.assert_not_called()  # nothing to read before the PUT
-    s3.put_object(Bucket=settings_handler.RAW_DATA_BUCKET, Key=reference['s3_key'], Body=b'png',
-                  ContentType='image/png')
+    doubles.invoke.assert_not_called()  # nothing to read before the PUT
+    _land(doubles, reference)
 
     response, body = _refresh(api_gateway_event, lambda_context, reference['id'])
 
     assert (response['statusCode'], body['reference']['status']) == (202, 'pending')
-    invoke.assert_called_once_with('voc-settings-api', {
+    doubles.invoke.assert_called_once_with('voc-settings-api', {
         'action': 'design_reference_refresh', 'ref_id': reference['id'], 'started_by': 'admin-sub'})
 
 
-def test_a_file_that_never_landed_is_a_409_and_the_reference_says_why(api_gateway_event, lambda_context, s3, invoke):
+def test_a_file_that_never_landed_is_a_409_and_the_reference_says_why(api_gateway_event, lambda_context, doubles):
     reference = _created(api_gateway_event, lambda_context)
 
     response, body = _refresh(api_gateway_event, lambda_context, reference['id'])
 
     assert (response['statusCode'], body['code']) == (409, 'not_uploaded')
     assert body['error'] == design_references.UPLOAD_NOT_ARRIVED
-    invoke.assert_not_called()
+    doubles.invoke.assert_not_called()
     _, view = _call(api_gateway_event, lambda_context, 'GET', '/settings/design-system')
     (stored,) = [ref for ref in view['references'] if ref['id'] == reference['id']]
     assert (stored['status'], stored['error']) == ('error', design_references.UPLOAD_NOT_ARRIVED)
     # Once the file is there, the same call reads it (the retry the web app offers).
-    s3.put_object(Bucket=settings_handler.RAW_DATA_BUCKET, Key=reference['s3_key'], Body=b'png')
+    _land(doubles, reference)
     assert _refresh(api_gateway_event, lambda_context, reference['id'])[0]['statusCode'] == 202
-    invoke.assert_called_once()
+    doubles.invoke.assert_called_once()
 
 
-@pytest.mark.usefixtures('table', 'invoke')
-def test_a_link_reference_is_refreshed_without_any_bucket_check(api_gateway_event, lambda_context):
-    s3 = MagicMock()
-    with patch.object(settings_handler, 'get_s3_client', return_value=s3):
-        _, created = _call(api_gateway_event, lambda_context, 'POST', '/settings/design-system/references',
-                           {'kind': 'github', 'title': 'Repo', 'url': 'https://github.com/acme/ui'})
+def test_a_link_reference_is_refreshed_without_any_bucket_check(api_gateway_event, lambda_context, doubles):
+    _, created = _call(api_gateway_event, lambda_context, 'POST', REFERENCES,
+                       {'kind': 'github', 'title': 'Repo', 'url': 'https://github.com/acme/ui'})
+    with patch.object(doubles.s3, 'head_object') as head:
         response, _ = _refresh(api_gateway_event, lambda_context, created['reference']['id'])
     assert response['statusCode'] == 202
-    s3.head_object.assert_not_called()
+    head.assert_not_called()
 
 
 # ── upload_landed ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -106,8 +103,8 @@ def test_a_link_reference_is_refreshed_without_any_bucket_check(api_gateway_even
 WS = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 
 
-def test_an_upload_landed_only_under_its_own_scopes_design_prefix(s3):
-    bucket = settings_handler.RAW_DATA_BUCKET
+def test_an_upload_landed_only_under_its_own_scopes_design_prefix(doubles):
+    s3, bucket = doubles.s3, settings_handler.RAW_DATA_BUCKET
     deployment_key = 'company-context/design/ref_0123456789ab.png'
     s3.put_object(Bucket=bucket, Key=deployment_key, Body=b'png')
     assert design_references.upload_landed(s3, bucket, {'s3_key': deployment_key}, workspace=None)

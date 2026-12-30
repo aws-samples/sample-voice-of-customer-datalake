@@ -343,14 +343,17 @@ describe('commenting', () => {
 })
 
 describe('the persona review (the toolbar\'s Persona review)', () => {
-  it('asks personas to review from the toolbar and says in the rail how many comments they filed', async () => {
-    runAssistJob.mockResolvedValue({ filed: 3, personas: [{ persona_id: 'p1' }, { persona_id: 'p2' }] })
+  /** Run a review the job answers `result` to, from the toolbar; the comments rail it reports in. */
+  async function reviewInRail(result: unknown) {
+    runAssistJob.mockResolvedValue(result)
     const user = userEvent.setup()
     renderView()
-
     await user.click(await tool(REVIEW))
+    return screen.findByRole('complementary', { name: 'Comments' })
+  }
 
-    const rail = await screen.findByRole('complementary', { name: 'Comments' })
+  it('asks personas to review from the toolbar and says in the rail how many comments they filed', async () => {
+    const rail = await reviewInRail({ filed: 3, personas: [{ persona_id: 'p1' }, { persona_id: 'p2' }] })
     expect(await within(rail).findByText('3 comments filed (2 personas asked)')).toHaveAttribute('role', 'status')
   })
 
@@ -376,14 +379,9 @@ describe('the persona review (the toolbar\'s Persona review)', () => {
   })
 
   it('names each persona whose review was not filed, and why (8.00.00: two failed with no reason)', async () => {
-    runAssistJob.mockResolvedValue({ filed: 2, personas: [{ persona_id: 'p1', name: 'Renata', ok: true, filed: 2 },
+    const rail = await reviewInRail({ filed: 2, personas: [{ persona_id: 'p1', name: 'Renata', ok: true, filed: 2 },
       { persona_id: 'p2', name: 'Tavi', ok: false, reason: 'cut_off' }, { persona_id: 'p3', name: 'Rhian', ok: false }] })
-    const user = userEvent.setup()
-    renderView()
 
-    await user.click(await tool(REVIEW))
-
-    const rail = await screen.findByRole('complementary', { name: 'Comments' })
     expect(await within(rail).findByText('Tavi did not review: the answer was cut off')).toBeInTheDocument()
     expect(within(rail).getByText('Rhian did not review: no reason was given')).toBeInTheDocument()
     expect(within(rail).queryByText(/Renata did not review/)).toBeNull()

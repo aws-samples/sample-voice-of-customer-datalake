@@ -76,8 +76,7 @@ describe('an uploaded reference', () => {
     const refresh = vi.fn(() => ({ reference: { ...NEW_SHOT, status: 'pending' } }))
     renderSection([{ ...NEW_SHOT, status, error: 'The file did not arrive; add the reference again' }], { [REFRESH]: refresh })
 
-    const row = (await screen.findByText('Home')).closest('li')
-    await userEvent.click(within(row ?? document.body).getByRole('button', { name: 'More actions for Home' }))
+    await openRowMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Fetch again' }))
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
@@ -86,9 +85,14 @@ describe('an uploaded reference', () => {
   it('offers no Fetch again while it is being read', async () => {
     renderSection([NEW_SHOT])
 
-    const row = (await screen.findByText('Home')).closest('li')
-    await userEvent.click(within(row ?? document.body).getByRole('button', { name: 'More actions for Home' }))
+    await openRowMenu()
 
     expect(screen.queryByRole('menuitem', { name: 'Fetch again' })).not.toBeInTheDocument()
   })
 })
+
+/** Open the "Home" reference row's ⋯ menu (Fetch again and Archive live there). */
+async function openRowMenu() {
+  const row = (await screen.findByText('Home')).closest('li')
+  await userEvent.click(within(row ?? document.body).getByRole('button', { name: 'More actions for Home' }))
+}
