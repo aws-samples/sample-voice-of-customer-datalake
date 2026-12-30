@@ -81,10 +81,6 @@
       "reason": "Decoder output of the S3 listing (wire/decoder class: the 5.28 audit kept decoded wire shapes whole)."
     },
     {
-      "key": "frontend:src/api/designSystemApi.ts#CreatedReference.reference",
-      "reason": "Decoder output; the create-reference envelope is validated here (wire/decoder class: a decoded wire shape is kept whole)."
-    },
-    {
       "key": "frontend:src/assistant/approvals/registry.ts#ToolSpec.Preview.page",
       "reason": "Shared `{args, page}` preview signature: every preview gets the page, only some read it (cosmetic)."
     },
