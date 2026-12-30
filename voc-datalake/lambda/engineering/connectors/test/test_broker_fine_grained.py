@@ -1,6 +1,7 @@
 """The broker on a fine-grained connection (7.60.00, broker.py, github.py): the token makes the run's push and pull
-request alone, after every gate and its owner's own go, in every way of working; comments, labels, the docs and the
-upstream pull request are refused; an expired or unset token is refused, failing closed; and, through a recording
+request (and, since 8.00.00, its issue's comment and labels: test_broker_fine_grained_issues.py), after every gate and
+its owner's own go, in every way of working; a pull request comment, the docs and the upstream pull request are
+refused; an expired or unset token is refused, failing closed; and, through a recording
 transport, the token travels only on the repository's Git Data and pull request writes, the App's read-only token on
 everything else."""
 from __future__ import annotations
@@ -28,7 +29,7 @@ from engineering.connectors.github import (
     TokenCannotWrite,
     TokenNotAccepted,
 )
-from engineering.connectors.hosts import FINE_GRAINED, WRITE_DONE, WRITE_REFUSED, NoConnection
+from engineering.connectors.hosts import FINE_GRAINED, WRITE_DONE, WRITE_REFUSED, NoConnection, WriteClaim
 from engineering.connectors.identity import LABEL_ISSUE, OPEN_UPSTREAM_PR, POST_COMMENT, PUSH_APPROVED_DOCS, Caller
 from engineering.connectors.test.app_keys import credential
 from engineering.connectors.test.fakes import (
@@ -108,6 +109,14 @@ def authorizations(api: FakeGitHub) -> dict[tuple[str, str], str]:
             for s in api.sent if s.path != TOKENS}
 
 
+def assert_token_use_kept(claims: FakeWrites, done: WriteClaim) -> None:
+    """The write's ``done`` claim keeps whose token made it and when it expires, and no claim of ``claims`` the
+    token."""
+    assert (done.state, (done.result or {}).get('with')) == (
+        WRITE_DONE, {'credential': 'fine_grained_token', 'login': 'casey-dev', 'expires_at': '2026-12-31'})
+    assert PAT not in json.dumps([claim.result for claim in claims.claims.values()])
+
+
 def push(broker: Broker) -> str:
     return broker.push_bundle(COMMITTER, BRANCH, 'patch-key', TREE, 'Fix the refund total')
 
@@ -125,10 +134,7 @@ def test_a_push_carries_the_token_only_on_the_git_data_writes_and_the_app_s_read
     assert all(method == 'GET' for (method, _), by in sent.items() if by == 'app')
     # (every App token on this kind: metadata read alone, naming no repository: it writes nothing anywhere)
     assert {json.dumps(scope, sort_keys=True) for scope in api.scopes()} == {'{"permissions": {"metadata": "read"}}'}
-    done = next(iter(claims.claims.values()))
-    assert (done.state, (done.result or {}).get('with')) == (
-        WRITE_DONE, {'credential': 'fine_grained_token', 'login': 'casey-dev', 'expires_at': '2026-12-31'})
-    assert PAT not in json.dumps([claim.result for claim in claims.claims.values()])
+    assert_token_use_kept(claims, next(iter(claims.claims.values())))
 
 
 def test_a_pull_request_carries_the_token_only_on_its_write_and_says_whose_token_and_whose_go() -> None:
@@ -231,27 +237,32 @@ def test_github_s_401_or_404_to_the_token_s_write_says_to_replace_it_and_the_att
 # --- what the token never does ---------------------------------------------------------------------------------------
 
 
-def test_a_comment_a_label_and_the_upstream_pull_request_are_refused_before_any_token() -> None:
+def test_a_pull_request_comment_and_the_upstream_pull_request_are_refused_before_any_token() -> None:
+    """(8.00.00, G256) The run's issue comment and labels are the token's now (test_broker_fine_grained_issues.py)."""
     api = FakeGitHub()
     broker = fine_grained_broker(api)
     refusals = []
-    for attempt in (lambda: broker.post_comment(Caller('understander', RUN, 1), 'issue', 42, 'Triage'),
-                    lambda: broker.post_comment(Caller('pr-reviewer', RUN, 2), 'pull_request', 7, 'Looks good'),
-                    lambda: broker.label_issue(Caller('understander', RUN, 1), 42, ('voc-triage/bug',)),
+    for attempt in (lambda: broker.post_comment(Caller('pr-reviewer', RUN, 2), 'pull_request', 7, 'Looks good'),
                     lambda: broker.open_upstream_pr(AUTHOR, BRANCH)):
         with pytest.raises(FineGrainedRefused) as caught:
             attempt()
         refusals.append(caught.value.code)
-    assert refusals == ['token_scope'] * 4
+    assert refusals == ['token_scope'] * 2
     assert [s.method for s in api.sent if s.method != 'GET'] == []
 
 
-@pytest.mark.parametrize('operation', [POST_COMMENT, LABEL_ISSUE, PUSH_APPROVED_DOCS, OPEN_UPSTREAM_PR])
-def test_the_docs_and_issue_writes_are_out_of_the_token_s_scope(operation: str) -> None:
+@pytest.mark.parametrize('operation', [PUSH_APPROVED_DOCS, OPEN_UPSTREAM_PR])
+def test_the_docs_and_the_upstream_pull_request_are_out_of_the_token_s_scope(operation: str) -> None:
     with pytest.raises(FineGrainedRefused) as caught:
         broker_module._require_kind(FINE_GRAINED, operation)
     answered = handler._refusal(caught.value)
     assert (answered['statusCode'], json.loads(answered['body'])['code']) == (409, 'token_scope')
+
+
+@pytest.mark.parametrize('operation', [POST_COMMENT, LABEL_ISSUE])
+def test_the_issue_writes_pass_the_kind_check_and_wait_for_the_owner_s_go(operation: str) -> None:
+    """(8.00.00, G256) The kind lets the issue's comment and labels on: their go is ``_issue_token``'s."""
+    broker_module._require_kind(FINE_GRAINED, operation)
 
 
 def test_the_app_s_token_on_this_kind_reads_only_so_the_token_never_comes_out_of_it() -> None:

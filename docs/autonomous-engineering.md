@@ -284,7 +284,8 @@ acknowledged licence and no opt-out (a topic or label `no-bot-prs` or `no-ai-prs
 For a public repository you can push to but cannot install the App on: **a fine-grained personal access token limited
 to that one repository**, **Public repositories only**. Its card **Use a fine-grained token** sits beside **Install the
 GitHub App** and **Contribute through a fork** ([Any public repository](#any-public-repository-75700)). Make it with
-**Contents** and **Pull requests** **Read and write** on that repository and **90 days or less**.
+**Contents** and **Pull requests** **Read and write** on that repository and **90 days or less**; add **Issues**
+**Read and write** only if the run should comment on and label its issue (below).
 
 `POST /agents/engineering/token-connections` `{repository, token, only_this_repository: true, default_branch?,
 connection_id?, reason?}` (`connectors/token_connections.py`, `shared/agents_engineering_token_routes.py`) checks it
@@ -295,13 +296,23 @@ private repository listed). `PUT /agents/engineering/connections/<id>/token` rep
 the stack's key): the Agents API puts and deletes it, **only the
 broker reads it** (`lib/stacks/engineering-write-tokens.test.ts`). It makes only `push_bundle` and
 `open_or_update_draft_pr`, after **the token owner's own** go (`POST /agents/engineering/<run_id>/go`); an expired token
-fails closed. By design (least privilege): no private repository and no classic token. A classic token reaches every
+fails closed. Since 8.00.00 it also makes the understander's comment and triage labels on **the run's own issue**
+(`post_comment` on the issue, `label_issue`), through the broker only and behind the same go: the dial (Human-driven
+writes nothing), the token owner's own go and the token unexpired (`connectors/broker.py` `_issue_token`); no CI
+attestation, branch rules or final-go GO, since nothing on a branch changes. Before that go the broker refuses them
+(409 `token_owner_go`, nothing written, so the same call goes once the go is given); another issue is refused (403),
+and a pull request comment stays out of the token's scope (409 `token_scope`). The comment ends with "Posted with
+‹login›'s fine-grained token, after ‹login›'s own go on the run." and the run's marker, and a retried call looks for it
+among the issue's comments by the token's login before posting again. The token carries only the issue's
+`POST …/issues/<n>/comments` and `POST …/issues/<n>/labels` (`connectors/fine_grained.py` `token_request_allowed`;
+labels are added, never removed or replaced). A token without Issues write is refused them by GitHub (409
+`token_cannot_write`, saying to add Issues), and the run goes on without them. By design (least privilege): no private repository and no classic token. A classic token reaches every
 repository its user can, and a fine-grained token with a private repository in its reach could read it: a token
 connection is a fine-grained token on one public repository, nothing wider (a private repository connects through
 the GitHub App, installed on it alone). A GitLab project connects with its own project access token (the GitLab
 connection above), not here. Rotation is its owner's, reminded: readiness's `write_token` warns 14 days before the
 expiry GitHub reported at the save and fails once it passed, as do the row and Administration's **Needs attention**
-(no email); the owner replaces the token (Replace token). Not built: issue comments and labels.
+(no email); the owner replaces the token (Replace token).
 
 ## The knowledge pack
 

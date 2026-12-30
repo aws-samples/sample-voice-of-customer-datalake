@@ -1491,7 +1491,7 @@
       "replaced": "Token {{repository}} został zastąpiony.",
       "list": {
         "title": "Tokeny fine-grained",
-        "hint": "Publiczne repozytoria, do których wypycha się własnym tokenem osoby: gałąź i pull request po zgodzie właściciela tokenu."
+        "hint": "Publiczne repozytoria, do których wypycha się własnym tokenem osoby: gałąź i pull request oraz komentarz i etykiety w issue przebiegu, po zgodzie właściciela tokenu."
       },
       "dialog": {
         "addTitle": "Połącz repozytorium tokenem fine-grained",
@@ -1512,7 +1512,7 @@
         "title": "Utwórz token w GitHubie",
         "owner": "Resource owner: {{owner}}.",
         "access": "Repository access: Only select repositories, potem tylko {{repository}}.",
-        "permissions": "Repository permissions: Contents i Pull requests, oba Read and write (Metadata, tylko do odczytu, dochodzi samo). Nic więcej.",
+        "permissions": "Repository permissions: Contents i Pull requests, oba Read and write (Metadata, tylko do odczytu, dochodzi samo). Dodaj Issues z Read and write tylko wtedy, gdy przebieg ma komentować i etykietować swoje issue. Nic więcej.",
         "expiry": "Expiration: {{days, number}} dni lub mniej.",
         "approval": "Jeśli {{owner}} to organizacja, która zatwierdza tokeny fine-grained, jeden z jej właścicieli zatwierdza token, zanim będzie mógł wypychać.",
         "link": "Otwórz stronę nowego tokenu w GitHubie",
@@ -2658,7 +2658,7 @@
       "openSession": "Otwórz sesję {{agent}}"
     },
     "tokenGo": {
-      "hint": "Ten przebieg wypycha tokenem fine-grained {{login}}: jego gałąź i pull request czekają po kontrolach na zgodę {{login}}.",
+      "hint": "Ten przebieg wypycha tokenem fine-grained {{login}}: jego gałąź i pull request (po kontrolach) oraz komentarz i etykiety w issue przebiegu czekają na zgodę {{login}}.",
       "push": "Wypchnij tokenem {{login}}",
       "ownerOnly": "Tylko {{owner}}, kto zapisał token, daje zgodę na ten przebieg.",
       "given": "Twoja zgoda jest dana: przebieg wypchnie tokenem {{login}}, gdy przejdzie kontrole.",

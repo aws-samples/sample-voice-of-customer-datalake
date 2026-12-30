@@ -1428,7 +1428,7 @@
       "replaced": "O token de {{repository}} foi substituído.",
       "list": {
         "title": "Tokens refinados",
-        "hint": "Repositórios públicos que recebem envios com o token de uma pessoa: um branch e um pull request depois do aval do dono do token."
+        "hint": "Repositórios públicos que recebem envios com o token de uma pessoa: um branch e um pull request, e um comentário e rótulos na issue da execução, depois do aval do dono do token."
       },
       "dialog": {
         "addTitle": "Conectar um repositório com um token refinado",
@@ -1449,7 +1449,7 @@
         "title": "Criar o token no GitHub",
         "owner": "Resource owner: {{owner}}.",
         "access": "Repository access: Only select repositories e, depois, somente {{repository}}.",
-        "permissions": "Repository permissions: Contents e Pull requests, ambos Read and write (Metadata, somente leitura, vem junto). Nada mais.",
+        "permissions": "Repository permissions: Contents e Pull requests, ambos Read and write (Metadata, somente leitura, vem junto). Adicione Issues, Read and write, só se a execução deve comentar e rotular a issue dela. Nada mais.",
         "expiry": "Expiration: {{days, number}} dias ou menos.",
         "approval": "Se {{owner}} for uma organização que aprova tokens refinados, um dos proprietários dela aprova o token antes que ele possa enviar.",
         "link": "Abrir a página de novo token do GitHub",
@@ -2589,7 +2589,7 @@
       "openSession": "Abrir a sessão de {{agent}}"
     },
     "tokenGo": {
-      "hint": "Esta execução envia com o token refinado de {{login}}: o branch e o pull request dela aguardam o aval de {{login}}, depois das verificações.",
+      "hint": "Esta execução envia com o token refinado de {{login}}: o branch e o pull request dela (depois das verificações) e o comentário e os rótulos na issue da execução aguardam o aval de {{login}}.",
       "push": "Enviar com o token de {{login}}",
       "ownerOnly": "Só {{owner}}, quem salvou o token, dá o aval a esta execução.",
       "given": "Seu aval foi dado: a execução envia com o token de {{login}} assim que as verificações passarem.",

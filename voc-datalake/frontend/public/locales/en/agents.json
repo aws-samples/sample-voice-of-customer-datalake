@@ -1356,7 +1356,7 @@
       "replaced": "The token of {{repository}} is replaced.",
       "list": {
         "title": "Fine-grained tokens",
-        "hint": "Public repositories pushed to with a person's own token: a branch and a pull request after the token owner's go."
+        "hint": "Public repositories pushed to with a person's own token: a branch and a pull request, and a comment and labels on the run's issue, after the token owner's go."
       },
       "dialog": {
         "addTitle": "Connect a repository with a fine-grained token",
@@ -1377,7 +1377,7 @@
         "title": "Make the token on GitHub",
         "owner": "Resource owner: {{owner}}.",
         "access": "Repository access: Only select repositories, then {{repository}} alone.",
-        "permissions": "Repository permissions: Contents and Pull requests, both Read and write (Metadata, read-only, comes with them). Nothing else.",
+        "permissions": "Repository permissions: Contents and Pull requests, both Read and write (Metadata, read-only, comes with them). Add Issues, Read and write, only if the run should comment on and label its issue. Nothing else.",
         "expiry": "Expiration: {{days, number}} days or less.",
         "approval": "If {{owner}} is an organization that approves fine-grained tokens, one of its owners approves the token before it can push.",
         "link": "Open GitHub's new token page",
@@ -2515,7 +2515,7 @@
       "openSession": "Open {{agent}}'s session"
     },
     "tokenGo": {
-      "hint": "This run pushes with {{login}}'s fine-grained token: its branch and pull request wait for {{login}}'s go, after its gates.",
+      "hint": "This run pushes with {{login}}'s fine-grained token: its branch and pull request (after its gates) and its comment and labels on the run's issue wait for {{login}}'s go.",
       "push": "Push with {{login}}'s token",
       "ownerOnly": "Only {{owner}}, who saved the token, gives this run its go.",
       "given": "Your go is given: the run pushes with {{login}}'s token once its gates pass.",

@@ -1410,7 +1410,7 @@
       "replaced": "{{repository}} のトークンを置き換えました。",
       "list": {
         "title": "Fine-grained トークン",
-        "hint": "個人のトークンでプッシュする公開リポジトリ：トークンの所有者の承認の後、ブランチとプルリクエストを作成します。"
+        "hint": "個人のトークンでプッシュする公開リポジトリ：トークンの所有者の承認の後、ブランチとプルリクエストを作成し、実行の Issue にコメントとラベルを付けます。"
       },
       "dialog": {
         "addTitle": "Fine-grained トークンでリポジトリを接続",
@@ -1431,7 +1431,7 @@
         "title": "GitHub でトークンを作成",
         "owner": "Resource owner：{{owner}}。",
         "access": "Repository access：Only select repositories を選び、{{repository}} だけを指定。",
-        "permissions": "Repository permissions：Contents と Pull requests をどちらも Read and write（Metadata の読み取り専用は自動で付きます）。それ以外は不要です。",
+        "permissions": "Repository permissions：Contents と Pull requests をどちらも Read and write（Metadata の読み取り専用は自動で付きます）。実行に Issue へのコメントとラベル付けをさせる場合のみ、Issues を Read and write で追加します。それ以外は不要です。",
         "expiry": "Expiration：{{days, number}} 日以内。",
         "approval": "{{owner}} が Fine-grained トークンを承認制にしている組織なら、プッシュできるようになる前に組織のオーナーがトークンを承認します。",
         "link": "GitHub の新しいトークンのページを開く",
@@ -2569,7 +2569,7 @@
       "openSession": "{{agent}} のセッションを開く"
     },
     "tokenGo": {
-      "hint": "この実行は {{login}} の Fine-grained トークンでプッシュします。ブランチとプルリクエストは、チェックの後に {{login}} の承認を待ちます。",
+      "hint": "この実行は {{login}} の Fine-grained トークンでプッシュします。ブランチとプルリクエスト（チェックの後）、および実行の Issue へのコメントとラベルは、{{login}} の承認を待ちます。",
       "push": "{{login}} のトークンでプッシュ",
       "ownerOnly": "この実行を承認できるのは、トークンを保存した {{owner}} だけです。",
       "given": "承認しました。チェックを通過すると、実行は {{login}} のトークンでプッシュします。",

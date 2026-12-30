@@ -255,12 +255,14 @@ def test_a_parameter_off_its_shape_is_none(text: str) -> None:
     ('POST', f'/repos/{REPOSITORY}/pulls', True), ('PATCH', f'/repos/{REPOSITORY}/pulls/12', True),
     ('GET', f'/repos/{REPOSITORY}/pulls/12', False), ('DELETE', f'/repos/{REPOSITORY}/git/refs/heads/x', False),
     ('PUT', f'/repos/{REPOSITORY}/pulls/12/merge', False), ('POST', f'/repos/{REPOSITORY}/pulls/12/reviews', False),
-    ('POST', f'/repos/{REPOSITORY}/issues/3/comments', False), ('POST', f'/repos/{REPOSITORY}/issues/3/labels', False),
+    # (8.00.00, G256: the run's issue's comment and labels added; the broker holds the number to the run's own)
+    ('POST', f'/repos/{REPOSITORY}/issues/3/comments', True), ('POST', f'/repos/{REPOSITORY}/issues/3/labels', True),
+    ('PUT', f'/repos/{REPOSITORY}/issues/3/labels', False), ('PATCH', f'/repos/{REPOSITORY}/issues/3', False),
     ('PATCH', f'/repos/{REPOSITORY}', False), ('POST', '/repos/open-tools/other/git/trees', False),
     ('POST', f'/repos/{REPOSITORY}/git/trees?x=1', False),
     ('PATCH', f'/repos/{REPOSITORY}/git/refs/heads/../../x', False), ('PATCH', f'/repos/{REPOSITORY}/git/refs/tags/v1', False),
     ('POST', '/user/repos', False), ('POST', f'/repos/{REPOSITORY}/forks', False),
 ])
-def test_the_token_is_pinned_to_the_repository_s_git_data_and_pull_request_writes(method: str, path: str,
+def test_the_token_is_pinned_to_the_repository_s_git_data_pull_request_and_issue_writes(method: str, path: str,
                                                                                   allowed: bool) -> None:
     assert token_request_allowed(REPOSITORY, method, path) is allowed

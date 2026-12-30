@@ -1410,7 +1410,7 @@
       "replaced": "{{repository}} 的令牌已替换。",
       "list": {
         "title": "细粒度令牌",
-        "hint": "用个人令牌推送的公开仓库：在令牌所有者批准后创建分支和拉取请求。"
+        "hint": "用个人令牌推送的公开仓库：在令牌所有者批准后创建分支和拉取请求，并在运行的议题上发表评论、添加标签。"
       },
       "dialog": {
         "addTitle": "用细粒度令牌连接仓库",
@@ -1431,7 +1431,7 @@
         "title": "在 GitHub 上创建令牌",
         "owner": "Resource owner：{{owner}}。",
         "access": "Repository access：Only select repositories，然后只选 {{repository}}。",
-        "permissions": "Repository permissions：Contents 和 Pull requests，均为 Read and write（只读的 Metadata 会随之附带）。其他都不需要。",
+        "permissions": "Repository permissions：Contents 和 Pull requests，均为 Read and write（只读的 Metadata 会随之附带）。仅当运行需要在其议题上评论和添加标签时，才添加 Issues 的 Read and write。其他都不需要。",
         "expiry": "Expiration：{{days, number}} 天或更短。",
         "approval": "如果 {{owner}} 是需要审批细粒度令牌的组织，其所有者之一需在令牌能推送前批准它。",
         "link": "打开 GitHub 的新建令牌页面",
@@ -2569,7 +2569,7 @@
       "openSession": "打开 {{agent}} 的会话"
     },
     "tokenGo": {
-      "hint": "此运行用 {{login}} 的细粒度令牌推送：其分支和拉取请求在检查后等待 {{login}} 的批准。",
+      "hint": "此运行用 {{login}} 的细粒度令牌推送：其分支和拉取请求（检查后）以及在运行议题上的评论和标签都等待 {{login}} 的批准。",
       "push": "用 {{login}} 的令牌推送",
       "ownerOnly": "只有保存该令牌的 {{owner}} 能批准此运行。",
       "given": "已批准：检查通过后，运行将用 {{login}} 的令牌推送。",

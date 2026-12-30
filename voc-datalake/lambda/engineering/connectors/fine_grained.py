@@ -6,8 +6,10 @@
 App there (an organization whose owners approve apps is the typical case) connects it with a fine-grained token that
 reaches that one repository, with Contents and Pull requests read and write and an expiry of at most ``MAX_DAYS``. The
 repository is read as 7.57.00's public repositories are, with the deployment's App's read-only token; the token is
-used for exactly two things, a run's final push and its pull request, after every gate and the token owner's own go
-(``broker.py``), and only on the paths ``token_request_allowed`` names.
+used for a run's final push and its pull request and (8.00.00, G256) the understander's comment and triage labels on
+the run's own issue, each after the token owner's own go on the run (``broker.py``), and only on the paths
+``token_request_allowed`` names. The issue writes need Issues read and write on the token too: optional, since a
+token without it is refused them (403, ``CANNOT_WRITE_ISSUE``) and the run goes on without them.
 
 **The check at a save** (``check_token``: four reads, each sent once with ``CHECK_TIMEOUT_SECONDS``, no write):
 
@@ -75,6 +77,12 @@ CANNOT_WRITE: Final = ("GitHub refused the connection's fine-grained token for t
                              'and Pull requests read and write on the repository, or, when its organization approves '
                              'fine-grained tokens, ask an owner to approve it; then replace the token under Agents → '
                              'Connections.')
+#: (8.00.00, G256) A comment or labels on the run's issue the host refused with 403 on this kind: the token holds no
+#: Issues write (optional: Contents and Pull requests are what the push and the pull request need), so the run goes on
+#: without them.
+CANNOT_WRITE_ISSUE: Final = ("GitHub refused the connection's fine-grained token for the run's issue comment or labels "
+                             "(403): give the token Issues read and write on the repository to have them (replace it "
+                             'under Agents → Connections); the run goes on without them.')
 #: (7.63.00) A push or a pull request the host answered 401 (the token revoked, expired or regenerated) or 404 (it no
 #: longer reaches the repository): nothing was written, and only a new token goes on (code ``token_not_accepted``).
 NOT_ACCEPTED: Final = ("GitHub did not accept the connection's fine-grained token for this write ({status}: it was "
@@ -174,11 +182,16 @@ def utc_today(clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> date
     return clock().astimezone(UTC).date()
 
 
+#: (8.00.00, G256) An issue's comment or labels added (``POST``), the two issue writes the token makes.
+_ISSUE_WRITE: Final = re.compile(r'issues/[1-9][0-9]{0,9}/(?:comments|labels)')
+
+
 def token_request_allowed(repository: str, method: str, path: str) -> bool:
     """Whether a request may carry the connection's write token (the broker's pin, ``github.py``): a write of the Git
     Data API's objects (a blob, a tree, a commit) or of a branch's ref on ``repository`` (created, or moved under
-    ``refs/heads/``), or a pull request of it created or edited. No read, no other path or repository, no query, no
-    ``..``."""
+    ``refs/heads/``), a pull request of it created or edited, or (8.00.00, G256) a comment or labels added on one of
+    its issues (the broker holds the number to the run's own). No read, no other path or repository, no query, no
+    ``..``, no label removed or replaced."""
     prefix = f'/repos/{repository}/'
     if method not in ('POST', 'PATCH') or not path.startswith(prefix) or '?' in path or '#' in path:
         return False
@@ -186,8 +199,10 @@ def token_request_allowed(repository: str, method: str, path: str) -> bool:
     if any(part in {'', '.', '..'} for part in rest.split('/')):
         return False
     if method == 'POST':
-        return rest in {'git/blobs', 'git/trees', 'git/commits', 'git/refs', 'pulls'}
+        return (rest in {'git/blobs', 'git/trees', 'git/commits', 'git/refs', 'pulls'}
+                or _ISSUE_WRITE.fullmatch(rest) is not None)
     return re.fullmatch(r'git/refs/heads/[A-Za-z0-9._/%-]{1,255}|pulls/[1-9][0-9]{0,9}', rest) is not None
+
 
 
 def parameter_value(facts: TokenFacts, owner: str, token: str) -> str:

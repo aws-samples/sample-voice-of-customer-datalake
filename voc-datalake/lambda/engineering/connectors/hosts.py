@@ -11,7 +11,8 @@ Since 7.57.00 a connection is of a kind (a repository of one's own, ``REPOSITORY
 only, ``PUBLIC_READ``; or a fork whose upstream gets the run's pull request, ``FORK``), and the broker offers that upstream
 pull request, one click away, through two more collaborators (``UpstreamHost``, ``UpstreamLedger``: ``upstream_pr.py``).
 Since 7.60.00 a public repository connected with a fine-grained token limited to it (``FINE_GRAINED``): read as a public
-one is, written only by a run's push and pull request with the token (``WriteTokenReader``, ``TokenWrites``).
+one is, written only by a run's push and pull request with the token (``WriteTokenReader``, ``TokenWrites``), and
+(8.00.00, G256) by the understander's comment and triage labels on the run's own issue.
 """
 from __future__ import annotations
 
@@ -281,8 +282,9 @@ REPOSITORY_KIND: Final = 'repository'
 PUBLIC_READ: Final = 'public_read'
 FORK: Final = 'fork'
 #: (7.60.00) A public repository connected with a fine-grained personal access token limited to it: read with the
-#: deployment's App's read-only token, as ``PUBLIC_READ``; its run's push and pull request only are made with the token
-#: (``TokenWrites``), after every gate and the token owner's own go (``broker.py``).
+#: deployment's App's read-only token, as ``PUBLIC_READ``; its run's push and pull request and (8.00.00, G256) the
+#: comment and labels on its own issue only are made with the token (``TokenWrites``), after the token owner's own go
+#: (``broker.py``).
 FINE_GRAINED: Final = 'fine_grained'
 
 
@@ -790,15 +792,24 @@ class WriteTokenReader(Protocol):
 
 
 class TokenWrites(Protocol):
-    """The two writes a fine-grained connection's token makes (7.60.00, ``github.GitHubHost``): the run's push and its
-    pull request, each request with the token pinned to the repository's Git Data and pull request paths
-    (``fine_grained.token_request_allowed``); every read with the App's read-only token."""
+    """The writes a fine-grained connection's token makes (7.60.00, ``github.GitHubHost``): the run's push and its
+    pull request and (8.00.00, G256) a comment and labels added on the run's issue, each request with the token pinned
+    to the repository's Git Data, pull request and issue comment and label paths
+    (``fine_grained.token_request_allowed``); every read with the App's read-only token, the look for the run's issue
+    comment (``issue_comment_by``) included."""
 
     def push_bundle_as(self, connection_id: str, branch: str, contents: BundleContents, tree_hash: str,
                        default_branch: str, write_token: str) -> None: ...
 
     def open_or_update_pr_as(self, connection_id: str, branch: str, base: str, title: str, body: str, tree_hash: str,
                              write_token: str, *, draft: bool = True) -> PullRequestRef: ...
+
+    def post_issue_comment_as(self, connection_id: str, number: int, body: str, write_token: str) -> str: ...
+
+    def label_issue_as(self, connection_id: str, number: int, labels: tuple[str, ...],
+                       write_token: str) -> tuple[str, ...]: ...
+
+    def issue_comment_by(self, connection_id: str, number: int, marker: str, login: str) -> str | None: ...
 
 
 class Unconnected:

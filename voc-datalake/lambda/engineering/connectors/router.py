@@ -5,7 +5,9 @@ The broker and the checkout cache's writer hold one ``HostRouter``: each call go
 (``gitlab.GitLabHost``) for one whose credential is a GitLab project access token, read from the same SSM parameter
 (``credentials.ParameterStoreCredentials.stored``, kept five minutes). A connection with no usable credential is
 ``NoConnection`` before any host is asked. A fine-grained connection's push and pull request with its token (7.60.00,
-``push_bundle_as``, ``open_or_update_pr_as``) are GitHub's alone: on a GitLab credential they are ``NoConnection``.
+``push_bundle_as``, ``open_or_update_pr_as``) and its issue comment and labels (8.00.00, G256: ``post_issue_comment_as``,
+``label_issue_as``, with the look ``issue_comment_by``) are GitHub's alone: on a GitLab credential they are
+``NoConnection``.
 """
 from __future__ import annotations
 
@@ -102,6 +104,16 @@ class HostRouter:
                              write_token: str, *, draft: bool = True) -> PullRequestRef:
         return self._github_only(connection_id).open_or_update_pr_as(connection_id, branch, base, title, body,
                                                                      tree_hash, write_token, draft=draft)
+
+    def post_issue_comment_as(self, connection_id: str, number: int, body: str, write_token: str) -> str:
+        return self._github_only(connection_id).post_issue_comment_as(connection_id, number, body, write_token)
+
+    def label_issue_as(self, connection_id: str, number: int, labels: tuple[str, ...],
+                       write_token: str) -> tuple[str, ...]:
+        return self._github_only(connection_id).label_issue_as(connection_id, number, labels, write_token)
+
+    def issue_comment_by(self, connection_id: str, number: int, marker: str, login: str) -> str | None:
+        return self._github_only(connection_id).issue_comment_by(connection_id, number, marker, login)
 
     def tree_with(self, connection_id: str, base: str, changes: tuple[FileChange, ...]) -> str:
         return self._host(connection_id).tree_with(connection_id, base, changes)

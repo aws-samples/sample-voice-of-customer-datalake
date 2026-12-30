@@ -1428,7 +1428,7 @@
       "replaced": "El token de {{repository}} se ha sustituido.",
       "list": {
         "title": "Tokens detallados",
-        "hint": "Repositorios públicos a los que se envía con el token propio de una persona: una rama y una pull request tras el visto bueno del dueño del token."
+        "hint": "Repositorios públicos a los que se envía con el token propio de una persona: una rama y una pull request, y un comentario y etiquetas en la issue de la ejecución, tras el visto bueno del dueño del token."
       },
       "dialog": {
         "addTitle": "Conectar un repositorio con un token detallado",
@@ -1449,7 +1449,7 @@
         "title": "Crear el token en GitHub",
         "owner": "Resource owner: {{owner}}.",
         "access": "Repository access: Only select repositories y, después, solo {{repository}}.",
-        "permissions": "Repository permissions: Contents y Pull requests, ambos Read and write (Metadata, de solo lectura, viene con ellos). Nada más.",
+        "permissions": "Repository permissions: Contents y Pull requests, ambos Read and write (Metadata, de solo lectura, viene con ellos). Añade Issues, Read and write, solo si la ejecución debe comentar y etiquetar su issue. Nada más.",
         "expiry": "Expiration: {{days, number}} días o menos.",
         "approval": "Si {{owner}} es una organización que aprueba los tokens detallados, uno de sus propietarios aprueba el token antes de que pueda hacer push.",
         "link": "Abrir la página de nuevo token de GitHub",
@@ -2589,7 +2589,7 @@
       "openSession": "Abrir la sesión de {{agent}}"
     },
     "tokenGo": {
-      "hint": "Esta ejecución envía con el token detallado de {{login}}: su rama y su pull request esperan el visto bueno de {{login}}, tras las comprobaciones.",
+      "hint": "Esta ejecución envía con el token detallado de {{login}}: su rama y su pull request (tras las comprobaciones) y su comentario y etiquetas en la issue de la ejecución esperan el visto bueno de {{login}}.",
       "push": "Enviar con el token de {{login}}",
       "ownerOnly": "Solo {{owner}}, quien guardó el token, da el visto bueno a esta ejecución.",
       "given": "Has dado tu visto bueno: la ejecución envía con el token de {{login}} en cuanto pasen sus comprobaciones.",

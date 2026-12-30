@@ -1428,7 +1428,7 @@
       "replaced": "Le jeton de {{repository}} est remplacé.",
       "list": {
         "title": "Jetons à granularité fine",
-        "hint": "Des dépôts publics sur lesquels on pousse avec le jeton d’une personne : une branche et une pull request après le feu vert du propriétaire du jeton."
+        "hint": "Des dépôts publics sur lesquels on pousse avec le jeton d’une personne : une branche et une pull request, ainsi qu’un commentaire et des labels sur l’issue de l’exécution, après le feu vert du propriétaire du jeton."
       },
       "dialog": {
         "addTitle": "Connecter un dépôt avec un jeton à granularité fine",
@@ -1449,7 +1449,7 @@
         "title": "Créer le jeton sur GitHub",
         "owner": "Resource owner : {{owner}}.",
         "access": "Repository access : Only select repositories, puis {{repository}} seul.",
-        "permissions": "Repository permissions : Contents et Pull requests, tous deux en Read and write (Metadata, en lecture seule, vient avec). Rien d’autre.",
+        "permissions": "Repository permissions : Contents et Pull requests, tous deux en Read and write (Metadata, en lecture seule, vient avec). Ajoutez Issues en Read and write seulement si l’exécution doit commenter et étiqueter son issue. Rien d’autre.",
         "expiry": "Expiration : {{days, number}} jours ou moins.",
         "approval": "Si {{owner}} est une organisation qui approuve les jetons à granularité fine, l’un de ses propriétaires approuve le jeton avant qu’il puisse pousser.",
         "link": "Ouvrir la page de nouveau jeton de GitHub",
@@ -2589,7 +2589,7 @@
       "openSession": "Ouvrir la session de {{agent}}"
     },
     "tokenGo": {
-      "hint": "Cette exécution pousse avec le jeton à granularité fine de {{login}} : sa branche et sa pull request attendent le feu vert de {{login}}, après les contrôles.",
+      "hint": "Cette exécution pousse avec le jeton à granularité fine de {{login}} : sa branche et sa pull request (après les contrôles) ainsi que son commentaire et ses labels sur l’issue de l’exécution attendent le feu vert de {{login}}.",
       "push": "Pousser avec le jeton de {{login}}",
       "ownerOnly": "Seul {{owner}}, qui a enregistré le jeton, donne son feu vert à cette exécution.",
       "given": "Votre feu vert est donné : l’exécution pousse avec le jeton de {{login}} dès que ses contrôles passent.",

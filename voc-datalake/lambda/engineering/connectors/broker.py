@@ -81,15 +81,20 @@ issue, and the PR author's open of it goes on to the run's upstream pull request
 record keeps; a refusal there never fails the fork's pull request, which was made.
 
 Since 7.60.00 a public repository connected with a fine-grained token limited to it (``fine_grained``): it takes no
-comment, label, docs pull request or upstream pull request (``token_scope``: the token holds no Issues permission, and
-the docs stay the App's), and its push and pull request follow this order: the role, the connection, the run active,
-the dial (Human-driven pushes nothing; AI-assisted and AI-driven alike wait for a person's go, and it must be the token
-owner's own: ``token_owner_go``, the go's subject's sha256 held to the owner the token's parameter names), the CI
-attestation, the host's branch rules (read with the App's read-only token), the final-go GO for exactly the tree, the
-token unexpired (``token_expired``, failing closed), the write rules, and only then the host, with the token
-(``TokenWrites``: its requests pinned to the repository's Git Data and pull request paths). Its pull request's body says
-whose token pushed it (``token_disclosure``), and each use is logged and kept on the write's claim (who, never the
-token).
+pull request comment, docs pull request or upstream pull request (``token_scope``: the docs stay the App's), and its
+push and pull request follow this order: the role, the connection, the run active, the dial (Human-driven pushes
+nothing; AI-assisted and AI-driven alike wait for a person's go, and it must be the token owner's own:
+``token_owner_go``, the go's subject's sha256 held to the owner the token's parameter names), the CI attestation, the
+host's branch rules (read with the App's read-only token), the final-go GO for exactly the tree, the token unexpired
+(``token_expired``, failing closed), the write rules, and only then the host, with the token (``TokenWrites``: its
+requests pinned to the repository's Git Data and pull request paths). Its pull request's body says whose token pushed
+it (``token_disclosure``), and each use is logged and kept on the write's claim (who, never the token). Since 8.00.00
+(G256, the owner's decision) the understander's comment and triage labels on the run's own issue are made with the
+token too, behind the same go (``_issue_token``: the role, the connection, the run active, the issue the run's own,
+then the dial and the token owner's own go, the token unexpired; no CI attestation, branch rules or final-go GO,
+since nothing on a branch changes), the comment saying whose token posted it (``token_comment``); before 8.00.00 they
+were refused (``token_scope``). A token without Issues write is refused them by the host (403,
+``CANNOT_WRITE_ISSUE``), and the run goes on.
 """
 from __future__ import annotations
 
@@ -209,15 +214,16 @@ class FineGrainedRefused(NotNow):
         self.code = code
 
 
-#: (7.60.00) A write a fine-grained connection's token does not make (``token_scope``): its token holds Contents and Pull
-#: requests alone.
-SCOPE_REFUSAL: Final = ("The run's connection is a fine-grained token's: it makes the run's branch and pull request "
-                      'alone, no comment, label, docs pull request or upstream pull request. What the run finds stays '
-                      'in VoC.')
-#: A fine-grained connection's push or pull request without its token owner's own go, whatever the way of working
-#: (``token_owner_go``).
-OWNER_GO_REFUSAL: Final = ("This run pushes with {login}'s fine-grained token: a push or a pull request waits for "
-                         "{login}'s own go on the run (POST /agents/engineering/<run_id>/go), in every way of working.")
+#: (7.60.00) A write a fine-grained connection's token does not make (``token_scope``): since 8.00.00 (G256) it makes
+#: the run's branch, its pull request, and the comment and labels on its issue.
+SCOPE_REFUSAL: Final = ("The run's connection is a fine-grained token's: it makes the run's branch, its pull request, and "
+                        'the comment and labels on its issue alone, no pull request comment, docs pull request or '
+                        'upstream pull request. What the run finds stays in VoC.')
+#: A fine-grained connection's push, pull request or (8.00.00, G256) issue comment or labels without its token owner's
+#: own go, whatever the way of working (``token_owner_go``).
+OWNER_GO_REFUSAL: Final = ("This run writes with {login}'s fine-grained token: a push, a pull request, or a comment or "
+                           "labels on its issue wait for {login}'s own go on the run "
+                           '(POST /agents/engineering/<run_id>/go), in every way of working.')
 EXPIRED_REFUSAL: Final = ("The connection's fine-grained token has expired: its owner replaces it under Agents → "
                         'Connections (Replace token), then the step is tried again.')
 NOT_SET_REFUSAL: Final = ("The connection's fine-grained token is not stored: an administrator replaces it under Agents → "
@@ -338,25 +344,34 @@ def token_disclosure(body: str, login: str) -> str:
     return kept if line in kept else f'{kept}\n\n{line}'
 
 
+def token_comment(body: str, login: str) -> str:
+    """A fine-grained connection's comment on the run's issue (8.00.00, G256), naming whose token posted it and whose
+    go it waited for: trusted text the broker adds after the write rules read what the agent wrote, before the run's
+    marker."""
+    return f"{body.rstrip()}\n\n_Posted with {login}'s fine-grained token, after {login}'s own go on the run._"
+
+
 def connection_kind(connector: Connector, connection_id: str) -> str:
     """The connection's kind (7.57.00: ``hosts.REPOSITORY_KIND``, ``PUBLIC_READ`` or ``FORK``), from its credential: ``repository`` where the
     deployment wires no upstream reader (every connection is then one's own)."""
     return REPOSITORY_KIND if connector.upstream is None else connector.upstream.kind(connection_id)
 
 
-#: (7.60.00) What a fine-grained connection's token writes: the run's push and pull request, nothing else.
-_TOKEN_WRITES: Final = frozenset({PUSH_BUNDLE, OPEN_OR_UPDATE_DRAFT_PR})
+#: (7.60.00) What a fine-grained connection's token writes: the run's push and pull request, and (8.00.00, G256) the
+#: comment and labels on its issue (a pull request comment is refused in ``post_comment``, which knows the target).
+_TOKEN_WRITES: Final = frozenset({PUSH_BUNDLE, OPEN_OR_UPDATE_DRAFT_PR, POST_COMMENT, LABEL_ISSUE})
 
 
-def _require_kind(kind: str, operation: str) -> None:
+def _require_kind(kind: str, operation: str, target: CommentTarget | None = None) -> None:
     """Every write refused on a public repository read only; an issue's label on a fork (its issue is the upstream's;
     an issue comment is refused in ``post_comment``, which knows the target); the upstream pull request only on a
-    fork; on a fine-grained connection (7.60.00) every write but the push and the pull request. Any kind this broker
+    fork; on a fine-grained connection (7.60.00) every write but the push, the pull request and (8.00.00) the issue's
+    comment and labels, never a pull request comment (``target``, a comment's). Any kind this broker
     does not know refuses every write, failing closed."""
     if operation == READ:
         return
     if kind == FINE_GRAINED:
-        if operation not in _TOKEN_WRITES:
+        if operation not in _TOKEN_WRITES or target == 'pull_request':
             raise FineGrainedRefused(SCOPE_REFUSAL, 'token_scope')
         return
     if kind == PUBLIC_READ or kind not in (REPOSITORY_KIND, FORK):
@@ -428,7 +443,8 @@ class Broker:
         #: Today (UTC): a fine-grained connection's token expiry is held to it (7.60.00).
         self._today = today
 
-    def _open(self, caller: Caller, operation: str) -> tuple[Connector, RunRecord]:
+    def _open(self, caller: Caller, operation: str,
+              target: CommentTarget | None = None) -> tuple[Connector, RunRecord]:
         if not permitted(caller.role, operation):
             raise NotPermitted(f'The {caller.role} role may not {operation.replace("_", " ")}.')
         if self._connector is None:
@@ -441,7 +457,7 @@ class Broker:
             raise NotNow(OTHER_REPOSITORY)
         # (7.57.00) A public repository read only takes no write of any kind, and a fork's issue is its upstream's:
         # refused here, before any token is minted or the host asked (fail closed: a kind not read is no pass).
-        _require_kind(connection_kind(self._connector, run.connection_id), operation)
+        _require_kind(connection_kind(self._connector, run.connection_id), operation, target)
         # Only then the run's branch: the stored one once the host confirms it (StoredBranchMissing, 409, when not),
         # so a credential re-pointed at another repository is never used for a lookup.
         branch = self._connector.host.default_branch(run.connection_id, run.stored_default_branch)
@@ -463,6 +479,16 @@ class Broker:
         _require_attestation(run)
         _require_branch(branch, run, caller.run_id)
         return connector, run, _ci_record(run, _require_ci(connector, run, branch)), token
+
+    def _issue_token(self, connector: Connector, run: RunRecord, run_id: str, kind: str) -> WriteToken | None:
+        """(8.00.00, G256) The token a comment or labels on the run's issue are made with on a fine-grained connection,
+        behind the same go as its push and pull request (``_require_token_go``: the dial, the token owner's own go),
+        unexpired; None on any other kind (the App's write, no dial: an issue write changes no code)."""
+        if kind != FINE_GRAINED:
+            return None
+        token = _require_token_go(connector, run, run_id)
+        _require_unexpired(token, self._today())
+        return token
 
     def _earlier(self, caller: Caller, operation: str, key: str) -> WriteClaim | None:
         """The earlier claim of a write's ``key`` (``write_key``, ``issue_write_key``), read once (7.71.04: what a
@@ -501,7 +527,9 @@ class Broker:
         (``RepositoryHost.issue_comment``), and posts only when the host has none. (8.00.00) A comment on a pull
         request is a review role's alone (``REVIEW_ROLES``), on the pull request the run was started to review, as
         its record names it (``RunRecord.pull_request_number``), else on the one the run opened once it is recorded
-        (``_run_pull_request_number``): ``number`` may be left out, and one that names another is refused."""
+        (``_run_pull_request_number``): ``number`` may be left out, and one that names another is refused. On a
+        fine-grained connection (8.00.00, G256) only the issue takes one, with the token, behind its owner's own go
+        (``_issue_token``), saying whose token posted it (``token_comment``)."""
         issue = on == 'issue'
         if issue:
             if number is None:
@@ -516,23 +544,32 @@ class Broker:
         first = _answered(caller, POST_COMMENT, key, earlier)
         if first is not None:
             return str(first['url'])
-        connector, run = self._open(caller, POST_COMMENT)
-        if issue and connection_kind(connector, run.connection_id) == FORK:
+        # (8.00.00, G256: on a fine-grained connection a pull request comment is refused there, before any token)
+        connector, run = self._open(caller, POST_COMMENT, on)
+        kind = connection_kind(connector, run.connection_id)
+        if issue and kind == FORK:
             raise NotNow(FORK_ISSUE)
         own = run.issue_number if issue else _run_pull_request_number(connector, caller, run)
         if own is None or number not in (None, own):
             raise NotPermitted(f"An agent comments only on its own run's {on.replace('_', ' ')}.")
         target: int = own
+        token = self._issue_token(connector, run, caller.run_id, kind) if issue else None
         check_text(body, run.cited_reviews, prose=True, review_hashes=run.cited_review_hashes)
         marker = issue_marker(caller.run_id)
+        sent = f'{body if token is None else token_comment(body, token.login)}\n\n{marker}' if issue else body
 
         def comment() -> dict[str, object]:
-            url = connector.host.post_comment(run.connection_id, on, target, f'{body}\n\n{marker}' if issue else body)
+            if token is None:
+                url, used = connector.host.post_comment(run.connection_id, on, target, sent), {}
+            else:   # (8.00.00, G256: the token's write, pinned to the issue's comment path)
+                url = _token_writes(connector).post_issue_comment_as(run.connection_id, target, sent, token.token)
+                used = {'with': _token_used(caller, POST_COMMENT, run, token)}
             _wrote(connector.writes, caller, POST_COMMENT, run, on=on, number=target)
-            return {'url': url}
+            return {'url': url, **used}
 
         def found() -> dict[str, object] | None:
-            url = connector.host.issue_comment(run.connection_id, target, marker)
+            url = (connector.host.issue_comment(run.connection_id, target, marker) if token is None else
+                   _token_writes(connector).issue_comment_by(run.connection_id, target, marker, token.login))
             return None if url is None else {'url': url}
 
         # (an earlier call on the issue that never answered, ``_answered`` having taken any other: what it wrote is
@@ -543,7 +580,8 @@ class Broker:
     def label_issue(self, caller: Caller, number: int, labels: tuple[str, ...], attempt: int = 1) -> tuple[str, ...]:
         """Put the triage ``labels`` on the run's own issue ``number`` (the understander's, 7.50.00): the labels on
         the issue. Only ``TRIAGE_LABELS``, one or two, at most one kind (``voc-triage/*``) and one severity
-        (``voc-severity/*``); the run active, as every operation; no dial (a label changes no code) and no CI check.
+        (``voc-severity/*``); the run active, as every operation; no dial (a label changes no code) and no CI check,
+        but on a fine-grained connection (8.00.00, G256) the token's, behind its owner's own go (``_issue_token``).
         Once per run and issue (7.71.02, ``issue_write_key``; before, once per ``attempt``): a later caller gets the
         labels the first one put, which it compares with its own (7.71.04: the answer names no agent; a result of
         7.71.03 keeps a ``by`` nothing reads). A label is idempotent on the host, so one whose earlier call has no
@@ -559,11 +597,16 @@ class Broker:
         connector, run = self._open(caller, LABEL_ISSUE)
         if run.issue_number is None or number != run.issue_number:
             raise NotPermitted("An agent labels only its own run's issue.")
+        token = self._issue_token(connector, run, caller.run_id, connection_kind(connector, run.connection_id))
 
         def label() -> dict[str, object]:
-            added = connector.host.label_issue(run.connection_id, number, asked)
+            if token is None:
+                added, used = connector.host.label_issue(run.connection_id, number, asked), {}
+            else:   # (8.00.00, G256: the token's write, pinned to the issue's labels path)
+                added = _token_writes(connector).label_issue_as(run.connection_id, number, asked, token.token)
+                used = {'with': _token_used(caller, LABEL_ISSUE, run, token)}
             _wrote(connector.writes, caller, LABEL_ISSUE, run, on='issue', number=number, labels=list(added))
-            return {'number': number, 'labels': list(added)}
+            return {'number': number, 'labels': list(added), **used}
 
         return _labels_of(_once(connector, caller, LABEL_ISSUE, key, label))
 

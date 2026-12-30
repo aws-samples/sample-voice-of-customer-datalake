@@ -873,6 +873,8 @@ def test_the_client_has_no_merge_approve_settings_or_revoke_method() -> None:
                       'public_get',   # (7.58.00: no upstream pull request is opened through it)
                       # (7.60.00: a fine-grained connection's push and pull request, made with its own token)
                       'push_bundle_as', 'open_or_update_pr_as',
+                      # (8.00.00, G256: its comment and labels on the run's issue, and the look for that comment)
+                      'post_issue_comment_as', 'label_issue_as', 'issue_comment_by',
                       # (8.00.00: a reviewed pull request's state, head and base, a read: pull_requests read)
                       'pull_request_state'}
 

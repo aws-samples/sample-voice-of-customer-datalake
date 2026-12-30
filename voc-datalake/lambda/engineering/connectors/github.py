@@ -49,7 +49,10 @@ alone carry the token the broker hands them (``_token_writer``), each request he
 pull request paths (``fine_grained.token_request_allowed``), every read with the App's read-only token. A 403 to a write
 with the token is ``TokenCannotWrite`` (nothing moved: the step waits for a person); a 401 or a 404 (7.63.00: the token
 revoked or regenerated, or no longer reaching the repository) ``TokenNotAccepted``, which says to replace the token,
-nothing written either.
+nothing written either. Since 8.00.00 (G256) the token also adds the understander's comment and triage labels on the
+run's issue (``post_issue_comment_as``, ``label_issue_as``: a 403 there is ``CANNOT_WRITE_ISSUE``, the token holding no
+Issues write), and the look for the run's comment (``issue_comment_by``) takes only one the token's own login wrote,
+as a person (no App named).
 
 The client has no method for a merge, an approval, settings, a change of branch protection, members, webhooks or
 secrets.
@@ -75,7 +78,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from engineering.connectors import github_reactions
 from engineering.connectors.credentials import GitHubAppCredential
-from engineering.connectors.fine_grained import CANNOT_WRITE, NOT_ACCEPTED, token_request_allowed
+from engineering.connectors.fine_grained import CANNOT_WRITE, CANNOT_WRITE_ISSUE, NOT_ACCEPTED, token_request_allowed
 from engineering.connectors.hosts import (
     FILE_MODES,
     FINE_GRAINED,
@@ -322,6 +325,14 @@ def _posted_by_app(comment: dict[str, object], app_id: str) -> bool:
     slug = _dig(comment, 'performed_via_github_app', 'slug')
     return (type(found) is int and str(found) == app_id and isinstance(slug, str) and bool(slug)
             and _dig(comment, 'user', 'type') == 'Bot' and _dig(comment, 'user', 'login') == f'{slug}[bot]')
+
+
+def _posted_by_login(comment: dict[str, object], login: str) -> bool:
+    """Whether ``login`` (a fine-grained connection's token's, 8.00.00, G256) posted ``comment`` itself, as a person:
+    its author that login (GitHub's logins are case-insensitive) and of type ``User``, no App named."""
+    author = _dig(comment, 'user', 'login')
+    return (bool(login) and isinstance(author, str) and author.casefold() == login.casefold()
+            and _dig(comment, 'user', 'type') == 'User' and _dig(comment, 'performed_via_github_app') is None)
 
 
 def issues_repository(credential: GitHubAppCredential) -> str:
@@ -725,6 +736,17 @@ class GitHubHost:
         missed it once a claim was taken again twice). A ``Link`` that names a next page and no last is read on from
         the first page."""
         app_id = self._credentials(connection_id).app_id
+        return self._marked_issue_comment(connection_id, number, marker, partial(_posted_by_app, app_id=app_id))
+
+    def issue_comment_by(self, connection_id: str, number: int, marker: str, login: str) -> str | None:
+        """(8.00.00, G256) ``issue_comment``'s look on a fine-grained connection: the run's comment is one ``login``,
+        the token's, posted itself (``_posted_by_login``), read with the App's read-only token."""
+        return self._marked_issue_comment(connection_id, number, marker, partial(_posted_by_login, login=login))
+
+    def _marked_issue_comment(self, connection_id: str, number: int, marker: str,
+                              ours: Callable[[dict[str, object]], bool]) -> str | None:
+        """The URL of issue ``number``'s newest comment ``ours`` says the connection wrote whose body ends with
+        ``marker`` (``issue_comment``'s pages, newest first), None for none."""
 
         def page(at: str) -> Response:
             return self._api(connection_id, _READS['issue'], 'GET',
@@ -736,9 +758,6 @@ class GitHubHost:
 
         def read(at: str) -> Response:
             return first if at == '1' else page(at)
-
-        def ours(comment: dict[str, object]) -> bool:
-            return _posted_by_app(comment, app_id)
 
         def url(comment: dict[str, object]) -> str:
             return _text(comment, 'html_url')
@@ -753,6 +772,21 @@ class GitHubHost:
         """Add ``labels`` to issue ``number`` (GitHub creates a label the repository does not have yet)."""
         self._api(connection_id, ISSUES_WRITE, 'POST', f'/issues/{int(number)}/labels', 'the labels',
                   body={'labels': list(labels)}, ok=(200,))
+        return labels
+
+    def post_issue_comment_as(self, connection_id: str, number: int, body: str, write_token: str) -> str:
+        """(8.00.00, G256) A fine-grained connection's comment on the run's issue ``number``, with ``write_token``
+        (``_token_writer``: its 403 ``CANNOT_WRITE_ISSUE``); the comment's URL."""
+        host_write = self._token_writer(connection_id, ISSUES_WRITE, write_token, cannot_write=CANNOT_WRITE_ISSUE)
+        response = host_write('POST', f'/issues/{int(number)}/comments', 'the comment', body={'body': body}, ok=(201,))
+        return _text(_json(response), 'html_url')
+
+    def label_issue_as(self, connection_id: str, number: int, labels: tuple[str, ...],
+                       write_token: str) -> tuple[str, ...]:
+        """(8.00.00, G256) ``label_issue`` on a fine-grained connection, with ``write_token`` (its 403
+        ``CANNOT_WRITE_ISSUE``): the labels added, nothing removed."""
+        host_write = self._token_writer(connection_id, ISSUES_WRITE, write_token, cannot_write=CANNOT_WRITE_ISSUE)
+        host_write('POST', f'/issues/{int(number)}/labels', 'the labels', body={'labels': list(labels)}, ok=(200,))
         return labels
 
     def open_or_update_draft_pr(self, connection_id: str, branch: str, base: str, title: str, body: str,
@@ -796,12 +830,13 @@ class GitHubHost:
         """A fine-grained connection's push (7.60.00): ``push_bundle``'s, its writes with ``write_token``."""
         self._push(connection_id, branch, contents, tree_hash, default_branch, write_token)
 
-    def _token_writer(self, connection_id: str, permissions: Permissions, write_token: str) -> Writer:
+    def _token_writer(self, connection_id: str, permissions: Permissions, write_token: str, *,
+                      cannot_write: str = CANNOT_WRITE) -> Writer:
         """How a write's request is sent: with the App's token for ``permissions`` (``_api``), or on a fine-grained
         connection with ``write_token``, held to ``token_request_allowed`` (``WriteRefused`` off it, before any
-        request), its 403 ``TokenCannotWrite`` and its 401 or 404 ``TokenNotAccepted`` (7.63.00: nothing written). A
-        token write elsewhere, or none on a fine-grained connection, is
-        refused before any request."""
+        request), its 403 ``TokenCannotWrite`` (``cannot_write`` its reason) and its 401 or 404 ``TokenNotAccepted``
+        (7.63.00: nothing written). A token write elsewhere, or none on a fine-grained connection, is refused before
+        any request."""
         credential = self._credentials(connection_id)
         if credential.kind != FINE_GRAINED:
             if write_token:
@@ -815,14 +850,15 @@ class GitHubHost:
                  ok: tuple[int, ...] = (200,)) -> Response:
             full = f'/repos/{repository}{path}'
             if not token_request_allowed(repository, method, full):
-                raise WriteRefused('A fine-grained connection\'s token writes only the run\'s branch and pull request.')
+                raise WriteRefused('A fine-grained connection\'s token writes only the run\'s branch, its pull '
+                                   'request, and the comment and labels on its issue.')
             try:
                 return self._send(method, full, f'Bearer {write_token}', what, body=body, accept=accept, ok=ok)
             except HostBusy:
                 raise
             except HostError as refused:
                 if refused.status == 403:
-                    raise TokenCannotWrite(CANNOT_WRITE) from None
+                    raise TokenCannotWrite(cannot_write) from None
                 if refused.status in (401, 404):
                     raise TokenNotAccepted(NOT_ACCEPTED.format(status=refused.status)) from None
                 raise

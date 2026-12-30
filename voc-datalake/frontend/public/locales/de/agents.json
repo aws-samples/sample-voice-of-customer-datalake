@@ -1410,7 +1410,7 @@
       "replaced": "Das Token von {{repository}} ist ersetzt.",
       "list": {
         "title": "Fine-grained Tokens",
-        "hint": "Öffentliche Repositorys, in die mit dem eigenen Token einer Person gepusht wird: ein Branch und ein Pull Request nach der Freigabe des Token-Inhabers."
+        "hint": "Öffentliche Repositorys, in die mit dem eigenen Token einer Person gepusht wird: ein Branch und ein Pull Request sowie ein Kommentar und Labels am Issue des Laufs nach der Freigabe des Token-Inhabers."
       },
       "dialog": {
         "addTitle": "Ein Repository mit einem Fine-grained Token verbinden",
@@ -1431,7 +1431,7 @@
         "title": "Das Token auf GitHub erstellen",
         "owner": "Resource owner: {{owner}}.",
         "access": "Repository access: Only select repositories, dann nur {{repository}}.",
-        "permissions": "Repository permissions: Contents und Pull requests, beide Read and write (Metadata, nur lesend, kommt dazu). Sonst nichts.",
+        "permissions": "Repository permissions: Contents und Pull requests, beide Read and write (Metadata, nur lesend, kommt dazu). Issues mit Read and write nur hinzufügen, wenn der Lauf sein Issue kommentieren und labeln soll. Sonst nichts.",
         "expiry": "Expiration: {{days, number}} Tage oder weniger.",
         "approval": "Ist {{owner}} eine Organisation, die Fine-grained Tokens genehmigt, genehmigt einer ihrer Owner das Token, bevor es pushen kann.",
         "link": "GitHubs Seite für ein neues Token öffnen",
@@ -2569,7 +2569,7 @@
       "openSession": "Sitzung von {{agent}} öffnen"
     },
     "tokenGo": {
-      "hint": "Dieser Lauf pusht mit dem Fine-grained Token von {{login}}: Sein Branch und sein Pull Request warten nach den Prüfungen auf die Freigabe von {{login}}.",
+      "hint": "Dieser Lauf pusht mit dem Fine-grained Token von {{login}}: Sein Branch und sein Pull Request (nach den Prüfungen) sowie sein Kommentar und seine Labels am Issue des Laufs warten auf die Freigabe von {{login}}.",
       "push": "Mit dem Token von {{login}} pushen",
       "ownerOnly": "Nur {{owner}}, wer das Token gespeichert hat, gibt diesem Lauf die Freigabe.",
       "given": "Ihre Freigabe ist erteilt: Der Lauf pusht mit dem Token von {{login}}, sobald seine Prüfungen bestanden sind.",
