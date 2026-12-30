@@ -59,7 +59,8 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
     'VocApiStack/UsersLambdaRole', 'VocProcessingStack/RetentionWorkerRetentionRole',
     // A workspace's hard delete: its tombstones (AUDIT#tombstone#* only, the one-partition Deny below).
     'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole', ...WRITE_AUDIT_ONLY].sort(byCodeUnit),
-  ProjectsTable: ['VocApiStack/PersonaGeneratorRole', 'VocApiStack/ProjectsLambdaRole'],
+  // (8.00.00, G139) and the MCP tokens API's write audit rows (AUDIT#write#* alone).
+  ProjectsTable: ['VocApiStack/GlobalMcpTokensApiRole', 'VocApiStack/PersonaGeneratorRole', 'VocApiStack/ProjectsLambdaRole'],
   // voc-retention since 7.72.00 (projects 3g2): a participant's tombstone and delete record, its PutItem pinned to
   // those two partitions (lib/stacks/retention-worker.ts).
   // Since 7.84.00 also its reads policy, which holds the participants' update: named a writer of the same two
@@ -80,7 +81,7 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
   // closed (AUDIT#WS#* in voc-workspaces, AUDIT#write#* in voc-aggregates only, lambda/shared/write_audit.py).
   // (8.00.00, G118) The agents API: a workspace's agent or workflow deleted for good (AUDIT#WS#* only).
   WorkspacesTable: ['VocApiStack/AgentsLambdaRole', 'VocApiStack/BallotsLambdaRole', 'VocApiStack/ChatLambdaRole',
-    'VocApiStack/FeedbackFormLambdaRole',
+    'VocApiStack/FeedbackFormLambdaRole', 'VocApiStack/GlobalMcpTokensApiRole',
     'VocApiStack/PersonaGeneratorRole', 'VocApiStack/UsersLambdaRole',
     'VocApiStack/WorkspaceResolutionPolicy', 'VocApiStack/WorkspacesLambdaRole',
     // The pin form lookup policy is VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
@@ -250,7 +251,16 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       'VocApiStack/UsersLambdaRole', 'VocApiStack/WorkspaceResolutionPolicy', 'VocCoreStack/PinFormLookupPolicy',
       'VocProcessingStack/RetentionWorkerRetentionRole',
       'VocProcessingStack/TrialExpiryRole', 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole',
-      ...WRITE_AUDIT_ONLY].sort(byCodeUnit));
+      'VocApiStack/GlobalMcpTokensApiRole', ...WRITE_AUDIT_ONLY].sort(byCodeUnit));
+  });
+
+  it('the MCP tokens API puts only its write audit rows: AUDIT#write#* in voc-projects, AUDIT#WS#* in voc-workspaces (8.00.00, G139)', () => {
+    expect(partitionLimits('VocApiStack/GlobalMcpTokensApiRole')).toStrictEqual([
+      { tables: ['ProjectsTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#write#*'] } } },
+      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+    ]);
   });
 
   it.each(WRITE_AUDIT_ONLY)('%s may put only its write audit rows (AUDIT#write#*) in voc-aggregates (8.00.00, G139)', (role) => {

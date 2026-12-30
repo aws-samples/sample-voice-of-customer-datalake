@@ -75,6 +75,9 @@ beforeAll(() => {
   apiTemplate();
 }, SYNTH_TIMEOUT_MS);
 
+/** (8.00.00, G139) The tokens API's deployment write audit put: `AUDIT#write#*` alone (lib/utils/write-audit-grants.ts). */
+const WRITE_AUDIT_PUT = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#write#*'] } };
+
 describe('global MCP endpoint wiring', () => {
   it('serves POST /mcp/global from mcp_global_handler behind the MCP token authorizer', () => {
     const method = apiMethods(apiTemplate()).find((m) => m.path === '/mcp/global' && m.httpMethod === 'POST');
@@ -238,13 +241,16 @@ describe('MCP token API IAM', () => {
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         Null: { 'dynamodb:Attributes': 'false' },
       })]: ['dynamodb:GetItem'],
+      // (8.00.00, G139) a signed-in write's audit row, the deployment's: a put alone, on AUDIT#write#* alone.
+      [JSON.stringify(WRITE_AUDIT_PUT)]: ['dynamodb:PutItem'],
     });
     expect(PIN_WORKSPACE_PROJECT_PARTITION).toBe(`WS#ws_${'?'.repeat(26)}#PROJECT#*`);
   });
 
   it('adds no Query, Scan or wildcard key for the pin', () => {
     const projects = onTable(statements(), 'Projects');
-    const pinReads = projects.filter((s) => !JSON.stringify(s.condition).includes(pythonString('mcp_global_tokens.py', 'GLOBAL_TOKEN_PK')));
+    const pinReads = projects.filter((s) => !JSON.stringify(s.condition).includes(pythonString('mcp_global_tokens.py', 'GLOBAL_TOKEN_PK'))
+      && JSON.stringify(s.condition) !== JSON.stringify(WRITE_AUDIT_PUT));
     expect(actionsWithPrefix(pinReads, 'dynamodb:')).toStrictEqual(['dynamodb:GetItem']);
     for (const statement of pinReads) {
       const keys = JSON.stringify(statement.condition);
@@ -253,7 +259,7 @@ describe('MCP token API IAM', () => {
     }
   });
 
-  it('reads only membership rows of voc-workspaces, held to the resolver\'s projections, and writes nothing there', () => {
+  it('reads only membership rows of voc-workspaces, held to the resolver\'s projections, and writes there only a workspace write\'s audit row', () => {
     const workspaces = onTable(statements(), 'Workspaces');
     expect(workspaces.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([
       { actions: ['dynamodb:GetItem'], condition: {
@@ -267,6 +273,8 @@ describe('MCP token API IAM', () => {
       // outside a workspace is refused while it stands; and the cut-over's mark and the default slug's guard, such a
       // write in default's workspace too.
       ...FREEZE_REFUSAL_READS,
+      // (8.00.00, G139) a write inside a workspace: its audit row in AUDIT#WS#<ws>, a put alone.
+      { actions: ['dynamodb:PutItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
     ]);
     expect(resolverAttributes()).not.toContain('email');
   });

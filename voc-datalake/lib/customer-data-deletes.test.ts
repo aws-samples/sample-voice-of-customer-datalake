@@ -369,6 +369,8 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // personas a replace regeneration removes).
   'VocApiStack/ChatLambdaRole': ['AUDIT#WS#*'],
   'VocApiStack/PersonaGeneratorRole': ['AUDIT#WS#*'],
+  // (8.00.00, G139) A signed-in write of the MCP tokens API inside a workspace: its write audit row, a new row's put.
+  'VocApiStack/GlobalMcpTokensApiRole': ['AUDIT#WS#*'],
   // (8.00.00, G114) The days of the stream records the aggregator skips for a workspace that is not active, and the
   // daily rebuild after a cancelled delete, which takes those days out and moves the job row's `counters_rebuild`: the
   // delete rows' partition alone, their attributes alone (lambda/shared/stale_counter_days.py,

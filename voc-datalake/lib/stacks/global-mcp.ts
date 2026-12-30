@@ -50,10 +50,12 @@ import { appVersion } from '../utils/connector-version';
 import { nonNegativeIntegerContext } from '../utils/context-flag';
 import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
 import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstart';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 import { workerRole } from '../utils/worker-lambda';
 import {
   grantFreezeRefusalReads, grantWorkspaceAttributeRead, grantWorkspaceMembershipReads,
-  grantWorkspaceRoleAndStatusReads,
+  grantWorkspaceRoleAndStatusReads, WORKSPACE_AUDIT_PARTITION,
 } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { PROJECT_CLAIM_READ_ATTRIBUTES } from './core-product-doc-extractor';
@@ -241,6 +243,11 @@ export class GlobalMcp extends Construct {
     // read for its workspace id only (lambda/shared/ws_repo.py `project_claim`).
     grantWorkspaceAttributeRead(role, projectsTable, PROJECT_CLAIM_READ_ATTRIBUTES, PROJECT_CLAIM_PARTITIONS);
     role.addToPolicy(leadingKeys(jobsTable, ['Query'], 'StringLike', `${AUDIT_PARTITION_PREFIX}*`));
+    // (8.00.00, G139) Each accepted write's audit row (lambda/shared/write_audit.py): the deployment's in voc-projects'
+    // AUDIT#write#<day>, a write inside a workspace in its AUDIT#WS#<ws>; a put alone, in that partition alone (the
+    // audit-row guard names the role a writer of those two, lib/utils/audit-row-guard.ts).
+    grantWriteAudit(projectsTable, role);
+    grantKeyScopedWrites(workspacesTable, role, ['PutItem'], [WORKSPACE_AUDIT_PARTITION]);
     kmsKey.grantEncryptDecrypt(role);
     return this.pythonFunction('McpTokensApi', 'voc-mcp-tokens-api', 'mcp_tokens_handler.py', role, {
       PROJECTS_TABLE: projectsTable.tableName,

@@ -503,7 +503,8 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ]
       },
       "any_table": []

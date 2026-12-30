@@ -170,6 +170,10 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // a replace regeneration's removed personas (the persona generator).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsLambdaRole' },
   { table: 'projectsTable', rolePathSuffix: '/PersonaGeneratorRole' },
+  // (8.00.00, G139) The MCP tokens API: a mint's, a revoke's and a consent's write audit row, the deployment's in
+  // voc-projects (AUDIT#write#<day> alone; a workspace's in its AUDIT#WS#, below).
+  { table: 'projectsTable', rolePathSuffix: '/TokensApiRole', partitionKey: WRITE_AUDIT_PARTITION_PATTERN },
+  { table: 'workspacesTable', rolePathSuffix: '/TokensApiRole', partitionKey: 'AUDIT#WS#*' },
   // (8.00.00, G123) voc-projects' TTL removals, each recorded (kind ttl_expired, put only if new): its AUDIT#delete
   // only, built only with -c enableProjectsTtl=true (lib/stacks/projects-ttl-audit.ts).
   { table: 'projectsTable', rolePathSuffix: '/ProjectsTtlAudit/Role', partitionKey: 'AUDIT#delete' },

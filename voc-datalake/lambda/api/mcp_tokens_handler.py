@@ -38,7 +38,7 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import mcp_creator_index, mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate
+from shared import mcp_creator_index, mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate, write_audit
 from shared import mcp_global_tokens as gt
 from shared.api import api_handler, create_api_resolver
 from shared.batch_get import batch_get_all
@@ -68,6 +68,11 @@ MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in
 GLOBAL_ENDPOINT_PATH = '/mcp/global'
 
 app = create_api_resolver()
+# Every accepted signed-in write (a mint, a revoke, a consent, a grant's removal) gets its write audit row, in the
+# request's workspace or the deployment's voc-projects (D4, G139, shared/write_audit.py), beside the token audit; never
+# a token or a secret. The OAuth client's own calls name no signed-in person and are not recorded.
+audit_writes = write_audit.middleware(tables={'/': 'PROJECTS_TABLE'})
+app.use(middlewares=[audit_writes])
 # MCP OAuth sign-in (docs/mcp.md → "OAuth sign-in"): the anonymous facade + discovery, and the
 # Cognito-authenticated consent API and "my sign-ins" under /connect/oauth.
 app.include_router(mcp_oauth_routes.app)

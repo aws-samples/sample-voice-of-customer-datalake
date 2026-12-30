@@ -31,9 +31,9 @@ MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
 AUDITED = frozenset({
     'agents_handler', 'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler',
-    'feedback_form_handler', 'integrations_handler', 'logs_handler', 'manual_import_handler', 'memory_handler',
-    'projects_handler', 'radar_handler', 's3_import_handler', 'scrapers_handler', 'settings_handler',
-    'users_handler', 'workspaces_handler',
+    'feedback_form_handler', 'integrations_handler', 'logs_handler', 'manual_import_handler', 'mcp_tokens_handler',
+    'memory_handler', 'projects_handler', 'radar_handler', 's3_import_handler', 'scrapers_handler',
+    'settings_handler', 'users_handler', 'workspaces_handler',
 })
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
@@ -42,15 +42,14 @@ OWN_RECORD: dict[str, str] = {
                        '(shared/write_audit.py record_scoped_write)',
     'mcp_global_handler': "no write of its own: each tool calls a domain API as the minter, which records its own; "
                           'each call is in the token audit',
-    'mcp_tokens_handler': 'a mint and a revoke are recorded in the token audit',
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
     'agent_id', 'app_id', 'ask_id', 'board_ref', 'case_id', 'comment_id', 'connection_id', 'conversation_id',
-    'doc_id', 'document_id', 'domain', 'draft_id', 'feedback_id', 'form_id', 'item_id', 'job_id', 'key', 'list_id',
-    'member_sub', 'memory_id', 'package', 'person_id', 'persona_id', 'pin_id', 'plan_id', 'plugin_id', 'project_id',
-    'proposal_id', 'ref_id', 'request_id', 'role', 'row_id', 'run_id', 'scraper_id', 'session_id', 'source',
-    'step_id', 'sub', 'support_id', 'version', 'version_id', 'workflow_id', 'ws',
+    'doc_id', 'document_id', 'domain', 'draft_id', 'feedback_id', 'form_id', 'grant_id', 'item_id', 'job_id', 'key',
+    'list_id', 'member_sub', 'memory_id', 'package', 'person_id', 'persona_id', 'pin_id', 'plan_id', 'plugin_id',
+    'project_id', 'proposal_id', 'ref_id', 'request_id', 'role', 'row_id', 'run_id', 'scraper_id', 'session_id',
+    'source', 'step_id', 'sub', 'support_id', 'token_id', 'version', 'version_id', 'workflow_id', 'ws',
 })
 _ARG = re.compile(r'<(\w+)>')
 
