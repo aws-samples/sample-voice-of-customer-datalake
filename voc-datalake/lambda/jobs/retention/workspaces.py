@@ -233,6 +233,19 @@ def listing_page(run: dict[str, Any], table: Any, here: Mapping[str, Any], now: 
     return _rewalk_page(run, table, {**here, **state}, start, now)
 
 
+def every_listed_workspace(listing: Any) -> list[WorkspaceScope]:
+    """Every workspace the platform lists, in id order: the listing walked to its end in one go (one Query per 1 MB of
+    listing rows), for a caller that holds no cursor (a board erasure's scopes, the ballots' move script)."""
+    scopes: list[WorkspaceScope] = []
+    start: Mapping[str, Any] | None = None
+    while True:
+        rows, start = listing_ids_by_id_page(listing, limit=None, start=start)
+        scopes.extend(WorkspaceScope(str(row['workspace_id'])) for row in rows
+                      if is_workspace_id(row.get('workspace_id')))
+        if start is None:
+            return scopes
+
+
 def _by_id_start(carried: object) -> dict[str, Any] | None:
     """Where the listing's walk resumes: a key of the by-id index, or None (the top) for none or for a key the walk
     carried from before 8.00.00 W7b (the listing's own, which the index cannot resume from: every step is

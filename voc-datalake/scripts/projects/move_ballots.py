@@ -57,15 +57,14 @@ import ballots_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from jobs.retention.workspaces import every_listed_workspace
 from shared.aws import is_conditional_check_failure
 from shared.delete_audit import delete_target, record_delete_once, scoped_record_id
 from shared.dynamo_paging import iter_query
-from shared.platform_workspaces import listing_ids_by_id_page
 from shared.prioritization_ballots import ballots_pk, is_ballot, merged_ballot, moved_key
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_BALLOT_WRITES_FIELD, ROW_SK_PREFIX, parse_ballot_sk
 from shared.scoped_keys import scoped_pk
 from shared.timestamps import now_iso
-from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope
 
 #: The delete record's kind (remove_orphan_ballots.py's too), and why the move removed each old ballot.
@@ -235,18 +234,6 @@ def summary(moves: list[Move], *, applied: bool) -> str:
     return '\n'.join(lines)
 
 
-def listed_workspaces(workspaces_table: Any) -> list[WorkspaceScope]:
-    """Every workspace the platform lists (voc-workspaces' ``WORKSPACES``, by id, paged)."""
-    scopes: list[WorkspaceScope] = []
-    start: dict[str, Any] | None = None
-    while True:
-        rows, start = listing_ids_by_id_page(workspaces_table, limit=None, start=start)
-        scopes.extend(WorkspaceScope(str(row['workspace_id'])) for row in rows
-                      if is_workspace_id(row.get('workspace_id')))
-        if start is None:
-            return scopes
-
-
 def _parser() -> argparse.ArgumentParser:
     parser = ballots_cli.parser((__doc__ or '').split('\n\n')[0], apply_help='move the ballots')
     parser.add_argument('--workspaces-table',
@@ -269,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     session, table = ballots_cli.aggregates_session(args)
     if args.all:
         scopes: list[WorkspaceScope | None] = [
-            None, *listed_workspaces(session.resource('dynamodb').Table(args.workspaces_table))]
+            None, *every_listed_workspace(session.resource('dynamodb').Table(args.workspaces_table))]
     else:
         scopes = [workspace]
     moves = [move_board(table, scope_of, actor) for scope_of in scopes]

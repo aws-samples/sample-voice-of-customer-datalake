@@ -22,8 +22,9 @@ from typing import Any, Final
 
 from jobs.retention import plan_approvers
 from jobs.retention.test import test_agent_people_fields as people
-from jobs.retention.test.people_records_support import granted, matches, named, partition_of, partitions, recorded
+from jobs.retention.test.people_records_support import granted, matches, named, partition_of, partitions
 from jobs.retention.test.test_board_ballots import ADDRESS, OTHER_ADDRESS, SECOND_JOB, _account, _erase
+from jobs.retention.test.test_plan_text_erasure import erased_plan_calls
 from jobs.retention.test.test_radar_people_fields import _job, erase_in_ws
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO
 from shared import plans_store
@@ -127,11 +128,7 @@ class TestThePersonsPlans:
         assert (meta['hidden_at'], _job(aws).get(CLEARED)) == (plans_store.iso(NOW), 1)
 
     def test_the_calls_are_the_ones_iam_grants(self, aws, pool, agents, worker_context):
-        avery = _account(pool, ADDRESS, username=USERNAME)
-        _plan(agents, avery, USERNAME)
-
-        with recorded(aws['aggregates'].meta.client, people.AGENTS_TABLE) as sent:
-            _erase(aws, worker_context)
+        avery, sent = erased_plan_calls(aws, pool, agents, worker_context, _plan)
 
         plans = [(op, request) for op, request in sent if partition_of(request).startswith('PLAN')
                  and not partition_of(request).startswith(plans_store.CAP_PREFIX)]

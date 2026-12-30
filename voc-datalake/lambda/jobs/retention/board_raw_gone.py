@@ -31,6 +31,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
+from jobs.retention.workspaces import every_listed_workspace
 from shared import retention
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
@@ -46,10 +47,9 @@ from shared.feature_requests_raw_gone import (
     SWEEP_PREFIX,
 )
 from shared.logging import logger
-from shared.platform_workspaces import listing_ids_by_id_page, migrating_default
+from shared.platform_workspaces import migrating_default
 from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso, parse_iso
-from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WorkspaceScope, scope_from_message
 
 __all__ = ['ERASURE_GRACE', 'MODE', 'close', 'default_copy', 'drain', 'erasure_scopes', 'handle']
@@ -98,15 +98,7 @@ def erasure_scopes(scope: WorkspaceScope | None, listing: Any) -> list[Workspace
     per workspace)."""
     if scope is not None:
         return [scope]
-    scopes: list[WorkspaceScope | None] = [None]
-    start: Mapping[str, Any] | None = None
-    while listing is not None:
-        rows, start = listing_ids_by_id_page(listing, limit=None, start=start)
-        scopes.extend(WorkspaceScope(str(row['workspace_id'])) for row in rows
-                      if is_workspace_id(row.get('workspace_id')))
-        if start is None:
-            break
-    return scopes
+    return [None] if listing is None else [None, *every_listed_workspace(listing)]
 
 
 def default_copy(listing: Any) -> WorkspaceScope | None:

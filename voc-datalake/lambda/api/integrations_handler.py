@@ -101,6 +101,10 @@ SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 # _deploy_suffix() reads them; a prefixed deployment hands down the patterns below.
 DEPLOY_ACCOUNT_ID = os.environ.get("DEPLOY_ACCOUNT_ID", "")
 DEPLOY_REGION = os.environ.get("DEPLOY_REGION", "")
+# Every accepted write gets its write audit row (installed after the resolver, below), in the request's workspace or the
+# deployment's voc-aggregates (D4, G139, shared/write_audit.py), beside the config lists' updated_by stamps and history
+# rows; never a credential.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 
 # Name PATTERNS handed down by CDK, e.g.
 # "stg-voc-ingestor-{source}-123456789012-us-east-1". Both routes below address
@@ -156,12 +160,9 @@ CONFIGS_HAVE_THEIR_OWN_ROUTES: Final = (
 # ResolvedRoutes): its resolver middleware, installed here before every route, the admin gate and the request's
 # stored credentials (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
-app.use(middlewares=[_request.middleware])
-# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
-# (D4, G139, shared/write_audit.py), beside the config lists' updated_by stamps and history rows; never a credential.
-audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
-app.use(middlewares=[audit_writes])
 _request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
+app.use(middlewares=[_request.middleware])
+app.use(middlewares=[audit_writes])
 
 # ---------------------------------------------------------------------------
 # Credential key validation

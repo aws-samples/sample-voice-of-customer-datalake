@@ -95,6 +95,9 @@ PROCESSED_PREFIX = 'processed'
 # WORKSPACE_FOLDER), so `ws` is no source name on either path.
 WORKSPACE_FOLDER = 'ws'
 RESERVED_SOURCES = (PROCESSED_PREFIX, WORKSPACE_FOLDER)
+# Every accepted write gets its write audit row (installed after the resolver, below), in the request's workspace or the
+# deployment's voc-aggregates (D4, G139, shared/write_audit.py), beside a reprocess's run row.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 # A character a source folder name never holds: `POST /s3-import/sources` and `upload-url` make each one `_`, and a
 # staged key's source folder and a listed `source` hold none (one rule for all four).
 _NOT_SOURCE_NAME = re.compile(r'[^A-Za-z0-9_-]')
@@ -111,9 +114,6 @@ app = create_api_resolver()
 # route; each route then gates on the admin role on its path (see the module docstring).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
-# (D4, G139, shared/write_audit.py), beside a reprocess's run row.
-audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 app.use(middlewares=[audit_writes])
 
 

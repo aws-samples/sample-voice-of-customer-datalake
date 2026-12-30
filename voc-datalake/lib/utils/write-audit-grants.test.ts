@@ -10,6 +10,7 @@ import { apiTemplate } from '../test-support/api-stack-template';
 import { corePolicyStatementsOf } from '../test-support/core-held-policies';
 import { allowedWithConditions } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { LambdaEnvironmentSchema } from '../test-support/template-resources';
 import { WRITE_AUDIT_PARTITION } from './write-audit-grants';
 
 /** The roles whose put of their write audit rows is held to `AUDIT#write#*` (their PutItem on voc-aggregates was not
@@ -21,7 +22,7 @@ const TABLE_WRITERS = ['IntegrationsLambdaRole', 'ManualImportLambdaRole', 'Scra
 
 const FunctionSchema = z.object({ Properties: z.object({
   Role: z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) }),
-  Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+  Environment: LambdaEnvironmentSchema.optional(),
 }) });
 
 /** The one role whose logical id starts with `prefix`, and its functions' environments. */

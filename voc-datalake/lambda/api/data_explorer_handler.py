@@ -126,6 +126,10 @@ sqs_client = get_sqs_client()
 RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
 FEEDBACK_TABLE = os.environ.get("FEEDBACK_TABLE", "")
 PROCESSING_QUEUE_URL = os.environ.get("PROCESSING_QUEUE_URL", "")
+# Every accepted write gets its write audit row (installed after the resolver, below), in the request's workspace or the
+# deployment's voc-aggregates (D4, G139, shared/write_audit.py), beside a feedback edit's updated_by stamp and Silver
+# version.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 
 # Available buckets for browsing
 AVAILABLE_BUCKETS = {
@@ -168,9 +172,6 @@ app = create_api_resolver()
 # route; each route then gates on the admin role on its path (see the module docstring).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
-# (D4, G139, shared/write_audit.py), beside a feedback edit's updated_by stamp and Silver version.
-audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 app.use(middlewares=[audit_writes])
 
 

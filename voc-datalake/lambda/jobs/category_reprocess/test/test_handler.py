@@ -29,6 +29,12 @@ def german_review_nlp(sentiment_scores: dict) -> Generator[tuple[MagicMock, Magi
         yield comprehend, translate
 
 
+#: The model's insights for a raw replay's late-parcel review (the raw-mode suites: test_replay_slices.py,
+#: test_raw_replay_pii.py).
+LATE_PARCEL_INSIGHTS = {'category': 'shipping', 'subcategory': 'late', 'urgency': 'high', 'sentiment_score': -0.5,
+                        'direct_customer_quote': 'two weeks late', 'problem_summary': 'Late parcel'}
+
+
 def feedback_item(feedback_id: str, **overrides) -> dict:
     item = {
         'pk': 'SOURCE#web', 'sk': f'FEEDBACK#{feedback_id}', 'feedback_id': feedback_id,

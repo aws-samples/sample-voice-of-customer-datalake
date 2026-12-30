@@ -15,6 +15,7 @@ End to end in moto, as test_plan_approver_erasure.py:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -162,13 +163,18 @@ class TestARowChangedMeanwhile:
         assert _rows(agents, plan_id) == before
 
 
-def test_the_calls_are_the_ones_iam_grants(aws, pool, agents, worker_context):
+def erased_plan_calls(aws, pool, agents, worker_context, plan: Callable[[Any, str, str], str]) -> tuple[str, list]:
+    """An approver's plan (``plan``: the suite's own fixture) erased by address: the approver's sub, and the calls the
+    erasure made on voc-agents (test_plan_approver_erasure.py's IAM case too)."""
     avery = _account(pool, ADDRESS, username=USERNAME)
-    _plan(agents, avery, USERNAME)
-
+    plan(agents, avery, USERNAME)
     with recorded(aws['aggregates'].meta.client, people.AGENTS_TABLE) as sent:
         _erase(aws, worker_context)
+    return avery, list(sent)
 
+
+def test_the_calls_are_the_ones_iam_grants(aws, pool, agents, worker_context):
+    _, sent = erased_plan_calls(aws, pool, agents, worker_context, _plan)
     texts = [(op, request) for op, request in sent if partition_of(request).startswith(plans_store.PLAN_PK_PREFIX)
              and 'IndexName' not in request]
     assert sorted({op for op, _ in texts}) == ['Query', 'UpdateItem']

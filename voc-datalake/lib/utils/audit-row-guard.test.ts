@@ -26,6 +26,10 @@ const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
  *  `WS#{ws}#AUDIT#product_context`, lambda/shared/product_proposals.py `audit_pk`), one workspace id per pattern. */
 const WORKSPACE_AUDIT_PATTERN = `WS#ws_${'?'.repeat(26)}#AUDIT#*`;
 const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*', WORKSPACE_AUDIT_PATTERN] } };
+/** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
+function heldToPatterns(table: string, keys: string[]) {
+  return { tables: [table], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': keys } } };
+}
 
 describe('the workspace audit partition (7.106.00)', () => {
   it('a workspace accept\'s audit key is an audit key the guard names, and no other workspace row is', () => {
@@ -256,10 +260,8 @@ describe('audit rows (AUDIT#*) across every stack', () => {
 
   it('the MCP tokens API puts only its write audit rows: AUDIT#write#* in voc-projects, AUDIT#WS#* in voc-workspaces (8.00.00, G139)', () => {
     expect(partitionLimits('VocApiStack/GlobalMcpTokensApiRole')).toStrictEqual([
-      { tables: ['ProjectsTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#write#*'] } } },
-      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+      heldToPatterns('ProjectsTable', ['AUDIT#write#*']),
+      heldToPatterns('WorkspacesTable', ['AUDIT#WS#*']),
     ]);
   });
 
@@ -283,17 +285,14 @@ describe('audit rows (AUDIT#*) across every stack', () => {
 
   it('the logs API puts only a deployment clear\'s AUDIT#delete and its write audit rows in voc-aggregates (7.77.00, 8.00.00)', () => {
     expect(partitionLimits('VocApiStack/LogsLambdaRole')).toStrictEqual([
-      { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#write#*'] } } },
+      heldToPatterns('AggregatesTable', ['AUDIT#delete', 'AUDIT#write#*']),
     ]);
   });
 
   it('the feedback forms put only a deployment form\'s AUDIT#delete and the write audit in voc-aggregates and AUDIT#WS#* in voc-workspaces', () => {
     expect(partitionLimits('VocApiStack/FeedbackFormLambdaRole')).toStrictEqual([
-      { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#write#*'] } } },
-      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+      heldToPatterns('AggregatesTable', ['AUDIT#delete', 'AUDIT#write#*']),
+      heldToPatterns('WorkspacesTable', ['AUDIT#WS#*']),
     ]);
   });
 

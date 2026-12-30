@@ -125,6 +125,10 @@ lambda_client = boto3.client("lambda")
 
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 WEBSCRAPER_FUNCTION_NAME = os.environ.get("WEBSCRAPER_FUNCTION_NAME", "")
+# Every accepted write gets its write audit row (installed after the resolver, below), in the request's workspace or the
+# deployment's voc-aggregates (D4, G139, shared/write_audit.py), beside the lists' updated_by stamps and history rows;
+# an analysis names its job.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 
 #: Answers from a site that refuses plain HTTP clients (a bot wall or a rate limit): the
 #: caller's 400 with what to do instead, not the generic 500 "Failed to analyze URL" —
@@ -155,9 +159,6 @@ app = create_api_resolver()
 # the stored scraper configs (this module's shared secret and clients, read at each call).
 _request = ResolvedRoutes(app)
 app.use(middlewares=[_request.middleware])
-# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
-# (D4, G139, shared/write_audit.py), beside the lists' updated_by stamps and history rows; an analysis names its job.
-audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
 app.use(middlewares=[audit_writes])
 _request.clients = lambda: StoreClients(SECRETS_ARN, secretsmanager, ssm, put_secret_json, _aggregates)
 #: The plugin whose `configs` the scraper routes read and write (`webscraper_configs`): the one whose manifest declares

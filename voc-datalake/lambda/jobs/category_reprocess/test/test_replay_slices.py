@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.category_reprocess import handler
-from jobs.category_reprocess.test.test_handler import feedback_item, german_review_nlp
+from jobs.category_reprocess.test.test_handler import LATE_PARCEL_INSIGHTS, feedback_item, german_review_nlp
 from shared import reprocess_jobs as jobs
 from shared.converse import BedrockThrottlingError
 from shared.reprocess_slices import ReprocessSlice
@@ -284,8 +284,7 @@ class TestLineage:
 
 @pytest.mark.usefixtures('invoke_mock')
 class TestRawMode:
-    INSIGHTS: ClassVar[dict] = {'category': 'shipping', 'subcategory': 'late', 'urgency': 'high', 'sentiment_score': -0.5,
-                'direct_customer_quote': 'two weeks late', 'problem_summary': 'Late parcel'}
+    INSIGHTS: ClassVar[dict] = LATE_PARCEL_INSIGHTS
 
     @pytest.fixture(autouse=True)
     def nlp(self):
