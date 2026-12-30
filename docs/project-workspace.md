@@ -73,11 +73,16 @@ steps ("Generate personas first", "Write the PR/FAQ before the PRD"), and the pr
   (the job has not read anything yet), `0` for a hand-written document that cites none (else the reviews it cites).
   A legacy block's `evidence` is `null`: unknown, never 0.
 
-Each selected reference document reaches a PR/FAQ or PRD prompt as its first 3,000 characters, except the one the
-methodology puts upstream of the document being written (a PRD's PR/FAQ, `UPSTREAM` in `lambda/shared/methodology.py`):
-since 8.00.00 it keeps 24,000 characters when the `documents` surface's model has a window of at least 80,000 tokens, so
-the PRD reads the whole PR/FAQ, its FAQ included (`upstream_document_chars` in
-`lambda/jobs/document_generator/handler.py`).
+Since 8.00.00 the documents a model reads are budgeted by its context window, with no fixed per-document cap
+(`lambda/shared/prompt_budget.py`): (window − a reserve of the output plus 24,000 tokens, at least 40,000) × 0.5 × 4
+characters, 1,920,000 characters on Claude Sonnet 5.5 and Opus 5.5 (1,000,000 tokens each). A PR/FAQ or PRD prompt
+reads the document the methodology puts upstream of it (a PRD's PR/FAQ, `UPSTREAM` in `lambda/shared/methodology.py`)
+first and whole; the other selected reference documents each keep at most an equal share, with the feedback corpus, of
+what is left, and the feedback corpus takes the rest. A merge reads its documents, a research run its reference
+documents (an equal share with the corpus), the persona review the reviewed document, the walkthrough draft the PRD
+and PR/FAQ, and Validate's criteria the PRD the same way. A document is cut only when it alone passes its share, and
+the prompt then says so after it ("… is clipped for this prompt: its first N of M characters"), so the model does not
+judge it truncated. Each call's input tokens are on its `bedrock_usage` log line (`lambda/shared/usage_meter.py`).
 
 The document generator stores the final block on the PR/FAQ, PRD or prototype it writes (and in the job result,
 so `GET /projects/{id}/jobs/{job_id}` and MCP `projects_get_job` show it). The Documents tab shows a document's warnings under
