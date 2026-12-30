@@ -31,11 +31,14 @@ const BEFORE_THE_MOVE = {
 
 const panel = () => screen.findByRole('region', { name: "Erase one person's feedback" })
 
-function listing(jobs: readonly unknown[]) {
-  routeFetchApi({ 'GET /settings/erasure': () => ({ jobs, sources: [] }) })
+/** The panel drawn over `routes` (the list and the workspaces by default, `BEFORE_THE_MOVE`). */
+function drawn(routes: Parameters<typeof routeFetchApi>[0] = BEFORE_THE_MOVE) {
+  routeFetchApi(routes)
   renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
   return panel()
 }
+
+const listing = (jobs: readonly unknown[]) => drawn({ ...BEFORE_THE_MOVE, 'GET /settings/erasure': () => ({ jobs, sources: [] }) })
 
 async function startAuthorErasure(region: HTMLElement) {
   const user = userEvent.setup()
@@ -75,15 +78,13 @@ describe('ErasurePanel: the running erasure', () => {
   })
 
   it('on a 409 that names the running erasure, says that instead of the generic error', async () => {
-    routeFetchApi({
+    const region = await drawn({
       ...BEFORE_THE_MOVE,
       'POST /settings/erasure': () => {
         throw new ApiError(409, RUNNING_ERROR, undefined, undefined, undefined, undefined,
           { job_id: 'er_00000000abcd', started_at: '2026-12-30T09:40:09Z', phase: 'exports' })
       },
     })
-    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
-    const region = await panel()
     await startAuthorErasure(region)
     const alert = await within(region).findByRole('alert')
     expect(alert).toHaveTextContent(/^An erasure is running \(started .+, clearing exports\)$/)
@@ -91,12 +92,10 @@ describe('ErasurePanel: the running erasure', () => {
   })
 
   it('keeps the generic error for a 409 that names no erasure (an older server)', async () => {
-    routeFetchApi({
+    const region = await drawn({
       ...BEFORE_THE_MOVE,
       'POST /settings/erasure': () => { throw new ApiError(409, RUNNING_ERROR) },
     })
-    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
-    const region = await panel()
     await startAuthorErasure(region)
     expect(await within(region).findByRole('alert')).toHaveTextContent(`The erasure was not started: ${RUNNING_ERROR}`)
   })

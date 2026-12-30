@@ -413,23 +413,6 @@ def _marked(run: dict[str, Any], minutes_ago: int) -> None:
     run[exports.MARKED_AT] = (datetime.now(UTC) - timedelta(minutes=minutes_ago)).isoformat()
 
 
-@pytest.fixture
-def late_wait(monkeypatch):
-    """The real 16 minutes, and a sleep that moves the clock (time_machine) instead of waiting."""
-    import time_machine
-
-    monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 16 * 60)
-    with time_machine.travel(datetime.now(UTC), tick=True) as traveller:
-        slept: list[float] = []
-
-        def sleep(seconds: float) -> None:
-            slept.append(seconds)
-            traveller.shift(timedelta(seconds=seconds))
-
-        monkeypatch.setattr(exports, '_sleep', sleep)
-        yield slept
-
-
 def test_the_last_sweep_waits_past_an_export_s_timeout_and_removes_what_the_race_left(aws, late_wait):
     """Closed 10 minutes ago: the phase sweeps, sleeps the 6 minutes left in steps of at most 30 seconds (an export
     invocation writes its leftovers meanwhile), then sweeps every version and open upload once more; the lock is

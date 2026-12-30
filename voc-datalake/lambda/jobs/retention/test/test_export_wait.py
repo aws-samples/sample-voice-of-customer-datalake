@@ -26,27 +26,6 @@ from shared.digests import sha256_hex
 from shared.ws_repo import WorkspaceScope, ws_table
 
 
-@pytest.fixture
-def late_wait(monkeypatch):
-    """The real 16 minutes, and a sleep that records each call and moves the clock instead of waiting; each call also
-    runs ``on_sleep`` hooks (a test reads the job row there)."""
-    import time_machine
-
-    monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 16 * 60)
-    with time_machine.travel(datetime.now(UTC), tick=True) as traveller:
-        slept: list[float] = []
-        hooks: list[Any] = []
-
-        def sleep(seconds: float) -> None:
-            for hook in hooks:
-                hook()
-            slept.append(seconds)
-            traveller.shift(timedelta(seconds=seconds))
-
-        monkeypatch.setattr(exports, '_sleep', sleep)
-        yield slept, hooks
-
-
 def _active(aws: dict[str, Any]) -> None:
     aws['workspaces'].put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'active'})
 
@@ -66,7 +45,7 @@ def _erase_jane(aws: dict[str, Any], worker_context: Any) -> dict[str, Any]:
 def test_a_workspace_erasure_with_no_live_export_takes_no_sleep(aws, worker_context, late_wait, seeded):
     """The live failure: a person's erasure in a workspace with no queued or running export sleeps not at all and
     ends in one invocation; the export lock it took is freed and its job row says no wait."""
-    slept, _hooks = late_wait
+    slept = late_wait
     _active(aws)
     for export_id, status in seeded:
         _export(aws, WS, export_id, status)
@@ -84,7 +63,7 @@ def test_a_workspace_erasure_with_no_live_export_takes_no_sleep(aws, worker_cont
 def test_no_live_export_leaves_marked_at_unset_and_clear_does_not_wait(aws, late_wait):
     """``note_workspace`` on a workspace with only a completed export closes it (marked erased) without ``MARKED_AT``,
     and ``clear`` sweeps once, frees the export lock and sleeps not at all."""
-    slept, _hooks = late_wait
+    slept = late_wait
     _active(aws)
     _export(aws, WS, DONE, 'completed')
     run = runs.new_run({}, 'erase')
@@ -105,11 +84,16 @@ def test_a_workspace_erasure_with_a_running_export_still_waits_and_says_so(aws, 
     The live job er_01a2c65237b4 read ``support_audit_ids`` for 17 minutes: the last phase that recorded progress
     before ``exports``, whose wait wrote nothing to the row until it ended. Here the row's phase is set to that stale
     label first: from the wait's first sleep on it says ``exports``."""
-    slept, hooks = late_wait
+    slept = late_wait
     _active(aws)
     _export(aws, WS, RUNNING, 'running')
     seen: list[dict[str, Any]] = []
-    hooks.append(lambda: seen.append(dict(_job_row(aws))))
+    moving_sleep = exports._sleep
+
+    def read_the_row_then_sleep(seconds: float) -> None:
+        seen.append(dict(_job_row(aws)))
+        moving_sleep(seconds)
+
     real_clear = exports.clear
 
     def clear_after_a_stale_phase(run: dict[str, Any], *args: Any, **kwargs: Any) -> bool:
@@ -118,7 +102,8 @@ def test_a_workspace_erasure_with_a_running_export_still_waits_and_says_so(aws, 
                                       ExpressionAttributeValues={':stale': 'support_audit_ids'})
         return real_clear(run, *args, **kwargs)
 
-    with patch.object(handler.exports, 'clear', clear_after_a_stale_phase):
+    with patch.object(handler.exports, 'clear', clear_after_a_stale_phase), \
+            patch.object(exports, '_sleep', read_the_row_then_sleep):
         result = _erase_jane(aws, worker_context)
     assert result['status'] == 'completed'
     assert slept
@@ -147,7 +132,7 @@ def test_mark_erased_counts_the_queued_and_running_exports_it_marked(aws):
 def test_a_live_export_found_only_at_the_phase_s_own_close_starts_the_wait(aws, late_wait):
     """An export that started after the first close (its lock gone stale) and is marked by the phase's own close
     (step 1) sets ``MARKED_AT`` then: it is waited for too."""
-    slept, _hooks = late_wait
+    slept = late_wait
     _active(aws)
     run = runs.new_run({}, 'erase')
     exports.note_workspace(run, WorkspaceScope(WS), aws['aggregates'])

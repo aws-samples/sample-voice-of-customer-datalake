@@ -168,6 +168,24 @@ def no_late_export_sweep_wait(monkeypatch):
 
 
 @pytest.fixture
+def late_wait(monkeypatch):
+    """(8.00.00, G88) The real 16 minutes, and a sleep that records each call and moves the clock (time_machine) instead
+    of waiting (test_export_erasure.py, test_export_wait.py)."""
+    import time_machine
+
+    monkeypatch.setattr(exports, 'LATE_SWEEP_SECONDS', 16 * 60)
+    with time_machine.travel(datetime.now(UTC), tick=True) as traveller:
+        slept: list[float] = []
+
+        def sleep(seconds: float) -> None:
+            slept.append(seconds)
+            traveller.shift(timedelta(seconds=seconds))
+
+        monkeypatch.setattr(exports, '_sleep', sleep)
+        yield slept
+
+
+@pytest.fixture
 def invoke_mock():
     mock = MagicMock()
     with patch.object(handler, 'invoke_lambda_async', mock):
