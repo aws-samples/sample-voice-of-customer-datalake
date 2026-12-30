@@ -27,7 +27,7 @@ from shared.aws import get_cognito_idp_client as _cognito
 from shared.exceptions import ConfigurationError
 from shared.logging import logger
 from shared.model_profile import E2E_GROUP
-from shared.project_access import ACTING_SUBJECT_CLAIM, ADMIN_GROUP
+from shared.project_access import ACTING_SUBJECT_CLAIM, ADMIN_GROUP, AGENT_WORKSPACE_CLAIM
 from shared.request_workspace import is_current_member
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD
@@ -36,8 +36,9 @@ USERS_GROUP: Final = 'users'
 #: The workspace a plan was approved in (META ``workspace_id``), for the step's domain calls: not a claim, the plan
 #: step sends it as their ``X-Workspace-Id`` header (stream/src/assistant/tools/internal-api.ts), and a domain route
 #: that has moved into its workspace (so far the resolved problems; the rest in phases 2 and 3) resolves the approver's
-#: membership there (lambda/shared/request_workspace.py).
-WORKSPACE_CLAIM: Final = 'voc:workspace'
+#: membership there (lambda/shared/request_workspace.py). The same claim names an agent run's workspace, the one the
+#: projects' gate lets that agent act in (shared/project_access.py ``AGENT_WORKSPACE_CLAIM``).
+WORKSPACE_CLAIM: Final = AGENT_WORKSPACE_CLAIM
 _GROUPS_PAGE: Final = 60
 
 

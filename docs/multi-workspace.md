@@ -902,8 +902,10 @@ answered by another account, or unreadable; to turn the switch off on purpose, d
 
 **Request flow.** With the seam on, a projects request without `X-Workspace-Id` is `409 workspace_required`. The access
 gate decides from the workspace's membership (`shared/workspace.py` `membership_of`): the admin bypass is the workspace
-admin's, never the deployment's `admins`; `public` means the workspace's members; a viewer caps at view; a non-member
-or an agent gets the one 404 before any read; a removed member loses access within the 30 s membership cache. Project
+admin's, never the deployment's `admins`; `public` means the workspace's members; a viewer caps at view; a non-member,
+or an agent of another workspace's run or of the deployment's, gets the one 404 before any read (an agent running in
+the workspace, its `voc:workspace` claim naming it, acts as its owner's membership there, at most an editor, and keeps
+edit on the projects it created: `shared/project_access.py` `workspace_admits`, 8.00.00); a removed member loses access within the 30 s membership cache. Project
 members and a new owner must be current members (a strongly consistent `MEMBER#` read; 400 otherwise). Id-only readers
 (review links, an MCP pin, `require_viewable_pin`) take the workspace from the claim or routing row, then check it is
 active. The product-doc extractor takes a `ws/` upload only when the claim names the key's workspace and it is active,

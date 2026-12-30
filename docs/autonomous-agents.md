@@ -919,6 +919,18 @@ Node executors call the existing Projects and Memory APIs with synthetic API Gat
 same delegation model as MCP tokens. So every project permission check stays in the Projects API, and the agent
 runtime roles hold **no projects-table grant at all**.
 
+**In a workspace** (8.00.00: Autonomous Product is seeded in every workspace, and plan mode runs it there): a
+workspace's run also carries its workspace, the claim `voc:workspace` (the run's bound scope,
+`agents/principal.py` `agent_claims`), sent as `X-Workspace-Id`. The Projects API decides the agent there from its
+owner's membership of that workspace (capped at editor), only when the claim names the workspace the request
+resolved (`shared/project_access.py` `workspace_admits`): the agent creates and works on that workspace's projects
+under the same rules as in the deployment (it keeps edit on the projects it created; never admin), and an agent of
+another workspace, or the deployment's, gets nothing there (403 on a create, the one 404 on a project; D8). Its new
+project goes to the handoff target (the dominant category's first owner) when that person is an editor or admin of
+the workspace, else to the agent's own owner, and only the workspace's members become its editors
+(`api/projects.py` `_agent_owner_in_scope`). Before 8.00.00's fix every workspace run failed at "Choose or create
+the project" with 403 "Only a member of this workspace can create a project here: an agent cannot".
+
 A PR/FAQ or PRD step (`write_prfaq`, `write_prd`, `revise_document`), and since 8.00.00 a custom step (`custom_llm`)
 that saves its answer as a custom document in the project, is autonomous AI writing: the Projects API refuses it
 unless the agent's owner, and the project's owner when that is someone else, work **AI-driven**

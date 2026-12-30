@@ -78,7 +78,7 @@ class TestCallerDataclass:
 
         assert dataclasses.asdict(caller) == {
             'subject': 's', 'is_admin': False, 'username': '', 'email': '', 'delegated': False,
-            'agent_id': '', 'agent_owner_sub': '', 'agent_editor_subs': (),
+            'agent_id': '', 'agent_owner_sub': '', 'agent_editor_subs': (), 'agent_workspace': '',
         }
         assert pa.owner_attributes(caller) == {
             'owner_sub': 's', 'owner_username': '', 'owner_email': '',

@@ -549,8 +549,9 @@ def _count_project_children(project_id: object, workspace: WorkspaceScope | None
     return persona_count, document_count
 
 
-#: The create's refusal in a workspace of a caller its gate would not admit (an agent).
-AGENT_CREATE_REFUSED = 'Only a member of this workspace can create a project here: an agent cannot'
+#: The create's refusal in a workspace of a caller its gate would not admit there: an agent of another workspace's run,
+#: or of the deployment's (an agent acts only in its own run's workspace, project_access.py ``workspace_admits``; D8).
+AGENT_CREATE_REFUSED = 'An agent can create a project only in the workspace it runs in'
 #: The create's refusal of a workspace's viewer (docs/multi-workspace.md, "Roles": a viewer reads, an editor writes).
 CREATE_NEEDS_AN_EDITOR = 'Creating a project needs the editor or admin role in this workspace'
 
@@ -573,10 +574,15 @@ def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | No
     once with a fresh one. ``membership`` (since 7.101.00) is the caller's of
     that workspace (None for the deployment), checked before anything is
     written: the answer's sharing fields are decided in the project's scope.
-    In a workspace a caller the gate would not admit there (an agent: no agent
-    runs in a workspace, 3g3-a's owner decision 1; or no role) is refused
-    before anything is written, and so is a viewer, who reads only (since
-    7.103.00, 3h-S3a; both 403).
+    In a workspace a caller the gate would not admit there (an agent of another
+    workspace's run or of the deployment's, or no role) is refused before
+    anything is written, and so is a viewer, who reads only (since 7.103.00,
+    3h-S3a; both 403). An agent running in the workspace (8.00.00: the seeded
+    Autonomous Product agent runs in every workspace) creates there as its
+    owner's membership, capped at editor; its project goes to a handoff target
+    who writes there, else to the agent's own owner
+    (``_agent_owner_in_scope``), and only the workspace's members become its
+    editors.
     """
     project_access.require_membership(caller, workspace=workspace, membership=membership)
     if membership is not None and not project_access.workspace_admits(caller, membership):
@@ -586,7 +592,7 @@ def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | No
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     if caller.agent_id:
-        sharing = _agent_created_sharing(caller)
+        sharing = _agent_created_sharing(caller, workspace=workspace)
     elif caller.delegated or not caller.subject:
         # An MCP credential acts for its minter but never owns anything.
         raise AuthorizationError('Only a signed-in user can create a project')
@@ -669,18 +675,33 @@ def _validated_purpose(value: object) -> str:
     return purpose
 
 
-def _agent_created_sharing(caller: Caller) -> dict:
-    """Owner identity, editor members and provenance for an agent-created project.
+def _agent_owner_in_scope(caller: Caller, owner_sub: str, workspace: WorkspaceScope | None) -> str:
+    """Who owns an agent's new project in ``workspace``: the handoff target ``owner_sub`` when it is the agent's own
+    owner or, in a workspace, holds an editing role there (as an owner transfer requires, ``OWNER_NEEDS_AN_EDITOR``),
+    else the agent's own owner, whose membership writes there (``create_project`` checked it): a category owner who is
+    not the workspace's member would own a project the gate gives them nothing on. The deployment's: ``owner_sub``."""
+    if workspace is None or owner_sub == caller.subject or workspace_role(workspace, owner_sub) in EDITING_ROLES:
+        return owner_sub
+    logger.warning("Handing an agent's new project to its own owner: the handoff target does not write in this workspace")
+    return caller.subject
+
+
+def _agent_created_sharing(caller: Caller, *, workspace: WorkspaceScope | None) -> dict:
+    """Owner identity, editor members and provenance for an agent-created project in ``workspace`` (None for the
+    deployment's).
 
     Every identity is resolved through Cognito (enabled users only), never
     taken from a claim's display fields. An unresolvable editor is skipped —
     one departed category owner must not fail the run — but an unresolvable
-    OWNER refuses the create, since ownership must land on a real user.
+    OWNER refuses the create, since ownership must land on a real user. In a
+    workspace the owner is ``_agent_owner_in_scope``'s, and an editor who is not
+    the workspace's member is skipped too (its members only, as a member add).
     """
     try:
         owner_sub = project_access.agent_project_owner_sub(caller)
     except ValueError as exc:
         raise AuthorizationError('This agent has no owner to create a project for') from exc
+    owner_sub = _agent_owner_in_scope(caller, owner_sub, workspace)
     try:
         owner = _new_owner_identity(owner_sub)
     except NotFoundError as exc:
@@ -688,8 +709,13 @@ def _agent_created_sharing(caller: Caller) -> dict:
     now = now_iso()
     added_by = f'{project_access.AGENT_SUBJECT_PREFIX}{caller.agent_id}'
     members: dict[str, dict] = {}
+    in_scope = (set(caller.agent_editor_subs) if workspace is None or not caller.agent_editor_subs
+                else workspace_members(workspace, caller.agent_editor_subs))
     for sub in caller.agent_editor_subs:
         if sub == owner_sub:
+            continue
+        if sub not in in_scope:
+            logger.warning("Skipping an editor of an agent-created project who is not this workspace's member")
             continue
         try:
             editor = _resolve_user(sub)

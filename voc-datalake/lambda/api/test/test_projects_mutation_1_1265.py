@@ -568,7 +568,7 @@ class TestCreateProject:
                    'created_by_agent': 'agent-1'}
         with patch.object(projects, '_agent_created_sharing', return_value=sharing) as shared:
             result = projects.create_project({}, agent, workspace=None, membership=None)
-        shared.assert_called_once_with(agent)
+        shared.assert_called_once_with(agent, workspace=None)
         item = table.put_item.call_args.kwargs['Item']
         assert item['owner_sub'] == 'target'
         assert item['created_by_agent'] == 'agent-1'
@@ -604,7 +604,7 @@ class TestAgentCreatedSharing:
         with patch.object(projects, '_new_owner_identity', return_value={'username': 'tn', 'email': 't@x'}) as owner, \
                 patch.object(projects, '_resolve_user', side_effect=resolve) as users, \
                 patch.object(projects, 'now_iso', return_value='NOW'):
-            sharing = projects._agent_created_sharing(self.AGENT)
+            sharing = projects._agent_created_sharing(self.AGENT, workspace=None)
         owner.assert_called_once_with('target')
         assert users.call_args_list == [call('gone'), call('editor-1')]
         assert sharing == {
@@ -620,13 +620,13 @@ class TestAgentCreatedSharing:
     def test_an_agent_without_an_owner_is_refused_before_any_lookup(self):
         with patch.object(projects, '_new_owner_identity') as owner, \
                 pytest.raises(AuthorizationError, match=r'^This agent has no owner to create a project for$'):
-            projects._agent_created_sharing(Caller(subject='', delegated=True, agent_id='agent-1'))
+            projects._agent_created_sharing(Caller(subject='', delegated=True, agent_id='agent-1'), workspace=None)
         owner.assert_not_called()
 
     def test_an_inactive_owner_is_refused(self):
         with patch.object(projects, '_new_owner_identity', side_effect=NotFoundError('User not found')), \
                 pytest.raises(ValidationError, match=r'^The project owner is not an active user$'):
-            projects._agent_created_sharing(self.AGENT)
+            projects._agent_created_sharing(self.AGENT, workspace=None)
 
 
 # ---------------------------------------------------------------------------

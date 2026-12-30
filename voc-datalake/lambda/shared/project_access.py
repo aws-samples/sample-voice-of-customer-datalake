@@ -40,6 +40,10 @@ as claims the agents runtime sets on a direct (IAM-authorised) invoke:
 - keep EDIT on the projects it created (``created_by_agent`` equals its agent
   id) even though its acting owner is not a member of them.
 
+A run of a workspace's agent also carries ``voc:workspace`` (``AGENT_WORKSPACE_CLAIM``), the run's own workspace (the
+runtime's bound scope, agents/principal.py ``agent_claims``): the one workspace where the agent may act, under the same
+rules (as its owner, never admin, at most editor). Without that claim an agent acts in no workspace.
+
 API Gateway builds ``requestContext.authorizer.claims`` from the verified JWT
 alone, so none of these claims can be produced by a browser.
 
@@ -50,8 +54,11 @@ route resolved and hands in as a ``WorkspaceMembership``: its admin bypass is
 the workspace's admin role (a platform admin's audited entry included), never
 the deployment's ``admins``; ``public`` means the workspace's members; the
 owner and the members map count only while the person is still a member, the
-workspace's viewer role caps them at view; a non-member and an agent get
-nothing. The projects API's routes pass it for a request inside a workspace once
+workspace's viewer role caps them at view; a non-member, and an agent of
+another workspace (or of none), get nothing. An agent running in that workspace
+acts as its owner's membership there (capped at editor) and keeps edit on the
+projects it created there, as in the deployment (8.00.00: the seeded Autonomous
+Product agent runs in every workspace). The projects API's routes pass it for a request inside a workspace once
 the projects' switch is on (``-c workspacesNative``, detected when unset: on for
 a new deployment, off for an existing one).
 """
@@ -135,6 +142,10 @@ SYNTHETIC_SUBJECT_PREFIXES: Final = (DELEGATED_SUBJECT_PREFIX, AGENT_SUBJECT_PRE
 AGENT_OWNER_CLAIM: Final = 'voc:agent_owner_sub'
 AGENT_EDITORS_CLAIM: Final = 'voc:agent_editor_subs'  # comma-separated subs
 MAX_AGENT_EDITORS: Final = 10
+#: The run's own workspace, on an ``agent:`` principal of a workspace's run (agents/principal.py ``agent_claims``; the
+#: claim plans carry too, agents/plan_identity.py ``WORKSPACE_CLAIM``). Honoured ONLY for an ``agent:`` subject: the one
+#: workspace the agent's project access is decided in (``workspace_admits``).
+AGENT_WORKSPACE_CLAIM: Final = 'voc:workspace'
 # META attribute recording the agent that created a project. Written only by
 # create_project for an agent principal; update_project's allowlist never sets it.
 CREATED_BY_AGENT_ATTRIBUTE: Final = 'created_by_agent'
@@ -192,6 +203,8 @@ class Caller:
     agent_id: str = ''
     agent_owner_sub: str = ''
     agent_editor_subs: tuple[str, ...] = ()
+    #: The workspace the agent's run belongs to (``AGENT_WORKSPACE_CLAIM``), '' for the deployment's run.
+    agent_workspace: str = ''
 
 
 class WorkspaceMembershipError(NotPerWorkspaceError):
@@ -231,10 +244,14 @@ _WORKSPACE_ROLES: Final = frozenset({ROLE_VIEWER, ROLE_EDITOR, ROLE_ADMIN})
 
 def workspace_admits(caller: Caller, membership: WorkspaceMembership) -> bool:
     """Whether a workspace's project may be decided for ``caller`` at all: a member there (``membership`` names one
-    of the workspace's roles; anything else is no membership), and not an agent (no agent runs in a workspace:
-    3g3-a's owner decision 1, revisited with 3g3-r). The one predicate of the gate's early 404 and the policy."""
+    of the workspace's roles; anything else is no membership; an agent's is its owner's, capped at editor), and, for
+    an agent, only in its own run's workspace (``Caller.agent_workspace``: since 8.00.00 a workspace's agents run in
+    it, so an agent of another workspace, or of the deployment, gets nothing here, D8). The one predicate of the
+    gate's early 404 and the policy."""
     role = membership.role
-    return isinstance(role, str) and role in _WORKSPACE_ROLES and not caller.agent_id
+    if not isinstance(role, str) or role not in _WORKSPACE_ROLES:
+        return False
+    return not caller.agent_id or caller.agent_workspace == membership.scope.ws
 
 
 def admin_bypass(caller: Caller, membership: WorkspaceMembership | None) -> bool:
@@ -465,6 +482,7 @@ def _agent_caller(claims: Mapping[str, Any], agent_id: str) -> Caller:
         agent_id=agent_id,
         agent_owner_sub=_human_sub(claim_text(claims, AGENT_OWNER_CLAIM)),
         agent_editor_subs=tuple(editors[:MAX_AGENT_EDITORS]),
+        agent_workspace=claim_text(claims, AGENT_WORKSPACE_CLAIM),
     )
 
 
@@ -551,15 +569,16 @@ def _base_role(meta: Mapping[str, Any], caller: Caller) -> str | None:
 def _workspace_role(meta: Mapping[str, Any], caller: Caller, membership: WorkspaceMembership) -> str | None:
     """The caller's role on a workspace's project, from their membership of that workspace. In this order:
 
-    1. a non-member, or an agent (``workspace_admits``), gets nothing, whatever the project says: the deployment's
-       ``admins`` group, ``public``, the owner or a members entry of someone since removed from the workspace, and
-       ``created_by_agent``;
+    1. a non-member, or an agent of another run's scope (``workspace_admits``), gets nothing, whatever the project
+       says: the deployment's ``admins`` group, ``public``, the owner or a members entry of someone since removed from
+       the workspace, and ``created_by_agent``;
     2. the owner;
     3. the workspace's admin role (its admin bypass);
-    4. on a ``public`` project, an editor (public means the workspace's members);
-    5. the members map;
-    6. the workspace's viewer role is a project viewer ("Roles": a viewer reads the projects shared with them and
-       comments on their documents, the VIEW routes of ``_ROUTE_OVERRIDES``), so it caps whatever 2 to 5 gave at
+    4. the agent that created the project (``created_by_agent``), an editor, as in the deployment;
+    5. on a ``public`` project, an editor (public means the workspace's members);
+    6. the members map;
+    7. the workspace's viewer role is a project viewer ("Roles": a viewer reads the projects shared with them and
+       comments on their documents, the VIEW routes of ``_ROUTE_OVERRIDES``), so it caps whatever 2 to 6 gave at
        viewer.
 
     A delegated credential is then capped at editor by ``resolve_access``, as in the deployment.
@@ -570,6 +589,8 @@ def _workspace_role(meta: Mapping[str, Any], caller: Caller, membership: Workspa
     role = _owner_role(meta, caller)
     if role is None and _holds_admin_bypass(caller, membership):
         role = ROLE_ADMIN
+    if role is None and caller.agent_id and meta.get(CREATED_BY_AGENT_ATTRIBUTE) == caller.agent_id:
+        role = ROLE_EDITOR
     if role is None and project_visibility(meta) == VISIBILITY_PUBLIC:
         role = ROLE_EDITOR
     if role is None:

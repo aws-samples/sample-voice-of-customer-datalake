@@ -1061,7 +1061,8 @@ def api_list_projects():
 @app.post("/projects")
 @tracer.capture_method
 def api_create_project():
-    """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent).
+    """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent of
+    another run's scope).
     With the projects' switch off (an existing deployment before its migration) one asked from a workspace other than
     default is refused on the server, 400 (shared/project_request_scope.py ``refuse_project_create_elsewhere``): it
     would land in the deployment's rows."""

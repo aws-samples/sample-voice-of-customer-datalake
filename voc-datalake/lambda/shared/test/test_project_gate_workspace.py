@@ -3,7 +3,9 @@
 A workspace's project is decided from the caller's membership of THAT workspace, as the request resolved it
 (shared/workspace.py ``resolve_workspace``, handed to the gate by ``membership_of`` as a ``WorkspaceMembership``):
 
-* a non-member, and an agent, get nothing: the one 404 a missing project gets, before any read;
+* a non-member, and an agent of another run's workspace (or of none), get nothing: the one 404 a missing project
+  gets, before any read; an agent running in the workspace acts as its owner's membership, at most as an editor, and
+  keeps edit on what it created (8.00.00);
 * the owner manages; then the workspace's admin role is the admin bypass (the deployment's ``admins`` group grants
   nothing there); then ``public`` means the workspace's members; then the project's members map;
 * the workspace's viewer role caps every role at view; a delegated credential acts at most as an editor;
@@ -193,15 +195,52 @@ def test_a_delegated_credential_cannot_manage():
         _gate(_meta, Caller(subject=OWNER, delegated=True), 'admin', pa.LEVEL_MANAGE)
 
 
+@pytest.mark.parametrize('run_workspace', ['', B.ws], ids=['the-deployments-run', 'another-workspaces-run'])
 @pytest.mark.parametrize('ws_role', WS_ROLES)
-def test_an_agent_reaches_no_workspace_project(ws_role):
-    agent = Caller(subject=OWNER, delegated=True, agent_id='ag_1')
+def test_an_agent_of_another_run_scope_reaches_no_workspace_project(ws_role, run_workspace):
+    """D8: an agent acts only in its own run's workspace, whatever its owner may do there."""
+    agent = Caller(subject=OWNER, delegated=True, agent_id='ag_1', agent_workspace=run_workspace)
     for meta in ({**_meta(), pa.CREATED_BY_AGENT_ATTRIBUTE: 'ag_1'}, _meta('public')):
         assert _role(meta, agent, ws_role) is None
     read = MagicMock(return_value=_meta('public'))
     with pytest.raises(NotFoundError, match=r'^Project not found$'):
         _gate(read, agent, ws_role)
     read.assert_not_called()
+
+
+@pytest.mark.parametrize(('sub', 'ws_role', 'meta', 'expected'), [
+    (OWNER, 'editor', _meta(), pa.ROLE_EDITOR),  # its owner owns it: capped at editor, never manage
+    (EDITOR, 'editor', _meta(), pa.ROLE_EDITOR),
+    (STRANGER, 'editor', _meta('public'), pa.ROLE_EDITOR),
+    (STRANGER, 'editor', {**_meta(), pa.CREATED_BY_AGENT_ATTRIBUTE: 'ag_1'}, pa.ROLE_EDITOR),  # what it created
+    (STRANGER, 'editor', {**_meta(), pa.CREATED_BY_AGENT_ATTRIBUTE: 'ag_2'}, None),  # another agent's
+    (STRANGER, 'editor', _meta(), None),
+    (STRANGER, 'viewer', {**_meta(), pa.CREATED_BY_AGENT_ATTRIBUTE: 'ag_1'}, pa.ROLE_VIEWER),  # a viewer owner caps it
+    (STRANGER, None, {**_meta(), pa.CREATED_BY_AGENT_ATTRIBUTE: 'ag_1'}, None),  # its owner left the workspace
+], ids=['owner', 'member', 'public', 'created-by-it', 'created-by-another', 'private', 'viewer-cap', 'owner-left'])
+def test_an_agent_running_in_the_workspace_acts_as_its_owners_membership(sub, ws_role, meta, expected):
+    """The live 8.00.00 failure: the seeded Autonomous Product agent runs in every workspace. In its own run's
+    workspace it is decided as in the deployment: as its owner, at most an editor, keeping edit on what it created."""
+    agent = Caller(subject=sub, delegated=True, agent_id='ag_1', agent_workspace=A.ws)
+    assert _role(meta, agent, ws_role) == expected
+    if expected is not None:
+        assert _gate(MagicMock(return_value=meta), agent, ws_role).role == expected
+
+
+def test_an_agent_running_in_the_workspace_never_manages():
+    """Never admin: its owner's admin role there is capped at editor, so no manage."""
+    agent = Caller(subject=OWNER, delegated=True, agent_id='ag_1', agent_workspace=A.ws)
+    with pytest.raises(AuthorizationError, match='manage'):
+        _gate(MagicMock(return_value=_meta()), agent, 'admin', pa.LEVEL_MANAGE)
+
+
+def test_an_agents_run_workspace_comes_from_its_claim_only():
+    """``voc:workspace`` is read for an ``agent:`` subject only: a person's or an MCP token's carries no run scope."""
+    claims = {pa.AGENT_WORKSPACE_CLAIM: A.ws, pa.ACTING_SUBJECT_CLAIM: OWNER}
+    assert pa.caller_from_claims({'sub': 'agent:ag_1', **claims}, []).agent_workspace == A.ws
+    assert pa.caller_from_claims({'sub': 'agent:ag_1', pa.ACTING_SUBJECT_CLAIM: OWNER}, []).agent_workspace == ''
+    assert pa.caller_from_claims({'sub': OWNER, **claims}, []).agent_workspace == ''
+    assert pa.caller_from_claims({'sub': 'mcp:tok', **claims}, []).agent_workspace == ''
 
 
 # ── Tombstones ───────────────────────────────────────────────────────────────

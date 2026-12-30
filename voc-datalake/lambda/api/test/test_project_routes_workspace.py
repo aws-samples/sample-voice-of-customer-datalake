@@ -6,7 +6,8 @@ by every other suite of the API). These cases turn ``RESOLVE`` on and prove the 
 in moto, two workspaces, A (``alderbrook``) and B (``bramblewood``), each with a project, and a deployment project
 beside them. A's member sees A's projects only; B's member gets, for A's project, exactly the 404 of an id that
 exists nowhere, on every threaded route; the deployment's ``admins`` group grants nothing in A; A's viewer reads and
-does not write; a project's members and owner are A's members only; an agent creates nothing in A; and every route
+does not write; a project's members and owner are A's members only; an agent of no run in A creates nothing there
+(an agent running in A: test_project_agent_workspace.py); and every route
 the seam does not reach yet is refused by name in a workspace, never served from the deployment's rows.
 
 The routes stay in cross_workspace_pending.py: in production they act deployment-wide until the flip.
@@ -49,7 +50,7 @@ VI = {'sub': 'sub-vi', 'cognito:username': 'vi', 'cognito:groups': '[admins, use
 BEA = {'sub': 'sub-bramblewood-bea', 'cognito:username': 'bramblewood-bea', 'cognito:groups': 'users'}  # B's admin
 #: In the deployment's ``admins``, no workspace's member.
 DEPLOYMENT_ADMIN = {'sub': 'sub-dan', 'cognito:username': 'dan', 'cognito:groups': '[admins, users]'}
-#: An agent acting for A's editor.
+#: An agent acting for A's editor, of a run that names no workspace (the deployment's): it acts in no workspace.
 AGENT = {'sub': 'agent:agent-1', 'voc:acting_subject': 'sub-ed'}
 OUTSIDER = 'sub-otto'  # a real account, in no workspace
 
