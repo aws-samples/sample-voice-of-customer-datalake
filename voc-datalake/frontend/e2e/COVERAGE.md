@@ -129,5 +129,5 @@ CHANGELOG from 5.00.00 to 5.34.00. Update this file in the same change as a new 
 | Unsaved-changes guard | unsaved-guard |
 | Security probes (CORS, SSRF, error bodies, admin gates) | security-probes |
 | GET of every endpoint | api-sweep |
-| Ops: Lambda sizing, queues, alarms | ops-capacity, ops-postdeploy |
+| Ops: Lambda sizing, queues, alarms, a deleted workspace's orphans | ops-capacity, ops-postdeploy, ops-workspace-orphans |
 | Cleanup proof for every ledger kind | cleanup |

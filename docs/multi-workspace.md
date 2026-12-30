@@ -788,7 +788,10 @@ of the workspace, every key the workspace's).
      is reported per sweep, counts only (`verified` on the job row; on a completion, every sweep at 0 on the
      `completed` audit row). Anything found reruns the sweeps once, then fails the job, naming the checks (never a key).
      Then the platform's `completed` audit row (counts, no content) and the job ends `completed`. A key no sweep names
-     (a writer that lists nothing) stays beyond it.
+     (a writer that lists nothing) stays beyond it. To look for one after a delete, the read-only ops probe
+     `frontend/e2e/tests/ops-workspace-orphans.spec.ts` (8.00.00, G109; `E2E_OPS=1 E2E_ORPHAN_WORKSPACE=<ws id>`)
+     Scans every table the delete worker names for keys that name the workspace, lists its buckets' versions under
+     `ws/{ws}/` and its credentials path, and fails on anything but what the delete keeps.
    - **A late upload** (8.00.00): an S3 import link minted just before the delete lives 15 minutes, and S3 checks its
      expiry when the PUT starts, so a long upload can land after the import bucket's sweep and the verify. The import
      trigger refuses to ingest it (the workspace is not active) and, when the workspace's `META` reads `deleting` or is

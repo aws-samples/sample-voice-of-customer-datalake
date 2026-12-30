@@ -348,7 +348,7 @@ mock (`E2E_MOCK=1`, no login, user step skipped); the header comment has the com
 
 ## Ops checks (read-only, `E2E_OPS=1` only)
 
-`playwright.ops.config.ts` runs `tests/ops-capacity.spec.ts` and `tests/ops-postdeploy.spec.ts` with the operator's ambient AWS credentials (no browser login, no writes, nothing to clean up): list/describe/get calls and Logs Insights queries only, through `lib/aws.ts` and `lib/ops.ts`. Window: `E2E_OPS_SINCE=<ISO time>` (e.g. the deploy) to now, else the last `E2E_OPS_HOURS` hours (default 24).
+`playwright.ops.config.ts` runs `tests/ops-capacity.spec.ts`, `tests/ops-postdeploy.spec.ts` and `tests/ops-workspace-orphans.spec.ts` with the operator's ambient AWS credentials (no browser login, no writes, nothing to clean up): list/describe/get calls and Logs Insights queries only, through `lib/aws.ts` and `lib/ops.ts`. Window: `E2E_OPS_SINCE=<ISO time>` (e.g. the deploy) to now, else the last `E2E_OPS_HOURS` hours (default 24).
 
 ```bash
 E2E_OPS=1 E2E_OPS_SINCE=2026-10-07T08:00:00Z npx playwright test -c playwright.ops.config.ts
@@ -356,6 +356,7 @@ E2E_OPS=1 E2E_OPS_SINCE=2026-10-07T08:00:00Z npx playwright test -c playwright.o
 
 - `ops-capacity`: every `voc-*` Lambda within the sizing policy (peak memory ≤ 60 % of MemorySize; CPU, the worse of the weighted and the p95 share over calls ≥ 100 ms, ≤ 60 %; fewer than 20 such calls is "insufficient data", and a size pinned by Power Tuning waives the CPU rule), using the same evaluator as `voc-datalake/scripts/capacity/capacity-query.sh` (`voc-datalake/lib/sizing/capacity.ts`). Unmeasured functions are printed and attached as an annotation. Evidence: `ops-capacity.json`.
 - `ops-postdeploy`: failure queues empty, `voc-*` alarms OK, the feedback processor's event-source mapping at 10 records / 5 s and enabled, 0 ERROR lines from the memory workers, the custom metrics `FlexFallback`, `ModelFallback` and `AssistantSessionWriteFailed` at 0, and the API stage serving exactly the API definition's methods (a retired route not served; it reads `E2E_API` for the API id and stage). One test per check. Evidence: `ops-postdeploy-*.json`.
+- `ops-workspace-orphans` (8.00.00, G109; only with `E2E_ORPHAN_WORKSPACE=<ws id>`, a workspace whose hard delete completed): every table and bucket the delete worker names (`voc-workspace-delete`'s `*_TABLE` and `*_BUCKET`) and its credentials path hold nothing of the workspace but what the delete keeps by design (its audit trail and tombstones, the job row, the slug guard, the inbox claim, the MCP audit trails). It Scans every swept table once (filtered, keys only). Evidence: the attachment `workspace-orphans.txt`.
 
 See docs/lambda-sizing.md for the policy.
 
