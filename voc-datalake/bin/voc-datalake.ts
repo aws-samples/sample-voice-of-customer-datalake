@@ -19,6 +19,9 @@ import {
   PROJECTS_TTL_CONTEXT, parseProjectsTtl, projectsTtlEnabled, writeProjectsTtlRecord,
 } from '../lib/utils/projects-ttl';
 import { resolveProjectsTtl } from '../lib/utils/projects-ttl-detect';
+import {
+  RETIRED_SECRETS_CONTEXT, parseRetiredSecrets, resolveRetiredSecrets, retiredSecretsKept, writeRetiredSecretsRecord,
+} from '../lib/utils/retired-secrets';
 import { VocWebSearchStack } from '../lib/stacks/web-search-stack';
 import {
   AnthropicUseCaseSchema, AnthropicUseCaseConfig, BedrockModelAgreements, ModelAgreementRetrySchema,
@@ -153,6 +156,9 @@ if (workspacesNativeAsk.unrecorded) console.warn(`⚠️  ${unrecordedNote(deplo
 // voc-projects' TTL as the operator gave it (lib/utils/projects-ttl.ts): a typo fails here; not given (undefined), it is
 // detected before any stack is built (lib/utils/projects-ttl-detect.ts, at the end of this file).
 const projectsTtlGiven = parseProjectsTtl(app.node.tryGetContext(PROJECTS_TTL_CONTEXT));
+// The secrets 8.00.00 retires, kept only for an existing deployment's upgrade (lib/utils/retired-secrets.ts): detected
+// the same way when not given.
+const retiredSecretsGiven = parseRetiredSecrets(app.node.tryGetContext(RETIRED_SECRETS_CONTEXT));
 // The engineering agents' scope (lib/utils/engineering-workspace.ts, docs/multi-workspace.md 3g3-c): `default`, or the
 // default workspace's id from the migration's cut-over on. Decided the same way, against the same file's per-prefix
 // record; the grants read the same answer from the context where each is built (engineeringWorkspaceOf).
@@ -274,6 +280,9 @@ function buildCoreStack(webSearchStack: VocWebSearchStack | undefined, workspace
   // voc-projects' TTL as deployed (lib/utils/projects-ttl.ts, 8.00.00, G123): "true" or "false" in SSM, which a later
   // synth given no -c enableProjectsTtl reads back (below), so a new deployment's TTL stays on and an existing one's off.
   writeProjectsTtlRecord(coreStack, deploymentPrefix, projectsTtlEnabled(app.node));
+  // Whether it keeps the retired secrets, as deployed (lib/utils/retired-secrets.ts): a new deployment's "false" keeps
+  // its later deploys from building them once its VocCoreStack exists.
+  writeRetiredSecretsRecord(coreStack, deploymentPrefix, retiredSecretsKept(app.node));
   // The Bedrock model agreements / Marketplace subscriptions, on every deployment
   // (no flag), best effort: every allowlisted Claude model in the app region, and
   // the persona-avatar image model. Hosted by Core because it always exists, deploys
@@ -520,14 +529,17 @@ void checkDeployRegion({ ...recordCheck, given: app.node.tryGetContext(REGION_CO
   const engineeringNote = await checkEngineeringWorkspaceRecord({ ...recordCheck, id: engineeringWorkspace.id },
     readers.record);
   const projectsTtl = await resolveProjectsTtl({ ...recordCheck, given: projectsTtlGiven }, readers);
-  return { resolved, projectsTtl, notes: [resolved.note, engineeringNote, projectsTtl.note] };
-}).then(({ resolved, projectsTtl, notes }) => {
+  const retiredSecrets = await resolveRetiredSecrets({ ...recordCheck, given: retiredSecretsGiven }, readers);
+  return { resolved, projectsTtl, retiredSecrets,
+    notes: [resolved.note, engineeringNote, projectsTtl.note, retiredSecrets.note] };
+}).then(({ resolved, projectsTtl, retiredSecrets, notes }) => {
   for (const note of notes) if (note !== undefined) console.warn(`⚠️  ${note}`);
   // Every reader of the context (the API stack's projectsPerWorkspace, a fixture's own workspacesNativeOf) sees the
   // switch as resolved, the one decision; no construct exists yet, so the app's context can still be set. The TTL too
   // (VocCoreStack's table, the audit, the record: projectsTtlEnabled).
   app.node.setContext('workspacesNative', String(resolved.on));
   app.node.setContext(PROJECTS_TTL_CONTEXT, String(projectsTtl.on));
+  app.node.setContext(RETIRED_SECRETS_CONTEXT, String(retiredSecrets.on));
   const coreStack = buildApp(resolved.on);
   if (resolved.notice !== undefined) cdk.Annotations.of(coreStack).addInfo(resolved.notice);
   if (projectsTtl.notice !== undefined) cdk.Annotations.of(coreStack).addInfo(projectsTtl.notice);

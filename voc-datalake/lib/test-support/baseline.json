@@ -216,7 +216,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "c87b49fbee48de6fb410d73c6610ff0da9ec482ef132d5c01dd2ecf3bfd9a467",
+      "templateSha256": "fa1671e0d73ece06098e49b7095a34a8d2003666c89fc1b2677e6693267043ad",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -259,6 +259,7 @@
           "AWS::SNS::Topic TopicName = voc-ops-alarms-<AWS::AccountId>-<AWS::Region>",
           "AWS::SQS::Queue QueueName = voc-api-async-failures-<AWS::AccountId>-<AWS::Region>",
           "AWS::SSM::Parameter Name = /voc/projects/ttl",
+          "AWS::SSM::Parameter Name = /voc/upgrade/retired-secrets",
           "AWS::SecretsManager::Secret Name = voc-cdn-signing-key-<AWS::AccountId>-<AWS::Region>",
           "AWS::SecretsManager::Secret Name = voc/design-integrations-<AWS::AccountId>-<AWS::Region>",
           "Custom::CdnSigningKeys DesignParameterName = /voc/design/integrations",
@@ -439,7 +440,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "744dd9ce5a8316cf683cd117580a1814ff22a0605ba4142319e413a4d0f960bc",
+      "templateSha256": "631e2d6762dc73126d11d38cb4486794c134a4831c08cc2b7ab01ae2a2114156",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",

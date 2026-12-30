@@ -63,9 +63,10 @@ function briefKeysScanStatement(aggregatesTable: dynamodb.ITable): iam.PolicySta
  * The person's own rows: every row a tombstone first (the aggregates' PutItem, retention-worker.ts), then its
  * DeleteItem, pinned to their partitions (and a workspace's list of conversation owners), one statement on both tables
  * in the role's inline policy (its size: each table holds only its own of these partition forms; the tables' key is
- * the role's already); and a Query of each partition naming what it reads, in the listings policy.
+ * the role's already); and a Query of each partition naming what it reads, in the review copies' policy (the
+ * conversations' and memories' own reads; the listings policy is at IAM's managed-policy size, the PR #606 review).
  */
-function grantPersonOwnData(role: iam.Role, listings: iam.ManagedPolicy, tables: {
+function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
 }): void {
   const { conversationsTable, memoryTable } = tables;
@@ -75,7 +76,7 @@ function grantPersonOwnData(role: iam.Role, listings: iam.ManagedPolicy, tables:
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PERSON_CONVERSATION_PARTITIONS,
       `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`, ...PERSON_MEMORY_PARTITIONS] } },
   }));
-  listings.addStatements(
+  reads.addStatements(
     personKeysQueryStatement(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ),
     personKeysQueryStatement(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
 }
@@ -95,6 +96,5 @@ export function grantErasureCopies(worker: Construct, role: iam.Role, listings: 
   listings.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [tables.radarTable.tableArn] }),
     workspaceListingByIdQueryStatement(tables.workspacesTable),
     briefKeysScanStatement(tables.aggregatesTable));
-  grantPersonOwnData(role, listings, tables);
-  grantReviewCopiesAccess(worker, role, tables);
+  grantPersonOwnData(role, grantReviewCopiesAccess(worker, role, tables), tables);
 }

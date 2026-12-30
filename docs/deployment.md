@@ -204,6 +204,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `workspaceHardDelete` | `true` | A workspace's admins can delete it for good (Workspace settings → Delete workspace; `POST /me/workspaces/current/delete`, the slug typed and a reason): the `voc-workspace-delete` job sweeps everything of the workspace, its members' assistant conversations and personal memories included, which its export does not hold. It cannot be undone; until the job begins (about 21 minutes later) a platform admin can still cancel it with `POST /platform/workspaces/{ws}/delete/cancel` ([multi-workspace.md](multi-workspace.md#export-and-delete)). `false` turns it off: the request answers 403 |
 | `workspaceDailyTokens` | off | A whole number (1,000 to 1,000,000,000,000): the Bedrock tokens each workspace may use a UTC day; a call made for a workspace at its cap is refused (429 `workspace_token_cap`, the assistant says so) until midnight UTC. The deployment's own calls are never capped. No fixed cost: two on-demand DynamoDB requests per workspace model call; off, nothing is read, written or granted ([multi-workspace.md](multi-workspace.md#a-daily-token-cap-per-workspace)) |
 | `enableProjectsTtl` | on for a new deployment, off for an existing one (8.00.00) | DynamoDB TTL for voc-projects (expired review links, their routing, registry and rate rows and their series' pointers, verification fixtures), each removal recorded in `AUDIT#delete` by `voc-projects-ttl-audit` (8.00.00); an existing deployment turns it on with `-c enableProjectsTtl=true` after `scan_projects_ttl.py`, before M3's first run; recorded per deployment ([details](#enableprojectsttl)) |
+| `keepRetiredSecrets` | on for an existing deployment, off for a new one (8.00.00) | The two Secrets Manager secrets 8.00.00 retires (the CDN signing key's and the design tools' tokens', about $0.40 a month each), kept one release for an existing deployment's upgrade copy and its VocApiStack's imports; a new deployment builds neither; recorded per deployment ([details](#upgrading-to-80000-secrets-to-ssm)) |
 | `enableVerificationFixtureProvider`, `verificationFixtureInvokerArn` | off | Test-only fixture Lambda, never on production ([below](#verification-fixture-provider-opt-in-never-on-production)) |
 
 ### Workspaces and the migration
@@ -2031,7 +2032,14 @@ Parameter Store SecureStrings, standard tier (no monthly fee, 4 KB each), encryp
 
 (On a prefixed deployment each name has its prefix: `/<prefix>-voc/…`, `<prefix>-voc-cdn-signing-key-…`.)
 
-The two old secrets stay one release, read only by that copy. When the release after 8.00.00 removes them, the key
+The two old secrets stay one release, read only by that copy, and only on a deployment that existed before 8.00.00: a
+new deployment never gets them (`keepRetiredSecrets`, `lib/utils/retired-secrets.ts`, tenet 7). Without
+`-c keepRetiredSecrets=true|false` a synth the CDK CLI runs decides the way it does [`enableProjectsTtl`](#projects-ttl):
+the record `/[<prefix>-]voc/upgrade/retired-secrets` (`"true"` or `"false"`, written by every deploy, deleted with
+VocCoreStack) decides, else they are built when VocCoreStack already exists and not when it does not. A read that
+cannot be trusted stops the synth; a CLI run with no account does not build them (an existing deployment's deploy then
+fails safe: CloudFormation refuses to drop an export its VocApiStack still imports). When the release after 8.00.00
+removes them, the key
 pair's secret is deleted (its value lives on in the parameter, so keeping it would only leave a private key behind),
 and the tokens' secret follows `-c protectData` like the deployment's data (kept by default, for an operator to delete).
 

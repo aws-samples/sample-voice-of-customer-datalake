@@ -44,10 +44,11 @@ describe('the citation index of the conversations and memories', () => {
     const actions = reviewCopiesPolicy().map((statement) => statementActions(statement).join(','));
     actions.sort(byCodeUnit);
     // (8.00.00) G98's Query of a workspace's list of conversation owners, keys alone; G75's Query and update of a
-    // persona job's result in voc-jobs.
+    // persona job's result in voc-jobs; and (the PR #606 review) the erased person's own partitions' two Queries, moved
+    // here from the listings policy, which reached IAM's managed-policy size.
     expect(actions).toStrictEqual(['dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
-      'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
   });
 
   it('holds every one of them to its partitions, or (the chat records\' Scan) to the keys alone', () => {

@@ -192,8 +192,9 @@ export interface CountedFixedCost {
  *   secret (lib/stacks/ingestion-stack.ts) and the design-integrations and CDN signing-key secrets
  *   (lib/stacks/core-cdn-signing.ts). Since 8.00.00 (G151) the key pair and the tokens are SSM SecureStrings
  *   (standard tier, no monthly fee; lib/utils/deployment-parameters.ts) and the two Core secrets are retired: kept
- *   one release, read by nothing but the upgrade copy, because the deployed VocApiStack imports their ARNs; on a
- *   deployment on workspaces the plugin-credentials secret is retired the same way. The release after 8.00.00 removes
+ *   one release, read by nothing but the upgrade copy, because the deployed VocApiStack imports their ARNs, and only
+ *   on a deployment that existed before 8.00.00 (lib/utils/retired-secrets.ts: a new one builds neither; the counted
+ *   synths build them, the upgrade's shape); on a deployment on workspaces the plugin-credentials secret is retired the same way. The release after 8.00.00 removes
  *   them and lowers this to 1 (a deployment not on workspaces) and 0 (on workspaces). These are the secrets CDK creates; the app creates none at run time
  *   ({@link runtimeFixedCostFindings}): since decision 19 a workspace's credentials are SSM Parameter Store
  *   SecureStrings (standard tier, no monthly fee), not one secret per workspace.

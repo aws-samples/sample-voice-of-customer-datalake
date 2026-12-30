@@ -23,8 +23,9 @@
  * before; the key pair's stays Delete, as it was (the PR #606 review): its value is in its SSM parameter by then, so
  * keeping it would only leave a private key behind. The release after 8.00.00 removes them from the stack: under
  * protectData the tokens' secret then stays in the account until an operator deletes it
- * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release
- * (not a Workshop Studio deployment, always fresh: lib/utils/fresh-workshop.ts leaves them and their copy out).
+ * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 does not get them (the
+ * PR #606 review, tenet 7: lib/utils/retired-secrets.ts detects an existing deployment as bin/ does voc-projects' TTL),
+ * nor does a Workshop Studio deployment, always fresh (lib/utils/fresh-workshop.ts leaves them and their copy out).
  *
  * Rotation stays a deliberate, coordinated operation (rotating invalidates every signed URL already delivered):
  * delete the parameter and redeploy, which makes the custom resource mint a fresh keypair and CloudFormation replace
@@ -48,6 +49,7 @@ import * as path from 'path';
 
 import { deploymentParameterArn, grantDeploymentParameter } from '../utils/deployment-parameters';
 import { isFreshWorkshop } from '../utils/fresh-workshop';
+import { retiredSecretsKept } from '../utils/retired-secrets';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag, acknowledgeNagOnResource } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, retiredSecretSuppressions } from '../utils/nag-suppressions';
@@ -138,8 +140,9 @@ function grantSigningKeys(ctx: CoreBuildContext, role: iam.IRole, kmsKey: kms.IK
 
 export function createCdnSigning(ctx: CoreBuildContext, kmsKey: kms.IKey, names: DeploymentParameterNames): CdnSigning {
   const { stack } = ctx;
-  // A fresh Workshop Studio deployment has no old secret to copy (lib/utils/fresh-workshop.ts).
-  const retired = isFreshWorkshop(stack) ? undefined : keepRetiredSecrets(ctx, kmsKey);
+  // A fresh Workshop Studio deployment has no old secret to copy (lib/utils/fresh-workshop.ts), and neither has any
+  // deployment born on 8.00.00 (lib/utils/retired-secrets.ts: built only for an existing deployment's upgrade).
+  const retired = isFreshWorkshop(stack) || !retiredSecretsKept(stack.node) ? undefined : keepRetiredSecrets(ctx, kmsKey);
 
   const cdnSigningKeysLambda = new lambda.Function(stack, 'CdnSigningKeysLambda', {
     functionName: ctx.uniqueName('voc-cdn-signing-keys'),
