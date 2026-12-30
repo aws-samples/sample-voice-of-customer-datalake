@@ -21,6 +21,7 @@ REVIEWS = [{'feedback_id': f'fb_{name}', 'original_text': f'review {name}', 'sou
 PROJECT, JOB = 'proj_1', 'job_1'
 
 
+@pytest.mark.usefixtures('empty_deployment_tables')  # the labels' settings reads, under moto
 def test_the_feedback_sample_records_what_each_review_number_names():
     with patch.object(H, 'query_feedback_by_date', return_value=REVIEWS):
         sample = H._feedback_context(MagicMock(), {}, workspace=None)
