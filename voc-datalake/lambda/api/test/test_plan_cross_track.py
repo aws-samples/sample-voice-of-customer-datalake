@@ -27,7 +27,7 @@ from unittest.mock import patch
 import pytest
 from agents_handler_fixtures import ADMIN, api, call
 
-from agents.test.plan_fixtures import FakeCognito, PlanEnv, PlanStep, conduct, drive, run_steps
+from agents.test.plan_fixtures import FakeCognito, PlanEnv, PlanStep, conduct, drive, run_scope_of, run_steps
 from shared import plans_store as ps
 from shared.plan_canonical import canonical_write_fingerprint
 from shared.run_rows import source_run_partition
@@ -96,6 +96,7 @@ class Background:
         self.source_polls: list[str] = []
         self.approve_status = 0
         self.plan_id = ''
+        self.plan = ps.PlanAt('')
 
     def __call__(self, _wait_number: int) -> None:
         status = 'running' if not self.source_polls else 'completed'
@@ -106,7 +107,7 @@ class Background:
                                            'sk': 'ex_ios_1', 'status': status, 'items_found': 42})
         for job_id in ('job_personas', 'job_prfaq', 'job_proto'):
             self.jobs.put_item(Item={'pk': 'PROJECT#proj_example1', 'sk': f'JOB#{job_id}', 'status': 'completed'})
-        steps = {row['step_id']: row for row in ps.get_steps(self.env.agents, self.plan_id)}
+        steps = {row['step_id']: row for row in ps.get_steps(self.env.agents, self.plan)}
         if steps['s5']['status'] == ps.STEP_NEEDS_APPROVAL:
             # The plan is the workspace's it was approved in (8.00.00): read and approved there, by its header.
             _, shown = call(self.lambda_context, 'GET', f'/agents/plans/{self.plan_id}', claims=ADMIN,
@@ -135,11 +136,16 @@ def cross_track(lambda_context) -> Iterator[CrossTrack]:
                                 headers={'X-Workspace-Id': WORKSPACE})
             assert status == 202, body
             plan_id = background.plan_id = body['plan_id']
+            # The plan is keyed in its workspace (8.00.00, review cdk-08 #2): its states carry the workspace the
+            # launch named (the execution's input), as the state machine's RunScope builds it.
+            plan = background.plan = ps.PlanAt(plan_id, WORKSPACE)
+            run_scope = run_scope_of(env.sfn.start_execution.call_args.kwargs['input'])
             plan_step = RecordedPlanStep()
-            finish = drive(PlanEnv(env.agents, env.aggregates, jobs, cognito, plan_step), plan_id, on_wait=background)
+            finish = drive(PlanEnv(env.agents, env.aggregates, jobs, cognito, plan_step), plan_id, on_wait=background,
+                           run_scope=run_scope)
             yield CrossTrack(plan_id, plan_step, finish,
-                             {row['step_id']: row['status'] for row in ps.get_steps(env.agents, plan_id)},
-                             ps.get_meta(env.agents, plan_id) or {}, background.approve_status,
+                             {row['step_id']: row['status'] for row in ps.get_steps(env.agents, plan)},
+                             ps.get_meta(env.agents, plan) or {}, background.approve_status,
                              background.source_polls)
 
 

@@ -51,9 +51,10 @@ def test_a_plan_approved_outside_a_workspace_is_listed_in_no_registry(table):
 
 
 def test_a_failed_registry_put_fails_the_approval_and_writes_nothing(table):
-    table.put_item(Item={'pk': REGISTRY, 'sk': 'PLAN#pl_taken', 'plan_id': 'pl_taken'})
+    # (8.00.00) a plan id of the real shape: a workspace's plan key is built from it (ws_repo.py ``plan_pk``)
+    table.put_item(Item={'pk': REGISTRY, 'sk': 'PLAN#pl_00000000a4e1', 'plan_id': 'pl_00000000a4e1'})
     before = _all_rows(table)
-    with patch.object(ps, 'new_plan_id', return_value='pl_taken'), pytest.raises(ServiceError):
+    with patch.object(ps, 'new_plan_id', return_value='pl_00000000a4e1'), pytest.raises(ServiceError):
         _create(table, ACME)
     assert _all_rows(table) == before
 

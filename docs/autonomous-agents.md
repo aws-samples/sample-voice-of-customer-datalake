@@ -1130,7 +1130,7 @@ nothing is built and Account shows no setting.
 | `AGENT#{agent_id}` | `LOG#{at}#{n}` | a pause or a resume: `event`, `by`, `username`, `at`, `via`; create-only — see "Paused" |
 | `RUN#{run_id}` | `EVT#{seq:08d}` | run event (the Runs tab journal): `summary` for people, `detail` (failed steps only) for the technical log |
 | `RUN#{run_id}` | `MATE#{role}#{seq:06d}` | crewmate transcript |
-| `PLAN#{plan_id}` | `META` / `STEP#{step_id}` / `EVT#{seq:08d}` | approved assistant plan, its steps, its journal (`gsi1pk=PLANS#{approver_sub}`) — see "Plans" |
+| `PLAN#{plan_id}` | `META` / `STEP#{step_id}` / `EVT#{seq:08d}` | approved assistant plan, its steps, its journal (`gsi1pk=PLANS#{approver_sub}`); since 8.00.00 a workspace's at `WS#{ws}#PLAN#{plan_id}`, listed on `WS#{ws}#PLANS#{approver_sub}` (one approved there before stays at `PLAN#{plan_id}`) — see "Plans" |
 | `PLANCAP#{approver_sub}` | `META` | `active`: the approver's plans holding one of the 3 active-plan slots — see "Plans" |
 | `AGENTSEED` | `META` | the default-agent marker (`state`, `agent_id`) — see "Default agents"; a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#autonomous-product` |
 | `AGENTSEED#issue-triage`, `AGENTSEED#bug-fixer`, `AGENTSEED#feature-builder` | `META` | the engineering agents' markers (the same shape); a workspace's is `WS#{ws}#AGENT_REGISTRY` / `SEED#<slug>`, and the move into default copies each there |

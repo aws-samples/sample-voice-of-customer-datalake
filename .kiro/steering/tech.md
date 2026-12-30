@@ -262,7 +262,9 @@ the table (`agents.py`: the agents and workflows through the registry, each row 
 Query per 100 registry rows and two per agent and per workflow, the workspace's own partitions, read once an export,
 none hot), GetItem and Query of `PLAN#*` (7.617.00: every plan's rows, the deployment's and every workspace's, IAM
 cannot key them to a workspace; only the code, which reads a plan's rows once its `META` names the export's workspace,
-`plans_store.workspace_plan`, holds an export to its own: a D8 boundary held in code, not IAM), and with the engineering agents a Query of `CONNECTIONS#{one id}`, `#CI#*`, `ISSUE_RUN#{one id}` and
+`plans_store.workspace_plan`, holds an export to its own: a D8 boundary held in code, not IAM; since 8.00.00 a
+workspace's plans are keyed in its layer, so the same read on `WS#{one id}#PLAN#*`, `PLAN#*` staying for those it
+approved before), and with the engineering agents a Query of `CONNECTIONS#{one id}`, `#CI#*`, `ISSUE_RUN#{one id}` and
 `ISSUE_TRIAGE#{one id}`; workspaces Query on `WS#{one id}` and
 `AUDIT#WS#{one id}` only; raw bucket `s3:PutObject`, `PutObjectTagging`, `GetObject`, `AbortMultipartUpload`,
 `ListMultipartUploadParts` under `ws/{one id}/exports/*` only, and `s3:DeleteObject` on its own work objects

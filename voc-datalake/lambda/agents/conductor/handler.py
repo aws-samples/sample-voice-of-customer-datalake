@@ -25,7 +25,7 @@ Every answer is a ``next`` directive for the state machine::
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any, Final
 
@@ -493,19 +493,28 @@ def fail(event: dict) -> dict:
 def _plan_fail(event: dict) -> dict:
     """The plan branch's catch-all. Records the error NAME only (a Cause may hold content). The plan's META is read
     first so the failure's lines carry an e2e plan's ``test_run`` (one GetItem, on this failure path only)."""
-    plan_id = str(event.get('plan_id') or '')
+    plan = plan_at(event)
     name = str(dict_field(event, 'error').get('Error') or 'Error')[:100]
-    plan_state.tag_lines(ps.get_meta(plan_state.table(), plan_id))
-    return plan_decide.stop(plan_id, f'The plan stopped on an internal error ({name}).')
+    plan_state.tag_lines(ps.get_meta(plan_state.table(), plan))
+    return plan_decide.stop(plan, f'The plan stopped on an internal error ({name}).')
 
 
-# Plan runs (``{run_kind: 'plan', plan_id}``, docs/assistant-plan-mode.md): the state machine's plan branch.
+def plan_at(event: Mapping[str, Any]) -> ps.PlanAt:
+    """(8.00.00, review cdk-08 #2) Where the plan a state names is: in the workspace its ``run_scope`` names
+    (shared/plans_store.py ``launch_plan`` names a workspace's plan's workspace in its execution input), so a state can
+    reach no other workspace's plan; at ``PLAN#{id}`` for one naming none (the deployment's plans, and an execution a
+    workspace started before 8.00.00, whose plan is keyed there). ValueError for a malformed ``run_scope``, as
+    ``_scope_gate`` refuses it."""
+    scope = event_scope(event)
+    return ps.PlanAt(str(event.get('plan_id') or ''), None if scope is None else scope.ws)
+
+
+# Plan runs (``{run_kind: 'plan', plan_id, workspace_id?}``, docs/assistant-plan-mode.md): the state machine's plan
+# branch.
 _PLAN_ACTIONS = {
-    'plan_decide': lambda event: plan_decide.decide(str(event.get('plan_id') or '')),
-    'plan_prepare': lambda event: plan_execution.prepare(str(event.get('plan_id') or ''),
-                                                         str(event.get('step_id') or '')),
-    'plan_record': lambda event: plan_execution.record(str(event.get('plan_id') or ''),
-                                                       str(event.get('step_id') or ''),
+    'plan_decide': lambda event: plan_decide.decide(plan_at(event)),
+    'plan_prepare': lambda event: plan_execution.prepare(plan_at(event), str(event.get('step_id') or '')),
+    'plan_record': lambda event: plan_execution.record(plan_at(event), str(event.get('step_id') or ''),
                                                        event.get('result'), event.get('error')),
     'plan_fail': _plan_fail,
 }
@@ -521,7 +530,7 @@ def _row_workspace(event: dict, action: str) -> object:
     """The workspace the failing row names: a plan's META ``workspace_id``; an agent run's own row's (written by
     shared/agents_store.py ``start_run`` in a workspace, 3g3-r2a), read in the bound scope."""
     if action == 'plan_fail':
-        row = ps.get_meta(plan_state.table(), str(event.get('plan_id') or ''))
+        row = ps.get_meta(plan_state.table(), plan_at(event))
     else:
         row = store.get_run(str(event.get('agent_id') or ''), str(event.get('run_id') or ''))
     return (row or {}).get(WORKSPACE_FIELD)
@@ -550,8 +559,9 @@ def _scope_gate(event: dict, action: str) -> bool:
     a workspace, a row whose ``workspace_id`` is that workspace's; for the deployment, as before. Otherwise, and for a
     malformed ``run_scope`` (no scope to compare), it logs and records nothing, and the execution ends at ``Failed``:
     an agent run left ``running`` is failed by the heartbeat's stale-run rule (agents/heartbeat, ``STALE_RUN_HOURS``),
-    and a plan's execution input never names a workspace (shared/plans_store.py ``launch_plan``), so its states
-    always carry ``run_scope: {}``."""
+    and a plan's states carry its workspace as their ``run_scope`` since 8.00.00 (shared/plans_store.py
+    ``launch_plan``; ``{}`` for the deployment's and for an execution started before), whose rows ``plan_at`` reads
+    there."""
     if action not in _FAILURE_RECORDERS:
         store.bind_scope(run_scope(event_scope(event)))
         return True

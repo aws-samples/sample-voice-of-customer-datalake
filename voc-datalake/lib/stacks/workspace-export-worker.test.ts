@@ -160,8 +160,10 @@ describe('the voc-workspace-export job', () => {
       `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`]);
     // (W6c) its runs' journals too; never the deployment's agents, workflows or engineering rows, nor the listing
     // index; and (W6b)
-    // the plans, PLAN#*, read only (the code reads a plan's rows once its META names the export's workspace).
-    expect(on('Agents')).toStrictEqual([{ actions: ['dynamodb:GetItem', 'dynamodb:Query'], condition: keys(['PLAN#*']) },
+    // the plans, PLAN#* and (8.00.00, review cdk-08 #2) one workspace id's WS#{id}#PLAN#*, read only (the code reads a
+    // plan's rows once its META names the export's workspace).
+    expect(on('Agents')).toStrictEqual([{ actions: ['dynamodb:GetItem', 'dynamodb:Query'],
+      condition: keys(['PLAN#*', `WS#${ONE_WORKSPACE}#PLAN#*`]) },
       { actions: ['dynamodb:Query'], condition: keys(AGENT_TABLE_PARTITIONS) }]);
     expect(allowed().filter((s) => s.resource.includes('Agents')).map((s) => s.resource))
       .not.toContainEqual(expect.stringContaining('/index/'));

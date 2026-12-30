@@ -2051,6 +2051,9 @@ WORKSPACE_ONLY: Mapping[str, str] = {
     'plugin_configs': "the deployment's plugin configuration lives in its shared secret, not a table: M1b-2",
     'manual_import_jobs': ("a workspace's paste parse jobs (WS#{ws}#MANUAL_IMPORT, 8.00.00 G7): the deployment's "
                            "MANUAL_IMPORT# jobs expire within their hour (ttl: manual_imports), none moves"),
+    'plans': ("a workspace's assistant plans in its layer (WS#{ws}#PLAN#{id}, 8.00.00 review cdk-08 #2): the "
+              "deployment's stay at PLAN#{id}, kept where they are and routed to default by their META (the plans "
+              "form, KEPT; migration_routes.py route_plans)"),
 }
 #: A family M1 places by its own name that the workspace delete registers under another: the company persona
 #: library's partition in a workspace (``WS#{ws}#PROJECT#company_personas``) is built by shared/project_keys.py

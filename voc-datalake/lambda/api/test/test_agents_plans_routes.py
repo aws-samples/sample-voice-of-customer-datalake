@@ -38,11 +38,11 @@ def _approved(lambda_context, **kwargs) -> str:
     return body['plan_id']
 
 
-def _pause(env, plan_id: str, step_id: str = 's1') -> None:
-    ps.update_meta(env.agents, plan_id, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
+def _pause(env, plan: ps.PlanRef, step_id: str = 's1') -> None:
+    ps.update_meta(env.agents, plan, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
                    now=agents_store.utc_now())
     pending = {'tool': 'create_project', 'args': {'name': 'Other'}, 'fingerprint': SEEN, 'reason': 'changed'}
-    ps.update_step(env.agents, plan_id, step_id, ps.Change(
+    ps.update_step(env.agents, plan, step_id, ps.Change(
         {'status': ps.STEP_NEEDS_APPROVAL, 'pending_json': json.dumps(pending), 'pending_fingerprint': SEEN},
         (ps.STEP_PENDING,)), now=agents_store.utc_now())
 
@@ -83,7 +83,8 @@ def test_approve_keeps_the_workspace_its_request_named(env, lambda_context, head
     status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
                         headers=header)
     assert status == 202
-    assert (ps.get_meta(env.agents, body['plan_id']) or {}).get('workspace_id') == stored
+    # (8.00.00, review cdk-08 #2) keyed in that workspace's layer, its META naming it
+    assert (ps.get_meta(env.agents, ps.PlanAt(body['plan_id'], stored)) or {}).get('workspace_id') == stored
 
 
 def test_approve_keeps_the_e2e_run_id_of_its_user_agent_for_the_plans_log_lines(env, lambda_context):

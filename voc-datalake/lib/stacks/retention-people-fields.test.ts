@@ -51,13 +51,13 @@ describe('the people fields policy (7.498.00)', () => {
   it('lists the person\'s plans, hidden ones too, and takes the approver and hider off a plan', () => {
     expect(JSON.stringify(statements())).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS",'
       + `"${WS}#AGENTS","${WS}#WORKFLOWS","PLANS#*","PLANSHIDDEN#*"]`);
-    expect(conditionsOf('dynamodb:UpdateItem', ['PLAN#*'])).toStrictEqual([{ ...keys(['PLAN#*']),
+    expect(conditionsOf('dynamodb:UpdateItem', ['PLAN#*', `${WS}#PLAN#*`])).toStrictEqual([{ ...keys(['PLAN#*', `${WS}#PLAN#*`]),
       ...attributes(['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by', 'error', 'goal',
         'outputs', 'plan_json', 'summary', 'title']), ...NO_RETURN }]);
   });
 
   it('reads a plan\'s rows for their keys and text alone, to take the erased address out of it (8.00.00, G90)', () => {
-    expect(conditionsOf('dynamodb:Query', ['PLAN#*'])).toStrictEqual([{ ...keys(['PLAN#*']),
+    expect(conditionsOf('dynamodb:Query', ['PLAN#*', `${WS}#PLAN#*`])).toStrictEqual([{ ...keys(['PLAN#*', `${WS}#PLAN#*`]),
       ...attributes(['pk', 'sk', 'error', 'goal', 'outputs', 'plan_json', 'summary', 'title']),
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
   });
@@ -66,7 +66,7 @@ describe('the people fields policy (7.498.00)', () => {
     const registry = [`${WS}#AGENT_REGISTRY`];
     expect(conditionsOf('dynamodb:Query', registry)).toStrictEqual([{ ...keys(registry),
       ...attributes(['pk', 'sk']), StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
-    expect(conditionsOf('dynamodb:GetItem', ['PLAN#*'])).toStrictEqual([keys(['PLAN#*'])]);
+    expect(conditionsOf('dynamodb:GetItem', ['PLAN#*', `${WS}#PLAN#*`])).toStrictEqual([keys(['PLAN#*', `${WS}#PLAN#*`])]);
     expect(conditionsOf('dynamodb:GetItem', ['PLANCAP#*'])).toStrictEqual([{ ...keys(['PLANCAP#*']),
       ...attributes(['pk', 'sk']) }]);
   });

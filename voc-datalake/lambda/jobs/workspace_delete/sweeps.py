@@ -130,6 +130,7 @@ from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, release_token
 from shared.participants_keys import TOKEN_INDEX_PREFIX, indexed_partitions, indexed_token, participants_index_pk
 from shared.participants_settings import settings_partition as participant_settings_partition
+from shared.plan_schema import is_plan_id
 from shared.platform_costs import cost_partition
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.prioritization_keys import PRIORITIZATION_BALLOTS_PK, PRIORITIZATION_PK
@@ -2077,15 +2078,34 @@ def _registry_plans(ctx: Context, start_key: object) -> tuple[list[dict[str, Any
 
 
 def _plan_partition_query(partition: str) -> dict[str, Any]:
-    """A strongly consistent, keys-only Query of one plan's partition (``PLAN#{id}``)."""
+    """A strongly consistent, keys-only Query of one plan's partition (``WS#{ws}#PLAN#{id}`` or ``PLAN#{id}``)."""
     return {'KeyConditionExpression': '#pk = :pk', 'ExpressionAttributeValues': {':pk': partition},
             'ConsistentRead': True, **KEYS_ONLY}
 
 
+def _is_plan_partition(scope: WorkspaceScope, partition: str) -> bool:
+    """Whether ``partition`` is a plan's own: this workspace's layer's ``WS#{ws}#PLAN#{id}`` (8.00.00, review cdk-08 #2),
+    or ``PLAN#{id}`` (the deployment's and a workspace's approved before; the list stage took it only once its META
+    named this workspace)."""
+    plan_id = (partition.removeprefix(f'{scope.prefix}{plans_store.PLAN_PK_PREFIX}')
+               if scope.owns(partition) else partition.removeprefix(plans_store.PLAN_PK_PREFIX))
+    return plan_id != partition and is_plan_id(plan_id)
+
+
+def _plan_partition(scope: WorkspaceScope, noted: str) -> str:
+    """The partition of a plan the inventory lists: its key, as the list stage noted it since 8.00.00, or a plan id
+    noted by a delete that began before (``PLAN#{id}``, where every plan was then). OutOfScopeError otherwise."""
+    partition = plans_store.plan_key(noted)['pk'] if is_plan_id(noted) else noted
+    if not _is_plan_partition(scope, partition):
+        raise OutOfScopeError('a listed plan outside the plans')
+    return partition
+
+
 def _check_plans(ctx: Context, table: Any, rows: list[dict[str, Any]]) -> None:
     """The list stage's work on a registry page: each plan read by ``plans_store.workspace_plan`` (the one check the
-    export makes too) and, only when its META names this workspace, cancelled if active (the store's transition, its
-    slot given back in the same transaction) and listed in the inventory; any other is counted, never read again."""
+    export makes too: both of its locations) and, only when its META names this workspace, cancelled if active (the
+    store's transition, its slot given back in the same transaction) and its partition listed in the inventory; any
+    other is counted, never read again."""
     ours = []
     for row in rows:
         plan_id = str(row['sk']).removeprefix(plans_store.REGISTRY_SK_PREFIX)
@@ -2093,23 +2113,24 @@ def _check_plans(ctx: Context, table: Any, rows: list[dict[str, Any]]) -> None:
         if meta is None:
             ctx.count('plans_not_this_workspaces')
             continue
-        ours.append(plan_id)
+        plan = plans_store.at_of(meta)
+        ours.append(plan.pk)
         active = meta.get('status') in plans_store.ACTIVE_PLAN_STATUSES
-        if active and unthrottled(lambda plan_id=plan_id: plans_store.cancel_plan(table, plan_id, now=ctx.now())):
+        if active and unthrottled(lambda plan=plan: plans_store.cancel_plan(table, plan, now=ctx.now())):
             ctx.count('plans_cancelled')
     note(ctx, PLANS_KIND, ours)
 
 
 def _plan_rows_page(ctx: Context, table: Any, here: Mapping[str, Any]) -> Batch:
-    """The rows stage: one keys-only page of the next listed plan's partition (``PLAN#{id}``), its ``META`` held back
-    to the plan's last page (the journal's counter is conditioned on it, so no event row is written after it)."""
+    """The rows stage: one keys-only page of the next listed plan's partition, its ``META`` held back to the plan's
+    last page (the journal's counter is conditioned on it, so no event row is written after it)."""
     todo = list(here.get('todo') or [])
     if not todo:
         if here.get('inv_done'):
             return Batch([], {_STAGE_KEY: 'drop'})
         listed, following = inventory_page(ctx, PLANS_KIND, here.get('inv'))
         return Batch([], {**here, 'inv': following, 'inv_done': following is None, 'todo': listed, 'start': None})
-    partition = plans_store.plan_key(todo[0])['pk']
+    partition = _plan_partition(ctx.scope, todo[0])
     page = unthrottled(lambda: table.query(**_plan_partition_query(partition), Limit=PAGE,
                                            **start(here.get('start'))))
     rows = [{**key(row, TABLE_KEY), _PLAN_PART: 'plan'} for row in items(page) if row.get('sk') != META_SK]
@@ -2161,7 +2182,7 @@ def _delete_plans(ctx: Context, batch: Batch) -> int:
         one = key(row, TABLE_KEY)
         if row.get(_PLAN_PART) == 'registry':
             _remove(ctx.agents, [one])
-        elif table is not None and str(one['pk']).startswith(plans_store.PLAN_PK_PREFIX):
+        elif table is not None and _is_plan_partition(ctx.scope, str(one['pk'])):
             unthrottled(lambda one=one: table.delete_item(Key=one))
         else:
             raise OutOfScopeError('a plans page row outside the plans')
@@ -2176,7 +2197,7 @@ def plans_left(ctx: Context, start_key: object) -> tuple[int, Any]:
         return 0, None
     listed, following = inventory_page(ctx, PLANS_KIND, start_key)
     left = sum(bool(items(unthrottled(lambda one=one: table.query(
-        **_plan_partition_query(plans_store.plan_key(one)['pk']), Limit=1)))) for one in listed)
+        **_plan_partition_query(_plan_partition(ctx.scope, one)), Limit=1)))) for one in listed)
     return left, following
 
 

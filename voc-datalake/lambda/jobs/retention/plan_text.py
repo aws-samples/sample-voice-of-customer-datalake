@@ -61,15 +61,17 @@ _READ: Final = {'ProjectionExpression': ', '.join(f'#f{index}' for index in rang
                 'ExpressionAttributeNames': {f'#f{index}': name for index, name in enumerate(_READ_FIELDS)}}
 
 
-def redact_plan(run: dict[str, Any], agents: Any, plan_id: str, text: LiteralRedactor | None,
+def redact_plan(run: dict[str, Any], agents: Any, plan: plans_store.PlanRef, text: LiteralRedactor | None,
                 started: Callable[[], None]) -> None:
     """Every row of the plan whose text holds the erased address, rewritten without it (the module docstring); nothing
     without an address to erase."""
     if text is None or not text.active:
         return
-    # A plan's rows are keyed alike in every scope (shared/plans_store.py ``plan_key``): the deployment's view.
+    # The deployment's view over voc-agents itself: a plan's rows are at ``PLAN#{id}`` (the deployment's, and a
+    # workspace's approved before 8.00.00) or in its workspace's layer (``WS#{ws}#PLAN#{id}``, review cdk-08 #2); the
+    # caller hands where (shared/plans_store.py ``at_of`` its META, read and checked first).
     view = table_view(None, agents)
-    partition = f'{plans_store.PLAN_PK_PREFIX}{plan_id}'
+    partition = plans_store.at(plan).pk
     at: dict[str, Any] | None = None
     while True:
         rows, at = query_page(view, partition, at, ConsistentRead=True, Limit=PLAN_ROWS_PAGE, **_READ)

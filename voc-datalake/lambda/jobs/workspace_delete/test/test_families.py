@@ -24,7 +24,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from jobs.workspace_delete.test.families import FAMILIES
-from shared import agents_on, agents_store, radar_store, workflow_schema
+from shared import agents_on, agents_store, plans_store, radar_store, workflow_schema
 from shared import feature_boards_store as feature_boards
 from shared import feature_requests_store as feature_requests
 from shared.adoption import rollup_partition
@@ -59,6 +59,7 @@ from shared.project_keys import (
 from shared.prototype_pins import pin_form_ids_pk, pin_forms_pk, pins_pk
 from shared.radar_keys import owned_row, radar_settings_key, scan_key
 from shared.scoped_keys import scoped_pk
+from shared.test.plan_fixture_plans import fixture_plan
 from shared.web_review_methods import methods_partition
 from shared.workspace_settings import settings_key
 from shared.ws_repo import (
@@ -86,6 +87,7 @@ from shared.ws_repo import (
     memory_status_pk,
     metric_pk,
     metric_type,
+    plans_listing_pk,
     plugin_config_history_key,
     plugin_config_history_pk,
     plugin_config_key,
@@ -237,6 +239,19 @@ def _run_journal(world: World) -> Probe:
     run_id = 'ar_019a2b3c4d5e0123'
     _put(world, 'agents', {'pk': agent_registry_pk(SCOPE), 'sk': f'RUN#{run_id}'})
     return _put(world, 'agents', {'pk': agent_run_pk(SCOPE, run_id), 'sk': 'EVT#00000001', 'kind': 'message'})
+
+
+def _plan(world: World, *, row: str = 'STEP') -> Probe:
+    """(8.00.00, review cdk-08 #2) A plan approved in the workspace through the store (its META on the workspace's
+    listing, its steps, its registry row): the probe of a step, or of its META, the base row that carries the listing
+    index's ``WS#{ws}#PLANS#{sub}`` (``plans_listing_pk``)."""
+    meta = plans_store.create_plan(world.agents, fixture_plan(), approver=plans_store.Approver('sub-fam', 'fam'),
+                                   conversation_id=None, now=_FAM_STAMP, approval_workspace=SCOPE.ws)
+    plan = plans_store.at_of(meta)
+    if row == 'META':
+        assert meta['gsi1pk'] == plans_listing_pk(SCOPE, 'PLANS', 'sub-fam')
+        return Probe('agents', plans_store.plan_key(plan))
+    return Probe('agents', plans_store.step_key(plan, fixture_plan()['steps'][0]['id']))
 
 
 #: A project of the workspace the family seeds sit in: registered (its registry row and claim), as a create writes.
@@ -485,6 +500,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'workflow_pk': _workflow,
     'agent_registry_pk': lambda w: _workflow(w, row='REGISTRY'),
     'agent_run_pk': _run_journal,
+    'plan_pk': _plan,
+    'plans_listing_pk': lambda w: _plan(w, row='META'),
     # An engineering setting of the workspace (3g3-c), saved through its store: the row, its history and registry row.
     'engineering_settings_pk': _engineering_setting,
     # A member's assist outside a project (7.29.00): its row expires a day after it starts (TTL).

@@ -19,7 +19,7 @@ from shared import plans_store as ps
 from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.test.moto_tables import create_table_with_gsi1
-from shared.test.plan_fixture_plans import fixture_plan
+from shared.test.plan_fixture_plans import legacy_workspace_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 AGENTS_TABLE: Final = 'test-agents-layout'
@@ -38,12 +38,9 @@ def tables(aws) -> Iterator[dict[str, Any]]:
 
 
 def _old_plan(tables: dict[str, Any]) -> str:
-    """A plan approved in WS before 7.617.00: its rows, and no registry row."""
-    meta = ps.create_plan(tables['agents'], fixture_plan(), approver=ps.Approver(sub='sub-ada', username='ada'),
-                          conversation_id=None, now=T0, approval_workspace=WS)
-    plan_id = meta['plan_id']
-    tables['agents'].delete_item(Key={'pk': agent_registry_pk(WorkspaceScope(WS)), 'sk': f'PLAN#{plan_id}'})
-    return plan_id
+    """A plan approved in WS before 7.617.00: its rows (at ``PLAN#{id}``, before 8.00.00), and no registry row."""
+    return legacy_workspace_plan(tables['agents'], WS, approver=ps.Approver(sub='sub-ada', username='ada'), now=T0,
+                                 registry=False)
 
 
 def _registry(tables: dict[str, Any]) -> list[str]:

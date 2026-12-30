@@ -6,7 +6,9 @@ The rows (voc-agents, shared/plans_store.py): an approved plan's ``PLAN#{plan}``
 8.00.00 a plan taken off its list keeps ``gsi1pk`` ``PLANSHIDDEN#{sub}`` (``hide_plan``) and who took it off
 (``hidden_by``); the approver's cap row ``PLANCAP#{sub}`` / ``META`` counts their active plans; a plan approved in a
 workspace names it (``workspace_id``) and is listed in that workspace's agents registry (``WS#{ws}#AGENT_REGISTRY`` /
-``PLAN#{plan}``).
+``PLAN#{plan}``). Since 8.00.00 (review cdk-08 #2) a plan approved in a workspace is keyed in its layer
+(``WS#{ws}#PLAN#{plan}``, listed on ``WS#{ws}#PLANS#{sub}``): the deployment's job reaches it in that workspace's step
+(each listed workspace is walked, board_ballots.py), by the registry; one approved there before stays at ``PLAN#``.
 
 The deployment's job, for each of the person's subs (sorted): its listing ``PLANS#{sub}`` a page a step, then its hidden
 listing ``PLANSHIDDEN#{sub}`` (a plan of any scope: the deployment's erasure reaches every workspace), each plan on them
@@ -106,7 +108,8 @@ def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None
     if part['listing'] == _CAP:
         _delete_cap(run, tables['aggregates'], agents, sub, started)
         return {'person': part['person'] + 1, 'from': None, 'listing': LIVE}
-    # The deployment's view (``scope`` is None here): a plan's rows are keyed alike in every scope.
+    # The deployment's view (``scope`` is None here): its listings hold the deployment's plans and those a workspace
+    # approved before 8.00.00, both at PLAN#{id}; a workspace's plan keyed in its layer is reached by its registry walk.
     rows, following = query_page(table_view(scope, agents), f"{_LISTINGS[part['listing']]}{sub}", part['from'],
                                  partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=PLANS_PAGE, **_KEYS)
     for row in rows:
@@ -141,10 +144,12 @@ def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Works
         plan_id = part['ids'][0]
         meta = plans_store.workspace_plan(agents, scope.ws, plan_id)
         if meta is not None:
+            # (8.00.00, review cdk-08 #2) written where its META is: the workspace's layer, or PLAN#{id} before
+            plan = plans_store.at_of(meta)
             read = {name: str(meta[name]) for name in ('approver_sub', 'hidden_by') if meta.get(name) in people}
             if read:
-                _take_off(run, agents, plan_id, read, people, started)
-            plan_text.redact_plan(run, agents, plan_id, text, started)
+                _take_off(run, agents, plan, read, people, started)
+            plan_text.redact_plan(run, agents, plan, text, started)
         return {**part, 'ids': part['ids'][1:]}
     if part['listed']:
         return None
@@ -157,18 +162,18 @@ def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Works
 
 # ── The writes ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _take_off(run: dict[str, Any], agents: Any, plan_id: str, read: Mapping[str, str], people: Collection[str],
-              started: Callable[[], None]) -> None:
+def _take_off(run: dict[str, Any], agents: Any, plan: plans_store.PlanRef, read: Mapping[str, str],
+              people: Collection[str], started: Callable[[], None]) -> None:
     """The plan's approver (and its listing key) REMOVEd while ``approver_sub`` is the sub read, and its ``hidden_by``
     while it is (shared/plans_store.py ``erase_approver``, ``erase_hider``); counted once when either changed."""
     changed = False
     approver, hider = read.get('approver_sub'), read.get('hidden_by')
     if approver is not None and approver in people:
         started()
-        changed = plans_store.erase_approver(agents, plan_id, approver)
+        changed = plans_store.erase_approver(agents, plan, approver)
     if hider is not None and hider in people:
         started()
-        changed = plans_store.erase_hider(agents, plan_id, hider) or changed
+        changed = plans_store.erase_hider(agents, plan, hider) or changed
     if changed:
         workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER)
 

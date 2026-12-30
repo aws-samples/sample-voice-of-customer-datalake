@@ -158,6 +158,11 @@ FAMILIES: Final = {
     # META, a workflow's CURRENT, an active run), as a project's by-type index goes with its META.
     'agent_pk': 'agents', 'workflow_pk': 'agents', 'agent_run_pk': 'agents', 'agents_index_pk': 'agents',
     'agent_registry_pk': 'agents',
+    # (8.00.00, review cdk-08 #2) The workspace's assistant plans (shared/plans_store.py ``PlanAt``): each plan's own
+    # partition (META, steps, journal), listed in the agents registry with its create; the plans entry deletes them,
+    # and a plan approved there before 8.00.00 at PLAN#{id} too. Their listing index partitions (a person's live and
+    # hidden plans in the workspace) are no rows of their own: they go with each plan's META.
+    'plan_pk': 'plans', 'plans_listing_pk': 'plans',
     # The engineering agents' settings of a workspace (3g3-c, shared/engineering_settings_rows.py): the hard cap's and
     # the setup guide's partitions with their history, each listed in the registry in its save's transaction.
     'engineering_settings_pk': 'agents',

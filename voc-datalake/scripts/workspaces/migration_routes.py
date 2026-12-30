@@ -54,8 +54,9 @@ Routes:
   to the ones already recorded there, ``Route.cumulative``), so a row an earlier walk recorded stays recorded. Its
   ``max_pages`` must cover the whole table (its items, plus a token's index row each, over ``PAGE_ROWS``, with a
   margin): the runner's to size, piece 5d-3.
-- ``plans`` (8.00.00): each assistant plan's ``META`` (voc-agents ``PLAN#{id}`` / ``META``, keyed alike in every scope:
-  shared/plans_store.py) naming no workspace gets default's id in ``workspace_id``, after its row in default's agents
+- ``plans`` (8.00.00): each assistant plan's ``META`` (voc-agents ``PLAN#{id}`` / ``META``, the deployment's, outside
+  every workspace's keys: shared/plans_store.py; a plan approved in a workspace since 8.00.00 is keyed in its layer and
+  is never read here) naming no workspace gets default's id in ``workspace_id``, after its row in default's agents
   registry (``WS#{d}#AGENT_REGISTRY`` / ``PLAN#{id}``, ``registry_row``, as a workspace's plan is listed with its
   create): since 8.00.00 a plan is listed and read only in the scope it was approved in, so without it every plan
   approved before the move would leave its approvers' view in default, and default's export and hard delete would not

@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import patch
 
+import pytest
+
 from jobs.workspace_delete import handler, sweeps
 from jobs.workspace_delete.test.conftest import (
     OTHER,
@@ -22,7 +24,7 @@ from jobs.workspace_delete.test.conftest import (
 from shared import plans_store as ps
 from shared.test.layout_marks import remove_layout_mark
 from shared.test.off_the_role import as_the_test
-from shared.test.plan_fixture_plans import active_slots, fixture_plan
+from shared.test.plan_fixture_plans import active_slots, fixture_plan, legacy_workspace_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 NOW = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
@@ -33,17 +35,19 @@ def _plan(world, sub: str, workspace: str | None, *, finished: bool = False) -> 
     """A plan of approver ``sub`` approved in ``workspace`` (None: the deployment), with two journal rows."""
     meta = ps.create_plan(world.agents, fixture_plan(), approver=ps.Approver(sub=sub, username=sub),
                           conversation_id=None, now=NOW, approval_workspace=workspace)
-    plan_id = meta['plan_id']
+    plan_id, plan = meta['plan_id'], ps.at_of(meta)
     for kind in ('plan_started', 'step_started'):
-        ps.append_event(world.agents, plan_id, kind, kind, now=NOW)
+        ps.append_event(world.agents, plan, kind, kind, now=NOW)
     if finished:
-        assert ps.finish_plan(world.agents, plan_id, ps.PLAN_COMPLETED, now=NOW, summary='done') is not None
+        assert ps.finish_plan(world.agents, plan, ps.PLAN_COMPLETED, now=NOW, summary='done') is not None
     return plan_id
 
 
 def _rows_of(world, plan_id: str) -> list[dict[str, Any]]:
-    return world.agents.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': f'PLAN#{plan_id}'},
-                              ConsistentRead=True)['Items']
+    """Every row of the plan, at both of its possible keys."""
+    return [row for pk in {f'PLAN#{plan_id}', *(f'WS#{ws}#PLAN#{plan_id}' for ws in (WS, OTHER))}
+            for row in world.agents.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': pk},
+                                          ConsistentRead=True)['Items']]
 
 
 def _dump(rows: list[dict[str, Any]]) -> list[str]:
@@ -128,6 +132,7 @@ def test_a_conductors_step_write_after_the_cancel_is_refused_and_nothing_is_left
 def test_a_plan_row_written_after_its_sweep_is_found_by_the_verify_pass_and_deleted(world):
     event = _world(world)
     plan_id = _plan(world, 'sub-ada', WS, finished=True)
+    partition = ps.PlanAt(plan_id, WS).pk
     real = handler.DeleteRun._verify
     late: list[bool] = []
 
@@ -136,7 +141,7 @@ def test_a_plan_row_written_after_its_sweep_is_found_by_the_verify_pass_and_dele
             assert as_the_test(lambda: _rows_of(world, plan_id)) == []
             # The conductor's late journal row (not judged as the delete worker's role).
             as_the_test(lambda: world.agents.put_item(
-                Item={'pk': f'PLAN#{plan_id}', 'sk': 'EVT#00000009', 'plan_id': plan_id}))
+                Item={'pk': partition, 'sk': 'EVT#00000009', 'plan_id': plan_id}))
             late.append(True)
         return real(run)
 
@@ -157,8 +162,9 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
     is still there) is swept by the same walk; once META is gone a journal write is refused, writing nothing."""
     event = _world(world)
     plan_id = _plan(world, 'sub-ada', WS, finished=True)
+    plan = ps.PlanAt(plan_id, WS)
     for n in range(3):
-        ps.append_event(world.agents, plan_id, 'step_started', f'more {n}', now=NOW)
+        ps.append_event(world.agents, plan, 'step_started', f'more {n}', now=NOW)
     deleted: list[str] = []
     real = next(sweep for sweep in handler.SWEEPS if sweep.name == 'plans')
 
@@ -168,7 +174,7 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
         deleted.extend(str(row['sk']) for row in batch.rows if row.get('_plan_part') == 'plan')
         if first and deleted:
             # The conductor's journal write between two pages (not judged as the delete worker's role).
-            as_the_test(lambda: ps.append_event(world.agents, plan_id, 'step_started', 'between pages', now=NOW))
+            as_the_test(lambda: ps.append_event(world.agents, plan, 'step_started', 'between pages', now=NOW))
         return done
 
     swapped = tuple(dataclasses.replace(sweep, delete=recording) if sweep is real else sweep for sweep in handler.SWEEPS)
@@ -180,7 +186,7 @@ def test_meta_goes_after_every_step_and_journal_row_of_its_plan_across_pages(wor
     assert 'META' not in deleted[meta_at + 1:]
     assert sum(sk.startswith('EVT#') for sk in deleted[:meta_at]) == 6   # (5 + the one written between pages)
     assert _rows_of(world, plan_id) == []
-    ps.append_event(world.agents, plan_id, 'step_started', 'after META', now=NOW)
+    ps.append_event(world.agents, plan, 'step_started', 'after META', now=NOW)
     assert _rows_of(world, plan_id) == []
 
 
@@ -201,6 +207,32 @@ def test_once_the_backfill_has_run_the_delete_reports_nothing_pending(world):
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
     assert 'plans_backfill_pending' not in _job(world)['counts']
     assert _rows_of(world, plan_id) == []
+
+
+def test_a_plan_the_workspace_approved_before_8_00_goes_too_and_another_workspaces_stays(world):
+    """(8.00.00, review cdk-08 #2, D5) Both of a workspace plan's locations: one in its layer, and one approved there
+    before 8.00.00 at ``PLAN#{id}`` (its META naming it, in its registry) are deleted with every row; another
+    workspace's plan at either key stays whole."""
+    event = _world(world)
+    new = _plan(world, 'sub-ada', WS, finished=True)
+    old = legacy_workspace_plan(world.agents, WS, approver=ps.Approver(sub='sub-ada', username='sub-ada'), now=NOW)
+    assert ps.finish_plan(world.agents, old, ps.PLAN_COMPLETED, now=NOW, summary='done') is not None
+    theirs = _plan(world, 'sub-vic', OTHER, finished=True)
+    kept = _dump(_rows_of(world, theirs))
+    assert {row['pk'] for row in _rows_of(world, new)} == {f'WS#{WS}#PLAN#{new}'}
+    assert {row['pk'] for row in _rows_of(world, old)} == {f'PLAN#{old}'}
+
+    assert run_to_the_end(world, event)[-1]['status'] == 'completed'
+
+    assert (_rows_of(world, new), _rows_of(world, old)) == ([], [])
+    assert _dump(_rows_of(world, theirs)) == kept
+
+
+def test_a_listed_partition_outside_the_plans_is_refused():
+    with pytest.raises(sweeps.OutOfScopeError):
+        sweeps._plan_partition(SCOPE, f'WS#{OTHER}#PLAN#pl_0123456789ab')
+    assert sweeps._plan_partition(SCOPE, 'pl_0123456789ab') == 'PLAN#pl_0123456789ab'
+    assert sweeps._plan_partition(SCOPE, f'WS#{WS}#PLAN#pl_0123456789ab') == f'WS#{WS}#PLAN#pl_0123456789ab'
 
 
 def test_the_delete_refuses_by_name_until_the_counters_backfill_has_run(world):

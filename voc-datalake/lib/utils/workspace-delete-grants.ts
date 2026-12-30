@@ -100,6 +100,8 @@
  *     that partition: the code deletes a token's creator pointer by the key its row gives, and the row only while it
  *     names this workspace (lambda/jobs/workspace_delete/mcp_tokens.py release_tokens' condition).
  */
+import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
+
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'workspaceCounterIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
@@ -119,8 +121,11 @@ export const MCP_TOKEN_PARTITIONS: readonly string[] = ['MCPGTOKEN'];
 export const MCP_TOKEN_ATTRIBUTES: readonly string[] = ['pk', 'sk', 'workspace', 'token_id', 'created_by'];
 
 /** (W6b, 7.617.00) The `plans` grant's partitions: every plan's (its META, steps and journal) and every approver's
- *  slot counter (lambda/shared/plans_store.py), the code's META check keeping them to the workspace's own plans. */
-export const PLAN_PARTITIONS: readonly string[] = ['PLAN#*'];
+ *  slot counter (lambda/shared/plans_store.py), the code's META check keeping them to the workspace's own plans. Since
+ *  8.00.00 (review cdk-08 #2) a workspace's plans are keyed in its layer, `WS#{one id}#PLAN#*`; `PLAN#*` stays for
+ *  the plans a workspace approved before (their META names it). */
+export const WORKSPACE_PLAN_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#PLAN#*`;
+export const PLAN_PARTITIONS: readonly string[] = ['PLAN#*', WORKSPACE_PLAN_PARTITION];
 export const PLAN_SLOT_PARTITIONS: readonly string[] = ['PLANCAP#*'];
 /** The `plans` grant's statements, each its actions and its partitions: read a plan, cancel it and delete its rows,
  *  and give its approver's slot back. */

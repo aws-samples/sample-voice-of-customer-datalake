@@ -62,7 +62,7 @@ def _fail_step(state: PlanState, step_id: str, error: str, *, retry: bool = Fals
     """The step fails before it runs (``retry``: on a fault that may pass, it pauses on its one retry instead)."""
     kind, note = _record_failed(state, step_id, error, retry=retry)
     if kind != UNCHANGED:
-        plan_state.journal(state.plan_id, kind, note or error, now=state.now, step_id=step_id, meta=state.meta)
+        plan_state.journal(state.at, kind, note or error, now=state.now, step_id=step_id, meta=state.meta)
     return NOT_RUN
 
 
@@ -100,8 +100,8 @@ def _event(state: PlanState, step_id: str, claims: dict[str, str]) -> dict:
     return event
 
 
-def prepare(plan_id: str, step_id: str) -> dict:
-    state = plan_state.load(plan_id)
+def prepare(plan: ps.PlanRef, step_id: str) -> dict:
+    state = plan_state.load(plan)
     if state is None or not _runnable(state, step_id):
         return NOT_RUN
     definition = state.definitions[step_id]
@@ -113,15 +113,15 @@ def prepare(plan_id: str, step_id: str) -> dict:
                                                admin_if_current=plan_state.admin_reads(definition))
     except plan_identity.ApproverRefused as refused:
         _fail_step(state, step_id, str(refused))
-        plan_decide.stop(plan_id, f'The plan stopped: {refused}')
+        plan_decide.stop(plan, f'The plan stopped: {refused}')
         return NOT_RUN
     except plan_identity.DirectoryUnavailable:
         return _fail_step(state, step_id, 'The user directory could not confirm the approver.', retry=True)
-    claimed = ps.update_step(plan_state.table(), plan_id, step_id, ps.Change(
+    claimed = ps.update_step(plan_state.table(), plan, step_id, ps.Change(
         {'status': ps.STEP_RUNNING, 'started_at': iso(state.now)}, (ps.STEP_PENDING,)), now=state.now)
     if claimed is None:
         return NOT_RUN
-    plan_state.journal(plan_id, 'step_started', str(definition.get('title') or step_id),
+    plan_state.journal(plan, 'step_started', str(definition.get('title') or step_id),
                        now=state.now, step_id=step_id, meta=state.meta)
     return {'run': True, 'event': _event(state, step_id, claims)}
 
@@ -252,7 +252,7 @@ def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> R
     block = methodology.compact(result.get('methodology'))
     if block is not None:
         sets['methodology'] = block
-    ps.update_step(plan_state.table(), state.plan_id, step_id, ps.Change(sets, (ps.STEP_RUNNING,)), now=state.now)
+    ps.update_step(plan_state.table(), state.at, step_id, ps.Change(sets, (ps.STEP_RUNNING,)), now=state.now)
     return 'step_finished', None
 
 
@@ -276,7 +276,7 @@ def _record_paused(state: PlanState, step_id: str, result: Mapping[str, Any]) ->
     pending = _verified_pending(result.get('pending'))
     if pending is None or len(encoded := json.dumps(pending)) > MAX_PENDING_JSON_CHARS:
         return _record_failed(state, step_id, 'The paused write could not be verified.')
-    ps.update_step(plan_state.table(), state.plan_id, step_id, ps.Change(
+    ps.update_step(plan_state.table(), state.at, step_id, ps.Change(
         {'status': ps.STEP_NEEDS_APPROVAL, 'pending_json': encoded, 'pending_fingerprint': pending['fingerprint'],
          'pending_since': iso(state.now)},
         (ps.STEP_RUNNING,), remove=('approved_pending_json',)), now=state.now)
@@ -327,12 +327,12 @@ def _offered(state: PlanState, step_id: str, offer: ps.RetryOffer, message: str)
     if len(json.dumps(ps.retry_pending(offer, message), default=str)) > MAX_PENDING_JSON_CHARS:
         return False
     table = plan_state.table()
-    if ps.offer_retry(table, state.plan_id, step_id, offer=offer, error=message, now=state.now,
+    if ps.offer_retry(table, state.at, step_id, offer=offer, error=message, now=state.now,
                       when=(ps.STEP_RUNNING, ps.STEP_PENDING)) is None:
         return False
-    if (ps.get_meta(table, state.plan_id) or {}).get('status') == ps.PLAN_RUNNING:
+    if (ps.get_meta(table, state.at) or {}).get('status') == ps.PLAN_RUNNING:
         return True
-    ps.finish_step(table, state.plan_id, step_id, ps.STEP_FAILED, now=state.now, when=(ps.STEP_NEEDS_APPROVAL,),
+    ps.finish_step(table, state.at, step_id, ps.STEP_FAILED, now=state.now, when=(ps.STEP_NEEDS_APPROVAL,),
                    error=message)
     return False
 
@@ -347,7 +347,7 @@ def _record_failed(state: PlanState, step_id: str, error: object, *, retry: bool
     offered = ps.with_suffix(message, offer_note) if offer_note else message
     if retry and _offered(state, step_id, _retry_offer(state, step_id, tried), offered):
         return 'step_retry_offered', offered
-    done = ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
+    done = ps.finish_step(plan_state.table(), state.at, step_id, ps.STEP_FAILED, now=state.now,
                           when=(ps.STEP_RUNNING, ps.STEP_PENDING), error=message)
     if done is None and ps.is_retry(state.rows[step_id]) and state.status(step_id) == ps.STEP_NEEDS_APPROVAL:
         return UNCHANGED, None
@@ -367,9 +367,9 @@ def _apply_result(state: PlanState, step_id: str, result: Mapping[str, Any]) -> 
     return _record_failed(state, step_id, 'The step returned an unexpected result.')
 
 
-def record(plan_id: str, step_id: str, result: object, error: object) -> dict:
+def record(plan: ps.PlanRef, step_id: str, result: object, error: object) -> dict:
     """Record one step's outcome (``result`` from voc-plan-step, or the state machine's ``error``)."""
-    state = plan_state.load(plan_id)
+    state = plan_state.load(plan)
     if state is None or step_id not in state.rows:
         return {}
     if isinstance(error, dict):
@@ -379,7 +379,7 @@ def record(plan_id: str, step_id: str, result: object, error: object) -> dict:
         kind, note = _record_failed(state, step_id, INTERNAL_ERROR.format(name=name), retry=True,
                                     offer_note=MAY_HAVE_WRITTEN)
         if kind != UNCHANGED:
-            plan_state.journal(plan_id, kind, note or name, now=state.now, step_id=step_id, meta=state.meta)
+            plan_state.journal(plan, kind, note or name, now=state.now, step_id=step_id, meta=state.meta)
         return {}
     outcome = result if isinstance(result, dict) else {}
     kind, note = _apply_result(state, step_id, outcome)
@@ -387,12 +387,12 @@ def record(plan_id: str, step_id: str, result: object, error: object) -> dict:
         return {}
     calls = _model_calls(state.definitions[step_id], outcome)
     if calls:
-        ps.update_meta(plan_state.table(), plan_id, ps.Change({}, ps.ACTIVE_PLAN_STATUSES + ps.TERMINAL_PLAN_STATUSES,
+        ps.update_meta(plan_state.table(), plan, ps.Change({}, ps.ACTIVE_PLAN_STATUSES + ps.TERMINAL_PLAN_STATUSES,
                                                               add={'model_calls': calls}), now=state.now)
     # A finished methodology step's row also carries what it skipped, like an agent run's (agents/run_methodology.py).
     block = methodology.compact(outcome.get('methodology')) if kind == 'step_finished' else None
     # A failure is journalled with its error (the person reads why), anything else with the step's title.
-    plan_state.journal(plan_id, kind, note or str(state.definitions[step_id].get('title') or step_id),
+    plan_state.journal(plan, kind, note or str(state.definitions[step_id].get('title') or step_id),
                        now=state.now, step_id=step_id, meta=state.meta,
                        **({} if block is None else {'methodology_block': block}))
     return {}

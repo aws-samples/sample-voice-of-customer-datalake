@@ -20,7 +20,7 @@ from jobs.workspace_export.test.test_handler import _run as run_export
 from jobs.workspace_export.test.test_memory import _run
 from shared import plans_store as ps
 from shared.test.layout_marks import remove_layout_mark
-from shared.test.plan_fixture_plans import fixture_plan
+from shared.test.plan_fixture_plans import fixture_plan, legacy_workspace_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 NOW = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
@@ -35,11 +35,11 @@ def _approve(world: World, workspace: str | None) -> str:
                           env={'days': 90, 'response_language': 'es', 'date_basis': 'review'})['plan_id']
 
 
-def _walk_every_writer(world: World, plan_id: str, seen=lambda: None) -> None:
+def _walk_every_writer(world: World, plan: ps.PlanRef, seen=lambda: None) -> None:
     """The plan through the writers that set its fields, ``seen()`` after each (so a field a later write removes is
     still collected): started, a step run and finished with a methodology block, a step paused on a write, approved,
     failed with its retry offered, the journal, the model calls, the plan finished, then hidden."""
-    table = world.agents
+    table, plan_id = world.agents, plan
     pending = json.dumps({'tool': 'create_project', 'args': {'name': 'x'}, 'fingerprint': 'a' * 64, 'reason': 'r'})
     writes = (
         lambda: ps.update_meta(table, plan_id, ps.Change({'status': ps.PLAN_RUNNING, 'started_at': NOW.isoformat()},
@@ -81,7 +81,7 @@ def _kind(row: dict[str, Any]) -> str:
 def test_the_workspaces_plans_are_exported_with_their_steps_and_journal_and_the_listed_fields_only(world):
     seed(world)
     ours = _approve(world, WS)
-    _walk_every_writer(world, ours)
+    _walk_every_writer(world, ps.PlanAt(ours, WS))
     theirs, deployments = _approve(world, OTHER), _approve(world, None)
     rows, manifest = _rows(world)
     assert {row['plan_id'] for row in rows} == {ours}
@@ -105,14 +105,15 @@ def test_every_field_the_plans_writers_set_is_exported_or_left_out_by_a_decision
     """An allow-list: a field a writer adds to a META, a step or a journal row fails here until it is listed in
     plans.py, exported or ``LEFT_OUT``; a listed field no writer sets fails too."""
     plan_id = _approve(world, WS)
+    plan = ps.PlanAt(plan_id, WS)
     written: dict[str, set[str]] = {'META': set(), 'STEP': set(), 'EVT': set()}
 
     def seen() -> None:
         for row in world.agents.scan()['Items']:
-            if row['pk'] == f'PLAN#{plan_id}':
+            if row['pk'] == plan.pk:
                 written[_kind(row)].update(row)
 
-    _walk_every_writer(world, plan_id, seen)
+    _walk_every_writer(world, plan, seen)
     listed = {'META': set(plans.META_FIELDS), 'STEP': set(plans.STEP_FIELDS), 'EVT': set(plans.EVENT_FIELDS)}
     for kind, fields in written.items():
         assert fields - listed[kind] == set(plans.LEFT_OUT[kind]), kind
@@ -156,3 +157,16 @@ def test_once_the_backfill_has_run_the_manifest_reports_nothing_pending(world):
     _rows_after, manifest = _rows(world)
     assert manifest['plans']['backfill_pending'] is False
     assert 'backfill_note' not in manifest['plans']
+
+
+def test_both_locations_of_the_workspaces_plans_are_exported(world):
+    """(8.00.00, review cdk-08 #2) A plan keyed in the workspace's layer and one it approved before 8.00.00, at
+    ``PLAN#{id}`` with its META naming it: both exported with their steps, each from where its rows are."""
+    seed(world)
+    new = _approve(world, WS)
+    old = legacy_workspace_plan(world.agents, WS, approver=APPROVER, now=NOW)
+    rows, manifest = _rows(world)
+    assert {(row['plan_id'], row['pk']) for row in rows if _kind(row) == 'META'} == {
+        (new, f'WS#{WS}#PLAN#{new}'), (old, f'PLAN#{old}')}
+    assert {row['plan_id'] for row in rows if _kind(row) == 'STEP'} == {new, old}
+    assert manifest['plans']['not_this_workspaces'] == 0

@@ -1521,20 +1521,20 @@ def _visible_plan(plan_id: str, caller: Caller, context: WorkspaceContext | None
     otherwise (another workspace's plan, the deployment's seen from a workspace, or one of a workspace seen without
     it, are no plan here)."""
     _refuse_delegated(caller)
-    meta = plans_store.get_meta(_agents_table(), plan_id) if is_plan_id(plan_id) else None
     ws = None if context is None else context.ws
-    if meta is None or not plans_store.in_scope(meta, ws) or (
-            meta.get('approver_sub') != caller.subject and not _admin(caller, context)):
+    # (8.00.00, review cdk-08 #2) The scope's own key, or a plan approved there before 8.00.00 at PLAN#{id}.
+    meta = plans_store.find_plan(_agents_table(), plan_id, ws) if is_plan_id(plan_id) else None
+    if meta is None or (meta.get('approver_sub') != caller.subject and not _admin(caller, context)):
         raise NotFoundError(PLAN_NOT_FOUND)
     return plans_store.expire_if_stale(_agents_table(), meta, now=store.utc_now(), while_reading=True)
 
 
-def _plan_response(plan_id: str) -> dict:
+def _plan_response(plan: plans_store.PlanAt) -> dict:
     table = _agents_table()
-    meta = plans_store.get_meta(table, plan_id)
+    meta = plans_store.get_meta(table, plan)
     if meta is None:
         raise NotFoundError(PLAN_NOT_FOUND)
-    return {'plan': plans_store.plan_view(meta, plans_store.get_steps(table, plan_id))}
+    return {'plan': plans_store.plan_view(meta, plans_store.get_steps(table, plan))}
 
 
 @app.post('/agents/plans')
@@ -1593,8 +1593,8 @@ def list_plans():
 @tracer.capture_method
 def get_plan(plan_id: str):
     context = _plan_scope()
-    _visible_plan(plan_id, _caller(), context)
-    return _plan_response(plan_id)
+    meta = _visible_plan(plan_id, _caller(), context)
+    return _plan_response(plans_store.at_of(meta))
 
 
 @app.post('/agents/plans/<plan_id>/cancel')
@@ -1603,13 +1603,13 @@ def cancel_plan(plan_id: str):
     """Cancel (approver or admin): no new step starts; a running write finishes. 409 once finished."""
     context = _plan_scope()
     caller = _caller()
-    _visible_plan(plan_id, caller, context)
+    plan = plans_store.at_of(_visible_plan(plan_id, caller, context))
     table, now = _agents_table(), store.utc_now()
-    if plans_store.cancel_plan(table, plan_id, now=now) is None:
+    if plans_store.cancel_plan(table, plan, now=now) is None:
         raise ConflictError('This plan has already finished')
-    plans_store.append_event(table, plan_id, 'plan_cancelled', 'Plan cancelled', now=now)
+    plans_store.append_event(table, plan, 'plan_cancelled', 'Plan cancelled', now=now)
     logger.info('Plan cancelled', extra={'plan_id': plan_id})
-    return _plan_response(plan_id)
+    return _plan_response(plan)
 
 
 @app.delete('/agents/plans/<plan_id>')
@@ -1622,11 +1622,11 @@ def hide_plan(plan_id: str):
     """
     context = _plan_scope()
     caller = _caller()
-    _visible_plan(plan_id, caller, context)
-    if plans_store.hide_plan(_agents_table(), plan_id, hidden_by=caller.subject, now=store.utc_now()) is None:
+    plan = plans_store.at_of(_visible_plan(plan_id, caller, context))
+    if plans_store.hide_plan(_agents_table(), plan, hidden_by=caller.subject, now=store.utc_now()) is None:
         raise ConflictError('This plan is still running; cancel it first')
     logger.info('Plan removed from the list', extra={'plan_id': plan_id})
-    return _plan_response(plan_id)
+    return _plan_response(plan)
 
 
 def _reviewed_fingerprint() -> str:
@@ -1637,11 +1637,12 @@ def _reviewed_fingerprint() -> str:
     return fingerprint
 
 
-def _resolve(table: Any, plan_id: str, step_id: str, fingerprint: str | None, *, now: Any) -> dict | None:
+def _resolve(table: Any, plan: plans_store.PlanAt, step_id: str, fingerprint: str | None, *,
+             now: Any) -> dict | None:
     if fingerprint is None:
-        return plans_store.decline_step(table, plan_id, step_id, now=now)
+        return plans_store.decline_step(table, plan, step_id, now=now)
     try:
-        return plans_store.approve_step(table, plan_id, step_id, fingerprint=fingerprint, now=now)
+        return plans_store.approve_step(table, plan, step_id, fingerprint=fingerprint, now=now)
     except plans_store.StepChanged as changed:
         raise ConflictError(str(changed)) from changed
 
@@ -1662,11 +1663,12 @@ def _resolve_paused_step(plan_id: str, step_id: str, approve: bool) -> dict:
     if step_id not in plans_store.plan_steps_by_id(meta):
         raise NotFoundError(STEP_NOT_FOUND)
     fingerprint = _reviewed_fingerprint() if approve else None
-    if _resolve(table, plan_id, step_id, fingerprint, now=now) is None:
+    plan = plans_store.at_of(meta)
+    if _resolve(table, plan, step_id, fingerprint, now=now) is None:
         raise ConflictError('This step is not waiting for your approval')
     verb = 'approved' if approve else 'declined'
-    plans_store.append_event(table, plan_id, f'step_{verb}', f'Step {verb} by the approver', now=now, step_id=step_id)
-    return _plan_response(plan_id)
+    plans_store.append_event(table, plan, f'step_{verb}', f'Step {verb} by the approver', now=now, step_id=step_id)
+    return _plan_response(plan)
 
 
 @app.post('/agents/plans/<plan_id>/steps/<step_id>/approve')

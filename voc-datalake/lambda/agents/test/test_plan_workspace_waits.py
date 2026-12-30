@@ -120,7 +120,7 @@ def test_a_refused_approvers_waiting_plan_stops_without_reading(member, reason):
             {'kind': 'finish', 'status': 'failed'}, False)
     assert table.mock_calls == []
     groups.assert_not_called()
-    stop.assert_called_once_with('plan_1', f'The plan stopped: {reason}')
+    stop.assert_called_once_with(ps.PlanAt('plan_1'), f'The plan stopped: {reason}')
     assert membership.call_count == (1 if member is not None else 0)
 
 

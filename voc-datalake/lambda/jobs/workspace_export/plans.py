@@ -2,11 +2,12 @@
 
 * ``plans``: each plan the workspace's agents registry lists (``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{id}``, put in the
   plan's create transaction: shared/plans_store.py ``registry_row``; a page of at most ``REGISTRY_PAGE`` rows, strongly
-  consistent). A plan's rows are keyed outside the workspace (``PLAN#{id}``), so each is read only once its ``META``
-  names this workspace (``plans_store.workspace_plan``, the one check the hard delete makes too): a registry row naming
-  another workspace's plan, or one naming none, is counted (``plans_not_this_workspaces``) and that plan never read.
-  Then the plan's rows, each kind by its own key condition: its ``META`` (``META_FIELDS``), its steps, ``STEP#``
-  (``STEP_FIELDS``), and its journal, ``EVT#`` (``EVENT_FIELDS``).
+  consistent). A plan's rows are keyed in the workspace's layer since 8.00.00 (``WS#{ws}#PLAN#{id}``, review cdk-08 #2),
+  a plan it approved before at ``PLAN#{id}``, outside it, so each page of a plan first reads its ``META`` at both keys
+  and goes on only while it names this workspace (``plans_store.workspace_plan``, the one check the hard delete makes
+  too): a registry row naming another workspace's plan, or one naming none, is counted (``plans_not_this_workspaces``)
+  and that plan never read. Then the plan's rows, where its META is, each kind by its own key condition: its ``META``
+  (``META_FIELDS``), its steps, ``STEP#`` (``STEP_FIELDS``), and its journal, ``EVT#`` (``EVENT_FIELDS``).
 
 Each row with only the fields listed for its kind, an allow-list (test_plans.py holds it, with ``LEFT_OUT``, to every
 field the plan's writers set): what the plans API serves of it, its key, the approved plan itself (``plan_json``) and
@@ -74,12 +75,13 @@ _KINDS: Final = (
 )
 
 
-def _kind_query(plan_id: str, part: int) -> dict[str, Any]:
-    """The strongly consistent Query of one row kind of a plan's partition (``PLAN#{id}``)."""
+def _kind_query(plan: plans_store.PlanAt, part: int) -> dict[str, Any]:
+    """The strongly consistent Query of one row kind of a plan's partition (``WS#{ws}#PLAN#{id}``, or ``PLAN#{id}``
+    for a plan the workspace approved before 8.00.00)."""
     condition, value, _fields = _KINDS[part]
     return {'KeyConditionExpression': f'#pk = :pk AND {condition}', 'ConsistentRead': True,
             'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
-            'ExpressionAttributeValues': {':pk': plans_store.plan_key(plan_id)['pk'], ':sk': value}}
+            'ExpressionAttributeValues': {':pk': plan.pk, ':sk': value}}
 
 
 def check_cursor(cursor: Mapping[str, Any]) -> None:
@@ -111,10 +113,14 @@ class PlansSource:
             return self._registry_page(cursor)
         here = {'reg': cursor.get('reg'), 'reg_done': bool(cursor.get('reg_done'))}
         part = int(cursor.get('part') or 0)
-        if part == 0 and cursor.get('start') is None and plans_store.workspace_plan(
-                self._plans, self.scope.ws, todo[0]) is None:
-            return Page([], {**here, 'todo': todo[1:], 'part': 0, 'start': None}, {NOT_THIS_WORKSPACES: 1})
-        page = self._plans.query(**_kind_query(todo[0], part), **start(cursor.get('start')))
+        # Each page reads the plan's META first (one GetItem, two for a plan keyed before 8.00.00): where its rows
+        # are, and only while it names this workspace.
+        meta = plans_store.workspace_plan(self._plans, self.scope.ws, todo[0])
+        if meta is None:
+            fresh = part == 0 and cursor.get('start') is None
+            return Page([], {**here, 'todo': todo[1:], 'part': 0, 'start': None},
+                        {NOT_THIS_WORKSPACES: 1} if fresh else {})
+        page = self._plans.query(**_kind_query(plans_store.at_of(meta), part), **start(cursor.get('start')))
         return listed_kind_page(page, _KINDS[part][2], here, todo, part, len(_KINDS))
 
     def _registry_page(self, cursor: Mapping[str, Any]) -> Page:

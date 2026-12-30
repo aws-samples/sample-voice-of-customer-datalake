@@ -15,6 +15,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
 import { RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION } from '../utils/cache-version-grants';
 import { keyScopedWriteStatement } from '../utils/table-write-grants';
+import { WORKSPACE_PLAN_PARTITION } from '../utils/workspace-delete-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** The Radar partitions whose rows record who saved or started them (lambda/jobs/retention/person_fields.py: the
@@ -59,10 +60,12 @@ const AGENT_PEOPLE_WRITE_ATTRIBUTES = [...AGENT_PEOPLE_ATTRIBUTES, 'paused', 'pa
 const RUN_JOURNAL_PARTITIONS = ['RUN#*', `WS#${WORKSPACE_ID_PATTERN}#RUN#*`];
 const RUN_JOURNAL_ATTRIBUTES = ['pk', 'sk', 'kind', 'summary'];
 const RUN_JOURNAL_WRITE_ATTRIBUTES = ['pk', 'sk', 'summary'];
-/** (7.498.00) A plan the person approved (`PLAN#{plan}` / `META`, the deployment's only; person_walks.py): its approver
- *  and listing key REMOVEd. IAM cannot pin the sort key or the values (TENETS.md tenet 6's gap): the code removes them
- *  from a plan's META only, while it still names the person. */
-const PLAN_APPROVER_PARTITIONS = ['PLAN#*'];
+/** (7.498.00) A plan the person approved (`PLAN#{plan}` / `META`; person_walks.py): its approver and listing key
+ *  REMOVEd. IAM cannot pin the sort key or the values (TENETS.md tenet 6's gap): the code removes them from a plan's
+ *  META only, while it still names the person. Since 8.00.00 (review cdk-08 #2) a workspace's plans are keyed in its
+ *  layer (any one workspace id's `WS#{id}#PLAN#*`, reached by that workspace's registry walk, its META checked
+ *  first); `PLAN#*` keeps the deployment's and those a workspace approved before. */
+const PLAN_APPROVER_PARTITIONS = ['PLAN#*', WORKSPACE_PLAN_PARTITION];
 /** (8.00.00, G69) and who took a hidden plan off its list (`hidden_by`), REMOVEd while it names the person. */
 const PLAN_APPROVER_ATTRIBUTES = ['pk', 'sk', 'approver_sub', 'approver_username', 'gsi1pk', 'hidden_by'];
 /** (8.00.00, G90) A plan's text (lambda/jobs/retention/plan_text.py `TEXT_FIELDS`): its partition's rows read for

@@ -202,7 +202,8 @@ CURATION_WRITES: Final = (
 
 DEPLOYMENT_EVEN_WITH_A_HEADER: Final[dict[str, tuple[str, frozenset[str]]]] = {
     'agents_handler.py': (
-        f"{_ENGINEERING}; and a plan's rows are the deployment's PLAN# partition, a workspace only tagged on them",
+        (f"{_ENGINEERING}; and a plan's rows: the deployment's at PLAN# (routed to default by their META, kept where "
+         "they are), a workspace only tagged on them before 8.00.00 (a workspace's since then in its layer)"),
         frozenset({
             'POST /agents/plans', 'POST /agents/plans/<plan_id>/cancel', 'DELETE /agents/plans/<plan_id>',
             'POST /agents/plans/<plan_id>/steps/<step_id>/approve', 'POST /agents/plans/<plan_id>/steps/<step_id>/decline',
@@ -387,7 +388,8 @@ SHARED_AFTER_THE_MOVE: Final[dict[str, dict[str, Placement]]] = {
     'scrapers_handler.py': _place("the URL analysis, an assist job of the deployment's (it expires)", 'voc-jobs',
                                   'jobs', 'POST /scrapers/analyze-url'),
     'agents_handler.py': {
-        **_place("a plan's rows, keyed alike in every scope, kept where they are", 'voc-agents', 'plans',
+        **_place("a plan's rows, the deployment's at PLAN# kept where they are (a workspace's, since 8.00.00, in its "
+                 "layer)", 'voc-agents', 'plans',
                  'POST /agents/plans/<plan_id>/cancel', 'DELETE /agents/plans/<plan_id>',
                  'POST /agents/plans/<plan_id>/steps/<step_id>/approve',
                  'POST /agents/plans/<plan_id>/steps/<step_id>/decline'),

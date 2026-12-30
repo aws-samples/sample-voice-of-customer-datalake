@@ -1298,7 +1298,11 @@ _PLAN_SEEN = 'c' * 64
 
 
 def _seed_plans(table: Any) -> None:
-    """Each place's plans as shared/plans_store.py writes them (META, steps), A's and B's naming their workspace."""
+    """Each place's plans as shared/plans_store.py writes them (META, steps), A's and B's naming their workspace, at
+    ``PLAN#{id}``: as approved there before 8.00.00, the one location where the route's scope check (``in_scope``),
+    not the key, keeps A's plan from another scope (test_a_deployment_request_that_takes_a_workspaces_id_is_caught).
+    A plan keyed in its workspace's layer is out of every other scope's reach by its key: api/test/
+    test_agents_plans_workspace.py."""
     import json
 
     from shared import plans_store as ps

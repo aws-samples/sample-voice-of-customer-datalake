@@ -4,7 +4,12 @@ Shared by the agents API (``api/agents_handler.py``: approve a plan, read it, ca
 paused step) and the conductor (``agents/conductor/plan.py``: walk it), so both read and write the
 same rows the same way.
 
-Rows (``voc-agents``):
+Rows (``voc-agents``). Where a plan's rows are (8.00.00, review cdk-08 #2: ``PlanAt``): a plan approved in a workspace
+is keyed in that workspace's layer, ``WS#{ws}#PLAN#{plan_id}`` (shared/ws_repo.py ``plan_pk``), listed on
+``WS#{ws}#PLANS#{approver_sub}``; the deployment's plans, and those a workspace approved before 8.00.00 (their META
+naming it), stay at ``PLAN#{plan_id}``, listed on ``PLANS#{approver_sub}``. A request reads the workspace's own key
+first, then ``PLAN#{id}`` only while its META names that workspace (``find_plan``); new plans are always written to
+their layer. Below, ``PLAN#{plan_id}`` is either key.
 
 - plan   ``PLAN#{plan_id}`` / ``META``: the approved plan (``plan_json``, canonical), its
          ``fingerprint`` (sha256 of the canonical JSON), the approver (``approver_sub`` +
@@ -75,7 +80,16 @@ from shared.plan_canonical import canonical_json
 from shared.plan_env import ENV_FIELD
 from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES, is_plan_id
 from shared.timestamps import parse_iso
-from shared.ws_repo import WORKSPACE_FIELD, agent_registry_pk, scope_from_message
+from shared.ws_repo import (
+    WORKSPACE_FIELD,
+    WorkspaceScope,
+    agent_registry_pk,
+    is_workspace_key,
+    plan_pk,
+    plans_listing_pk,
+    scope_from_key,
+    scope_from_message,
+)
 
 STEP_SK_PREFIX: Final = 'STEP#'
 EVENT_SK_PREFIX: Final = 'EVT#'
@@ -159,12 +173,44 @@ def new_plan_id() -> str:
     return f'pl_{secrets.token_hex(6)}'
 
 
-def plan_key(plan_id: str) -> dict[str, str]:
-    return {'pk': f'PLAN#{plan_id}', 'sk': META_SK}
+@dataclass(frozen=True)
+class PlanAt:
+    """(8.00.00, review cdk-08 #2) Where a plan's rows are: its id and the workspace whose layer keys them
+    (``keyed_in``: ``WS#{ws}#PLAN#{id}``, ws_repo.py ``plan_pk``), or None for ``PLAN#{id}``: the deployment's plans
+    and those a workspace approved before 8.00.00 (their META names it). Every function of this module that takes a
+    plan takes one of these, or a plan id alone, which is ``PLAN#{id}``."""
+
+    plan_id: str
+    keyed_in: str | None = None
+
+    @property
+    def pk(self) -> str:
+        if self.keyed_in is None:
+            return f'{PLAN_PK_PREFIX}{self.plan_id}'
+        return plan_pk(WorkspaceScope(self.keyed_in), self.plan_id)
 
 
-def step_key(plan_id: str, step_id: str) -> dict[str, str]:
-    return {'pk': f'PLAN#{plan_id}', 'sk': f'{STEP_SK_PREFIX}{step_id}'}
+#: A plan as this module's functions take it: where its rows are, or its id alone (``PLAN#{id}``).
+PlanRef = str | PlanAt
+
+
+def at(plan: PlanRef) -> PlanAt:
+    """``plan`` as a ``PlanAt``: a plan id alone is ``PLAN#{id}``."""
+    return plan if isinstance(plan, PlanAt) else PlanAt(plan)
+
+
+def at_of(meta: Mapping[str, Any]) -> PlanAt:
+    """Where the plan of a stored row (its META, a step, an event) is: its own partition key read back."""
+    partition, plan_id = str(meta.get('pk') or ''), str(meta.get('plan_id') or '')
+    return PlanAt(plan_id, scope_from_key(partition).ws) if is_workspace_key(partition) else PlanAt(plan_id)
+
+
+def plan_key(plan: PlanRef) -> dict[str, str]:
+    return {'pk': at(plan).pk, 'sk': META_SK}
+
+
+def step_key(plan: PlanRef, step_id: str) -> dict[str, str]:
+    return {'pk': at(plan).pk, 'sk': f'{STEP_SK_PREFIX}{step_id}'}
 
 
 def cap_key(sub: str) -> dict[str, str]:
@@ -190,9 +236,9 @@ def clip(value: object, limit: int) -> str:
 # Create and read.
 # --------------------------------------------------------------------------
 
-def _step_row(plan_id: str, index: int, step: Mapping[str, Any]) -> dict[str, Any]:
+def _step_row(plan: PlanAt, index: int, step: Mapping[str, Any]) -> dict[str, Any]:
     return {
-        **step_key(plan_id, step['id']), 'plan_id': plan_id, 'step_id': step['id'], 'index': index,
+        **step_key(plan, step['id']), 'plan_id': plan.plan_id, 'step_id': step['id'], 'index': index,
         'kind': step['kind'], 'pack': step['pack'], 'title': step['title'],
         'after': list(step.get('after') or []), 'status': STEP_PENDING, 'outputs': {},
     }
@@ -301,11 +347,34 @@ def deployment_counters_backfill_done(table: Any) -> bool:
 def workspace_plan(table: Any, ws: str, plan_id: object) -> dict | None:
     """The ``META`` of the plan a registry row of workspace ``ws`` names, read strongly consistent, only when it names
     ``ws`` (``in_workspace``), else None: a malformed id is never read. The export and the hard delete call this
-    before any other read or write of the plan's rows."""
-    if not is_plan_id(plan_id):
+    before any other read or write of the plan's rows. (8.00.00, review cdk-08 #2) Both of a workspace plan's
+    locations: its own layer's key first (``WS#{ws}#PLAN#{id}``), then, for a plan approved there before 8.00.00,
+    ``PLAN#{id}``; the META read back names where its rows are (``at_of``)."""
+    if not is_plan_id(plan_id) or not ws:
         return None
-    meta = get_meta(table, str(plan_id))
-    return meta if in_workspace(meta, ws) else None
+    return find_plan(table, str(plan_id), ws)
+
+
+def find_plan(table: Any, plan_id: str, approval_workspace: str | None) -> dict | None:
+    """(8.00.00, review cdk-08 #2) The ``META`` of the plan ``plan_id`` in the request's scope (``in_scope``), or None:
+    in a workspace its layer's key (``WS#{ws}#PLAN#{id}``), else ``PLAN#{id}`` only when its META names that workspace
+    (a plan approved there before 8.00.00); the deployment's at ``PLAN#{id}``, naming no workspace. A plan of another
+    workspace is at neither of a request's keys, or names that other workspace: no plan here."""
+    if approval_workspace:
+        keyed = get_meta(table, PlanAt(plan_id, approval_workspace))
+        if in_scope(keyed, approval_workspace):
+            return keyed
+    legacy = get_meta(table, plan_id)
+    return legacy if in_scope(legacy, approval_workspace) else None
+
+
+def listing_pk(keyed_in: str | None, prefix: str, sub: str) -> str:
+    """An approver's listing partition (``CALLER_INDEX_PREFIX``) or hidden listing (``HIDDEN_INDEX_PREFIX``) where a
+    plan's rows are keyed (``PlanAt.keyed_in``): ``PLANS#{sub}`` beside ``PLAN#{id}``, ``WS#{ws}#PLANS#{sub}`` in a
+    workspace's layer."""
+    if keyed_in is None:
+        return f'{prefix}{sub}'
+    return plans_listing_pk(WorkspaceScope(keyed_in), prefix.removesuffix('#'), sub)
 
 
 def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conversation_id: str | None,
@@ -320,13 +389,15 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     ``env``: the page context the approval sent (shared/plan_env.py ``validated_env``: window, language, date basis),
     kept as ``env`` for the conductor to hand each step (8.00.00)."""
     plan_id, stamp = new_plan_id(), iso(now)
+    # (8.00.00, review cdk-08 #2) A workspace's plan is keyed in its layer, listed on its own listing there.
+    where = PlanAt(plan_id, approval_workspace or None)
     meta: dict[str, Any] = {
-        **plan_key(plan_id), 'plan_id': plan_id, 'status': PLAN_APPROVED, 'goal': plan['goal'],
+        **plan_key(where), 'plan_id': plan_id, 'status': PLAN_APPROVED, 'goal': plan['goal'],
         'plan_json': canonical_json(plan), 'fingerprint': plan_fingerprint(plan),
         'approver_sub': approver.sub, 'approver_username': approver.username,
         'created_at': stamp, 'updated_at': stamp, 'model_calls': 0, 'event_seq': 0,
         'step_count': len(plan['steps']), 'holds_slot': True,
-        'gsi1pk': f'{CALLER_INDEX_PREFIX}{approver.sub}', 'gsi1sk': f'{stamp}#{plan_id}',
+        'gsi1pk': listing_pk(where.keyed_in, CALLER_INDEX_PREFIX, approver.sub), 'gsi1sk': f'{stamp}#{plan_id}',
     }
     if conversation_id:
         meta['conversation_id'] = conversation_id
@@ -337,7 +408,7 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     run_id = carried_run_id(test_run)
     if run_id is not None:
         meta[TEST_RUN_KEY] = run_id
-    rows = [meta, *(_step_row(plan_id, index, step) for index, step in enumerate(plan['steps']))]
+    rows = [meta, *(_step_row(where, index, step) for index, step in enumerate(plan['steps']))]
     if approval_workspace:
         rows.append(registry_row(approval_workspace, plan_id, stamp))
     try:
@@ -363,18 +434,18 @@ def _get(table: Any, key: Mapping[str, str], what: str) -> dict | None:
     return None if item is None else plain(item)
 
 
-def get_meta(table: Any, plan_id: str) -> dict | None:
-    return _get(table, plan_key(plan_id), 'read the plan')
+def get_meta(table: Any, plan: PlanRef) -> dict | None:
+    return _get(table, plan_key(plan), 'read the plan')
 
 
-def get_step(table: Any, plan_id: str, step_id: str) -> dict | None:
-    return _get(table, step_key(plan_id, step_id), 'read the plan step')
+def get_step(table: Any, plan: PlanRef, step_id: str) -> dict | None:
+    return _get(table, step_key(plan, step_id), 'read the plan step')
 
 
-def get_steps(table: Any, plan_id: str) -> list[dict]:
+def get_steps(table: Any, plan: PlanRef) -> list[dict]:
     """Every step row of the plan, in plan order."""
     kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(f'PLAN#{plan_id}') & Key('sk').begins_with(STEP_SK_PREFIX),
+        'KeyConditionExpression': Key('pk').eq(at(plan).pk) & Key('sk').begins_with(STEP_SK_PREFIX),
         'ConsistentRead': True,
     }
     try:
@@ -414,17 +485,27 @@ def _scope_filter(approval_workspace: str | None) -> Any:
 
 
 def list_plans(table: Any, sub: str, *, limit: int, approval_workspace: str | None = None) -> list[dict]:
-    """The caller's newest plans (META rows) of one scope from the caller index: those approved in
-    ``approval_workspace``, or (None) the deployment's. The index holds a person's plans of every scope, so the scope is
-    a filter, read page by page until ``limit`` plans or ``MAX_LIST_PAGES`` pages."""
-    request: dict[str, Any] = {
-        'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(f'{CALLER_INDEX_PREFIX}{sub}'),
-        'FilterExpression': _scope_filter(approval_workspace), 'ScanIndexForward': False, 'Limit': MAX_LIST_LIMIT,
-    }
+    """The caller's newest plans (META rows) of one scope: those approved in ``approval_workspace``, or (None) the
+    deployment's. (8.00.00, review cdk-08 #2) A workspace's are on its own listing (``WS#{ws}#PLANS#{sub}``), and those
+    it approved before 8.00.00 on the person's listing beside ``PLAN#`` (``PLANS#{sub}``, which holds a person's
+    plans of every scope then, so the scope is a filter), both read, merged newest first; each read page by page until
+    ``limit`` plans or ``MAX_LIST_PAGES`` pages."""
+    listings = [(f'{CALLER_INDEX_PREFIX}{sub}', _scope_filter(approval_workspace))]
+    if approval_workspace:
+        listings.insert(0, (listing_pk(approval_workspace, CALLER_INDEX_PREFIX, sub),
+                            _scope_filter(approval_workspace)))
     try:
-        return [plain(item) for item in iter_query(table, request, max_items=limit, max_pages=MAX_LIST_PAGES)]
+        found = [row for partition, scoped in listings for row in _listing(table, partition, scoped, limit)]
     except (ClientError, BotoCoreError) as exc:
         raise _service_error('list your plans', exc) from exc
+    return sorted(found, key=lambda row: str(row.get('gsi1sk') or ''), reverse=True)[:limit]
+
+
+def _listing(table: Any, partition: str, scoped: Any, limit: int) -> list[dict]:
+    """One listing partition's newest META rows of the scope, at most ``limit`` and ``MAX_LIST_PAGES`` pages."""
+    request = {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(partition),
+               'FilterExpression': scoped, 'ScanIndexForward': False, 'Limit': MAX_LIST_LIMIT}
+    return [plain(item) for item in iter_query(table, request, max_items=limit, max_pages=MAX_LIST_PAGES)]
 
 
 # --------------------------------------------------------------------------
@@ -499,16 +580,16 @@ def _apply(table: Any, key: Mapping[str, str], change: Change) -> dict | None:
         raise _service_error('update the plan', exc) from exc
 
 
-def update_meta(table: Any, plan_id: str, change: Change, *, now: datetime) -> dict | None:
-    return _apply(table, plan_key(plan_id), dataclasses.replace(change, sets={**change.sets, 'updated_at': iso(now)}))
+def update_meta(table: Any, plan: PlanRef, change: Change, *, now: datetime) -> dict | None:
+    return _apply(table, plan_key(plan), dataclasses.replace(change, sets={**change.sets, 'updated_at': iso(now)}))
 
 
-def update_step(table: Any, plan_id: str, step_id: str, change: Change, *, now: datetime) -> dict | None:
-    return _apply(table, step_key(plan_id, step_id),
+def update_step(table: Any, plan: PlanRef, step_id: str, change: Change, *, now: datetime) -> dict | None:
+    return _apply(table, step_key(plan, step_id),
                   dataclasses.replace(change, sets={**change.sets, 'updated_at': iso(now)}))
 
 
-def finish_step(table: Any, plan_id: str, step_id: str, status: str, *, now: datetime, when: Iterable[str],
+def finish_step(table: Any, plan: PlanRef, step_id: str, status: str, *, now: datetime, when: Iterable[str],
                 error: str | None = None, outputs: Mapping[str, str] | None = None) -> dict | None:
     """Move a step to a finished status (done / failed / skipped / cancelled)."""
     sets: dict[str, Any] = {'status': status, 'finished_at': iso(now)}
@@ -516,7 +597,7 @@ def finish_step(table: Any, plan_id: str, step_id: str, status: str, *, now: dat
         sets['error'] = clip(error, MAX_ERROR_CHARS)
     if outputs is not None:
         sets['outputs'] = dict(outputs)
-    return update_step(table, plan_id, step_id, Change(sets, when, remove=PENDING_FIELDS), now=now)
+    return update_step(table, plan, step_id, Change(sets, when, remove=PENDING_FIELDS), now=now)
 
 
 def _release_slot(table: Any, sub: str, stamp: str) -> dict:
@@ -530,23 +611,23 @@ def _release_slot(table: Any, sub: str, stamp: str) -> dict:
     }}
 
 
-def _end_plan(table: Any, plan_id: str, sets: Mapping[str, Any], when: Iterable[str], *, now: datetime) -> dict | None:
+def _end_plan(table: Any, plan: PlanRef, sets: Mapping[str, Any], when: Iterable[str], *, now: datetime) -> dict | None:
     """Move an active plan to a terminal status and, in the same transaction, give back its slot.
 
     The META update is conditional on the status, so of two concurrent finishers exactly one
     succeeds and the slot is returned once. None when the plan was not in ``when``.
     """
-    meta = get_meta(table, plan_id)
+    meta = get_meta(table, plan)
     allowed = tuple(when)
     if meta is None or meta.get('status') not in allowed:
         return None
     change = Change({**sets, 'updated_at': iso(now)}, allowed, remove=('holds_slot',))
     if not meta.get('holds_slot') or not meta.get('approver_sub'):
-        return _apply(table, plan_key(plan_id), change)
+        return _apply(table, plan_key(plan), change)
     update, condition, names, values = _conditional(change)
     try:
         table.meta.client.transact_write_items(TransactItems=[
-            {'Update': {'TableName': table.name, 'Key': plan_key(plan_id), 'UpdateExpression': update,
+            {'Update': {'TableName': table.name, 'Key': plan_key(plan), 'UpdateExpression': update,
                         'ConditionExpression': condition, 'ExpressionAttributeNames': names,
                         'ExpressionAttributeValues': values}},
             _release_slot(table, str(meta['approver_sub']), iso(now)),
@@ -559,36 +640,36 @@ def _end_plan(table: Any, plan_id: str, sets: Mapping[str, Any], when: Iterable[
             return None
         # Only the slot's condition refused (8.00.00, G69): no cap row counts it (an erasure deleted the row), so the
         # plan ends alone, its META still conditional on its status.
-        return _apply(table, plan_key(plan_id), change)
+        return _apply(table, plan_key(plan), change)
     except BotoCoreError as exc:
         raise _service_error('finish the plan', exc) from exc
-    return get_meta(table, plan_id)
+    return get_meta(table, plan)
 
 
-def finish_plan(table: Any, plan_id: str, status: str, *, now: datetime, summary: str) -> dict | None:
+def finish_plan(table: Any, plan: PlanRef, status: str, *, now: datetime, summary: str) -> dict | None:
     """Move an active plan to a terminal status (its slot given back); None when it already was terminal."""
-    return _end_plan(table, plan_id, {'status': status, 'finished_at': iso(now),
+    return _end_plan(table, plan, {'status': status, 'finished_at': iso(now),
                                       'summary': clip(summary, MAX_SUMMARY_CHARS)}, ACTIVE_PLAN_STATUSES, now=now)
 
 
 
-def close_open_steps(table: Any, plan_id: str, *, now: datetime, status: str = STEP_CANCELLED,
+def close_open_steps(table: Any, plan: PlanRef, *, now: datetime, status: str = STEP_CANCELLED,
                      error: str = CANCELLED_ERROR) -> None:
     """Every pending / waiting / paused step → ``status`` (a running step is left to finish)."""
-    for step in get_steps(table, plan_id):
+    for step in get_steps(table, plan):
         if step.get('status') in OPEN_STEP_STATUSES:
-            finish_step(table, plan_id, str(step['step_id']), status, now=now, when=OPEN_STEP_STATUSES, error=error)
+            finish_step(table, plan, str(step['step_id']), status, now=now, when=OPEN_STEP_STATUSES, error=error)
 
 
-def cancel_plan(table: Any, plan_id: str, *, now: datetime) -> dict | None:
+def cancel_plan(table: Any, plan: PlanRef, *, now: datetime) -> dict | None:
     """Cancel an active plan: no new step starts; a running write finishes. None when already terminal."""
-    meta = finish_plan(table, plan_id, PLAN_CANCELLED, now=now, summary=CANCELLED_ERROR)
+    meta = finish_plan(table, plan, PLAN_CANCELLED, now=now, summary=CANCELLED_ERROR)
     if meta is not None:
-        close_open_steps(table, plan_id, now=now)
+        close_open_steps(table, plan, now=now)
     return meta
 
 
-def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dict | None:
+def hide_plan(table: Any, plan: PlanRef, *, hidden_by: str, now: datetime) -> dict | None:
     """Take a FINISHED plan off its approver's list (the "Delete" on the Agents page).
 
     Never a delete: the META, steps and journal are kept (``hidden_at``/``hidden_by``
@@ -597,35 +678,36 @@ def hide_plan(table: Any, plan_id: str, *, hidden_by: str, now: datetime) -> dic
     slot back, so the cap is untouched. Idempotent: a second call keeps the first
     ``hidden_at``/``hidden_by``. None while the plan is active (or missing).
     """
-    meta = get_meta(table, plan_id)
+    meta = get_meta(table, plan)
     if meta is not None and meta.get('hidden_at'):
         return meta  # only a finished plan is ever hidden
     approver = (meta or {}).get('approver_sub')
     if isinstance(approver, str) and approver:
         # (8.00.00, G69) Off its approver's list, onto their hidden listing: an erasure of the approver finds it.
-        return update_meta(table, plan_id, Change(
-            {'hidden_at': iso(now), 'hidden_by': hidden_by, 'gsi1pk': f'{HIDDEN_INDEX_PREFIX}{approver}'},
+        return update_meta(table, plan, Change(
+            {'hidden_at': iso(now), 'hidden_by': hidden_by,
+             'gsi1pk': listing_pk(at(plan).keyed_in, HIDDEN_INDEX_PREFIX, approver)},
             TERMINAL_PLAN_STATUSES, match={'approver_sub': approver}), now=now)
-    return update_meta(table, plan_id, Change(
+    return update_meta(table, plan, Change(
         {'hidden_at': iso(now), 'hidden_by': hidden_by}, TERMINAL_PLAN_STATUSES, remove=('gsi1pk', 'gsi1sk'),
     ), now=now)
 
 
 # ── An erasure's writes (8.00.00, G68 and G69: jobs/retention/plan_approvers.py) ──────────────────────────────────
 
-def erase_approver(table: Any, plan_id: str, sub: str) -> bool:
+def erase_approver(table: Any, plan: PlanRef, sub: str) -> bool:
     """The plan's approver and listing key REMOVEd while ``approver_sub`` is ``sub``; False when it no longer is."""
     return update_unless_condition_fails(
-        table, Key=plan_key(plan_id), UpdateExpression='REMOVE #sub, #username, #listed',
+        table, Key=plan_key(plan), UpdateExpression='REMOVE #sub, #username, #listed',
         ConditionExpression='#sub = :sub',
         ExpressionAttributeNames={'#sub': 'approver_sub', '#username': 'approver_username', '#listed': 'gsi1pk'},
         ExpressionAttributeValues={':sub': sub})
 
 
-def erase_hider(table: Any, plan_id: str, sub: str) -> bool:
+def erase_hider(table: Any, plan: PlanRef, sub: str) -> bool:
     """The plan's ``hidden_by`` REMOVEd while it is ``sub``; False when it no longer is."""
     return update_unless_condition_fails(
-        table, Key=plan_key(plan_id), UpdateExpression='REMOVE #by', ConditionExpression='#by = :sub',
+        table, Key=plan_key(plan), UpdateExpression='REMOVE #by', ConditionExpression='#by = :sub',
         ExpressionAttributeNames={'#by': 'hidden_by'}, ExpressionAttributeValues={':sub': sub})
 
 
@@ -661,12 +743,13 @@ def expire_if_stale(table: Any, meta: dict, *, now: datetime, while_reading: boo
     # shared: a plan's rows are kept where they are after the move (shared/deployment_freeze_routes.py)
     if while_reading and not deployment_freeze.read_may_write(None, shared=True):
         return meta
-    expired = _end_plan(table, str(meta['plan_id']), {
+    where = at_of(meta)
+    expired = _end_plan(table, where, {
         'status': PLAN_EXPIRED, 'finished_at': iso(now),
         'summary': 'The plan did not start within 24 hours of its approval.'}, (PLAN_APPROVED,), now=now)
     if expired is None:
-        return get_meta(table, str(meta['plan_id'])) or meta
-    close_open_steps(table, str(meta['plan_id']), now=now, error='The plan expired before this step ran.')
+        return get_meta(table, where) or meta
+    close_open_steps(table, where, now=now, error='The plan expired before this step ran.')
     return expired
 
 
@@ -674,7 +757,7 @@ class StepChanged(Exception):
     """The paused write is no longer the one the approver reviewed (its fingerprint differs)."""
 
 
-def approve_step(table: Any, plan_id: str, step_id: str, *, fingerprint: str, now: datetime) -> dict | None:
+def approve_step(table: Any, plan: PlanRef, step_id: str, *, fingerprint: str, now: datetime) -> dict | None:
     """The approver accepts the paused write they reviewed: the step runs again with EXACTLY those arguments.
 
     ``fingerprint`` is the one the approver's card showed. The update is conditional on it being the
@@ -682,7 +765,7 @@ def approve_step(table: Any, plan_id: str, step_id: str, *, fingerprint: str, no
     approves a write that replaced it. None when the step is not paused; StepChanged when it is paused
     on a different write.
     """
-    step = get_step(table, plan_id, step_id)
+    step = get_step(table, plan, step_id)
     if step is None or step.get('status') != STEP_NEEDS_APPROVAL or not step.get('pending_json'):
         return None
     if step.get('pending_fingerprint') != fingerprint:
@@ -694,27 +777,27 @@ def approve_step(table: Any, plan_id: str, step_id: str, *, fingerprint: str, no
     sets = {'status': STEP_PENDING, **({} if approved_write is None else {'approved_pending_json': approved_write})}
     removed = (*PENDING_FIELDS, 'error', *(('approved_pending_json',) if approved_write is None else ())) if retry \
         else PENDING_FIELDS
-    approved = update_step(table, plan_id, step_id, Change(
+    approved = update_step(table, plan, step_id, Change(
         sets, (STEP_NEEDS_APPROVAL,), remove=removed,
         match={'pending_fingerprint': fingerprint, 'pending_json': step['pending_json']},
     ), now=now)
     if approved is None:
-        current = get_step(table, plan_id, step_id) or {}
+        current = get_step(table, plan, step_id) or {}
         if current.get('status') == STEP_NEEDS_APPROVAL:
             raise StepChanged(STEP_CHANGED_ERROR)
     return approved
 
 
-def decline_step(table: Any, plan_id: str, step_id: str, *, now: datetime) -> dict | None:
+def decline_step(table: Any, plan: PlanRef, step_id: str, *, now: datetime) -> dict | None:
     """The approver refuses the paused write, or the retry of a failed step: the step fails (a retry with its
     error), its dependents are skipped."""
-    step = get_step(table, plan_id, step_id) or {}
+    step = get_step(table, plan, step_id) or {}
     if not is_retry(step):
-        return finish_step(table, plan_id, step_id, STEP_FAILED, now=now, when=(STEP_NEEDS_APPROVAL,),
+        return finish_step(table, plan, step_id, STEP_FAILED, now=now, when=(STEP_NEEDS_APPROVAL,),
                            error=DECLINED_ERROR)
     error = with_suffix(str(step.get('error') or ''), RETRY_DECLINED)
     # Conditional on the very offer read here: a decline never lands on a pause that replaced it.
-    return update_step(table, plan_id, step_id, Change(
+    return update_step(table, plan, step_id, Change(
         {'status': STEP_FAILED, 'finished_at': iso(now), 'error': error}, (STEP_NEEDS_APPROVAL,),
         remove=PENDING_FIELDS, match={'pending_json': step['pending_json']}), now=now)
 
@@ -776,14 +859,14 @@ def retry_pending(offer: RetryOffer, error: str) -> dict[str, Any]:
     return pending
 
 
-def offer_retry(table: Any, plan_id: str, step_id: str, *, offer: RetryOffer, error: str, now: datetime,
+def offer_retry(table: Any, plan: PlanRef, step_id: str, *, offer: RetryOffer, error: str, now: datetime,
                 when: Iterable[str]) -> dict | None:
     """Pause a failed step (still ``when``, never offered one before) on its one retry: ``needs_approval`` with the
     offer, ``error`` as its reason. ``retry_offered`` stays on the row and the update requires its absence, so a
     second failure ends it, and a second record of the same one finds no step to pause (the conductor then leaves the
     pause as it is: plan_execution.py ``UNCHANGED``)."""
     pending = retry_pending(offer, error)
-    return update_step(table, plan_id, step_id, Change(
+    return update_step(table, plan, step_id, Change(
         {'status': STEP_NEEDS_APPROVAL, 'pending_json': json.dumps(pending, sort_keys=True),
          'pending_fingerprint': retry_fingerprint(step_id, pending), 'pending_since': iso(now),
          'error': pending['reason'], 'retry_offered': True}, when, absent=('retry_offered',)), now=now)
@@ -796,29 +879,34 @@ def launch_plan(table: Any, meta: Mapping[str, Any], *, now: datetime) -> None:
     On any other failure the plan is failed, so it never sits ``approved`` with no runner.
     """
     plan_id = str(meta['plan_id'])
+    where = at_of(meta)
+    # (8.00.00, review cdk-08 #2) A workspace's plan names its workspace, so its states carry it as their run_scope
+    # and the conductor reads its rows there (agents/conductor/handler.py ``plan_at``).
+    scope = {} if where.keyed_in is None else {WORKSPACE_FIELD: where.keyed_in}
     try:
         # The agents store owns the one Step Functions client of this Lambda (tests patch it there).
         agents_store.stepfunctions_client().start_execution(
             stateMachineArn=agents_store.state_machine_arn(), name=plan_id,
-            input=json.dumps({'run_kind': 'plan', 'plan_id': plan_id}),
+            input=json.dumps({'run_kind': 'plan', 'plan_id': plan_id, **scope}),
         )
     except (ClientError, BotoCoreError) as exc:
         if isinstance(exc, ClientError) and exc.response.get('Error', {}).get('Code') == 'ExecutionAlreadyExists':
             return
-        finish_plan(table, plan_id, PLAN_FAILED, now=now, summary='The plan could not be started.')
+        finish_plan(table, where, PLAN_FAILED, now=now, summary='The plan could not be started.')
         raise _service_error('start the plan', exc) from exc
-    append_event(table, plan_id, 'plan_started', 'Plan approved and queued', now=now)
+    append_event(table, where, 'plan_started', 'Plan approved and queued', now=now)
 
 
-def append_event(table: Any, plan_id: str, kind: str, summary: str, *, now: datetime,
+def append_event(table: Any, plan: PlanRef, kind: str, summary: str, *, now: datetime,
                  step_id: str | None = None, methodology_block: object = None) -> None:
     """One journal row (best effort: a lost event never stops a plan); ``methodology_block`` is bounded."""
+    where = at(plan)
     try:
-        counter = table.update_item(Key=plan_key(plan_id), UpdateExpression='ADD event_seq :one',
+        counter = table.update_item(Key=plan_key(where), UpdateExpression='ADD event_seq :one',
                                     ConditionExpression='attribute_exists(pk)',
                                     ExpressionAttributeValues={':one': 1}, ReturnValues='UPDATED_NEW')
         seq = int(counter['Attributes']['event_seq'])
-        item: dict[str, Any] = {'pk': f'PLAN#{plan_id}', 'sk': f'{EVENT_SK_PREFIX}{seq:08d}', 'plan_id': plan_id,
+        item: dict[str, Any] = {'pk': where.pk, 'sk': f'{EVENT_SK_PREFIX}{seq:08d}', 'plan_id': where.plan_id,
                                 'seq': seq, 'at': iso(now), 'kind': kind,
                                 'summary': clip(summary, MAX_EVENT_SUMMARY_CHARS)}
         if step_id:
@@ -828,7 +916,7 @@ def append_event(table: Any, plan_id: str, kind: str, summary: str, *, now: date
             item['methodology'] = block
         table.put_item(Item=item)
     except (ClientError, BotoCoreError, KeyError, TypeError, ValueError):
-        logger.warning('Plan event not recorded', extra={'plan_id': plan_id, 'kind': kind})
+        logger.warning('Plan event not recorded', extra={'plan_id': where.plan_id, 'kind': kind})
 
 
 # --------------------------------------------------------------------------

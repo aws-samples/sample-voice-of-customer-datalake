@@ -124,6 +124,7 @@ from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.aws import S3_MISSING_KEY_CODES, consistent_item, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all, unprocessed_backoff
 from shared.dynamo_paging import iter_query
+from shared.plan_schema import is_plan_id
 from shared.review_share_audience import (
     WORKSPACE_STATUS_ATTRIBUTES,
     first_stored,
@@ -667,6 +668,28 @@ def agent_registry_pk(scope: WorkspaceScope) -> str:
     and the hard delete find every partition with strongly consistent Queries, never the eventually consistent
     listing index: ``WS#{ws}#AGENT_REGISTRY``."""
     return scope.key('AGENT_REGISTRY')
+
+
+def plan_pk(scope: WorkspaceScope, plan_id: str) -> str:
+    """(8.00.00, review cdk-08 #2) One assistant plan's partition in voc-agents, approved in the workspace: its
+    ``META``, its ``STEP#`` rows and its journal (``EVT#``), ``WS#{ws}#PLAN#{plan id}`` (shared/plans_store.py
+    ``PlanAt``). A plan approved there before 8.00.00 keeps ``PLAN#{plan id}``, its META naming the workspace."""
+    if not is_plan_id(plan_id):
+        raise ValueError('not a plan id')
+    return scope.key('PLAN', plan_id)
+
+
+#: The listing partitions of voc-agents' ``gsi1-by-agents-listing`` a workspace's plans carry (``plans_listing_pk``):
+#: a person's plans approved in it, and those they took off that list (shared/plans_store.py ``hide_plan``).
+PLAN_LISTINGS: Final = ('PLANS', 'PLANSHIDDEN')
+
+
+def plans_listing_pk(scope: WorkspaceScope, listing: str, sub: str) -> str:
+    """(8.00.00, review cdk-08 #2) A person's plans listing in the workspace: ``WS#{ws}#PLANS#{sub}``, or
+    ``WS#{ws}#PLANSHIDDEN#{sub}`` for those taken off it."""
+    if listing not in PLAN_LISTINGS:
+        raise ValueError('not a plans listing')
+    return scope.key(listing, sub)
 
 
 #: The engineering agents' settings partitions of a workspace in voc-agents (3g3-c): the hard cap's

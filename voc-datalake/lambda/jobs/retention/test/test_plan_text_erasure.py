@@ -39,15 +39,17 @@ pool = people.pool
 agents = people.agents
 
 
-def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> str:
+def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> plans_store.PlanAt:
     """A plan ``sub`` approved whose goal, step title and arguments quote the address beside another one, with a step's
-    output and error, a journal line and a summary that quote it too."""
+    output and error, a journal line and a summary that quote it too; where its rows are (8.00.00: a workspace's in
+    its layer)."""
     plan = fixture_plan()
     plan['goal'] = f'Invite {TYPED} and {OTHER_ADDRESS} to the checkout project'
     plan['steps'][0]['title'] = f'Create the project for {TYPED}'
     plan['steps'][0]['write']['args']['name'] = f'Checkout ({TYPED})'
-    plan_id = str(plans_store.create_plan(table, plan, approver=plans_store.Approver(sub=sub, username=username),
-                                          conversation_id=None, now=NOW, approval_workspace=workspace)['plan_id'])
+    plan_id = plans_store.at_of(plans_store.create_plan(
+        table, plan, approver=plans_store.Approver(sub=sub, username=username), conversation_id=None, now=NOW,
+        approval_workspace=workspace))
     table.update_item(Key=plans_store.step_key(plan_id, 's1'), UpdateExpression='SET outputs = :o, #e = :e',
                       ExpressionAttributeNames={'#e': 'error'},
                       ExpressionAttributeValues={':o': {'project_id': 'p1', 'note': f'made for {TYPED}'},
@@ -59,8 +61,8 @@ def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> 
     return plan_id
 
 
-def _rows(table: Any, plan_id: str) -> dict[str, dict[str, Any]]:
-    found = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': f'PLAN#{plan_id}'},
+def _rows(table: Any, plan: plans_store.PlanRef) -> dict[str, dict[str, Any]]:
+    found = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': plans_store.at(plan).pk},
                         ConsistentRead=True)['Items']
     return {str(row['sk']): row for row in found}
 
@@ -163,7 +165,8 @@ class TestARowChangedMeanwhile:
         assert _rows(agents, plan_id) == before
 
 
-def erased_plan_calls(aws, pool, agents, worker_context, plan: Callable[[Any, str, str], str]) -> tuple[str, list]:
+def erased_plan_calls(aws, pool, agents, worker_context,
+                      plan: Callable[[Any, str, str], plans_store.PlanAt]) -> tuple[str, list]:
     """An approver's plan (``plan``: the suite's own fixture) erased by address: the approver's sub, and the calls the
     erasure made on voc-agents (test_plan_approver_erasure.py's IAM case too)."""
     avery = _account(pool, ADDRESS, username=USERNAME)

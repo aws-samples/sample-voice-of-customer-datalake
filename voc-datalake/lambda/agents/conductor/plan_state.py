@@ -51,6 +51,11 @@ class PlanState:
     def plan_id(self) -> str:
         return str(self.meta['plan_id'])
 
+    @property
+    def at(self) -> ps.PlanAt:
+        """Where the plan's rows are (its META's own key, shared/plans_store.py ``at_of``)."""
+        return ps.at_of(self.meta)
+
     def status(self, step_id: str) -> str:
         return str(self.rows.get(step_id, {}).get('status') or '')
 
@@ -89,27 +94,27 @@ def tag_lines(meta: Mapping[str, Any] | None) -> None:
     tag_carried_run(logger, e2e_run(meta))
 
 
-def load(plan_id: str, now: datetime | None = None) -> PlanState | None:
-    meta = ps.get_meta(table(), plan_id)
+def load(plan: ps.PlanRef, now: datetime | None = None) -> PlanState | None:
+    meta = ps.get_meta(table(), plan)
     tag_lines(meta)
     if meta is None:
         return None
-    rows = ps.get_steps(table(), plan_id)
+    rows = ps.get_steps(table(), plan)
     return PlanState(
         meta=meta, rows={str(row['step_id']): row for row in rows}, definitions=ps.plan_steps_by_id(meta),
         order=[str(row['step_id']) for row in rows], now=now or agents_store.utc_now(),
     )
 
 
-def journal(plan_id: str, kind: str, summary: str, *, now: datetime, step_id: str | None = None,
+def journal(plan: ps.PlanRef, kind: str, summary: str, *, now: datetime, step_id: str | None = None,
             meta: Mapping[str, Any] | None = None, methodology_block: object = None) -> None:
     """One plan journal row for a status change, and the approver's ``runs`` notice (agents/notices.py).
 
     ``methodology_block``: a finished methodology step's block, stored (bounded) on the row.
     """
-    ps.append_event(table(), plan_id, kind, summary, now=now, step_id=step_id,
+    ps.append_event(table(), plan, kind, summary, now=now, step_id=step_id,
                     **({} if methodology_block is None else {'methodology_block': methodology_block}))
-    notices.plan_changed(plan_id, kind, meta=meta, step_id=step_id)
+    notices.plan_changed(ps.at(plan).plan_id, kind, meta=meta, step_id=step_id)
 
 
 def _has_free_field(value: object) -> bool:

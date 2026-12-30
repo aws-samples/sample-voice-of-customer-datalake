@@ -12,7 +12,7 @@ from boto3.dynamodb.conditions import Key
 from shared import plans_store as ps
 from shared.test.agents_fixtures import agents_env
 from shared.test.migrate_scripts import loaded_script
-from shared.test.plan_fixture_plans import fixture_plan
+from shared.test.plan_fixture_plans import fixture_plan, legacy_workspace_plan
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
@@ -35,13 +35,13 @@ def table():
 
 
 def _legacy_plan(table, workspace: str | None) -> str:
-    """A plan as a release before 7.617.00 left it: its rows, no registry row."""
+    """A plan as a release before 7.617.00 left it: its rows (at ``PLAN#{id}``, where a workspace's were before
+    8.00.00), no registry row."""
     sub = f'sub-{next(_APPROVERS)}'
-    meta = ps.create_plan(table, fixture_plan(), approver=ps.Approver(sub=sub, username=sub),
-                          conversation_id=None, now=NOW, approval_workspace=workspace)
+    approver = ps.Approver(sub=sub, username=sub)
     if workspace is not None:
-        table.delete_item(Key={'pk': agent_registry_pk(WorkspaceScope(workspace)), 'sk': f'PLAN#{meta["plan_id"]}'})
-    return meta['plan_id']
+        return legacy_workspace_plan(table, workspace, approver=approver, now=NOW, registry=False)
+    return ps.create_plan(table, fixture_plan(), approver=approver, conversation_id=None, now=NOW)['plan_id']
 
 
 def _registry(table, ws: str) -> list[str]:
@@ -76,8 +76,8 @@ def test_apply_lists_each_workspaces_plans_in_its_own_registry_only_then_marks(c
 
 def test_a_second_apply_writes_nothing(command, table):
     _legacy_plan(table, ACME)
-    ps.create_plan(table, fixture_plan(), approver=ps.Approver(sub='sub-vic', username='vic'), conversation_id=None,
-                   now=NOW, approval_workspace=ACME)   # (approved since 7.617.00: listed by its create)
+    # approved since 7.617.00 and before 8.00.00: at PLAN#{id}, listed by its create
+    legacy_workspace_plan(table, ACME, approver=ps.Approver(sub='sub-vic', username='vic'), now=NOW)
     assert command.run(table, apply=True, now=NOW).marked is True
     before = _dump(table)
     report = command.run(table, apply=True, now=datetime(2026, 12, 20, 9, 0, tzinfo=UTC))

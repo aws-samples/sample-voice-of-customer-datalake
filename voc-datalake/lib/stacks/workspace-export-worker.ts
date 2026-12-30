@@ -44,6 +44,8 @@
  *     `SETTINGS#engineering_setup`, on the table; no write, no index (lambda/jobs/workspace_export/agents.py); and
  *     (W6b, 7.617.00) GetItem and Query of `PLAN#*`, every plan's rows, outside every workspace's partitions: the code reads a plan's rows only once its
  *     META names the export's workspace (lambda/shared/plans_store.py `workspace_plan`, the hard delete's check too);
+ *     since 8.00.00 (review cdk-08 #2) also of any one workspace id's `WS#{id}#PLAN#*`, where its plans are keyed
+ *     now (`PLAN#*` stays for those it approved before);
  *   - the raw data bucket, under `ws/{one id}/exports/*` only: PutObject, PutObjectTagging, GetObject,
  *     AbortMultipartUpload and ListMultipartUploadParts, and DeleteObject on `…/exports/*\/work/*` only (the work
  *     objects of an export that may not go on);
@@ -87,6 +89,7 @@ import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName, type JobWorkerProps, workerRole } from '../utils/worker-lambda';
+import { WORKSPACE_PLAN_PARTITION } from '../utils/workspace-delete-grants';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import {
   engineeringExportedAgentPartitionsOf, engineeringObjectsOf, type WorkspaceDeleteEngineering,
@@ -408,12 +411,13 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     resources: [agentsTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': AGENT_TABLE_PARTITIONS } },
   }));
-  // (W6b) The plans the workspace's registry lists: read only once their META names the workspace (the module doc).
+  // (W6b) The plans the workspace's registry lists: read only once their META names the workspace (the module doc);
+  // (8.00.00, review cdk-08 #2) in its layer (one workspace id), or at PLAN#{id} for one approved there before.
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'ReadWorkspacePlans',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
     resources: [agentsTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PLAN#*'] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PLAN#*', WORKSPACE_PLAN_PARTITION] } },
   }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'WriteWorkspaceExports',

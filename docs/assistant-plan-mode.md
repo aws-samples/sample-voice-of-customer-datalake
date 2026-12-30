@@ -470,7 +470,12 @@ Plans reuse `voc-agent-run` and its conductor rather than a second orchestrator:
   outputs, fingerprint of the executed write, error), plus the `EVT#` journal. The active-plan cap is an atomic
   counter (`PLANCAP#{sub}`), taken in the create transaction and given back with the terminal status. A plan approved
   in a workspace is also listed in `WS#{ws}#AGENT_REGISTRY` / `PLAN#{plan_id}`, so that workspace's export and hard
-  delete find it. Nothing is stored before approval (`shared/plans_store.py`). An approval sent by the e2e suite
+  delete find it. Since 8.00.00 a plan approved in a workspace is keyed in that workspace's layer,
+  `WS#{ws}#PLAN#{plan_id}`, and listed on `WS#{ws}#PLANS#{approver_sub}`; one it approved before stays at
+  `PLAN#{plan_id}` and still reads, lists, cancels, and goes with the workspace's export, erasure and delete
+  (`find_plan`: the workspace's key first, then `PLAN#{plan_id}` only while its `META` names that workspace). Its run
+  names the workspace in its execution input, so the conductor reads the plan's rows there. Nothing is stored before
+  approval (`shared/plans_store.py`). An approval sent by the e2e suite
   (its `voc-e2e/<run id>` User-Agent token) also stores that run id on `META` (`test_run`, never read from the body,
   never served or exported), so the conductor's lines of the plan and each `voc-plan-step` event and its lines carry
   it, and a log sweep's `filter not ispresent(test_run)` drops them (.kiro/steering/testing.md).

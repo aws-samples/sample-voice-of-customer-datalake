@@ -43,15 +43,16 @@ pool = people.pool
 agents = people.agents
 
 
-def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> str:
+def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> plans_store.PlanAt:
     """A plan ``sub`` approved (shared/plans_store.py ``create_plan``: its META, its steps, a slot of its cap row; in
-    ``workspace``, its registry row too)."""
-    return str(plans_store.create_plan(table, fixture_plan(), approver=plans_store.Approver(sub=sub, username=username),
-                                       conversation_id=None, now=NOW, approval_workspace=workspace)['plan_id'])
+    ``workspace``, its registry row too, and since 8.00.00 its rows in that workspace's layer): where it is."""
+    return plans_store.at_of(plans_store.create_plan(
+        table, fixture_plan(), approver=plans_store.Approver(sub=sub, username=username), conversation_id=None, now=NOW,
+        approval_workspace=workspace))
 
 
-def _meta(table: Any, plan_id: str) -> dict[str, Any]:
-    return table.get_item(Key=plans_store.plan_key(plan_id), ConsistentRead=True)['Item']
+def _meta(table: Any, plan: plans_store.PlanRef) -> dict[str, Any]:
+    return table.get_item(Key=plans_store.plan_key(plan), ConsistentRead=True)['Item']
 
 
 def _cap(table: Any, sub: str) -> dict[str, Any] | None:
@@ -91,7 +92,7 @@ class TestThePersonsPlans:
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
 
         assert (_meta(agents, theirs)['approver_sub'], active_slots(agents, blake)) == (blake, 1)
-        assert [meta['plan_id'] for meta in plans_store.list_plans(agents, blake, limit=10)] == [theirs]
+        assert [meta['plan_id'] for meta in plans_store.list_plans(agents, blake, limit=10)] == [theirs.plan_id]
         assert CLEARED not in _job(aws, SECOND_JOB)
 
     def test_a_workspace_s_own_erasure_reaches_its_own_plans_only(self, aws, pool, agents, worker_context):

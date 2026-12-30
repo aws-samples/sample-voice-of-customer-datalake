@@ -338,10 +338,11 @@ FORMS: Final[tuple[Form, ...]] = (
     # workspace seeds its own agents once each: default, which holds the seeded agents copied (an archived one too),
     # seeds none of them again. A claim that never settled keeps its claimer's sub: personal
     *_forms('voc-agents', MOVES, 'agent_seed', 'AGENTSEED', 'AGENTSEED#', personal=True),
-    # a plan's rows and its approver's cap (shared/plans_store.py) are keyed alike in every scope (a workspace's plan
-    # names its workspace on its META only, not on its steps or events), so every plan row is counted here, kept where
-    # it is: an approver's run records (a workspace's plans, listed in its registry at approval, are in its export
-    # and leave with its hard delete since 8.00.00)
+    # the deployment's plans' rows and every approver's cap (shared/plans_store.py) are at PLAN# / PLANCAP#, outside
+    # every workspace's keys (a workspace's plan names its workspace on its META only; since 8.00.00 one approved in a
+    # workspace is keyed in its layer, WS#{ws}#PLAN#, which the deployment holds none of), so every plan row is counted
+    # here, kept where it is: an approver's run records (a workspace's plans, listed in its registry at approval, are
+    # in its export and leave with its hard delete since 8.00.00)
     *_forms('voc-agents', KEPT, 'plans', 'PLAN#', 'PLANCAP#', personal=True),
     # an agent's runs (3g3-r): each run's journal (agents_store.py ``RUN#{run}`` / ``EVT#…``) and its own row, in its
     # agent's partition (``run_key``: ``AGENT#{id}`` / ``RUN#{run}``). Their workspace forms exist (ws_repo.py

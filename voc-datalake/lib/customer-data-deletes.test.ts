@@ -258,7 +258,7 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     [DELETE_ROLE]: {
       scope: ['AGENTS_ON', `CONNECTIONS#${ONE_WORKSPACE}`, `CONNECTIONS#${ONE_WORKSPACE}#CI#*`,
         `CONNECTIONS#${ONE_WORKSPACE}#SETUP`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`,
-        `KIRO_LISTING#${ONE_WORKSPACE}`, 'PLAN#*', `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
+        `KIRO_LISTING#${ONE_WORKSPACE}`, 'PLAN#*', `WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#PLAN#*`, `WS#${ONE_WORKSPACE}#RUN#*`,
         `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
       why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, their registry, (W6) its row of the heartbeat\'s registry, (W6b) the plans approved in it, and (8.00.00) its engineering connections, issue claims and triage, and (W7d) its Kiro key\'s models listings',
@@ -797,7 +797,8 @@ describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
       .filter((grant) => grant.actions.includes('dynamodb:DeleteItem'))
       .map((grant) => [grant.managed, grant.actions, [...scopeOf(grant)].sort(byCodeUnit)]))
       .toStrictEqual([
-        [false, ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'], ['PLAN#*']],
+        [false, ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+          ['PLAN#*', `WS#${ONE_WORKSPACE}#PLAN#*`]],
         [false, ['dynamodb:DeleteItem'], ['AGENTS_ON']],
         [false, ['dynamodb:DeleteItem'], [...families].sort(byCodeUnit)]]);
   });

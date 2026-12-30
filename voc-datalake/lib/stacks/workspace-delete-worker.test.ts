@@ -241,14 +241,15 @@ describe('the voc-workspace-delete job', () => {
       `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`]);
     // (W6, 7.617.00) and the heartbeat's registry row of the workspace: DeleteItem alone in AGENTS_ON, the code's
     // condition keeping it to the workspace's own; no read.
-    // (W6b) and the plans its registry lists, outside its keys, with their approvers' slots: the code's META check
-    // keeping them to the workspace's own plans (lambda/shared/plans_store.py workspace_plan).
-    expect([AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS]).toStrictEqual([['AGENTS_ON'], ['PLAN#*'],
-      ['PLANCAP#*']]);
+    // (W6b) and the plans its registry lists, with their approvers' slots: (8.00.00, review cdk-08 #2) in its layer,
+    // one workspace id's WS#{id}#PLAN#*, or PLAN#* for one approved before, the code's META check keeping them to the
+    // workspace's own plans (lambda/shared/plans_store.py workspace_plan).
+    expect([AGENTS_ON_PARTITIONS, PLAN_PARTITIONS, PLAN_SLOT_PARTITIONS]).toStrictEqual([['AGENTS_ON'],
+      ['PLAN#*', `WS#${ONE}#PLAN#*`], ['PLANCAP#*']]);
     expect(on('Agents')).toStrictEqual(sorted([
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['AGENTS_ON']) },
       { actions: ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'], index: null,
-        condition: keys(['PLAN#*']) },
+        condition: keys(['PLAN#*', `WS#${ONE}#PLAN#*`]) },
       { actions: ['dynamodb:UpdateItem'], index: null, condition: keys(['PLANCAP#*']) },
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(AGENT_PARTITIONS) },
       { actions: ['dynamodb:Query'], index: null, condition: keysOnly(AGENT_PARTITIONS) },
