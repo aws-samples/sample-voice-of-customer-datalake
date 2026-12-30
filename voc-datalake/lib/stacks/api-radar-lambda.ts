@@ -32,6 +32,7 @@ import {
 } from '../utils/cache-version-grants';
 import { grantBrandGuardWrite } from '../utils/radar-brand-guard-grants';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
+import { grantWriteAudit } from '../utils/write-audit-grants';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { grantWorkspaceRadarExaKey, WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 import type { ApiStackContext } from './api-context';
@@ -55,6 +56,8 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:BatchGetItem');
   grantBrandGuardWrite(aggregatesTable, role);
+  // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
+  grantWriteAudit(aggregatesTable, role);
   grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
   grantWorkspaceRadarVersionBump(radarTable, role);
   // Inside a workspace every route acts on its Radar (lambda/api/radar_handler.py): the caller's membership, and a

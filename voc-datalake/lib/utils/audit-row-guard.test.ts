@@ -47,7 +47,7 @@ describe('the workspace audit partition (7.106.00)', () => {
  *  (lambda/shared/write_audit.py; lib/utils/write-audit-grants.ts). */
 const WRITE_AUDIT_ONLY = ['VocApiStack/DataExplorerLambdaRole', 'VocApiStack/FeedbackEditLambdaRole',
   'VocApiStack/IntegrationsLambdaRole', 'VocApiStack/ManualImportLambdaRole', 'VocApiStack/MemoryLambdaRole',
-  'VocApiStack/S3ImportLambdaRole',
+  'VocApiStack/RadarLambdaRole', 'VocApiStack/S3ImportLambdaRole',
   'VocApiStack/ScrapersLambdaRole'];
 
 const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {

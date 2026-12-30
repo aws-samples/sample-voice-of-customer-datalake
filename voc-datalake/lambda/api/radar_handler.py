@@ -44,7 +44,7 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler import Response, content_types
 
-from shared import category_access, radar_exa_routes
+from shared import category_access, radar_exa_routes, write_audit
 from shared.api import api_handler, create_api_resolver, get_raw_categories_config, validate_int
 from shared.aws import get_dynamodb_resource, invoke_lambda_async
 from shared.category_access import CategoryScope
@@ -122,6 +122,10 @@ def workspace_middleware(app, next_middleware):
 
 
 app.use(middlewares=[workspace_middleware])
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py), beside the brand list's updated_by stamp; never a search key.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 app.include_router(radar_exa_routes.app)
 
 

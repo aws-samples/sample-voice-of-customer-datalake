@@ -32,7 +32,8 @@ MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 AUDITED = frozenset({
     'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler', 'feedback_form_handler',
     'integrations_handler', 'logs_handler', 'manual_import_handler', 'memory_handler', 'projects_handler',
-    's3_import_handler', 'scrapers_handler', 'settings_handler', 'users_handler', 'workspaces_handler',
+    'radar_handler', 's3_import_handler', 'scrapers_handler', 'settings_handler', 'users_handler',
+    'workspaces_handler',
 })
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
@@ -48,7 +49,6 @@ OWN_RECORD: dict[str, str] = {
     'mcp_global_handler': "no write of its own: each tool calls a domain API as the minter, which records its own; "
                           'each call is in the token audit',
     'mcp_tokens_handler': 'a mint and a revoke are recorded in the token audit',
-    'radar_handler': "the brand list stamped updated_by; a workspace's search key change audited in AUDIT#WS#",
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({

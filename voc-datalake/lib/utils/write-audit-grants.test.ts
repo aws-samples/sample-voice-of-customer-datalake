@@ -13,7 +13,8 @@ import { WRITE_AUDIT_PARTITION } from './write-audit-grants';
 
 /** The roles whose put of their write audit rows is held to `AUDIT#write#*` (their PutItem on voc-aggregates was not
  *  table-wide), by logical-id prefix. */
-const PINNED_WRITERS = ['DataExplorerLambdaRole', 'FeedbackEditLambdaRole', 'MemoryLambdaRole', 'S3ImportLambdaRole'];
+const PINNED_WRITERS = ['DataExplorerLambdaRole', 'FeedbackEditLambdaRole', 'MemoryLambdaRole', 'RadarLambdaRole',
+  'S3ImportLambdaRole'];
 /** The roles that put them through the table-wide PutItem they already held for their own rows. */
 const TABLE_WRITERS = ['IntegrationsLambdaRole', 'ManualImportLambdaRole', 'ScrapersLambdaRole', 'UsersLambdaRole'];
 

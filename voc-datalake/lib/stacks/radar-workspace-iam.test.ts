@@ -54,7 +54,9 @@ describe('the Radar API in a workspace', () => {
       && s.actions.some((action) => ['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'].includes(action)));
     expect(onAggregates.map((s) => [s.actions,
       LikeSchema.parse(s.condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']]))
-      .toStrictEqual([[['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]]]);
+      .toStrictEqual([[['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]],
+        // (8.00.00, G139) and a write's audit row, the put alone (lib/utils/write-audit-grants.ts).
+        [['dynamodb:PutItem'], ['AUDIT#write#*']]]);
   });
 });
 
