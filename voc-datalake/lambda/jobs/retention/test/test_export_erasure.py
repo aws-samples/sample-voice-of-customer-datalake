@@ -492,9 +492,11 @@ def test_a_wait_past_the_budget_hands_over_holding_the_lock_and_the_next_invocat
 
 
 def test_the_first_close_of_each_workspace_moves_the_wait(aws):
-    """``note_workspace`` stamps the run's close time at each workspace's first close, never at a repeat."""
+    """``note_workspace`` stamps the run's close time at each workspace's first close that marks a live export (a
+    running one here; FX5: a close that marks none sets nothing, test_export_wait.py), never at a repeat."""
     for ws in (WS, WS_TWO):
         aws['workspaces'].put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active'})
+        _export(aws, ws, RUNNING, 'running')
     run = runs.new_run({}, 'erase')
     exports.note_workspace(run, WorkspaceScope(WS), aws['aggregates'])
     first = run[exports.MARKED_AT]

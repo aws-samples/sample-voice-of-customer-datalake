@@ -45,7 +45,7 @@ def _handed_over(run: dict[str, Any]) -> dict[str, Any]:
 
 def test_nine_thousand_workspaces_survive_several_hand_overs_and_each_is_cleared_once(aws):
     run = _erasure_run()
-    with patch.object(exports, '_close') as closed:
+    with patch.object(exports, '_close', return_value=0) as closed:
         for n in range(MANY):
             exports.note_workspace(run, WorkspaceScope(_ws(n)), aws['aggregates'])
             exports.note_workspace(run, WorkspaceScope(_ws(n)), aws['aggregates'])   # again: noted once
@@ -80,7 +80,7 @@ def test_nine_thousand_workspaces_survive_several_hand_overs_and_each_is_cleared
 
 def test_a_later_invocation_meeting_a_noted_workspace_does_not_close_it_again(aws):
     run = _erasure_run()
-    with patch.object(exports, '_close') as closed:
+    with patch.object(exports, '_close', return_value=0) as closed:
         exports.note_workspace(run, WorkspaceScope(_ws(1)), aws['aggregates'])
         exports.note_workspace(_handed_over(run), WorkspaceScope(_ws(1)), aws['aggregates'])
     assert closed.call_count == 1
@@ -88,11 +88,11 @@ def test_a_later_invocation_meeting_a_noted_workspace_does_not_close_it_again(aw
 
 def test_each_hand_over_renews_a_bounded_slice_and_rotates_past_the_last(aws):
     run = _erasure_run()
-    with patch.object(exports, '_close'):
+    with patch.object(exports, '_close', return_value=0):
         for n in range(5):
             exports.note_workspace(run, WorkspaceScope(_ws(n)), aws['aggregates'])
     renewed: list[list[str]] = []
-    with patch.object(exports, 'RENEW_PER_HAND_OVER', 2), patch.object(exports, '_close') as closed:
+    with patch.object(exports, 'RENEW_PER_HAND_OVER', 2), patch.object(exports, '_close', return_value=0) as closed:
         for _hand_over in range(4):
             closed.reset_mock()
             exports.renew(run, aws['aggregates'])
@@ -104,15 +104,15 @@ def test_each_hand_over_renews_a_bounded_slice_and_rotates_past_the_last(aws):
 def test_a_renewal_never_retakes_the_lock_of_a_workspace_already_cleared(aws):
     """Its export lock was freed after its last sweep: renewing it would hold the workspace's exports an hour."""
     run = _erasure_run()
-    with patch.object(exports, '_close'):
+    with patch.object(exports, '_close', return_value=0):
         for n in range(3):
             exports.note_workspace(run, WorkspaceScope(_ws(n)), aws['aggregates'])
     run[exports.CLEARED_THROUGH] = _ws(1)
-    with patch.object(exports, '_close') as closed:
+    with patch.object(exports, '_close', return_value=0) as closed:
         exports.renew(run, aws['aggregates'])
     assert [call.args[1].ws for call in closed.call_args_list] == [_ws(2)]
     run[exports.CLEARED] = True
-    with patch.object(exports, '_close') as closed:
+    with patch.object(exports, '_close', return_value=0) as closed:
         exports.renew(run, aws['aggregates'])
     closed.assert_not_called()
 
@@ -159,7 +159,7 @@ def test_a_carried_list_from_before_the_upgrade_moves_into_rows(aws):
     run = _erasure_run()
     run[exports.ERASED_WORKSPACES] = [_ws(2), _ws(1)]
     assert exports.pending(run)
-    with patch.object(exports, '_close') as closed:
+    with patch.object(exports, '_close', return_value=0) as closed:
         exports.renew(run, aws['aggregates'])
     assert exports.ERASED_WORKSPACES not in run
     assert noted_workspaces(aws['aggregates'], run) == [_ws(1), _ws(2)]

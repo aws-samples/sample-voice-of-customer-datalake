@@ -301,11 +301,18 @@ def export_lock_key(scope: WorkspaceScope) -> dict[str, str]:
     return {'pk': export_job_pk(scope), 'sk': WORKSPACE_LOCK_SK}
 
 
-def mark_erased(view: WorkspaceTable, now: datetime) -> None:
+def mark_erased(view: WorkspaceTable, now: datetime) -> int:
     """Mark every export of the workspace whose objects may exist (queued, running or completed) ``erased``: an
     erasure reached the workspace, and its export objects are deleted (voc-retention, D5). The condition names every
     erasable status, not the one read, so an export that moved on between the read and the write (completed) is
-    still marked. The lock stays with the erasure (``hold_for_erasure``) until its last sweep."""
+    still marked. The lock stays with the erasure (``hold_for_erasure``) until its last sweep.
+
+    Returns how many of the exports it marked were queued or running when read (8.00.00, FX5): only such an export's
+    invocation can still write under ``ws/{ws}/exports/`` after the erasure's first sweep (a completed one wrote its
+    zip before its row said so), so the erasure waits for its last sweep only when this is above 0
+    (jobs/retention/exports.py step 4). One read queued or running is counted whatever the write found (completed
+    meanwhile, or marked by another erasure that reached the workspace too): a count too high only waits."""
+    live = 0
     for row in view.iter_query('pk', export_job_pk(view.scope), sort_condition='begins_with(#sk, :ex)',
                                ExpressionAttributeNames={'#sk': 'sk'},
                                ExpressionAttributeValues={':ex': EXPORT_ID_PREFIX}):
@@ -318,6 +325,9 @@ def mark_erased(view: WorkspaceTable, now: datetime) -> None:
         _conditional_update(view, export_id, fields, '#status IN (:queued, :running, :completed)',
                             {'#status': 'status'},
                             {':queued': EXPORT_QUEUED, ':running': EXPORT_RUNNING, ':completed': EXPORT_COMPLETED})
+        if status in _UNFINISHED:
+            live += 1
+    return live
 
 
 # ── What a reader sees ─────────────────────────────────────────────────────────────────────────────────────────

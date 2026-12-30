@@ -47,6 +47,7 @@ from shared.erasure_jobs import (
     job_partition,
     release_quietly,
     release_workspace_lock,
+    running_job,
 )
 from shared.exceptions import AuthorizationError, ConflictError, ValidationError
 from shared.ingest_tables import table_view
@@ -148,15 +149,19 @@ def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None, agg
 
 def put_job_row(table: Any, row: Mapping[str, Any], context: WorkspaceContext | None, now: datetime) -> None:
     """Store a new job row (conditional on its ``sk``). In a workspace, first take its one-live-erasure lock (409
-    while another erasure of the workspace is live) and write through the workspace layer; a failed put frees the
-    lock again and re-raises."""
+    while another erasure of the workspace is live, its body naming that erasure, ``running_job``:
+    shared/erasure_jobs.py ``running_job``) and write through the workspace layer; a failed put frees the lock again
+    and re-raises."""
     scope = _scope(context)
     job_id = str(row['sk'])
     if scope is not None:
         try:
             acquire_workspace_lock(table, scope, job_id, now)
         except WorkspaceErasureRunning as exc:
-            raise ConflictError(WORKSPACE_ERASURE_RUNNING) from exc
+            # (8.00.00, FX5) named: its id, start, phase and any wait, never what it erases (else the bare 409)
+            running = running_job(table, scope)
+            raise ConflictError(WORKSPACE_ERASURE_RUNNING,
+                                details={'running_job': running} if running else None) from exc
     try:
         table_view(scope, table).put_item(row, ConditionExpression='attribute_not_exists(sk)')
     except (ClientError, BotoCoreError):

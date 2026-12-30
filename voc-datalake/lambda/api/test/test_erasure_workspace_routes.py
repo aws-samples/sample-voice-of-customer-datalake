@@ -11,6 +11,7 @@ the deployment's, exactly as before.
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -25,7 +26,8 @@ from moto_helpers import pk_sk_table
 
 import settings_handler
 from settings_handler import lambda_handler
-from shared import erasure_scope, workspace_request
+from shared import erasure_jobs, erasure_scope, workspace_request
+from shared.digests import sha256_hex
 from shared.erasure_jobs import acquire_workspace_lock, refresh_workspace_lock, release_workspace_lock
 from shared.exceptions import AuthorizationError, ValidationError
 from shared.source_erasure import blocking_job
@@ -136,6 +138,48 @@ class TestStartingAnErasureInAWorkspace:
         assert route('POST', claims=ADMIN_B, ws=WS_B, body=AUTHOR)[0] == 202
         assert route('POST', claims=DEPLOYMENT_ADMIN, body=AUTHOR)[0] == 202
         assert len([row for row in aggregates.scan()['Items'] if row['sk'].startswith('er_')]) == 3
+
+    def test_the_409_names_the_running_erasure_without_what_it_erases(self, world, route):
+        """(8.00.00, FX5) The second start's 409 keeps ``success`` and ``error`` and names the running erasure: its id,
+        start, phase and wait, read from the lock and job rows; never its field, value, hash, basis or starter."""
+        aggregates, _invoke, _workspaces = world
+        job_id = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)[1]['job']['job_id']
+        started, until = '2026-12-30T09:40:09+00:00', '2026-12-30T09:56:09+00:00'
+        aggregates.update_item(Key={'pk': _partition(WS_A), 'sk': job_id},
+                               UpdateExpression='SET #s = :running, started_at = :at, phase = :phase, waiting_until = :until',
+                               ExpressionAttributeNames={'#s': 'status'},
+                               ExpressionAttributeValues={':running': 'running', ':at': started, ':phase': 'exports',
+                                                          ':until': until})
+        status, answer = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)
+        assert status == 409
+        assert answer == {'success': False, 'error': erasure_scope.WORKSPACE_ERASURE_RUNNING,
+                          'running_job': {'job_id': job_id, 'started_at': started, 'phase': 'exports',
+                                          'waiting_until': until}}
+        text = json.dumps(answer)
+        assert AUTHOR['value'] not in text
+        assert sha256_hex(AUTHOR['value']) not in text
+        assert BASIS not in text
+
+    def test_the_409_of_a_queued_erasure_names_its_creation(self, world, route):
+        aggregates, _invoke, _workspaces = world
+        job = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)[1]['job']
+        answer = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)[1]
+        assert answer['running_job'] == {'job_id': job['job_id'], 'started_at': job['created_at']}
+        assert _row(aggregates, job['job_id'])['status'] == 'queued'
+
+    @pytest.mark.parametrize('broken', ['no_job_row', 'read_fails'])
+    def test_the_409_without_a_readable_running_job_is_the_bare_one(self, world, route, broken):
+        aggregates, _invoke, _workspaces = world
+        if broken == 'no_job_row':
+            aggregates.put_item(Item={'pk': _partition(WS_A), 'sk': 'LOCK', 'job_id': 'er_000000000009',
+                                      'locked_at': datetime.now(UTC).isoformat()})
+            status, answer = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)
+        else:
+            assert route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)[0] == 202
+            error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'Query')
+            with patch.object(erasure_jobs, 'lock_holder', side_effect=error):
+                status, answer = route('POST', claims=ADMIN_A, ws=WS_A, body=AUTHOR)
+        assert (status, answer) == (409, {'success': False, 'error': erasure_scope.WORKSPACE_ERASURE_RUNNING})
 
     def test_a_released_or_stale_lock_lets_the_next_erasure_start(self, world, route):
         aggregates, _invoke, _workspaces = world

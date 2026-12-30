@@ -204,6 +204,15 @@ class TestErasure:
         assert view['waiting_for'] == 'migration_lock'
         assert 'waiting_for' not in settings_handler.erasure_job_view({'job_id': 'er_000000000002'})
 
+    def test_the_job_view_says_when_a_job_started_and_until_when_its_exports_wait(self):
+        """8.00.00 (FX5): the worker's claim time and a waiting exports phase's end reach the panel's banner."""
+        view = settings_handler.erasure_job_view({'job_id': 'er_000000000001', 'status': 'running', 'phase': 'exports',
+                                                  'started_at': '2026-12-30T09:40:09+00:00',
+                                                  'waiting_until': '2026-12-30T09:56:09+00:00'})
+        assert (view['started_at'], view['phase'], view['waiting_until']) == (
+            '2026-12-30T09:40:09+00:00', 'exports', '2026-12-30T09:56:09+00:00')
+        assert 'waiting_until' not in settings_handler.erasure_job_view({'job_id': 'er_000000000002'})
+
     def test_the_job_view_carries_both_review_lists_with_their_more_flag(self):
         """7.97.00 (3g-ui): the job row's `more` (the 200 keys kept are not all) and its `files_not_checked`, the product
         documents the erasure could not judge, reach the panel; a list the row does not hold is left out."""

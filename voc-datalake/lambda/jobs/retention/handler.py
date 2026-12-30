@@ -240,7 +240,9 @@ from jobs.retention.runs import (
     erasure_of,
     finish_erasure_job,
     job_scope,
+    log_phase,
     new_run,
+    note_exports_wait,
     note_moved,
     note_review_file,
     note_waiting,
@@ -1241,7 +1243,8 @@ def _erase_exports(walk: Walk, _cursor: dict | None) -> dict | None:
     their objects deleted (exports.py, TENETS.md D5). Each step is idempotent, so a hand-over resumes with none."""
     if not RAW_DATA_BUCKET:
         return None
-    done = exports.clear(walk.run, walk.s3, RAW_DATA_BUCKET, walk.aggregates, walk.time_left)
+    done = exports.clear(walk.run, walk.s3, RAW_DATA_BUCKET, walk.aggregates, walk.time_left,
+                         lambda until: note_exports_wait(walk.aggregates, walk.run, until))
     record_progress(walk.aggregates, walk.run, PHASE_EXPORTS)
     return None if done else _hand_over(walk, PHASE_EXPORTS, None)
 
@@ -1647,6 +1650,7 @@ def _walk_phases(walk: Walk) -> dict | None:
                 # engineering marks: a later erasure by email of the deployment makes them, or a later window that
                 # deletes in the same sources (engineering_lineage.py ``_lookup_sources``).
                 _require_engineering_copies_reached(walk)
+            log_phase(walk.run, phase)
             handed_over = _PHASE_RUNNERS[phase](walk, at)
             if handed_over is not None:
                 return handed_over

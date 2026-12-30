@@ -639,7 +639,14 @@ How it works:
   the platform console), writes the job row in the workspace's own partition (`WS#{ws}#JOB#erasure`) with
   `workspace_id` from the resolved membership only (a `workspace_id` in the body is dropped,
   `lambda/shared/erasure_scope.py`); one erasure per workspace runs at a time (a second start answers 409 until
-  it finishes; a lock row in that partition, released when the job ends, stale after an hour), and
+  it finishes; a lock row in that partition, released when the job ends, stale after an hour). Since 8.00.00 (FX5)
+  that 409 names the running erasure beside `success: false` and `error`: `running_job: {job_id, started_at, phase?,
+  waiting_until?}` (`started_at` the worker's claim, else the job's creation; `waiting_until` while its exports
+  phase waits, below), read from the lock and job rows and never its field, value, hash, legal basis or starter
+  (`lambda/shared/erasure_jobs.py` `running_job`; rows it cannot read give the bare 409). Administration →
+  Privacy & access shows a running erasure above the form ("An erasure is running (started …, …)") and says the
+  same on a 409. A person's erasure in a workspace with no queued or running export takes seconds; the workspace
+  stays `active` and usable meanwhile (only another erasure of it waits). And
   `voc-retention` then erases
   that workspace's items only (`WS#{ws}#…`, by `author`, `source_id`, `csv_row_id` or `email`, optionally in
   one source, which `source_id` and `csv_row_id` still require), each tombstoned first, with its Silver
@@ -662,10 +669,16 @@ How it works:
   finds its row erased at its next hand-over, or right before it completes the zip (it re-checks the row then: an
   erasure that marks it after that check comes before its sweep's abort and delete), aborts its upload and deletes
   the work objects it wrote, and never completes. Since 8.00.00 the phase's last sweep waits until 16 minutes after
-  the run first closed a workspace's exports (past an export invocation's 15-minute timeout; it sleeps toward it
-  in steps and hands over when its invocation runs low), so what such an invocation writes after the first sweep
-  goes too: a work object and the noncurrent version of one it deleted, a large zip whose completion ran past the
-  first sweep, and a killed invocation's open parts and work objects. The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
+  the run first closed a workspace's exports and marked a queued or running export there (past an export
+  invocation's 15-minute timeout; it sleeps toward it in steps and hands over when its invocation runs low), so what
+  such an invocation writes after the first sweep goes too: a work object and the noncurrent version of one it
+  deleted, a large zip whose completion ran past the first sweep, and a killed invocation's open parts and work
+  objects. A run whose closes marked no queued or running export (the workspace has no export, or only completed,
+  erased or failed ones: no invocation can write there after the first sweep) neither waits nor sweeps again
+  (8.00.00, FX5: before, every person erasure in a workspace took 16 minutes). While it waits, the job row carries
+  `phase: exports` and `waiting_until` (removed after), the job list shows it, and the worker logs one
+  `retention_exports_wait` line (`waiting_until`, the live exports marked); each phase start logs one
+  `retention_phase` line (phase, job id, generation, `elapsed_ms`; no value or hash). The erasure holds the workspace's export lock from its first mark until after its last sweep, so no
   export starts meanwhile (a start answers 409, "An erasure is running in this workspace"): each hand-over renews
   it and marks any export that slipped in, so it never goes stale while the run is under way. A run that fails
   before its exports phase leaves the lock to go stale (an hour). An erasure in one workspace closes, and its

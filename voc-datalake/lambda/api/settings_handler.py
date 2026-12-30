@@ -3102,6 +3102,9 @@ ERASURE_VIEW_FIELDS = (
     # 7.332.00: a running job waiting for the migration lock (`migration_lock`, on the row since 7.316.00:
     # jobs/retention/runs.py `note_waiting`).
     'waiting_for',
+    # 8.00.00 (FX5): when the worker claimed it (the panel's "started"), and, while its exports phase waits for its
+    # last sweep, until when (jobs/retention/runs.py `note_exports_wait`).
+    'started_at', 'waiting_until',
     # The one workspace a job erases in (shared/erasure_scope.py), on its row only when it names one.
     'workspace_id',
     # 7.48.00 (3g-d): whether the deployment's erasure by email without a source walked the deployment's own projects,

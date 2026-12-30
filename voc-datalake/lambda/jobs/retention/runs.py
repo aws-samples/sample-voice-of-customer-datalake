@@ -16,7 +16,7 @@ import secrets
 import time
 import uuid
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
@@ -27,6 +27,7 @@ from jobs.retention.exports import CARRIED_FLAGS as EXPORTS_FLAGS
 from jobs.retention.exports import (
     ERASED_WORKSPACES,
     MARKED_AT,
+    MARKED_COUNT,
 )
 from jobs.retention.run_lists import job_scope
 from shared import erased_items, job_notices
@@ -51,7 +52,7 @@ from shared.retention import (
     REKEY_KEY_FIELD,
 )
 from shared.retention import RETENTION_AUDIT_PK as AUDIT_PK  # (the run rows' partition, by its name here)
-from shared.timestamps import iso_text, now_iso
+from shared.timestamps import iso_text, now_iso, parse_iso
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
@@ -196,6 +197,10 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     if marked is not None:
         # (8.00.00, G88) when the run last first-closed a workspace's exports: its late sweep waits on it (exports.py)
         run[MARKED_AT] = marked
+    live = carried.get(MARKED_COUNT)
+    if isinstance(live, int) and not isinstance(live, bool) and live > 0:
+        # (8.00.00, FX5) how many queued or running exports its closes marked (the wait's log line)
+        run[MARKED_COUNT] = live
     moved = carried.get(AS_DEPLOYMENT_OF)
     if isinstance(moved, str) and is_workspace_id(moved):
         # 7.469.00: checked again at setup against the job's workspace and the mark (handler.py _as_the_deployment)
@@ -250,6 +255,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
         **({AS_DEPLOYMENT_OF: run[AS_DEPLOYMENT_OF]} if run.get(AS_DEPLOYMENT_OF) else {}),
         **({MARKED_AT: run[MARKED_AT]} if run.get(MARKED_AT) else {}),
+        **({MARKED_COUNT: run[MARKED_COUNT]} if run.get(MARKED_COUNT) else {}),
     }
 
 
@@ -732,6 +738,35 @@ def _update_running_job(aggregates_table: Any, run: Mapping[str, Any], update: s
     update_unless_condition_fails(table, key, UpdateExpression=update, ConditionExpression='#status = :running',
                                   ExpressionAttributeNames={'#status': 'status'},
                                   ExpressionAttributeValues={':running': STATUS_RUNNING, **values})
+
+
+#: (8.00.00, FX5) On a running erasure job's row while its exports phase waits for its last sweep (exports.py step 4):
+#: until when (ISO 8601, UTC), beside ``phase`` ``exports``; removed once the wait is over.
+WAITING_UNTIL: Final = 'waiting_until'
+#: The phase the wait belongs to (handler.py ``PHASE_EXPORTS``).
+_EXPORTS_PHASE: Final = 'exports'
+
+
+def note_exports_wait(aggregates_table: Any, run: Mapping[str, Any], until: datetime | None) -> None:
+    """(8.00.00, FX5) Say on a running erasure job's row that its exports phase waits for its last sweep until
+    ``until`` (``phase`` and ``waiting_until``, ``progress_at`` moved: an admin, and the 409 of a second start, tell a
+    waiting job from a stalled one), or remove ``waiting_until`` once the wait is over (None). A no-op for a retention
+    run (no job row); a row gone or no longer running is left as it is."""
+    if until is None:
+        _update_running_job(aggregates_table, run, f'REMOVE {WAITING_UNTIL}', {})
+        return
+    _update_running_job(aggregates_table, run, f'SET phase = :phase, {WAITING_UNTIL} = :until, progress_at = :now',
+                        {':phase': _EXPORTS_PHASE, ':until': until.isoformat(), ':now': now_iso()})
+
+
+def log_phase(run: Mapping[str, Any], phase: str) -> None:
+    """(8.00.00, FX5) One INFO ``retention_phase`` line as a phase starts: the phase, the job (or run) id, the
+    generation and the time since the run started (``elapsed_ms``); never a value or a hash."""
+    started = parse_iso(iso_text(run.get('started_at')))
+    elapsed = None if started is None else round((datetime.now(UTC) - started).total_seconds() * 1000)
+    logger.info('retention_phase', extra={'phase': phase, 'job_id': run.get('job_id') or run.get('run_id'),
+                                          'mode': run.get('mode'), 'generation': run.get('generation'),
+                                          'elapsed_ms': elapsed})
 
 
 def note_moved(aggregates_table: Any, run: Mapping[str, Any]) -> None:

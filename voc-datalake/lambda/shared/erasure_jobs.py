@@ -53,6 +53,7 @@ __all__ = [
     'release_lock',
     'release_quietly',
     'release_workspace_lock',
+    'running_job',
     'stalled_error',
 ]
 
@@ -128,6 +129,39 @@ def lock_holder(view: WorkspaceTable, partition: str) -> str | None:
                        ExpressionAttributeValues={':lock': WORKSPACE_LOCK_SK}, ConsistentRead=True).get('Items') or []
     holder = found[0].get('job_id') if found and isinstance(found[0], Mapping) else None
     return holder if isinstance(holder, str) else None
+
+
+#: (8.00.00, FX5) What the 409 of a second start says of the erasure running in the workspace: its id, when it started,
+#: its phase and, while its exports phase waits for its last sweep, until when (jobs/retention/runs.py
+#: ``note_exports_wait``). Never its field, value hash, legal basis or starter.
+_RUNNING_JOB_READ: Final = ('sk', '#status', 'started_at', 'created_at', 'phase', 'waiting_until')
+
+
+def running_job(table: Any, scope: WorkspaceScope) -> dict[str, str] | None:
+    """(8.00.00, FX5) The erasure holding the workspace's lock, as the 409 of a second start names it:
+    ``{job_id, started_at, phase?, waiting_until?}`` (``started_at`` the worker's claim, else the row's
+    ``created_at``), read with two strongly consistent Queries of the job partition (the lock row, then the job's row,
+    projected to those fields alone). None when the lock names no job, the job is gone or no longer queued or running,
+    or either read fails (the 409 then says only that an erasure is running)."""
+    view, partition = ws_table(scope, table), erasure_job_pk(scope)
+    try:
+        holder = lock_holder(view, partition)
+        if holder is None:
+            return None
+        found = view.query('pk', partition, sort_condition='#sk = :job', ConsistentRead=True,
+                           ProjectionExpression=', '.join(_RUNNING_JOB_READ),
+                           ExpressionAttributeNames={'#sk': 'sk', '#status': 'status'},
+                           ExpressionAttributeValues={':job': holder}).get('Items') or []
+    except (ClientError, BotoCoreError) as exc:
+        logger.warning('Could not read the running erasure job', extra={'error_type': type(exc).__name__})
+        return None
+    row = found[0] if found and isinstance(found[0], Mapping) else None
+    if row is None or row.get('status') not in UNFINISHED_STATUSES:
+        return None
+    started = row.get('started_at') or row.get('created_at')
+    view_fields = {'job_id': holder, 'started_at': started, 'phase': row.get('phase'),
+                   'waiting_until': row.get('waiting_until')}
+    return {name: value for name, value in view_fields.items() if isinstance(value, str) and value}
 
 
 def release_quietly(release: Callable[[], None], what: str) -> None:
