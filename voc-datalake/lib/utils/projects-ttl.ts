@@ -22,6 +22,7 @@ import type * as cdk from 'aws-cdk-lib';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type { Node } from 'constructs';
 
+import { optionalBooleanContext } from './context-flag';
 import { dataProtectionOf } from './data-protection';
 
 export const PROJECTS_TTL_CONTEXT = 'enableProjectsTtl';
@@ -29,10 +30,7 @@ export const PROJECTS_TTL_CONTEXT = 'enableProjectsTtl';
 /** A raw context value: absent or empty → undefined (not given); `true` / `'true'` → on; `false` / `'false'` → off;
  *  anything else throws. */
 export function parseProjectsTtl(raw: unknown): boolean | undefined {
-  if (raw === undefined || raw === null || raw === '') return undefined;
-  if (raw === true || raw === 'true') return true;
-  if (raw === false || raw === 'false') return false;
-  throw new Error(`Invalid -c ${PROJECTS_TTL_CONTEXT}=${JSON.stringify(raw)}: expected true or false.`);
+  return optionalBooleanContext(raw, PROJECTS_TTL_CONTEXT);
 }
 
 /** Whether this deployment turned voc-projects' TTL (and its audit) on, from its context (bin/ sets it). */

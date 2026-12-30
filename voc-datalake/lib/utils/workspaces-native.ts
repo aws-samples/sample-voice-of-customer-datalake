@@ -53,6 +53,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type { IConstruct } from 'constructs';
 
+import { optionalBooleanContext } from './context-flag';
 import {
   CONTEXT_FILE as FILE, contextFileEntry, deploymentOf, prefixRecordValue, recordKey,
 } from './context-record';
@@ -66,9 +67,7 @@ export const PROJECTS_RESOLVE_ON = 'true';
 
 /** A raw context value: absent, empty, `false` or `'false'` → off; `true` or `'true'` → on; anything else throws. */
 export function parseWorkspacesNative(raw: unknown): boolean {
-  if (raw === undefined || raw === null || raw === '' || raw === false || raw === 'false') return false;
-  if (raw === true || raw === 'true') return true;
-  throw new Error(`Invalid -c ${CONTEXT_KEY}=${JSON.stringify(raw)}: expected true or false.`);
+  return optionalBooleanContext(raw, CONTEXT_KEY) ?? false;
 }
 
 
