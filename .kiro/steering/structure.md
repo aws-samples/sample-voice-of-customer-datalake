@@ -59,6 +59,7 @@ voice-of-customer-datalake/       # Root repository
     │   ├── engineering/              # The engineering agents (board, bus, connectors, runtime, knowledge, the code knowledge base `codekb/`; docs/autonomous-engineering.md)
     │   ├── briefing/, design_capture/, email_intake/, product_doc_extractor/ # The morning brief, website design capture, inbound email (opt-in), product-doc text extraction
     │   ├── auth/board_triggers.py    # The board pool's Cognito triggers
+    │   ├── auth/user_messages.py, logo_signing.py # The app pool's message trigger: the branded invitation (a workspace's own brand and logo), reset and code emails (docs/deployment.md "Invitation email")
     │   ├── custom_resources/         # Deploy-time custom resources (admin bootstrap, model pin, CDN signing keys, seeds)
     │   ├── memory/{extractor,scanner,retention}/handler.py # Memory workers (VocProcessingStack, docs/memory.md)
     │   ├── agents/{heartbeat,conductor,persona_panel}/handler.py # Agent runtime (VocProcessingStack, docs/autonomous-agents.md)

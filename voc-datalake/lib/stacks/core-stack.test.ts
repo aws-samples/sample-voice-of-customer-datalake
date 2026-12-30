@@ -552,7 +552,9 @@ describe('VocCoreStack S3 server access logging', () => {
 describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
   // 3h-S6: a workspace's avatars; 3h-S7 (7.356.00): a workspace's prototypes and drafts, signed as the deployment's.
   const PRIVATE_PATHS = ['/avatars/*', WORKSPACE_AVATARS_PATH, '/prototypes/*/drafts/*', '/prototypes/*',
-    `/ws/${WS_ID}/prototypes/*/drafts/*`, `/ws/${WS_ID}/prototypes/*`];
+    `/ws/${WS_ID}/prototypes/*/drafts/*`, `/ws/${WS_ID}/prototypes/*`,
+    // The uploaded company logos, for the invitation email (core-cdn-logo.ts).
+    '/company-context/design/logo_????????????.*', `/ws/${WS_ID}/company-context/design/logo_????????????.*`];
   // Public by design (7.55.01): the feedback widget customers' pages load, build output read from the SPA bucket
   // (core-cdn-widget.test.ts has its headers). The one exception, and it may only read what the login page reads.
   const PUBLIC_PATHS = ['/widget/*'];

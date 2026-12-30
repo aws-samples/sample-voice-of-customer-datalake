@@ -217,7 +217,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "b16512f2f3d636b6b34e9e9df193e44aceb13c51fe147685d7b05bd3279d0139",
+      "templateSha256": "06819ec017f80760e9920d4d68fb22e2b68653acd9caf67e720766c2b2ba1eb0",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -368,6 +368,7 @@
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/engineering-kiro/ws/ws_??????????????????????????/api-key"
         ],
         "environmentNames": [
+          "CDN_SIGNING_PARAMETER = /voc/cdn/signing-key",
           "SERVICE_NAME = voc-product-doc-extractor"
         ]
       }

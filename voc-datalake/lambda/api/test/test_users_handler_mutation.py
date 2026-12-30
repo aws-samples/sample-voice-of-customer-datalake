@@ -377,6 +377,33 @@ class TestCreateUser:
         assert (status, decoded['error']) == (400, message)
         assert cognito.admin_create_user.call_count == 0
 
+    @pytest.mark.parametrize(('names', 'inviter'), [
+        pytest.param({'name': ' Dana Example '}, 'Dana Example', id='name-claim'),
+        pytest.param({'given_name': 'Dana', 'family_name': 'Example'}, 'Dana Example', id='given-and-family'),
+        pytest.param({'name': 'Display', 'given_name': 'Dana'}, 'Display', id='name-wins'),
+        pytest.param({'given_name': 'x' * 200}, 'x' * 80, id='capped'),
+        pytest.param({'name': 'admin@example.com', 'given_name': 'Dana', 'family_name': 'E'}, 'Dana E',
+                     id='address-name-skipped'),
+    ])
+    def test_names_the_inviting_admin_in_the_invitation(self, created, names, inviter, api_gateway_event,
+                                                        lambda_context):
+        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', **names}
+        status, _ = _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'},
+                          claims=claims)
+
+        assert status == 200
+        kwargs = created.admin_create_user.call_args.kwargs
+        # Only the name: the admin's email address never reaches the invitee; no workspace on this route.
+        assert kwargs['ClientMetadata'] == {'invited_by': inviter}
+
+    @pytest.mark.parametrize('name', ['admin@example.com', '  '])
+    def test_sends_no_metadata_without_a_name_that_is_not_an_address(self, created, name, api_gateway_event,
+                                                                     lambda_context):
+        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', 'name': name}
+        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
+
+        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
+
     def test_existing_email_is_409(self, cognito, api_gateway_event, lambda_context):
         cognito.admin_create_user.side_effect = _UsernameExists()
 

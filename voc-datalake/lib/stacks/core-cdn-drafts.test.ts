@@ -81,8 +81,9 @@ describe("a workspace's prototype and draft behaviours", () => {
 
   it("serves a workspace's prototype as the deployment's, its CSP function included, and no other folder", () => {
     expect(served(behaviorAt(WS_LIVE))).toStrictEqual(served(behaviorAt(LIVE)));
-    // (beside a workspace's avatars, 3h-S6's own behaviour, core-stack.test.ts)
+    // (beside a workspace's avatars, 3h-S6's own behaviour, and its company logo, core-cdn-logo.ts; core-stack.test.ts)
     expect(behaviors().map((behavior) => behavior.PathPattern).filter((pattern) => pattern.startsWith('/ws/')))
-      .toStrictEqual([`/ws/ws_${'?'.repeat(26)}/avatars/*`, WS_DRAFTS, WS_LIVE]);
+      .toStrictEqual([`/ws/ws_${'?'.repeat(26)}/avatars/*`,
+        `/ws/ws_${'?'.repeat(26)}/company-context/design/logo_????????????.*`, WS_DRAFTS, WS_LIVE]);
   });
 });

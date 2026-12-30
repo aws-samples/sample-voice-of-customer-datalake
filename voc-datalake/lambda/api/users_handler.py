@@ -72,6 +72,7 @@ from shared.exceptions import (
     ServiceError,
     ValidationError,
 )
+from shared.invitation_metadata import invitation_metadata
 from shared.logging import logger, tracer
 from shared.platform_admin import PLATFORM_ADMIN_GROUP, is_live_platform_admin, require_platform_admin
 from shared.project_access import ADMIN_GROUP
@@ -267,6 +268,8 @@ def create_user():
             Username=str(uuid.uuid4()),  # Generate unique username (email is set as alias attribute)
             UserAttributes=user_attrs,
             DesiredDeliveryMediums=['EMAIL'],
+            # The invitation names who sent it (lambda/auth/user_messages.py); omitted when the token has no name.
+            **invitation_metadata(app.current_event.raw_event),
         )
 
         username = response['User']['Username']

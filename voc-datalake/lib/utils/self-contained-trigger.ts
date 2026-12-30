@@ -2,8 +2,10 @@
  * The asset of a self-contained Python trigger (stdlib + the runtime's boto3, no layer): `lambda/` staged
  * and bundled down to exactly the listed files, laid out for a path-style handler (`auth/<module>.<fn>`).
  *
- * The product-doc extractor (core-stack.ts PRODUCT_DOC_EXTRACTOR_FILES) uses it, pinned by
- * lambda/product_doc_extractor/test/test_bundle.py, which imports the handler with ONLY those files on sys.path.
+ * The app pool's message trigger (core-auth-messages.ts USER_MESSAGES_FILES) and the product-doc extractor
+ * (core-stack.ts PRODUCT_DOC_EXTRACTOR_FILES) use it, each pinned by a bundle test
+ * (lambda/auth/test/test_user_messages_bundle.py, lambda/product_doc_extractor/test/test_bundle.py) that imports the
+ * module with ONLY those files on sys.path.
  * The board triggers stage and copy their files the same way with their own helpers (core-board-auth.ts
  * BOARD_TRIGGER_FILES, onlyTheTriggerFiles, boardTriggerCopySteps).
  */
@@ -21,7 +23,7 @@ function topLevelDirs(files: readonly string[]): string[] {
  * excluded except `files` — exclude all, re-include each file's directory, exclude its other entries,
  * re-include the file — so an edit elsewhere never redeploys the trigger.
  */
-function onlyTheseFiles(files: readonly string[]): string[] {
+export function onlyTheseFiles(files: readonly string[]): string[] {
   return [
     '*',
     ...topLevelDirs(files).flatMap((dir) => [`!/${dir}/`, `/${dir}/*`]),
@@ -30,7 +32,7 @@ function onlyTheseFiles(files: readonly string[]): string[] {
 }
 
 /** The bundling copy steps (what ships): one `mkdir` per directory, one `cp` per file. */
-function copyStepsFor(files: readonly string[]): string[] {
+export function copyStepsFor(files: readonly string[]): string[] {
   return [
     ...topLevelDirs(files).map((dir) => `mkdir -p /asset-output/${dir}`),
     ...files.map((file) => `cp /asset-input/${file} /asset-output/${file}`),

@@ -203,12 +203,15 @@ def _account(user: Mapping[str, Any], *, created: bool) -> Account:
 
 
 def find_or_create_account(cognito: Any, user_pool_id: str, email: str, *, may_create: bool,
-                           before_create: Callable[[], None] | None = None) -> Account:
+                           before_create: Callable[[], None] | None = None,
+                           invitation: Mapping[str, Mapping[str, str]] | None = None) -> Account:
     """The account whose email is ``email`` (``ListUsers`` filtered on it), or a new one (``AdminCreateUser``: a
     generated username, the email verified, the temporary password emailed) when ``may_create``. 403 for a new email
     when not ``may_create``; 409 when two accounts share the email or Cognito refuses the email as another account's;
     every other Cognito error propagates. ``before_create`` runs right before ``AdminCreateUser`` (the audit row of
-    the creation, ``audit_account_creation``): when it raises, no account is made."""
+    the creation, ``audit_account_creation``): when it raises, no account is made. ``invitation`` is the new
+    account's ``ClientMetadata`` (shared/invitation_metadata.py: the inviter and the workspace the invitation email
+    names, lambda/auth/user_messages.py)."""
     # `email` passed the app's address rule (ASCII, no quote, backslash or space), so the filter cannot be escaped.
     found = cognito.list_users(UserPoolId=user_pool_id, Filter=f'email = "{email}"', Limit=2).get('Users', [])
     if len(found) > 1:
@@ -223,7 +226,7 @@ def find_or_create_account(cognito: Any, user_pool_id: str, email: str, *, may_c
         response = cognito.admin_create_user(
             UserPoolId=user_pool_id, Username=str(uuid.uuid4()),
             UserAttributes=[{'Name': 'email', 'Value': email}, {'Name': 'email_verified', 'Value': 'true'}],
-            DesiredDeliveryMediums=['EMAIL'])
+            DesiredDeliveryMediums=['EMAIL'], **(invitation or {}))
     except ClientError as exc:
         if exc.response.get('Error', {}).get('Code') in {'AliasExistsException', 'UsernameExistsException'}:
             raise ConflictError(EMAIL_ELSEWHERE) from exc

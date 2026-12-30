@@ -231,6 +231,14 @@ def test_an_email_with_an_account_is_a_member_at_once(world, lambda_context):
     assert _call(world, lambda_context, 'GET', '/me/workspaces/current', claims=nia)[1]['workspace']['role'] == 'editor'
 
 
+def test_a_new_accounts_invitation_names_the_inviter_and_this_workspace(world, lambda_context):
+    # The invitation trigger (lambda/auth/user_messages.py) then reads this workspace's brand and logo (D8).
+    claims = {**ADA_DEPLOYMENT_ADMIN, 'name': 'Ada Moss', 'email': 'ada@example.com'}
+    _call(world, lambda_context, 'POST', MEMBERS, claims=claims, body={'email': 'new@example.com', 'role': 'viewer'})
+    assert world.cognito.admin_create_user.call_args.kwargs['ClientMetadata'] == {
+        'invited_by': 'Ada Moss', 'workspace_id': WS, 'workspace_name': 'Acme Outfitters'}
+
+
 def test_a_new_email_gets_an_account_then_the_membership_from_a_deployment_admin(world, lambda_context):
     status, body = _call(world, lambda_context, 'POST', MEMBERS, claims=ADA_DEPLOYMENT_ADMIN,
                          body={'email': 'new@example.com', 'role': 'viewer'})

@@ -173,6 +173,7 @@ from shared.export_jobs import (
 )
 from shared.import_runs import parse_limit
 from shared.ingest_tables import ingest_table
+from shared.invitation_metadata import invitation_metadata
 from shared.logging import logger
 from shared.member_notice import notify_added_member
 from shared.platform_admin import require_platform_admin
@@ -421,8 +422,11 @@ def add_workspace_member():  # a Response: the resolver validates a return annot
             # A new account is recorded before it exists, so a failed add never leaves one unrecorded (D4).
             audit_account_creation(table, context, actor, new.email)
 
+        # The invitation email names the inviter and this workspace, and shows its brand (lambda/auth/user_messages.py).
+        invitation = invitation_metadata(event, workspace_id=context.ws, workspace_name=context.name)
         account = find_or_create_account(get_cognito_idp_client(), _user_pool(), new.email,
-                                         may_create=is_admin(event), before_create=before_create)
+                                         may_create=is_admin(event), before_create=before_create,
+                                         invitation=invitation)
         member = add_member(table, context, account, new.role, actor, new.playbook)
     except (ClientError, BotoCoreError, MemberAccountError) as exc:
         # A Cognito fault, a failed audit row (nothing added) or a failed transaction.

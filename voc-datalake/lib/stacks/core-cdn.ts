@@ -24,6 +24,7 @@ import type { DataProtection } from '../utils/data-protection';
 import type { Construct } from 'constructs';
 import { WORKSPACE_AVATAR_OBJECTS } from './core-buckets';
 import { createCdnSigning, type DeploymentParameterNames } from './core-cdn-signing';
+import { addCompanyLogoBehaviors } from './core-cdn-logo';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
@@ -251,6 +252,8 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   // reader's own workspace (shared/avatar.py `get_avatar_cdn_url`).
   frontendDistribution.addBehavior(WORKSPACE_AVATARS_PATH, avatarsOrigin, signedPathBehavior);
   const avatarsCdnUrl = `https://${frontendDomainName}/avatars`;
+  // The uploaded company logos, the deployment's and a workspace's, for the invitation email (core-cdn-logo.ts).
+  addCompanyLogoBehaviors(frontendDistribution, avatarsOrigin, signedPathBehavior);
 
   // Prototypes served from the same distribution under /prototypes/* with their
   // OWN response-headers policy that permits inline <script>/<style>. Bedrock

@@ -30,6 +30,7 @@ import { isFreshWorkshop } from '../utils/fresh-workshop';
 import { APP_PASSWORD_POLICY } from '../utils/app-password-policy';
 import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { TEMPORARY_PASSWORD_DAYS, createUserMessagesTrigger, type InvitationSigning } from './core-auth-messages';
 
 /** The Cognito group of platform admins (docs/multi-workspace.md). */
 const PLATFORM_ADMIN_GROUP = 'platform-admins';
@@ -76,7 +77,8 @@ export function lambdaLogGroup(stack: cdk.Stack, id: string): logs.LogGroup {
   });
 }
 
-export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.Table, frontendDomainName: string): CoreAuth {
+export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.Table, frontendDomainName: string,
+  signing: InvitationSigning): CoreAuth {
   const { stack } = ctx;
 
   // ============================================
@@ -90,15 +92,11 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   const callbackUrls = origins.flatMap((origin) => [origin, `${origin}/callback`]);
   const logoutUrls = origins;
 
-  // Custom Message Lambda Trigger
-  const customMessageLambda = new lambda.Function(stack, 'CustomMessageLambda', {
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'index.handler',
-    code: lambda.Code.fromInline(customMessageLambdaCode(signInUrl)),
-    timeout: cdk.Duration.seconds(10),
-    description: 'Customizes Cognito email messages for different scenarios',
-    logGroup: lambdaLogGroup(stack, 'CustomMessageLambdaLogs'),
+  // Custom message trigger (lambda/auth/user_messages.py, core-auth-messages.ts): the invitation names the brand,
+  // the inviter, the workspace and, on a workshop deployment, the AWS workshop; it also writes the password-reset and
+  // resent-code emails.
+  const customMessageLambda = createUserMessagesTrigger(stack, {
+    aggregatesTable, signInUrl, signing, logGroup: lambdaLogGroup(stack, 'CustomMessageLambdaLogs'),
   });
 
   // Cognito User Pool
@@ -120,7 +118,7 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     keepOriginal: KEEP_ORIGINAL_EMAIL,
     standardAttributes: USER_POOL_STANDARD_ATTRIBUTES,
     // At least 15 characters, MFA or not (NIST SP 800-63B-4 for a single-factor password; lib/utils/app-password-policy.ts).
-    passwordPolicy: APP_PASSWORD_POLICY,
+    passwordPolicy: { ...APP_PASSWORD_POLICY, tempPasswordValidity: cdk.Duration.days(TEMPORARY_PASSWORD_DAYS) },
     accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
     // Opt-in passkeys (docs/deployment.md -> Passkeys): after sign-in the SPA offers to register one
     // (Amplify associateWebAuthnCredential), and Login can then sign in with it (USER_AUTH, WEB_AUTHN). A password
@@ -140,26 +138,28 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
       emailStyle: cognito.VerificationEmailStyle.CODE,
     },
     userInvitation: {
-      emailSubject: 'VoC Analytics - Welcome! Set up your account',
+      // Only a fallback: the custom-message trigger (lambda/auth/user_messages.py) writes the real invitation,
+      // naming the brand, the inviter and the workshop. Cognito sends this text only if the trigger fails.
+      emailSubject: 'You are invited to VoC Analytics',
       emailBody: `<!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
-  <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center;">
-    <h1 style="margin: 0;">Welcome to VoC Analytics</h1>
+  <div style="background: #4c51bf; padding: 24px 30px;">
+    <h1 style="color: #ffffff; margin: 0; font-size: 22px;">Welcome to VoC Analytics</h1>
   </div>
   <div style="padding: 30px; background: #f9f9f9;">
-    <p>You have been invited to join the platform.</p>
-    <p><strong>To get started:</strong></p>
+    <p>You have been invited to a VoC Analytics workspace.</p>
+    <p>VoC (Voice of the Customer) Analytics brings your customers' feedback together and helps your team understand it with AI.</p>
+    <p><strong>To sign in:</strong></p>
     <ol>
-      <li>Go to <a href="${signInUrl}" style="color: #667eea;">${signInUrl}</a></li>
-      <li>Enter your email address</li>
-      <li>Use this temporary password:
-        <div style="font-family: monospace; font-size: 18px; font-weight: bold; color: #667eea; margin: 8px 0;">{####}</div>
+      <li>Open <a href="${signInUrl}" style="color: #4c51bf;">${signInUrl}</a></li>
+      <li>Sign in with this email address and the temporary password below:
+        <div style="font-family: monospace; font-size: 18px; font-weight: bold; color: #4c51bf; margin: 8px 0;">{####}</div>
       </li>
-      <li>Set your new password when prompted</li>
+      <li>Choose your own password when asked. The temporary one works for ${TEMPORARY_PASSWORD_DAYS} days.</li>
     </ol>
-    <p style="color: #666; font-size: 13px;">(Your account ID for reference: {username})</p>
-    <p style="margin-top: 24px;">Best regards,<br>The VoC Analytics Team</p>
+    <p>If you were not expecting this invitation, check with your VoC Analytics administrator before signing in, or ignore this email.</p>
+    <p style="color: #666; font-size: 12px;">Support reference: {username}</p>
   </div>
 </body>
 </html>`,
@@ -464,62 +464,4 @@ export function createInlineSeed(
     resourceType: seed.resourceType,
     properties: seed.properties,
   });
-}
-
-function customMessageLambdaCode(signInUrl: string): string {
-  // Note: CustomMessage_AdminCreateUser doesn't work with COGNITO_DEFAULT email sender
-  // (known AWS bug). We handle it via userInvitation config instead.
-  // This Lambda handles ForgotPassword and ResendCode which DO work.
-  return `
-import json
-
-def handler(event, context):
-    trigger_source = event.get('triggerSource', '')
-    request = event.get('request', {})
-    code_param = request.get('codeParameter', '{####}')
-    sign_in_url = '${signInUrl}'
-    
-    # ForgotPassword - styled HTML email
-    if trigger_source == 'CustomMessage_ForgotPassword':
-        event['response']['emailSubject'] = 'VoC Analytics - Reset your password'
-        event['response']['emailMessage'] = f"""<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
-  <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center;">
-    <h1 style="color: white; margin: 0;">Password Reset</h1>
-  </div>
-  <div style="padding: 30px; background: #f9f9f9;">
-    <p>We received a request to reset your password for VoC Analytics.</p>
-    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
-      <p style="margin: 0 0 10px 0; color: #666;">Your password reset code:</p>
-      <p style="font-family: monospace; font-size: 24px; font-weight: bold; color: #667eea; margin: 0;">{code_param}</p>
-    </div>
-    <p style="color: #666; font-size: 14px;">If you did not request this, please ignore this email.</p>
-    <p style="text-align: center; margin-top: 20px;"><a href="{sign_in_url}" style="color: #667eea;">Go to VoC Analytics</a></p>
-  </div>
-</body>
-</html>"""
-    
-    # ResendCode - styled HTML email  
-    elif trigger_source == 'CustomMessage_ResendCode':
-        event['response']['emailSubject'] = 'VoC Analytics - Your verification code'
-        event['response']['emailMessage'] = f"""<!DOCTYPE html>
-<html>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
-  <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center;">
-    <h1 style="color: white; margin: 0;">Verification Code</h1>
-  </div>
-  <div style="padding: 30px; background: #f9f9f9;">
-    <p>Here is your verification code for VoC Analytics.</p>
-    <div style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
-      <p style="margin: 0 0 10px 0; color: #666;">Your verification code:</p>
-      <p style="font-family: monospace; font-size: 24px; font-weight: bold; color: #667eea; margin: 0;">{code_param}</p>
-    </div>
-    <p style="text-align: center; margin-top: 20px;"><a href="{sign_in_url}" style="color: #667eea;">Go to VoC Analytics</a></p>
-  </div>
-</body>
-</html>"""
-    
-    return event
-`;
 }

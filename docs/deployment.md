@@ -1197,6 +1197,37 @@ nothing on an update, over a row already there, over a table older than the stac
 --import-existing-resources`) or when a profile holds a window, and logs why: those run the step, as does a new
 stack created with `-c workspacesNative=false`.
 
+### Invitation email
+
+When an admin adds a user (Administration → Users), or a workspace admin adds a new email to a workspace
+(Members), Cognito emails an invitation with a temporary password. The app pool's custom-message trigger
+(`lambda/auth/user_messages.py`) writes it so that someone who has never heard of "VoC" can tell it is genuine:
+
+- **Who and where:** the inviting admin's name (from their sign-in token; their email address is never
+  sent) and the workspace: "the *Acme* VoC Analytics workspace running on AWS" once Administration → Brand
+  has a name. An invitation into a workspace names that workspace's own brand (Workspace settings → Brand), or
+  its name when it set none, never the deployment's brand (TENETS.md D8).
+- **Look:** the accent colour of Company → Design system (the `primary`, `brand` or `accent` hex colour
+  token, as prototypes use it) on the header, and on the link and the password when it is readable on
+  the light body (WCAG AA, otherwise near-black), with header text that stays readable on a light colour;
+  the app's indigo without one. Inside a workspace, its own design system. The uploaded logo sits in the
+  header on a white plate. It is a CloudFront-signed link valid as long as the temporary password (7 days):
+  Cognito caps the message at 20,000 characters, too small for an inline image. The logo paths
+  (`/company-context/design/logo_<id>.<ext>`, and `/ws/<workspace>/company-context/design/logo_<id>.<ext>` for a
+  workspace's) refuse a request without a valid signature, like `/avatars/*`, so anyone holding the email can
+  see the logo until the link expires, and nothing else. Mail clients may hold back images from an external
+  sender until the reader allows them.
+- **What it is:** one sentence on what VoC Analytics does.
+- **What to do:** the sign-in link, the temporary password, how long it works (7 days, the pool's policy),
+  and whom to ask if the invitation was unexpected: "your VoC Analytics administrator", or, on a workshop
+  deployment (`-c workshop=true`) with no brand set, the workshop organizer.
+
+The trigger reads only the brand and design-system rows of the invitation's scope (the deployment's, or one
+workspace's, for the attributes it shows) and the CDN signing key's SSM parameter. The sender stays Cognito's
+`no-reply@verificationemail.com` (at most 50 emails a day per account). Recipients' mail systems usually still
+mark it external. The invitation carries a "Support reference", the user's internal id: Cognito only sends a
+custom invitation that contains it, and otherwise falls back to the plain template in `lib/stacks/core-auth.ts`.
+
 <a id="participant-email-and-the-feature-request-board--c-emailfrom"></a>
 
 ### Participant email and feedback boards (`-c emailFrom`)
