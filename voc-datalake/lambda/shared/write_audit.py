@@ -14,7 +14,8 @@ record), and not one of the handler's read POSTs (``reads``: a route that answer
     kind       ``write``
     operation  the route as declared, ``"PUT /projects/<project_id>"`` (a template: no id, no content)
     target     the route's own ids, by name (``{"project_id": "p1"}``), and a started job's ``job_id`` (a 202 body's);
-               a capability in a path (a review link's ``share_id``, ``CAPABILITY_ARGS``) is never kept
+               a capability in a path (a review link's ``share_id``, ``CAPABILITY_ARGS``) and an argument that may be
+               personal data (a user pool ``username``, ``PERSONAL_ARGS``) are never kept
     actor      ``{sub, kind[, plan_id]}`` (shared/delete_audit.py ``actor_from_event``, shared/actor_stamp.py): a
                person, an admin, an agent, an MCP token or a plan step, told apart; never an email
     version    the app release that made the write (``APP_VERSION``, as a Silver item's ``pipeline_version``)
@@ -88,6 +89,12 @@ WRITE_KIND: Final = 'write'
 DEPLOYMENT_AUDIT_PREFIX: Final = 'AUDIT#write#'
 #: Route arguments that are capabilities, not ids: never written (a review link's id lets its holder in).
 CAPABILITY_ARGS: Final = frozenset({'share_id'})
+#: Route arguments that may be personal data, not ids: never written (8.00.00, G139). A user pool's ``username`` is a
+#: generated id for a user made by the users API, but an email for one made before it (or signed in by its alias):
+#: the row keeps the operation and the actor, never the address (an erasure does not reach these rows).
+PERSONAL_ARGS: Final = frozenset({'username'})
+#: Every route argument a row never holds.
+UNWRITTEN_ARGS: Final = CAPABILITY_ARGS | PERSONAL_ARGS
 #: The ``scope`` of a deployment's row whose request resolved the deployment, or resolved nothing.
 DEPLOYMENT_SCOPE: Final = 'deployment'
 UNATTRIBUTED_SCOPE: Final = 'unattributed'
@@ -128,9 +135,9 @@ def _job_id(body: object) -> str | None:
 
 
 def _target(route_args: Mapping[str, object], body: object) -> dict[str, str]:
-    """The route's ids by name (capabilities left out) and a started job's id, each bounded."""
+    """The route's ids by name (capabilities and personal arguments left out) and a started job's id, each bounded."""
     ids = {str(name): value[:_MAX_ID_CHARS] for name, value in route_args.items()
-           if name not in CAPABILITY_ARGS and isinstance(value, str) and value}
+           if name not in UNWRITTEN_ARGS and isinstance(value, str) and value}
     job_id = _job_id(body)
     if job_id is not None and 'job_id' not in ids:
         ids['job_id'] = job_id[:_MAX_ID_CHARS]

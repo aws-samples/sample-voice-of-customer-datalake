@@ -57,6 +57,10 @@ def _app(*, in_workspace: bool = False, admin_of=None) -> APIGatewayRestResolver
     def review_comment(share_id: str):
         return {'ok': bool(share_id)}
 
+    @app.put('/users/<username>')
+    def put_user(username: str):
+        return {'ok': bool(username)}
+
     @app.post('/projects/<project_id>/preview')
     def preview(project_id: str):
         return {'matched': len(project_id)}
@@ -139,6 +143,15 @@ def test_a_capability_in_the_path_is_never_kept(tables):
     assert row['target'] == {}
     assert 'sh_secretlink' not in json.dumps(row, default=str)
     assert row['scope'] == 'unattributed'
+
+
+def test_a_route_argument_that_may_be_an_email_is_never_kept(tables):
+    """(8.00.00, G139) A user pool username can be the person's address: the row keeps the operation alone."""
+    _call(_app(), 'PUT', '/users/ana@example.com')
+
+    [row] = _rows(tables['projects'])
+    assert (row['operation'], row['target']) == ('PUT /users/<username>', {})
+    assert 'ana@example.com' not in json.dumps(row, default=str)
 
 
 def test_the_handler_decides_who_is_an_admin_when_it_takes_another_pools_tokens(tables):

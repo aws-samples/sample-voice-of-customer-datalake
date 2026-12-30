@@ -29,7 +29,8 @@ API_DIR = Path(__file__).resolve().parent.parent
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
-AUDITED = frozenset({'projects_handler', 'settings_handler', 'engagement_handler', 'feedback_form_handler'})
+AUDITED = frozenset({'projects_handler', 'settings_handler', 'engagement_handler', 'feedback_form_handler',
+                     'chat_handler'})
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
     'agents_handler': 'agents and workflows stamped created_by / updated_by, workflow revisions kept, runs journaled; '
@@ -41,7 +42,6 @@ OWN_RECORD: dict[str, str] = {
     'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design; since '
                        "8.00.00 a vote's open and close each a write audit row, the actor's kind alone "
                        '(shared/write_audit.py record_scoped_write)',
-    'chat_handler': "a person's own conversations, in their own partition; a delete recorded in AUDIT#delete",
     'data_explorer_handler': 'a feedback edit stamps updated_by and keeps the item as it was under silver/; raw '
                              'objects are write-once with connector metadata',
     'feedback_edit_handler': 'a category or dimensions edit stamps updated_by and keeps the item under silver/',
@@ -64,7 +64,7 @@ OWN_RECORD: dict[str, str] = {
 }
 #: The route arguments of the audited handlers that are ids (written to a row's target, by name).
 ID_ARGS = frozenset({
-    'ask_id', 'board_ref', 'comment_id', 'doc_id', 'document_id', 'draft_id', 'form_id', 'item_id', 'job_id',
+    'ask_id', 'board_ref', 'comment_id', 'conversation_id', 'doc_id', 'document_id', 'draft_id', 'form_id', 'item_id', 'job_id',
     'list_id', 'member_sub', 'person_id', 'persona_id', 'pin_id', 'project_id', 'proposal_id', 'ref_id',
     'request_id', 'row_id', 'session_id', 'support_id', 'version_id',
 })

@@ -66,6 +66,7 @@ from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from shared import write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.aws import get_dynamodb_resource
 from shared.conversations import (
@@ -102,6 +103,10 @@ CONVERSATIONS_TABLE = os.environ.get("CONVERSATIONS_TABLE", "")
 conversations_table = dynamodb.Table(CONVERSATIONS_TABLE) if CONVERSATIONS_TABLE else None
 
 app = create_api_resolver()
+# Every accepted conversation write gets its audit row, in the request's workspace or the deployment's
+# voc-conversations (D4, G139, shared/write_audit.py): ids and the actor only, never a message.
+audit_writes = write_audit.middleware(tables={'/': 'CONVERSATIONS_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 # ============================================
