@@ -157,6 +157,7 @@ class TestThePromptIsBuiltBlockByBlock:
 class TestEveryClipIsExact:
     @pytest.mark.parametrize(('kind', 'heading', 'limit'), [
         ('prfaq', 'PRFAQ', 20000),
+        ('prd', 'PRD', 24000),
         ('prototype', 'PROTOTYPE', 12000),
     ])
     def test_each_artifact_is_clipped_to_its_own_limit(self, ask, kind, heading, limit):
@@ -166,6 +167,18 @@ class TestEveryClipIsExact:
         block = f'<artifact>\n{heading}:\n' + 'x' * (limit - len(heading) - 2) + '\n</artifact>'
         assert block in _prompt(ask)
         assert 'x' * (limit - len(heading) - 1) not in _prompt(ask)
+        # (8.00.00) the reviewer is told the document goes on, outside its DATA block: a clipped PRD is not "truncated"
+        note = (f'(The {heading} above is clipped for this review: its first {limit - len(heading) - 2:,} of '
+                f'{limit + 1:,} characters. It continues past that point: do not judge it truncated.)')
+        assert f'{block}\n{note}\n\n' in _prompt(ask)
+
+    @pytest.mark.parametrize('kind', ['prfaq', 'prd', 'prototype'])
+    def test_an_artifact_that_fits_carries_no_clipping_note(self, ask, kind):
+        limit = final_review.ARTIFACT_CHARS[kind]
+        ctx = _ctx({'project_id': PROJECT, 'documents': {kind: 'd1'}})
+        with patch('agents.artifacts.load_text', side_effect=_texts(d1='x' * (limit - len(kind) - 2))):
+            final_review.start(ctx)
+        assert 'clipped for this review' not in _prompt(ask)
 
     def test_the_objection_block_is_clipped_to_4000_characters(self, ask):
         verdicts = [{'name': f'P{i:02d}', 'score': 1, 'objections': ['o' * 400]} for i in range(12)]

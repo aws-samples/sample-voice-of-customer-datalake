@@ -488,7 +488,8 @@ lineage. Validation: one start, a reachable end, no orphan nodes, cycles only in
 project, personas and research, the PR/FAQ until the personas agree, then (8.00.00) **Write the PRD** from it (the
 methodology's order, PR/FAQ → PRD → prototype: the PRD step selects the run's PR/FAQ, so its methodology block does not
 say "not selected"), the prototype from both, its persona review loop, the final review (which reads the PR/FAQ, the
-PRD and the prototype) and the hand-off. A workflow copied before 8.00.00 (every agent's own copy, Autonomous Product's
+PRD and the prototype: up to 20,000, 24,000 and 12,000 characters, and is told when one goes on past its share, so a
+clipped document is not judged truncated) and the hand-off. A workflow copied before 8.00.00 (every agent's own copy, Autonomous Product's
 in each workspace included) keeps the steps it was copied with: add the PRD step in its editor, between the PR/FAQ's
 review (`agreed`) and the prototype. Persona agreement = mean score ≥ 4 and no
 blocking objection; after max rounds the run ends `needs_human`.

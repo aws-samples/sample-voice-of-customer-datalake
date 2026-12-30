@@ -665,6 +665,9 @@ before deploying over 7.09.05 or earlier.
 - **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
   time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
   rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).
+- **An agent's final review reads the whole PRD:** it read the first 12,000 characters of PRDs of 17,000 to 23,000 and
+  failed them as "truncated mid-sentence". It now reads up to 24,000, and is told when a document goes on past its
+  share ([autonomous-agents.md](docs/autonomous-agents.md)).
 
 
 ### Security

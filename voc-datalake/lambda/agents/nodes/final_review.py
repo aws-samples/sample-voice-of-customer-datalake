@@ -6,6 +6,8 @@ instructions; company objectives come in as the ``<company_context>`` block.
 """
 from __future__ import annotations
 
+from typing import Final
+
 from agents import artifacts, context_blocks
 from agents.conductor.planning import objections_text
 from agents.nodes.base import NodeContext, NodeFailure, done
@@ -25,7 +27,15 @@ SYSTEM = (
 )
 
 
-def _artifact_block(ctx: NodeContext, kind: str, limit: int) -> str:
+#: Characters of each artifact the reviewer reads, its heading included. The PRDs agents write run 17,000-23,000
+#: characters (8.00.00: at 12,000 every one ended mid-sentence, and the review failed it as "truncated").
+ARTIFACT_CHARS: Final = {'prfaq': 20000, 'prd': 24000, 'prototype': 12000}
+#: Said after a clipped artifact (outside its DATA block: it is the platform's, not the document's).
+CLIPPED_NOTE: Final = ('(The {label} above is clipped for this review: its first {shown:,} of {total:,} characters. It continues '
+                'past that point: do not judge it truncated.)')
+
+
+def _artifact_block(ctx: NodeContext, kind: str) -> str:
     document_id = ctx.document(kind)
     if not document_id:
         return ''
@@ -33,7 +43,11 @@ def _artifact_block(ctx: NodeContext, kind: str, limit: int) -> str:
         _, text = artifacts.load_text(ctx.require_project(), document_id, ctx.claims)
     except artifacts.ArtifactUnavailable:
         return f'({kind} unavailable)'
-    return context_blocks.wrap('artifact', f'{kind.upper()}:\n{text}', limit)
+    heading, limit = f'{kind.upper()}:\n', ARTIFACT_CHARS[kind]
+    block = context_blocks.wrap('artifact', f'{heading}{text}', limit)
+    if len(heading) + len(text) <= limit:
+        return block
+    return f'{block}\n{CLIPPED_NOTE.format(label=kind.upper(), shown=limit - len(heading), total=len(text))}'
 
 
 def start(ctx: NodeContext) -> dict:
@@ -50,9 +64,9 @@ def start(ctx: NodeContext) -> dict:
         context_blocks.memories(ctx.claims, ctx.aggregate_text(800), project_id),
         context_blocks.wrap('reviews', ctx.aggregate_text(),
                             4000),  # pragma: no mutate  aggregate_text() is already clipped to 4000 in base.py
-        _artifact_block(ctx, 'prfaq', 20000),
-        _artifact_block(ctx, 'prd', 12000),
-        _artifact_block(ctx, 'prototype', 12000),
+        _artifact_block(ctx, 'prfaq'),
+        _artifact_block(ctx, 'prd'),
+        _artifact_block(ctx, 'prototype'),
         context_blocks.wrap('artifact', 'Remaining persona objections:\n' + (objections_text(verdicts) or 'none'), 4000),
         f'Checklist:\n{checklist}',
         'Return the JSON object now.',
