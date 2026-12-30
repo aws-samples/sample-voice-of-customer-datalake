@@ -1003,6 +1003,14 @@
     {
       "key": "lambda/jobs/workspace_export/prioritization.py::LEFT_OUT",
       "reason": "What the writers set that the export leaves out, by row kind, each decided (the module docstring): the export reads its allow-listed fields only, and its test holds every field a writer sets to exported or LEFT_OUT, so a field added later is decided, not silently dropped."
+    },
+    {
+      "key": "lambda/jobs/retention/orphan_uploads.py::LEDGER_BASES",
+      "reason": "The JSON uploads' source ledger (8.00.00, G92): its rows are written only by the operator's one-off sweep (voc-datalake/scripts/retention/attribute_json_uploads.py), outside every Lambda bundle; voc-retention reads them (recorded_source) beside the row's writer, and its tests pin both."
+    },
+    {
+      "key": "lambda/jobs/retention/orphan_uploads.py::ledger_row",
+      "reason": "The JSON uploads' source ledger (8.00.00, G92): its rows are written only by the operator's one-off sweep (voc-datalake/scripts/retention/attribute_json_uploads.py), outside every Lambda bundle; voc-retention reads them (recorded_source) beside the row's writer, and its tests pin both."
     }
   ]
 }

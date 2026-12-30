@@ -562,6 +562,7 @@ channels and customers connecting records across sources, TENETS.md D7) stays de
 | `plan_caps_deleted` | number | Erasure jobs: how many plan caps deleted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
 | `flag_editors_cleared` | number | Erasure jobs: how many flag editors cleared (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
 | `product_texts_redacted` | number | Erasure jobs: how many product texts redacted (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
+| `deleted_rekeyed_originals` | number | Erasure jobs: how many deleted rekeyed originals (shared/retention.py names each); written once the run moved it | erasure_progress, erasure_finish | none |  |  |
 | `gone_read` | number | Gone-copies jobs: how many gone read | erasure_progress, erasure_finish | none |  |  |
 | `gone_copies_erased` | number | Gone-copies jobs: how many gone copies erased | erasure_progress, erasure_finish | none |  |  |
 | `gone_unlabelled` | number | Gone-copies jobs: how many gone unlabelled | erasure_progress, erasure_finish | none |  |  |
@@ -675,6 +676,7 @@ channels and customers connecting records across sources, TENETS.md D7) stays de
 | `plan_caps_deleted` | number | Run rows: how many plan caps deleted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
 | `flag_editors_cleared` | number | Run rows: how many flag editors cleared (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
 | `product_texts_redacted` | number | Run rows: how many product texts redacted (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
+| `deleted_rekeyed_originals` | number | Run rows: how many deleted rekeyed originals (shared/retention.py names each); written once above 0 | retention_run | none |  |  |
 | `gone_read` | number | Gone-copies run rows: how many gone read | gone_copies_run | none |  |  |
 | `gone_copies_erased` | number | Gone-copies run rows: how many gone copies erased | gone_copies_run | none |  |  |
 | `gone_unlabelled` | number | Gone-copies run rows: how many gone unlabelled | gone_copies_run | none |  |  |
