@@ -15,7 +15,7 @@
  * (dial.py), all read, never written. Beyond writing its own log group (lib/utils/lambda-log-grants.ts), the role holds exactly:
  * - `ssm:GetParameter` on the connections' parameters (no other parameter, no put or delete) and `kms:Decrypt` on
  *   the stack's key through SSM (`kms:ViaService`) only for those parameters (the `PARAMETER_ARN` context);
- * - `dynamodb:GetItem` and `dynamodb:Query` on voc-engineering, only in the runs' partitions (`WS#*#RUN#*`, as a
+ * - `dynamodb:GetItem` and `dynamodb:Query` on voc-engineering, only in the runs' partitions (`WS#<scope>#RUN#*`, as a
  *   `dynamodb:LeadingKeys` condition): the run's META and its `GO#person` row by key, its `TASK#` rows by one Query
  *   (IAM cannot narrow a GetItem by sort key; the code reads those rows only);
  * - `dynamodb:GetItem` on the aggregates table, only in the people's flag partitions (`USERFLAGS#*`): the way of
@@ -27,7 +27,7 @@
  *   `engineeringGrantScopesOf`; no ListBucket, so a key never written answers 403,
  *   read as missing);
  * - `dynamodb:GetItem`, `dynamodb:PutItem` and `dynamodb:UpdateItem` on voc-engineering, only in the runs' writes'
- *   partitions (`WS#*#WRITES#*`, never a run's own) and of a row only a write claim's attributes (7.02.00: each write
+ *   partitions (`WS#<scope>#WRITES#*`, never a run's own) and of a row only a write claim's attributes (7.02.00: each write
  *   made once per caller, attempt, operation and what it writes, records.py WriteClaims; since 7.09.00 also the run's
  *   pull request's row, `PULL_REQUEST` in the same partition with the same attributes, so no new grant), with
  *   `kms:GenerateDataKey` on the stack's key through DynamoDB only, for it;
@@ -40,7 +40,7 @@
  * - since 7.52.00, for voc-engineering-start's `push_approved_docs` and the agents' read of the accepted tenets:
  *   `dynamodb:GetItem` on voc-engineering, only in the repositories' partitions (`WS#<scope>#REPO#*`, each scope a grant
  *   names: core-buckets.ts `engineeringGrantScopesOf`; the knowledge packs' versions and their rendering, the tenets'
- *   versions), read only; `s3:GetObject` on the knowledge packs' objects (`ws/<scope>/knowledge/*`); and the docs writes' claims in the connections' docs partitions (`WS#*#DOCS#*`, records.py
+ *   versions), read only; `s3:GetObject` on the knowledge packs' objects (`ws/<scope>/knowledge/*`); and the docs writes' claims in the connections' docs partitions (`WS#<scope>#DOCS#*`, records.py
  *   DocsClaims) with the claims' own grant and attributes.
  * - since 7.60.00, for a fine-grained connection's push and pull request: `ssm:GetParameter` on the write tokens'
  *   parameters alone (`/[<prefix>-]voc/engineering-token/*`, beside the connections' path and never under it), and
@@ -61,9 +61,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
-import { Construct } from 'constructs';
+import { Construct, type IConstruct } from 'constructs';
 
 import { booleanContextFlag } from '../utils/context-flag';
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 import { ENGINEERING_CI_LAYER_DIR, SIGNING_LAYER_DIR, dependencyLayer } from '../utils/dependency-layers';
 import { tableKeyStatement } from '../utils/dynamodb-key-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
@@ -139,8 +140,9 @@ export function engineeringTokenParameterArns(stack: cdk.Stack, deploymentPrefix
 /** `lambda/engineering/connectors/handler.py`, path-style inside the worker bundle. */
 const BROKER_HANDLER = 'engineering/connectors/handler.lambda_handler';
 
-/** The runs' partitions in voc-engineering (`WS#<ws>#RUN#<run>`: META, TASK#, GO#person), a LeadingKeys pattern. */
-const BROKER_RUN_PARTITIONS = 'WS#*#RUN#*';
+/** The runs' partitions in voc-engineering (`WS#<ws>#RUN#<run>`: META, TASK#, GO#person), a LeadingKeys pattern under
+ *  each scope an engineering grant names (8.00.00, lib/utils/engineering-partitions.ts: never `WS#*#`, as below). */
+const brokerRunPartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'RUN');
 /** The people's flag partitions in the aggregates table (shared/user_flags.py USERFLAGS_PREFIX; ai_mode's row). */
 const BROKER_PEOPLE_PARTITIONS = 'USERFLAGS#*';
 /**
@@ -168,12 +170,13 @@ const BROKER_CLAIM_ATTRIBUTES = ['pk', 'sk', 'state', 'op', 'at', 'result', 'clo
  */
 const BROKER_HOSTWRITE_ATTRIBUTES = ['pk', 'sk', 'op', 'at', 'actor', 'target'];
 /** The runs' writes' partitions (`WS#<ws>#WRITES#<run>`, records.py writes_pk): the claim rows', and nothing else. */
-const BROKER_WRITE_PARTITIONS = 'WS#*#WRITES#*';
+const brokerWritePartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'WRITES');
 /**
  * The connections' docs writes' partitions (7.52.00, `WS#<ws>#DOCS#<connection>`, records.py docs_pk): the approved
  * docs' claim rows, once per (connection, kind, version), with a run's claims' attributes.
  */
-const BROKER_DOCS_PARTITIONS = 'WS#*#DOCS#*';
+const brokerClaimPartitions = (scope: IConstruct): string[] => [...brokerWritePartitions(scope),
+  ...engineeringFamilyPartitions(scope, 'DOCS')];
 /**
  * The connections' CI attestations' partitions in voc-agents (`CONNECTIONS#<ws>#CI#<connection>`, attestations.py
  * attestation_pk): beside the connections' own (`CONNECTIONS#<ws>`), which this pattern does not match.
@@ -355,7 +358,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     sid: 'EngineeringRunRecords',
     actions: ['dynamodb:GetItem', 'dynamodb:Query'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_RUN_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerRunPartitions(role) } },
   }));
   // The broker's one write: a write's claim row (records.py WriteClaims: create-only PutItem, then one UpdateItem that
   // closes it, and the GetItem a repeat reads), in a partition of the run's writes alone, so the grant reaches no row
@@ -365,7 +368,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_WRITE_PARTITIONS, BROKER_DOCS_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerClaimPartitions(role) },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_CLAIM_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
     },
@@ -380,7 +383,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     actions: ['dynamodb:PutItem'],
     resources: [props.engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_WRITE_PARTITIONS, BROKER_DOCS_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerClaimPartitions(role) },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_HOSTWRITE_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
     },
@@ -392,7 +395,7 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     sid: 'RunPullRequestReads',
     actions: ['dynamodb:Query'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_WRITE_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerWritePartitions(role) } },
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'WaysOfWorking',

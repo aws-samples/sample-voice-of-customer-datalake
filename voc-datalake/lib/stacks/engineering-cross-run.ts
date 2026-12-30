@@ -14,8 +14,9 @@
  * - `s3:PutObject` on `ws/<scope>/learn/*` under each scope a grant names (`default` and any one workspace id,
  *   core-buckets.ts `engineeringGrantScopesOf`; `CrossRunRecords`): a flow's weekly record, create-only (the bucket refuses
  *   a put without If-None-Match);
- * - `dynamodb:GetItem`, `PutItem` and `UpdateItem` on the flows' cross-run partitions only (`WS#*#LEARN#*`,
- *   `CrossRunRows`): the week's claim and outcome (create-only in code) and the month's spend (ADD); never a delete.
+ * - `dynamodb:GetItem`, `PutItem` and `UpdateItem` on the flows' cross-run partitions only (`WS#<scope>#LEARN#*` under
+ *   each scope a grant names, `CrossRunRows`): the week's claim and outcome (create-only in code) and the month's spend
+ *   (ADD); never a delete.
  * The model call (Converse on the allowlisted models), the spend ledger's ADDs and a flow's month total, the skills',
  * the roles' lessons' and the runs' rows, the gate records and the invoke of itself are grants it holds already. No
  * agent role and no API role gains anything here. A schedule costs nothing while it is disabled, and one invocation a
@@ -27,17 +28,19 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import * as scheduler from 'aws-cdk-lib/aws-scheduler';
-import type { Construct } from 'constructs';
+import type { Construct, IConstruct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
 
 /** The CDK context key of the weekly schedule (`weekly`, the default, or `off`; anything else fails the synth). */
 const CROSS_RUN_CONTEXT_KEY = 'engineeringCrossRunLearn';
 /** The schedule's cron (UTC): Mondays at 06:00, the first hours of the ISO week the pass keys its record by. */
 export const CROSS_RUN_SCHEDULE = 'cron(0 6 ? * MON *)';
-/** The flows' cross-run partitions (learning/cross_run.py learn_pk). */
-export const CROSS_RUN_PARTITIONS = 'WS#*#LEARN#*';
+/** The flows' cross-run partitions (learning/cross_run.py learn_pk), `WS#<scope>#LEARN#*` under each scope an
+ *  engineering grant names (8.00.00, lib/utils/engineering-partitions.ts: never `WS#*#LEARN#*`). */
+export const crossRunPartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'LEARN');
 
 /** `-c engineeringCrossRunLearn`: nothing, '' or `weekly` enables the schedule; `off` leaves it disabled. */
 function crossRunEnabled(scope: Construct): boolean {
@@ -90,7 +93,7 @@ function grantPass(props: CrossRunProps): void {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'CrossRunRows', actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [CROSS_RUN_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': crossRunPartitions(role) } },
   }));
 }
 

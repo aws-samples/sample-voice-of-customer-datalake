@@ -15,8 +15,8 @@
  * - `scheduler:CreateSchedule` on this deployment's one schedule group, names `voc-eng-reactions-*` only (no update,
  *   no delete: a schedule deletes itself once it has run, `ActionAfterCompletion` DELETE);
  * - `iam:PassRole` on the scheduler's role only, only to EventBridge Scheduler: that role may only invoke the runtime;
- * - `dynamodb:GetItem` and `dynamodb:Query` of the runs' writes' partitions (`WS#*#WRITES#*`), read only: whether a
- *   run's record keeps a pull request, before its schedule is made;
+ * - `dynamodb:GetItem` and `dynamodb:Query` of the runs' writes' partitions (`WS#<scope>#WRITES#*` under each scope a
+ *   grant names), read only: whether a run's record keeps a pull request, before its schedule is made;
  * - the reactions rows: none new (the run's partition's PutItem and the scorecards' PutItem it already holds).
  * A schedule group and schedules have no fixed cost (tenet 7): a schedule is charged when it runs, once per run.
  */
@@ -27,6 +27,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
 import { grantFunctionUrlCall } from '../utils/function-url-grants';
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createScheduleGroup } from '../utils/schedule-group';
 
@@ -112,7 +113,7 @@ export function grantReactions(scope: Construct, props: ReactionsProps): Record<
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ReactionsPullRequestReads', actions: ['dynamodb:GetItem', 'dynamodb:Query'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*'] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringFamilyPartitions(role, 'WRITES') } },
   }));
   props.admitRuntime(role, props.runtimeFunctionName);
   return {

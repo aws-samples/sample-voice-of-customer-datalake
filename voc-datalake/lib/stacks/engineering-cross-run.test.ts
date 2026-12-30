@@ -15,13 +15,15 @@ import { count, policyText, runtimeStack } from '../test-support/engineering-run
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { policiesAttachedTo } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { CROSS_RUN_PARTITIONS, CROSS_RUN_SCHEDULE } from './engineering-cross-run';
+import { CROSS_RUN_SCHEDULE } from './engineering-cross-run';
 
 /** The transcripts' index and the flows' weekly records under the scope `default` and (8.00.00) one workspace id's
  *  exact shape, written out: the oracle. */
 const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
 const CROSS_RUN_INDEX_PREFIXES = ['ws/default/transcripts-index/*', `ws/${ONE_WORKSPACE}/transcripts-index/*`];
 const CROSS_RUN_RECORD_KEYS = ['ws/default/learn/*', `ws/${ONE_WORKSPACE}/learn/*`];
+/** (8.00.00) `default` and one workspace id's flows' cross-run partitions, never `WS#*#LEARN#*`. */
+const CROSS_RUN_PARTITIONS = ['WS#default#LEARN#*', `WS#${ONE_WORKSPACE}#LEARN#*`];
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(), Action: z.union([z.string(), z.array(z.string())]), Condition: z.unknown().optional(),
@@ -109,7 +111,7 @@ describe('the scheduled cross-run Learn pass', () => {
       const rows = statements(template, 'EngineeringSupervisorRole').filter((found) => found.Sid === 'CrossRunRows');
       expect(rows.map((found) => [found.Action, found.Condition])).toStrictEqual([[
         ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [CROSS_RUN_PARTITIONS] } }]]);
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': CROSS_RUN_PARTITIONS } }]]);
       expect(policyText(template, 'EngineeringSupervisorRole')).not.toMatch(/dynamodb:DeleteItem[^}]*#LEARN#/);
     });
 

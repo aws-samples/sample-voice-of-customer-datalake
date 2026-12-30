@@ -1282,7 +1282,9 @@ pack's objects; the writer moves the counters (never replaces them), writes ever
 agent of the request's connection as the author, and checks the run is the workspace's and started on that connection.
 The router's and the report builder's table-wide grants carry explicit Denies of the learning rows
 (`DenyLearningWrites`) and of the rows other code trusts (`DenyOthersRowWrites`: `WS#*#REPO#*`, `RUN_SCOPE#*`,
-`RUN_SCOPES`, `WS#*#WRITES#*`, `WS#*#DOCS#*`, `WS#*#CACHE#*`), beside the cost rows'.
+`RUN_SCOPES`, `WS#*#WRITES#*`, `WS#*#DOCS#*`, `WS#*#CACHE#*`), beside the cost rows'. These Denies keep `WS#*#`, whose
+`*` also matches `#`: a Deny that reaches more partitions only refuses more; every Allow on these families names
+`default` and one workspace id instead (8.00.00, `voc-datalake/lib/utils/engineering-partitions.ts`).
 
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
@@ -1309,7 +1311,7 @@ non-bot authors with write access; the coach sees labels, not handles.
   newest 10 carried failures, weighs each beside its own failures inside its own cap of 3, and learns it on its own
   last attempt of the role (the lesson's provenance is that run; its spend, its coach guard), with the origin run's
   task, reactions and transcript as the evidence. Not carried: with the origin run's Learn off, or for a role its flow
-  does not learn for. Grant `LearningLateReactions`: GetItem, Query, PutItem on `WS#*#REACTFAIL#*`, no update or
+  does not learn for. Grant `LearningLateReactions`: GetItem, Query, PutItem on `WS#<scope>#REACTFAIL#*` (`default` and one workspace id), no update or
   delete; the board is denied every write there (`DenyLearningWrites`).
 
 **Agent memory.** Three scopes: per repository, per agent role (lessons), per person (signed-in users only), stored in

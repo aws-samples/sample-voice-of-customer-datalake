@@ -37,7 +37,7 @@ import { grantExactReads, grantKeyScopedWrites } from '../utils/table-write-gran
 import { grantWriteAudit } from '../utils/write-audit-grants';
 import { grantBrandGuardCheck } from '../utils/radar-brand-guard-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
-import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
+import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
 import {
   grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
@@ -66,8 +66,9 @@ const SETTINGS_API_CORE_POLICY_ID = 'SettingsApiCorePolicy';
 
 export const LAST_RUN_WATERMARK_KEYS = [
   'app_reviews_ios#*_last_run', 'app_reviews_android#*_last_run', 'web_reviews#target_*_last_run', 'webscraper#scraper_*_last_run',
-  'WS#*#app_reviews_ios#*_last_run', 'WS#*#app_reviews_android#*_last_run', 'WS#*#web_reviews#target_*_last_run',
-  'WS#*#webscraper#scraper_*_last_run',
+  // (8.00.00) one workspace id's, never `WS#*#…`, whose `*` also matches `#` (lib/stacks/core-buckets.ts)
+  `WS#${WORKSPACE_ID_PATTERN}#app_reviews_ios#*_last_run`, `WS#${WORKSPACE_ID_PATTERN}#app_reviews_android#*_last_run`,
+  `WS#${WORKSPACE_ID_PATTERN}#web_reviews#target_*_last_run`, `WS#${WORKSPACE_ID_PATTERN}#webscraper#scraper_*_last_run`,
 ] as const;
 
 export interface DataLambdas {

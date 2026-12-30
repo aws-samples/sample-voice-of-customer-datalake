@@ -49,7 +49,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
-import { Construct } from 'constructs';
+import { Construct, type IConstruct } from 'constructs';
 
 import { capitalize } from '../plugin-loader';
 import { ENGINEERING_CACHE_PREFIX, ENGINEERING_GATE_RECORD_KEYS } from './core-buckets';
@@ -78,6 +78,7 @@ import { addFablePrice } from './engineering-fable-price';
 import { addFableRetention } from './engineering-fable-retention';
 import { wireKiroHarness } from './engineering-kiro';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { engineeringFamilyPartitions, engineeringPartitionsOf } from '../utils/engineering-partitions';
 
 /** A fixed monthly cost, so an opt-in of its own (lib/test-support/fixed-cost-rules.ts OPT_IN_FIXED_COSTS). */
 export const SUPERVISOR_ALARM_FLAG = 'engineeringSupervisorAlarm';
@@ -95,10 +96,11 @@ const CHECKPOINT_KEYS = 'ws/*/runs/*/*/commits/*/_checkpoints/*';
 const SESSION_TAGS = ['ws', 'run', 'agent', 'connection'];
 /**
  * The supervisor's keys in voc-engineering (lambda/engineering/runtime/runs.py, sessions.py): the runs' partitions
- * (`WS#<ws>#RUN#<run>`: their META and their agents' rows) and the workspace's registry of active runs.
+ * (`WS#<ws>#RUN#<run>`: their META and their agents' rows) and the workspace's registry of active runs, under each
+ * scope an engineering grant names (8.00.00, lib/utils/engineering-partitions.ts: never `WS#*#`).
  */
-const RUN_PARTITIONS = 'WS#*#RUN#*';
-const RUN_REGISTRY = 'WS#*#RUNS';
+const runPartitions = (scope: IConstruct) => engineeringFamilyPartitions(scope, 'RUN');
+const runRegistry = (scope: IConstruct) => engineeringPartitionsOf(scope, 'RUNS');
 /**
  * The agent roles of lambda/engineering/runtime/interface.py ROLES, which is the broker's connectors/identity.py
  * AGENT_ROLES (one execution role each); a Python test keeps this list and ROLES equal.
@@ -324,7 +326,7 @@ class EngineeringRuntime extends Construct {
       sid: 'RunRows',
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query'],
       resources: [engineeringTable.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_PARTITIONS] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': runPartitions(role) } },
     }));
     grantLauncherRows(role, engineeringTable);   // (the spend ledger; the walls a continuation it starts says)
     const checkpoints = this.grantCheckpointReads(role, workspaceBucket);
@@ -480,7 +482,8 @@ class EngineeringRuntime extends Construct {
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem',
         'dynamodb:Query'],
       resources: [engineeringTable.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_PARTITIONS, RUN_REGISTRY] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...runPartitions(role),
+        ...runRegistry(role)] } },
     }));
     grantLauncherRows(role, engineeringTable);   // (the spend ledger; each started session's walls, 7.50.03)
     // A flow's month total, its budget alerts' own partition and the hard cap's row (SpendTotals, BudgetAlerts,
@@ -494,7 +497,8 @@ class EngineeringRuntime extends Construct {
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [engineeringTable.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_REGISTRY, RUN_SCOPES_PARTITION] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...runRegistry(role),
+        RUN_SCOPES_PARTITION] } },
     }));
     // The agents' checkpoints, to pick the one a continuation restores from: read only.
     const checkpoints = this.grantCheckpointReads(role, workspaceBucket);

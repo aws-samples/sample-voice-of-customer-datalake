@@ -44,21 +44,17 @@ import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
 import { grantWriteAudit, writeAuditStatement } from '../utils/write-audit-grants';
 import { grantAgentsDelete } from './api-agents-delete';
-import type { IConstruct } from 'constructs';
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 
-/**
- * A voc-engineering row family's partitions under each scope an engineering grant names: `default` and one workspace
- * id (`engineeringKeysOf`), never `WS#*#…`, whose `*` crosses `#` and would reach any family's partition holding
- * `#<family>#` in any workspace (8.00.00, the PR #606 review). The families the Agents API writes:
+/*
+ * The voc-engineering row families the Agents API writes, each under the scopes an engineering grant names
+ * (lib/utils/engineering-partitions.ts `engineeringFamilyPartitions`: `default` and one workspace id, never `WS#*#…`):
  * - `RUNREQ`: the run requests (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`);
  * - `SKILL`: the skills (skills/store.py `WS#<ws>#SKILL#<connection>#<role>`);
  * - `AGENTCARD`: the Registry's cards made from a skill (7.52.00, registry/cards.py `_pk`, each card's and the
  *   listing's `WS#<ws>#AGENTCARD#_list`);
  * - `BENCH`: a connection's own benchmark cases (8.00.00, G251; benchmark/connection_cases.py `bench_pk`).
  */
-function engineeringFamilyPartitions(scope: IConstruct, family: 'RUNREQ' | 'SKILL' | 'AGENTCARD' | 'BENCH'): string[] {
-  return engineeringKeysOf(scope, (keys) => `WS#${keys.workspace}#${family}#*`);
-}
 
 /**
  * The assistant's run ceiling: the Lambda timeout AND the /chat/stream

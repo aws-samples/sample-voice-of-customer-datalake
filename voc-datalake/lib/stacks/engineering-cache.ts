@@ -41,8 +41,9 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
-import type { Construct } from 'constructs';
+import type { Construct, IConstruct } from 'constructs';
 
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { tableKeyStatement } from '../utils/dynamodb-key-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
@@ -59,8 +60,9 @@ const CACHE_ENTRY_KEYS = `${ENGINEERING_CACHE_PREFIX}*`;
 export const CACHE_READY_KEYS = `${ENGINEERING_CACHE_PREFIX}*/*/*/READY`;
 /** The dependency caches' keys (`<connection>/deps/<lockfile hash>/g<N>/…`, connectors/deps_layout.py). */
 const DEPS_ENTRY_KEYS = `${ENGINEERING_CACHE_PREFIX}*/deps/*`;
-/** The claim rows' partitions (cache_layout.py CLAIM_PARTITION), a LeadingKeys pattern. */
-const CLAIM_PARTITIONS = 'WS#*#CACHE#*';
+/** The claim rows' partitions (cache_layout.py CLAIM_PARTITION), a LeadingKeys pattern under each scope an engineering
+ *  grant names (8.00.00, lib/utils/engineering-partitions.ts: never `WS#*#CACHE#*`). */
+const claimPartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'CACHE');
 /** A claim row's attributes, all the writer reads or writes (cache.py TableFillClaims; test_cache.py pins the row). */
 const CLAIM_ATTRIBUTES = ['pk', 'sk', 'holder', 'expires_at'];
 /** voc-datalake/: the image's build context, of which only what the Dockerfile copies is staged. */
@@ -144,7 +146,7 @@ function grantClaims(role: iam.Role, props: EngineeringCacheProps): void {
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [CLAIM_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': claimPartitions(role) },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': CLAIM_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE', 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
@@ -213,7 +215,7 @@ export function grantCheckoutCacheFill(scope: Construct, role: iam.IRole,
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'CheckoutCacheClaims', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#CACHE#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': claimPartitions(role) },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'expires_at'] },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },

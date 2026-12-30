@@ -19,9 +19,10 @@ const NAME = 'voc-engineering-cache';
 const KEY = { 'Fn::GetAtt': [Match.stringLikeRegexp('^Key'), 'Arn'] };
 const RAW_ARN = { 'Fn::GetAtt': [Match.stringLikeRegexp('^Raw'), 'Arn'] };
 const ENGINEERING_TABLE = { 'Fn::GetAtt': [Match.stringLikeRegexp('^Engineering'), 'Arn'] };
-/** A checkout cache claim's keys and the `attributes` a statement may touch (its Condition's first two parts). */
+/** A checkout cache claim's keys (8.00.00: `default` and one workspace id, never `WS#*#CACHE#*`) and the `attributes`
+ *  a statement may touch (its Condition's first two parts). */
 const claimKeys = (attributes: string[]): Record<string, unknown> => ({
-  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#CACHE#*'] },
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#CACHE#*', `WS#ws_${'?'.repeat(26)}#CACHE#*`] },
   'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
 });
 const objects = (keys: string): unknown => ({ 'Fn::Join': ['', [RAW_ARN, `/${keys}`]] });

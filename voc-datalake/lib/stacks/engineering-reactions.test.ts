@@ -82,7 +82,8 @@ describe('people\'s reactions on the host', () => {
     it('lets the runtime read whether a run keeps a pull request, in the runs\' writes\' partitions only', () => {
       expect(sid(on.template, 'ReactionsPullRequestReads')).toMatchObject({
         Effect: 'Allow', Action: ['dynamodb:GetItem', 'dynamodb:Query'],
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*'] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#WRITES#*',
+          `WS#ws_${'?'.repeat(26)}#WRITES#*`] } },
       });
     });
 
@@ -93,7 +94,7 @@ describe('people\'s reactions on the host', () => {
     });
 
     it('writes the reactions rows with the grants it holds already: the run\'s partition, and the human edits through the writer', () => {
-      const runRows = statements(on.template, 'EngineeringSupervisorRole').filter((found) => JSON.stringify(found).includes('"WS#*#RUN#*"'));
+      const runRows = statements(on.template, 'EngineeringSupervisorRole').filter((found) => JSON.stringify(found).includes(`"WS#ws_${'?'.repeat(26)}#RUN#*"`));
       expect(runRows.flatMap((found) => [found.Action].flat())).toContain('dynamodb:PutItem');
       // (8.00.00, G155) no scorecard write of its own: voc-engineering-proposals writes them (engineering-proposals.test.ts)
       expect(sid(on.template, 'LearningScorecards')).toBeUndefined();

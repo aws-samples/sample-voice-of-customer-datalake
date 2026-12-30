@@ -14,7 +14,7 @@ import {
   processingSynths,
 } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
-import { ONE_WORKSPACE } from '../test-support/iam-conditions';
+import { engineeringScoped, ONE_WORKSPACE } from '../test-support/iam-conditions';
 import {
   FREEZE_REFUSAL_READS, freezeRefusalReadsOf, isAuditRowGuardStatement, WAY_OF_WORKING_READ_CONDITION,
 } from '../test-support/iam-statements';
@@ -148,7 +148,7 @@ describe('the engineering broker', () => {
     const reads = brokerStatements(template('on')).find((statement) => statement.Sid === 'RunPullRequestReads');
     expect(reads).toMatchObject({
       Effect: 'Allow', Action: 'dynamodb:Query',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringScoped('WRITES#*') } },
     });
     expect(JSON.stringify(reads?.Resource)).toMatch(/^\{"Fn::ImportValue":"[^"]*GetAttEngineering[^"]*Arn[^"]*"\}$/);
   });
@@ -157,7 +157,7 @@ describe('the engineering broker', () => {
     const records = brokerStatements(template('on')).find((statement) => statement.Sid === 'EngineeringRunRecords');
     expect(records).toMatchObject({
       Effect: 'Allow', Action: ['dynamodb:GetItem', 'dynamodb:Query'],
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringScoped('RUN#*') } },
     });
     // One table: voc-engineering's ARN (an import from VocCoreStack), never an index or "*".
     expect(JSON.stringify(records?.Resource)).toMatch(/^\{"Fn::ImportValue":"[^"]*GetAttEngineering[^"]*Arn[^"]*"\}$/);
@@ -172,7 +172,8 @@ describe('the engineering broker', () => {
       Effect: 'Allow', Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
       Condition: {
         // (7.52.00: and the connections' docs writes' claims, once per kind and version, with the same attributes)
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*', 'WS#*#DOCS#*'] },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('WRITES#*'),
+          ...engineeringScoped('DOCS#*')] },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'state', 'op', 'at', 'result', 'closed_at'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
       },
@@ -204,7 +205,8 @@ describe('the engineering broker', () => {
     expect(audit).toMatchObject({
       Effect: 'Allow', Action: 'dynamodb:PutItem',
       Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#WRITES#*', 'WS#*#DOCS#*'] },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('WRITES#*'),
+          ...engineeringScoped('DOCS#*')] },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'op', 'at', 'actor', 'target'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
       },

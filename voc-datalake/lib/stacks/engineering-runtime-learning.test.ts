@@ -13,6 +13,7 @@ import {
   REPO_PARTITIONS, StatementsSchema, supervisorStatementsOf,
 } from '../test-support/engineering-supervisor-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { engineeringScoped } from '../test-support/iam-conditions';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { benchmarkCaseIds } from './engineering-benchmark-cases';
 import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
@@ -32,12 +33,12 @@ describe('the learning loop (a run\'s retrospective, lambda/engineering/learning
   }
 
   it.each([
-    ['LearningCoachSkills', 'dynamodb:GetItem', 'WS#*#SKILL#*'],
-    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], 'WS#*#AMEM#ROLE#*'],
+    ['LearningCoachSkills', 'dynamodb:GetItem', engineeringScoped('SKILL#*')],
+    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], engineeringScoped('AMEM#ROLE#*')],
   ])('grants the runtime %s on those partitions only, reads only (G155: the writes are the writer\'s)', (sid, actions, partition) => {
     expect(statement(sid)).toMatchObject({
       Effect: 'Allow', Action: actions,
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partition } },
     });
   });
 

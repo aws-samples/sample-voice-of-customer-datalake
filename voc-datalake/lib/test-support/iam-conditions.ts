@@ -6,6 +6,12 @@ import { z } from 'zod';
 /** One workspace id in an IAM pattern: `ws_` and 26 `?` (lib/stacks/core-buckets.ts WORKSPACE_ID_PATTERN). */
 export const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
 
+/** (8.00.00) The voc-engineering partitions an unflagged engineering grant names for `tail`: `default`'s and one
+ *  workspace id's, never `WS#*#<tail>` (lib/utils/engineering-partitions.ts `engineeringPartitionsOf`). */
+export function engineeringScoped(tail: string): string[] {
+  return [`WS#default#${tail}`, `WS#${ONE_WORKSPACE}#${tail}`];
+}
+
 /** A `dynamodb:LeadingKeys` condition (`ForAllValues:StringLike`). */
 interface LeadingKeysCondition { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': string[] } }
 

@@ -63,7 +63,10 @@ describe('the heartbeat with -c engineeringAgents=true', { timeout: SYNTH_TIMEOU
   it('reads an engineering run\'s META only: GetItem on the runs\' partitions', () => {
     const status = statement(template, 'EngineeringRunStatus');
     expect(status).toMatch(/"Action":"dynamodb:GetItem"/);
-    expect(status).toMatch(/"Condition":\{"ForAllValues:StringLike":\{"dynamodb:LeadingKeys":\["WS#\*#RUN#\*"\]\}\}/);
+    // (8.00.00) `default` and one workspace id's runs, never `WS#*#RUN#*` (lib/utils/engineering-partitions.ts)
+    const runs = ['WS#default#RUN#*', `WS#ws_${'?'.repeat(26)}#RUN#*`];
+    expect(status).toContain(JSON.stringify({ Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': runs } } })
+      .slice(1, -1));
   });
 
   it('re-checks an agent\'s owner in Cognito, read only', () => {

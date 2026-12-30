@@ -11,17 +11,19 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
 import { MEMORY_API_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { engineeringPartitionsOf } from '../utils/engineering-partitions';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import { ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
-import { REPOSITORY_MEMORY_PARTITIONS, ROLE_MEMORY_PARTITIONS, SKILL_PARTITIONS } from './engineering-proposals';
+import { REPOSITORY_MEMORY_TAIL, ROLE_MEMORY_TAIL, SKILL_TAIL } from './engineering-proposals';
 
 /**
  * (8.00.00) The agent memory a flow's memory read recalls beside the roles' lessons, read only
- * (lambda/engineering/runtime/flow_steps.py): a repository's memories and a person's (the run starter's own).
+ * (lambda/engineering/runtime/flow_steps.py): a repository's memories and a person's (the run starter's own); key tails
+ * after `WS#<scope>#`, under each scope an engineering grant names (lib/utils/engineering-partitions.ts).
  */
-export const RECALL_MEMORY_PARTITIONS = [REPOSITORY_MEMORY_PARTITIONS, 'WS#*#AMEM#PERSON#*'];
+export const RECALL_MEMORY_TAILS = [REPOSITORY_MEMORY_TAIL, 'AMEM#PERSON#*'];
 /** A role's reaction failures read after their run's retrospective, carried to its next run (learning/late_reactions.py). */
-const LATE_REACTION_PARTITIONS = 'WS#*#REACTFAIL#*';
+const LATE_REACTION_TAIL = 'REACTFAIL#*';
 
 /**
  * The runtime's grants on voc-engineering for its learning and its flows' memory steps:
@@ -38,16 +40,17 @@ const LATE_REACTION_PARTITIONS = 'WS#*#REACTFAIL#*';
  *   next run of the role, and that run's create-only claim (`GetItem`, `Query`, `PutItem`; never an update).
  */
 export function grantLearningTables(role: iam.Role, engineeringTable: dynamodb.ITable): void {
-  const keyed = (sid: string, actions: string[], partitions: string[]): iam.PolicyStatement => new iam.PolicyStatement({
+  const keyed = (sid: string, actions: string[], tails: string[]): iam.PolicyStatement => new iam.PolicyStatement({
     sid, actions, resources: [engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } },
+    conditions: { 'ForAllValues:StringLike': {
+      'dynamodb:LeadingKeys': tails.flatMap((tail) => engineeringPartitionsOf(role, tail)) } },
   });
-  role.addToPrincipalPolicy(keyed('LearningCoachSkills', ['dynamodb:GetItem'], [SKILL_PARTITIONS]));
+  role.addToPrincipalPolicy(keyed('LearningCoachSkills', ['dynamodb:GetItem'], [SKILL_TAIL]));
   role.addToPrincipalPolicy(keyed('LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'],
-    [ROLE_MEMORY_PARTITIONS]));
-  role.addToPrincipalPolicy(keyed('FlowMemoryReads', ['dynamodb:Query'], RECALL_MEMORY_PARTITIONS));
+    [ROLE_MEMORY_TAIL]));
+  role.addToPrincipalPolicy(keyed('FlowMemoryReads', ['dynamodb:Query'], RECALL_MEMORY_TAILS));
   role.addToPrincipalPolicy(keyed('LearningLateReactions',
-    ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], [LATE_REACTION_PARTITIONS]));
+    ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], [LATE_REACTION_TAIL]));
 }
 
 /**

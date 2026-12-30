@@ -35,6 +35,9 @@ describe('the scrapers API reads the last-run watermarks', () => {
     });
     expect(JSON.stringify(grant?.Resource)).toContain('table/voc-watermarks-');
     expect(LAST_RUN_WATERMARK_KEYS.every((key) => key.endsWith('_last_run'))).toBe(true);
+    // (8.00.00) a workspace's keys under one workspace id, never `WS#*#`, whose `*` also matches `#`
+    expect(LAST_RUN_WATERMARK_KEYS.filter((key) => key.startsWith('WS#'))
+      .every((key) => key.startsWith(`WS#ws_${'?'.repeat(26)}#`))).toBe(true);
   });
 
   it('touches voc-watermarks in no other statement', () => {

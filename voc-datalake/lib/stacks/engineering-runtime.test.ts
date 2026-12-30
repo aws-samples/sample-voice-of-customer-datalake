@@ -10,7 +10,7 @@ import { synthProcessingTemplate } from '../test-support/processing-stack-fixtur
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { StatementsSchema, supervisorStatementsOf } from '../test-support/engineering-supervisor-statements';
-import { ONE_WORKSPACE } from '../test-support/iam-conditions';
+import { engineeringScoped, ONE_WORKSPACE } from '../test-support/iam-conditions';
 
 /** The engineering agents' roles (their logical ids). */
 function agentRoles(template: Template): string[] {
@@ -435,13 +435,15 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
           Match.objectLike({
             Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem',
               'dynamodb:Query'],
-            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*', 'WS#*#RUNS'] } },
+            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('RUN#*'),
+              ...engineeringScoped('RUNS')] } },
           }),
           // Its one delete: an ended run's registry row and (8.00.00) its row in the registry of the scopes with
           // active runs, never a run's own rows.
           Match.objectLike({
             Action: 'dynamodb:DeleteItem',
-            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUNS', 'RUN_SCOPES'] } },
+            Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('RUNS'),
+              'RUN_SCOPES'] } },
           }),
         ]),
       }),
@@ -527,10 +529,10 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
   it('lets the launch read the skills\' rows (the coach\'s statement), never write or delete one (7.50.00, G155)', () => {
     // The skills' rows: the launch's resolution reads them (GetItem); the coach's proposal is the writer's
     // (voc-engineering-proposals, engineering-proposals.test.ts).
-    expect(JSON.stringify(on.template.toJSON())).not.toMatch(/"dynamodb:DeleteItem"[^\]]*WS#\*#SKILL#\*/);
+    expect(JSON.stringify(on.template.toJSON())).not.toMatch(/"dynamodb:DeleteItem"[^\]]*#SKILL#\*/);
     expect(policiesWithStatement(on.template, 'EngineeringSupervisorRole', {
       Sid: 'LearningCoachSkills', Action: 'dynamodb:GetItem',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringScoped('SKILL#*') } },
     })).toHaveLength(1);
   });
 
@@ -589,7 +591,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       PolicyDocument: Match.objectLike({
         Statement: Match.arrayWith([Match.objectLike({
           Sid: 'RunRows',
-          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*'] } },
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringScoped('RUN#*') } },
         })]),
       }),
     });
@@ -625,8 +627,10 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it.each(['EngineeringSupervisorRole', 'EngineeringDeliveryRole'])(
     'lets %s, a launcher, put the sessions\' walls (one row per language) and nothing else there', (role) => {
-      expect(keyedGrants(role, 'SandboxRecord', 'dynamodb:PutItem', 'WS#*#SANDBOX')).toHaveLength(1);
-      expect(policyText(on.template, role).match(/WS#\*#SANDBOX/g)).toHaveLength(1);
+      // (8.00.00) `default` and one workspace id's walls record, never `WS#*#SANDBOX`
+      expect(keyedGrants(role, 'SandboxRecord', 'dynamodb:PutItem', 'WS#default#SANDBOX')).toHaveLength(1);
+      expect(policyText(on.template, role).match(/#SANDBOX"/g)).toHaveLength(2);
+      expect(policyText(on.template, role)).not.toMatch(/WS#\*#/);
     });
 
   it('gives the delivery role only UpdateItem on the spend ledger, whatever the statement', () => {

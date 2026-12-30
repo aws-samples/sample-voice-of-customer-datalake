@@ -11,10 +11,11 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { describe, expect, it } from 'vitest';
 
 import { pkSkTable } from '../test-support/api-stack-fixture';
+import { engineeringScoped } from '../test-support/iam-conditions';
 import { inlinePolicyStatements, statementActions } from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
-import { RECALL_MEMORY_PARTITIONS, grantLearningTables } from './engineering-learning-grants';
-import { REPOSITORY_MEMORY_PARTITIONS } from './engineering-proposals';
+import { RECALL_MEMORY_TAILS, grantLearningTables } from './engineering-learning-grants';
+import { REPOSITORY_MEMORY_TAIL } from './engineering-proposals';
 
 /** The role's statements, granted on a stack of their own. */
 function statements(): IamStatement[] {
@@ -30,11 +31,13 @@ describe('the learning loop\'s and the flows\' memory steps\' grants', () => {
   const all = statements();
 
   it.each([
-    ['LearningCoachSkills', ['dynamodb:GetItem'], ['WS#*#SKILL#*']],
-    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], ['WS#*#AMEM#ROLE#*']],
-    ['FlowMemoryReads', ['dynamodb:Query'], ['WS#*#AMEM#REPO#*', 'WS#*#AMEM#PERSON#*']],
-    ['LearningLateReactions', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], ['WS#*#REACTFAIL#*']],
-  ])('grants %s on those partitions only', (sid, actions, partitions) => {
+    ['LearningCoachSkills', ['dynamodb:GetItem'], engineeringScoped('SKILL#*')],
+    ['LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'], engineeringScoped('AMEM#ROLE#*')],
+    ['FlowMemoryReads', ['dynamodb:Query'], [...engineeringScoped('AMEM#REPO#*'), ...engineeringScoped('AMEM#PERSON#*')]],
+    ['LearningLateReactions', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'],
+      engineeringScoped('REACTFAIL#*')],
+  ])('grants %s on those partitions only (8.00.00: `default` and one workspace id, never WS#*#)', (sid, actions,
+    partitions) => {
     const found = all.find((statement) => statement.Sid === sid);
     expect(found && { Effect: found.Effect, actions: statementActions(found), Condition: found.Condition })
       .toStrictEqual({ Effect: 'Allow', actions, Condition: keys(partitions) });
@@ -60,6 +63,6 @@ describe('the learning loop\'s and the flows\' memory steps\' grants', () => {
   });
 
   it('recalls the repository\'s memory and a person\'s (8.00.00, G155)', () => {
-    expect(RECALL_MEMORY_PARTITIONS).toStrictEqual([REPOSITORY_MEMORY_PARTITIONS, 'WS#*#AMEM#PERSON#*']);
+    expect(RECALL_MEMORY_TAILS).toStrictEqual([REPOSITORY_MEMORY_TAIL, 'AMEM#PERSON#*']);
   });
 });

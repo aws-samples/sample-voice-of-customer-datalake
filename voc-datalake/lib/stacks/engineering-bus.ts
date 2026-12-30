@@ -464,7 +464,9 @@ function denyCostRows(role: iam.Role, table: dynamodb.ITable): void {
 
 /**
  * The skills', the agent memory's, the scorecards' and (8.00.00) the late reaction failures' partitions
- * (skills/store.py, agent_memory/model.py, scorecard.py, learning/late_reactions.py).
+ * (skills/store.py, agent_memory/model.py, scorecard.py, learning/late_reactions.py). A Deny's pattern, so `WS#*#`
+ * stays: its `*` also matches `#`, which here only refuses more (every Allow names `default` and one workspace id,
+ * lib/utils/engineering-partitions.ts).
  */
 const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*', 'WS#*#REACTFAIL#*'];
 

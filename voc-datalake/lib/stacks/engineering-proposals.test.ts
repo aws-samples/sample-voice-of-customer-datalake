@@ -14,10 +14,18 @@ import { policiesAttachedTo } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { REPO_PARTITIONS } from '../test-support/engineering-supervisor-statements';
+import { engineeringScoped } from '../test-support/iam-conditions';
 import {
   KNOWLEDGE_DRAFT_PUTS, KNOWLEDGE_DRAFT_UPDATES, PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS,
-  REPOSITORY_MEMORY_PARTITIONS, ROLE_MEMORY_PARTITIONS, RUN_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
+  REPOSITORY_MEMORY_TAIL, ROLE_MEMORY_TAIL, RUN_TAIL, SCORECARD_TAIL, SKILL_TAIL,
 } from './engineering-proposals';
+
+/** (8.00.00) Each family's partitions: `default`'s and one workspace id's, never `WS#*#<tail>`. */
+const SKILL_PARTITIONS = engineeringScoped(SKILL_TAIL);
+const ROLE_MEMORY_PARTITIONS = engineeringScoped(ROLE_MEMORY_TAIL);
+const SCORECARD_PARTITIONS = engineeringScoped(SCORECARD_TAIL);
+const REPOSITORY_MEMORY_PARTITIONS = engineeringScoped(REPOSITORY_MEMORY_TAIL);
+const RUN_PARTITIONS = engineeringScoped(RUN_TAIL);
 
 const StatementSchema = z.looseObject({
   Sid: z.string().optional(), Effect: z.string().optional(), Action: z.unknown(), Resource: z.unknown().optional(),
@@ -37,7 +45,8 @@ function statementsOf(template: Template, roleId: string): Statement[] {
 const actionsOf = (statement: Statement): string[] => [statement.Action].flat().map(String);
 const partitionsOf = (statement: Statement): string[] =>
   [statement.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] ?? []].flat().map(String);
-const LEARNING = [SKILL_PARTITIONS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS, REPOSITORY_MEMORY_PARTITIONS];
+const LEARNING = [...SKILL_PARTITIONS, ...ROLE_MEMORY_PARTITIONS, ...SCORECARD_PARTITIONS,
+  ...REPOSITORY_MEMORY_PARTITIONS];
 /** (8.00.00, the PR #606 review, cdk-04) and a run's knowledge drafts, in the repositories' partitions. */
 const WRITTEN = [...LEARNING, ...REPO_PARTITIONS];
 const WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
@@ -77,28 +86,28 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
     ])('grants the writer %s on those partitions only', (sid, actions, partition) => {
       expect(writer().find((statement) => statement.Sid === sid)).toMatchObject({
         Effect: 'Allow', Action: actions,
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partition } },
       });
     });
 
     it('updates a skill\'s partition only in its counter: never HEAD.current_version, never any other attribute', () => {
       expect(writer().find((statement) => statement.Sid === 'ProposalSkillCounter')?.Condition).toStrictEqual({
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [SKILL_PARTITIONS] },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SKILL_PARTITIONS },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'versions'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
       });
       const skillUpdates = writer().filter((statement) => actionsOf(statement).includes('dynamodb:UpdateItem')
-        && partitionsOf(statement).includes(SKILL_PARTITIONS));
+        && partitionsOf(statement).some((key) => SKILL_PARTITIONS.includes(key)));
       expect(skillUpdates.map((statement) => statement.Sid)).toStrictEqual(['ProposalSkillCounter']);
     });
 
     it('reads a run\'s META only in its run_id and connection, the repo_memory write\'s ownership check', () => {
-      const reads = writer().filter((statement) => partitionsOf(statement).includes(RUN_PARTITIONS));
+      const reads = writer().filter((statement) => partitionsOf(statement).some((key) => RUN_PARTITIONS.includes(key)));
       expect(reads).toStrictEqual([{
         Sid: 'ProposalRunConnection', Effect: 'Allow', Action: 'dynamodb:GetItem',
         Resource: expect.anything(),
         Condition: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_PARTITIONS] },
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RUN_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'run_id', 'connection'] },
           StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         },

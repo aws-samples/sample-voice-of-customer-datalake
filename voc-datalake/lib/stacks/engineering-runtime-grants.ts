@@ -23,6 +23,7 @@ import { engineeringHarness } from './engineering-kiro';
 import { AGENT_ONLY_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS } from '../utils/model-allowlist';
 import { CACHE_READY_KEYS } from './engineering-cache';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { engineeringPartitionsOf } from '../utils/engineering-partitions';
 
 /** A `dynamodb:LeadingKeys` condition held to `pick`'s partitions under each scope a grant names (core-buckets.ts
  *  `engineeringGrantScopesOf`: `default` and any one workspace id). */
@@ -56,7 +57,7 @@ function grantSpendLedger(role: iam.IRole, table: dynamodb.ITable): void {
 function grantSandboxRecord(role: iam.IRole, table: dynamodb.ITable): void {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SandboxRecord', actions: ['dynamodb:PutItem'], resources: [table.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SANDBOX'] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringPartitionsOf(role, 'SANDBOX') } },
   }));
 }
 

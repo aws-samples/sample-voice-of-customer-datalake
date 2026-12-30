@@ -14,23 +14,24 @@
  * its UpdateItem set `HEAD.current_version`: the runtime, which runs every model-written step, now holds neither, and
  * this function's code is the one place that writes those rows for it.
  *
- * Its role holds exactly (beyond its own log group, lib/utils/lambda-log-grants.ts), on voc-engineering:
- * - `WS#*#SKILL#*`: GetItem (the base version and the coach's guard), PutItem (the version row and its guard, in one
- *   transaction, each create-only in code), and UpdateItem of `versions` alone (`dynamodb:Attributes`: the counter's
+ * Its role holds exactly (beyond its own log group, lib/utils/lambda-log-grants.ts), on voc-engineering, each
+ * partition under each scope an engineering grant names (`<scope>`: `default` and one workspace id, never `*`):
+ * - `WS#<scope>#SKILL#*`: GetItem (the base version and the coach's guard), PutItem (the version row and its guard, in
+ *   one transaction, each create-only in code), and UpdateItem of `versions` alone (`dynamodb:Attributes`: the counter's
  *   `ADD`, never `current_version` or any other attribute, `ReturnValues` at most `UPDATED_NEW`);
- * - `WS#*#AMEM#ROLE#*`: GetItem and Query (the scope's heads, a confirmation's read-back), PutItem (a draft's head,
- *   version and confirmation rows, create-only in code) and UpdateItem (a confirmation's `ADD confirmations`);
- * - `WS#*#SCORE#*`: PutItem (create-only in code);
- * - `WS#*#AMEM#REPO#*`: Query (the scope's heads) and PutItem and UpdateItem (a repository memory's create-only rows
- *   and its head moved up on the revision it was read at, in one transaction; never a person's memory);
+ * - `WS#<scope>#AMEM#ROLE#*`: GetItem and Query (the scope's heads, a confirmation's read-back), PutItem (a draft's
+ *   head, version and confirmation rows, create-only in code) and UpdateItem (a confirmation's `ADD confirmations`);
+ * - `WS#<scope>#SCORE#*`: PutItem (create-only in code);
+ * - `WS#<scope>#AMEM#REPO#*`: Query (the scope's heads) and PutItem and UpdateItem (a repository memory's create-only
+ *   rows and its head moved up on the revision it was read at, in one transaction; never a person's memory);
  * - (the PR #606 review, cdk-04) `WS#<scope>#REPO#*` (each scope a grant names): a run's knowledge drafts
  *   (lambda/engineering/proposals/knowledge_writes.py: a tenets draft and a pack refresh's rows): GetItem (the counters
  *   read), PutItem of a draft's attributes alone (create-only in code: never a counter row) and UpdateItem of the
  *   counters' `versions` and the run's row's `drafted` and `failed` alone (`dynamodb:Attributes`), so it never writes an
  *   acceptance or an approval; the runtime's role writes nothing there;
- * - `WS#*#RUN#*`: GetItem of `run_id` and `connection` alone (`ProposalRunConnection`: `dynamodb:Attributes`, a named
- *   projection), the run's own `META` a `repo_memory` write is refused without: the run must be the request's and of
- *   the request's connection (writer.py `_run_connection`);
+ * - `WS#<scope>#RUN#*`: GetItem of `run_id` and `connection` alone (`ProposalRunConnection`: `dynamodb:Attributes`, a
+ *   named projection), the run's own `META` a `repo_memory` write is refused without: the run must be the request's and
+ *   of the request's connection (writer.py `_run_connection`);
  * - the stack's key, through DynamoDB only, for voc-engineering only;
  * - a workspace's META status in voc-workspaces (`grantWorkspaceStatusRead`), the writers' fence every engineering
  *   writer reads before it writes (W7d).
@@ -45,6 +46,7 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
 import { tableKeyStatement } from '../utils/dynamodb-key-grant';
+import { engineeringPartitionsOf } from '../utils/engineering-partitions';
 import { engineeringKeysOf } from './core-buckets';
 import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
@@ -54,20 +56,22 @@ import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
  * The learning loop's keys (lambda/engineering/learning/): the skills' partitions, which the coach reads and proposes
  * a version in (skills/store.py: `WS#<ws>#SKILL#<connection>#<role>`), the roles' lessons in agent memory, where it
  * drafts one (agent_memory/model.py: `WS#<ws>#AMEM#ROLE#<connection>#<role>`), and the scorecards, one create-only
- * row per version per run (learning/scorecard.py: `WS#<ws>#SCORE#<connection>#<role>#<version>`).
+ * row per version per run (learning/scorecard.py: `WS#<ws>#SCORE#<connection>#<role>#<version>`). Each is a key's
+ * tail after `WS#<scope>#`, granted under each scope an engineering grant names (8.00.00,
+ * lib/utils/engineering-partitions.ts `engineeringPartitionsOf`: never `WS#*#<tail>`).
  */
-export const SKILL_PARTITIONS = 'WS#*#SKILL#*';
-export const ROLE_MEMORY_PARTITIONS = 'WS#*#AMEM#ROLE#*';
-export const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
+export const SKILL_TAIL = 'SKILL#*';
+export const ROLE_MEMORY_TAIL = 'AMEM#ROLE#*';
+export const SCORECARD_TAIL = 'SCORE#*';
 /**
  * (8.00.00) The repositories' memories in agent memory (agent_memory/model.py: `WS#<ws>#AMEM#REPO#<connection>`): a
  * flow's memory read recalls them, and (the owner's decision of 2026-12-26) a flow's memory write of scope `repo` saves
  * what the run learned there (lambda/engineering/runtime/repo_memory.py), through this writer.
  */
-export const REPOSITORY_MEMORY_PARTITIONS = 'WS#*#AMEM#REPO#*';
+export const REPOSITORY_MEMORY_TAIL = 'AMEM#REPO#*';
 /** (8.00.00) The runs' partitions (runtime/runs.py: `WS#<ws>#RUN#<run>`), whose `META` a `repo_memory` write reads first,
  *  and the only attributes it reads there, with the table's keys (proposals/knowledge_writes.py RUN_META_ATTRIBUTES). */
-export const RUN_PARTITIONS = 'WS#*#RUN#*';
+export const RUN_TAIL = 'RUN#*';
 const RUN_CONNECTION_ATTRIBUTES = ['pk', 'sk', 'run_id', 'connection'];
 /** (Review cdk-04) What the writer puts and updates in a repository's partition for a run's knowledge drafts: the
  *  tenets draft's and the pack drafts' attributes (engineering-runtime-grants.ts, each held equal to its Python store's
@@ -124,19 +128,20 @@ function knowledgeDraftStatements(role: iam.Role, table: dynamodb.ITable): iam.P
 /** The writer's role (see the module's doc). */
 function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
   const table = props.engineeringTable;
+  const under = (tail: string): string[] => engineeringPartitionsOf(role, tail);
   for (const statement of [
-    keyed(table, 'ProposalSkillRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], [SKILL_PARTITIONS]),
-    keyed(table, 'ProposalSkillCounter', ['dynamodb:UpdateItem'], [SKILL_PARTITIONS], {
+    keyed(table, 'ProposalSkillRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], under(SKILL_TAIL)),
+    keyed(table, 'ProposalSkillCounter', ['dynamodb:UpdateItem'], under(SKILL_TAIL), {
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': SKILL_COUNTER_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
     }),
     keyed(table, 'ProposalRoleLessons',
-      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], [ROLE_MEMORY_PARTITIONS]),
-    keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]),
+      ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], under(ROLE_MEMORY_TAIL)),
+    keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], under(SCORECARD_TAIL)),
     keyed(table, 'ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      [REPOSITORY_MEMORY_PARTITIONS]),
+      under(REPOSITORY_MEMORY_TAIL)),
     ...knowledgeDraftStatements(role, table),
-    keyed(table, 'ProposalRunConnection', ['dynamodb:GetItem'], [RUN_PARTITIONS], {
+    keyed(table, 'ProposalRunConnection', ['dynamodb:GetItem'], under(RUN_TAIL), {
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': RUN_CONNECTION_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }),
