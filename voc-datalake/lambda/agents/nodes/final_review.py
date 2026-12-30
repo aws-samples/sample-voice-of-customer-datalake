@@ -12,6 +12,7 @@ from agents import artifacts, context_blocks, llm
 from agents.conductor.planning import objections_text
 from agents.nodes.base import NodeContext, NodeFailure, done
 from shared.prompt_budget import document_shares
+from shared.workflow_schema import REVIEW_TARGETS as REVIEWED  # the artifacts the reviewer reads, in prompt order
 
 CHECKLIST = (
     'The PR/FAQ addresses the aggregated customer problems and cites evidence.',
@@ -30,8 +31,6 @@ SYSTEM = (
 
 #: The reviewer's answer, in tokens (its thinking headroom is added by agents/llm.py).
 ANSWER_TOKENS: Final = 1500
-#: The artifacts the reviewer reads, in prompt order.
-REVIEWED: Final = ('prfaq', 'prd', 'prototype')
 
 
 def _artifact_texts(ctx: NodeContext) -> dict[str, str | None]:
@@ -59,7 +58,7 @@ def _artifact_blocks(texts: dict[str, str | None], budget: int) -> dict[str, str
     shares = document_shares([context_blocks.fenced_length(headings[k], t) for k, t in readable.items()],
                              budget - room)
     for (kind, text), share in zip(readable.items(), shares, strict=True):
-        blocks[kind] = context_blocks.document_block('artifact', kind.upper(), headings[kind], text, share)
+        blocks[kind] = context_blocks.document_block(kind.upper(), headings[kind], text, share)
     return blocks
 
 

@@ -83,14 +83,18 @@ def note_room(label: str) -> int:
     return len(CLIPPED_NOTE.format(label=label, shown=0, total=0)) - 2 + 2 * _COUNT_ROOM + 1
 
 
-def clipped_data_block(tag: str, label: str, text: str, budget: int) -> tuple[str, str]:
-    """``text`` in its DATA block (shared/prompt_safety.py) within ``budget`` characters, block and note included:
+#: The DATA block a whole document is fenced in (``clipped_data_block``).
+DOCUMENT_TAG: Final = 'document'
+
+
+def clipped_data_block(label: str, text: str, budget: int) -> tuple[str, str]:
+    """``text`` in its ``<document>`` DATA block (shared/prompt_safety.py) within ``budget`` characters, block and note included:
     whole when it fits, else its first part with ``clipped_note`` after the fence. Returns the block and the text shown
     (what a reply's quotes are anchored in)."""
-    room = note_room(label) + data_block_room(tag)
+    room = note_room(label) + data_block_room(DOCUMENT_TAG)
     shown = text[:max(budget - room, 0)]
     note = clipped_note(label, len(shown), len(text))
-    return data_block(tag, shown) + (f'\n{note}' if note else ''), shown
+    return data_block(DOCUMENT_TAG, shown) + (f'\n{note}' if note else ''), shown
 
 
 def clipped_text(label: str, text: str, chars: int | None) -> str:

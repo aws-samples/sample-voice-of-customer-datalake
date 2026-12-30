@@ -308,8 +308,7 @@ def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping
         raise ValidationError('The document is empty; write something to review first')
     # (8.00.00) The document under review comes whole within the model's budget (it was cut at 60,000 characters);
     # one larger than the budget is cut, the note after its DATA block. Quotes are anchored in what was shown.
-    prompt, text = clipped_data_block('document', 'document', whole,
-                                      surface_prompt_budget(SURFACE, output_tokens=PERSONA_MAX_TOKENS))
+    prompt, text = clipped_data_block('document', whole, surface_prompt_budget(SURFACE, output_tokens=PERSONA_MAX_TOKENS))
     # each persona in a copy of this thread's context: its call reads the job's workspace picks and is counted to it
     reviews = ordered_map(lambda p: _consult(p, document_type, prompt, text, invoke), personas, PERSONA_CONCURRENCY)
     seen = _existing_keys(comments.list_threads(table, project_id, series_id, workspace=workspace))

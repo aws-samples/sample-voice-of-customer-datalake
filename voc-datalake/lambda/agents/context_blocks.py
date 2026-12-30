@@ -97,6 +97,8 @@ def wrap(tag: str, text: str, limit: int) -> str:
 
 #: What join_blocks puts between two blocks.
 BLOCK_SEPARATOR = '\n\n'
+#: The fence ``document_block`` puts a reviewed artifact in.
+ARTIFACT_TAG = 'artifact'
 
 
 def fenced_length(heading: str, text: str) -> int:
@@ -104,19 +106,19 @@ def fenced_length(heading: str, text: str) -> int:
     return len(neutralise_tags(f'{heading}{text}'))
 
 
-def document_room(label: str, tag: str = 'artifact') -> int:
-    """What one ``document_block`` adds to its text at most: the ``<tag>`` fence, the separator join_blocks puts
+def document_room(label: str) -> int:
+    """What one ``document_block`` adds to its text at most: the ``<artifact>`` fence, the separator join_blocks puts
     after it and a clipped note naming ``label``."""
-    return len(f'<{tag}>\n\n</{tag}>') + len(BLOCK_SEPARATOR) + note_room(label)
+    return len(f'<{ARTIFACT_TAG}>\n\n</{ARTIFACT_TAG}>') + len(BLOCK_SEPARATOR) + note_room(label)
 
 
-def document_block(tag: str, label: str, heading: str, text: str, chars: int) -> str:
-    """``heading`` + ``text`` inside ``<tag>`` (DATA tags defused), its first ``chars`` characters; when that cuts it,
+def document_block(label: str, heading: str, text: str, chars: int) -> str:
+    """``heading`` + ``text`` inside ``<artifact>`` (DATA tags defused), its first ``chars`` characters; when that cuts it,
     the note after the fence, in the platform's words (shared/prompt_budget.py ``clipped_note``), so the reader does
     not judge it truncated (8.00.00)."""
     safe = neutralise_tags(f'{heading}{text}')
     shown = max(chars, 0)
-    block = f'<{tag}>\n{safe[:shown]}\n</{tag}>'
+    block = f'<{ARTIFACT_TAG}>\n{safe[:shown]}\n</{ARTIFACT_TAG}>'
     note = clipped_note(label, max(shown - len(heading), 0), len(safe) - len(heading))
     return f'{block}\n{note}' if shown < len(safe) else block
 

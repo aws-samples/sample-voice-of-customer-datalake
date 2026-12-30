@@ -122,7 +122,7 @@ def _artifact_prompt(ctx: NodeContext, target: str, text: str, panel: list[tuple
     heading, label = f'{target.upper()}:\n', target.upper()
     budget = (llm.prompt_budget(ctx.agent, 'persona', max_tokens=PERSONA_MAX_TOKENS) - longest_system
               - len(context_blocks.join_blocks(message, _VERDICT_NOW)) - context_blocks.document_room(label))
-    block = context_blocks.document_block('artifact', label, heading, text, budget)
+    block = context_blocks.document_block(label, heading, text, budget)
     return context_blocks.join_blocks(message, block, _VERDICT_NOW)
 
 

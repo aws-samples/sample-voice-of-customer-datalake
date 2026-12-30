@@ -91,7 +91,7 @@ def extract_criteria(prd_text: str, *, language: object = None) -> list[dict]:
     # (8.00.00) The whole PRD within the model's budget (it was cut at 40,000 characters), a cut one noted after it.
     head = f'Read the Success Metrics of this PRD. {language_line(language)}'
     budget = surface_prompt_budget(SURFACE, output_tokens=CRITERIA_MAX_TOKENS) - len(head) - len(_PART_BREAK)
-    prompt = _PART_BREAK.join((head, clipped_data_block('document', 'PRD', prd_text, budget)[0]))
+    prompt = _PART_BREAK.join((head, clipped_data_block('PRD', prd_text, budget)[0]))
     answer = parse_json_object(default_invoke(prompt, _CRITERIA_SYSTEM, CRITERIA_MAX_TOKENS, 'validation_criteria'))
     texts = [text for entry in _list(answer, 'criteria')
              if isinstance(entry, Mapping) and (text := _clean(entry.get('text')))]
