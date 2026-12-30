@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from shared.audit_rows import put_new_audit_row
 from shared.engineering_parameters import credentials_workspace_id
 from shared.engineering_settings_rows import registry_entry, setting_partition
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
@@ -56,6 +57,13 @@ class SettingsView:
         if self.workspace is None:
             return {'pk': DEPLOYMENT_AUDIT_PK, 'sk': sort_key}
         return {'pk': self.partition, 'sk': f'{WORKSPACE_AUDIT_PREFIX}{sort_key}'}
+
+    def put_audit(self, kind: str, status: str, *, by: str, at: datetime, row_id: str,
+                  extra: Mapping[str, Any] | None = None) -> None:
+        """One create-only audit row under ``audit_key`` (``<at>#<row_id>#<status>``): what, how it went, who and when,
+        and the writer's own ``extra`` fields (shared/audit_rows.py ``put_new_audit_row``)."""
+        put_new_audit_row(self, {**self.audit_key(f'{at.isoformat()}#{row_id}#{status}'), 'kind': kind,
+                                 'status': status, 'actor': by, 'at': at.isoformat(), **(extra or {})})
 
     def get_item(self, *, Key: Mapping[str, Any], **kwargs: Any) -> dict[str, Any]:
         if self.workspace is None:

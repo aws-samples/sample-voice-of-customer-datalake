@@ -27,7 +27,6 @@ from engineering import judgement_fable
 from engineering.runtime import harness_switch
 from shared import engineering_kiro_key as kiro_key
 from shared.agents_store import require_agents_table as _agents_table
-from shared.audit_rows import put_new_audit_row
 from shared.engineering_gate import require_engineering_admin_name
 from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
 from shared.engineering_settings_view import SettingsView
@@ -87,14 +86,10 @@ def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id:
     """The audit row in the request's scope (8.00.00 review): the deployment's ``AUDIT#engineering``, or inside a
     workspace its own ``WS#{ws}#SETTINGS#engineering`` (``AUDIT#`` sort key) through its view, so the workspace's
     export and hard delete find it (D8)."""
-    view = SettingsView(table, workspace)
-    item: dict[str, Any] = {**view.audit_key(f'{at.isoformat()}#{row_id}#{status}'), 'kind': kind,
-                            'status': status, 'actor': by, 'at': at.isoformat()}
-    if workspace is not None:
-        item['workspace_id'] = workspace.ws
+    extra: dict[str, str] = {'workspace_id': workspace.ws} if workspace is not None else {}
     if error:
-        item['error_code'] = error
-    put_new_audit_row(view, item)
+        extra['error_code'] = error
+    SettingsView(table, workspace).put_audit(kind, status, by=by, at=at, row_id=row_id, extra=extra)
 
 
 @app.get('/agents/engineering/judgement-fable')

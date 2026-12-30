@@ -40,7 +40,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_kiro_listing as listing
 from shared.artifact_ai_mode import UNKNOWN
-from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK, SettingsView, as_view
 from shared.logging import logger
 from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
@@ -241,10 +240,7 @@ def _audit(table: SettingsView, kind: str, status: str, *, by: str, at: datetime
            error: Exception | None = None) -> None:
     """One create-only audit row (the deployment's ``AUDIT#engineering``, or in a workspace its own settings
     partition: ``SettingsView.audit_key``): who, when, what and how it went, the last four at most."""
-    item: dict[str, Any] = {**table.audit_key(f'{at.isoformat()}#{row_id}#{status}'), 'kind': kind,
-                            'status': status, 'actor': by, 'at': at.isoformat()}
-    if last4:
-        item['last4'] = last4
+    extra = {'last4': last4} if last4 else {}
     if error is not None:
-        item['error_code'] = _code(error)
-    put_new_audit_row(table, item)
+        extra['error_code'] = _code(error)
+    table.put_audit(kind, status, by=by, at=at, row_id=row_id, extra=extra)
