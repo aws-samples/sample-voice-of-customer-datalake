@@ -2031,6 +2031,10 @@ Parameter Store SecureStrings, standard tier (no monthly fee, 4 KB each), encryp
 
 (On a prefixed deployment each name has its prefix: `/<prefix>-voc/…`, `<prefix>-voc-cdn-signing-key-…`.)
 
+The two old secrets stay one release, read only by that copy. When the release after 8.00.00 removes them, the key
+pair's secret is deleted (its value lives on in the parameter, so keeping it would only leave a private key behind),
+and the tokens' secret follows `-c protectData` like the deployment's data (kept by default, for an operator to delete).
+
 ### The digest key (8.00.00)
 
 A few short-lived rows are keyed by a person's address without storing it: a review link's reviewer counters

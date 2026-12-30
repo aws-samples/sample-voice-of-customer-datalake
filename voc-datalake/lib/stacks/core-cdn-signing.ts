@@ -19,9 +19,10 @@
  * The two secrets are RETIRED, not removed, in 8.00.00 ({@link keepRetiredSecrets}): the deployed VocApiStack
  * imports their ARNs, and VocCoreStack deploys first, so CloudFormation would refuse to drop an export still in use
  * (the identity pool's 5.64.00 transition, core-stack.ts). They keep their names and values, no role reads them but
- * the copy, their ARNs stay exported, and their removal policy is now the data's (`-c protectData`: kept when a stack
- * removes them, as the tokens' secret already was; the key pair's was Delete). The release after 8.00.00 removes them
- * from the stack: under protectData they then stay in the account until an operator deletes them
+ * the copy, and their ARNs stay exported. The tokens' secret keeps the data's removal policy (`-c protectData`), as
+ * before; the key pair's stays Delete, as it was (the PR #606 review): its value is in its SSM parameter by then, so
+ * keeping it would only leave a private key behind. The release after 8.00.00 removes them from the stack: under
+ * protectData the tokens' secret then stays in the account until an operator deletes it
  * (docs/deployment.md, "Upgrading to 8.00.00: secrets to SSM"). A deployment born on 8.00.00 gets them too, empty, for that release
  * (not a Workshop Studio deployment, always fresh: lib/utils/fresh-workshop.ts leaves them and their copy out).
  *
@@ -88,7 +89,8 @@ function keepRetiredSecrets(ctx: CoreBuildContext, kmsKey: kms.IKey): RetiredSec
     secretName: ctx.uniqueName(LEGACY_CDN_SIGNING_SECRET_BASE_NAME),
     description: 'RSA private key that signs CloudFront URLs for /avatars/* and /prototypes/*',
     encryptionKey: kmsKey,
-    removalPolicy: ctx.dataProtection.removalPolicy,
+    // Delete, as before 8.00.00: the key pair is in its SSM SecureString, so nothing here is worth keeping.
+    removalPolicy: cdk.RemovalPolicy.DESTROY,
   });
   const designIntegrationsSecret = new secretsmanager.Secret(stack, 'DesignIntegrationsSecret', {
     secretName: ctx.uniqueName(LEGACY_DESIGN_INTEGRATIONS_SECRET_BASE_NAME),

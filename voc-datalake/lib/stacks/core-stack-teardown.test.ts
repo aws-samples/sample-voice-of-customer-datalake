@@ -128,13 +128,14 @@ describe('protectData (the default; -c protectData=true says the same): customer
     ['AWS::S3::Bucket', 'AccessLogsBucket'], // the audit trail of who read the data
     ['AWS::KMS::Key', 'VocKmsKey'],
     ['AWS::SecretsManager::Secret', 'DesignIntegrationsSecret'],
-    // (8.00.00: retired, its key pair copied into SSM; its policy was Delete before, so the release that removes it
-    // from the stack leaves it in the account under protectData, for an operator to delete.)
-    ['AWS::SecretsManager::Secret', 'CdnSigningKeySecret'],
     ['AWS::Cognito::UserPool', 'VocUserPool'],
   ] as const)('keeps %s %s on deletion and replacement, except a failed first create', (type, id) => {
     const resource = byConstructId(type, id);
     expect([resource.DeletionPolicy, resource.UpdateReplacePolicy]).toStrictEqual(['RetainExceptOnCreate', 'Retain']);
+  });
+
+  it('deletes the retired signing key secret even under protectData: its key pair lives on in SSM (PR #606 review)', () => {
+    expect(byConstructId('AWS::SecretsManager::Secret', 'CdnSigningKeySecret').DeletionPolicy).toBe('Delete');
   });
 
   it('keeps the design-tool tokens and the signing key pair (SSM SecureStrings) on deletion: no parameter delete', () => {
