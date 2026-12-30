@@ -67,6 +67,7 @@ NO_WINDOW = frozenset({
     'scripts/workspaces/migrate_copy.py',        # the migration's settings copy: leaves each profile's window out
     'lambda/jobs/retention/silver_redaction.py',  # the Silver pass (M3b): a source's pii_llm only (PII policy only)
     'lambda/jobs/retention/file_rewrite.py',     # names archive_mode in its docstring (a window keeps no whole file)
+    'lambda/shared/catalogue_settings.py',       # the data catalogue (G140): names the row and a profile's old field
 })
 #: The one symbol each switched Python reader must use to reach the platform row (or the merged reader it goes
 #: through), so a reader taken back to a profile's window fails here, not only in its behaviour tests.

@@ -45,6 +45,11 @@ WORKSPACE_KEY_BUILDER = 'lambda/shared/workspace_settings.py'
 #: sort a row the dry run reads into its family, and never reads or writes a key, so it is out of this map by design;
 #: test_migrate_default_script.py holds it to these maps (every kind has its form there or is named unplaced).
 MIGRATION_FORMS = 'scripts/workspaces/migration_families.py'
+#: The data catalogue of the configuration rows (8.00.00, G140): it names every kind's deployment-wide key to describe
+#: the partition (its ``PARTITIONS`` and ``ELSEWHERE``) and never reads or writes a key, so it is out of this map by
+#: design; shared/test/test_data_catalogue_rows.py holds it to the code that writes the rows, and
+#: test_the_catalogue_describes_every_kind below to these maps.
+CATALOGUE = 'lambda/shared/catalogue_settings.py'
 TYPESCRIPT_TREES = ('lib', 'lambda/stream/src', 'bin')
 #: A settings key as a whole string: ``SETTINGS`` (the participants' partition) or ``SETTINGS#<anything>``.
 _PYTHON_KEY = re.compile(r'SETTINGS(?:#(.*))?', re.DOTALL)
@@ -195,7 +200,7 @@ def spelled() -> dict[str, frozenset[str]]:
     """kind -> the production files that spell its key."""
     scripts = [path for path in (ROOT / 'scripts').rglob('*.py') if is_production(path.relative_to(ROOT))]
     sources = [(path, python_keys) for path in [*production_files(), *scripts]
-               if str(path.relative_to(ROOT)) not in {WORKSPACE_KEY_BUILDER, MIGRATION_FORMS}]
+               if str(path.relative_to(ROOT)) not in {WORKSPACE_KEY_BUILDER, MIGRATION_FORMS, CATALOGUE}]
     sources += [(path, typescript_keys) for path in _script_files()]
     files: dict[str, set[str]] = {}
     for path, keys in sources:
@@ -217,6 +222,16 @@ def test_each_kind_names_exactly_the_files_that_spell_its_key(kind):
     assert spelled().get(kind, frozenset()) == SETTINGS_KINDS[kind], (
         f'{kind}: a new file spelling the key must take it from the module that owns the kind; a file that stopped '
         '(the kind moved under its workspace) leaves the list')
+
+
+def test_the_catalogue_describes_every_kind():
+    """The catalogue left out of the map above describes exactly the kinds it holds, each by its whole key."""
+    from shared import catalogue_settings
+
+    described = {*catalogue_settings.PARTITIONS, *catalogue_settings.ELSEWHERE}
+    assert len(described) == len(catalogue_settings.PARTITIONS) + len(catalogue_settings.ELSEWHERE)
+    kinds = {_kind_of(found.group(1)) if (found := _PYTHON_KEY.fullmatch(key)) else f'?{key}' for key in described}
+    assert kinds == set(SETTINGS_KINDS)
 
 
 def test_no_kind_has_two_scopes():
