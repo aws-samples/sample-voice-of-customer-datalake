@@ -257,9 +257,13 @@ Query only, of `WS#{one id}#PROJECT_IDS`, `#PROJECT#*`, `#DOCUMENT_VERSIONS#PROJ
 (`{one id}` any one workspace id: only the workspace layer holds an export to its own; `projects.py`: the projects
 through the registry, no row of a deleted one exported, each entity's listed or classified fields only, never a
 review link's id or a reviewer's email digest); voc-agents Query only, of `WS#{one id}#AGENT_REGISTRY`,
-`#AGENT#*` and `#WORKFLOW#*` on the table (`agents.py`: the agents and workflows through the registry, each row kind's
-listed fields only; load: one Query per 100 registry rows and two per agent and per workflow, the workspace's own
-partitions, read once an export, none hot); workspaces Query on `WS#{one id}` and
+`#AGENT#*`, `#RUN#*` (a run's journal), `#WORKFLOW#*`, `#SETTINGS#engineering` and `#SETTINGS#engineering_setup` on
+the table (`agents.py`: the agents and workflows through the registry, each row kind's listed fields only; load: one
+Query per 100 registry rows and two per agent and per workflow, the workspace's own partitions, read once an export,
+none hot), GetItem and Query of `PLAN#*` (7.617.00: every plan's rows, the deployment's and every workspace's, IAM
+cannot key them to a workspace; only the code, which reads a plan's rows once its `META` names the export's workspace,
+`plans_store.workspace_plan`, holds an export to its own: a D8 boundary held in code, not IAM), and with the engineering agents a Query of `CONNECTIONS#{one id}`, `#CI#*`, `ISSUE_RUN#{one id}` and
+`ISSUE_TRIAGE#{one id}`; workspaces Query on `WS#{one id}` and
 `AUDIT#WS#{one id}` only; raw bucket `s3:PutObject`, `PutObjectTagging`, `GetObject`, `AbortMultipartUpload`,
 `ListMultipartUploadParts` under `ws/{one id}/exports/*` only, and `s3:DeleteObject` on its own work objects
 (`ws/{one id}/exports/*/work/*`) only; read-only on the workspace's own objects: `s3:ListBucket` with `s3:prefix`
