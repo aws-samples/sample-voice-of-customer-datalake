@@ -25,6 +25,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.config import Config
 
+from shared import write_audit
 from shared.api import (
     MAX_FEEDBACK_WINDOW_DAYS,
     api_handler,
@@ -76,6 +77,10 @@ from shared.ws_repo import WorkspaceScope, optional_scope, scope_of, scraper_run
 aggregates_table = get_aggregates_table()
 
 app = create_api_resolver()
+# Every accepted write gets its write audit row, in the request's workspace or the deployment's voc-aggregates
+# (D4, G139, shared/write_audit.py): an alert change names its actor, never a recipient's address.
+audit_writes = write_audit.middleware(tables={'/': 'AGGREGATES_TABLE'})
+app.use(middlewares=[audit_writes])
 
 # Query-param bounds (#263). Read through the shared validators, never a raw
 # `int()`: a non-numeric `?days=abc` used to raise ValueError outside any `try`

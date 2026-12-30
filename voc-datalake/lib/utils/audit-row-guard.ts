@@ -159,8 +159,10 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   { table: 'aggregatesTable', rolePathSuffix: '/FeedbackFormLambdaRole',
     partitionKey: ['AUDIT#delete', WRITE_AUDIT_PARTITION_PATTERN] },
   // The logs API (7.77.00): the deployment's cleared validation trail (AUDIT#delete, lambda/api/logs_handler.py through
-  // shared/delete_audit.py record_delete_first; a workspace's clear goes to voc-workspaces' AUDIT#WS#).
-  { table: 'aggregatesTable', rolePathSuffix: '/LogsLambdaRole', partitionKey: 'AUDIT#delete' },
+  // shared/delete_audit.py record_delete_first; a workspace's clear goes to voc-workspaces' AUDIT#WS#); since 8.00.00
+  // (G139) the deployment's write audit (AUDIT#write#<day>).
+  { table: 'aggregatesTable', rolePathSuffix: '/LogsLambdaRole',
+    partitionKey: ['AUDIT#delete', WRITE_AUDIT_PARTITION_PATTERN] },
   { table: 'aggregatesTable', rolePathSuffix: '/UsersLambdaRole', partitionKey: 'AUDIT#platform-admins' },
   // Project, persona, document, revision, product doc and comment deletes (the projects API and its assist twin);
   // a replace regeneration's removed personas (the persona generator).

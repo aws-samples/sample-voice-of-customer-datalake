@@ -30,11 +30,12 @@ describe('the logs API in a workspace', () => {
       .toStrictEqual([[['dynamodb:BatchWriteItem'], ['LOGS#validation#*', `WS#${ONE_WORKSPACE}#LOGS#validation#*`]]]);
   });
 
-  it("puts only the deployment clear's AUDIT#delete row in voc-aggregates", () => {
-    // The stack's one resolution policy (lib/utils/workspace-resolution-grants.ts, its own tests) holds the other put.
+  it("puts only the deployment clear's AUDIT#delete row and its write audit rows in voc-aggregates", () => {
+    // The stack's one resolution policy (lib/utils/workspace-resolution-grants.ts, its own tests) holds the other put;
+    // (8.00.00, G139) AUDIT#write#*: each accepted write's row, the deployment's (lambda/shared/write_audit.py).
     const puts = statements().filter((s) => s.actions.includes('dynamodb:PutItem'));
     expect(puts.map((s) => [s.actions, s.resource.includes('Aggregates'), leadingKeys(s.condition)]))
-      .toStrictEqual([[['dynamodb:PutItem'], true, ['AUDIT#delete']]]);
+      .toStrictEqual([[['dynamodb:PutItem'], true, ['AUDIT#delete', 'AUDIT#write#*']]]);
   });
 
   it("is the AUDIT#delete writer of voc-aggregates for that partition only (lib/utils/audit-row-guard.ts)", () => {

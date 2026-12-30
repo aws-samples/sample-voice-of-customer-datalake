@@ -31,8 +31,8 @@ MUTATING = frozenset({'post', 'put', 'patch', 'delete'})
 
 AUDITED = frozenset({
     'chat_handler', 'data_explorer_handler', 'engagement_handler', 'feedback_edit_handler', 'feedback_form_handler',
-    'integrations_handler', 'manual_import_handler', 'projects_handler', 's3_import_handler', 'scrapers_handler',
-    'settings_handler', 'workspaces_handler',
+    'integrations_handler', 'logs_handler', 'manual_import_handler', 'projects_handler', 's3_import_handler',
+    'scrapers_handler', 'settings_handler', 'workspaces_handler',
 })
 READ_ONLY = frozenset({'metrics_handler'})
 OWN_RECORD: dict[str, str] = {
@@ -45,8 +45,6 @@ OWN_RECORD: dict[str, str] = {
     'ballots_handler': 'a room vote on a prioritization row: its session row, anonymous ballots by design; since '
                        "8.00.00 a vote's open and close each a write audit row, the actor's kind alone "
                        '(shared/write_audit.py record_scoped_write)',
-    'logs_handler': "the alarms' and recipients' changes are CloudWatch and SNS calls (CloudTrail); a cleared trail is "
-                    'recorded in AUDIT#delete',
     'mcp_global_handler': "no write of its own: each tool calls a domain API as the minter, which records its own; "
                           'each call is in the token audit',
     'mcp_tokens_handler': 'a mint and a revoke are recorded in the token audit',

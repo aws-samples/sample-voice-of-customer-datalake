@@ -15,6 +15,7 @@ import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } fr
 import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
 import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
+import { WRITE_AUDIT_PARTITION } from '../utils/write-audit-grants';
 import { IDENTITY_PARTITIONS } from '../utils/identity-rows';
 import {
   grantFreezeRefusalReads, grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution,
@@ -127,7 +128,8 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
     ['LOGS#validation#*', `WS#${WORKSPACE_ID_PATTERN}#LOGS#validation#*`]);
   // The deployment's clear is recorded first: its AUDIT#delete row (lambda/shared/delete_audit.py), a new row each time;
   // the role is that partition's audit writer only (lib/utils/audit-row-guard.ts).
-  grantKeyScopedWrites(aggregatesTable, logsRole, ['PutItem'], ['AUDIT#delete']);
+  // (8.00.00, G139) and each accepted write's audit row, the deployment's (lambda/shared/write_audit.py).
+  grantKeyScopedWrites(aggregatesTable, logsRole, ['PutItem'], ['AUDIT#delete', WRITE_AUDIT_PARTITION]);
   // The logs routes resolve X-Workspace-Id (the stack's one resolution policy: its AUDIT#WS#* put also takes the
   // audit row of a workspace's clear, written before it); the live platform-admin check's Cognito reads below.
   const logsWorkspaceEnv = grantRequestWorkspace(ctx.props.workspacesTable, logsRole, userPool);

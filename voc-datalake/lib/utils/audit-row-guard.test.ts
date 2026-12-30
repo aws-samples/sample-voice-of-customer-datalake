@@ -267,10 +267,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
       ]);
     });
 
-  it('the logs API puts only a deployment clear\'s AUDIT#delete in voc-aggregates (7.77.00)', () => {
+  it('the logs API puts only a deployment clear\'s AUDIT#delete and its write audit rows in voc-aggregates (7.77.00, 8.00.00)', () => {
     expect(partitionLimits('VocApiStack/LogsLambdaRole')).toStrictEqual([
       { tables: ['AggregatesTable'], condition: { ...AUDIT_CONDITION,
-        'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': ['AUDIT#delete'] } } },
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#write#*'] } } },
     ]);
   });
 
