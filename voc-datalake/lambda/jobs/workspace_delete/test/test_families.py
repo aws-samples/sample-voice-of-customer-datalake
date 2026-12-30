@@ -90,6 +90,7 @@ from shared.ws_repo import (
     plugin_config_history_pk,
     plugin_config_key,
     plugin_config_pk,
+    radar_brand_guard_pk,
     reprocess_job_pk,
     review_date_pk,
     s3_key,
@@ -410,6 +411,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'plugin_config_pk': lambda w: _aggregate(w, plugin_config_pk(SCOPE), 'app_reviews_ios', configs='[]'),
     'plugin_config_key': lambda w: _put(w, 'aggregates', {**plugin_config_key(SCOPE, 'feedback_form'), 'configs': '[]'}),
     'plugin_config_history_pk': lambda w: _aggregate(w, plugin_config_history_pk(SCOPE), 'webscraper#fam'),
+    'radar_brand_guard_pk': lambda w: _aggregate(w, radar_brand_guard_pk(SCOPE), 'GUARD', brands=['rival-co']),
     'plugin_config_history_key': lambda w: _put(w, 'aggregates', {
         **plugin_config_history_key(SCOPE, 'webscraper', '2026-09-01T00:00:00', 'b2'), 'configs': '[]'}),
     FEEDBACK_FORM_PK: lambda w: _aggregate(w, SCOPE.key(FEEDBACK_FORM_PK), 'FORM#ff_fam', form_id='ff_fam'),

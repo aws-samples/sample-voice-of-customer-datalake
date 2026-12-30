@@ -56,8 +56,11 @@ truth). Its scrapers, app connectors, review pages and uploads may name a brand 
 - The brand list cannot drop a brand one of the workspace's saved scrapers, app connectors or review pages still
   names: the save is a 409 naming them (remove the brand from each source first; renaming a brand changes its key).
   Since 8.00.00 a source saved naming a brand at the moment another admin drops it cannot pass both: the brand-list
-  save first writes a guard row in the sources' own partition (`WS#{ws}#PLUGIN_CONFIG` / `#RADAR_BRANDS`, the list's
-  brand keys), in one transaction with a check of each saved source's `updated_at` as it read it, and reads the
+  save first writes a guard row (`WS#{ws}#RADAR_BRAND_GUARD` / `GUARD`, the list's brand keys: since the PR #606
+  review, cdk-08, a partition of its own, so the Radar API holds no write that could replace a source's list; a guard
+  written before, `WS#{ws}#PLUGIN_CONFIG` / `#RADAR_BRANDS`, stays in force, checked by every source save, until the
+  next brand-list save writes the new row and marks the old one `moved_at` in the same transaction), in one
+  transaction with a check of each saved source's `updated_at` as it read it, and reads the
   partition again for a source's first list saved meanwhile; a source save checks in its own transaction that the
   guard still holds every brand it names. The loser of the race is a 409 (`lambda/shared/radar_brand_guard.py`,
   `lambda/shared/plugin_configs.py`). The guard is written before the list, so a fault between the two leaves the

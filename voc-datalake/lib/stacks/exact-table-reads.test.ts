@@ -33,7 +33,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { apiTemplate } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
 import { allowedActions, allowedWithConditions, dynamodbStatementsOn, roleStatements } from '../test-support/iam-statements';
-import { WORKSPACE_PLUGIN_CONFIG_PARTITION } from '../utils/radar-brand-guard-grants';
+import {
+  LEGACY_GUARD_MOVE_ATTRIBUTES, WORKSPACE_PLUGIN_CONFIG_PARTITION, WORKSPACE_RADAR_BRAND_GUARD_PARTITION,
+} from '../utils/radar-brand-guard-grants';
 import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -102,7 +104,23 @@ describe('exact table reads in VocApiStack', { timeout: SYNTH_TIMEOUT_MS }, () =
       'Aggregates').filter((statement) => statement.actions.includes('dynamodb:ConditionCheckItem'));
     expect(checks.map((statement) => [statement.actions, statement.condition])).toStrictEqual([[
       ['dynamodb:ConditionCheckItem'],
-      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_PLUGIN_CONFIG_PARTITION] } }]]);
+      // (the PR #606 review, cdk-08) the guard's own partition and, for a legacy guard, the config lists'
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_RADAR_BRAND_GUARD_PARTITION,
+        WORKSPACE_PLUGIN_CONFIG_PARTITION] } }]]);
+  });
+
+  it('(review cdk-08) gives the Radar API no write in the config lists\' partition that could replace a list', () => {
+    const writes = dynamodbStatementsOn(allowedWithConditions(apiTemplate(), roleIdStartingWith(apiTemplate(),
+      'RadarLambdaRole')), 'Aggregates').filter((statement) => JSON.stringify(statement.condition ?? {})
+      .includes('#PLUGIN_CONFIG') || JSON.stringify(statement.condition ?? {}).includes('#RADAR_BRAND_GUARD'));
+    expect(writes.map((statement) => [statement.actions, statement.condition])).toStrictEqual([
+      [['dynamodb:PutItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_RADAR_BRAND_GUARD_PARTITION] } }],
+      [['dynamodb:ConditionCheckItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_PLUGIN_CONFIG_PARTITION] } }],
+      [['dynamodb:UpdateItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_PLUGIN_CONFIG_PARTITION] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': LEGACY_GUARD_MOVE_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' } }],
+    ]);
+    expect(LEGACY_GUARD_MOVE_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'moved_at']);
   });
 
   it('gives the chat stream Query on voc-feedback and GetItem + Query on voc-aggregates, nothing else', () => {

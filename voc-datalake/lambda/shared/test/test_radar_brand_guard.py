@@ -1,6 +1,7 @@
 """A workspace's Radar brand guard (8.00.00, G225; shared/radar_brand_guard.py, shared/plugin_configs.py): a brand-list
-save and a source save meet on one row of the config partition, so a source cannot be saved naming a brand an admin is
-dropping at that moment (moto-backed)."""
+save and a source save meet on one row, so a source cannot be saved naming a brand an admin is dropping at that moment
+(moto-backed). Since the PR #606 review (cdk-08) the row has its own partition (``WS#{ws}#RADAR_BRAND_GUARD``); a guard
+written before, in the config partition, stays in force until the next brand-list save moves it (``TestTheMove``)."""
 from __future__ import annotations
 
 import json
@@ -14,11 +15,14 @@ from moto import mock_aws
 from shared import radar_brand_guard
 from shared.exceptions import ConflictError
 from shared.plugin_configs import (
+    BRAND_GUARD_MOVED,
     BRAND_GUARD_SK,
     BRAND_REMOVED,
     CONFIG_CHANGED,
-    brand_guard_check,
+    LEGACY_BRAND_GUARD_SK,
+    brand_guard_checks,
     brand_guard_key,
+    legacy_brand_guard_key,
     read_all_configs,
     read_config_row,
     save_configs,
@@ -56,16 +60,17 @@ def _saving_rival_co_is_refused(table: WorkspaceTable) -> None:
 
 class TestTheSourceSave:
     def test_a_list_naming_no_brand_adds_no_check(self):
-        assert brand_guard_check(SCOPE, _list(None, None)) is None
+        assert brand_guard_checks(SCOPE, _list(None, None)) == []
 
-    def test_the_check_names_each_key_as_a_value_never_in_the_expression(self):
-        check = brand_guard_check(SCOPE, _list('rival-co', 'other'))
-        assert check is not None
-        body = check['ConditionCheck']
-        assert body['Key'] == {'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': BRAND_GUARD_SK}
-        assert sorted(body['ExpressionAttributeValues'].values()) == ['other', 'rival-co']
-        assert 'rival-co' not in body['ConditionExpression']
-        assert body['ConditionExpression'].startswith('attribute_not_exists(pk) OR (')
+    def test_the_checks_name_each_key_as_a_value_never_in_the_expression(self):
+        guard, legacy = (check['ConditionCheck'] for check in brand_guard_checks(SCOPE, _list('rival-co', 'other')))
+        assert guard['Key'] == {'pk': f'WS#{WS}#RADAR_BRAND_GUARD', 'sk': BRAND_GUARD_SK}
+        assert legacy['Key'] == {'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': LEGACY_BRAND_GUARD_SK}
+        for body in (guard, legacy):
+            assert sorted(body['ExpressionAttributeValues'].values()) == ['other', 'rival-co']
+            assert 'rival-co' not in body['ConditionExpression']
+        assert guard['ConditionExpression'].startswith('attribute_not_exists(pk) OR (')
+        assert legacy['ConditionExpression'].startswith('attribute_not_exists(pk) OR attribute_exists(#moved) OR (')
 
     def test_with_no_guard_yet_a_brand_is_saved(self, table):
         save_configs(table, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
@@ -95,7 +100,52 @@ class TestTheSourceSave:
 
     def test_the_guard_row_is_never_read_as_a_plugin_list(self, table):
         table.put_item({**brand_guard_key(SCOPE), 'brands': ['rival-co'], 'rev': 'r1'})
+        table.put_item({**legacy_brand_guard_key(SCOPE), 'brands': ['rival-co'], 'rev': 'r0'})
         assert read_all_configs(table) == {}
+
+
+class TestTheMove:
+    """(the PR #606 review, cdk-08) A deployment upgrading from 8.00.00 keeps its guard: the legacy row is enforced until
+    a brand-list save writes the guard in its own partition and marks the legacy one moved, in one transaction."""
+
+    @pytest.fixture
+    def legacy(self, table: WorkspaceTable) -> WorkspaceTable:
+        table.put_item({**legacy_brand_guard_key(SCOPE), 'brands': ['other'], 'rev': 'r0'})
+        return table
+
+    def _legacy(self, table: WorkspaceTable) -> dict:
+        return table.get_item(legacy_brand_guard_key(SCOPE), ConsistentRead=True).get('Item') or {}
+
+    def test_before_the_move_the_legacy_guard_still_refuses_a_dropped_brand(self, legacy):
+        _saving_rival_co_is_refused(legacy)
+        assert read_config_row(legacy, 'webscraper') is None
+
+    def test_the_brand_save_reads_the_legacy_guard_as_the_guard_in_force(self, legacy):
+        read = read_guarded_configs(legacy)
+        assert (read.rev, read.brands, read.legacy) == (None, frozenset({'other'}), True)
+
+    def test_the_next_brand_save_moves_it_and_then_only_the_new_guard_counts(self, legacy):
+        guard_brand_list(legacy, {'rival-co', 'other'}, {'other'})
+        assert _guard(legacy)['brands'] == ['other', 'rival-co']
+        moved = self._legacy(legacy)
+        assert (moved['brands'], BRAND_GUARD_MOVED in moved) == (['other'], True)   # kept, marked, never deleted
+        save_configs(legacy, 'webscraper', _list('rival-co'), replaced=None, updated_by=SUB)
+        assert read_all_configs(legacy) == {'webscraper': _list('rival-co')}
+        assert read_guarded_configs(legacy).legacy is False
+
+    def test_a_drop_after_the_move_is_refused_by_the_new_guard(self, legacy):
+        guard_brand_list(legacy, {'rival-co', 'other'}, {'other'})
+        guard_brand_list(legacy, {'other'}, {'rival-co', 'other'})
+        _saving_rival_co_is_refused(legacy)
+
+    def test_two_brand_saves_racing_the_move_one_wins_one_409(self, legacy):
+        read = read_guarded_configs(legacy)
+        guard_brand_list(legacy, {'other'}, {'other'})
+        with patch.object(radar_brand_guard, 'read_guarded_configs', side_effect=[read]), \
+                pytest.raises(ConflictError) as raised:
+            guard_brand_list(legacy, {'rival-co'}, {'other'})
+        assert str(raised.value) == BRANDS_CHANGED
+        assert _guard(legacy)['brands'] == ['other']
 
 
 class TestTheBrandListSave:

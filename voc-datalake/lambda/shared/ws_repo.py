@@ -78,6 +78,7 @@ The keys (``{ws}`` is ``ws_`` + a ULID, shared/workspace.py ``is_workspace_id``)
                     pk WS#{ws}#JOB#export (a workspace's export jobs and their lock, shared/export_jobs.py)
                     pk WS#{ws}#PLUGIN_CONFIG  sk {plugin} (a plugin's config list, shared/plugin_configs.py)
                     pk WS#{ws}#PLUGIN_CONFIG#HISTORY  sk {plugin}#{iso}#{random} (a replaced list, kept, no ttl)
+                    pk WS#{ws}#RADAR_BRAND_GUARD  sk GUARD (the Radar brand guard, shared/radar_brand_guard.py)
                     pk WS#{ws}#WATERMARK_KEYS  sk {plugin}#{key} (lists a watermark, ``watermark_directory_key``)
                     pk WS#{ws}#EMAIL_SENDER_KEYS  sk {plugin}#{key} (lists a per-sender counter row, 8.00.00,
                        ``sender_directory_row_key``)
@@ -686,6 +687,13 @@ def engineering_settings_pk(scope: WorkspaceScope, which: str) -> str:
 def plugin_config_pk(scope: WorkspaceScope) -> str:
     """The partition of every plugin's config list of the workspace in voc-aggregates: ``WS#{ws}#PLUGIN_CONFIG``."""
     return scope.key('PLUGIN_CONFIG')
+
+
+def radar_brand_guard_pk(scope: WorkspaceScope) -> str:
+    """(8.00.00, the PR #606 review, cdk-08) The workspace's Radar brand guard's own partition in voc-aggregates,
+    ``WS#{ws}#RADAR_BRAND_GUARD`` (shared/radar_brand_guard.py): apart from its config lists, so the Radar API, which
+    writes the guard, holds no write that could replace a list."""
+    return scope.key('RADAR_BRAND_GUARD')
 
 
 def plugin_config_key(scope: WorkspaceScope, plugin: str) -> dict[str, str]:

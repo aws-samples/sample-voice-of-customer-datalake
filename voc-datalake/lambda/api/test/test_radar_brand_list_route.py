@@ -197,13 +197,14 @@ class TestSaving:
         assert status == 200
 
     def test_a_workspace_save_writes_its_brand_guard_before_the_list(self, tables, lambda_context):
-        """G225: the guard in the sources' partition holds the saved list's keys, so a source save racing this one
-        cannot name the dropped brand (shared/radar_brand_guard.py)."""
+        """G225: the guard holds the saved list's keys, so a source save racing this one cannot name the dropped brand
+        (shared/radar_brand_guard.py); since the PR #606 review (cdk-08) in its own partition, none in the sources'."""
         _, aggregates = tables
         status, _, _ = self._in_workspace(tables, lambda_context, ONLY_RIVAL,
                                           RIVAL_SOURCE)
         assert status == 200
-        guard = aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})['Item']
+        assert 'Item' not in aggregates.get_item(Key={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': '#RADAR_BRANDS'})
+        guard = aggregates.get_item(Key={'pk': f'WS#{WS}#RADAR_BRAND_GUARD', 'sk': 'GUARD'})['Item']
         assert guard['brands'] == ['rival-co']
 
     def test_a_refused_workspace_save_writes_no_guard(self, tables, lambda_context):

@@ -200,6 +200,7 @@ from shared.ws_repo import (
     plugin_config_history_pk,
     plugin_config_pk,
     project_claim,
+    radar_brand_guard_pk,
     release_project_claim,
     release_share_route,
     reprocess_job_pk,
@@ -2253,7 +2254,9 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'circuits': _circuits,
     'logs': _logs,
     'scraper_runs': _scraper_runs,
-    'plugin_configs': lambda ctx: [plugin_config_pk(ctx.scope), plugin_config_history_pk(ctx.scope)],
+    # (and, since the PR #606 review, cdk-08, the Radar brand guard's own partition beside them)
+    'plugin_configs': lambda ctx: [plugin_config_pk(ctx.scope), plugin_config_history_pk(ctx.scope),
+                                   radar_brand_guard_pk(ctx.scope)],
     # The forms partition and, beside it, the forms' test responses (7.55.00's AI review: their own partition, so
     # voc-retention's delete names it alone, shared/form_test_responses.py).
     'feedback_forms': lambda ctx: [ctx.scope.key(FEEDBACK_FORM_PK), ctx.scope.key(TEST_RESPONSES_PK)],
