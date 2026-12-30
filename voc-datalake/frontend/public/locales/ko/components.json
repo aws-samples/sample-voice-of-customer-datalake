@@ -48,7 +48,14 @@
     "personaReviewDone_other": "댓글 {{count, number}}개를 추가했습니다(요청한 페르소나: {{personas, number}})",
     "personaReviewDoneCompany_one": "회사 페르소나가 댓글 {{count, number}}개를 추가했습니다(요청한 페르소나: {{personas, number}}, 이 프로젝트에는 자체 페르소나가 없음)",
     "personaReviewDoneCompany_other": "회사 페르소나가 댓글 {{count, number}}개를 추가했습니다(요청한 페르소나: {{personas, number}}, 이 프로젝트에는 자체 페르소나가 없음)",
-    "personaReviewFailed": "페르소나 검토에 실패했습니다. 다시 시도하세요."
+    "personaReviewFailed": "페르소나 검토에 실패했습니다. 다시 시도하세요.",
+    "personaReviewNotFiled": "{{name}}님이 검토하지 않았습니다: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "모델 호출에 실패했습니다",
+      "cut_off": "답변이 잘렸습니다",
+      "unreadable": "답변을 읽을 수 없습니다",
+      "unknown": "이유가 제공되지 않았습니다"
+    }
   },
   "reviewShare": {
     "open": "검토용으로 공유",

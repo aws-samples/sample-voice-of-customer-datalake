@@ -48,7 +48,14 @@
     "personaReviewDone_other": "{{count, number}} Kommentare abgelegt ({{personas, number}} Personas gefragt)",
     "personaReviewDoneCompany_one": "{{count, number}} Kommentar von Unternehmens-Personas abgelegt ({{personas, number}} gefragt: dieses Projekt hat keine eigenen)",
     "personaReviewDoneCompany_other": "{{count, number}} Kommentare von Unternehmens-Personas abgelegt ({{personas, number}} gefragt: dieses Projekt hat keine eigenen)",
-    "personaReviewFailed": "Die Prüfung durch die Personas ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+    "personaReviewFailed": "Die Prüfung durch die Personas ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "personaReviewNotFiled": "{{name}} hat nicht geprüft: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "der Modellaufruf ist fehlgeschlagen",
+      "cut_off": "die Antwort wurde abgeschnitten",
+      "unreadable": "die Antwort war nicht lesbar",
+      "unknown": "es wurde kein Grund genannt"
+    }
   },
   "reviewShare": {
     "open": "Zur Prüfung teilen",

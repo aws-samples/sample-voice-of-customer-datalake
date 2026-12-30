@@ -94,10 +94,10 @@ def world(threads: World, monkeypatch: pytest.MonkeyPatch) -> DocumentAssistWorl
                                (projects, 'feedback_table', feedback)):
         monkeypatch.setattr(owner, name, value)
 
-    def review_model(prompt: str = '', system_prompt: str = '', **_options: Any) -> str:
+    def review_model(prompt: str = '', system_prompt: str = '', **_options: Any) -> ConverseResult:
         prompts.append(f'{system_prompt}\n{prompt}')
         word = next((w for _s, w, _p in SCOPES.values() if f'{w} launch draft' in prompt), 'none')
-        return _review_answer(word)
+        return ConverseResult(text=_review_answer(word), model_id='model-x')
 
     def revise_model(prompt: str = '', system_prompt: str = '', **_options: Any) -> ConverseResult:
         prompts.append(f'{system_prompt}\n{prompt}')
@@ -107,7 +107,7 @@ def world(threads: World, monkeypatch: pytest.MonkeyPatch) -> DocumentAssistWorl
         return ConverseResult(text=json.dumps({'recommendations': [{'thread': 'T1', 'text': 'Add a date.'}],
                                                'changes': [change]}), model_id='model-x')
 
-    monkeypatch.setattr(document_review, 'converse', review_model)
+    monkeypatch.setattr(document_review, 'converse_detailed', review_model)
     monkeypatch.setattr(document_revision, 'converse_detailed', revise_model)
     return DocumentAssistWorld(threads, table, jobs, invoke, prompts)
 

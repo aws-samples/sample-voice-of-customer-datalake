@@ -51,7 +51,14 @@
     "personaReviewDoneCompany_one": "{{count, number}} commentaire ajouté par des personas de l'entreprise ({{personas, number}} consultés : ce projet n'en a pas)",
     "personaReviewDoneCompany_other": "{{count, number}} commentaires ajoutés par des personas de l'entreprise ({{personas, number}} consultés : ce projet n'en a pas)",
     "personaReviewDoneCompany_many": "{{count, number}} de commentaires ajoutés par des personas de l'entreprise ({{personas, number}} consultés : ce projet n'en a pas)",
-    "personaReviewFailed": "La relecture par les personas a échoué. Veuillez réessayer."
+    "personaReviewFailed": "La relecture par les personas a échoué. Veuillez réessayer.",
+    "personaReviewNotFiled": "{{name}} n’a pas relu : {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "l’appel au modèle a échoué",
+      "cut_off": "la réponse a été coupée",
+      "unreadable": "la réponse était illisible",
+      "unknown": "aucune raison n’a été donnée"
+    }
   },
   "reviewShare": {
     "open": "Partager pour relecture",

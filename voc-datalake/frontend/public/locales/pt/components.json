@@ -51,7 +51,14 @@
     "personaReviewDoneCompany_one": "{{count, number}} comentário registrado por personas da empresa ({{personas, number}} consultadas: este projeto não tem personas próprias)",
     "personaReviewDoneCompany_other": "{{count, number}} comentários registrados por personas da empresa ({{personas, number}} consultadas: este projeto não tem personas próprias)",
     "personaReviewDoneCompany_many": "{{count, number}} comentários registrados por personas da empresa ({{personas, number}} consultadas: este projeto não tem personas próprias)",
-    "personaReviewFailed": "A revisão das personas falhou. Tente novamente."
+    "personaReviewFailed": "A revisão das personas falhou. Tente novamente.",
+    "personaReviewNotFiled": "{{name}} não fez a revisão: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "a chamada ao modelo falhou",
+      "cut_off": "a resposta foi cortada",
+      "unreadable": "não foi possível ler a resposta",
+      "unknown": "nenhum motivo foi informado"
+    }
   },
   "reviewShare": {
     "open": "Compartilhar para revisão",

@@ -154,6 +154,9 @@ class ConverseResult:
     # The model the caller asked for (explicit override or picker resolution).
     # Differs from ``model_id`` exactly when a capacity fallback served the call.
     requested_model_id: str | None = None
+    # Why the model stopped (Bedrock's ``stopReason`` of the last turn, e.g. 'end_turn', 'max_tokens'; '' when no
+    # response said). A strict-JSON caller that turns continuation off reads 'max_tokens' as "the answer was cut off".
+    stop_reason: str = ''
 
     @property
     def model_fallback(self) -> bool:
@@ -887,6 +890,7 @@ def _converse_on_model(
             resolved_tier=tier_state.resolved,
             flex_fallback=tier_state.fell_back,
             model_id=used_model,
+            stop_reason=stop_reason,
         )
     except WorkspaceTokenCapReached:
         raise  # an expected refusal, logged once by shared/workspace_token_cap.py, never an ERROR line

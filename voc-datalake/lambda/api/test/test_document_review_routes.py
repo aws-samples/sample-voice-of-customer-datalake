@@ -379,7 +379,7 @@ def _company_persona(table, persona_id, created_at, *, pk='PROJECT#company_perso
 def _review_work(reply='{"stance": "mixed", "verdict": "Fine.", "comments": []}'):
     import projects_handler
 
-    with patch('shared.document_review.converse', return_value=reply) as converse:
+    with patch('shared.document_review.converse_detailed', return_value=ConverseResult(text=reply)) as converse:
         result = projects_handler._persona_review_work({'project_id': 'p1', 'document_id': 'd1',
                                                         'body_json': json.dumps({'persona_ids': None})}, None)
     return result, converse
@@ -443,7 +443,7 @@ def test_the_persona_review_work_files_verbatim_comments_on_the_document(table):
     table.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'PERSONA#a', 'persona_id': 'a', 'name': 'Ann'})
     reply = json.dumps({'stance': 'positive', 'verdict': 'Good.', 'comments': [
         {'quote': 'First draft of the launch.', 'comment': 'Clear'}, {'quote': 'Not in the text at all', 'comment': 'x'}]})
-    with patch('shared.document_review.converse', return_value=reply) as converse:
+    with patch('shared.document_review.converse_detailed', return_value=ConverseResult(text=reply)) as converse:
         result = projects_handler._persona_review_work({'project_id': 'p1', 'document_id': 'd1',
                                                         'body_json': json.dumps({'persona_ids': None})}, None)
     assert converse.call_count == 1
@@ -620,7 +620,7 @@ def _revise_work(config, reply):
     import projects_handler
 
     answered = ConverseResult(text=json.dumps(reply), model_id=REVISE_MODEL)
-    with patch('shared.document_review.converse'), patch('shared.document_revision.converse_detailed',
+    with patch('shared.document_review.converse_detailed'), patch('shared.document_revision.converse_detailed',
                                                          return_value=answered) as converse:
         result = projects_handler._revise_work(config, None)
     return result, converse

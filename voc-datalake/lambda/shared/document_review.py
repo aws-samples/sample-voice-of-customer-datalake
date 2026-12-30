@@ -13,6 +13,13 @@ another workspace's), at most ``MAX_REVIEW_PERSONAS`` of them, newest first, at 
 The job's result says which (``persona_source``: ``project`` or ``company``); with neither, the
 start is a 400 ``no_personas``.
 
+Each reply is strict JSON, so it must fit ONE call (shared/converse.py's strict-JSON doctrine): the call asks for
+``PERSONA_MAX_TOKENS`` (an answer of ``REVIEW_ANSWER_TOKENS`` plus the thinking headroom) with continuation off,
+since a continued JSON reply comes back unparseable (8.00.00 live run: two of three personas lost at 2,000 tokens). A
+persona whose review is not filed says why in the job's result (``reason``: ``call_failed``, ``cut_off``,
+``unreadable``), and the log names the reply's shape (its length, its stop reason, whether it opens and closes an
+object), never its text, which can quote the document.
+
 The server keeps only quotes found VERBATIM (whitespace collapsed) in the document's plain text
 (``shared.document_series.plain_text``) and files them as persona comment threads anchored by that
 quote; the verdict becomes a persona's comment on the whole document. It never edits the
@@ -28,7 +35,7 @@ from typing import Any, Final
 from shared import document_comments as comments
 from shared.company_personas import company_persona_items
 from shared.concurrency import ordered_map
-from shared.converse import converse
+from shared.converse import converse_detailed, with_thinking_headroom
 from shared.document_series import collapse, plain_text
 from shared.exceptions import ValidationError
 from shared.logging import logger
@@ -41,7 +48,17 @@ from shared.ws_repo import WorkspaceScope
 MAX_REVIEW_PERSONAS: Final = 6
 PERSONA_CONCURRENCY: Final = 3
 MAX_COMMENTS_PER_PERSONA: Final = 8
-PERSONA_MAX_TOKENS: Final = 2000
+#: The room one persona's JSON answer needs: a verdict and up to 8 comments of up to 800 characters with their quotes
+#: (about 10,000 characters, some 3,000 tokens), with margin.
+REVIEW_ANSWER_TOKENS: Final = 4096
+#: One call's ceiling: the answer plus an adaptive-thinking model's headroom (before 8.00.00: 2,000, which cut replies).
+PERSONA_MAX_TOKENS: Final = with_thinking_headroom(REVIEW_ANSWER_TOKENS)
+#: Why a persona's review was not filed (``reason`` on its result entry; the SPA says it in words).
+REASON_CALL_FAILED: Final = 'call_failed'
+REASON_CUT_OFF: Final = 'cut_off'
+REASON_UNREADABLE: Final = 'unreadable'
+#: Bedrock's stop reason when the answer reached the call's ceiling.
+STOP_MAX_TOKENS: Final = 'max_tokens'
 MIN_QUOTE_CHARS: Final = 8
 MAX_QUOTE_CHARS: Final = comments.MAX_EXACT_CHARS
 MAX_PERSONA_COMMENT_CHARS: Final = 800
@@ -173,15 +190,26 @@ def parse_review(reply: str, text: str) -> dict[str, Any] | None:
     return {'stance': stance, 'verdict': verdict_text, 'comments': kept, 'dropped': dropped}
 
 
-Invoke = Callable[[str, str], str]
+@dataclass(frozen=True)
+class PersonaReply:
+    """One persona's model reply and why the model stopped ('max_tokens': cut off at the call's ceiling)."""
+
+    text: str
+    stop_reason: str = ''
 
 
-def _default_invoke(prompt: str, system: str) -> str:
-    return converse(prompt=prompt, system_prompt=system, max_tokens=PERSONA_MAX_TOKENS, temperature=None,
-                    surface=SURFACE, step_name='document_persona_review')
+#: A review's model call: ``(prompt, system) -> reply`` (a bare string reads as a reply with no stop reason).
+Invoke = Callable[[str, str], str | PersonaReply]
 
 
-def guarded_reply(call: Callable[[], str], failure: str) -> str | None:
+def _default_invoke(prompt: str, system: str) -> PersonaReply:
+    # Continuation off: a continued JSON reply does not parse (the strict-JSON doctrine, shared/converse.py).
+    result = converse_detailed(prompt=prompt, system_prompt=system, max_tokens=PERSONA_MAX_TOKENS, temperature=None,
+                               surface=SURFACE, step_name='document_persona_review', max_continuations=0)
+    return PersonaReply(result.text, result.stop_reason)
+
+
+def guarded_reply[T](call: Callable[[], T], failure: str) -> T | None:
     """One persona's model reply, or None when its call failed (logged by error type only): one persona failing never
     sinks the others (this review, and the Validate step's synthetic run, shared/validation_ai.py)."""
     try:
@@ -191,10 +219,38 @@ def guarded_reply(call: Callable[[], str], failure: str) -> str | None:
         return None
 
 
+def reply_shape(reply: PersonaReply) -> dict[str, Any]:
+    """What the log may say of an unreadable reply: its length, its stop reason and whether it opens and closes a JSON
+    object. Never its text: a reply quotes the document, which can hold personal data."""
+    start, end = reply.text.find('{'), reply.text.rfind('}')
+    return {'reply_chars': len(reply.text), 'stop_reason': reply.stop_reason or 'unknown',
+            'opens_object': start >= 0, 'closes_object': start >= 0 and end > start}
+
+
+def _unreadable_reason(reply: PersonaReply) -> str:
+    return REASON_CUT_OFF if reply.stop_reason == STOP_MAX_TOKENS else REASON_UNREADABLE
+
+
+@dataclass(frozen=True)
+class Consulted:
+    """One persona's parsed review, or why there is none (``reason``)."""
+
+    review: dict[str, Any] | None
+    reason: str | None = None
+
+
 def _consult(persona: Mapping[str, Any], document_type: str, prompt: str, text: str,
-             invoke: Invoke) -> dict[str, Any] | None:
-    reply = guarded_reply(lambda: invoke(prompt, system_prompt(persona, document_type)), 'Persona review call failed')
-    return None if reply is None else parse_review(reply, text)
+             invoke: Invoke) -> Consulted:
+    answered = guarded_reply(lambda: invoke(prompt, system_prompt(persona, document_type)), 'Persona review call failed')
+    if answered is None:
+        return Consulted(None, REASON_CALL_FAILED)
+    reply = answered if isinstance(answered, PersonaReply) else PersonaReply(answered)
+    review = parse_review(reply.text, text)
+    if review is not None:
+        return Consulted(review)
+    reason = _unreadable_reason(reply)
+    logger.warning('Persona review reply could not be read', extra={'reason': reason, **reply_shape(reply)})
+    return Consulted(None, reason)
 
 
 def _dedupe_key(persona_id: str, document_id: str, exact: str) -> tuple[str, str, str]:
@@ -256,10 +312,12 @@ def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping
     seen = _existing_keys(comments.list_threads(table, project_id, series_id, workspace=workspace))
     results = []
     listed = [False]
-    for persona, review in zip(personas, reviews, strict=True):
+    for persona, consulted in zip(personas, reviews, strict=True):
         name = str(persona.get('name') or 'Persona')[:comments.MAX_NAME_CHARS]
+        review = consulted.review
         if review is None:
-            results.append({'persona_id': persona['persona_id'], 'name': name, 'ok': False, 'filed': 0, 'dropped': 0})
+            results.append({'persona_id': persona['persona_id'], 'name': name, 'ok': False, 'filed': 0, 'dropped': 0,
+                            'reason': consulted.reason})
             continue
         filed = _file(table, project_id=project_id, series_id=series_id, document=document, persona=persona,
                       review=review, seen=seen, workspace=workspace, listed=listed)

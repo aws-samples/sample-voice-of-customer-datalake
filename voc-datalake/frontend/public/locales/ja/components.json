@@ -48,7 +48,14 @@
     "personaReviewDone_other": "{{count, number}} 件のコメントを追加しました (依頼したペルソナ: {{personas, number}})",
     "personaReviewDoneCompany_one": "会社のペルソナが {{count, number}} 件のコメントを追加しました (依頼したペルソナ: {{personas, number}}、このプロジェクトには独自のペルソナがありません)",
     "personaReviewDoneCompany_other": "会社のペルソナが {{count, number}} 件のコメントを追加しました (依頼したペルソナ: {{personas, number}}、このプロジェクトには独自のペルソナがありません)",
-    "personaReviewFailed": "ペルソナのレビューに失敗しました。もう一度お試しください。"
+    "personaReviewFailed": "ペルソナのレビューに失敗しました。もう一度お試しください。",
+    "personaReviewNotFiled": "{{name}} はレビューしませんでした: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "モデルの呼び出しに失敗しました",
+      "cut_off": "回答が途中で切れました",
+      "unreadable": "回答を読み取れませんでした",
+      "unknown": "理由は示されていません"
+    }
   },
   "reviewShare": {
     "open": "レビュー用に共有",

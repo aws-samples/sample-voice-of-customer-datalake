@@ -67,9 +67,27 @@ interface DocumentReviewViewProps {
   readonly onActions: (actions: ReviewActions | null) => void
 }
 
+type PersonaOutcome = PersonaReviewResult['personas'][number]
+/** A persona whose review was not filed, and why (the job's `reason`; `unknown` on an older result). */
+interface NotFiled { readonly name: string; readonly reason: NonNullable<PersonaOutcome['reason']> | 'unknown' }
+
 type ReviewState = { readonly kind: 'idle' } | { readonly kind: 'running' }
-  | { readonly kind: 'done'; readonly filed: number; readonly personas: number; readonly company: boolean }
+  | {
+    readonly kind: 'done'; readonly filed: number; readonly personas: number; readonly company: boolean
+    readonly notFiled: readonly NotFiled[]
+  }
   | { readonly kind: 'failed'; readonly message: string }
+
+const NOT_FILED_REASON_KEYS: Readonly<Record<NotFiled['reason'], string>> = {
+  call_failed: 'documentComments.personaReviewReasons.call_failed',
+  cut_off: 'documentComments.personaReviewReasons.cut_off',
+  unreadable: 'documentComments.personaReviewReasons.unreadable',
+  unknown: 'documentComments.personaReviewReasons.unknown',
+}
+
+function notFiledOf(result: PersonaReviewResult): NotFiled[] {
+  return result.personas.filter((p) => !p.ok).map((p) => ({ name: p.name, reason: p.reason ?? 'unknown' }))
+}
 
 /**
  * "Ask personas to review": started from the toolbar, or by an applied revision's "Review again". Its outcome is said
@@ -84,6 +102,7 @@ function usePersonaReview(run: () => Promise<PersonaReviewResult>, onDone: (() =
       const result = await run()
       setState({
         kind: 'done', filed: result.filed, personas: result.personas.length, company: result.persona_source === 'company',
+        notFiled: notFiledOf(result),
       })
     } catch (failure) {
       setState({ kind: 'failed', message: serverReason(failure) ?? t('documentComments.personaReviewFailed') })
@@ -104,13 +123,19 @@ function doneText(state: ReviewState, t: TFunction<'components'>): string | null
 
 /**
  * A persona review's outcome, at the top of the rail: how many comments it filed (and, the company's personas having
- * reviewed, that they did: the project has none of its own), or why it failed.
+ * reviewed, that they did: the project has none of its own), each persona whose review was not filed and why, or why
+ * the review failed.
  */
 function PersonaReviewStatus({ state }: Readonly<{ state: ReviewState }>) {
   const { t } = useTranslation('components')
   return (
     <>
       <span role="status" className="text-xs text-muted">{doneText(state, t)}</span>
+      {state.kind === 'done' ? state.notFiled.map((entry, index) => (
+        <span key={`${index}-${entry.name}`} className="text-xs text-warn">
+          {t('documentComments.personaReviewNotFiled', { name: entry.name, reason: t(NOT_FILED_REASON_KEYS[entry.reason]) })}
+        </span>
+      )) : null}
       {state.kind === 'failed' ? <span role="alert" className="text-xs text-danger">{state.message}</span> : null}
     </>
   )

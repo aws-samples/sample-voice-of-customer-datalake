@@ -375,6 +375,20 @@ describe('the persona review (the toolbar\'s Persona review)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The persona review failed. Please try again.')
   })
 
+  it('names each persona whose review was not filed, and why (8.00.00: two failed with no reason)', async () => {
+    runAssistJob.mockResolvedValue({ filed: 2, personas: [{ persona_id: 'p1', name: 'Renata', ok: true, filed: 2 },
+      { persona_id: 'p2', name: 'Tavi', ok: false, reason: 'cut_off' }, { persona_id: 'p3', name: 'Rhian', ok: false }] })
+    const user = userEvent.setup()
+    renderView()
+
+    await user.click(await tool(REVIEW))
+
+    const rail = await screen.findByRole('complementary', { name: 'Comments' })
+    expect(await within(rail).findByText('Tavi did not review: the answer was cut off')).toBeInTheDocument()
+    expect(within(rail).getByText('Rhian did not review: no reason was given')).toBeInTheDocument()
+    expect(within(rail).queryByText(/Renata did not review/)).toBeNull()
+  })
+
   it('asks the company\'s personas when the project has none, and says so before it starts', async () => {
     renderView({ hasPersonas: false })
 

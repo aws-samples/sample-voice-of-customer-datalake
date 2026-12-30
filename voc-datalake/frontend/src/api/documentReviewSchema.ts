@@ -111,11 +111,15 @@ const reviewAnswerSchema = z.object({
 })
 export type ReviewPageAnswer = z.infer<typeof reviewAnswerSchema>
 
+const PERSONA_REVIEW_REASONS = ['call_failed', 'cut_off', 'unreadable'] as const
+
 const personaReviewResultSchema = z.object({
   filed: z.number().catch(0),
   personas: z.array(z.object({
     persona_id: z.string().catch(''), name: z.string().catch(''), ok: z.boolean().catch(false),
     filed: z.number().catch(0), dropped: z.number().catch(0),
+    /** Why a persona's review was not filed (`ok: false`; 8.00.00); absent on an older result, or an unknown code. */
+    reason: z.enum(PERSONA_REVIEW_REASONS).optional().catch(undefined),
   })).catch([]),
   /** Who reviewed: the project's own personas, or (the project has none) its company's; a result before 7.104.00 is the project's. */
   persona_source: z.enum(['project', 'company']).catch('project'),

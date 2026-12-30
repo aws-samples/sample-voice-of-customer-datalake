@@ -54,7 +54,14 @@
     "personaReviewDoneCompany_few": "Persony firmy dodały {{count, number}} komentarze (zapytane persony: {{personas, number}}; ten projekt nie ma własnych)",
     "personaReviewDoneCompany_many": "Persony firmy dodały {{count, number}} komentarzy (zapytane persony: {{personas, number}}; ten projekt nie ma własnych)",
     "personaReviewDoneCompany_other": "Persony firmy dodały {{count, number}} komentarza (zapytane persony: {{personas, number}}; ten projekt nie ma własnych)",
-    "personaReviewFailed": "Recenzja person nie powiodła się. Spróbuj ponownie."
+    "personaReviewFailed": "Recenzja person nie powiodła się. Spróbuj ponownie.",
+    "personaReviewNotFiled": "Persona {{name}} nie dodała recenzji: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "wywołanie modelu nie powiodło się",
+      "cut_off": "odpowiedź została ucięta",
+      "unreadable": "nie udało się odczytać odpowiedzi",
+      "unknown": "nie podano powodu"
+    }
   },
   "reviewShare": {
     "open": "Udostępnij do recenzji",

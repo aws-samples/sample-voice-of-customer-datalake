@@ -51,6 +51,15 @@ The server keeps a comment only when its quote is found **verbatim** in the docu
 and counted. Running it again on the same version files nothing twice (same persona, version and
 quote). It is an assist job: `POST …/persona-review` answers 202 and the page polls the job.
 
+**A persona whose review was not filed says why.** Each persona's answer is one JSON object that must fit one call
+(up to 6,144 output tokens: a 4,096-token answer plus room for the model's thinking; never a continued reply, which
+does not parse). The job's result lists every persona with `ok`; one that is `false` carries `reason`:
+`call_failed` (the model call failed), `cut_off` (the answer reached the call's ceiling) or `unreadable` (the answer
+was no JSON object), and the comment panel names each such persona with that reason. The log line
+`Persona review reply could not be read` gives the reply's length, its stop reason and whether it opens and closes an
+object, never its text (it quotes the document). Before 8.00.00 the ceiling was 2,000 tokens, a long answer was
+continued and then could not be read, and the result said nothing.
+
 ## Revise from comments
 
 Once threads are answered (resolved, or open with a reply), **Revise from comments** (the toolbar's and the Review menu's **Rewrite from comments**; anyone who can

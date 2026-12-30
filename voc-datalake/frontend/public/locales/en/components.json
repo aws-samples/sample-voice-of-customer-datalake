@@ -48,7 +48,14 @@
     "personaReviewDone_other": "{{count, number}} comments filed ({{personas, number}} personas asked)",
     "personaReviewDoneCompany_one": "{{count, number}} comment filed by company personas ({{personas, number}} asked: this project has none of its own)",
     "personaReviewDoneCompany_other": "{{count, number}} comments filed by company personas ({{personas, number}} asked: this project has none of its own)",
-    "personaReviewFailed": "The persona review failed. Please try again."
+    "personaReviewFailed": "The persona review failed. Please try again.",
+    "personaReviewNotFiled": "{{name}} did not review: {{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "the model call failed",
+      "cut_off": "the answer was cut off",
+      "unreadable": "the answer could not be read",
+      "unknown": "no reason was given"
+    }
   },
   "reviewShare": {
     "open": "Share for review",

@@ -233,7 +233,8 @@ def test_a_failing_persona_does_not_sink_the_others(table):
         return _reply(('keeps every file in step', 'fine'))
     result = _run(table, invoke, personas=PERSONAS)
     by_id = {p['persona_id']: p for p in result['personas']}
-    assert by_id['per2'] == {'persona_id': 'per2', 'name': 'Persona 2', 'ok': False, 'filed': 0, 'dropped': 0}
+    assert by_id['per2'] == {'persona_id': 'per2', 'name': 'Persona 2', 'ok': False, 'filed': 0, 'dropped': 0,
+                             'reason': 'call_failed'}
     assert by_id['per1']['ok']
     assert by_id['per3']['ok']
     assert result['filed'] == 4
@@ -242,7 +243,55 @@ def test_a_failing_persona_does_not_sink_the_others(table):
 def test_an_unreadable_reply_marks_that_persona_not_ok(table):
     result = _run(table, _always('I cannot help with that.'))
     assert result['personas'][0]['ok'] is False
+    assert result['personas'][0]['reason'] == 'unreadable'
     assert result['filed'] == 0
+
+
+# ── 8.00.00 live run: replies cut at 2,000 tokens, continued, unparseable, and nothing said why ──────────────────────
+
+#: The live failure's reply: a JSON answer cut off mid-comment by the ceiling (no closing brace).
+_CUT_REPLY = '{"stance": "mixed", "verdict": "Fine.", "comments": [{"quote": "keeps every file in step", "comm'
+
+
+def test_a_reply_cut_off_at_the_ceiling_says_so_and_logs_its_shape_never_its_text(table, monkeypatch):
+    logged = []
+    monkeypatch.setattr(dr.logger, 'warning', lambda message, **kwargs: logged.append((message, kwargs)))
+    result = _run(table, _always(dr.PersonaReply(_CUT_REPLY, 'max_tokens')))
+    assert result['personas'][0] == {'persona_id': 'per1', 'name': 'Persona 1', 'ok': False, 'filed': 0,
+                                     'dropped': 0, 'reason': 'cut_off'}
+    assert logged == [('Persona review reply could not be read', {'extra': {
+        'reason': 'cut_off', 'reply_chars': len(_CUT_REPLY), 'stop_reason': 'max_tokens',
+        'opens_object': True, 'closes_object': False}})]
+    assert 'keeps every file' not in repr(logged)
+
+
+def test_a_reply_that_ended_but_does_not_parse_is_unreadable_not_cut_off(table, monkeypatch):
+    logged = []
+    monkeypatch.setattr(dr.logger, 'warning', lambda _message, **kwargs: logged.append(kwargs['extra']))
+    unparseable = '{"stance": "mixed",, }'
+    result = _run(table, _always(dr.PersonaReply(unparseable, 'end_turn')))
+    assert result['personas'][0]['reason'] == 'unreadable'
+    assert logged == [{'reason': 'unreadable', 'reply_chars': len(unparseable), 'stop_reason': 'end_turn',
+                       'opens_object': True, 'closes_object': True}]
+
+
+def test_a_filed_review_carries_no_reason(table):
+    result = _run(table, _always(dr.PersonaReply(_reply(('keeps every file in step', 'Nice')), 'end_turn')))
+    assert result['personas'][0]['ok'] is True
+    assert 'reason' not in result['personas'][0]
+
+
+def test_the_reply_shape_of_text_without_an_object():
+    assert dr.reply_shape(dr.PersonaReply('} no object {')) == {
+        'reply_chars': 13, 'stop_reason': 'unknown', 'opens_object': True, 'closes_object': False}
+    assert dr.reply_shape(dr.PersonaReply('nothing')) == {
+        'reply_chars': 7, 'stop_reason': 'unknown', 'opens_object': False, 'closes_object': False}
+
+
+def test_a_review_answer_fits_one_call_with_thinking_headroom():
+    """The live run's replies hit 2,000 tokens: a verdict and 8 comments of 800 characters need about 3,000."""
+    assert dr.REVIEW_ANSWER_TOKENS >= 4096
+    assert dr.PERSONA_MAX_TOKENS == dr.REVIEW_ANSWER_TOKENS + 2048
 
 
 def test_an_empty_document_is_refused_before_any_model_call(table):
@@ -252,14 +301,19 @@ def test_an_empty_document_is_refused_before_any_model_call(table):
         _run(table, invoke, document={**DOCUMENT, 'content': '  \n# \n'})
 
 
-def test_the_default_seam_calls_the_documents_surface_once(monkeypatch):
+def test_the_default_seam_calls_the_documents_surface_once_without_continuation(monkeypatch):
+    from shared.converse import ConverseResult
+
     seen = []
-    monkeypatch.setattr(dr, 'converse', lambda **kwargs: seen.append(kwargs) or 'reply')
-    assert dr._default_invoke('prompt', 'system') == 'reply'
+    monkeypatch.setattr(dr, 'converse_detailed',
+                        lambda **kwargs: seen.append(kwargs) or ConverseResult(text='reply', stop_reason='end_turn'))
+    assert dr._default_invoke('prompt', 'system') == dr.PersonaReply('reply', 'end_turn')
     assert len(seen) == 1
     assert seen[0]['surface'] == 'documents'
     assert seen[0]['temperature'] is None
     assert (seen[0]['prompt'], seen[0]['system_prompt']) == ('prompt', 'system')
+    # The strict-JSON doctrine (shared/converse.py): one call holds the whole answer, never a continued one.
+    assert (seen[0]['max_tokens'], seen[0]['max_continuations']) == (dr.PERSONA_MAX_TOKENS, 0)
 
 
 # ── persona selection ───────────────────────────────────────────────────────

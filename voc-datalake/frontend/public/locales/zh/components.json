@@ -48,7 +48,14 @@
     "personaReviewDone_other": "已添加 {{count, number}} 条评论（询问的用户画像：{{personas, number}}）",
     "personaReviewDoneCompany_one": "公司的用户画像已添加 {{count, number}} 条评论（询问的用户画像：{{personas, number}}；此项目没有自己的用户画像）",
     "personaReviewDoneCompany_other": "公司的用户画像已添加 {{count, number}} 条评论（询问的用户画像：{{personas, number}}；此项目没有自己的用户画像）",
-    "personaReviewFailed": "用户画像审阅失败，请重试。"
+    "personaReviewFailed": "用户画像审阅失败，请重试。",
+    "personaReviewNotFiled": "{{name}} 未完成审阅：{{reason}}",
+    "personaReviewReasons": {
+      "call_failed": "模型调用失败",
+      "cut_off": "回答被截断",
+      "unreadable": "无法读取回答",
+      "unknown": "未说明原因"
+    }
   },
   "reviewShare": {
     "open": "分享以供审阅",
