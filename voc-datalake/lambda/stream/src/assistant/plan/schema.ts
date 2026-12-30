@@ -224,7 +224,7 @@ const outputName = z.string().regex(OUTPUT_NAME_RE, 'must be 1-32 of a-z and _')
  * fixes it in one retry (the 8.00.00 live run: the first propose_plan of 3 of 3 conversations failed on a title over
  * the limit, with zod's bare "Too big"). The limit is also in propose_plan's step schema and in the plan rules.
  */
-export function titleLimitMessage(length: number): string {
+function titleLimitMessage(length: number): string {
   return `the step title must be 1-${PLAN_FIELD_LIMITS.titleChars} characters (it has ${length}): `
     + 'shorten it to a short label; put details in the brief or the arguments';
 }
