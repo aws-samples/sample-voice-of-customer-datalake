@@ -68,9 +68,9 @@ REKEYED_AT: Final = 'rekeyed_at'
 #: original keeps none.
 INDEX_ATTRIBUTES: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
                            'gsi6sk')
-#: The scope's mark in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix).
+#: The scope's mark in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix; its sort key the review-date
+#: mark's, ``MARK``).
 MARK_PARTITION: Final = 'FEEDBACK_REKEY'
-MARK_SORT: Final = 'MARK'
 #: How long a warm container keeps "not done yet" (a run that ends is seen within this); "done" is kept for the
 #: container's life (a mark is never removed while its scope exists).
 NOT_DONE_TTL_SECONDS: Final = 300
@@ -83,7 +83,7 @@ _done: dict[str, tuple[float, bool]] = {}
 
 def mark_key(scope: WorkspaceScope | None) -> dict[str, str]:
     """The scope's mark: ``FEEDBACK_REKEY`` / ``MARK``, or ``WS#{ws}#FEEDBACK_REKEY`` / ``MARK``."""
-    return {'pk': scope.key(MARK_PARTITION) if scope is not None else MARK_PARTITION, 'sk': MARK_SORT}
+    return review_index_mark_key(scope, MARK_PARTITION)
 
 
 def _read(table: Any, scope: WorkspaceScope | None, key: Mapping[str, str], names: Mapping[str, str]) -> dict | None:

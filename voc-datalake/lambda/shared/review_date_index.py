@@ -101,9 +101,10 @@ def item_index_keys(item: Mapping[str, Any], scope: WorkspaceScope | None) -> di
                       feedback_id=feedback_id if isinstance(feedback_id, str) else '')
 
 
-def mark_key(scope: WorkspaceScope | None) -> dict[str, str]:
-    """The backfill's mark of ``scope``: ``REVIEW_INDEX`` / ``MARK``, or ``WS#{ws}#REVIEW_INDEX`` / ``MARK``."""
-    return {'pk': scope.key(MARK_PARTITION) if scope is not None else MARK_PARTITION, 'sk': MARK_SORT}
+def mark_key(scope: WorkspaceScope | None, partition: str = MARK_PARTITION) -> dict[str, str]:
+    """The backfill's mark of ``scope``: ``REVIEW_INDEX`` / ``MARK``, or ``WS#{ws}#REVIEW_INDEX`` / ``MARK``; another
+    one-off's mark under its own ``partition`` (shared/feedback_rekey.py's ``FEEDBACK_REKEY``) the same way."""
+    return {'pk': scope.key(partition) if scope is not None else partition, 'sk': MARK_SORT}
 
 
 def _read_mark(table: Any, scope: WorkspaceScope | None) -> dict[str, Any] | None:

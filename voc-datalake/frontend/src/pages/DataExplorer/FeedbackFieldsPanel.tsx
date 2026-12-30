@@ -54,29 +54,17 @@ function effectLabel(t: DataExplorerT, effect: string): string {
 /** The policy word every field of a dataset no source policy runs on carries (shared/catalogue_kit.py). */
 const NOT_APPLICABLE = 'not_applicable'
 
-function datasetLabel(t: DataExplorerT, dataset: CatalogueDataset): string {
+/** A dataset's tab label and the line under the tabs (literal keys, so the i18n audit sees each one). */
+function datasetWords(t: DataExplorerT, dataset: CatalogueDataset): Readonly<{ label: string; description: string }> {
   switch (dataset) {
-    case 'feedback': return t('fields.datasets.feedback')
-    case 'projects': return t('fields.datasets.projects')
-    case 'documents': return t('fields.datasets.documents')
-    case 'personas': return t('fields.datasets.personas')
-    case 'aggregates': return t('fields.datasets.aggregates')
-    case 'settings': return t('fields.datasets.settings')
-    case 'jobs': return t('fields.datasets.jobs')
-    case 'audit': return t('fields.datasets.audit')
-  }
-}
-
-function datasetDescription(t: DataExplorerT, dataset: CatalogueDataset): string {
-  switch (dataset) {
-    case 'feedback': return t('fields.description')
-    case 'projects': return t('fields.datasetDescriptions.projects')
-    case 'documents': return t('fields.datasetDescriptions.documents')
-    case 'personas': return t('fields.datasetDescriptions.personas')
-    case 'aggregates': return t('fields.datasetDescriptions.aggregates')
-    case 'settings': return t('fields.datasetDescriptions.settings')
-    case 'jobs': return t('fields.datasetDescriptions.jobs')
-    case 'audit': return t('fields.datasetDescriptions.audit')
+    case 'feedback': return { label: t('fields.datasets.feedback'), description: t('fields.description') }
+    case 'projects': return { label: t('fields.datasets.projects'), description: t('fields.datasetDescriptions.projects') }
+    case 'documents': return { label: t('fields.datasets.documents'), description: t('fields.datasetDescriptions.documents') }
+    case 'personas': return { label: t('fields.datasets.personas'), description: t('fields.datasetDescriptions.personas') }
+    case 'aggregates': return { label: t('fields.datasets.aggregates'), description: t('fields.datasetDescriptions.aggregates') }
+    case 'settings': return { label: t('fields.datasets.settings'), description: t('fields.datasetDescriptions.settings') }
+    case 'jobs': return { label: t('fields.datasets.jobs'), description: t('fields.datasetDescriptions.jobs') }
+    case 'audit': return { label: t('fields.datasets.audit'), description: t('fields.datasetDescriptions.audit') }
   }
 }
 
@@ -179,9 +167,9 @@ export default function FeedbackFieldsPanel() {
       <div className="space-y-3">
         {/* The dataset switch: a segmented filter (tabs-track, `aria-pressed`). */}
         <PressedChoices label={t('fields.datasets.label')} choices={CATALOGUE_DATASETS} value={dataset} onChange={setDataset}
-          display={(option) => datasetLabel(t, option)} className="tabs-track inline-flex" pressedClassName="tab tab-active"
+          display={(option) => datasetWords(t, option).label} className="tabs-track inline-flex" pressedClassName="tab tab-active"
           idleClassName="tab" />
-        <p className="text-sm text-muted">{datasetDescription(t, dataset)}</p>
+        <p className="text-sm text-muted">{datasetWords(t, dataset).description}</p>
         <FieldsBody dataset={dataset} />
       </div>
     </CollapsibleSection>
