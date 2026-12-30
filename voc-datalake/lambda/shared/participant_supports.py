@@ -31,13 +31,13 @@ from shared.erasure_jobs import job_partition
 from shared.erasure_scope import fail_unstarted_job, job_event, put_job_row, scoped_job_row
 from shared.exceptions import ConfigurationError, ServiceError
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
+from shared.feature_requests_raw_gone import RETENTION_FUNCTION_ENV
 from shared.logging import logger
 from shared.retention import ERASURE_JOB_PREFIX
 from shared.workspace import WorkspaceContext
 
 __all__ = ['start_supports_erasure', 'stored_address']
 
-RETENTION_FUNCTION_ENV: Final = 'RETENTION_FUNCTION'
 #: What the job row says started it (beside ``started_by``): a participant's erasure by id.
 ORIGIN: Final = 'participant'
 _FIELD: Final = 'email'

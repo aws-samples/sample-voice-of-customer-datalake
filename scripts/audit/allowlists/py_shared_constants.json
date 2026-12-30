@@ -215,6 +215,14 @@
     {
       "key": "TIME_FORMAT|UTC_SECOND_FORMAT::lambda/engineering/connectors/deps_layout.py,lambda/shared/timestamps.py",
       "reason": "(8.00.00) a UTC time to the second: shared/timestamps.py UTC_SECOND_FORMAT is the one home (the checkout cache's READY and the retention worker's late runs read it); the dependency cache's layout, connectors/deps_layout.py, ships in the engineering images (test_engineering_images.py SHIPPED), which carry no lambda/shared module but those of SHIPPED_SHARED, so deps_layout keeps its own copy (SHIPPED_CONNECTORS); engineering/connectors/test/test_engineering_deps_layout_time.py holds the two equal"
+    },
+    {
+      "key": "STATUS_PENDING::lambda/shared/briefing_store.py,lambda/shared/feature_requests_raw_gone.py",
+      "reason": "(8.00.00) a morning brief's build status and a board raw-copy sweep row's status are separate lifecycles in separate rows; equal status words are not one contract"
+    },
+    {
+      "key": "ERASED_AT::lambda/shared/feature_requests_raw_gone.py,lambda/shared/review_citations.py",
+      "reason": "(8.00.00) two rows' own attributes: the stamp an erasure writes on a board request or +1 (compared with its archived version, jobs/retention/boards.py) and the time a citation index row was erased (shared/review_citations.py); different tables whose rules move apart"
     }
   ]
 }

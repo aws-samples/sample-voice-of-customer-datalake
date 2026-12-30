@@ -50,6 +50,7 @@ from botocore.exceptions import ClientError
 from shared import dynamo_paging
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes, is_conditional_check_failure
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
+from shared.indexes import FEEDBACK_INDEX_KEYS
 from shared.participants_tables import transact
 from shared.radar_keys import owned_row
 from shared.radar_reads import SortRange, partition_query
@@ -74,9 +75,6 @@ DAILY_TOTAL_METRIC: Final = 'daily_total'
 NOT_COUNTED_FIELD: Final = 'radar_not_counted'
 #: What follows the brand in a review month's partition (``RADAR#{brand}#ITEMS#{YYYY-MM}``): never a counter.
 ITEMS_METRIC_PREFIX: Final = 'ITEMS#'
-# The GSI keys of a feedback item: the radar table has no index, so they are dropped.
-_FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk',
-                                'gsi6pk', 'gsi6sk')
 
 
 def _items_pk(brand: str, month: str) -> str:
@@ -147,7 +145,8 @@ def radar_item(item: Mapping[str, Any], brand: str, *, workspace: WorkspaceScope
     one place it lives.
     """
     day = radar_day(item)
-    stored = {key: value for key, value in item.items() if key not in _FEEDBACK_INDEX_KEYS}
+    # The GSI keys of a feedback item: the radar table has no index, so they are dropped.
+    stored = {key: value for key, value in item.items() if key not in FEEDBACK_INDEX_KEYS}
     stored.update({
         'pk': scoped_pk(workspace, _items_pk(brand, day[:7])),
         'sk': f"{day}#{item['feedback_id']}",

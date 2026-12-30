@@ -43,8 +43,8 @@ from shared.tables import configured_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'STATUS_PENDING', 'STATUS_SWEPT',
-           'SWEEP_PREFIX', 'delete_with_copies', 'folder_of', 'queue_sweep', 'sweep_if_late']
+__all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'RETENTION_FUNCTION_ENV', 'STATUS_PENDING',
+           'STATUS_SWEPT', 'SWEEP_PREFIX', 'delete_with_copies', 'folder_of', 'queue_sweep', 'sweep_if_late']
 
 #: voc-retention's mode for one sweep row (jobs/retention/handler.py).
 MODE: Final = 'board_raw_gone'
@@ -86,11 +86,11 @@ def entry(scope: WorkspaceScope | None, row: Mapping[str, Any]) -> dict[str, str
 
 
 def sweep_row(scope: WorkspaceScope | None, kind: str, entries: Sequence[Mapping[str, str]], *,
-              cutoff: str | None = None, now: str | None = None) -> dict[str, Any]:
+              cutoff: str | None = None) -> dict[str, Any]:
     """The sweep row of ``entries`` in ``scope``'s erasure job partition (the module docstring)."""
     if kind not in KINDS or not entries:
         raise ValueError(f'not a sweep row: {kind!r}')
-    at = now or now_iso()
+    at = now_iso()
     row: dict[str, Any] = {'pk': job_partition(scope), 'sk': f'{SWEEP_PREFIX}{at}#{secrets.token_hex(4)}',
                            'kind': kind, 'entries': [dict(each) for each in entries], 'status': STATUS_PENDING,
                            'queued_at': at}
@@ -114,8 +114,7 @@ def queue_sweep(aggregates: Any, scope: WorkspaceScope | None, kind: str, rows: 
     return row
 
 
-def run_sweep(row: Mapping[str, Any] | None, scope: WorkspaceScope | None,
-              invoke: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
+def run_sweep(row: Mapping[str, Any] | None, scope: WorkspaceScope | None) -> None:
     """Invoke voc-retention for a queued sweep row (none: nothing); a failed invoke is logged and leaves the row
     pending for the next erasure of the scope (voc-retention's failure record holds an invoke that never ran)."""
     if row is None:
@@ -126,7 +125,7 @@ def run_sweep(row: Mapping[str, Any] | None, scope: WorkspaceScope | None,
         return
     event: dict[str, Any] = {'mode': MODE, 'sweep': row['sk'], **({'workspace_id': scope.ws} if scope else {})}
     try:
-        (invoke or invoke_lambda_async)(function, event)
+        invoke_lambda_async(function, event)
     except (ClientError, BotoCoreError) as exc:   # the row stays pending: the next erasure of the scope sweeps it
         logger.warning('Board raw copies not swept now', extra={'kind': row.get('kind'),
                                                                 'error_type': type(exc).__name__})

@@ -36,7 +36,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.dynamodb_errors import is_conditional_check_failure
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition, item_key, source_partition
-from shared.indexes import FEEDBACK_BY_ID_INDEX
+from shared.indexes import FEEDBACK_BY_ID_INDEX, FEEDBACK_INDEX_KEYS
 from shared.logging import logger
 from shared.review_date_index import mark_key as review_index_mark_key
 from shared.scoped_query import query_partition
@@ -64,10 +64,8 @@ REKEY_OF: Final = 'rekey_of'
 REKEYED_TO: Final = 'rekeyed_to'
 #: On both: when the copy was made.
 REKEYED_AT: Final = 'rekeyed_at'
-#: Every index key a feedback item can carry (lib/stacks/core-stack.ts's six indexes): the copy takes them, the
-#: original keeps none.
-INDEX_ATTRIBUTES: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
-                           'gsi6sk')
+#: Every index key a feedback item can carry (shared/indexes.py): the copy takes them, the original keeps none.
+INDEX_ATTRIBUTES: Final = FEEDBACK_INDEX_KEYS
 #: The scope's mark in voc-aggregates (a workspace's under its own ``WS#{ws}#`` prefix; its sort key the review-date
 #: mark's, ``MARK``).
 MARK_PARTITION: Final = 'FEEDBACK_REKEY'

@@ -31,14 +31,13 @@ from typing import Any, Final
 
 from shared import feedback_catalogue
 from shared.catalogue_kit import NOT_APPLICABLE, Dataset, DatasetField, described_entry, write_marked_sections
+from shared.data_catalogue_names import DATASETS
 from shared.exceptions import ValidationError
 
 __all__ = ['catalogue_for']
 
 #: The feedback item's catalogue, served when no ``dataset`` is named.
 FEEDBACK_DATASET: Final = 'feedback'
-#: Every dataset, in the order the route's 400 names them (``dataset`` imports each one's module).
-DATASETS: Final = ('projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs', 'audit')
 #: Bumped when these catalogues' own shape (not a field) changes; the feedback item's has its own.
 CATALOGUE_VERSION: Final = 1
 _POLICY_EFFECTS: Final = ({

@@ -100,7 +100,6 @@ OTHER_TABLES: Final = {
     'lambda/shared/project_keys.py': 'voc-projects (a project\'s documents and personas listed; persona_keys, used by '
                                      'the personas\' save and the persona importer since 7.99.00)',
     'lambda/shared/prototype_versions.py': 'voc-projects (fields a prototype version does not carry)',
-    'lambda/shared/radar_store.py': 'voc-radar (a feedback item\'s index keys dropped from its radar copy)',
 }
 
 #: In modules that reach voc-feedback: every other function or constant that names the day keys, and what it is.
@@ -112,13 +111,12 @@ FEEDBACK_MODULE_ENTRIES: Final = {
                                                               '(read)',
     ('lambda/shared/feedback_catalogue_fields.py', '<module>'): 'the data catalogue\'s text on feedback_id, naming '
                                                                 'gsi4pk (read)',
-    ('lambda/shared/feedback_rekey.py', '<module>'): "INDEX_ATTRIBUTES: the index keys the mirror never writes onto "
-                                                     "a moved original (read; the re-key's copy keeps the original's "
-                                                     'day and id keys as they were, scripts/retention/rekey_feedback.py)',
     ('lambda/shared/feedback_partitions.py', '<module>'): 'FEEDBACK_ID_INDEX_PARTITION: gsi4\'s partition attribute '
                                                           'name, scanned where it is used (ALIASES; read)',
     ('lambda/shared/indexes.py', '<module>'): 'FEEDBACK_BY_DATE_POSITION / FEEDBACK_BY_ID_POSITION: a review\'s key '
-                                              'and gsi1 / gsi4 position, the walks\' and the export\'s cursors (read)',
+                                              'and gsi1 / gsi4 position, the walks\' and the export\'s cursors; '
+                                              'FEEDBACK_INDEX_KEYS: the index keys a re-keyed original keeps none of '
+                                              'and a Radar review drops (read)',
     ('lambda/shared/ws_repo.py', '<module>'): 'PARTITION_ATTRIBUTES: the workspace layer\'s partition check (read)',
 }
 

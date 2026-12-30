@@ -43,6 +43,10 @@ FEEDBACK_BY_CHANNEL_INDEX = 'gsi5-by-channel'
 # (8.00.00) gsi6pk (RDATE#{day the review was written}, or WS#{ws}#RDATE#{day}) + gsi6sk, keys only: a review-date
 # window's keys (shared/review_date_index.py)
 FEEDBACK_BY_REVIEW_DATE_INDEX = 'gsi6-by-review-date'
+#: Every index key a feedback item can carry (the six indexes above): a re-keyed original keeps none
+#: (shared/feedback_rekey.py), a Radar review drops them (voc-radar has no index, shared/radar_store.py).
+FEEDBACK_INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
+                              'gsi6sk')
 
 # voc-aggregates table
 AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type'

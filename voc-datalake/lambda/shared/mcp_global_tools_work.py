@@ -41,6 +41,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final, TypeGuard
 
+from shared.data_catalogue_names import DATASETS
 from shared.mcp_global_kit import (
     BOOL_SCHEMA,
     DOMAIN_ENGAGEMENT,
@@ -70,10 +71,10 @@ MAX_SCORE: Final = 5
 _PROJECT_KEYS: Final = ('rows', 'scores', 'aggregates')
 
 
-#: The catalogues beside the feedback item's (shared/data_catalogue.py DATASETS, held equal by
-#: test_data_catalogues.py; the route names them in its 400). A literal, not an import: the catalogue modules read the
-#: release at import (silver_provenance's APP_VERSION), which the MCP endpoint does not carry.
-CATALOGUE_DATASETS: Final = ('projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs', 'audit')
+#: The catalogues beside the feedback item's (shared/data_catalogue_names.py, which the route serves too; the route
+#: names them in its 400). From the leaf module, not shared/data_catalogue.py: the catalogue modules read the release
+#: at import (silver_provenance's APP_VERSION), which the MCP endpoint does not carry.
+CATALOGUE_DATASETS: Final = DATASETS
 
 
 def _catalogue(args: Mapping[str, Any], _project: str | None) -> RouteRequest:

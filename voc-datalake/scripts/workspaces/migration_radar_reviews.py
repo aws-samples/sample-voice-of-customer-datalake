@@ -48,7 +48,7 @@ LINKS: Final = ('s3_raw_uri', 'also_in_files')
 #: The counters' metrics (shared/radar_store.py ``_metrics`` and the daily total). A label is the model's own text
 #: (one segment: the writer adds it last); a category is a config name and may hold anything, ``#`` too.
 _METRIC: Final = re.compile(r'daily_total|daily_sentiment#[^#]+|daily_category#.+|category_sentiment#.+#[^#]+')
-#: The feedback item's index keys a review drops (shared/radar_store.py ``_FEEDBACK_INDEX_KEYS``: voc-radar has no
+#: The feedback item's index keys a review drops (shared/indexes.py ``FEEDBACK_INDEX_KEYS``: voc-radar has no
 #: index); a review written before the writer dropped ``gsi4pk`` and ``gsi5pk`` still holds them, the deployment's.
 INDEX_KEYS: Final = ('gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi3pk', 'gsi3sk', 'gsi4pk', 'gsi5pk')
 
