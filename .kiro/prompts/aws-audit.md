@@ -11,7 +11,7 @@ VoC Data Lake is a **fully serverless** AWS platform for ingesting, processing, 
 ### AWS Services in Use
 | Service | Purpose | Security Considerations |
 |---------|---------|------------------------|
-| Lambda (Python 3.15, ARM64; assistant and plan steps on Node.js 26) | Ingestors, Processor, Aggregator, Split API handlers, workers | IAM 20KB policy limit, Powertools |
+| Lambda (Python 3.15, ARM64; assistant and plan steps on Node.js 26) | Ingestors, Processor, Aggregator, Split API handlers, workers | IAM policy size limits (10,240 characters inline per role, 6,144 per managed policy), Powertools |
 | DynamoDB | Feedback, Aggregates, Watermarks, Projects, Jobs, Conversations, Memory, Agents, Workspaces and more (structure.md → DynamoDB Tables) | On-demand, KMS encryption, PITR on the data tables, TTL on operational rows only |
 | S3 | Raw data lake (partitioned by source/date), silver history, workspace exports | KMS encryption; `raw/` and `silver/` keep every version (no expiry, TENETS.md D1/D5) |
 | API Gateway | REST API with split Lambda backends | Per-method throttling, CORS, stage deployment; WAF only with `-c enableWaf=true` |
@@ -30,7 +30,7 @@ VoC Data Lake is a **fully serverless** AWS platform for ingesting, processing, 
 | SNS, CloudWatch | Ops alerts and alarms | Alarm and topic scoping |
 | SES | Participant asks and member notices (only with `-c emailFrom`) | `ses:FromAddress` pinned |
 
-### Lambda API Split Architecture (20KB IAM Policy Limit)
+### Lambda API Split Architecture (IAM Policy Size Limits)
 | Lambda | Handler | Routes | Permissions |
 |--------|---------|--------|-------------|
 | `voc-metrics-api` | `metrics_handler.py` | `/feedback/*`, `/metrics/*` | DynamoDB read |
@@ -165,7 +165,7 @@ anthropic\.claude
 ### Security (AWS Security Pillar)
 - [ ] API Gateway authentication (Cognito authorizer configured)
 - [ ] Cognito User Pool security (MFA, password policy, token expiration)
-- [ ] IAM least privilege per Lambda (no wildcards, 20KB policy limit respected)
+- [ ] IAM least privilege per Lambda (no wildcards, the 10,240-character inline and 6,144-character managed policy limits respected)
 - [ ] Secrets in Secrets Manager or, for a workspace's plugin credentials, SSM Parameter Store SecureStrings (not hardcoded)
 - [ ] KMS customer-managed key for encryption at rest
 - [ ] CORS properly configured (not `*` in production)
@@ -217,7 +217,7 @@ anthropic\.claude
 
 ### Software Engineering (VoC-Specific)
 - [ ] Base ingestor pattern followed (inheritance from `BaseIngestor`)
-- [ ] API Lambda domain isolation (20KB policy limit)
+- [ ] API Lambda domain isolation (IAM policy size limits)
 - [ ] Consistent error handling across handlers
 - [ ] Type hints in Python, TypeScript types in frontend
 - [ ] No code duplication (DRY)
@@ -228,7 +228,7 @@ anthropic\.claude
 ## Output Format
 
 ### 🔴 Critical (Security vulnerabilities, data loss risk)
-### 🟠 High (Scalability blockers, reliability gaps, 20KB policy violations)
+### 🟠 High (Scalability blockers, reliability gaps, IAM policy size violations)
 ### 🟡 Medium (Performance issues, operational gaps)
 ### 🟢 Low (Code quality, maintainability)
 
@@ -248,7 +248,7 @@ API_KEY = "abc123"  # CRITICAL: Use Secrets Manager
 ```
 
 ```typescript
-// Monolithic API Lambda (will hit 20KB policy limit)
+// Monolithic API Lambda (will hit the role's 10,240-character inline policy limit)
 const apiLambda = new lambda.Function(this, 'ApiLambda', {
   // CRITICAL: Split into domain-specific Lambdas
 });

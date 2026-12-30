@@ -89,9 +89,12 @@ updates:
     # requirements-dev.txt (test and lint tools), the Lambda layers' requirements.txt files (bedrock-sdk-deps: the
     # SDK pair pinned with its closure, its boto3 and botocore moved with requirements-dev.txt's), and the engineering
     # images' code knowledge base pins (tree-sitter and its grammars, hashed: the indexer parses untrusted code, so
-    # its pull request needs the codekb tests and the images' `kb.py check`, and requirements-dev.txt moved with it).
+    # its pull request needs the codekb tests and the images' `kb.py check`, and requirements-dev.txt moved with it),
+    # and the checkout cache image's pins (engineering-cache/requirements.txt: hashed, linux/arm64 wheels, moved with
+    # the processing and signing layers' Powertools and cryptography; dependency-audit.yml audits them too).
     directories:
       - /voc-datalake
+      - /voc-datalake/engineering-cache
       - /voc-datalake/lambda/layers/bedrock-sdk-deps
       - /voc-datalake/lambda/layers/email-intake-deps
       - /voc-datalake/lambda/layers/engineering-ci-deps

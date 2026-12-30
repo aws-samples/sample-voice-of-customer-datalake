@@ -75,7 +75,7 @@ Ground every finding in one of these. They are documented in `.kiro/steering/tec
    BEFORE the raw archive and the SQS message. Code that archives or enqueues first, logs raw feedback text or
    emails, or returns `email` fields to callers who cannot manage the resource, is in scope.
 6. Encryption and IAM: data at rest uses the customer-managed KMS key; each Lambda has its own least-privilege role
-   (the 20 KB policy limit is why the API is split per domain). A grant broader than the code needs (`*` actions or
+   (a role's 10,240-character inline policy limit is why the API is split per domain). A grant broader than the code needs (`*` actions or
    resources where an ARN is known, write where only read is used, another domain's table) is a finding; quote the
    grant and the code that uses it.
 7. LLM prompts: feedback text, web pages, scraped content and tool results are untrusted. Interpolating them into

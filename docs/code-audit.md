@@ -311,7 +311,7 @@ differs (a limit, a message, a key) and decide: one helper, or a deliberate copy
 `@stream`, so a copy between them is a finding: since 8.00.00 the approval cards parse with the stream tools' own
 schemas, and the `*.lockstep.test.ts` that remain pin a side to the Python, or the plan step's requests to the
 cards' executors); request validators with per-route limits and wording; small React components sharing
-Tailwind vocabulary; CDK builders repeating one construct per Lambda (the 20 KB IAM split). Tiny decorator-registered
+Tailwind vocabulary; CDK builders repeating one construct per Lambda (the IAM policy size split). Tiny decorator-registered
 functions (such as the `shared/api.py` exception handlers) sit under the size floor and in one file: they show
 with `--min-nodes 20 --same-file <file>`.
 
