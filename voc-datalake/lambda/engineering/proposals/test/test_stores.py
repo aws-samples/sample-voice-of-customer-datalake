@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 from engineering.agent_memory.model import Scope
 from engineering.agent_memory.store import AgentMemoryError, AgentMemoryStore
+from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.knowledge.notes import CitationRules
 from engineering.proposals import stores as proposal_stores
@@ -98,7 +99,7 @@ def test_a_lesson_through_the_writer_is_drafted_then_confirmed(client: Recording
     again = store.learn_agent_memory(WS, SCOPE, LESSON, run=RUN_CONTEXT, review_texts=())
     assert (first.confirmed, again.confirmed, first.memory.memory_id) == (False, True, again.memory.memory_id)
     direct = AgentMemoryStore(client.client, TABLE, is_user=lambda _user: False)
-    pending = direct.pending_agent_memories(WS, SCOPE, by=ADMIN)
+    pending = pending_drafts(direct, WS, SCOPE, by=ADMIN)
     assert [(head.memory_id, version.status) for head, version in pending] == [(first.memory.memory_id, 'draft')]
 
 

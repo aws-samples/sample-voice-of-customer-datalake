@@ -28,53 +28,24 @@ PackVersion.author_kind
 PackVersion.approved_by
 PackVersion.approved_at
 
-# The skills store, whose proposal the coach writes (the learning loop, wired), and whose acceptance, rejection,
-# rollback, promotion and history are the administrators' routes (phase 5); its tests drive them until then.
-# SkillVersion's D4 record of who proposed, accepted or rejected a version, the announcement each change returns for
-# the bus, and the history's page cursor.
-SkillStore.accept_version
-SkillStore.reject_version
-SkillStore.roll_back_to
+# (8.00.00, G204) The skills, scorecard and agent memory stores' administrators' routes are wired
+# (shared/agents_engineering_curation_routes.py, _memory_routes.py, skills/views.py), and the "phase 5" entries they
+# needed are gone with SkillStore.seed_shared and AgentMemoryStore.pending_agent_memories. What no route reads yet:
+# the promoted version's source (the promotion route writes it; the history never shows it, as the shared skill names
+# no connection) and the trusted pair of pass rates (the history gives the claimed and the measured rates apart).
 SkillStore.promotion_source
-SkillVersion.proposed_by
-SkillVersion.proposed_by_kind
-SkillVersion.accepted_at
-SkillVersion.rejected_by
-SkillVersion.rejected_at
-Change.announcement
-VersionPage.next_after
-
-# The benchmark (engineering/benchmark/): since 8.00.00 the coach's benchmark step loads the suite, scores both skills
-# on it and records the gate's verdict (runtime/benchmark_run.py, runtime/harness/benchmark_cmd.py), so only this is
-# left: Scorecard.total_cost_usd, a candidate's cost on the suite, for the scorecards (phase 5).
-Scorecard.total_cost_usd
-# The pass rates a version's readers (the skill history, phase 5) show: the recorded benchmark's, else the claim.
 SkillVersion.trusted_rates
-# The administrators' seed of a role's shared skill from its shipped record: the administrators' route that calls it
-# lands later (phase 5); its tests drive it on moto until then. (A skill version as a benchmark candidate,
-# SkillCandidate, is run by the benchmark session since 8.00.00.)
-SkillStore.seed_shared
-
-# The scorecards' reader (engineering/learning/scorecard.py): a skill version's card over its latest runs and a
-# comparison of versions, for the scorecard screens and their administrators' routes (phase 5); the run's
-# retrospective only writes rows. Its tests drive it on moto until then.
-ScorecardStore.version_card
-ScorecardStore.compare
-VersionCard.pass_rate
-VersionCard.latest_run
-VersionCard.more
+# A candidate's cost on the benchmark suite, and who wrote a version's newest scorecard and when (its D4 record): kept
+# on the scorecard, not in the scorecards route's answer (skills/views.py card_view).
+Scorecard.total_cost_usd
 VersionCard.latest_written_by
 VersionCard.latest_written_at
-
-# The agents' memory store, written by the learning loop's lesson drafts (wired), read by the harness's recall for a
-# task (phase 4's agents; the administrators' curation routes write, approve, edit, forget and restore since 8.00.00),
-# confirmed by agents and people (not wired yet) and erased by the platform's erasure of a person; its tests drive the
-# rest until then. Recall.left_out: how many applicable memories the bounds left out, for the run journal.
-AgentMemoryStore.erase_person_memories
+# The agents' memory: a source's explicit confirmation and the store's own erasure of a person, no route by design (an
+# administrator's "still true" is the edit route's; the platform's erasure by email, POST /settings/erasure, erases
+# through agent_memory/erasure.py in voc-retention). Driven by agent_memory/test and the retention erasure tests
+# (jobs/retention/test/test_engineering_erasure.py builds a person's confirmation with it).
 AgentMemoryStore.confirm_agent_memory
-AgentMemoryStore.pending_agent_memories
-AgentMemoryStore.recall_for_task
-Recall.left_out
+AgentMemoryStore.erase_person_memories
 
 # Set and read by the standard library, never by name in this code: socketserver's per-request threads and its
 # admission hook (unit_runner.UnixServer), and tarfile's member fields (the Kiro session state's archive, written

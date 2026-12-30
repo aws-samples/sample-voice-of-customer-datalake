@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from engineering.agent_memory.model import Scope
+from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.test.table import TABLE
 from engineering.coach.test.fakes import RecordedModel, answer, replying
 from engineering.flow.settings import LearnSettings
@@ -70,7 +71,7 @@ def next_run(client: Any, run_id: str) -> None:
 
 
 def drafts(found_world: World, role: str) -> list[Any]:
-    return found_world.memory.pending_agent_memories(WS, Scope('role', CONN, role), by=ADMIN)
+    return pending_drafts(found_world.memory, WS, Scope('role', CONN, role), by=ADMIN)
 
 
 # --- a read before the retrospective: the run's own failure ---------------------------------------------------------

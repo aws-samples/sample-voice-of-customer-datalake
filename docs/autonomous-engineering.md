@@ -1174,7 +1174,8 @@ lines and examples; never a budget, cap, the dial, permissions or safety. Rows i
 (record, base, rule-made diff from `skills/diff.py`, why, claimed rates, `expected_case`, status; at most 256 KB) and
 create-only `LOG#` rows. A connection reads its own current version, else the shared one. A proposal is used only once
 an administrator accepts it, while its base is still current; a rollback is a new version restoring an earlier
-accepted one. `SkillStore.seed_shared` starts a shared skill from the shipped record as `<role>@1`.
+accepted one. A shared skill starts from its role's bundled template, adopted (Seeding, below:
+`…/skills/<role>/template/adopt`); 8.00.00 removed the unrouted seed from the harness's shipped record (G204).
 **The benchmark gate on acceptance**: a version's benchmark is recorded once (`record_benchmark`), by the platform's
 benchmark step for a coach's version (8.00.00: `by` `platform:benchmark`, `by_kind` `platform`; [Evaluation](#evaluation))
 or by an administrator. A coach's version is accepted only when that record passed with a rise in pass rate on its

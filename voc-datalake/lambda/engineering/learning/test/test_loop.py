@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError, ReadTimeoutError
 
 from engineering.agent_memory.model import AgentMemoryError, Scope
 from engineering.agent_memory.store import DRAFT, PROPOSED, AgentMemoryStore
+from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.model import Move
 from engineering.board.test.table import TABLE
 from engineering.coach.model import READ_TIMEOUT_SECONDS
@@ -64,7 +65,7 @@ def row(client: Any, sk: str) -> dict[str, Any] | None:
 
 
 def drafts(found: World, role: str) -> list[Any]:
-    return found.memory.pending_agent_memories(WS, Scope('role', CONN, role), by=ADMIN)
+    return pending_drafts(found.memory, WS, Scope('role', CONN, role), by=ADMIN)
 
 
 def test_the_retrospective_writes_each_versions_scorecard_once_and_names_the_failures(ended: World) -> None:

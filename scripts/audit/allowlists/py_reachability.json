@@ -301,10 +301,6 @@
       "reason": "A role's skill version as a benchmark candidate (6.29.00): since 8.00.00 run by the coach's benchmark session inside an agent's MicroVM (runtime/harness/benchmark_cmd.py, on the session's Bedrock client) and by the operator's benchmark/drive.py, never in a Lambda; benchmark/test/test_skill_candidate.py drives it on the shipped cases."
     },
     {
-      "key": "lambda/engineering/skills/store.py::SkillStore.seed_shared",
-      "reason": "The administrators' seed of a role's shared skill from its shipped record (6.29.00): its route lands with the skills routes (phase 5); scripts/vulture_whitelist.py names it, and skills/test/test_seed.py drives it on moto."
-    },
-    {
       "key": "lambda/engineering/runtime/harness/workspace.py",
       "reason": "The engineering harness runs inside each agent's MicroVM (templates/orchestration/images/), never in a Lambda; see harness/converse_loop.py's entry."
     },
@@ -397,10 +393,6 @@
       "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
     },
     {
-      "key": "lambda/engineering/skills/diff.py::render",
-      "reason": "A diff as text for the skill history's screen (phase 5's routes): the coach's proposal reaches diff.py through the store (the learning loop, runtime/handler.py's retrospective action), but nothing renders a diff yet. lambda/engineering/skills/test runs it."
-    },
-    {
       "key": "lambda/engineering/skills/store.py::SkillStore.promotion_source",
       "reason": "The administrators' read of a promoted version's source: no route reads it yet (the promotion's own route, 8.00.00, writes it; the history never shows it, as the shared skill names no connection). lambda/engineering/skills/test runs it."
     },
@@ -426,15 +418,11 @@
     },
     {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.confirm_agent_memory",
-      "reason": "An agent's or a person's confirmation (phase 4's agents, phase 5's routes; lambda/engineering/agent_memory/test runs it)."
-    },
-    {
-      "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.pending_agent_memories",
-      "reason": "What waits for its approver (phase 5's routes; lambda/engineering/agent_memory/test runs it)."
+      "reason": "A source's explicit confirmation of a memory: no route by design (8.00.00, G204: an administrator's \"still true\" is the curation edit route's, shared/agents_engineering_memory_routes.py; an agent's confirmation is learn_agent_memory's). lambda/engineering/agent_memory/test and jobs/retention/test/test_engineering_erasure.py (a person's confirmation row, which the erasure de-identifies) run it."
     },
     {
       "key": "lambda/engineering/agent_memory/store.py::AgentMemoryStore.erase_person_memories",
-      "reason": "An administrator's erasure of a person for a legal obligation (phase 5's routes; since 7.84.00 voc-retention's erasure by email erases through agent_memory/erasure.py, which this calls; lambda/engineering/agent_memory/test runs it)."
+      "reason": "The store's own erasure of a person: no route by design (8.00.00, G204: the platform's erasure by email, POST /settings/erasure, erases through agent_memory/erasure.py in voc-retention's agent_memory phase); lambda/engineering/agent_memory/test runs the erasure's rules through it."
     },
     {
       "key": "lambda/engineering/quality_gate/review.py::MAX_REASONS",

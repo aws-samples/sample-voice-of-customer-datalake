@@ -328,14 +328,6 @@ class AgentMemoryStore:
         _approver(scope, by, 'reads')
         return self._head(ws, scope, memory_id)
 
-    def pending_agent_memories(self, ws: str, scope: Scope, *,
-                               by: Actor) -> list[tuple[AgentMemory, MemoryVersion]]:
-        """What waits for its approver: each live memory whose latest version is a draft, with that version."""
-        _approver(scope, by, 'reviews')
-        return [(head, self._version(ws, scope, head.memory_id, head.latest_version))
-                for head in self._heads(ws, scope)
-                if head.status != ARCHIVED and head.latest_version > head.approved_version]
-
     def _erased(self, ws: str, person: str) -> bool:
         """Whether an erasure refuses ``person`` to this scope's memory now: the deployment's tombstone (everywhere)
         or, since 8.00.00 per workspace, the scope's own (a workspace's own erasure, erasure.py), each unless an admin

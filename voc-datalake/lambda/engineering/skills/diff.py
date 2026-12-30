@@ -80,24 +80,6 @@ def diff(base: SkillContent | None, new: SkillContent) -> SkillDiff:
     return SkillDiff(instructions, examples, added, removed, reordered, model, harness, first=base is None)
 
 
-def render(change: SkillDiff) -> str:
-    """The diff as a person reads it: one line per change, ``-`` removed and ``+`` added."""
-    if change.empty:
-        return 'No change.'
-    out: list[str] = []
-    if change.instructions:
-        out += ['Instructions:', *(f'{op} {line}' for op, line in change.instructions)]
-    if change.examples:
-        out += ['Examples:', *(f'{op} When: {e.situation} | Do: {e.action}' for op, e in change.examples)]
-    if change.tools_added or change.tools_removed or change.tools_reordered:
-        tools = [f'+ {name}' for name in change.tools_added] + [f'- {name}' for name in change.tools_removed]
-        out.append('Tool policy: ' + (', '.join(tools) if tools else 'the same tools, reordered'))
-    for name, moved in (('Model', change.model), ('Harness', change.harness)):
-        if moved:
-            out.append(f'{name}: {moved[0] or "(none)"} → {moved[1]}')
-    return '\n'.join(out)
-
-
 def to_json(change: SkillDiff) -> dict[str, Any]:
     return {'instructions': [[op, line] for op, line in change.instructions],
             'examples': [[op, {'situation': e.situation, 'action': e.action}] for op, e in change.examples],

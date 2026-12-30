@@ -7,7 +7,7 @@ import pytest
 
 from engineering.bus.schema import MAX_SUMMARY_BYTES
 from engineering.connectors.identity import AGENT_ROLES
-from engineering.skills.diff import ROLE_NAMES, SkillDiff, diff, from_json, render, summary, to_json
+from engineering.skills.diff import ROLE_NAMES, SkillDiff, diff, from_json, summary, to_json
 from engineering.skills.model import Example, SkillError
 from engineering.skills.test.fixtures import FLAKY, HAIKU, LINT, SONNET, TOOLS, content, stricter
 
@@ -43,18 +43,6 @@ def test_a_first_version_adds_everything_and_the_same_content_is_empty() -> None
     assert first.tools_added == TOOLS
     assert first.examples == (('+', FLAKY),)
     assert diff(content(), content()).empty
-    assert render(diff(content(), content())) == 'No change.'
-
-
-def test_render_reads_as_a_person_reads_a_diff() -> None:
-    new = replace(stricter(), tool_policy=TOOLS[:-1], model=HAIKU)
-    assert render(diff(content(), new)) == '\n'.join([
-        'Instructions:', "+ Run the package's whole test suite before you submit.",
-        'Examples:', f'+ When: {LINT.situation} | Do: {LINT.action}',
-        'Tool policy: - finish',
-        f'Model: {SONNET} → {HAIKU}'])
-    assert render(diff(content(), content(tools=TOOLS[::-1]))) == 'Tool policy: the same tools, reordered'
-    assert render(diff(None, content())).endswith('Harness: (none) → converse')
 
 
 def test_a_diff_round_trips_through_its_stored_form() -> None:

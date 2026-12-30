@@ -33,6 +33,7 @@ from engineering.agent_memory.store import (
     AgentMemoryStore,
     Learned,
 )
+from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.knowledge.notes import CitationRules
 from engineering.knowledge.store import Actor
@@ -167,12 +168,12 @@ def test_a_learned_memory_is_a_draft_and_is_not_recalled_until_an_administrator_
 
 def test_pending_lists_the_drafts_for_their_approver_only(world: World) -> None:
     made = learn(world, ROLE, lesson(kind='lesson'))
-    [(head, version)] = world.store.pending_agent_memories(WS, ROLE, by=ADMIN)
+    [(head, version)] = pending_drafts(world.store, WS, ROLE, by=ADMIN)
     assert (head.memory_id, version.version, version.status) == (made.memory.memory_id, 1, DRAFT)
     with pytest.raises(AgentMemoryForbidden):
-        world.store.pending_agent_memories(WS, ROLE, by=MEMBER)
+        pending_drafts(world.store, WS, ROLE, by=MEMBER)
     world.store.approve_agent_memory(WS, ROLE, made.memory.memory_id, 1, by=ADMIN)
-    assert world.store.pending_agent_memories(WS, ROLE, by=ADMIN) == []
+    assert pending_drafts(world.store, WS, ROLE, by=ADMIN) == []
 
 
 def test_an_administrators_own_memory_is_approved_at_once_a_members_is_a_draft(world: World) -> None:
@@ -282,7 +283,7 @@ def test_a_persons_memory_is_approved_and_forgotten_by_that_person_only(world: W
     with pytest.raises(AgentMemoryForbidden):
         world.store.agent_memory_history(WS, DANA_HERE, memory_id, by=ADMIN)
     with pytest.raises(AgentMemoryForbidden):
-        world.store.pending_agent_memories(WS, DANA_HERE, by=ADMIN)
+        pending_drafts(world.store, WS, DANA_HERE, by=ADMIN)
     assert world.store.approve_agent_memory(WS, DANA_HERE, memory_id, 1, by=DANA).status == ACTIVE
     assert recalled(world) == ['Dana asks for a test plan in every description.']
     with pytest.raises(AgentMemoryForbidden):

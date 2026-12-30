@@ -17,6 +17,7 @@ from moto import mock_aws
 
 from engineering.agent_memory.model import Scope
 from engineering.agent_memory.store import AgentMemoryStore
+from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.test.table import TABLE, create_table
 from engineering.coach.failure import CoachError
 from engineering.coach.model import COACH_MODEL, CoachReply
@@ -250,7 +251,7 @@ def test_steps_and_calibration_are_nearest_rank_figures() -> None:
 
 def test_the_proposals_wait_for_a_person_a_lesson_draft_and_a_proposed_skill_version(world: World) -> None:
     world.learn.run(FLOW)
-    [(memory, draft)] = world.memory.pending_agent_memories('default', Scope('role', CONN, 'fixer'), by=ADMIN)
+    [(memory, draft)] = pending_drafts(world.memory, 'default', Scope('role', CONN, 'fixer'), by=ADMIN)
     assert (draft.statement.startswith('Fixer changes to the slug helper'), draft.provenance.run_id,
             memory.subject) == (True, run_id(3), 'fixer no go across runs')
     [proposal] = _record(world)['proposals']['coach']
@@ -306,7 +307,7 @@ def test_a_refused_answer_writes_nothing_but_the_record_and_its_reason() -> None
         outcome = found.learn.run(FLOW)
         assert outcome.reason.startswith(
             "refused: the answer has exactly ['coach', 'convergence', 'failures', 'lessons']")
-        assert found.memory.pending_agent_memories('default', Scope('role', CONN, 'fixer'), by=ADMIN) == []
+        assert pending_drafts(found.memory, 'default', Scope('role', CONN, 'fixer'), by=ADMIN) == []
         assert _record(found)['proposals']['coach'] == []
 
 
