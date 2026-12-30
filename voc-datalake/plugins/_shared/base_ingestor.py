@@ -19,7 +19,9 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
   (``{plugin}#{key}`` watermarks, ``SOURCE_RUN#`` rows, the shared secret, ``raw/``), except that the scheduled
   tick's run is skipped while the migration's freeze is set, and fails when the freeze cannot be read
   (``run_in_workspace``, 7.373.00), and that once the deployment moved into default every such run is skipped (the
-  tick's) or refused (any other, 7.585.00). This path stays; its removal is a later owner decision.
+  tick's) or refused (any other, 7.585.00). This path stays, as decided (8.00.00, G32): it is kept for the
+  deployments that have not moved into workspaces, and a deployment born on workspaces (``-c workspacesNative=true``,
+  ``shared/workspaces_native.py``) refuses it (``run_in_workspace``: the tick's run skipped, any other refused).
 """
 
 import json
