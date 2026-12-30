@@ -398,7 +398,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 8.00.00 (G71): +1 transaction, the scan's LAST with its requester and the check that the lock still names them
     # (_put_last); both keys the scope's own (scan_key); the deployment's view (DeploymentTable) has no transaction.
     'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1, 'meta.client': 1, 'transact': 1}),
-    'lambda/jobs/retention/boards.py': (3, {'raw/': 1}),
+    # (jobs/retention/boards.py: none since 8.00.00, G82: a row's raw folder is shared/raw_versions.py item_folder's,
+    # through shared/feature_requests_raw_gone.py folder_of, the folder the copies are written to.)
     'lambda/jobs/retention/boards_rekey.py': (3, {'meta.client': 1, 'transact': 1}),
     # 7.582.00: the erasure's version deletes of a reached engineering run's objects in voc-eng-workspace, the
     # engineering agents' own bucket (no workspace layer reaches it; its keys are the engineering scope's).
@@ -414,6 +415,11 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (the marker is the deployment's, as is its project index; no workspace has either): the backfill's marker
     # (marker_present, until 7.93.00 workspaces.py's deployment_found) and the project index's page (step).
     'lambda/jobs/retention/registries.py': (3, {'ingest_table(None)': 2}),
+    # 8.00.00 (G90): a plan's rows read and rewritten through voc-agents' deployment view whichever job reaches them:
+    # they are keyed by plan outside every workspace's partitions by design (shared/plans_store.py plan_key, as the
+    # workspace delete's and export's plans), so no workspace's view can hold them; a workspace's job reaches only a
+    # plan whose META names it (plan_approvers.py, plans_store.workspace_plan), the deployment's the person's own.
+    'lambda/jobs/retention/plan_text.py': (3, {'ingest_table(None)': 1}),
     # (8.00.00, W7b item 6) the citation walk's Query of voc-conversations' kind index, which spans every scope by
     # design (keys only): each conversation found is then read and indexed through its own scope's view.
     'lambda/jobs/retention/review_backfill.py': (3, {'ingest_table(None)': 1}),
@@ -534,6 +540,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/comment_series_delete.py': (3, {'batch': 1}),
     # (3h-S4, part 2: shared/document_comments.py's accessor call left: a thread's transaction takes its scope.)
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
+    # 8.00.00 (G82): its one voc-aggregates handle (aggregates_table) also gives the boards' raw sweep rows theirs,
+    # put through the scope's view (shared/feature_requests_raw_gone.py queue_sweep).
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # (lambda/shared/engineering_agent_runs.py: no raw access since 7.590.00, its revision read the agents' scope's.)
     'lambda/shared/feature_boards_limits.py': (3, {'meta.client': 1, 'transact': 1}),

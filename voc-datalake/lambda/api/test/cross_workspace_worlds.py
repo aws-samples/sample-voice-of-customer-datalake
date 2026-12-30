@@ -2173,8 +2173,8 @@ def engagement_world(lambda_context: Any) -> Generator[World]:
         projects, aggregates = _tables('projects', 'engagement-aggregates')
         stack.enter_context(patch('shared.engagement_identity.get_projects_table', return_value=projects))
         stack.enter_context(patch('shared.engagement_config.get_aggregates_table', return_value=aggregates))
-        # (8.00.00, G82) a deleted board row's raw sweep: its row in the scope's erasure job partition, its invoke
-        stack.enter_context(patch('shared.feature_requests_raw_gone.get_aggregates_table', return_value=aggregates))
+        # (8.00.00, G82) a deleted board row's raw sweep: its row in the scope's erasure job partition (voc-aggregates
+        # through shared/engagement_config.py, patched above), its invoke
         stack.enter_context(patch('shared.feature_requests_raw_gone.invoke_lambda_async', MagicMock(name='sweep')))
         yield World(call=_board_caller(engagement_handler, lambda_context),
                     doubles={'cognito': cognito, 'enrich': enrich})

@@ -98,7 +98,6 @@ def engagement_world(**env: str) -> Generator[World, None, None]:
                 patch('shared.participants_ask_routes.get_aggregates_table', return_value=world.aggregates), \
                 patch('shared.participants_routes.get_aggregates_table', return_value=world.aggregates), \
                 patch('shared.participants_routes.invoke_lambda_async', world.retention_invoke), \
-                patch('shared.feature_requests_raw_gone.get_aggregates_table', return_value=world.aggregates), \
                 patch('shared.feature_requests_raw_gone.invoke_lambda_async', world.sweep_invoke), \
                 patch('shared.engagement_identity.get_projects_table', return_value=world.projects), \
                 patch('shared.participant_mailer.get_sesv2_client', return_value=world.ses), \

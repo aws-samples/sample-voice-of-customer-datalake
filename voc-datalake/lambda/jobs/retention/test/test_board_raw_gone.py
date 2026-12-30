@@ -8,7 +8,7 @@ route's invoke, else at the next erasure of the scope; and an erasure stamps ``e
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
@@ -19,9 +19,14 @@ from botocore.exceptions import ClientError
 from jobs.retention import board_raw_gone, boards, handler
 from jobs.retention.test.conftest import BUCKET, erasure_job
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS
+from shared import engagement_config
 from shared import feature_requests_raw_gone as gone
+from shared.archive_keys import archive_key_stem
 from shared.erasure_jobs import job_partition
+from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.feature_requests_store import request_key, support_id_for, support_key
+from shared.raw_copy import RawTarget
+from shared.raw_versions import raw_root
 from shared.ws_repo import WorkspaceScope
 
 ADDRESS: Final = 'rhea@example.com'
@@ -61,7 +66,7 @@ def invoked(monkeypatch: pytest.MonkeyPatch, aws: dict[str, Any]) -> list[dict[s
     """The events a route's sweep invokes voc-retention with (the route's tables patched to the worker's)."""
     events: list[dict[str, Any]] = []
     monkeypatch.setenv(gone.RETENTION_FUNCTION_ENV, 'voc-retention')
-    monkeypatch.setattr(gone, 'get_aggregates_table', lambda: aws['aggregates'])
+    monkeypatch.setattr(engagement_config, 'get_aggregates_table', lambda: aws['aggregates'])
     monkeypatch.setattr(gone, 'invoke_lambda_async', lambda _name, event: events.append(event))
     return events
 
@@ -95,7 +100,7 @@ def test_a_row_standing_at_its_key_again_keeps_its_own_copies(aws, worker_contex
 
 def test_a_pending_row_whose_invoke_failed_is_swept_by_the_next_erasure_of_its_scope(aws, worker_context, monkeypatch):
     monkeypatch.setenv(gone.RETENTION_FUNCTION_ENV, 'voc-retention')
-    monkeypatch.setattr(gone, 'get_aggregates_table', lambda: aws['aggregates'])
+    monkeypatch.setattr(engagement_config, 'get_aggregates_table', lambda: aws['aggregates'])
     monkeypatch.setattr(gone, 'invoke_lambda_async', MagicMock(side_effect=ClientError(
         {'Error': {'Code': 'TooManyRequestsException'}}, 'Invoke')))
     table = aws['feature_requests']
@@ -181,15 +186,46 @@ def test_a_crash_after_the_change_leaves_the_guard_for_the_next_erasure(aws, wor
 def test_sweep_folder_takes_only_the_versions_up_to_its_time():
     at = datetime(2026, 3, 4, 10, tzinfo=UTC)
     s3 = MagicMock()
-    s3.list_object_versions.return_value = {'IsTruncated': False, 'Versions': [
+    s3.get_paginator.return_value.paginate.return_value = [{'Versions': [
         {'Key': 'f/a.json', 'VersionId': '1', 'LastModified': at},
-        {'Key': 'f/b.json', 'VersionId': '2', 'LastModified': at + timedelta(seconds=1)}],
-        'DeleteMarkers': [{'Key': 'f/c.json', 'VersionId': '3', 'LastModified': at - timedelta(days=1)}]}
+        {'Key': 'f/b.json', 'VersionId': '2', 'LastModified': at + timedelta(seconds=1)},
+        {'Key': 'g/d.json', 'VersionId': '4', 'LastModified': at}],
+        'DeleteMarkers': [{'Key': 'f/c.json', 'VersionId': '3', 'LastModified': at - timedelta(days=1)}]}]
     s3.delete_objects.return_value = {}
 
     assert board_raw_gone.sweep_folder(s3, BUCKET, 'f/', at) == 1
+    assert s3.get_paginator.return_value.paginate.call_args.kwargs == {'Bucket': BUCKET, 'Prefix': 'f/'}
     assert s3.delete_objects.call_args.kwargs['Delete']['Objects'] == [
         {'Key': 'f/a.json', 'VersionId': '1'}, {'Key': 'f/c.json', 'VersionId': '3'}]
+
+
+@pytest.mark.parametrize('scope', [None, WorkspaceScope(WS)])
+def test_a_rows_folder_is_the_one_its_copies_are_written_to(scope):
+    """The sweep's folder and the archive's key come from one builder (shared/raw_versions.py ``item_folder``), so a
+    sweep row never names a folder the copies are not in."""
+    row = {'pk': 'p', 'sk': 's', 'support_id': 'sup_1', 'created_at': CREATED}
+    written = RawTarget(BUCKET, FEATURE_REQUESTS_SOURCE, date(2026, 3, 4), archive_key_stem('sup_1'), scope).key(
+        'abcd', '.json')
+    entry = gone.entry(scope, row)
+    assert entry is not None
+    assert (written.startswith(entry['folder']), entry['folder'].startswith(raw_root(scope))) == (True, True)
+
+
+def test_an_entry_whose_folder_climbs_out_is_left_and_the_sweep_goes_on(aws, worker_context):
+    """A stored entry whose folder is not a plain folder (a ``..`` segment) is logged and left, never handed to the
+    deleter (which refuses it), and the row's other entries are swept."""
+    table = aws['feature_requests']
+    row = _support(table)
+    folder = _copies(aws, row)
+    good = gone.entry(None, row)
+    assert good is not None
+    sweep = gone.sweep_row(None, gone.KIND_DELETED, [{**good, 'folder': f'{folder}../'}, good])
+    table.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
+    aws['aggregates'].put_item(Item=sweep)
+
+    result = handler.handle_event({'mode': gone.MODE, 'sweep': sweep['sk']}, worker_context)
+
+    assert (_left(aws, folder), result['deleted_objects'], _sweeps(aws)[0]['status']) == (0, 2, gone.STATUS_SWEPT)
 
 
 @pytest.mark.parametrize(('current', 'late'), [

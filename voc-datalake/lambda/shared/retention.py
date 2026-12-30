@@ -100,7 +100,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Final
 from urllib.parse import urlparse
 
@@ -125,6 +125,7 @@ __all__ = [
     'delete_item',
     'delete_key_versions',
     'delete_prefix_versions',
+    'delete_prefix_versions_until',
     'delete_radar_item',
     'delete_raw_prefix_page',
     'delete_whole_upload',
@@ -659,8 +660,10 @@ def item_raw_objects(item: Mapping[str, Any], bucket: str) -> ItemRawObjects | N
     return ItemRawObjects(key=key, folder=None) if key.rpartition('/')[2].removesuffix('.json') == stem else None
 
 
-def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str], bool]) -> int:
-    """Delete every version and delete marker under ``prefix`` whose key ``matches``; the files deleted.
+def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str], bool],
+                     until: datetime | None = None) -> int:
+    """Delete every version and delete marker under ``prefix`` whose key ``matches`` (and, with ``until``, last
+    modified up to it); the files deleted.
 
     The count is of distinct keys that still had a version holding data (a delete
     marker alone is no file).
@@ -668,8 +671,8 @@ def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str],
     files: set[str] = set()
     paginator = s3.get_paginator('list_object_versions')
     for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
-        data = [entry for entry in page.get('Versions', []) if _selected(entry, matches)]
-        markers = [entry for entry in page.get('DeleteMarkers', []) if _selected(entry, matches)]
+        data = [entry for entry in page.get('Versions', []) if _selected(entry, matches, until)]
+        markers = [entry for entry in page.get('DeleteMarkers', []) if _selected(entry, matches, until)]
         versions = [{'Key': entry['Key'], 'VersionId': entry['VersionId']} for entry in [*data, *markers]]
         for start in range(0, len(versions), _MAX_VERSIONS_PER_DELETE):
             response = s3.delete_objects(
@@ -683,9 +686,21 @@ def _delete_versions(s3: Any, bucket: str, prefix: str, matches: Callable[[str],
 def delete_prefix_versions(s3: Any, bucket: str, prefix: str) -> int:
     """Every version and delete marker of every key under ``prefix`` (a folder: it ends with ``/``); the files
     deleted. ValueError for a prefix that is not a folder, so no caller can reach a sibling's keys."""
+    _require_folder(prefix)
+    return _delete_versions(s3, bucket, prefix, lambda listed: listed.startswith(prefix))
+
+
+def delete_prefix_versions_until(s3: Any, bucket: str, prefix: str, until: datetime) -> int:
+    """``delete_prefix_versions`` of only the versions and delete markers last modified up to ``until`` (8.00.00,
+    G82: a board sweep row's folder, jobs/retention/board_raw_gone.py); the files that lost a version holding
+    data."""
+    _require_folder(prefix)
+    return _delete_versions(s3, bucket, prefix, lambda listed: listed.startswith(prefix), until)
+
+
+def _require_folder(prefix: str) -> None:
     if not prefix.endswith('/') or '..' in prefix.split('/'):
         raise ValueError('Not a folder prefix')
-    return _delete_versions(s3, bucket, prefix, lambda listed: listed.startswith(prefix))
 
 
 def delete_key_versions(s3: Any, bucket: str, key: str) -> int:
@@ -693,8 +708,13 @@ def delete_key_versions(s3: Any, bucket: str, key: str) -> int:
     return _delete_versions(s3, bucket, key, lambda listed: listed == key)
 
 
-def _selected(entry: Mapping[str, Any], matches: Callable[[str], bool]) -> bool:
-    return matches(str(entry.get('Key', ''))) and bool(entry.get('VersionId'))
+def _selected(entry: Mapping[str, Any], matches: Callable[[str], bool], until: datetime | None = None) -> bool:
+    if not (matches(str(entry.get('Key', ''))) and entry.get('VersionId')):
+        return False
+    if until is None:
+        return True
+    modified = entry.get('LastModified')
+    return isinstance(modified, datetime) and modified <= until
 
 
 def _delete_own_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any]) -> int:

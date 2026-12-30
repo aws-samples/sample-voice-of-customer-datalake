@@ -31,13 +31,15 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import engagement_config
 from shared.archive_keys import archive_key_stem
 from shared.aws import invoke_lambda_async
 from shared.erasure_jobs import job_partition
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
+from shared.ingest_tables import table_view
 from shared.logging import logger
-from shared.scoped_keys import scoped_object_key
-from shared.tables import get_aggregates_table
+from shared.raw_versions import item_folder
+from shared.tables import configured_table
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -62,15 +64,16 @@ RETENTION_FUNCTION_ENV: Final = 'RETENTION_FUNCTION'
 
 
 def folder_of(scope: WorkspaceScope | None, item_id: object, created_at: object) -> str | None:
-    """The raw folder of the row ``item_id`` created at ``created_at`` in ``scope`` (shared/feature_requests_raw.py's
-    layout), None without a readable ``created_at``."""
+    """The raw folder of the row ``item_id`` created at ``created_at`` in ``scope``: the folder its copies are written
+    to (shared/feature_requests_raw.py, through shared/raw_versions.py ``item_folder``), None without a readable
+    ``created_at``."""
     if not isinstance(created_at, str):
         return None
     try:
         day = datetime.fromisoformat(created_at.replace('Z', '+00:00')).date()
     except ValueError:
         return None
-    return scoped_object_key(scope, f'raw/{FEATURE_REQUESTS_SOURCE}/{day:%Y/%m/%d}/{archive_key_stem(item_id)}/')
+    return item_folder(FEATURE_REQUESTS_SOURCE, day, archive_key_stem(item_id), scope)
 
 
 def entry(scope: WorkspaceScope | None, row: Mapping[str, Any]) -> dict[str, str] | None:
@@ -100,13 +103,14 @@ def sweep_row(scope: WorkspaceScope | None, kind: str, entries: Sequence[Mapping
 
 def queue_sweep(aggregates: Any, scope: WorkspaceScope | None, kind: str, rows: Sequence[Mapping[str, Any]], *,
                 cutoff: str | None = None) -> dict[str, Any] | None:
-    """Put the sweep row of ``rows`` (those with a folder); the row, or None when no row has one. A failed put raises:
-    a delete route calls this before its delete, so nothing is deleted without its sweep row."""
+    """Put the sweep row of ``rows`` (those with a folder) through ``scope``'s view of voc-aggregates (a workspace's
+    refuses a key outside it); the row, or None when no row has one. A failed put raises: a delete route calls this
+    before its delete, so nothing is deleted without its sweep row."""
     entries = [each for each in (entry(scope, row) for row in rows) if each is not None]
     if not entries:
         return None
     row = sweep_row(scope, kind, entries, cutoff=cutoff)
-    aggregates.put_item(Item=row, ConditionExpression='attribute_not_exists(pk)')
+    table_view(scope, aggregates).put_item(row, ConditionExpression='attribute_not_exists(pk)')
     return row
 
 
@@ -133,7 +137,7 @@ def delete_with_copies(scope: WorkspaceScope | None, rows: Sequence[Mapping[str,
     """A delete of ``rows`` (a request with its +1s, or one +1) that takes their raw copies with it: the sweep row
     first, then ``delete``, then the sweep (after the delete: a sweep of a row still standing takes nothing,
     jobs/retention/board_raw_gone.py)."""
-    row = queue_sweep(get_aggregates_table(), scope, KIND_DELETED, rows)
+    row = queue_sweep(_aggregates(), scope, KIND_DELETED, rows)
     delete()
     run_sweep(row, scope)
 
@@ -144,13 +148,18 @@ def sweep_if_late(scope: WorkspaceScope | None, archived: Mapping[str, Any], cur
     was."""
     if not archived_late(archived, current):
         return False
-    aggregates = get_aggregates_table()
+    aggregates = _aggregates()
     if current is None:
         row = queue_sweep(aggregates, scope, KIND_DELETED, [archived])
     else:
         row = queue_sweep(aggregates, scope, KIND_LATE, [archived], cutoff=now_iso())
     run_sweep(row, scope)
     return row is not None
+
+
+def _aggregates() -> Any:
+    """The engagement API's voc-aggregates (shared/engagement_config.py), a ConfigurationError (500) when unset."""
+    return configured_table(engagement_config.aggregates_table(), 'Aggregates')
 
 
 def archived_late(archived: Mapping[str, Any], current: Mapping[str, Any] | None) -> bool:

@@ -48,15 +48,14 @@ from shared.feature_requests_raw_gone import (
 )
 from shared.logging import logger
 from shared.platform_workspaces import migrating_default
-from shared.scoped_keys import scoped_object_key
+from shared.raw_versions import raw_root
 from shared.timestamps import now_iso, parse_iso
-from shared.ws_repo import WorkspaceScope, scope_from_message
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, has_plain_segments, scope_from_message
 
 __all__ = ['ERASURE_GRACE', 'MODE', 'close', 'default_copy', 'drain', 'erasure_scopes', 'handle']
 
 #: How long after an erasure's guard is put the versions it covers were archived: the longest a worker invocation runs.
 ERASURE_GRACE: Final = timedelta(minutes=15)
-_PAGE: Final = 1000
 
 
 def handle(event: Mapping[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str,
@@ -105,7 +104,7 @@ def default_copy(listing: Any) -> WorkspaceScope | None:
     """The default the migration copies the deployment's ``raw/`` into, while it does (shared/platform_workspaces.py
     ``migrating_default``), else None."""
     ws = migrating_default(listing) if listing is not None else None
-    return None if ws is None else WorkspaceScope(ws)
+    return None if ws is None else scope_from_message({WORKSPACE_FIELD: ws})
 
 
 def close(aggregates: Any, row: Mapping[str, Any], deleted: int = 0) -> None:
@@ -131,7 +130,7 @@ class Sweeper:
         self._keep = keep
         self._boards, self._aggregates = tables[FEATURE_REQUESTS_SOURCE], tables['aggregates']
         self._s3, self._bucket, self._scope, self._copy = s3, bucket, scope, copy
-        self._root = scoped_object_key(scope, f'raw/{FEATURE_REQUESTS_SOURCE}/')
+        self._root = f'{raw_root(scope)}{FEATURE_REQUESTS_SOURCE}/'
 
     def run(self, row: Mapping[str, Any]) -> int:
         """One row's folders swept, then the row closed (a guard whose cutoff is still ahead stays pending, and every row
@@ -153,8 +152,12 @@ class Sweeper:
         return deleted
 
     def _ours(self, entry: object) -> bool:
-        """An entry whose folder is under the scope's boards folder and whose key is the scope's."""
-        if not isinstance(entry, Mapping) or not str(entry.get('folder', '')).startswith(self._root):
+        """An entry whose folder is a folder (``/``-ended, plain segments) under the scope's boards folder and whose key
+        is the scope's."""
+        if not isinstance(entry, Mapping):
+            return False
+        folder = str(entry.get('folder', ''))
+        if not (folder.startswith(self._root) and folder.endswith('/') and has_plain_segments(folder[:-1])):
             return False
         try:
             return retention.item_scope(entry) == self._scope and bool(entry.get('sk'))
@@ -181,26 +184,6 @@ class Sweeper:
 
 
 def sweep_folder(s3: Any, bucket: str, folder: str, until: datetime) -> int:
-    """Every version and delete marker under ``folder`` last modified up to ``until``; the files that lost a version
-    holding data."""
-    deleted: set[str] = set()
-    request: dict[str, Any] = {'Bucket': bucket, 'Prefix': folder, 'MaxKeys': _PAGE}
-    while True:
-        page = s3.list_object_versions(**request)
-        versions = [each for each in page.get('Versions', []) if _old(each, folder, until)]
-        doomed = [*versions, *(each for each in page.get('DeleteMarkers', []) if _old(each, folder, until))]
-        if doomed:
-            response = s3.delete_objects(Bucket=bucket, Delete={'Quiet': True, 'Objects': [
-                {'Key': each['Key'], 'VersionId': each['VersionId']} for each in doomed]})
-            if response.get('Errors'):
-                raise RuntimeError(f'{len(response["Errors"])} board raw versions could not be deleted')
-            deleted.update(str(each['Key']) for each in versions)
-        if not page.get('IsTruncated'):
-            return len(deleted)
-        request['KeyMarker'], request['VersionIdMarker'] = page['NextKeyMarker'], page['NextVersionIdMarker']
-
-
-def _old(entry: Mapping[str, Any], folder: str, until: datetime) -> bool:
-    modified = entry.get('LastModified')
-    return (str(entry.get('Key', '')).startswith(folder) and bool(entry.get('VersionId'))
-            and isinstance(modified, datetime) and modified <= until)
+    """Every version and delete marker under ``folder`` last modified up to ``until`` (shared/retention.py, the one
+    deleter of raw versions); the files that lost a version holding data."""
+    return retention.delete_prefix_versions_until(s3, bucket, folder, until)

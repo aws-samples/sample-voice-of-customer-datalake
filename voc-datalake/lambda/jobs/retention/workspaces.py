@@ -240,8 +240,7 @@ def every_listed_workspace(listing: Any) -> list[WorkspaceScope]:
     start: Mapping[str, Any] | None = None
     while True:
         rows, start = listing_ids_by_id_page(listing, limit=None, start=start)
-        scopes.extend(WorkspaceScope(str(row['workspace_id'])) for row in rows
-                      if is_workspace_id(row.get('workspace_id')))
+        scopes.extend(scope_from_message(row) for row in rows if is_workspace_id(row.get(WORKSPACE_FIELD)))
         if start is None:
             return scopes
 
