@@ -564,6 +564,14 @@ describe('the engineering bus', () => {
       JSON.stringify(denied?.Resource).includes('/_checkpoints/*')]).toStrictEqual(['Deny', true, true]);
   });
 
+  it('denies the report builder every transcript and checkpoint, whose reports people read (the PR #606 review)', () => {
+    const on = template('on');
+    const statements = statementsOf(on, functionId(on, 'voc-engineering-reports'));
+    const denied = statements.find((statement) => statement.Sid === 'NoTranscriptsOrCheckpoints');
+    expect([denied?.Effect, denied?.Action, JSON.stringify(denied?.Resource).includes('/ws/default/runs/*/*/commits/*/_transcripts/*'),
+      JSON.stringify(denied?.Resource).includes('/_checkpoints/*')]).toStrictEqual(['Deny', 's3:GetObject', true, true]);
+  });
+
   it('lets the board write a run\'s direction and assertion rows in its partition, and no cost or learning row (7.51.00)', () => {
     const on = template('on');
     const board = functionId(on, 'voc-engineering-board');

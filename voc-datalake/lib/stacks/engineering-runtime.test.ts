@@ -141,11 +141,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     // A Stop's reads (7.50.03): Query of the run's own partition only, never the registry of the runs.
     expectStartRoleHolds(on.template, [Match.objectLike({
       Sid: 'StopRunReads', Action: 'dynamodb:Query',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*'] } } })]);
+      // `default` and one workspace id, never `WS#*#…` (whose `*` crosses `#`: the PR #606 review)
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUN#*', `WS#${ONE_WORKSPACE}#RUN#*`] } } })]);
     // Its writes stay in the runs' partitions, the registry and the runs list (7.51.00); its other reads are a flow's
     // month and the hard cap.
     // (8.00.00: the runs list's months under `default` and one workspace id's exact shape)
-    expect(start).toContain(`"WS#*#RUN#*","WS#*#RUNS","WS#default#RUNLIST#20??-??","WS#${ONE_WORKSPACE}#RUNLIST#20??-??"`);
+    expect(start).toContain(`"WS#default#RUN#*","WS#${ONE_WORKSPACE}#RUN#*","WS#default#RUNS","WS#${ONE_WORKSPACE}#RUNS",`
+      + `"WS#default#RUNLIST#20??-??","WS#${ONE_WORKSPACE}#RUNLIST#20??-??"`);
     // The agent roles trust only the two launchers, never the start function.
     expect(policyText(on.template, 'EngineeringAgentFixerRole')).not.toMatch(/EngineeringStartRole/);
   });
@@ -504,7 +506,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     it('lets the start function read the parent\'s partition for its plan (a Query of the runs\' partitions only)', () => {
       expect(policiesWithStatement(on.template, 'EngineeringStartRole', {
         Sid: 'RestartReadsTheParent', Action: 'dynamodb:Query',
-        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUN#*'] } },
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUN#*', `WS#${ONE_WORKSPACE}#RUN#*`] } },
       })).toHaveLength(1);
     });
 

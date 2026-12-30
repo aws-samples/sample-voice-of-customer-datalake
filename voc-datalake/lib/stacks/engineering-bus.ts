@@ -242,6 +242,14 @@ export class EngineeringBus extends Construct {
       { sid: 'ReadRunObjects', action: 's3:GetObject', keys: (keys) => keys.runs },
       { sid: 'WriteReports', action: 's3:PutObject', keys: (keys) => keys.reports },
     ], 'The workspace bucket\'s object keys: reads of the runs\' objects the board recorded (their keys are known only at run time) and create-only writes of the reports; never another bucket');
+    // A report is shown to people: never an agent's transcript or checkpoint under the runs' keys (the board's own
+    // Deny; reports/ reads neither; the PR #606 review). Every scope's, as the board's.
+    role.addToPrincipalPolicy(new iam.PolicyStatement({
+      sid: 'NoTranscriptsOrCheckpoints', effect: iam.Effect.DENY, actions: ['s3:GetObject'],
+      resources: [...engineeringDenyKeysOf((scoped) => scoped.transcripts),
+        ...engineeringDenyKeysOf((scoped) => scoped.checkpoints)]
+        .map((pattern) => bucket.arnForObjects(pattern)),
+    }));
     // The table's, the bucket's and the DLQ's key (a failure record sent to it needs GenerateDataKey).
     grantKeyThrough(role, props.kmsKey, ['dynamodb', 's3', 'sqs']);
     createWorkerFunction(this, 'Reports', {

@@ -402,6 +402,8 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BROKER_PEOPLE_PARTITIONS] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_PEOPLE_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      // ForAllValues passes a request naming no attribute vacuously: without this it would read the whole row.
+      Null: { 'dynamodb:Attributes': 'false' },
     },
   }));
   // The CI attestation of the run's connection (records.py attested): one Query of the newest version, projected, in

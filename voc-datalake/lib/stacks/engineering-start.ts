@@ -25,7 +25,7 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
-import type { Construct } from 'constructs';
+import type { Construct, IConstruct } from 'constructs';
 
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { grantFunctionUrlCall } from '../utils/function-url-grants';
@@ -88,12 +88,14 @@ interface StartProps {
  * What a start writes (lambda/engineering/runtime/runs.py RunStore.start, needs_human): its run's partition, the registry
  * and (7.51.00) its month's runs list.
  */
-const startPartitions = (runlistPartitions: readonly string[]): string[] => ['WS#*#RUN#*', 'WS#*#RUNS', ...runlistPartitions];
+const startPartitions = (scope: IConstruct): string[] => [...runPartitions(scope),
+  ...engineeringKeysOf(scope, (keys) => `WS#${keys.workspace}#RUNS`), ...engineeringKeysOf(scope, (keys) => keys.runlistPartitions)];
 /**
  * The runs' partitions alone, never the registry: a Stop reads its run's tasks and agents there (7.50.03:
- * runtime/stop.py), a restart its parent's flow plan (its tasks and step rows, 7.51.00).
+ * runtime/stop.py), a restart its parent's flow plan (its tasks and step rows, 7.51.00). Under each scope a grant
+ * names (`default` and one workspace id), never `WS#*#…`, whose `*` crosses `#` (the PR #606 review).
  */
-const RUN_PARTITIONS = 'WS#*#RUN#*';
+const runPartitions = (scope: IConstruct): string[] => engineeringKeysOf(scope, (keys) => `WS#${keys.workspace}#RUN#*`);
 
 /** The model check's row's partition (lambda/shared/model_pick.py CHECK_KEY's pk). */
 const MODEL_CHECK_PARTITION = 'SETTINGS#model_check';
@@ -130,15 +132,15 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
     sid: 'StartRunRows',
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(engineeringKeysOf(role, (keys) => keys.runlistPartitions)) } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(role) } },
   }));
   // (8.00.00) The run's routing row and its row in the registry of the scopes with active runs, in the same
   // transaction (engineering-run-scopes.ts).
   grantRunScopeStart(role, props.engineeringTable);
   // A Resume or Restart of an ended run (7.51.00, restart_run): its parent's partition read (the flow's plan: its tasks
   // and step rows), so the child inherits the steps the parent had done. Reads only, the runs' partitions only.
-  role.addToPrincipalPolicy(keyedRead('RestartReadsTheParent', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
-  role.addToPrincipalPolicy(keyedRead('StopRunReads', 'dynamodb:Query', props.engineeringTable, RUN_PARTITIONS));
+  role.addToPrincipalPolicy(keyedRead('RestartReadsTheParent', 'dynamodb:Query', props.engineeringTable, runPartitions(role)));
+  role.addToPrincipalPolicy(keyedRead('StopRunReads', 'dynamodb:Query', props.engineeringTable, runPartitions(role)));
   role.addToPrincipalPolicy(keyedRead('StartFlowMonthTotal', 'dynamodb:GetItem', props.engineeringTable,
     engineeringKeysOf(role, (keys) => keys.spendPartitions)));
   // (8.00.00, lambda/engineering/budget_holds.py) A hard-capped start holds its cap on the flow's month: the month
@@ -171,6 +173,8 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [START_PEOPLE_PARTITIONS] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': START_PEOPLE_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      // ForAllValues passes a request naming no attribute vacuously: without this it would read the whole row.
+      Null: { 'dynamodb:Attributes': 'false' },
     },
   }));
   role.addToPrincipalPolicy(viaServices(props.kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['dynamodb']));

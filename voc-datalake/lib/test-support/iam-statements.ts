@@ -83,6 +83,8 @@ export const WAY_OF_WORKING_READ_CONDITION = {
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['USERFLAGS#*'] },
   'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'mode'] },
   StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  // the projection required (the PR #606 review): ForAllValues alone passes a whole-row GetItem vacuously
+  Null: { 'dynamodb:Attributes': 'false' },
 } as const;
 
 /** The condition of the workspaces' listing read: a Query of the `WORKSPACES` partition alone. */
