@@ -545,6 +545,10 @@ before deploying over 7.09.05 or earlier.
   workspace whose reviews started today answers 1 to `days=30`).
 - TENETS.md says that a room vote's open and close are audited, and that a retention period saved before 6.00.00
   without a legal basis keeps running by design (its editor warns, and its next save needs a basis).
+- **A second erasure in a workspace** is refused with a 409 that names the running one (`running_job`: job id, start,
+  step, end of its export wait), and Administration → Privacy & access shows a running erasure above the form and when
+  a start is refused. The retention worker logs `retention_phase` and `retention_exports_wait`
+  ([source-policies.md](docs/source-policies.md)).
 
 
 ### Deprecated
@@ -638,6 +642,9 @@ before deploying over 7.09.05 or earlier.
 - **Deleting a feedback-board request or +1** (or a board with its requests) deletes its raw copies too: the route
   records a sweep row first and voc-retention empties the folder; a sweep that did not run is done by the next erasure
   of its scope ([feature-requests.md → Raw copies](docs/feature-requests.md#raw-copies)).
+- **A person's erasure in a workspace no longer waits 16 minutes** when no export is running there: it ends in seconds
+  and the workspace's next erasure can start. A running export is still waited for, so it cannot write the erased
+  person back.
 - **Updating VocProcessingStack no longer fails on the retention worker's policy size** ("Maximum policy size of 10240
   bytes exceeded"): the worker's object-writes policy is created only after its default policy has shrunk, and its S3
   statements are joined, so the role's inline policies stay at 8,529 of 10,240 bytes during and after the update.
