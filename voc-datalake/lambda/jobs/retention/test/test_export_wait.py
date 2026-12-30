@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -99,13 +100,26 @@ def test_no_live_export_leaves_marked_at_unset_and_clear_does_not_wait(aws, late
 
 def test_a_workspace_erasure_with_a_running_export_still_waits_and_says_so(aws, worker_context, late_wait):
     """A running export at the close: the wait runs as before (16 minutes from the close, in steps of at most 30 s),
-    the job row reads ``phase`` exports and ``waiting_until`` while it sleeps, and loses ``waiting_until`` after."""
+    the job row reads ``phase`` exports and ``waiting_until`` while it sleeps, and loses ``waiting_until`` after.
+
+    The live job er_01a2c65237b4 read ``support_audit_ids`` for 17 minutes: the last phase that recorded progress
+    before ``exports``, whose wait wrote nothing to the row until it ended. Here the row's phase is set to that stale
+    label first: from the wait's first sleep on it says ``exports``."""
     slept, hooks = late_wait
     _active(aws)
     _export(aws, WS, RUNNING, 'running')
     seen: list[dict[str, Any]] = []
     hooks.append(lambda: seen.append(dict(_job_row(aws))))
-    result = _erase_jane(aws, worker_context)
+    real_clear = exports.clear
+
+    def clear_after_a_stale_phase(run: dict[str, Any], *args: Any, **kwargs: Any) -> bool:
+        aws['aggregates'].update_item(Key={'pk': f'WS#{WS}#JOB#erasure', 'sk': JOB_ID},
+                                      UpdateExpression='SET phase = :stale',
+                                      ExpressionAttributeValues={':stale': 'support_audit_ids'})
+        return real_clear(run, *args, **kwargs)
+
+    with patch.object(handler.exports, 'clear', clear_after_a_stale_phase):
+        result = _erase_jane(aws, worker_context)
     assert result['status'] == 'completed'
     assert slept
     assert max(slept) <= 30
