@@ -675,8 +675,8 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         assert runs.AGENT_MEMORY_COMPLETE not in audit
 
     def test_the_erasure_job_view_shows_whether_the_memory_was_walked_and_complete(self):
-        from api import settings_handler
-        assert {runs.AGENT_MEMORY_WALKED, runs.AGENT_MEMORY_COMPLETE} <= set(settings_handler.ERASURE_VIEW_FIELDS)
+        from jobs.retention.test.settings_api import settings_handler
+        assert {runs.AGENT_MEMORY_WALKED, runs.AGENT_MEMORY_COMPLETE} <= set(settings_handler().ERASURE_VIEW_FIELDS)
 
     def test_a_directory_failure_other_than_no_such_user_fails_the_job(self, engineering):
         class Down:

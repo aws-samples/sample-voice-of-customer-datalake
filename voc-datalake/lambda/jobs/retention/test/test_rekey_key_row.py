@@ -28,6 +28,7 @@ from typing import Any, Final
 import pytest
 
 from jobs.retention import boards, handler, runs
+from jobs.retention.test.settings_api import settings_handler
 from shared.digests import sha256_hex
 from shared.ws_repo import WorkspaceScope
 
@@ -226,13 +227,12 @@ class TestThroughTheHandler:
 
 
 def test_the_view_and_the_export_never_read_the_row(aws):
-    from api import settings_handler
     from jobs.workspace_export import entities
 
     job = _job(aws, scope=WorkspaceScope(WS))
     runs.take_rekey_key(aws['aggregates'], WorkspaceScope(WS), job, NOW)
 
-    view = settings_handler.erasure_job_view(_job_row(aws, scope=WorkspaceScope(WS)))
+    view = settings_handler().erasure_job_view(_job_row(aws, scope=WorkspaceScope(WS)))
     _, condition, values = entities._erasure_jobs(WorkspaceScope(WS))
 
     assert {'rekey_key', 'erasure_secret_taken'} & set(view) == set()

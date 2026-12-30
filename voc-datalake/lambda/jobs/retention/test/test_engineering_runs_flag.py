@@ -17,6 +17,7 @@ from typing import Final
 
 from jobs.retention import runs
 from jobs.retention.test import test_engineering_erasure as erasure
+from jobs.retention.test.settings_api import settings_handler
 from jobs.retention.test.test_engineering_actor_erasure import (
     NOVEMBER,
     RUN_ENDED,
@@ -93,10 +94,10 @@ class TestTheFields:
 
 def test_the_job_view_passes_the_flag_and_a_row_without_it_has_none():
     """The admin's erasure list (api/settings_handler.py ``erasure_job_view``) shows it as the row holds it."""
-    from api import settings_handler
+    view_of = settings_handler().erasure_job_view
 
-    views = [settings_handler.erasure_job_view({'job_id': 'er_000000000001', RUNS: value}) for value in (False, True)]
-    bare = settings_handler.erasure_job_view({'job_id': 'er_000000000002'})
+    views = [view_of({'job_id': 'er_000000000001', RUNS: value}) for value in (False, True)]
+    bare = view_of({'job_id': 'er_000000000002'})
 
     assert [view[RUNS] for view in views] == [False, True]
     assert RUNS not in bare

@@ -36,6 +36,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import board_ballots, boards, handler, members, participants, runs
 from jobs.retention.directory import cognito_directory
 from jobs.retention.test.conftest import erasure_job, erasure_rows
+from jobs.retention.test.settings_api import settings_handler
 from jobs.retention.test.test_engineering_erasure import _UserPool
 from jobs.retention.test.test_named_workspace_erasure import _job as workspace_job
 from jobs.retention.test.test_named_workspace_erasure import _job_row as workspace_job_row
@@ -635,8 +636,7 @@ class TestWhoTheAddressNames:
         _ballots_walked_and_complete(aws)
 
     def test_the_erasure_job_view_shows_the_ballot_flags(self):
-        from api import settings_handler
-        assert {runs.BOARD_BALLOTS_WALKED, runs.BOARD_BALLOTS_COMPLETE} <= set(settings_handler.ERASURE_VIEW_FIELDS)
+        assert {runs.BOARD_BALLOTS_WALKED, runs.BOARD_BALLOTS_COMPLETE} <= set(settings_handler().ERASURE_VIEW_FIELDS)
 
 
 # ── The walk's bounds ─────────────────────────────────────────────────────────────────────────────────────────────
