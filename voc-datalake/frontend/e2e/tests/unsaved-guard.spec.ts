@@ -68,7 +68,7 @@ test.describe('agent page (e2e-admin, e2e-owned agent)', () => {
    */
   async function openAgentWithEdit(page: Page): Promise<string> {
     await page.goto(site('/'))
-    await sidebarAgents(page).click()
+    await page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Agent orchestration', exact: true }).first().click()
     await expect(page).toHaveURL(/\/agents$/)
     await page.getByRole('link', { name: new RegExp(escapeRegExp(agent?.name ?? '')) }).first().click()
     await expect(page).toHaveURL(new RegExp(`/agents/${escapeRegExp(agent?.id ?? '')}`))

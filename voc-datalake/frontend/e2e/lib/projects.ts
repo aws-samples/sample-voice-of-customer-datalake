@@ -7,8 +7,12 @@
  * the suite never leaves user-owned projects behind); `visibility: 'public'` makes
  * it visible — and editable — to every signed-in user.
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { apiCall, listOf, stringField, type ApiCallOptions } from './api'
+import { OUT_DIR } from './env'
+import { withAsyncFileLock } from './fileLock'
 import { recordCreated, runLedger } from './ledger'
 import { isRecord } from './guards'
 import { cognitoSubFor } from './session'
@@ -34,20 +38,34 @@ export function projectIdOrSkip(name: string): string {
   return id ?? ''
 }
 
+/** The lock that makes `name`'s create once per run across the workers sharing this ledger. */
+function createLockPath(name: string): string {
+  return path.join(OUT_DIR, `project-${name.replace(/[^a-zA-Z0-9._-]+/g, '_')}.lock`)
+}
+
 /**
- * This run's project called `name`: reused when the ledger already has it (a
- * worker restart after a failure), created otherwise. Throws on a failed create.
+ * This run's project called `name`: reused when the ledger already has it (another worker made it, or a worker
+ * restart after a failure), created otherwise. Throws on a failed create.
+ *
+ * Once per run: the check and the create hold one lock file per name (lib/fileLock.ts), so parallel workers asking at
+ * once wait for the first one's create and then find it in the ledger. 8.00.00 live run: four flows-matrix workers each
+ * checked the ledger, found nothing and created one, and the page held two "Open Project" cards of that name.
  */
 export async function ensureE2eProject(name: string, visibility: Visibility, description = 'Created by the e2e suite; deleted at the end of the run.'): Promise<string> {
   const existing = ledgerProjectId(name)
   if (existing !== undefined) return existing
-  // No spacing between creates: ids carry a random tail, so two in one second
-  // no longer collide (shared/ids.py; the old 1.1 s gap is gone).
-  const created = await apiCall('admin', 'POST', '/projects', { name, description, visibility })
-  const id = stringField(projectOf(created.body), 'project_id', 'id')
-  if (created.status >= 300 || id === undefined) throw new Error(`POST /projects -> ${created.status}, no project id`)
-  recordCreated('project', id, name)
-  return id
+  fs.mkdirSync(OUT_DIR, { recursive: true })
+  return withAsyncFileLock(createLockPath(name), async () => {
+    const made = ledgerProjectId(name)
+    if (made !== undefined) return made
+    // No spacing between creates: ids carry a random tail, so two in one second
+    // no longer collide (shared/ids.py; the old 1.1 s gap is gone).
+    const created = await apiCall('admin', 'POST', '/projects', { name, description, visibility })
+    const id = stringField(projectOf(created.body), 'project_id', 'id')
+    if (created.status >= 300 || id === undefined) throw new Error(`POST /projects -> ${created.status}, no project id`)
+    recordCreated('project', id, name)
+    return id
+  })
 }
 
 /** `GET /projects/{id}` as `role`: the status and the META fields a spec compares. `options.expect` from a caller proving a refusal (404). */

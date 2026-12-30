@@ -53,6 +53,11 @@ async function workspaceOf(role: Role, workspace: string | null | undefined): Pr
   return id
 }
 
+/** The id of the workspace the run acts in as `role` (`E2E_WORKSPACE`), or null outside one (and on the mock). */
+export function runWorkspaceId(role: Role): Promise<string | null> {
+  return workspaceOf(role, undefined)
+}
+
 /**
  * The dev mock has no login: it answers every caller as its admin, unless `x-mock-board-viewer: user` makes the call a
  * second, non-admin app user (e2e.user@example.com, mock-feature-requests.js), as the live suite's e2e-user is.

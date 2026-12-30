@@ -19,7 +19,7 @@ import { test } from '../lib/test'
 import { saveSession } from '../lib/context'
 import { CANVAS_TEXT, DOCUMENT_MENU, canvasOf, caretAtEnd, clickSave, fileMenuItem, saveStatus } from '../lib/canvas'
 import { dialogNamed } from '../lib/dialogs'
-import { apiCall, listOf, stringField } from '../lib/api'
+import { apiCall, listOf, runWorkspaceId, stringField } from '../lib/api'
 import { askAssistant, type AssistantTurn } from '../lib/assistant'
 import { LOG_LAG_PAD_MS, logLines, reportLines, scrubTokens } from '../lib/cloudwatch'
 import { rawDataBucket } from '../lib/aws'
@@ -28,7 +28,7 @@ import { escapeRegExp, jsonOf, runStep, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { followJob, type JobTrace } from '../lib/jobs'
 import { readLedger, recordCreated, specLedger } from '../lib/ledger'
-import { avatarKeyOfUrl, existingAvatarKeys } from '../lib/avatars'
+import { avatarKeyOfUrl, avatarPrefix, existingAvatarKeys } from '../lib/avatars'
 import { personaAvatarProblems } from '../lib/personaAvatars'
 import { chooseProjectAction } from '../lib/projects'
 import { deleteConversations, runConversations } from '../lib/runCleanup'
@@ -190,10 +190,16 @@ function isApi(response: Response, method: string, pattern: RegExp): boolean {
 /** Type badge each Documents-tab entry starts with: a PRD and a PR-FAQ generated together share one title. */
 const TYPE_BADGE: Record<string, string> = { prd: 'PRD', prfaq: 'PR.?FAQ' }
 
-/** The Documents-tab list entry for `title` (and, when given, of that document type). */
+/**
+ * A document's series title: its title without the trailing `(vN)` suffixes. 8.00.00 keeps a title ending in several
+ * `(vN)` in its series (CHANGELOG 8.00.00 Fixed), so v1 and v2 of the PRD are one series card, named by the newest.
+ */
+const seriesTitle = (title: string): string => title.replace(/(?:\s*\(v\d+\))+\s*$/, '')
+
+/** The Documents-tab list entry (a series card) for `title`'s series (and, when given, of that document type). */
 const docButton = (page: Page, title: string, docType?: string): Locator => {
   const badge = docType === undefined ? '' : `^\\s*${TYPE_BADGE[docType] ?? docType}\\b.*`
-  return page.getByRole('button', { name: new RegExp(`${badge}${escapeRegExp(title)}`, 'i') }).first()
+  return page.getByRole('button', { name: new RegExp(`${badge}${escapeRegExp(seriesTitle(title))}`, 'i') }).first()
 }
 
 async function step(page: Page, name: string, action: (r: StepRecorder) => Promise<void>): Promise<void> {
@@ -355,12 +361,13 @@ const NO_RAW_BUCKET = 'S3 avatar sweep proof skipped: set E2E_RAW_BUCKET, or giv
   + 'RawDataBucketName output (E2E_CORE_STACK for a prefixed deployment); the project is still deleted and proven gone'
 
 /**
- * Read-only S3 proof: the avatar objects of these personas that exist now (both key layouts,
- * lib/avatars.ts), or null when the raw-data bucket is unknown (lib/aws.ts rawDataBucket).
+ * Read-only S3 proof: the avatar objects of these personas that exist now (both key layouts, under the run's
+ * workspace's `ws/{ws}/avatars/` when it acts in one, lib/avatars.ts), or null when the raw-data bucket is unknown
+ * (lib/aws.ts rawDataBucket).
  */
-function avatarObjects(personaIds: string[]): string[] | null {
+async function avatarObjects(personaIds: string[]): Promise<string[] | null> {
   const bucket = rawDataBucket()
-  return bucket === '' ? null : existingAvatarKeys(bucket, personaIds)
+  return bucket === '' ? null : existingAvatarKeys(bucket, personaIds, await runWorkspaceId('admin'))
 }
 
 /** Starts a job via `trigger` (which resolves to the POST response) and follows it to completion. */
@@ -451,11 +458,13 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const file = evidence('02-avatars', { checks, avatarTimes: avatarDurations(lines), avatarLog: lines })
       r.note(`avatar checks (${file}): ${JSON.stringify(checks.map((c) => [c.name, c.httpStatus, c.contentType, c.imgNaturalWidth, c.rendered]))}`)
       expect(checks.length).toBeGreaterThan(0)
+      const prefix = avatarPrefix(await runWorkspaceId('admin'))
       for (const c of checks) {
         expect(c.hasUrl, `${c.name}: avatar_url`).toBe(true)
         expect(c.httpStatus, `${c.name}: CDN status`).toBe(200)
         expect(c.contentType ?? '', `${c.name}: content-type`).toMatch(/^image\//)
-        expect(c.path, `${c.name}: path`).toMatch(/^\/avatars\//)
+        // The project's own scope: `ws/{ws}/avatars/` in the run's workspace (8.00.00), `avatars/` outside one.
+        expect(c.path, `${c.name}: path`).toMatch(new RegExp(`^/${escapeRegExp(prefix)}`))
         expect(c.imgNaturalWidth ?? 0, `${c.name}: img decoded`).toBeGreaterThan(0)
       }
       // Every persona, through the shared helper (API avatar_url + each card's <img> loaded, no initials fallback).
@@ -936,7 +945,10 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const personas = listOf((await apiCall('admin', 'GET', `/projects/${projectId() ?? ''}`)).body, 'personas')
       const pointedAt = personas.map((p) => avatarKeyOfUrl(stringField(p, 'avatar_url') ?? '')).filter((k): k is string => k !== null).sort()
       const allIds = [...new Set([...ids, ...personas.map((p) => stringField(p, 'persona_id') ?? '').filter((id) => id !== '')])]
-      const beforeObjects = avatarObjects(allIds)
+      // Every persona points at its avatar object (step 02 proves each has one): an empty list proves nothing.
+      expect(pointedAt, 'every persona points at an avatar object').toHaveLength(personas.length)
+      expect(pointedAt.length, 'the project has personas whose avatars the sweep must remove').toBeGreaterThan(0)
+      const beforeObjects = await avatarObjects(allIds)
       if (beforeObjects === null) {
         test.info().annotations.push({ type: 'skip', description: NO_RAW_BUCKET })
         r.note(NO_RAW_BUCKET)
@@ -961,7 +973,7 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const check = await apiCall('admin', 'GET', `/projects/${projectId() ?? ''}`, undefined, { expect: [404] })
       r.note(`GET /projects/{id} after delete -> ${check.status}`)
       expect(check.status).toBe(404)
-      const afterObjects = avatarObjects(allIds)
+      const afterObjects = await avatarObjects(allIds)
       // Every conversation this run started (the stream tap records them as `assistant stream <id>`).
       const conversations = await deleteConversations(runConversations(specLedger()))
       const list = await apiCall('admin', 'GET', '/projects')

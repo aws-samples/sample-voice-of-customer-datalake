@@ -168,7 +168,9 @@ test.describe('writes (admin, e2e-owned data only)', () => {
     }
     await soft(page, 'write-project-import-persona-modal', async (r) => {
       await personas()
-      await openAndClose(page, r, page.getByRole('button', { name: 'Import Persona' }).first(), DIALOG.importPersona)
+      // 8.00.00 (two buttons a row): Import Persona is in the personas' More menu beside Generate, as s3 step 03 opens it.
+      await page.getByRole('button', { name: 'More ways to add personas' }).first().click()
+      await openAndClose(page, r, page.getByRole('menuitem', { name: 'Import Persona', exact: true }), DIALOG.importPersona)
     })
     await soft(page, 'write-project-generate-personas-wizard', async (r) => {
       await personas()

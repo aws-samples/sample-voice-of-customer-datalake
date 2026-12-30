@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { PERSISTED_UI_KEYS, browserCreated, streamThreadId, withoutPersistedUi } from '../lib/context'
 import { SAFE_RUN_STEP_TYPES, journalEventOf, runProjectLabel, runProjects, runTargetProblems } from '../lib/agentRuns'
-import { avatarKeyOfUrl, avatarKeysOf, isAvatarKeyOf } from '../lib/avatars'
+import { avatarKeyOfUrl, avatarKeysOf, avatarPrefix, isAvatarKeyOf } from '../lib/avatars'
 import { boxOf, expectTravel, intersects, settledBoxOf, travelFrom } from '../lib/geometry'
 import { runConversations } from '../lib/runCleanup'
 import { stableProjectId } from '../lib/designRun'
@@ -497,6 +497,21 @@ test('S3: cleanup takes every conversation of this run from the ledger, whatever
   ])
 })
 
+test('8.00.00: the avatar proof reads a workspace\'s ws/{ws}/avatars/ keys, and only that workspace\'s', () => {
+  const listed = [
+    'ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg', // the workspace's
+    'ws/ws_1/avatars/persona_1.png', // no flat keys in a workspace
+    'ws/ws_2/avatars/persona_1/aaaaaaaaaaaaaaaaaaaaaaaa.jpeg', // another workspace's
+    'avatars/persona_1/bbbbbbbbbbbbbbbbbbbbbbbb.png', // the deployment's
+  ]
+  expect(avatarKeysOf(['persona_1'], listed, 'ws_1')).toStrictEqual(['ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg'])
+  expect(avatarKeysOf(['persona_1'], listed)).toStrictEqual(['avatars/persona_1/bbbbbbbbbbbbbbbbbbbbbbbb.png'])
+  expect(avatarPrefix('ws_1')).toBe('ws/ws_1/avatars/')
+  // Step 12's pointedAt: a workspace persona's signed URL is an avatar key (it read as none, so the proof was vacuous).
+  expect(avatarKeyOfUrl('https://d1.cloudfront.net/ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg?Signature=x'))
+    .toBe('ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg')
+})
+
 test('S4: the avatar proof reads the content-addressed layout and sees a leftover', () => {
   const listed = [
     'avatars/persona_1/0123456789abcdef01234567.jpeg', // current layout
@@ -513,6 +528,7 @@ test('S4: the avatar proof reads the content-addressed layout and sees a leftove
   expect(avatarKeyOfUrl('https://d1.cloudfront.net/avatars/persona_1/0123456789abcdef01234567.jpeg?Expires=1&Signature=x'))
     .toBe('avatars/persona_1/0123456789abcdef01234567.jpeg')
   expect(avatarKeyOfUrl('https://d1.cloudfront.net/prototypes/x.html')).toBeNull()
+  expect(avatarKeyOfUrl('https://d1.cloudfront.net/ws/ws_1/prototypes/x.html')).toBeNull()
   expect(avatarKeyOfUrl('')).toBeNull()
 })
 
