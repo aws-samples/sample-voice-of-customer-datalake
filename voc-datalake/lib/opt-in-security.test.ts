@@ -146,7 +146,11 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
   const LoggingSchema = z.object({
     ResourceArn: z.unknown(),
     LogDestinationConfigs: z.array(z.unknown()).length(1),
-    RedactedFields: z.array(z.object({ SingleHeader: z.object({ Name: z.string() }) })),
+    RedactedFields: z.array(z.union([
+      z.strictObject({ SingleHeader: z.strictObject({ Name: z.string() }) }),
+      z.strictObject({ UriPath: z.strictObject({}) }),
+      z.strictObject({ QueryString: z.strictObject({}) }),
+    ])),
   });
   const wafLogGroups = (result: SynthResult, stack: string) => Object.values(templateOf(result, stack)
     .findResources('AWS::Logs::LogGroup'))
@@ -174,11 +178,16 @@ describe('WAF logging (lib/utils/waf-logging.ts)', () => {
     return { names: Object.keys(configs), logging: LoggingSchema.parse(configs[`${acl}Logging`]?.Properties) };
   };
 
-  it.each(WAF_ACLS)('%s logs %s alone, Authorization and Cookie redacted', (stack, acl) => {
+  it.each(WAF_ACLS)('%s logs %s alone, its credentials and bearer ids redacted', (stack, acl) => {
     const { names, logging } = wafLogging(stack, acl);
     expect(names).toStrictEqual([`${acl}Logging`]);
     expect(logging.ResourceArn).toStrictEqual({ 'Fn::GetAtt': [acl, 'Arn'] });
-    expect(logging.RedactedFields.map((field) => field.SingleHeader.Name)).toStrictEqual(['authorization', 'cookie']);
+    // The ballot's session id, a review link's id, an OAuth code and the email tokens ride the path, the query or
+    // (the SPA's same-origin requests) the Referer: none of them reaches a WAF log (api-access-log.ts, DATA-3).
+    expect(logging.RedactedFields).toStrictEqual([
+      { SingleHeader: { Name: 'authorization' } }, { SingleHeader: { Name: 'cookie' } },
+      { SingleHeader: { Name: 'referer' } }, { UriPath: {} }, { QueryString: {} },
+    ]);
   });
 
   it.each(WAF_ACLS)('%s sends %s to its aws-waf-logs- group by the ARN WAF takes', (stack, acl, baseName) => {

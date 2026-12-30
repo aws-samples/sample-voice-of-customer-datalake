@@ -166,7 +166,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `webReviewsBrowserProfile` | `true` | With the Web Reviews plugin enabled, its browser sessions start from one AgentCore browser profile and are saved into it, so the review sites' cookies and local storage carry over between runs (stored at S3 Standard rates, kilobytes); `false` starts every run with no cookies ([web-reviews.md](web-reviews.md#sessions-and-profiles)) |
 | `mcpReservedConcurrency` | `20` | Reserved concurrency of the MCP endpoint ([below](#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)) |
 | `performanceTier` | `false` | `true` turns on every paid optimisation at once: the fixed-cost performance features (`snapStart`) and the paid security features (`enableWaf`, `cognitoPlus`); a feature's own flag set to `false` leaves it out (e.g. `-c performanceTier=true -c cognitoPlus=false`); for a deployment that runs as a managed service rather than a sample ([lambda-sizing.md](lambda-sizing.md#the-performance-tier--c-performancetier)) |
-| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage, each logging its traffic to CloudWatch Logs with the credential headers redacted (a fixed monthly cost, about $20 plus $0.60 per million requests, and the logs per GB; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
+| `enableWaf` | `false` | `true` puts AWS WAF in front of the SPA distribution and the API stage, each logging its traffic to CloudWatch Logs with the credential headers, the path and the query string redacted (a fixed monthly cost, about $20 plus $0.60 per million requests, and the logs per GB; off by default per [TENETS.md](../TENETS.md), tenet 7) ([below](#aws-waf-and-cognito-plus-opt-in)) |
 | `cognitoPlus` | `false` | `true` moves both user pools to the Cognito Plus plan with threat protection in audit mode ($0.020 per monthly active user, no free tier) ([below](#aws-waf-and-cognito-plus-opt-in)) |
 | `requireMfa` | `false` | `true` requires an authenticator-app code (TOTP) at every sign-in to the app; each person sets up their app at their next sign-in; passkeys are off with it; no cost; the board pool is unchanged ([Required MFA](#required-mfa--c-requiremfa)) |
 | `snapStart` | `false` | `true` turns on Lambda SnapStart for the four cold-start-bound APIs (a fixed monthly cache charge, about $20; off by default per [TENETS.md](../TENETS.md), tenet 7) ([lambda-sizing.md](lambda-sizing.md#snapstart-off-by-default)) |
@@ -2499,12 +2499,16 @@ CloudWatch Logs group, beside its metrics and sampled requests: `aws-waf-logs-[<
 in the app region (`VocCoreStack`, since 8.00.00: the API ACL and its logging configuration stay in `VocApiStack`) and
 `aws-waf-logs-[<prefix>-]voc-frontend-waf-<account>-us-east-1`
 (`VocWebSearchStack`, since WAF delivers only to a group in the web ACL's own region). A record holds the action, the
-terminating rule, the labels, the client IP and country, the URI, the query string and the request headers, never
-the body. The `Authorization` and `Cookie` headers are redacted (written as `REDACTED`), so no Cognito or MCP token
-reaches a log. The groups keep the operational retention (30 days, like every log of the app) and are deleted with
+terminating and non-terminating rules, the labels, the client IP and country, the method and the request headers,
+never the body. Written as `REDACTED`: the `Authorization` and `Cookie` headers, so no Cognito or MCP token reaches a
+log, and (8.00.00) the URI path, the query string and the `Referer` header, because several of them are bearer ids: a
+ballot's session id (`/voting-sessions/{id}/…`, the SPA's `/vote/{id}`), a review link's id (`/review/{id}`), an
+OAuth code, the unsubscribe and email tokens. The trade-off: a WAF record does not say which route a request hit; the
+rule, the labels and the client say why it was blocked, and the API access log gives the route (without its ids, for
+the same reason). The groups keep the operational retention (30 days, like every log of the app) and are deleted with
 their stack. With `-c inferenceScope=eu` the CloudFront ACL logs nothing (its group would be in us-east-1,
 [eu-deployment.md](eu-deployment.md)); the API ACL logs in the EU app region. Read a blocked request with Logs
-Insights on the group, e.g. `filter action = "BLOCK" | fields @timestamp, terminatingRuleId, httpRequest.uri`.
+Insights on the group, e.g. `filter action = "BLOCK" | fields @timestamp, terminatingRuleId, httpRequest.clientIp`.
 The first deploy with WAF on adds the CloudWatch Logs resource policy that lets WAF's log delivery write (CDK's
 CloudFormation execution role holds the permission); if the logs stay empty, check that policy
 (`aws logs describe-resource-policies`). With WAF on, `VocWebSearchStack` is created even when web search is off and no use-case
