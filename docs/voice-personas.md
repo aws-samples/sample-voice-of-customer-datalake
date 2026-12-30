@@ -346,8 +346,7 @@ person acting for themselves, consent, the budget and the limits. The relay then
 
 - `bedrock:InvokeModel` on the one Nova Sonic model ARN in the deployment's Region (the action that authorizes
   `InvokeModelWithBidirectionalStream`; there is no other);
-- `bedrock:InvokeModel` on the Claude allowlist's profiles and models and the deployment's own
-  `-c customModels`, through the app's one shared model grant (`grantClaudeModels`, invoke only): a persona turn's
+- `bedrock:InvokeModel` on the Claude allowlist's profiles and models, through the app's one shared model grant (`grantClaudeModels`, invoke only): a persona turn's
   citation call. No `InvokeModelWithResponseStream`, no wildcard;
 - `dynamodb:UpdateItem` on voc-projects held by `dynamodb:LeadingKeys` to `VOICE#*` and by `dynamodb:Attributes` to the
   session row's status and meter (and, for activate's `if_not_exists`, its `evidence_prefix` and `evidence_url`); on

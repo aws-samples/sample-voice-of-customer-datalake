@@ -536,8 +536,7 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   models per image (`image_prices`: Stable Image Core $0.04, Ultra $0.14, SD3.5 Large $0.08), Translate per character
   and Comprehend per unit of 100 characters, 3 at least per text (`service_prices`: $0.000015 and $0.0001, Comprehend's
   first tier, an upper bound past 10 million units a month; no free tier counted). Every `eu.…` id is `unpriced`:
-  tokens counted, cost `null`, the day `complete: false`. A
-  `-c customModels` model is priced from its registry; an imported one is always `complete: false`. To price a model,
+  tokens counted, cost `null`, the day `complete: false`. To price a model,
   add the ids your deployment sends with their four prices, remove them from `unpriced`, set `as_of` and `basis`,
   redeploy.
 - **Long context** (8.00.00, `long_context`): a model whose Price List rows include a long-context tier is priced by

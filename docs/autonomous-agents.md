@@ -15,8 +15,7 @@ The crew model follows KiroCrew: a **conductor** decides and verifies but never 
 conductor (`[sent by conductor]` envelopes). Default models: conductor and final reviewer Claude Opus 5.5, workers
 and personas Claude Sonnet 5.5. Each is overridable per surface (`agent_orchestrator`, `agent_worker`,
 `agent_reviewer`, `agent_persona`) in Administration → AI models (`/admin/ai`), and per agent (an agent's own
-override names a Claude model). A surface may also pick one of the deployment's own models that declares it
-(`-c customModels`, [deployment.md](deployment.md#bring-your-own-model--c-custommodels)).
+override names a Claude model).
 
 ## Using agents
 

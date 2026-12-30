@@ -795,7 +795,7 @@ for [readiness](#readiness-75000)'s `sandbox` check. If the service closes user 
   and its run's keys in `voc-eng-workspace` (`ws/<ws>/runs/<run>/`), writes only `ws/<ws>/runs/<run>/<agent>/`
   (create-only), calls only the board's and broker's function URLs, puts bus events only with its own source
   (`voc.engineering/agent/<role>/<ws>/<run>/<agent>`, the coordinator's `voc.engineering/conductor/<ws>/<run>`, as
-  `bus/senders.py` parses), calls only the allowlisted Claude models (never `-c customModels`) and deletes nothing.
+  `bus/senders.py` parses), calls only the allowlisted Claude models and deletes nothing.
 - **No host token in any session.** The [broker](#repository-connectors) makes every host write; the cache writer
   mints a read-only token for its own fetch only.
 - **Repository code in a box of its own.** Repository code runs as `code` (own PID namespace and `/proc`; outside the
@@ -1498,10 +1498,10 @@ us-east-1 on 2026-12-23, where the Claude models, Fable 5.2 and the embedder ans
 `lib/stacks/engineering-fable-retention.ts`, which, with `AWS_REVIEW_NOT_CHECKED`, a test holds to every model the
 deployment grants; elsewhere the synth warns, `voc:awsReviewUnchecked:region`). `AWS_REVIEW_NOT_CHECKED` is empty.
 The web search GPT models are always called in us-east-1 (`lib/utils/web-search-models.ts` `WEB_SEARCH_REGION`), so
-they run under us-east-1's mode, whatever the deployment's region. Not checked: your `-c customModels`, other
+they run under us-east-1's mode, whatever the deployment's region. Not checked: other
 applications' models, and a model added to a feature's list before its own check; switched on or off, the synth warns
 of each such feature it deploys. The way out is the warning's: `pluginStatus.web_reviews` false in cdk.context.json
-(the web search surface), `-c voicePersonas=false`, or drop them from `-c customModels`.
+(the web search surface) or `-c voicePersonas=false`.
 
 `-c engineeringFableRetention=false` only stops this deployment setting the mode (native Bedrock Fable is then refused
 unless the account is already set; Fable on Kiro does not depend on it): an account already at aws_review (by

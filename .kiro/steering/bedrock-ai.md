@@ -27,7 +27,7 @@ Admins pick models per surface in Settings → AI models (`GET/PUT /settings/mod
 outside a workspace the deployment's picks in aggregates under `SETTINGS#model`; inside one (8.00.00) the workspace's
 own, `WS#{ws}#SETTINGS#model`, which its admins set and every call attributed to it resolves, above the deployment's
 floor (the deployment's pick for all surfaces, else the model pinned at deploy; `shared/model_config.py`
-`deployment_floor`). The allowlist, `-c customModels` and the deploy pin stay the deployment's. A stored pick outside the surface's allowlist is
+`deployment_floor`). The allowlist and the deploy pin stay the deployment's. A stored pick outside the surface's allowlist is
 logged and ignored, so the next level answers.
 
 **Model check** (`shared/model_check.py`, `shared/model_pick.py`; `GET/POST /settings/model/check`): a resolved model
@@ -90,8 +90,6 @@ Outside this allowlist:
   them. They run on the bedrock-mantle Responses API (`lambda/shared/mantle_responses.py`), always in us-east-1
   (`WEB_SEARCH_REGION`) whatever the app region, and never under the `eu.` mapping. A mantle 404 "does not exist" moves
   the read to the next model of `WEB_SEARCH_FALLBACK_ORDER`.
-- **Custom models** (`-c customModels`, `shared/custom_models.py`): offered only on the surfaces they declare, and only
-  as a per-surface pick.
 
 ## Capability-aware invocation
 
@@ -140,7 +138,7 @@ A surface name `SURFACE_DEFAULTS` does not know is warned about and never gets a
 Grant Claude models with `grantClaudeModels` (`lib/utils/claude-model-grant.ts`), never a single hardcoded model id.
 It attaches the stack's shared customer-managed policies, built from `lib/utils/model-allowlist.ts`
 (`allowlistedModelArns()`) in AWS's three-part cross-Region shape (profile, regional models, global model) for every
-allowlisted model and every `-c customModels` model. A model that is selectable but not invocable AccessDenies its
+allowlisted model. A model that is selectable but not invocable AccessDenies its
 surface:
 
 ```typescript

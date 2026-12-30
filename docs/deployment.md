@@ -89,7 +89,7 @@ leave nothing behind deploys with `-c protectData=false`.
 > switch concern Fable on Amazon Bedrock (the native harness) only: a role on Kiro runs Fable wherever the Kiro key's
 > listing names it, under Kiro's terms, whatever the setting. Every model the
 > deployment grants was checked live under `aws_review` in us-west-2 or us-east-1; the synth warns of what was not
-> (any `-c customModels`, and a deployment region other than those two):
+> (a deployment region other than those two):
 > [`engineeringFableRetention`](#engineeringfableretention).
 
 ## Region
@@ -158,7 +158,6 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `modelAgreementRetry` | none | A new value re-attempts every Bedrock model agreement ([Model agreements](#model-agreements-every-deploy-in-the-app-region-best-effort)); with the engineering agents it also re-reads the account's Bedrock data retention and Fable 5.2's price ([details](#modelagreementretry-and-the-fable-retention-resource)) |
 | `defaultModelId` | none | Pins every AI surface but the product extract to one allowlisted model ([Pinning All AI Surfaces](#pinning-all-ai-surfaces-to-one-model)) |
 | `modelCheckEnforce` | `true` | `false` keeps the model check running and shown but lets no call or picker read it: the escape hatch for a wrong lasting verdict ([The model check](#testing-a-model-before-saving-it-administration--ai-models)) |
-| `customModels` | none | Up to four Bedrock models, inference profiles or imported models of your own, offered on the surfaces each declares ([Bring your own model](#bring-your-own-model--c-custommodels)) |
 | `boardSelfSignUp` | `false` | `true` lets people from outside the company create their own feedback board or review account (still only an address a board audience or an active review link admits); `false` makes the board pool admin-create only ([Board self sign-up](#board-self-sign-up--c-boardselfsignup)) |
 | `emailFrom` | none | Sender address for participant asks and board sign-in codes through SES ([Participant email](#participant-email-and-feedback-boards--c-emailfrom)) |
 | `inboundEmailDomain` (+ `inboundEmailHostedZoneId`, `inboundEmailHostedZoneName`, `inboundEmailRuleSet`, `inboundEmailCreateIdentity`) | none | Receives feedback by email through SES ([email-intake.md](email-intake.md)) |
@@ -401,9 +400,9 @@ On by default with the engineering agents. This deployment sets Amazon Bedrock's
 
 How: where some native role is granted Fable, a custom resource in VocProcessingStack reads the account's mode in the deployment's region when it is created and whenever one of its properties changes (this switch, a new `-c modelAgreementRetry=<value>`, which runs it again, or a release that changes the deploy sentence, its `notice` property); from `inherit` or `default` it puts `aws_review`; `aws_review`, `none` (an owner's choice of no retention), `provider_data_share` and any mode it does not know are left as found; it reads the mode back (an AccessDenied after five tries 2, 4, 8 and 16 s apart, no wait and no call starting under the run's last 30 s; its client times out at 3 s to connect and 10 s to read, botocore's standard retries, 2 tries in all, its function at 5 minutes; after the property checks nothing fails the deploy, on a Create as on an Update, the lead's ruling of 12-18: a deploy never fails for an optional model, Fable stays refused by name and the notice says why, only what is known, the call named: a put refused with `AccessDeniedException` (the role's policy, an SCP or a permissions boundary denies it) or `ValidationException` (the region or account refused aws_review), also when denied and not tried again for time, records the mode found and the code, `putRefused`, its notice "Not set: the put was refused (‹code›): ‹cause›; left as found: ‹mode›. Fable stays refused: set it yourself, then re-read; or deploy with -c engineeringFableRetention=false to stop the attempt. Run your usual full deploy (…)" (the switch off never makes Fable run; readiness's failing `bedrock_models` fix then always says to choose another model) (or "the put was denied (‹code›) and not tried again (‹N› s left)"); any other failure of a put that was sent may have taken effect, `put` `unknown`, "Outcome unknown: the put of aws_review failed (the put: ‹why›) and may have taken effect; recorded as unknown. Fable stays refused until a re-read records aws_review: …"; a put not sent "Not done (the put was not tried: …) …"; after a put, a read-back that gave another mode "aws_review was set; the read-back gave ‹mode› (‹why›); recorded as ‹mode›. Fable stays refused: …", one that did not complete "aws_review was set; the read-back did not complete (‹why›); recorded as unknown. …"; a missing SDK operation "Not done (the SDK has no ‹operation›); recorded as unknown. Fable stays refused: ship a boto3 and botocore that know it (lambda/layers/bedrock-sdk-deps/README.md)."; any other failure "Not done (the ‹read / read-back / client›: ‹why›); recorded as ‹mode›. …", or, when the last read was aws_review, "…recorded as aws_review, as last read: Fable runs. …"; it records `unknown` unless the read-back completed or the last read was aws_review, so each notice is true of what readers decide; each of these with `agreement` `NOT_TRIED`; so a rollback never sticks in UPDATE_ROLLBACK_FAILED) and, where the mode is `aws_review`, accepts Fable 5.2's model agreement when it is not accepted (best effort: a failed agreement is reported, never a failed deploy); with `false` it only reads (a read that fails records `unknown`, never a failed deploy), and its role holds the two reads alone; a stack delete changes nothing, and a rolled-back deploy keeps the mode it set (CloudTrail's `PutAccountDataRetention` event is the lasting record of the change); a deploy that turns the switch off and then rolls back runs it again with the switch on (an Update), which puts aws_review from inherit or default, or, if that fails, records what the rule above says instead of failing the rollback.
 
-AWS's extra retention and review apply only to Fable's calls; but under aws_review Bedrock invokes only models that support the mode (botocore's own words: "A model must support this mode to be invoked under it."), so every model invoked in the account and region, by any application, must support it: of this deployment's, the Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web search surface's GPT models (granted while the web reviews plugin is enabled, which it is by default) were checked in us-west-2 on 2026-12-23 (openai.gpt-5.6-luna, gpt-5.6-terra and gpt-5.4 on bedrock-mantle's Responses API; gpt-5.5 and gpt-5.6-sol, which bedrock-mantle does not serve in us-west-2, on Converse); Nova Sonic (the voice personas) was checked in us-east-1 on 2026-12-23, where the Claude models, Fable 5.2 and the embedder answered too (all answered; the checks are `AWS_REVIEW_CHECKED` in voc-datalake/lib/stacks/engineering-fable-retention.ts, which, with AWS_REVIEW_NOT_CHECKED, a test holds to every model the deployment grants; AWS_REVIEW_NOT_CHECKED is empty since; a model counts as checked by its check, and as the mode is per account and region the synth warns, `voc:awsReviewUnchecked:region`, wherever the deployment's region is no check's region). Not checked: the deployment's own `-c customModels`, other applications' models, and a model added to a feature's list before its own check; wherever the retention resource is, switched on or off, the synth warns of each such feature it deploys (`voc:awsReviewUnchecked:webSearch`, `:voicePersonas`, `:customModels`).
+AWS's extra retention and review apply only to Fable's calls; but under aws_review Bedrock invokes only models that support the mode (botocore's own words: "A model must support this mode to be invoked under it."), so every model invoked in the account and region, by any application, must support it: of this deployment's, the Claude models, Fable 5.2, the image model and the embedder were checked in us-west-2 on 2026-12-18; the web search surface's GPT models (granted while the web reviews plugin is enabled, which it is by default) were checked in us-west-2 on 2026-12-23 (openai.gpt-5.6-luna, gpt-5.6-terra and gpt-5.4 on bedrock-mantle's Responses API; gpt-5.5 and gpt-5.6-sol, which bedrock-mantle does not serve in us-west-2, on Converse); Nova Sonic (the voice personas) was checked in us-east-1 on 2026-12-23, where the Claude models, Fable 5.2 and the embedder answered too (all answered; the checks are `AWS_REVIEW_CHECKED` in voc-datalake/lib/stacks/engineering-fable-retention.ts, which, with AWS_REVIEW_NOT_CHECKED, a test holds to every model the deployment grants; AWS_REVIEW_NOT_CHECKED is empty since; a model counts as checked by its check, and as the mode is per account and region the synth warns, `voc:awsReviewUnchecked:region`, wherever the deployment's region is no check's region). Not checked: other applications' models, and a model added to a feature's list before its own check; wherever the retention resource is, switched on or off, the synth warns of each such feature it deploys (`voc:awsReviewUnchecked:webSearch`, `:voicePersonas`).
 
-Until such a model is checked, the safe choices are, for the web search surface, the web reviews plugin disabled (`pluginStatus.web_reviews` false in cdk.context.json), `-c voicePersonas=false` for the voice personas, and, for your own models, drop them from `-c customModels`. `-c engineeringFableRetention=false` only stops this deployment setting the mode (Fable on Amazon Bedrock is then refused by name unless the account is already set; Fable on Kiro does not depend on it): an account already at aws_review (set by an earlier deploy with the switch on, by hand, or by another deployment or application) keeps it, and its unchecked models may be refused there. Turning the switch off later leaves aws_review as it is; so does turning the engineering agents off, or every role to Kiro, which removes the resource (a stack's delete changes nothing) and its warning: the way back below applies.
+Until such a model is checked, the safe choices are, for the web search surface, the web reviews plugin disabled (`pluginStatus.web_reviews` false in cdk.context.json), and `-c voicePersonas=false` for the voice personas. `-c engineeringFableRetention=false` only stops this deployment setting the mode (Fable on Amazon Bedrock is then refused by name unless the account is already set; Fable on Kiro does not depend on it): an account already at aws_review (set by an earlier deploy with the switch on, by hand, or by another deployment or application) keeps it, and its unchecked models may be refused there. Turning the switch off later leaves aws_review as it is; so does turning the engineering agents off, or every role to Kiro, which removes the resource (a stack's delete changes nothing) and its warning: the way back below applies.
 
 To set it back: only where this deployment set it, which the run that set it says (its `FableRetentionPut` output `true`, its `FableRetentionNotice` the sentence above), never where the account's owner chose aws_review; and first check the other applications' and deployments' models in the account and region, since the mode is account-wide in the region: Fable then stops for every deployment there (one whose record still says aws_review has its Fable calls refused by Bedrock until it re-reads, then refuses Fable by name). The mode it had is `inherit` or `default` (the resource puts aws_review from those alone): the `modeFound` of the "Data retention in ‹region›: {…}" line in the retention function's log group (its name contains `FableRetentionLambdaLogs`) of the run that set it, kept one month (and, with `-c protectData=false`, deleted with the stack); `FableRetentionModeFound` shows it only until a later deploy runs the resource again, which then shows what that run found; past both, which of the two to put is the owner's choice. Put it with Bedrock's `PutAccountDataRetention` (whether it takes `inherit` is not checked yet: a refusal leaves aws_review), then re-read with the switch off: your usual full deploy (`npm run deploy:infra` with the same `-c` flags) with a new `-c modelAgreementRetry=<value>` and `-c engineeringFableRetention=false`, and keep `-c engineeringFableRetention=false` on every later deploy (switched on, the next deploy puts aws_review again). CloudTrail's `PutAccountDataRetention` event dates the change. The effect of `aws_review`: [Fable 5.2 and the data retention](autonomous-engineering.md#fable-52-and-the-data-retention-761400).
 
@@ -2821,12 +2820,9 @@ differs from what is stored; saving a model whose last test was not *Available*
 models** runs the test for every allowlisted model one at a time and shows a
 table with each model's status, latency and tokens-per-minute quota (the quota
 column is filled before any test from `GET /settings/model/capacity`, which reads
-Service Quotas and calls no model). A model of your own (`-c customModels`) also has
-**Check JSON** and **Check tools**: `POST /settings/model/test` takes `probe: basic | json |
-tools` (basic by default; json and tools for a Claude or custom model), answered
-`probe_failed` when the model replies but not as asked
-([Bring your own model](#bring-your-own-model--c-custommodels)). Check tools of a model that may serve chat (every
-Claude model, a custom model declaring `chat`) is sent through ConverseStream, as the assistant sends tools, so the
+Service Quotas and calls no model). `POST /settings/model/test` also takes `probe: basic | json | tools` (basic by
+default; json and tools for a Claude model), answered `probe_failed` when the model replies but not as asked. Check
+tools of a model that may serve chat (every Claude model) is sent through ConverseStream, as the assistant sends tools, so the
 Settings API's role holds `bedrock:InvokeModelWithResponseStream` beside `bedrock:InvokeModel` on every model it may
 test.
 
@@ -2885,8 +2881,7 @@ model). Each model has a `line` (Opus, Sonnet, Haiku, Fable, GPT) and a `rank` i
 the next: `shared/model_config.py`); a pick that stopped passing falls to its surface default's line, newest first, so
 enrichment stays on a Haiku and the prototype on an Opus, then to the capacity fallback's usable models; the answer
 says what it falls to (`fallback`, and the check's words to an administrator only; a legacy global pick's or the
-pinned default's `to` is the default surface's, each surface's own its `default_id`). A model of your own (`-c
-customModels`) is never checked and says so.
+pinned default's `to` is the default surface's, each surface's own its `default_id`).
 
 Every model resolution (`get_active_model_id`; a job that sends its own request, the persona importer's, say,
 resolves with `call=True`, so its fall, and with nothing usable its refusal, is counted once per call) and every `converse()` call read the check with their model
@@ -3090,94 +3085,6 @@ the manifests' `infrastructure.ingestor.webSearch`).
 - **IAM.** The settings role holds `bedrock-mantle:CreateInference` on
   `arn:aws:bedrock-mantle:us-east-1:<account>:project/default` only, and only while the plugin is enabled
   (`lib/stacks/api-marketplace.ts` `grantWebSearchModelProbe`); nothing of `bedrock-websearch:*`.
-
-### Bring your own model (`-c customModels`)
-
-A deployment under a data-processing agreement can make the AI surfaces use models its owner approved: a Bedrock model
-in the app Region, a system inference profile, or a model of its own brought in with Custom Model Import. They are
-added to the picker beside the Claude allowlist, never instead of it, and everything stays inside AWS (no external
-endpoint). Off by default: without the key no template changes. With the engineering agents, the Bedrock data
-retention resource can set the account's mode in the region to `aws_review` (`engineeringFableRetention`, above), and
-under it Bedrock invokes only models that support the mode: nothing checks your own models against it (the synth
-warns, `voc:awsReviewUnchecked:customModels`, naming each one no check answered, with the switch on or off), so invoke
-each once under `aws_review` in a test account before you list it, or drop them from `-c customModels`.
-`-c engineeringFableRetention=false` only stops this deployment setting the mode: an account already at aws_review
-keeps it, and your models may be refused there (setting it back, and when that is safe: `engineeringFableRetention`,
-above).
-
-```bash
-npm run deploy:infra -- -c customModels='[
-  {"key":"llama33","id":"us.meta.llama3-3-70b-instruct-v1:0","label":"Llama 3.3 70B","kind":"bedrock",
-   "surfaces":["documents","utility"],"eu":false,"regions":["us-east-1","us-east-2","us-west-2"],"contextWindow":128000,
-   "capabilities":{"tools":false,"documents":false,"json":true,"temperature":true},"price":{"in":0.72,"out":0.72}},
-  {"key":"ours","id":"arn:aws:bedrock:us-west-2:111111111111:imported-model/abc123def456","label":"Our model",
-   "kind":"imported","surfaces":["enrichment"],"eu":false,"maxOutputTokens":2048,"contextWindow":8192,
-   "capabilities":{"tools":false,"documents":false,"json":true,"temperature":false},"price":{"in":0.5,"out":1.5}}
-]'
-```
-
-(The prices above are placeholders: put your model's own, from the Bedrock pricing page or your Custom Model Import
-bill.) Each entry, checked at synth (`lib/utils/custom-models.ts`; a bad entry fails the synth with its reason):
-
-| Field | Required | Meaning |
-|---|---|---|
-| `key` | yes | A lower-case letter, then 1 to 23 lower-case letters or digits; unique |
-| `id` | yes | `bedrock`: a model id (`amazon.nova-pro-v1:0`, invoked in the app Region) or a system inference-profile id (`global.`, `eu.`, `us.` …). `imported`: the imported model's ARN, in the deployment's account and app Region |
-| `label` | yes | The name the picker shows (up to 60 characters) |
-| `kind` | yes | `bedrock` or `imported` |
-| `surfaces` | yes | The picker surfaces it may serve: `chat`, `documents`, `prototype`, `enrichment`, `utility`, `memory`, `agent_orchestrator`, `agent_worker`, `agent_reviewer`, `agent_persona` |
-| `eu` | yes | `true` claims EU residency: then it must be an `eu.` profile or an in-Region or imported model in an EU Region |
-| `capabilities` | yes | `tools` (takes tool definitions: required for `chat` and `agent_worker`; `chat` streams its tool calls, so a chat model must take tools on ConverseStream, which **Check tools** tests for any model that may serve chat), `documents` (reads document and image blocks), `json` (returns strict JSON when asked: required for every surface but `chat` and `prototype`), `temperature` (takes the parameter) |
-| `price` | yes | `in` and `out`, USD per million input and output tokens: the cost rollup and the cost page price its tokens with it. An imported model's figure is an estimate, its cost lines `complete: false`: Custom Model Import bills the model's active copies (Custom Model Units by 5-minute windows), not its tokens, so set the price you convert to |
-| `regions` | for a geographic profile other than `eu.`; optional for an `eu.` one | The profile's destination Regions (`aws bedrock get-inference-profile --inference-profile-identifier <id> --query 'models[].modelArn'`); must include the app Region. An `eu.` profile without it is granted the Regions Claude's `eu.` profiles route to (`EU_PROFILE_DESTINATION_REGIONS`); with it, its own, EU Regions only |
-| `contextWindow`, `maxOutputTokens` | no | Its input window and output cap in tokens (32,000 and 4,096 when absent): prompts are sized to the first (the feedback a document is written from takes at most half of what the prompts leave), `maxTokens` capped at the second; an answer cut at its output cap is continued only while the prompt, the answer so far and the next turn fit the window, then kept as it is (truncated). A model serving `documents` needs a window of at least 16,000 |
-
-Refused at synth: provisioned throughput (`provisioned-model/` ARNs: a fixed cost), a fine-tuned custom model
-(`custom-model/`, which needs provisioned throughput or a deployment), an application inference profile, an id of the
-Claude or web search allowlist, a model in another Region (an imported model's ARN names the app Region), more than
-four models or a registry over 1,200 characters (it is in the environment of every Lambda that calls a model, which
-AWS caps at 4 KB). **Residency:** under `-c inferenceScope=eu` every custom model needs `"eu": true`, and a `global.`
-or `us.` profile is refused ([eu-deployment.md](eu-deployment.md#your-own-models)).
-
-**What the app does with one:**
-
-- **The picker.** Administration → AI models lists the custom models of a surface under **Your models**
-  (`GET /settings/model` → `custom_models`). To anyone but an administrator an imported model is its `key` and `label`
-  only (its id is an ARN naming the account and the Region), and so is a surface's pick of it; an
-  administrator, who saves and tests the picks, is sent its ARN. What every reader sees names it by its key: the
-  assistant's `assistant.context` `model` and RUN_FINISHED usage, and a persona's, a revised document's and a form
-  Report's model. Only a per-surface pick can name one: the pick
-  for all surfaces, the deployment's default, the e2e test users' model and the capacity fallback stay Claude. A pick
-  whose model is later removed from the registry falls back to the surface default, and the settings and inference
-  logs say so. For the
-  model a surface resolves to, the card shows a **Your model** badge (and EU residency), where its inference runs
-  ("Runs in eu-central-1 · imported model"), its price, a note that the prompts are tuned for Claude and, for an
-  imported model, that its first request after a pause can take tens of seconds or minutes (Custom Model Import
-  scales to zero).
-- **The requests** (`lambda/shared/converse.py`, `lambda/stream/src/bedrock/custom-models.ts`): no `thinking` field
-  and no service tier (the memory surface's Flex is Claude's), `temperature` only when it takes one, `maxTokens` capped at its `maxOutputTokens`, an instruction to answer JSON
-  without prose or a fence when it returns JSON, no Claude `citations` on a document, and no document or image block
-  unless it reads them (that request, or the assistant's turn with an attachment, goes to the surface's built-in
-  Claude default). The manual import's Anthropic-format call always uses Claude.
-- **Not offered:** the engineering harness (Claude's adaptive thinking), the persona avatars and the memory
-  embeddings, which pick no model; the web search surface keeps its own GPT models.
-- **IAM** (`lib/utils/claude-model-grant.ts`): `bedrock:InvokeModel` (and `InvokeModelWithResponseStream` where the
-  role streams) on exactly each model's ARNs, in the stack's shared Claude policies: an in-Region or imported model
-  by its ARN, a `global.` profile in the documented three parts, an `eu.` profile through the profile in each Region
-  of `EU_PROFILE_DESTINATION_REGIONS`, another geographic profile in each declared Region. No `foundation-model/*`, no
-  Region wildcard, no provisioned-throughput action; each policy is checked against the 6,144-character quota at
-  synth. The engineering runtime's roles attach a Claude-only copy and never see a custom model.
-- **Access:** the deploy accepts no agreement for a custom model: enable its access in the Bedrock console (or
-  import it) first. Test it from its row: **Test** (any answer), **Check JSON** (the answer must be the object
-  `{"ok": true}`) and **Check tools** (it must call the check's one tool); `probe_failed` when it answers otherwise.
-  Its tokens-per-minute quota is not read (the Service Quotas names read are Anthropic's).
-
-At the time of writing (2026-11-21), Custom Model Import answered `ListImportedModels` in us-east-1, us-east-2,
-us-west-2 and eu-central-1 and refused it in eu-west-1, eu-west-2, eu-west-3 and eu-north-1. The Regions change: check
-yours on the AWS page [Supported Regions and models for Custom Model Import](https://docs.aws.amazon.com/bedrock/latest/userguide/model-customization-import-model.html)
-before planning an imported model.
-External, OpenAI-compatible endpoints and SageMaker endpoints are not supported. The custom models are the deployment's
-(`-c customModels`); a workspace picks among them per surface like any other model (its own picks, 8.00.00).
 
 ### Model Capacity Fallback
 

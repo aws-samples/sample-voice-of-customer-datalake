@@ -221,7 +221,6 @@ Common deploy options, passed as `-c <key>=<value>` (for example `npm run deploy
 | `inboundEmailDomain=<host>` | Receive feedback by email ([Email Inbox](docs/email-intake.md)) |
 | `deploymentPrefix=<letter>` | Run a second, independent copy in the same account and region |
 | `defaultModelId=<model id>` | Pin every AI surface but the product extract to one allowlisted model |
-| `customModels=<JSON>` | Offer up to four Bedrock models, inference profiles or imported models of your own on the AI surfaces each declares ([Deployment Guide](docs/deployment.md#bring-your-own-model--c-custommodels)) |
 | `performanceTier=true` | Turn on every paid option at once: SnapStart, AWS WAF and Cognito Plus, each with a cost of its own and off by default ([Lambda Sizing](docs/lambda-sizing.md#the-performance-tier--c-performancetier)) |
 
 The [Deployment Guide](docs/deployment.md#deploy-options-reference) lists every option.
