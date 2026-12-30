@@ -99,7 +99,7 @@ class TestServiceTier:
         result = converse_detailed('hi', surface='documents')
         assert 'serviceTier' not in client.converse.call_args.kwargs
         assert result == ConverseResult(text='ok', requested_tier=None, resolved_tier=None, flex_fallback=False,
-                                        model_id=_HAIKU, requested_model_id=_HAIKU)
+                                        model_id=_HAIKU, requested_model_id=_HAIKU, stop_reason='end_turn')
 
     def test_surface_default_flex_is_sent_and_resolved(self, flex_client):
         flex_client.converse.return_value = _reply('ok', tier='flex')
@@ -126,7 +126,8 @@ class TestServiceTier:
         assert flex_client.converse.call_args_list[0].kwargs['serviceTier'] == {'type': 'flex'}
         assert flex_client.converse.call_args_list[1].kwargs['serviceTier'] == {'type': 'default'}
         assert result == ConverseResult(text='ok', requested_tier='flex', resolved_tier='default', flex_fallback=True,
-                                        model_id=_FLEX_CAPABLE, requested_model_id=_FLEX_CAPABLE)
+                                        model_id=_FLEX_CAPABLE, requested_model_id=_FLEX_CAPABLE,
+                                        stop_reason='end_turn')
         assert len(emitted) == 1
         assert emitted[0]['name'] == 'FlexFallback'
         assert emitted[0]['dimensions'] == {'Surface': 'memory'}
@@ -188,7 +189,7 @@ class TestFlexCapability:
         assert client.converse.call_count == 1
         assert client.converse.call_args.kwargs['serviceTier'] == {'type': 'default'}
         assert result == ConverseResult(text='ok', requested_tier='flex', resolved_tier='default', flex_fallback=False,
-                                        model_id=_HAIKU, requested_model_id=_HAIKU)
+                                        model_id=_HAIKU, requested_model_id=_HAIKU, stop_reason='end_turn')
         assert emitted == []
         assert [r for r in converse_logs.records if r.levelno >= logging.WARNING] == []
 

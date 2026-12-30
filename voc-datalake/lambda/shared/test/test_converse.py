@@ -677,6 +677,19 @@ class TestConverseAutoContinuation:
         assert result == 'xxx'
 
     @patch('shared.converse.get_bedrock_client')
+    def test_the_result_carries_the_last_turns_stop_reason(self, mock_get_client):
+        """8.00.00: a strict-JSON caller that turns continuation off reads 'max_tokens' as cut off (document_review)."""
+        mock_client = MagicMock()
+        mock_client.converse.return_value = self._resp('{"stance": "mi', stop_reason='max_tokens')
+        mock_get_client.return_value = mock_client
+
+        from shared.converse import converse_detailed
+        result = converse_detailed('Review it', step_name='document_persona_review', max_continuations=0)
+
+        assert (result.text, result.stop_reason) == ('{"stance": "mi', 'max_tokens')
+        mock_client.converse.assert_called_once()
+
+    @patch('shared.converse.get_bedrock_client')
     def test_no_continuation_on_normal_stop(self, mock_get_client):
         """A normal end_turn does not trigger any continuation."""
         mock_client = MagicMock()
