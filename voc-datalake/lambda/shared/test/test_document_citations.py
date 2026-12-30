@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import Collection
 
 import pytest
 from hypothesis import given
@@ -94,7 +95,7 @@ _REFERENCE = re.compile(
     r'(?P<lead>[ \t]*)\[\s*reviews?\s*(?:#\s*)?(?P<numbers>\d+(?:\s*(?:,|and|&)\s*(?:#\s*)?\d+)*)\s*\]', re.IGNORECASE)
 
 
-def _reference(text: str, reviews: tuple[str, ...], allowed: set[str]) -> str:
+def _reference(text: str, reviews: tuple[str, ...], allowed: Collection[str]) -> str:
     def replace(match: re.Match[str]) -> str:
         digits = ''.join(char if char.isdecimal() else ' ' for char in match.group('numbers'))
         ids = dict.fromkeys(reviews[n - 1] for n in map(int, digits.split()) if 1 <= n <= len(reviews))

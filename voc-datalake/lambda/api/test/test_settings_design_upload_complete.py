@@ -6,7 +6,6 @@ client the same, tenet 4): it checks the file is in the bucket (one HEAD), then 
 there is a 409 ``not_uploaded`` with the reference marked failed and its reason, never left "Reading…", and no worker
 started. Against a moto table and bucket."""
 from collections.abc import Iterator
-from contextlib import contextmanager
 from typing import Any, NamedTuple
 from unittest.mock import MagicMock, patch
 
@@ -32,14 +31,19 @@ class Doubles(NamedTuple):
 
 
 @pytest.fixture
-def doubles() -> Iterator[Doubles]:
-    with contextmanager(settings_aggregates)():  # the moto aggregates table, which the handler reads itself
-        bucket = boto3.client('s3', region_name='us-east-1')
-        bucket.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
-        with patch.object(settings_handler, 'get_s3_client', return_value=bucket), \
-                patch.object(settings_handler, 'invoke_lambda_async') as started, \
-                patch.dict('os.environ', {'AWS_LAMBDA_FUNCTION_NAME': 'voc-settings-api'}):
-            yield Doubles(bucket, started)
+def aggregates() -> Iterator[Any]:
+    """The moto voc-aggregates the handler reads (and, inside it, the moto bucket below)."""
+    yield from settings_aggregates()
+
+
+@pytest.fixture
+def doubles(aggregates: Any) -> Iterator[Doubles]:  # noqa: ARG001 - the moto table and its mock_aws, by its name
+    bucket = boto3.client('s3', region_name='us-east-1')
+    bucket.create_bucket(Bucket=settings_handler.RAW_DATA_BUCKET)
+    with patch.object(settings_handler, 'get_s3_client', return_value=bucket), \
+            patch.object(settings_handler, 'invoke_lambda_async') as started, \
+            patch.dict('os.environ', {'AWS_LAMBDA_FUNCTION_NAME': 'voc-settings-api'}):
+        yield Doubles(bucket, started)
 
 
 def _call(api_gateway_event, lambda_context, method: str, path: str, body: dict | None = None):
