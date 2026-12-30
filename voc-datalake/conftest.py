@@ -1,15 +1,15 @@
 """Session-wide pytest hooks and the suite clock for both test trees (lambda/ and plugins/).
 
 Per-tree environment and fixtures live in lambda/conftest.py and plugins/conftest.py; this file
-keeps only what every tree shares: the X-Ray socket clean-up, the midday clock and one botocore data loader
-(suite_botocore.py).
+keeps only what every tree shares: the X-Ray socket clean-up, the midday clock, one botocore data loader
+and moto's stubber in every botocore session (suite_botocore.py).
 """
 import os
 import socket
 import sys
 
 import pytest
-from suite_botocore import share_botocore_loader
+from suite_botocore import share_botocore_loader, stub_sessions_with_moto
 from suite_clock import publish_midday, suite_midday
 
 try:
@@ -47,6 +47,7 @@ def pytest_configure(config: pytest.Config) -> None:
     traveller.start()
     config.stash[_TRAVELLER] = traveller
     share_botocore_loader()
+    stub_sessions_with_moto()
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
