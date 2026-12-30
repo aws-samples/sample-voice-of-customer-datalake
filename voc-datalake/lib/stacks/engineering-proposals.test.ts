@@ -13,9 +13,10 @@ import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { policiesAttachedTo } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { REPO_PARTITIONS } from '../test-support/engineering-supervisor-statements';
 import {
-  PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS, REPOSITORY_MEMORY_PARTITIONS,
-  ROLE_MEMORY_PARTITIONS, RUN_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
+  KNOWLEDGE_DRAFT_PUTS, KNOWLEDGE_DRAFT_UPDATES, PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS,
+  REPOSITORY_MEMORY_PARTITIONS, ROLE_MEMORY_PARTITIONS, RUN_PARTITIONS, SCORECARD_PARTITIONS, SKILL_PARTITIONS,
 } from './engineering-proposals';
 
 const StatementSchema = z.looseObject({
@@ -37,6 +38,8 @@ const actionsOf = (statement: Statement): string[] => [statement.Action].flat().
 const partitionsOf = (statement: Statement): string[] =>
   [statement.Condition?.['ForAllValues:StringLike']?.['dynamodb:LeadingKeys'] ?? []].flat().map(String);
 const LEARNING = [SKILL_PARTITIONS, ROLE_MEMORY_PARTITIONS, SCORECARD_PARTITIONS, REPOSITORY_MEMORY_PARTITIONS];
+/** (8.00.00, the PR #606 review, cdk-04) and a run's knowledge drafts, in the repositories' partitions. */
+const WRITTEN = [...LEARNING, ...REPO_PARTITIONS];
 const WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
 
 describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
@@ -102,12 +105,29 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       }]);
     });
 
-    it('deletes nothing, and writes no partition but the learning loop\'s', () => {
+    it('deletes nothing, and writes no partition but the learning loop\'s and the knowledge drafts\'', () => {
       const writes = writer().filter((statement) => actionsOf(statement).some((action) => WRITES.includes(action)));
       expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:DeleteItem');
       expect(writes.flatMap(actionsOf)).not.toContain('dynamodb:BatchWriteItem');
-      for (const statement of writes) expect(LEARNING).toStrictEqual(expect.arrayContaining(partitionsOf(statement)));
+      for (const statement of writes) expect(WRITTEN).toStrictEqual(expect.arrayContaining(partitionsOf(statement)));
       expect(writes.every((statement) => partitionsOf(statement).length > 0)).toBe(true);
+    });
+
+    it('(review cdk-04) writes a run\'s knowledge drafts with their attributes alone: counters moved, never an acceptance', () => {
+      const bySid = (sid: string) => writer().find((statement) => statement.Sid === sid);
+      expect([bySid('ProposalKnowledgeReads'), bySid('ProposalKnowledgeDrafts'), bySid('ProposalKnowledgeCounters')]
+        .map((statement) => [statement?.Action, statement?.Condition])).toStrictEqual([
+        ['dynamodb:GetItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } }],
+        ['dynamodb:PutItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': KNOWLEDGE_DRAFT_PUTS } }],
+        ['dynamodb:UpdateItem', { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'versions', 'drafted', 'failed'] },
+          StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] } }],
+      ]);
+      const decided = ['accepted_version', 'accepted_digest', 'accepted_ids', 'decided_by', 'rendering_digest',
+        'approved_version', 'approved_by', 'approved_at'];
+      expect([...KNOWLEDGE_DRAFT_PUTS, ...KNOWLEDGE_DRAFT_UPDATES].filter((name) => decided.includes(name)))
+        .toStrictEqual([]);
     });
 
     it('uses the stack\'s key through DynamoDB, for voc-engineering only, and reads a workspace\'s status', () => {

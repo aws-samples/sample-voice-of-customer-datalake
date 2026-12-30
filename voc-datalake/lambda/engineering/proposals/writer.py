@@ -1,8 +1,9 @@
 """voc-engineering-proposals' one function (8.00.00, G155): a learning loop's write, made with the stores' own code.
 
 The engineering runtime holds no write on the skills' (``WS#<ws>#SKILL#…``), the roles' lessons'
-(``WS#<ws>#AMEM#ROLE#…``), the scorecards' (``WS#<ws>#SCORE#…``) or (8.00.00) the repositories' memories
-(``WS#<ws>#AMEM#REPO#…``) partitions: it asks this writer, which takes only the operations of ``wire.OPS`` and makes
+(``WS#<ws>#AMEM#ROLE#…``), the scorecards' (``WS#<ws>#SCORE#…``), (8.00.00) the repositories' memories
+(``WS#<ws>#AMEM#REPO#…``) or (the PR #606 review, cdk-04) the repositories' knowledge drafts (``WS#<ws>#REPO#…``:
+proposals/knowledge_writes.py) partitions: it asks this writer, which takes only the operations of ``wire.OPS`` and makes
 each with the store's own method, so every check the store runs runs here, on the writer's side of the boundary. What
 the writer adds:
 
@@ -36,6 +37,7 @@ from engineering.coach.proposer import COACH_KIND
 from engineering.connectors.identity import current_ws
 from engineering.learning.retrospective import RunRecord
 from engineering.learning.scorecard import ScorecardStore
+from engineering.proposals.knowledge_writes import KNOWLEDGE_WRITES, run_connection
 from engineering.proposals.wire import (
     LESSON,
     OPS,
@@ -55,14 +57,9 @@ from engineering.proposals.wire import (
     text,
     whole,
 )
-from engineering.rows import run_pk, string_attr
 from engineering.runtime.interface import RuntimeRefused, check_run_id
 from engineering.skills.store import SkillStore
 from engineering.workspace_fence import NOT_ACTIVE_MESSAGE, workspace_open
-
-#: The run row's attributes the ``repo_memory`` op reads (its own run id and connection), the only ones the writer's
-#: role may ask for on a run's ``META`` (lib/stacks/engineering-proposals.ts, ``ProposalRunConnection``).
-RUN_META_ATTRIBUTES: Final = ('run_id', 'connection')
 
 
 def _utc_now() -> datetime:
@@ -119,19 +116,6 @@ def _scorecard_human(request: Mapping[str, Any], client: Any, table: str,
     return {'ok': True, 'written': written}
 
 
-def _run_connection(client: Any, table: str, ws: str, run_id: str) -> str | None:
-    """The connection the run's own row (``WS#<ws>#RUN#<run>`` / ``META``, runtime/runs.py) names, read consistently
-    and projected to the two attributes IAM lets this role read there (``RUN_META_ATTRIBUTES``); None when there is no
-    such run, or the row names another run (the broker's rule, connectors/records.py ``run``)."""
-    item = client.get_item(TableName=table, Key={'pk': {'S': run_pk(ws, run_id)}, 'sk': {'S': 'META'}},
-                           ConsistentRead=True, ProjectionExpression='#r, #c',
-                           ExpressionAttributeNames={'#r': RUN_META_ATTRIBUTES[0], '#c': RUN_META_ATTRIBUTES[1]}
-                           ).get('Item')
-    if item is None or string_attr(item, 'run_id') != run_id:
-        return None
-    return string_attr(item, 'connection')
-
-
 def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
                  now: Callable[[], datetime]) -> dict[str, Any]:
     args = repo_memory_arguments(request)
@@ -142,7 +126,7 @@ def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
     # (the owner's decision of 2026-12-26) The run is this workspace's and started on the request's connection, read
     # from its own row before anything is written: a request cannot write one repository's memory as another
     # repository's run.
-    if _run_connection(client, table, text(request, 'ws'), args['run_id']) != args['connection']:
+    if run_connection(client, table, text(request, 'ws'), args['run_id']) != args['connection']:
         raise ProposalRefused("a repository memory is written by a run of that connection")
     # A repository's memories only: no person memory is written here, so no user is looked up.
     store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
@@ -154,7 +138,7 @@ def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
 #: Each operation's write (test_writer.py holds its keys equal to ``wire.OPS``).
 WRITES: Final[Mapping[str, Callable[[Mapping[str, Any], Any, str, Callable[[], datetime]], dict[str, Any]]]] = {
     SKILL: _skill, LESSON: _lesson, SCORECARD: _scorecard, SCORECARD_HUMAN: _scorecard_human,
-    REPO_MEMORY: _repo_memory,
+    REPO_MEMORY: _repo_memory, **KNOWLEDGE_WRITES,
 }
 
 

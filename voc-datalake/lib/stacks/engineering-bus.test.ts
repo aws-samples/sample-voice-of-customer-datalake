@@ -13,7 +13,7 @@ import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import { ENGINEERING_DLQ_BASE_NAME, ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
-import { ENGINEERING_API_DETAIL_TYPES, ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
+import { ENGINEERING_API_DETAIL_TYPES, ENGINEERING_REPORTS_FUNCTION_BASE_NAME, OTHERS_ROWS } from './engineering-bus';
 import { MEMORY_SIZES } from '../sizing/policy';
 import {
   AGENT_ROLE_NAME_PATTERN_JOIN, ENGINEERING_OFF, functionRoleId, functionStatements as statementsOf, functionUrlAuthTypes,
@@ -184,6 +184,24 @@ describe('the engineering bus', () => {
         // (8.00.00: every scope's: `default` and any one workspace id's exact shape)
         Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#SPEND#20??-??',
           `WS#${ONE_WORKSPACE}#SPEND#20??-??`, 'WS#default#BUDGET#20??-??', `WS#${ONE_WORKSPACE}#BUDGET#20??-??`] } },
+      })).toHaveLength(1);
+    });
+
+  it.each(['ReportsRole', 'RouterRole'])(
+    '(review cdk-04) denies %s every write of the learning rows and of the rows other code trusts', (role) => {
+      const writes = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
+      expect(policiesWithStatement(template('on'), role, {
+        Sid: 'DenyLearningWrites', Effect: 'Deny', Action: writes,
+        Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*',
+          'WS#*#REACTFAIL#*'] } },
+      })).toHaveLength(1);
+      // The repositories' (counters with an acceptance or an approval, drafts), a run's routing rows, the broker's
+      // write claims and host-write audit rows, the cache writer's claims.
+      expect(OTHERS_ROWS).toStrictEqual(['WS#*#REPO#*', 'RUN_SCOPE#*', 'RUN_SCOPES', 'WS#*#WRITES#*', 'WS#*#DOCS#*',
+        'WS#*#CACHE#*']);
+      expect(policiesWithStatement(template('on'), role, {
+        Sid: 'DenyOthersRowWrites', Effect: 'Deny', Action: writes,
+        Condition: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': OTHERS_ROWS } },
       })).toHaveLength(1);
     });
 

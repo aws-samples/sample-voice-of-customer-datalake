@@ -233,6 +233,8 @@ export class EngineeringBus extends Construct {
     const role = workerRole(this, 'ReportsRole');
     props.engineeringTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem');
     denyCostRows(role, props.engineeringTable);
+    denyLearningWrites(role, props.engineeringTable);
+    denyOthersRows(role, props.engineeringTable);
     const bucket = props.workspaceBucket;
     // No ListBucket: a key the board recorded may name an object its agent never wrote (a failed attempt), which S3
     // then answers 403, not 404; the builder may read every runs' key, so it reads that denial as missing and logs it
@@ -303,6 +305,8 @@ export class EngineeringBus extends Construct {
     const role = workerRole(this, 'RouterRole');
     props.engineeringTable.grant(role, ...TABLE_ACTIONS);
     denyCostRows(role, props.engineeringTable);
+    denyLearningWrites(role, props.engineeringTable);
+    denyOthersRows(role, props.engineeringTable);
     const delivery = props.uniqueName(ENGINEERING_DELIVERY_FUNCTION_BASE_NAME);
     // By name: the delivery function is the runtime's and is deployed with it, so no construct to grant on.
     this.grantInvokeByName(role, 'EngineeringDelivery', delivery);
@@ -466,7 +470,8 @@ const LEARNING_PARTITIONS = ['WS#*#SKILL#*', 'WS#*#AMEM#*', 'WS#*#SCORE#*', 'WS#
 /**
  * The board reads a session's skill and its task's approved lessons (its `skill` and `memory` ops, 7.50.00) on its
  * table-wide grant; an explicit Deny keeps it from writing any of those rows, so no board bug, nor an agent's request
- * through it, can propose, accept or change a skill version, a memory or a scorecard.
+ * through it, can propose, accept or change a skill version, a memory or a scorecard. (8.00.00, the PR #606 review,
+ * cdk-04) The router's and the report builder's table-wide grants too: neither writes a learning row.
  */
 function denyLearningWrites(role: iam.Role, table: dynamodb.ITable): void {
   role.addToPrincipalPolicy(new iam.PolicyStatement({
@@ -475,6 +480,26 @@ function denyLearningWrites(role: iam.Role, table: dynamodb.ITable): void {
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
     resources: [table.tableArn],
     conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': LEARNING_PARTITIONS } },
+  }));
+}
+
+/**
+ * (8.00.00, the PR #606 review, cdk-04) The rows other code trusts, which the router and the report builder never write:
+ * the repositories' (`WS#<ws>#REPO#…`: the tenets' and packs' counters with an acceptance or an approval, the drafts:
+ * voc-engineering-proposals' and the Agents API's), a run's routing rows (`RUN_SCOPE#<run>`, `RUN_SCOPES`:
+ * shared/engineering_run_scopes.py, the runtime's), the broker's write claims and host-write audit rows
+ * (`WS#<ws>#WRITES#…`, `WS#<ws>#DOCS#…`) and the cache writer's claims (`WS#<ws>#CACHE#…`).
+ */
+export const OTHERS_ROWS = ['WS#*#REPO#*', 'RUN_SCOPE#*', 'RUN_SCOPES', 'WS#*#WRITES#*', 'WS#*#DOCS#*', 'WS#*#CACHE#*'];
+
+/** An explicit Deny of any write to `OTHERS_ROWS`, beside the table-wide grant (as `denyCostRows`). */
+function denyOthersRows(role: iam.Role, table: dynamodb.ITable): void {
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'DenyOthersRowWrites',
+    effect: iam.Effect.DENY,
+    actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
+    resources: [table.tableArn],
+    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': OTHERS_ROWS } },
   }));
 }
 

@@ -567,6 +567,14 @@ def _publish(store: PackStore, connection: str, commit: str, package: str, notes
     return True
 
 
+def _drafting_store(client: Any, table: str, workspace: Any, run_id: str) -> PackStore:
+    """The pack store a run's end drafts with: its rows written by voc-engineering-proposals (the PR #606 review,
+    cdk-04), its objects by this function."""
+    from engineering.proposals.knowledge_stores import ProposingPackStore
+    from engineering.proposals.stores import proposal_writer
+    return ProposingPackStore(client, table, workspace, writer=proposal_writer(client, table), run_id=run_id)
+
+
 def draft_pack_at_end(run_id: str, *, remaining_ms: Callable[[], int] | None = None,
                       at_approval: bool = False) -> PackDrafts:
     """``draft_pack`` on this function's clients (voc-engineering-runtime: its table and its workspace bucket, the
@@ -574,6 +582,6 @@ def draft_pack_at_end(run_id: str, *, remaining_ms: Callable[[], int] | None = N
     deployment names neither. Never raises."""
     return on_run_end_stores(
         run_id, lambda client, table, workspace: draft_pack(
-            run_id, client=client, table=table, workspace=workspace, store=PackStore(client, table, workspace),
+            run_id, client=client, table=table, workspace=workspace, store=_drafting_store(client, table, workspace, run_id),
             remaining_ms=remaining_ms, at_approval=at_approval),
         failed=PackDrafts(FAILED), message='engineering pack: the draft could not start')

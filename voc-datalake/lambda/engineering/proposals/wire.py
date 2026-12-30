@@ -1,6 +1,6 @@
 """The proposal writer's wire (8.00.00, G155): what voc-engineering-runtime sends voc-engineering-proposals, and back.
 
-Five operations, each one store write the learning loop or a flow's memory step makes, and nothing else:
+Ten operations, each one store write the learning loop, a flow's memory step or a run's end makes, and nothing else:
 
 - ``skill``: a coach's proposed version (``SkillStore.propose_version``, an agent's: create-only rows and the
   counter's ``ADD``, never ``HEAD.current_version`` or an existing version);
@@ -9,7 +9,12 @@ Five operations, each one store write the learning loop or a flow's memory step 
 - ``scorecard_human``: a version's create-only human edits row (``ScorecardStore.write_human``);
 - ``repo_memory`` (8.00.00, the owner's decision of 2026-12-26): a flow's memory write of scope ``repo``, what a run
   learned of its repository (``AgentMemoryStore.remember_repository``: each entry a new memory or its next version,
-  create-only, written as the run's step, never a person's memory or a role's).
+  create-only, written as the run's step, never a person's memory or a role's);
+- (8.00.00, the PR #606 review, cdk-04) a run's knowledge drafts, in its repository's partition
+  (proposals/knowledge_writes.py): ``tenets_draft`` (``TenetsStore.draft``), and a pack refresh's four writes,
+  ``pack_count`` (the counter's ``ADD``), ``pack_version`` (the version's row, create-only), ``pack_claim`` (the run's
+  ``KPACKRUN#`` row, create-only) and ``pack_outcome`` (its ``drafted`` or ``failed``): an agent's, never an
+  acceptance or an approval, and the counter rows are only ever moved, never replaced.
 
 A request names its arguments as plain JSON; the writer rebuilds every value through the model's own types, so it
 checks them as a store's caller would. A store's refusal is answered ``{"ok": false, "error": {"type", "message"}}``
@@ -33,7 +38,7 @@ from engineering.agent_memory.model import (
 )
 from engineering.agent_memory.repository import TOPICS, RepositoryEntry, RepositorySaved
 from engineering.agent_memory.store import AgentMemoryConflict, AgentMemoryForbidden, AgentMemoryNotFound
-from engineering.knowledge.store import Actor
+from engineering.knowledge.store import Actor, PackConflict, PackError, PackForbidden, PackNotFound, PackUnavailable
 from engineering.learning.retrospective import ScoreLine
 from engineering.learning.scorecard import SCORE_COUNTS, ScorecardError
 from engineering.skills.model import Benchmark, MadeWith, Reason, Skill, SkillContent, SkillError
@@ -44,7 +49,14 @@ LESSON: Final = 'lesson'
 SCORECARD: Final = 'scorecard'
 SCORECARD_HUMAN: Final = 'scorecard_human'
 REPO_MEMORY: Final = 'repo_memory'
-OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY)
+TENETS_DRAFT: Final = 'tenets_draft'
+PACK_COUNT: Final = 'pack_count'
+PACK_VERSION: Final = 'pack_version'
+PACK_CLAIM: Final = 'pack_claim'
+PACK_OUTCOME: Final = 'pack_outcome'
+#: (8.00.00, review cdk-04) The knowledge drafts' operations (proposals/knowledge_writes.py).
+KNOWLEDGE_OPS: Final = (TENETS_DRAFT, PACK_COUNT, PACK_VERSION, PACK_CLAIM, PACK_OUTCOME)
+OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY, *KNOWLEDGE_OPS)
 #: The longest text a request field carries (a store bounds each value more tightly itself).
 MAX_FIELD: Final = 64_000
 #: The review texts one lesson may cite, at most.
@@ -68,7 +80,7 @@ class ProposalWriterFailed(RuntimeError):
 REFUSALS: Final[Mapping[str, type[Exception]]] = {cls.__name__: cls for cls in (
     SkillError, SkillForbidden, SkillConflict, SkillNotFound,
     AgentMemoryError, AgentMemoryForbidden, AgentMemoryConflict, AgentMemoryNotFound,
-    ScorecardError, ProposalRefused)}
+    ScorecardError, PackError, PackForbidden, PackConflict, PackNotFound, PackUnavailable, ProposalRefused)}
 
 
 # ── reading a request (the writer's side) ───────────────────────────────────

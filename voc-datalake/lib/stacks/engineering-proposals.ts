@@ -23,6 +23,11 @@
  * - `WS#*#SCORE#*`: PutItem (create-only in code);
  * - `WS#*#AMEM#REPO#*`: Query (the scope's heads) and PutItem and UpdateItem (a repository memory's create-only rows
  *   and its head moved up on the revision it was read at, in one transaction; never a person's memory);
+ * - (the PR #606 review, cdk-04) `WS#<scope>#REPO#*` (each scope a grant names): a run's knowledge drafts
+ *   (lambda/engineering/proposals/knowledge_writes.py: a tenets draft and a pack refresh's rows): GetItem (the counters
+ *   read), PutItem of a draft's attributes alone (create-only in code: never a counter row) and UpdateItem of the
+ *   counters' `versions` and the run's row's `drafted` and `failed` alone (`dynamodb:Attributes`), so it never writes an
+ *   acceptance or an approval; the runtime's role writes nothing there;
  * - `WS#*#RUN#*`: GetItem of `run_id` and `connection` alone (`ProposalRunConnection`: `dynamodb:Attributes`, a named
  *   projection), the run's own `META` a `repo_memory` write is refused without: the run must be the request's and of
  *   the request's connection (writer.py `_run_connection`);
@@ -40,6 +45,8 @@ import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { Construct } from 'constructs';
 
 import { tableKeyStatement } from '../utils/dynamodb-key-grant';
+import { engineeringKeysOf } from './core-buckets';
+import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
@@ -59,9 +66,14 @@ export const SCORECARD_PARTITIONS = 'WS#*#SCORE#*';
  */
 export const REPOSITORY_MEMORY_PARTITIONS = 'WS#*#AMEM#REPO#*';
 /** (8.00.00) The runs' partitions (runtime/runs.py: `WS#<ws>#RUN#<run>`), whose `META` a `repo_memory` write reads first,
- *  and the only attributes it reads there, with the table's keys (writer.py RUN_META_ATTRIBUTES). */
+ *  and the only attributes it reads there, with the table's keys (proposals/knowledge_writes.py RUN_META_ATTRIBUTES). */
 export const RUN_PARTITIONS = 'WS#*#RUN#*';
 const RUN_CONNECTION_ATTRIBUTES = ['pk', 'sk', 'run_id', 'connection'];
+/** (Review cdk-04) What the writer puts and updates in a repository's partition for a run's knowledge drafts: the
+ *  tenets draft's and the pack drafts' attributes (engineering-runtime-grants.ts, each held equal to its Python store's
+ *  by a test), and the counters' `versions` and the run's row's outcomes. */
+export const KNOWLEDGE_DRAFT_PUTS = [...new Set([...TENETS_DRAFT_ATTRIBUTES, ...PACK_DRAFT_ATTRIBUTES])];
+export const KNOWLEDGE_DRAFT_UPDATES = [...new Set([...PACK_DRAFT_UPDATES, 'versions'])];
 /** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
 const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
 /** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
@@ -94,6 +106,21 @@ function keyed(
   });
 }
 
+/** (Review cdk-04) A run's knowledge drafts in its repository's partition (see the module's doc). */
+function knowledgeDraftStatements(role: iam.Role, table: dynamodb.ITable): iam.PolicyStatement[] {
+  const repos = engineeringKeysOf(role, (keys) => keys.repoPartitions);
+  return [
+    keyed(table, 'ProposalKnowledgeReads', ['dynamodb:GetItem'], repos),
+    keyed(table, 'ProposalKnowledgeDrafts', ['dynamodb:PutItem'], repos, {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': KNOWLEDGE_DRAFT_PUTS },
+    }),
+    keyed(table, 'ProposalKnowledgeCounters', ['dynamodb:UpdateItem'], repos, {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': KNOWLEDGE_DRAFT_UPDATES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
+    }),
+  ];
+}
+
 /** The writer's role (see the module's doc). */
 function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
   const table = props.engineeringTable;
@@ -108,6 +135,7 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
     keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], [SCORECARD_PARTITIONS]),
     keyed(table, 'ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
       [REPOSITORY_MEMORY_PARTITIONS]),
+    ...knowledgeDraftStatements(role, table),
     keyed(table, 'ProposalRunConnection', ['dynamodb:GetItem'], [RUN_PARTITIONS], {
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': RUN_CONNECTION_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },

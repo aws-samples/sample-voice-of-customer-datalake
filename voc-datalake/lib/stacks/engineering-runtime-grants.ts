@@ -334,7 +334,7 @@ export function grantRunEnd(role: iam.IRole, workspaceBucket: s3.IBucket, agents
   grantTranscripts(role, workspaceBucket);
   grantChildRuns(role, engineeringTable, workspaceBucket);
   grantTenetsEnd(role, workspaceBucket, engineeringTable);
-  grantPackDrafts(role, workspaceBucket, engineeringTable);
+  grantPackDrafts(role, workspaceBucket);
 }
 
 /** An understander's recorded tenets of a run (7.52.00, lambda/engineering/runtime/tenets_end.py). */
@@ -343,7 +343,8 @@ const TENETS_RECORD_KEYS = 'ws/*/runs/*/*/commits/*/_tenets/*';
  * Every attribute a tenets draft writes (lambda/engineering/knowledge/tenets.py DRAFT_ATTRIBUTES; a Python test holds the
  * two equal): the counter's `versions`, the version's and its log's and its run's rows. Never an acceptance's
  * (`accepted_version`, `accepted_digest`, `accepted_ids`, `decided_by`, `rendering_digest`), nor a knowledge pack's
- * approval (`approved_version`), which the Agents API alone writes.
+ * approval (`approved_version`), which the Agents API alone writes. (8.00.00, the PR #606 review, cdk-04) Written by
+ * voc-engineering-proposals (engineering-proposals.ts `ProposalKnowledgeDrafts`), no longer by the runtime's role.
  */
 export const TENETS_DRAFT_ATTRIBUTES = ['pk', 'sk', 'versions', 'version', 'status', 'record', 'author', 'author_kind',
   'run_id', 'base_version', 'created_at', 'event', 'by', 'at'];
@@ -352,9 +353,9 @@ export const TENETS_DRAFT_ATTRIBUTES = ['pk', 'sk', 'versions', 'version', 'stat
  * A Tenets run's end and a triage run's hard lock (7.52.00), on the runtime's role: the understander's recorded tenets
  * read (`GetObject` on the runs' `_tenets/` objects only, no listing); the repositories' rows read (`GetItem` on
  * `WS#<scope>#REPO#*` under each scope a grant names, never the agent memory's `…#AMEM#REPO#…`: the tenets' counter, its accepted ids, for the
- * triage's lock and the draft's number); and the draft
- * written (`PutItem` and `UpdateItem` on those partitions, of the draft's attributes alone: `dynamodb:Attributes`), so the
- * runtime drafts and never accepts, rejects or approves anything.
+ * triage's lock and the draft's number, and (the PR #606 review, cdk-04) a draft read back once the proposal writer
+ * wrote it: lambda/engineering/proposals/knowledge_stores.py). The runtime writes nothing there: an attribute list on a
+ * PutItem does not stop a counter row being replaced, so the draft is voc-engineering-proposals' write.
  */
 function grantTenetsEnd(role: iam.IRole, workspaceBucket: s3.IBucket, engineeringTable: dynamodb.ITable): void {
   const records = workspaceBucket.arnForObjects(TENETS_RECORD_KEYS);
@@ -371,20 +372,13 @@ function grantTenetsEnd(role: iam.IRole, workspaceBucket: s3.IBucket, engineerin
     sid: 'TenetsReads', actions: ['dynamodb:GetItem'], resources: [engineeringTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': repoPartitions } },
   }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'TenetsDrafts', actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'], resources: [engineeringTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': repoPartitions },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': TENETS_DRAFT_ATTRIBUTES },
-    },
-  }));
 }
 
 /**
  * Every attribute a run's pack drafts put (lambda/engineering/knowledge/store.py PACK_DRAFT_ATTRIBUTES; a Python test
  * holds the two equal): a version's row and the run's `KPACKRUN#` row (and the names its updates write). Never an
  * approval's (`approved_version`, `approved_by`, `approved_at`) nor its rendering's (`rendering_digest`), which the Agents
- * API alone writes.
+ * API alone writes. (Review cdk-04) Written by voc-engineering-proposals, as the tenets draft.
  */
 export const PACK_DRAFT_ATTRIBUTES = ['pk', 'sk', 'versions', 'package', 'version', 'status', 'author', 'author_kind',
   'reason', 'built_from', 'base_version', 'created_at', 'flagged', 'run_id', 'at', 'packages', 'unreadable', 'drafted',
@@ -399,12 +393,11 @@ export const PACK_DRAFT_UPDATES = ['pk', 'sk', 'versions', 'drafted', 'failed'];
  * An Understand run's end (7.114.00, KB-1), on the runtime's role: the done mappers' recorded notes read (`GetObject` on
  * the runs' `<shard>.jsonl` objects, no listing); the packages' versions read (the approved one a draft starts from) and
  * each draft's objects written (`GetObject` and `PutObject` on the pack version keys, create-only: the bucket refuses a
- * put without If-None-Match, so no version's object is ever written over); and the drafts' rows: `PutItem` of a version's
- * or the run's row (their attributes alone) and `UpdateItem` of the counter's `versions` or the run's `drafted` and
- * `failed` alone, on `WS#<scope>#REPO#*` (each scope a grant names), so the runtime drafts and never approves. The rows' reads are grantTenetsEnd's `TenetsReads`
- * (GetItem on the same partitions).
+ * put without If-None-Match, so no version's object is ever written over). The drafts' rows (a version's, the run's,
+ * the counter's `ADD`) are voc-engineering-proposals' writes since the PR #606 review (cdk-04): the runtime asks it
+ * (lambda/engineering/proposals/knowledge_stores.py) and reads them back with grantTenetsEnd's `TenetsReads`.
  */
-function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeringTable: dynamodb.ITable): void {
+function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket): void {
   // The mappers' notes of a run (7.114.00, lambda/engineering/runtime/understand_end.py): `<shard>.jsonl` under a
   // mapper's package (workspace/layout.py agent_shard_key; the hunters' finding shards share the layout, read by no
   // end step); a knowledge pack version's objects (workspace/layout.py knowledge_key).
@@ -422,21 +415,6 @@ function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeri
     reason: 'The mappers\' notes and listings objects of every run (read only: a run\'s end reads only the keys its mapper tasks recorded) and the knowledge packs\' version objects (read, and create-only writes of a draft\'s): known only at run time',
     findings: [...notes, ...versions].map(resourceFinding),
   }]);
-  const partitions = { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.repoPartitions) };
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'PackDraftRows', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': partitions,
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_ATTRIBUTES },
-    },
-  }));
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'PackDraftUpdates', actions: ['dynamodb:UpdateItem'], resources: [engineeringTable.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': partitions,
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_UPDATES },
-    },
-  }));
 }
 
 /**

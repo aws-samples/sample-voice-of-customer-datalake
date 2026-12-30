@@ -371,8 +371,10 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
     },
   }));
   // (8.00.00, D4) Each write the host accepted gets one audit row beside its claim (records.py WriteClaims.audit): a
-  // PutItem of its own attributes alone, in the same partitions. No UpdateItem or DeleteItem names them, so the grant
-  // cannot change a row once written; the code puts each only if its key is new.
+  // PutItem of its own attributes alone, in the same partitions. The code puts each only if its key is new; IAM cannot
+  // pin the sort key, and `WriteClaims`' PutItem covers the same partitions, so a row that fits both attribute lists
+  // could be replaced by a bug in this role's code (the PR #606 review, cdk-04: an audit partition of its own is a
+  // follow-up).
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'HostWriteAudit',
     actions: ['dynamodb:PutItem'],

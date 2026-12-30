@@ -131,9 +131,12 @@ def draft_tenets_at_end(run_id: str, *, at_approval: bool = False) -> str:
     """``draft_tenets`` on this function's clients (voc-engineering-runtime: its table and its workspace bucket);
     ``failed`` where the deployment names neither. Never raises."""
     try:
-        from engineering.knowledge.tenets import TenetsStore
+        # (the PR #606 review, cdk-04) the draft's rows are voc-engineering-proposals' to write
+        from engineering.proposals.knowledge_stores import ProposingTenetsStore
+        from engineering.proposals.stores import proposal_writer
         client, table, workspace = run_end_stores()
-        return draft_tenets(run_id, client=client, table=table, workspace=workspace, store=TenetsStore(client, table),
+        store = ProposingTenetsStore(client, table, writer=proposal_writer(client, table))
+        return draft_tenets(run_id, client=client, table=table, workspace=workspace, store=store,
                             at_approval=at_approval)
     except Exception:
         logger.exception('engineering tenets: the draft could not start', extra={'run_id': run_id})

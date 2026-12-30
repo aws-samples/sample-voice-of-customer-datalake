@@ -196,48 +196,21 @@ describe('the learning loop (a run\'s retrospective, lambda/engineering/learning
       .flatMap((policy) => StatementsSchema.parse(policy.Properties?.PolicyDocument?.Statement));
   }
 
-  it('drafts the tenets at a Tenets run\'s end with a draft\'s attributes alone, never an acceptance (7.52.00)', () => {
-    expect(everyStatement().find((found) => found.Sid === 'TenetsDrafts')).toMatchObject({
-      Effect: 'Allow', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      Condition: {
-        // (7.58.00: the workspace's own; never the agent memory's WS#<ws>#AMEM#REPO#…, core-buckets.test.ts)
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': TENETS_DRAFT_ATTRIBUTES },
-      },
+  it('(review cdk-04) writes no row of a repository\'s partition: its tenets and pack drafts are the proposal writer\'s', () => {
+    const repositoryWriters = everyStatement().filter((found) => found.Effect === 'Allow'
+      && JSON.stringify(found.Condition ?? {}).includes('REPO')
+      && /PutItem|UpdateItem|DeleteItem|BatchWriteItem/.test(JSON.stringify(found.Action)));
+    expect(repositoryWriters.map((found) => found.Sid)).toStrictEqual([]);
+    // It still reads them (a triage's lock, a draft's number, a draft read back): GetItem alone.
+    expect(everyStatement().find((found) => found.Sid === 'TenetsReads')).toMatchObject({
+      Effect: 'Allow', Action: 'dynamodb:GetItem',
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS } },
     });
+    // The drafts' attributes stay held equal to their stores' (knowledge/tenets.py, knowledge/store.py tests).
     const decided = ['accepted_version', 'accepted_digest', 'accepted_ids', 'decided_by', 'rendering_digest',
-      'approved_version', 'approved_by'];
-    expect(TENETS_DRAFT_ATTRIBUTES.filter((attribute) => decided.includes(attribute))).toStrictEqual([]);
-    const repositoryWriters = everyStatement().filter((found) => JSON.stringify(found.Condition ?? {})
-      .includes('REPO') && /PutItem|UpdateItem|DeleteItem/.test(JSON.stringify(found.Action)));
-    // (7.114.00: and an Understand run's pack drafts, below)
-    expect(repositoryWriters.map((found) => found.Sid).sort((a, b) => String(a).localeCompare(String(b), 'en')))
-      .toStrictEqual(['PackDraftRows', 'PackDraftUpdates', 'TenetsDrafts']);
-  });
-
-  it('puts an Understand run\'s pack drafts\' rows with a draft\'s attributes alone, never an approval (7.114.00)', () => {
-    expect(everyStatement().find((found) => found.Sid === 'PackDraftRows')).toMatchObject({
-      Effect: 'Allow', Action: 'dynamodb:PutItem',
-      Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_ATTRIBUTES },
-      },
-    });
-    const decided = ['approved_version', 'approved_by', 'approved_at', 'rendering_digest', 'accepted_version'];
-    expect(PACK_DRAFT_ATTRIBUTES.filter((attribute) => decided.includes(attribute))).toStrictEqual([]);
-    expect(PACK_DRAFT_ATTRIBUTES).toStrictEqual(expect.arrayContaining(['versions', 'built_from', 'run_id']));
-  });
-
-  it('updates only the counter\'s versions and the run\'s drafted and failed for them (7.114.00)', () => {
-    const updates = ['pk', 'sk', 'versions', 'drafted', 'failed'];
-    expect(everyStatement().find((found) => found.Sid === 'PackDraftUpdates')).toMatchObject({
-      Effect: 'Allow', Action: 'dynamodb:UpdateItem',
-      Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': REPO_PARTITIONS },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': updates },
-      },
-    });
-    expect(PACK_DRAFT_UPDATES).toStrictEqual(updates);
+      'approved_version', 'approved_by', 'approved_at'];
+    expect([...TENETS_DRAFT_ATTRIBUTES, ...PACK_DRAFT_ATTRIBUTES, ...PACK_DRAFT_UPDATES]
+      .filter((attribute) => decided.includes(attribute))).toStrictEqual([]);
   });
 
   describe('an Understand run\'s pack drafts\' objects (7.114.00)', () => {

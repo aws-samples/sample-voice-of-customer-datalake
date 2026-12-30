@@ -237,23 +237,32 @@ class PackStore:
             raise PackError('a version names the full commit sha it was built from')
         if reason == 'edit' and not (author.kind == 'person' and author.admin):
             raise PackForbidden('only an administrator edits a knowledge pack')
-        segment = _segment(pack.package)
-        counted = self.client.update_item(
-            TableName=self.table, Key=repo_key(ws, connection, f'KPACK#{segment}'),
-            UpdateExpression=f'ADD {_update_held("versions")} :one', ExpressionAttributeValues={':one': {'N': '1'}}, ReturnValues='UPDATED_NEW')
-        version = int(counted['Attributes']['versions']['N'])
+        version = self.next_version(ws, connection, pack.package)
         objects = [(PACK_OBJECT, json.dumps(to_json(pack), sort_keys=True, indent=1), 'application/json')]
         objects += [(f'{kind}.md', render(pack, kind), 'text/markdown') for kind in KINDS]
         for name, body, content_type in objects:
             key = knowledge_key(ws, connection, pack.package, version, name)
             if not self.workspace.put_once(key, body, content_type):
                 raise PackConflict(f'{key} already exists: the version counter is behind the bucket')
-        at = self.now().isoformat()
-        item = {**repo_key(ws, connection, f'KPACK#{segment}#{version:06d}'),
-                'package': {'S': pack.package}, 'version': {'N': str(version)}, 'status': {'S': DRAFT},
+        return self.put_version(ws, connection, pack.package, version, author=author, reason=reason,
+                                built_from=built_from, base_version=base_version, flagged=len(pack.flagged))
+
+    def next_version(self, ws: str, connection: str, package: str) -> int:
+        """The package's next version number: an atomic ``ADD`` on its counter (two writers racing get two)."""
+        counted = self.client.update_item(
+            TableName=self.table, Key=repo_key(ws, connection, f'KPACK#{_segment(package)}'),
+            UpdateExpression=f'ADD {_update_held("versions")} :one', ExpressionAttributeValues={':one': {'N': '1'}},
+            ReturnValues='UPDATED_NEW')
+        return int(counted['Attributes']['versions']['N'])
+
+    def put_version(self, ws: str, connection: str, package: str, version: int, *, author: Actor,
+                    reason: Literal['refresh', 'edit'], built_from: str, base_version: int, flagged: int) -> PackVersion:
+        """Version ``version``'s row, a draft, create-only (its objects are written first: ``publish``)."""
+        item = {**repo_key(ws, connection, f'KPACK#{_segment(package)}#{version:06d}'),
+                'package': {'S': package}, 'version': {'N': str(version)}, 'status': {'S': DRAFT},
                 'author': {'S': author.id}, 'author_kind': {'S': author.kind}, 'reason': {'S': reason},
-                'built_from': {'S': built_from}, 'base_version': {'N': str(base_version)}, 'created_at': {'S': at},
-                'flagged': {'N': str(len(pack.flagged))}}
+                'built_from': {'S': built_from}, 'base_version': {'N': str(base_version)},
+                'created_at': {'S': self.now().isoformat()}, 'flagged': {'N': str(flagged)}}
         if not self._put_draft(item):
             raise PackConflict(f'version {version} already has a row: the counter is behind')
         return PackVersion.from_item(item)

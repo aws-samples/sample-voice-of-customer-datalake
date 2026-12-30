@@ -16,9 +16,10 @@ from engineering.agent_memory.repository import TOPICS, RepositoryEntry
 from engineering.agent_memory.store import AgentMemoryStore
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.proposals import wire
+from engineering.proposals.knowledge_writes import RUN_META_ATTRIBUTES
 from engineering.proposals.stores import ProposalWriter, ProposingMemoryStore, local_sender
 from engineering.proposals.test.fixtures import AT, CONN, WS, Recording
-from engineering.proposals.writer import RUN_META_ATTRIBUTES, answer
+from engineering.proposals.writer import answer
 from engineering.skills.test.fixtures import RUN
 
 SHA = 'a' * 40

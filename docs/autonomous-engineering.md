@@ -1273,6 +1273,17 @@ is the counter (IAM holds it to `versions`). So nothing the runtime runs can wri
 `HEAD`'s `current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no
 fixed cost (`lib/stacks/engineering-proposals.ts`).
 
+Since the PR #606 review (cdk-04) a run's knowledge drafts go the same way: a Tenets run's draft (op `tenets_draft`)
+and an Understand run's pack refresh rows (`pack_count`, `pack_version`, `pack_claim`, `pack_outcome`) in the
+repository's partition (`WS#<ws>#REPO#<connection>`, `proposals/knowledge_writes.py` and `knowledge_stores.py`). An
+attribute list on a PutItem does not stop a row being replaced, and the tenets' and packs' counter rows carry the
+administrator's acceptance and approval, so the runtime's role only reads that partition (`TenetsReads`) and writes a
+pack's objects; the writer moves the counters (never replaces them), writes every other row create-only, takes an
+agent of the request's connection as the author, and checks the run is the workspace's and started on that connection.
+The router's and the report builder's table-wide grants carry explicit Denies of the learning rows
+(`DenyLearningWrites`) and of the rows other code trusts (`DenyOthersRowWrites`: `WS#*#REPO#*`, `RUN_SCOPE#*`,
+`RUN_SCOPES`, `WS#*#WRITES#*`, `WS#*#DOCS#*`, `WS#*#CACHE#*`), beside the cost rows'.
+
 <a id="peoples-reactions-on-the-host"></a>**People's reactions on the host**: what people did with a run's pull
 request, read by the broker's `reactions` operation (`connectors/reactions.py`) for the runtime's role only. It reads
 the state, up to 50 reviews and comments, a revert, and people's commits within 14 days of the merge, keeping only
