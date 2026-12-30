@@ -90,7 +90,9 @@ class TestTheEngagementStart:
         first = _start(route, ADMIN_A, WS_A)
         with pytest.raises(ConflictError) as refused:
             _start(route, ADMIN_A, WS_A)
-        assert refused.value.details['running_job']['job_id'] == first['job_id']
+        running = refused.value.details.get('running_job')
+        assert isinstance(running, dict)
+        assert running['job_id'] == first['job_id']
 
     def test_a_platform_admin_who_is_only_an_editor_there_is_refused_and_nothing_is_written(self, world, route):
         """(the module's world: PLATFORM_ADMIN is an editor of WS_A; the erasure gate never elevates)"""
