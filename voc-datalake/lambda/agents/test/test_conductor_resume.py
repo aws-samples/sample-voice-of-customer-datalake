@@ -111,7 +111,7 @@ class TestAccept:
         _decide(seeded, 'accept')
         assert drive(model) == {'kind': 'finish', 'status': 'completed'}
 
-        assert _started(seeded, before)[0] == 'prototype'
+        assert _started(seeded, before)[:2] == ['prd', 'prototype']  # the PRD, then the prototype (8.00.00)
         run = run_row(seeded)
         assert 'resume' not in run
         assert 'needs_human' not in run

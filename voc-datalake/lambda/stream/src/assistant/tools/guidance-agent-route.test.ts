@@ -54,8 +54,9 @@ describe('the route to an agent', () => {
     expect(route).toContain('a run that stops for a person’s answer holds the wait until its timeout');
   });
 
-  it('says what the agent makes, no PRD included, and which path was taken and why', () => {
-    expect(route).toContain('builds and reviews the prototype (its workflow has no PRD, the methodology\u2019s step between the PR/FAQ and the prototype: say so and offer one afterwards)');
+  it('says what the agent makes, the PRD from the PR/FAQ included (an older workflow copy has none), and which path was taken and why', () => {
+    expect(route).toContain('writes the PR/FAQ until the personas agree, then the PRD from it, and builds and reviews the prototype');
+    expect(route).toContain('(a copy of the workflow made before 8.00.00 has no write_prd step, the methodology\u2019s step between the PR/FAQ and the prototype: when get_workflow shows none, say so and offer one afterwards)');
     expect(route).toContain('Say which path you took and why;');
   });
 

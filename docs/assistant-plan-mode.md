@@ -199,7 +199,7 @@ proposes:
 - its workflow is Reviews → Prototype (the default Autonomous Product's; a manual run starts it while it is
   disabled), which reads the last 30 days of reviews by review date (unless its `aggregate_reviews` step sets
   `days`), picks the recurring problem, may reuse a project that fits, makes personas and research, writes the
-  PR/FAQ until the personas agree and builds and reviews the prototype. Imported reviews older than that window are
+  PR/FAQ until the personas agree, writes the PRD from it (8.00.00) and builds and reviews the prototype. Imported reviews older than that window are
   left out, which the assistant says;
 - the agent's scope keeps out every other product's reviews: since 8.00.00 every step of its run reads exactly its
   scope (`scope.sources` and its subcategories, never the whole category), so an agent with no `scope.sources` reads

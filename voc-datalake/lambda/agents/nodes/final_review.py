@@ -51,6 +51,7 @@ def start(ctx: NodeContext) -> dict:
         context_blocks.wrap('reviews', ctx.aggregate_text(),
                             4000),  # pragma: no mutate  aggregate_text() is already clipped to 4000 in base.py
         _artifact_block(ctx, 'prfaq', 20000),
+        _artifact_block(ctx, 'prd', 12000),
         _artifact_block(ctx, 'prototype', 12000),
         context_blocks.wrap('artifact', 'Remaining persona objections:\n' + (objections_text(verdicts) or 'none'), 4000),
         f'Checklist:\n{checklist}',

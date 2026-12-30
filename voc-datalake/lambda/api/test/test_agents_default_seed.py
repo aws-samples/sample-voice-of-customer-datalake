@@ -11,7 +11,7 @@ from agents_handler_fixtures import call as _call
 from agents_handler_fixtures import create as _create
 from boto3.dynamodb.conditions import Key
 
-from shared import agent_seed
+from shared import agent_seed, workflow_methodology, workflow_schema
 from shared import agents_store as store
 
 
@@ -59,6 +59,24 @@ class TestFirstAdminListing:
             assert workflow['name'] == 'Autonomous Product workflow'
             assert _marker(env).get('state') == 'done'
             assert _marker(env).get('agent_id') == agent['agent_id']
+
+    def test_the_seeded_workflow_writes_the_prfaq_prd_and_prototype_in_the_methodologys_order(self, lambda_context):
+        """8.00.00 live fix: the agent's description says "PR/FAQ, PRD and prototype", and its seeded workflow had no
+        PRD step. The PRD is written once the personas agree on the PR/FAQ, and the prototype is built from it
+        (shared/methodology.py ``UPSTREAM``: PR/FAQ → PRD → prototype); the workflow has no methodology gap."""
+        with _api() as env:
+            _call(lambda_context, 'GET', '/agents')
+            agent = _agent_rows(env)[0]
+            workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
+            assert workflow is not None
+            definition = workflow_schema.decode_definition(workflow['definition'])
+            assert definition is not None
+            types = {node['id']: node['type'] for node in definition['nodes']}
+            arrows = {(edge['source'], edge['target'], edge.get('label')) for edge in definition['edges']}
+            assert types['prd'] == 'write_prd'
+            assert {('prfaq_review', 'prd', 'agreed'), ('prd', 'prototype', None)} <= arrows
+            assert not any(source == 'prfaq_review' and target == 'prototype' for source, target, _ in arrows)
+            assert workflow_methodology.methodology_warnings(definition) == []
 
     def test_a_second_listing_does_not_seed_again(self, lambda_context):
         with _api() as env:

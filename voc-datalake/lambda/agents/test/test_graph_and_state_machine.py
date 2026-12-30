@@ -16,7 +16,9 @@ class TestDefaultTemplate:
         graph = WorkflowGraph(default_workflow())
 
         assert next_ids(graph, 'start', None) == ['aggregate']
-        assert next_ids(graph, 'prfaq_review', 'agreed') == ['prototype']
+        # (8.00.00) The methodology's order: the agreed PR/FAQ, then the PRD, then the prototype.
+        assert next_ids(graph, 'prfaq_review', 'agreed') == ['prd']
+        assert next_ids(graph, 'prd', None) == ['prototype']
         assert next_ids(graph, 'prfaq_review', 'not_agreed') == ['prfaq_revise']
         assert next_ids(graph, 'prfaq_revise', None) == ['prfaq_review']
         assert next_ids(graph, 'final_review', 'pass') == ['handoff']

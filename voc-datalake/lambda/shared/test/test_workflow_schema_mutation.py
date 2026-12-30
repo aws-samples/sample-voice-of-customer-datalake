@@ -628,8 +628,9 @@ class TestDiff:
 
 
 # sha256 of encode_definition(default_template()). The template seeds `wf_default` in every deployment and is
-# what an agent runs without a workflow of its own: change it deliberately, then update this digest.
-TEMPLATE_DIGEST = '9852213006ce5901a66f8496ade60de6a3319495922650374d6c7302c0068115'
+# what an agent runs without a workflow of its own: change it deliberately, then update this digest. 8.00.00: the
+# "Write the PRD" step between the agreed PR/FAQ and the prototype.
+TEMPLATE_DIGEST = '1f6d9ed396aeee2667f17a830a1318b53fe20ab8bc563f261ce79fccd6b5dc94'
 
 
 class TestTemplate:

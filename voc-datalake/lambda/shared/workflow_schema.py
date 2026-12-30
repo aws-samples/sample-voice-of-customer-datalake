@@ -658,18 +658,21 @@ _TEMPLATE_NODES: Final = (
     ('prfaq_review', NODE_PERSONA_REVIEW, 'Persona review of the PR/FAQ', 'persona', 1, 5,
      {'target': 'prfaq'}, ''),
     ('prfaq_revise', 'revise_document', 'Revise the PR/FAQ', 'worker', 2, 5, {'target': 'prfaq'}, ''),
-    ('prototype', 'build_prototype', 'Build the prototype', 'worker', 1, 6, {},
+    # (8.00.00) The methodology's order: the PRD is written from the agreed PR/FAQ (shared/methodology.py UPSTREAM).
+    ('prd', 'write_prd', 'Write the PRD', 'worker', 1, 6, {},
+     'Turn the agreed PR/FAQ into requirements: use it, the personas and the research.'),
+    ('prototype', 'build_prototype', 'Build the prototype', 'worker', 1, 7, {},
      "Follow the company design system's tokens and guidelines."),
-    ('prototype_review', NODE_PERSONA_REVIEW, 'Persona review of the prototype', 'persona', 1, 7,
+    ('prototype_review', NODE_PERSONA_REVIEW, 'Persona review of the prototype', 'persona', 1, 8,
      {'target': 'prototype'}, ''),
-    ('prfaq_rework', 'revise_document', 'Rework the PR/FAQ', 'worker', 2, 7, {'target': 'prfaq'}, ''),
-    ('prototype_feedback', 'collect_prototype_feedback', 'Collect tester pins', 'worker', 3, 7, {}, ''),
-    ('prototype_revise', 'revise_prototype', 'Rebuild the prototype', 'worker', 2, 8, {}, ''),
-    ('final_review', NODE_FINAL_REVIEW, 'Final review', 'reviewer', 1, 9, {},
-     'Check the PR/FAQ and prototype against the acceptance checklist.'),
-    ('handoff', 'handoff', 'Hand off to the owner', 'orchestrator', 1, 10, {}, ''),
-    ('end', NODE_END, 'Done', None, 1, 11, {'status': 'completed'}, ''),
-    ('needs_human', NODE_END, 'Needs a human', None, 2, 10, {'status': 'needs_human'}, ''),
+    ('prfaq_rework', 'revise_document', 'Rework the PR/FAQ', 'worker', 2, 8, {'target': 'prfaq'}, ''),
+    ('prototype_feedback', 'collect_prototype_feedback', 'Collect tester pins', 'worker', 3, 8, {}, ''),
+    ('prototype_revise', 'revise_prototype', 'Rebuild the prototype', 'worker', 2, 9, {}, ''),
+    ('final_review', NODE_FINAL_REVIEW, 'Final review', 'reviewer', 1, 10, {},
+     'Check the PR/FAQ, the PRD and the prototype against the acceptance checklist.'),
+    ('handoff', 'handoff', 'Hand off to the owner', 'orchestrator', 1, 11, {}, ''),
+    ('end', NODE_END, 'Done', None, 1, 12, {'status': 'completed'}, ''),
+    ('needs_human', NODE_END, 'Needs a human', None, 2, 11, {'status': 'needs_human'}, ''),
 )
 # Each edge row holds: source, target, label.
 _TEMPLATE_EDGES: Final = (
@@ -684,7 +687,8 @@ _TEMPLATE_EDGES: Final = (
     ('prfaq', 'prfaq_review', None),
     ('prfaq_review', 'prfaq_revise', 'not_agreed'),
     ('prfaq_revise', 'prfaq_review', None),
-    ('prfaq_review', 'prototype', 'agreed'),
+    ('prfaq_review', 'prd', 'agreed'),
+    ('prd', 'prototype', None),
     ('prototype', 'prototype_review', None),
     ('prototype_review', 'prfaq_rework', 'not_agreed'),
     ('prfaq_rework', 'prototype_feedback', None),
@@ -717,8 +721,8 @@ def default_template() -> dict[str, Any]:
         'name': 'Reviews → Prototype',
         'description': (
             'Aggregate the reviews in scope, choose or create the project, gather personas and research, '
-            'write a PR/FAQ until the personas agree, build a prototype with the company design system, '
-            'review it with the personas, then a final review and hand-off.'
+            'write a PR/FAQ until the personas agree, write the PRD from it, build a prototype with the company '
+            'design system, review it with the personas, then a final review and hand-off.'
         ),
         'nodes': [_template_node(spec) for spec in _TEMPLATE_NODES],
         'edges': [

@@ -97,11 +97,14 @@ const PLAN_GUIDANCE = [
     + `imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id `
     + `"{{sN.run_id}}", the same agent_id, timeout_minutes ${AGENT_RUN_WAIT_MINUTES}), with no choosing step or jobs of `
     + 'your own; title the run step with the agent\u2019s name and what it does (e.g. "Autonomous Product: pick the top '
-    + 'problem, then personas, research, a PR/FAQ and a prototype"). The agent reads the reviews of the last '
+    + 'problem, then personas, research, a PR/FAQ, a PRD and a prototype"). The agent reads the reviews of the last '
     + `${AGENT_REVIEW_DAYS} days by review date, unless its aggregate_reviews step sets days (older imported reviews are `
     + 'left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, '
-    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (its workflow has no PRD, '
-    + 'the methodology\u2019s step between the PR/FAQ and the prototype: say so and offer one afterwards); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
+    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree, then the '
+    + 'PRD from it, and builds and reviews the prototype (a copy of the workflow made before 8.00.00 has no write_prd '
+    + 'step, the methodology\u2019s step between the PR/FAQ and the prototype: when get_workflow shows none, say so and '
+    + 'offer one afterwards); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which '
+    + 'path you took and '
     + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
     + 'yet" and "you are not an administrator"), and propose the plan above.',
   // P3-1 (7.616.00): propose_plan refuses such a plan when the workspace holds none (plan/review-rules.ts).

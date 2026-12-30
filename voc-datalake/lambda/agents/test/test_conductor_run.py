@@ -63,7 +63,7 @@ class TestHappyPath:
         assert run['status'] == 'completed'
         assert 'gsi1pk' not in run
         context = run['context']
-        assert set(context['documents']) == {'research', 'prfaq', 'prototype'}
+        assert set(context['documents']) == {'research', 'prfaq', 'prd', 'prototype'}
         assert run['project_id'] == context['project_id']
         # The PR/FAQ was revised once: two PRFAQ documents in the project.
         project = world.projects[context['project_id']]

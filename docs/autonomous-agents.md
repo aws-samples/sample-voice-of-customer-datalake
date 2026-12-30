@@ -484,7 +484,13 @@ scan.
 A workflow is a versioned JSON definition (`schema: 'voc-workflow/1'`): nodes, edges and declared loops, edited on
 a free-form canvas (React Flow) with save / save-as / import / export, KiroCrew-style revisions and `derived_from`
 lineage. Validation: one start, a reachable end, no orphan nodes, cycles only inside declared loops, `max_rounds`
-1–5, ≤ 60 nodes. Built-in template `wf_default` "Reviews → Prototype". Persona agreement = mean score ≥ 4 and no
+1–5, ≤ 60 nodes. Built-in template `wf_default` "Reviews → Prototype": aggregate the reviews, choose or create the
+project, personas and research, the PR/FAQ until the personas agree, then (8.00.00) **Write the PRD** from it (the
+methodology's order, PR/FAQ → PRD → prototype: the PRD step selects the run's PR/FAQ, so its methodology block does not
+say "not selected"), the prototype from both, its persona review loop, the final review (which reads the PR/FAQ, the
+PRD and the prototype) and the hand-off. A workflow copied before 8.00.00 (every agent's own copy, Autonomous Product's
+in each workspace included) keeps the steps it was copied with: add the PRD step in its editor, between the PR/FAQ's
+review (`agreed`) and the prototype. Persona agreement = mean score ≥ 4 and no
 blocking objection; after max rounds the run ends `needs_human`.
 
 Building a workflow by hand (the built-in can be rebuilt from an empty canvas, pinned by

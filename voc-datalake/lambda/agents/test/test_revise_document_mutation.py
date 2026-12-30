@@ -103,14 +103,17 @@ class TestStartRevisesTheCurrentVersion:
         assert str(exc.value) == f'there is no {target} to revise yet'
         projects_fake(ctx).assert_not_called()
 
-    @pytest.mark.parametrize(('target', 'previous'), [('prfaq', 'prfaq_3'), ('prd', 'prd_2')])
-    def test_the_previous_version_is_selected_after_the_research(self, target, previous):
+    # A PRD's revision reads the run's PR/FAQ too, between the research and the version it revises (8.00.00: a PRD
+    # builds on the PR/FAQ, shared/methodology.py UPSTREAM); a PR/FAQ's never reads the PRD.
+    @pytest.mark.parametrize(('target', 'selected'), [('prfaq', ['d_r', 'prfaq_3']),
+                                                      ('prd', ['d_r', 'prfaq_3', 'prd_2'])])
+    def test_the_previous_version_is_selected_after_the_research(self, target, selected):
         ctx = _ctx(params={'target': target})
         with stubbed_context_blocks():
             result = revise_document.start(ctx)
         projects_fake(ctx).assert_called_once_with(
             'POST', f'/projects/{PROJECT}/document',
-            body={**document_post_body(target), 'selected_document_ids': ['d_r', previous]},
+            body={**document_post_body(target), 'selected_document_ids': selected},
             path_parameters={'project_id': PROJECT})
         assert result == {'node_id': 'n_revise', 'status': 'pending',
                           'summary': f'Revision of the {document_label(target)} started',

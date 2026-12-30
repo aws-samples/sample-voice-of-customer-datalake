@@ -109,7 +109,10 @@ def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None =
         raise NodeFailure(f'unsupported document type {doc_type}')
     project_id = ctx.require_project()
     persona_ids = list_field(ctx.context, 'persona_ids')
-    references = [d for d in (ctx.document('research'), revision_of) if d]
+    # A PRD builds on the run's PR/FAQ (the methodology's order, shared/methodology.py UPSTREAM): it is selected, so the
+    # PRD reads it and its methodology block does not report it "not selected".
+    upstream_prfaq = ctx.document('prfaq') if doc_type == 'prd' else None
+    references = list(dict.fromkeys(d for d in (ctx.document('research'), upstream_prfaq, revision_of) if d))
     writer_context = context_blocks.join_blocks(
         context_blocks.wrap('reviews', ctx.evidence_text(EVIDENCE_CHARS), EVIDENCE_CHARS),
         context_blocks.memories(ctx.claims, ctx.aggregate_text(800), project_id),
