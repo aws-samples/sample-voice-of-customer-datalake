@@ -5,7 +5,6 @@ import http from 'http';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { handleConnectRoutes } from './mock-connect.js';
-import { MOCK_CUSTOM_MODELS, mockCustomModelTest, mockCustomModelsFor, mockProbeOf } from './mock-custom-models.js';
 import { handleOAuthRoutes } from './mock-oauth.js';
 import {
   GITHUB_REFERENCE, WEBSITE_REFERENCE, draftedLogoUrl, duplicateMockReference, publicDesignSystem, routeDesignExtract, serveMockLogo,
@@ -458,11 +457,12 @@ const mockWebSearchModels = [
 ];
 // The GPT model the mock account "has no capacity for" (its test answers no_capacity, HTTP 429).
 const MOCK_NO_CAPACITY_WEB_SEARCH_MODEL = 'openai.gpt-5.4';
-/** The models `surface` may pick (shared/model_config.py surface_allowlist): the Claude list plus the deployment's
- *  own models that declare it (7.65.00, mock-custom-models.js), or the web search surface's GPT models. */
+/** The models `surface` may pick (shared/model_config.py surface_allowlist): the Claude list, or the web search
+ *  surface's GPT models. */
 function mockSurfaceModels(surface) {
-  return surface === WEB_SEARCH_SURFACE ? mockWebSearchModels : [...mockAvailableModels, ...mockCustomModelsFor(surface)];
+  return surface === WEB_SEARCH_SURFACE ? mockWebSearchModels : mockAvailableModels;
 }
+const MOCK_PROBES = ['basic', 'json', 'tools'];
 
 // Categories config — real contract shape (id + subcategories, issue #181).
 // The last entry is a deliberately sparse legacy row ({name, display_name,
@@ -794,8 +794,6 @@ const handlers = {
   'GET /settings/model': () => ({
     available_models: mockAvailableModels,
     web_search_models: mockWebSearchModels,
-    // The deployment's own models (7.65.00, -c customModels), each with the surfaces it may serve.
-    custom_models: MOCK_CUSTOM_MODELS,
     surfaces: Object.entries(mockSurfaceDefaults).map(([key, defaultId]) => ({
       key,
       default_id: defaultId,
@@ -833,15 +831,10 @@ const handlers = {
   // zero-quota model so local dev always shows the "No capacity — wait" state.
   'POST /settings/model/test': (body) => {
     // 7.65.00: `probe` (basic | json | tools); the image and web search models take the basic test only.
-    const probe = mockProbeOf(body);
+    const probe = body?.probe ?? 'basic';
     const basicOnly = body?.model_id === mockImageModel.id || mockWebSearchModels.some((m) => m.id === body?.model_id);
-    if (probe === null || (probe !== 'basic' && basicOnly)) {
+    if (!MOCK_PROBES.includes(probe) || (probe !== 'basic' && basicOnly)) {
       return { __status: 400, body: { success: false, message: 'probe must be basic, json or tools (basic only for this model)' } };
-    }
-    const custom = mockCustomModelTest(body?.model_id, probe, mockModelTestRuns);
-    if (custom) {
-      mockModelTestRuns += 1;
-      return custom;
     }
     if (body?.model_id === mockImageModel.id) {
       // shared/image_model_status.py probe_image_model: one image call, no token quota.

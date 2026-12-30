@@ -60,7 +60,6 @@ const modelSettingsFixture = {
     { key: 'utility', default_id: SONNET5, built_in_default: SONNET5, selected: null },
   ],
   web_search_models: [],
-  custom_models: [],
   model_id: null,
 }
 

@@ -35,7 +35,6 @@ const settings = (overrides: Record<string, unknown> = {}) => ({
     { key: 'gpt56luna', id: LUNA, label: 'OpenAI GPT-5.6 Luna', description: 'Cheapest' },
     { key: 'gpt56sol', id: SOL, label: 'OpenAI GPT-5.6 Sol', description: 'Largest' },
   ],
-  custom_models: [],
   surfaces: [
     { key: 'chat', default_id: SONNET55, built_in_default: SONNET55, selected: null, allowlist: 'claude' },
     { key: 'web_reviews_search', default_id: LUNA, built_in_default: LUNA, selected: null, allowlist: 'web_search' },

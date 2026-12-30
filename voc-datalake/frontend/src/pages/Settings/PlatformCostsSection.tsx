@@ -75,15 +75,13 @@ function useFormats(currency: string) {
 }
 type Formats = ReturnType<typeof useFormats>
 
-/** What part of a sum is not priced, in words (the models named; or an imported model's estimate). */
+/** What part of a sum is not priced, in words (the models named). */
 function NotPriced({ sum }: Readonly<{ sum: CostSum }>) {
   const { t } = useTranslation('settings')
   if (sum.complete) return null
   return (
     <span className="block text-[12px] text-muted break-words">
-      {sum.unpriced_models.length > 0
-        ? t('platformCosts.notPriced', { models: sum.unpriced_models.join(', ') })
-        : t('platformCosts.partlyEstimate')}
+      {t('platformCosts.notPriced', { models: sum.unpriced_models.join(', ') })}
     </span>
   )
 }

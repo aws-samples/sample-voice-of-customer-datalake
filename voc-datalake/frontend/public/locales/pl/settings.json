@@ -122,14 +122,6 @@
       "test": "Testuj",
       "testTitle": "Wyślij jedno testowe zapytanie do {{model}} dla: {{surface}}",
       "testing": "Testowanie...",
-      "probe": {
-        "json": "Sprawdź JSON",
-        "tools": "Sprawdź narzędzia",
-        "jsonTitle": "Poproś {{model}} raz o obiekt JSON",
-        "toolsTitle": "Poproś {{model}} raz o wywołanie narzędzia",
-        "jsonResult": "Sprawdzenie JSON",
-        "toolsResult": "Sprawdzenie narzędzi"
-      },
       "notTested": "Nie testowano",
       "unsaved": "Niezapisana zmiana",
       "save": "Zapisz",
@@ -161,25 +153,9 @@
       "why": "Powód: {{why}}",
       "defaultUnusable": "Ani domyślny model tej funkcji, ani żaden model zapasowy nie przechodzi teraz sprawdzania modeli: jej wywołania są odrzucane.",
       "notConfirmed": "{{model}} nie jest potwierdzony: sprawdzanie nie uzyskało teraz jednoznacznej odpowiedzi, więc nadal jest oferowany.",
-      "notChecked": "{{model}} to jeden z Twoich własnych modeli: sprawdzanie modeli go nie testuje.",
       "notPassingOption": "{{model}} (nie przechodzi teraz sprawdzania modeli)"
     },
-    "custom": {
-      "badge": "Twój model",
-      "euBadge": "Przetwarzanie w UE",
-      "runsIn": "Działa w {{regions}} · {{source}}",
-      "runsAnywhere": "Działa w dowolnym komercyjnym regionie AWS · {{source}}",
-      "source": {
-        "model": "model Bedrock",
-        "profile": "profil wnioskowania",
-        "imported": "model zaimportowany"
-      },
-      "price": "{{in}} / {{out}} USD za milion tokenów (wejście / wyjście)",
-      "claudeTuned": "Prompty są dostrojone do Claude: sprawdź odpowiedzi tego modelu w tym obszarze, zanim zaczniesz na nim polegać.",
-      "coldStart": "Zaimportowany model skaluje się do zera: po przerwie pierwsze żądanie może trwać dziesiątki sekund lub minuty."
-    },
     "groupOther": "Pozostałe modele",
-    "groupCustom": "Twoje modele",
     "groupRecommended": "Zalecane",
     "intro": "Wybierz, który model obsługuje każdą funkcję AI (Claude albo OpenAI GPT dla stron z recenzjami odczytywanych z indeksu wyszukiwania internetowego Bedrock), lub pozostaw opcję Automatycznie, aby używać dostrojonego domyślnego ustawienia danej funkcji. Działające funkcje zastosują zmiany w ciągu minuty.",
     "loadFailed": "Nie udało się wczytać ustawień modeli.",
@@ -548,7 +524,6 @@
     "unpriced": "Bez ceny",
     "incomplete": "Niepełne",
     "notPriced": "Bez ceny: {{models}}",
-    "partlyEstimate": "Część to własny szacunek wdrożenia dla zaimportowanego modelu.",
     "belowPrecision": "poniżej {{smallest}}",
     "byMonth": "Według miesięcy",
     "monthTotal": "{{month}}: {{cost}}",

@@ -52,25 +52,9 @@
       "why": "Why: {{why}}",
       "defaultUnusable": "Neither this feature's default model nor any fallback passes the model check now: its calls are refused.",
       "notConfirmed": "{{model}} is not confirmed: the check got no clear answer for it just now, so it stays offered.",
-      "notChecked": "{{model}} is one of your own models: the model check does not test it.",
       "notPassingOption": "{{model}} (does not pass the model check now)"
     },
-    "custom": {
-      "badge": "Your model",
-      "euBadge": "EU residency",
-      "runsIn": "Runs in {{regions}} · {{source}}",
-      "runsAnywhere": "Runs in any commercial AWS Region · {{source}}",
-      "source": {
-        "model": "Bedrock model",
-        "profile": "inference profile",
-        "imported": "imported model"
-      },
-      "price": "{{in}} / {{out}} USD per million tokens (input / output)",
-      "claudeTuned": "The prompts are tuned for Claude: check this model's answers on this surface before relying on it.",
-      "coldStart": "An imported model scales to zero: after a pause, its first request can take tens of seconds or minutes."
-    },
     "groupOther": "Other models",
-    "groupCustom": "Your models",
     "groupRecommended": "Recommended",
     "intro": "Choose which model powers each AI feature (Claude, or OpenAI GPT for review pages read from the Bedrock web search index), or keep Automatic to use each feature’s tuned default. Running functions pick up changes within a minute.",
     "loadFailed": "Could not load model settings.",
@@ -132,14 +116,6 @@
       "test": "Test",
       "testTitle": "Send one test request to {{model}} for {{surface}}",
       "testing": "Testing...",
-      "probe": {
-        "json": "Check JSON",
-        "tools": "Check tools",
-        "jsonTitle": "Ask {{model}} for a JSON object, once",
-        "toolsTitle": "Ask {{model}} to call a tool, once",
-        "jsonResult": "JSON check",
-        "toolsResult": "Tools check"
-      },
       "notTested": "Not tested",
       "unsaved": "Unsaved change",
       "save": "Save",
@@ -506,7 +482,6 @@
     "unpriced": "Unpriced",
     "incomplete": "Incomplete",
     "notPriced": "Not priced: {{models}}",
-    "partlyEstimate": "Part of it is the deployment's own estimate for an imported model.",
     "belowPrecision": "< {{smallest}}",
     "byMonth": "By month",
     "monthTotal": "{{month}}: {{cost}}",

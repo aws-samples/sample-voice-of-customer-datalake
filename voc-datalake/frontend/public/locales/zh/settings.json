@@ -52,25 +52,9 @@
       "why": "原因：{{why}}",
       "defaultUnusable": "此功能的默认模型和备用模型目前都未通过模型检查：其调用会被拒绝。",
       "notConfirmed": "{{model}} 未确认：检查目前未得到明确结果，因此仍提供。",
-      "notChecked": "{{model}} 是您自己的模型：模型检查不测试它。",
       "notPassingOption": "{{model}}（目前未通过模型检查）"
     },
-    "custom": {
-      "badge": "您的模型",
-      "euBadge": "欧盟境内处理",
-      "runsIn": "运行于 {{regions}} · {{source}}",
-      "runsAnywhere": "可在任意商业 AWS 区域运行 · {{source}}",
-      "source": {
-        "model": "Bedrock 模型",
-        "profile": "推理配置文件",
-        "imported": "导入的模型"
-      },
-      "price": "每百万 token {{in}} / {{out}} 美元（输入 / 输出）",
-      "claudeTuned": "提示词针对 Claude 调优：在此功能中依赖该模型之前，请先检查它的回答。",
-      "coldStart": "导入的模型会缩减到零：闲置一段时间后，第一个请求可能需要数十秒到数分钟。"
-    },
     "groupOther": "其他模型",
-    "groupCustom": "您的模型",
     "groupRecommended": "推荐",
     "intro": "选择为每项 AI 功能提供支持的模型（Claude，或为从 Bedrock 网页搜索索引读取的评论页面选择 OpenAI GPT），或保持“自动”以使用每项功能的调优默认值。正在运行的函数会在一分钟内应用更改。",
     "loadFailed": "无法加载模型设置。",
@@ -132,14 +116,6 @@
       "test": "测试",
       "testTitle": "为 {{surface}} 向 {{model}} 发送一个测试请求",
       "testing": "测试中...",
-      "probe": {
-        "json": "检查 JSON",
-        "tools": "检查工具",
-        "jsonTitle": "请 {{model}} 返回一次 JSON 对象",
-        "toolsTitle": "请 {{model}} 调用一次工具",
-        "jsonResult": "JSON 检查",
-        "toolsResult": "工具检查"
-      },
       "notTested": "未测试",
       "unsaved": "有未保存的更改",
       "save": "保存",
@@ -506,7 +482,6 @@
     "unpriced": "无价格",
     "incomplete": "不完整",
     "notPriced": "无价格：{{models}}",
-    "partlyEstimate": "其中一部分是部署自己对导入模型的估算。",
     "belowPrecision": "低于 {{smallest}}",
     "byMonth": "按月",
     "monthTotal": "{{month}}：{{cost}}",

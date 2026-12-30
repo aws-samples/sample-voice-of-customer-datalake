@@ -78,7 +78,7 @@ import { normalizeFormStatsMap, parseFormStatsResponse } from './feedbackFormSta
 import { normalizeModelCapacity, normalizeModelTestResult, type ModelTestProbe } from './modelTestSchema'
 import { normalizeImageModelCapacity, normalizeImageModelInfo } from './imageModelSchema'
 import {
-  normalizeCustomModels, normalizeModelCheck, normalizeOfferedModels, normalizeWebSearchModels, readFallback,
+  normalizeModelCheck, normalizeOfferedModels, normalizeWebSearchModels, readFallback,
   readSurfaceAllowlist,
 } from './modelSettingsSchema'
 import { normalizeResetSource, normalizeSourcesStatus, normalizeToggleSource } from './sourcesStatusSchema'
@@ -435,8 +435,6 @@ export const api = {
   // `image_model` is the fixed persona-avatar image model (null on an older API).
   // Each surface picks from its `allowlist`: `claude` (`available_models`) or, for the web search surface,
   // `web_search` (`web_search_models`, OpenAI GPT models; api/modelSettingsSchema.ts).
-  // `custom_models` (7.65.00) are the deployment's own models (`-c customModels`), each naming the Claude-list
-  // surfaces it may serve; empty on an older API.
   getModelSettings: async () => {
     const raw = await fetchApi<{
       available_models: Array<{ key: string; id: string; label: string; description: string }>
@@ -448,7 +446,6 @@ export const api = {
       model_id_fallback?: unknown
       deployment_default_fallback?: unknown
       web_search_models?: unknown
-      custom_models?: unknown
       model_id: string | null
       // The deployment's default (`-c defaultModelId`, SETTINGS#model_default), below every pick; absent on an older API.
       deployment_default?: string | null
@@ -476,7 +473,6 @@ export const api = {
       model_id_fallback: readFallback(raw.model_id_fallback),
       deployment_default_fallback: readFallback(raw.deployment_default_fallback),
       web_search_models: normalizeOfferedModels(raw.web_search_models),
-      custom_models: normalizeCustomModels(raw.custom_models),
       image_model: normalizeImageModelInfo(raw.image_model),
     }
   },

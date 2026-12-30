@@ -7,7 +7,7 @@
  * warn = wait / retry, danger = this account cannot use it, muted / info = not
  * offered here / not ready. `no_capacity` deliberately offers no action: the
  * model is subscribed but its quota is 0, and the only thing to do is wait.
- * `probe_failed` (7.65.00, a custom model's JSON or tools check) is a warning: the
+ * `probe_failed` (7.65.00, a model's JSON or tools check) is a warning: the
  * model runs, but its answer was not the one the check asked for.
  */
 import { useTranslation } from 'react-i18next'

@@ -13,11 +13,6 @@
  * while a deployed plugin reads with it. "Test all models" stays on the Claude
  * list (its table is about their token quotas); a GPT model is tested from its row.
  *
- * The deployment's own models (7.65.00, `custom_models`: `-c customModels`, docs/deployment.md "Bring your own
- * model") are offered on the Claude-list surfaces each declares, under "Your models"; while a row resolves to one,
- * it says so, where the model runs, its price, that the prompts are tuned for Claude, and offers its JSON and tools
- * checks (CustomModelDetails.tsx). "Test all models" stays on the Claude list.
- *
  * Draft, test, then save: changing a select only changes the row's DRAFT. The
  * row's Test button sends one request to exactly the model the draft resolves
  * to (POST /settings/model/test, no fallback), and Save writes it. Saving a
@@ -44,7 +39,6 @@ import { Cpu, Loader2, AlertCircle } from 'lucide-react'
 import { api } from '../../api/client'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import AiModelSurfaceRow from './AiModelSurfaceRow'
-import CustomModelDetails from './CustomModelDetails'
 import ImageModelRow from './ImageModelRow'
 import ModelCheckStatus from './ModelCheckStatus'
 import ModelTestAllPanel from './ModelTestAllPanel'
@@ -72,7 +66,7 @@ interface AiModelSectionProps {
 type ModelSettings = Awaited<ReturnType<typeof api.getModelSettings>>
 
 /** The notes that inform, not warn: the rest say a model the surface does not run, or calls refused. */
-const QUIET_NOTES: ReadonlySet<SurfaceNote['key']> = new Set(['notConfirmed', 'notChecked'])
+const QUIET_NOTES: ReadonlySet<SurfaceNote['key']> = new Set(['notConfirmed'])
 
 /** A save waiting for the admin to confirm an untested or failing model. */
 interface PendingSave {
@@ -168,13 +162,11 @@ function AiModelEditor({ data, canCheckAgain }: { readonly data: ModelSettings; 
   // fails too (S4a: every id the answer names has its label).
   const checkFields: ModelCheckFields = data
   const unavailableList = [...(checkFields.unavailable_models ?? []), ...(checkFields.unavailable_web_search_models ?? [])]
-  const labelForId = new Map([...data.available_models, ...data.web_search_models, ...data.custom_models,
-    ...unavailableList].map((model) => [model.id, model.label]))
+  const labelForId = new Map([...data.available_models, ...data.web_search_models, ...unavailableList]
+    .map((model) => [model.id, model.label]))
   const unavailableById = new Map(unavailableList.map((model) => [model.id, model]))
   const offeredRows: readonly (OfferedCheckField & { readonly id: string })[] = [...data.available_models, ...data.web_search_models]
   const notConfirmed = new Set(offeredRows.filter((model) => model.not_confirmed === true).map((model) => model.id))
-  const custom = new Set(data.custom_models.map((model) => model.id))
-  const customById = new Map(data.custom_models.map((model) => [model.id, model]))
   const labelOf = (id: string) => labelForId.get(id) ?? id
 
   // 🔑 The global pick (`settings.model_id`) and, below it, the deployment's default (`deployment_default`,
@@ -210,11 +202,10 @@ function AiModelEditor({ data, canCheckAgain }: { readonly data: ModelSettings; 
           const stored = surface.selected ?? ''
           const draft = drafts[surface.key] ?? stored
           const resolvedId = draft === '' ? automaticId : draft
-          const customModel = customById.get(resolvedId)
           const surfaceCheck: SurfaceCheckFields & SurfaceDefaultField = surface
           const notes = surfaceNotes({ draft, stored, resolvedId, fallback: surfaceCheck.fallback ?? null,
             automaticFall: ownDefault ? null : pinFall, defaultUsable: surfaceCheck.default_usable !== false,
-            notConfirmed, custom, labelOf })
+            notConfirmed, labelOf })
             .map((note) => ({ text: t(`aiModel.check.${note.key}`, note.values), warn: !QUIET_NOTES.has(note.key) }))
           return (
             <AiModelSurfaceRow
@@ -225,8 +216,6 @@ function AiModelEditor({ data, canCheckAgain }: { readonly data: ModelSettings; 
               automaticLabel={labelOf(automaticId)}
               resolvedLabel={labelOf(resolvedId)}
               models={ownFamily ? data.web_search_models : data.available_models}
-              customModels={ownFamily ? [] : data.custom_models.filter((model) => model.surfaces.includes(surface.key))}
-              details={customModel && <CustomModelDetails model={customModel} tests={tests} busy={tests.allProgress !== null} />}
               notes={notes}
               unavailablePick={unavailableById.get(draft) ?? unavailableById.get(stored)}
               recommendedId={surfaceCheck.built_in_default ?? ''}

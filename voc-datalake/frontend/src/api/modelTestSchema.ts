@@ -4,7 +4,7 @@
  * (lambda/shared/model_capacity.py).
  *
  * Lenient on purpose: an unknown `status` (a newer API) reads as `error`, an absent `probe` (an older API) as
- * `basic` (7.65.00: `json` and `tools` check a custom model's answers, `probe_failed` says it answered otherwise), a
+ * `basic` (7.65.00: `json` and `tools` check a model's answers, `probe_failed` says it answered otherwise), a
  * malformed `quota` as unknown (null), and a capacity row without a model id is
  * dropped, so a surprising payload can degrade the pill but never crash the card. A row's
  * `access` (the model agreement, lambda/shared/model_agreements.py) is null when absent (an older

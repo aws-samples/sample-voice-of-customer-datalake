@@ -52,25 +52,9 @@
       "why": "Motivo: {{why}}",
       "defaultUnusable": "Ni el modelo predeterminado de esta función ni ningún modelo alternativo supera ahora la comprobación de modelos: sus llamadas se rechazan.",
       "notConfirmed": "{{model}} no está confirmado: la comprobación no obtuvo ahora una respuesta clara, así que se sigue ofreciendo.",
-      "notChecked": "{{model}} es uno de sus propios modelos: la comprobación de modelos no lo prueba.",
       "notPassingOption": "{{model}} (no supera ahora la comprobación de modelos)"
     },
-    "custom": {
-      "badge": "Su modelo",
-      "euBadge": "Residencia en la UE",
-      "runsIn": "Se ejecuta en {{regions}} · {{source}}",
-      "runsAnywhere": "Se ejecuta en cualquier región comercial de AWS · {{source}}",
-      "source": {
-        "model": "modelo de Bedrock",
-        "profile": "perfil de inferencia",
-        "imported": "modelo importado"
-      },
-      "price": "{{in}} / {{out}} USD por millón de tokens (entrada / salida)",
-      "claudeTuned": "Las instrucciones están ajustadas para Claude: revise las respuestas de este modelo en esta área antes de confiar en él.",
-      "coldStart": "Un modelo importado escala a cero: tras una pausa, su primera solicitud puede tardar decenas de segundos o minutos."
-    },
     "groupOther": "Otros modelos",
-    "groupCustom": "Sus modelos",
     "groupRecommended": "Recomendado",
     "intro": "Elija qué modelo impulsa cada función de IA (Claude, u OpenAI GPT para las páginas de reseñas leídas del índice de búsqueda web de Bedrock), o mantenga Automático para usar el valor predeterminado ajustado de cada función. Las funciones en ejecución aplican los cambios en un minuto.",
     "loadFailed": "No se pudo cargar la configuración de modelos.",
@@ -132,14 +116,6 @@
       "test": "Probar",
       "testTitle": "Enviar una solicitud de prueba a {{model}} para {{surface}}",
       "testing": "Probando...",
-      "probe": {
-        "json": "Comprobar JSON",
-        "tools": "Comprobar herramientas",
-        "jsonTitle": "Pedir una vez a {{model}} un objeto JSON",
-        "toolsTitle": "Pedir una vez a {{model}} que llame a una herramienta",
-        "jsonResult": "Comprobación JSON",
-        "toolsResult": "Comprobación de herramientas"
-      },
       "notTested": "Sin probar",
       "unsaved": "Cambio sin guardar",
       "save": "Guardar",
@@ -527,7 +503,6 @@
     "unpriced": "Sin precio",
     "incomplete": "Incompleto",
     "notPriced": "Sin precio: {{models}}",
-    "partlyEstimate": "Una parte es la estimación propia del despliegue para un modelo importado.",
     "belowPrecision": "menos de {{smallest}}",
     "byMonth": "Por mes",
     "monthTotal": "{{month}}: {{cost}}",

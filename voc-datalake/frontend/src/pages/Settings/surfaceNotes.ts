@@ -2,8 +2,8 @@
  * @fileoverview What a surface row of Administration -> AI models says under its select about the model check: a saved
  * pick that stopped passing and what the surface runs instead (or that nothing passes and its calls are refused, with
  * the check's why for an administrator), Automatic's walk passing nothing, Automatic's pin that stopped passing and what
- * the surface runs instead, the model the row runs kept only on a transient read (not confirmed), or one of the
- * deployment's own models (not checked). Pure: the words are the page's.
+ * the surface runs instead, or the model the row runs kept only on a transient read (not confirmed). Pure: the words
+ * are the page's.
  *
  * @module pages/Settings/surfaceNotes
  */
@@ -11,7 +11,7 @@ import type { ModelFallback } from '../../api/modelSettingsSchema'
 
 /** One note, as the page says it (`aiModel.check.<key>` with its values). */
 export interface SurfaceNote {
-  readonly key: 'fallsTo' | 'fallsToNothing' | 'why' | 'defaultUnusable' | 'notConfirmed' | 'notChecked'
+  readonly key: 'fallsTo' | 'fallsToNothing' | 'why' | 'defaultUnusable' | 'notConfirmed'
   readonly values: Readonly<Record<string, string>>
 }
 
@@ -26,7 +26,6 @@ export interface SurfaceNoteInput {
   readonly automaticFall: ModelFallback | null
   readonly defaultUsable: boolean
   readonly notConfirmed: ReadonlySet<string>
-  readonly custom: ReadonlySet<string>
   readonly labelOf: (id: string) => string
 }
 
@@ -59,10 +58,7 @@ function whyNotes(fall: ModelFallback): SurfaceNote[] {
   return fall.why === undefined ? [] : [{ key: 'why', values: { why: fall.why } }]
 }
 
-/** What the model the row runs is: not confirmed, or one of the deployment's own (not checked). */
+/** What the model the row runs is: not confirmed. */
 function runNotes(input: SurfaceNoteInput, runs: string): SurfaceNote[] {
-  const notes: SurfaceNote[] = []
-  if (input.notConfirmed.has(runs)) notes.push({ key: 'notConfirmed', values: { model: input.labelOf(runs) } })
-  if (input.custom.has(runs)) notes.push({ key: 'notChecked', values: { model: input.labelOf(runs) } })
-  return notes
+  return input.notConfirmed.has(runs) ? [{ key: 'notConfirmed', values: { model: input.labelOf(runs) } }] : []
 }

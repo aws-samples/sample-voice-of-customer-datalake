@@ -38,7 +38,6 @@ function settings(overrides: Record<string, unknown> = {}, chat: Record<string, 
     unavailable_web_search_models: [],
     surfaces: [{ key: 'chat', default_id: SONNET55, selected: null, fallback: null, default_usable: true, ...chat }],
     web_search_models: [],
-    custom_models: [],
     model_id: null,
     model_check: check(),
     ...overrides,
@@ -83,11 +82,6 @@ async function onACheckUnderWay(body: () => Promise<void>): Promise<void> {
 /** The answer with the deployment's default (Opus 5.5) failing the check, under the global pick `modelId` (or none). */
 const failingDefault = (modelId: string | null) => settings({ model_id: modelId, deployment_default: OPUS55,
   deployment_default_fallback: { from: OPUS55, to: SONNET5 } })
-
-const MINE = 'arn:aws:bedrock:eu-west-1:000000000000:custom-model/mine'
-const ownModel = { key: 'mine', id: MINE, label: 'Our tuned model', description: '', kind: 'bedrock', source: 'model',
-  surfaces: ['chat'], eu: true, regions: ['eu-west-1'],
-  capabilities: { tools: true, documents: true, json: true, temperature: true }, price: { in: 1, out: 2 } }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -303,21 +297,12 @@ describe('a row under the model check', () => {
     })
   })
 
-  it('says, quietly, one of your own models is not checked', async () => {
-    modelApi.getModelSettings.mockResolvedValue(settings({ custom_models: [ownModel] }, { selected: MINE }))
-    render()
-    const select = await screen.findByLabelText('AI Assistant')
-    await waitFor(() => {
-      expect(notesOf(select)).toStrictEqual([['Our tuned model is one of your own models: the model check does not test it.',
-        false]])
-    })
-  })
 })
 
 describe('surfaceNotes', () => {
   const labelOf = (id: string) => id
   const base = { draft: '', stored: '', resolvedId: SONNET55, fallback: null, automaticFall: null, defaultUsable: true,
-    notConfirmed: new Set<string>(), custom: new Set<string>(), labelOf }
+    notConfirmed: new Set<string>(), labelOf }
 
   it('says nothing for a row whose model passes', () => {
     expect(surfaceNotes(base)).toStrictEqual([])
@@ -345,10 +330,5 @@ describe('surfaceNotes', () => {
     expect(surfaceNotes({ ...base, draft: OPUS55, stored: OPUS55, resolvedId: OPUS55,
       fallback: { from: OPUS55, to: SONNET5 }, notConfirmed: new Set([SONNET5]) }).map((note) => [note.key, note.values]))
       .toStrictEqual([['fallsTo', { from: OPUS55, to: SONNET5 }], ['notConfirmed', { model: SONNET5 }]])
-  })
-
-  it('says one of your own models is not checked', () => {
-    expect(surfaceNotes({ ...base, resolvedId: 'mine', custom: new Set(['mine']) }).map((note) => note.key))
-      .toStrictEqual(['notChecked'])
   })
 })

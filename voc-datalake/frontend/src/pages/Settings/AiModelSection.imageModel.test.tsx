@@ -37,7 +37,6 @@ function settingsWith(imageModel: ImageModelInfo | null) {
     available_models: [{ key: 'sonnet55', id: SONNET55, label: 'Claude Sonnet 5.5', description: 'Flagship' }],
     surfaces: [{ key: 'chat', default_id: SONNET55, selected: null }],
     web_search_models: [],
-    custom_models: [],
     model_id: null,
     image_model: imageModel,
   }
@@ -159,7 +158,6 @@ const agreementSettings = {
   ],
   surfaces: [{ key: 'chat', default_id: OPUS55, selected: null }],
   web_search_models: [],
-  custom_models: [],
   model_id: null,
 }
 

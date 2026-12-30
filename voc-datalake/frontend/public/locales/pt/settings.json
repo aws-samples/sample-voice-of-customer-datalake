@@ -52,25 +52,9 @@
       "why": "Motivo: {{why}}",
       "defaultUnusable": "Nem o modelo padrão desta função nem nenhum modelo alternativo passa agora na verificação de modelos: as suas chamadas são recusadas.",
       "notConfirmed": "{{model}} não está confirmado: a verificação não obteve uma resposta clara agora, então continua oferecido.",
-      "notChecked": "{{model}} é um dos seus próprios modelos: a verificação de modelos não o testa.",
       "notPassingOption": "{{model}} (não passa agora na verificação de modelos)"
     },
-    "custom": {
-      "badge": "O seu modelo",
-      "euBadge": "Residência na UE",
-      "runsIn": "Executa em {{regions}} · {{source}}",
-      "runsAnywhere": "Executa em qualquer região comercial da AWS · {{source}}",
-      "source": {
-        "model": "modelo do Bedrock",
-        "profile": "perfil de inferência",
-        "imported": "modelo importado"
-      },
-      "price": "{{in}} / {{out}} USD por milhão de tokens (entrada / saída)",
-      "claudeTuned": "Os prompts estão ajustados para o Claude: verifique as respostas deste modelo nesta área antes de confiar nele.",
-      "coldStart": "Um modelo importado reduz-se a zero: após uma pausa, o primeiro pedido pode demorar dezenas de segundos ou minutos."
-    },
     "groupOther": "Outros modelos",
-    "groupCustom": "Os seus modelos",
     "groupRecommended": "Recomendado",
     "intro": "Escolha qual modelo alimenta cada recurso de IA (Claude, ou OpenAI GPT para páginas de avaliações lidas do índice de pesquisa na web do Bedrock), ou mantenha Automático para usar o padrão ajustado de cada recurso. Funções em execução aplicam as alterações em até um minuto.",
     "loadFailed": "Não foi possível carregar as configurações de modelo.",
@@ -132,14 +116,6 @@
       "test": "Testar",
       "testTitle": "Enviar uma solicitação de teste a {{model}} para {{surface}}",
       "testing": "Testando...",
-      "probe": {
-        "json": "Verificar JSON",
-        "tools": "Verificar ferramentas",
-        "jsonTitle": "Pedir uma vez a {{model}} um objeto JSON",
-        "toolsTitle": "Pedir uma vez a {{model}} que chame uma ferramenta",
-        "jsonResult": "Verificação de JSON",
-        "toolsResult": "Verificação de ferramentas"
-      },
       "notTested": "Não testado",
       "unsaved": "Alteração não salva",
       "save": "Salvar",
@@ -527,7 +503,6 @@
     "unpriced": "Sem preço",
     "incomplete": "Incompleto",
     "notPriced": "Sem preço: {{models}}",
-    "partlyEstimate": "Uma parte é a estimativa da própria implantação para um modelo importado.",
     "belowPrecision": "menos de {{smallest}}",
     "byMonth": "Por mês",
     "monthTotal": "{{month}}: {{cost}}",

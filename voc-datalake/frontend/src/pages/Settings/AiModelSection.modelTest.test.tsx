@@ -47,7 +47,6 @@ const settings = {
     { key: 'prototype', default_id: OPUS55, selected: OPUS55 },
   ],
   web_search_models: [],
-  custom_models: [],
   model_id: null,
 }
 
