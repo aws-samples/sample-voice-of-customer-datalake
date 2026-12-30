@@ -18,7 +18,7 @@ import {
 import type { VocApiStack } from './api-stack';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { engineeringRunCaps } from './engineering-start';
-import { AGENTS_ENGINEERING_POLICY_ID, RUN_REQUEST_PARTITIONS } from './api-assistant-lambdas';
+import { AGENTS_ENGINEERING_POLICY_ID } from './api-assistant-lambdas';
 import { agentMemoryPartitions } from './api-engineering-curation';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
@@ -165,12 +165,14 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
 
   it('write the skills\' and the Registry cards\' partitions and the benchmark cases\' keyed by dynamodb:LeadingKeys', () => {
     const writes = engineeringWrites();
+    // `default` and one workspace id per family, never `WS#*#…` (whose `*` crosses `#`: the PR #606 review)
     expect(writes[1]?.condition).toStrictEqual({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#BENCH#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#BENCH#*', `WS#${ONE_WORKSPACE}#BENCH#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes[0]?.condition).toStrictEqual({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#SKILL#*', 'WS#*#AGENTCARD#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#SKILL#*', `WS#${ONE_WORKSPACE}#SKILL#*`,
+        'WS#default#AGENTCARD#*', `WS#${ONE_WORKSPACE}#AGENTCARD#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
   });
@@ -200,9 +202,10 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     const writes = engineeringGrantsNaming('RUNREQ');
     expect(writes.map((statement) => [[...statement.actions].sort(byCodeUnit), statement.condition])).toStrictEqual([[
       ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
-      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*#RUNREQ#*'] }, Null: { 'dynamodb:LeadingKeys': 'false' } },
+      // `default` and one workspace id, never `WS#*#…` (whose `*` crosses `#`: the PR #606 review)
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#RUNREQ#*', `WS#${ONE_WORKSPACE}#RUNREQ#*`] },
+        Null: { 'dynamodb:LeadingKeys': 'false' } },
     ]]);
-    expect(RUN_REQUEST_PARTITIONS).toBe('WS#*#RUNREQ#*');
   });
 
   it('write the agent memory\'s partitions alone, PutItem and UpdateItem by dynamodb:LeadingKeys, no delete (8.00.00, G204)', () => {

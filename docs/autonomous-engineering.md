@@ -1228,14 +1228,14 @@ Agents → Skills → a connection → Benchmark cases): same callers (administr
 Rows `WS#<ws>#BENCH#<connection>`: `HEAD#<case>` and one create-only `CASE#<case>#V<nnnnnn>` per version (who, when,
 why), written in one transaction held to `expected_version`. Nothing is overwritten or deleted (D1): a retired case
 is a version of its own, no longer run, and a later version brings it back. Grant `BenchmarkCaseWrites`: PutItem on
-`WS#*#BENCH#*` only.
+`WS#default#BENCH#*` and `WS#<one workspace id>#BENCH#*` only.
 Each announcement is kept on the `LOG#` row and (8.00.00) said on the bus after the transaction
 (`skills/announce.py`): an acceptance to the run the accepted version came from, a rollback to the run of the version it
 replaced, from the Agents API's source as the person (its grant's detail types gain `skill.accepted` and
 `skill.rolled_back`); the answer's `announcement` says `published` and the run, or why not (a version no run made, a
 person's own, is said nowhere). The coach's `skill.proposed` is said by the runtime with the coach role's session,
 narrowed to `events:PutEvents`, from its run-scoped source (`runtime/coach_voice.py`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
-`WS#*#SKILL#*` and `WS#*#AGENTCARD#*`, no delete.
+`WS#<scope>#SKILL#*` and `WS#<scope>#AGENTCARD#*` (`default` and one workspace id per pattern), no delete.
 
 **The coach.** On a failure (`error`, `timeout`, `no_go`, `repeated_finding`, `pr_rejected`, `heavy_edit`) it takes
 bounded, redacted evidence (`coach/failure.py`, 40,000 characters; over-long text refused), a prompt where every block

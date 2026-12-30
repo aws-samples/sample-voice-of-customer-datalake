@@ -43,13 +43,15 @@ export function agentsApiRole(ctx: ApiStackContext): iam.Role {
 /**
  * The role's `events:PutEvents` on the engineering bus, held to the API's source and its detail types (a person's
  * steering and answer, an administrator's skill decisions: module doc); the env that names the bus. Called only with the module on (engineeringReads).
+ * (8.00.00) In the role's VocCoreStack policy (`policy`, api-core-policies.ts): the bus has a deterministic name, and
+ * the role's inline policy is past its 70% size check with the engineering writes scoped to one workspace id.
  */
-export function grantEngineeringVoice(ctx: ApiStackContext, role: iam.Role): Record<string, string> {
+export function grantEngineeringVoice(ctx: ApiStackContext, policy: iam.ManagedPolicy): Record<string, string> {
   const busName = ctx.uniqueName(ENGINEERING_BUS_BASE_NAME);
-  role.addToPolicy(new iam.PolicyStatement({
+  policy.addStatements(new iam.PolicyStatement({
     sid: 'SpeakOnTheEngineeringBus',
     actions: ['events:PutEvents'],
-    resources: [cdk.Stack.of(role).formatArn({ service: 'events', resource: 'event-bus', resourceName: busName })],
+    resources: [cdk.Stack.of(policy).formatArn({ service: 'events', resource: 'event-bus', resourceName: busName })],
     conditions: {
       StringEquals: { 'events:source': ENGINEERING_API_SOURCE, 'events:detail-type': [...ENGINEERING_API_DETAIL_TYPES] },
     },

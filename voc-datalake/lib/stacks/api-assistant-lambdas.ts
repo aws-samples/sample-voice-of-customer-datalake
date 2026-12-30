@@ -38,16 +38,26 @@ import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
 import { grantEngineeringCuration } from './api-engineering-curation';
 import { engineeringRunCaps } from './engineering-start';
-import { SKILL_PARTITIONS } from './engineering-proposals';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
 import { grantWriteAudit, writeAuditStatement } from '../utils/write-audit-grants';
 import { grantAgentsDelete } from './api-agents-delete';
+import type { IConstruct } from 'constructs';
 
-/** The run requests' partition (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`, the scope `default`
- *  or, since 8.00.00, a workspace's id). */
-export const RUN_REQUEST_PARTITIONS = 'WS#*#RUNREQ#*';
+/**
+ * A voc-engineering row family's partitions under each scope an engineering grant names: `default` and one workspace
+ * id (`engineeringKeysOf`), never `WS#*#…`, whose `*` crosses `#` and would reach any family's partition holding
+ * `#<family>#` in any workspace (8.00.00, the PR #606 review). The families the Agents API writes:
+ * - `RUNREQ`: the run requests (7.53.00, lambda/engineering/run_requests.py `WS#<scope>#RUNREQ#queue`);
+ * - `SKILL`: the skills (skills/store.py `WS#<ws>#SKILL#<connection>#<role>`);
+ * - `AGENTCARD`: the Registry's cards made from a skill (7.52.00, registry/cards.py `_pk`, each card's and the
+ *   listing's `WS#<ws>#AGENTCARD#_list`);
+ * - `BENCH`: a connection's own benchmark cases (8.00.00, G251; benchmark/connection_cases.py `bench_pk`).
+ */
+function engineeringFamilyPartitions(scope: IConstruct, family: 'RUNREQ' | 'SKILL' | 'AGENTCARD' | 'BENCH'): string[] {
+  return engineeringKeysOf(scope, (keys) => `WS#${keys.workspace}#${family}#*`);
+}
 
 /**
  * The assistant's run ceiling: the Lambda timeout AND the /chat/stream
@@ -69,11 +79,6 @@ export const CHAT_STREAM_TIMEOUT = cdk.Duration.minutes(15);
 const CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`];
 /** A workspace's list of conversation owners (record.ts `conversantKey`, shared/conversations.py `conversant_key`). */
 const CONVERSANTS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`;
-/** The Registry's cards made from a skill (7.52.00, lambda/engineering/registry/cards.py `_pk`): each card's partition
- * and the listing's (`WS#<ws>#AGENTCARD#_list`). */
-const AGENT_CARD_PARTITIONS = 'WS#*#AGENTCARD#*';
-/** A connection's own benchmark cases (8.00.00, G251; lambda/engineering/benchmark/connection_cases.py `bench_pk`). */
-const BENCH_CASE_PARTITIONS = 'WS#*#BENCH#*';
 /** The Agents API role's customer-managed policy in VocCoreStack (8.00.00, api-core-policies.ts): the run workspace's
  *  reads and the readiness checks' grants. */
 export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
@@ -134,7 +139,7 @@ export interface AssistantLambdas {
  * prefixes (api-engineering-run-reads.ts). Since 7.51.02 `events:PutEvents` on the engineering bus, held to the API's
  * source and a person's steering and answer (api-engineering-voice.ts); a person's signals go through the start
  * function's `signal_run`, on the invoke below. Since 7.53.00 the run requests' writes (`RunRequests`: PutItem and
- * UpdateItem on `WS#*#RUNREQ#*` alone, a local assistant's request for a Run now over MCP and an administrator's
+ * UpdateItem on `WS#<scope>#RUNREQ#*` alone, `default` and one workspace id, a local assistant's request for a Run now over MCP and an administrator's
  * decision on it). Returns the env that turns the routes on (shared/engineering_agents.py), or undefined: off, the
  * role gets nothing and the routes answer 404.
  */
@@ -158,7 +163,8 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     resources: [engineeringTable.tableArn],
     // (Null false: a request that names no partition key never matches ForAllValues vacuously)
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [SKILL_PARTITIONS, AGENT_CARD_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        ...engineeringFamilyPartitions(role, 'SKILL'), ...engineeringFamilyPartitions(role, 'AGENTCARD')] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
@@ -168,7 +174,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'BenchmarkCaseWrites', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [BENCH_CASE_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringFamilyPartitions(role, 'BENCH') },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
@@ -186,7 +192,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [RUN_REQUEST_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringFamilyPartitions(role, 'RUNREQ') },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
@@ -233,7 +239,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   // the shared secret and its schedule rule turned on, where the github_issues plugin is deployed.
   const issues = grantIssuesSourceFollow(ctx, role);
   // A person's steering and answers on the engineering bus, and nothing else there (7.51.02, api-engineering-voice.ts).
-  const voice = grantEngineeringVoice(ctx, role);
+  const voice = grantEngineeringVoice(ctx, corePolicy);
   // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
   const prdCheck = grantPrdProjectCheck(corePolicy, ctx.props.projectsTable);
   // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).

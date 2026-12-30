@@ -89,8 +89,8 @@ Own role (20 KB policy limit): the agents table (read/write), the aggregates tab
 (read: category access rows + categories config), ``states:StartExecution`` and
 ``states:StopExecution`` on ``voc-agent-run`` only; with the engineering agents on, their stack adds reads of
 their table and workspace bucket (GetItem and Query), the skills' and, since 7.52.00, the Registry cards' writes
-(PutItem, UpdateItem and ConditionCheckItem on the ``WS#*#SKILL#*`` and ``WS#*#AGENTCARD#*`` partitions only, what
-the stores' transactions use; no delete) and ``lambda:InvokeFunction`` on the board's
+(PutItem, UpdateItem and ConditionCheckItem on the ``WS#<scope>#SKILL#*`` and ``WS#<scope>#AGENTCARD#*``
+partitions only, ``default`` and one workspace id, what the stores' transactions use; no delete) and ``lambda:InvokeFunction`` on the board's
 function (``ENGINEERING_BOARD_FUNCTION``), which writes a person's go on a run with its own role
 (engineering/board/api.py person_request), and
 ``lambda:InvokeFunction`` on the start function (``ENGINEERING_START_FUNCTION``, voc-engineering-start: the runtime's
@@ -103,7 +103,7 @@ neither of which answers a token), and, since 7.50.02, on the GitHub Issues sett
 (``ENGINEERING_ISSUES_CONFIG_FUNCTION``, voc-engineering-issues-config: its own role reads and writes the source's
 settings and turns its schedule on; this role holds no grant on the secret or the rule), where that plugin is deployed
 (lib/stacks/api-engineering-issues-sync.ts), and
-``dynamodb:PutItem`` and ``UpdateItem`` on the run requests' partitions only (``WS#*#RUNREQ#*``, 7.53.00), and
+``dynamodb:PutItem`` and ``UpdateItem`` on the run requests' partitions only (``WS#<scope>#RUNREQ#*``, 7.53.00), and
 ``ssm:PutParameter`` and ``ssm:DeleteParameter`` on the connections' parameters only, with ``kms:Encrypt`` and
 ``kms:GenerateDataKey`` on the stack's key through SSM for them (no ``ssm:GetParameter``), and, since 7.51.02,
 ``events:PutEvents`` on the engineering bus alone (``ENGINEERING_BUS_NAME``) held to the source

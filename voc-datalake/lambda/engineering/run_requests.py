@@ -18,8 +18,8 @@ One partition of voc-engineering for the deployment, one row per request, by its
   naming the engineering run that may have started, or the refusal's words. A request is never a run: confirming it
   runs the Agents API's own Run now, as the confirming administrator.
 
-The Agents API's role writes these rows with PutItem and UpdateItem held to ``WS#*#RUNREQ#*`` by
-``dynamodb:LeadingKeys`` (lib/stacks/api-assistant-lambdas.ts), and reads them with its Query of the table.
+The Agents API's role writes these rows with PutItem and UpdateItem held to ``WS#<scope>#RUNREQ#*`` (``default``
+and one workspace id) by ``dynamodb:LeadingKeys`` (lib/stacks/api-assistant-lambdas.ts), and reads them with its Query of the table.
 """
 from __future__ import annotations
 

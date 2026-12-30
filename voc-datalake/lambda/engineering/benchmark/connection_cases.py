@@ -44,7 +44,8 @@ class CaseRefused(KindedError):
 
 
 def bench_pk(ws: str, connection: str) -> str:
-    """The connection's cases' partition (``LeadingKeys`` ``WS#*#BENCH#*`` in the grants)."""
+    """The connection's cases' partition (``LeadingKeys`` ``WS#<scope>#BENCH#*`` in the grants, ``default`` and one
+    workspace id)."""
     if not CONNECTION.fullmatch(connection):
         raise CaseRefused('invalid', 'a connection id is its letters, digits and hyphens')
     return f'WS#{ws}#BENCH#{connection}'
