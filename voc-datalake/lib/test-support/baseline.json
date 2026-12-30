@@ -439,7 +439,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "000ebb5db7057b97cf341857c8b616ba58ff37674086f207445ddd0ed52ac629",
+      "templateSha256": "744dd9ce5a8316cf683cd117580a1814ff22a0605ba4142319e413a4d0f960bc",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",

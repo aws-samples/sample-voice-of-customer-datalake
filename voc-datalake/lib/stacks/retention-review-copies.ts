@@ -68,12 +68,21 @@ export function grantMemoryCitationWrites(role: iam.IGrantable, aggregatesTable:
   }));
 }
 
-function keysQuery(index: string, table: dynamodb.ITable, partitions: readonly string[]): iam.PolicyStatement {
+/** What an index walk reads (review_backfill.py `_KEYS`, shared/indexes.py REGISTRY_KEYS_READ): the table's keys and
+ *  the index's own (DynamoDB counts them all in `dynamodb:Attributes`). Never a whole row (the PR #606 review). */
+const INDEX_WALK_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
+  'gsi1-by-kind-updated-at': ['pk', 'sk', 'kind', 'updated_at'],
+  'gsi1-by-memory-status': ['pk', 'sk', 'gsi1pk', 'gsi1sk'],
+};
+
+function keysQuery(index: keyof typeof INDEX_WALK_ATTRIBUTES & string, table: dynamodb.ITable,
+  partitions: readonly string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     actions: ['dynamodb:Query'],
     resources: [`${table.tableArn}/index/${index}`],
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...(INDEX_WALK_ATTRIBUTES[index] ?? [])] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   });

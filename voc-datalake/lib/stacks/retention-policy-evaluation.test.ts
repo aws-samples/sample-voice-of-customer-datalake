@@ -240,6 +240,9 @@ const PERSON_OWN_REFUSED: readonly Request[] = [
     key: `WS#${WS}#MEM#company` },
   { what: 'a memory event\'s delete', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEMEVT#mem_1' },
   { what: 'a conversation read whole', action: 'dynamodb:Query', table: 'Conversations', key: `USER#${PERSON}` },
+  // (the PR #606 review) a Select of SPECIFIC_ATTRIBUTES alone admitted any projection: a memory's text and embedding
+  { what: 'a personal memory\'s text and embedding', action: 'dynamodb:Query', table: 'Memory', key: `MEM#user#${PERSON}`,
+    attributes: ['pk', 'sk', 'statement', 'embedding'], context: SPECIFIC },
   { what: 'a Scan of the conversations', action: 'dynamodb:Scan', table: 'Conversations' },
 ];
 /** (8.00.00, W7b item 6) Other people's conversations and memories citing an erased review (review_reach.py,
@@ -281,6 +284,11 @@ const REVIEW_COPIES_REQUESTS: readonly Request[] = [
 /** Never another person's conversation or memory deleted, a memory's events touched, a conversation's other fields
  *  rewritten, or the chat records' Scan reading a row's content. */
 const REVIEW_COPIES_REFUSED: readonly Request[] = [
+  // (the PR #606 review) the index walks read keys alone: never a memory's text, never a conversation's messages
+  { what: 'a memory\'s text by its status index', action: 'dynamodb:Query', table: 'Memory', index: 'gsi1-by-memory-status',
+    key: 'MEMSTATUS#company#active', attributes: ['pk', 'sk', 'statement', 'embedding'], context: SPECIFIC },
+  { what: 'a conversation\'s messages by its kind index', action: 'dynamodb:Query', table: 'Conversations',
+    index: 'gsi1-by-kind-updated-at', key: 'assistant', attributes: ['pk', 'sk', 'messages_json'], context: SPECIFIC },
   { what: 'a memory\'s delete in the company memory', action: 'dynamodb:DeleteItem', table: 'Memory', key: 'MEM#company' },
   { what: 'a memory event\'s rewrite', action: 'dynamodb:UpdateItem', table: 'Memory', key: 'MEMEVT#mem_1',
     attributes: MEMORY_REDACTION, context: NONE },

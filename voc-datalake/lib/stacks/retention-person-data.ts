@@ -20,14 +20,21 @@ import { grantReviewCopiesAccess } from './retention-review-copies';
 const PERSON_CONVERSATION_PARTITIONS = ['USER#*', `WS#${WORKSPACE_ID_PATTERN}#USER#*`] as const;
 const PERSON_MEMORY_PARTITIONS = ['MEM#user#*', `WS#${WORKSPACE_ID_PATTERN}#MEM#user#*`] as const;
 
-/** A Query of `partitions` of `table` that names what it reads (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`): the person's
- *  own partitions' walk (person_own_data.py: the keys and what names the reviews a row cites), never a whole row. */
-function personKeysQueryStatement(table: dynamodb.ITable, partitions: readonly string[]): iam.PolicyStatement {
+/** What the person's own walk reads of a row (person_own_data.py `_projection`): the keys and the fields that name the
+ *  reviews it cites (shared/review_copies.py CONVERSATION_FIELDS, MEMORY_CITED); a memory's text and embedding never. */
+export const PERSON_CONVERSATION_READ = ['pk', 'sk', 'messages_json', 'messages', 'title', 'page_json'];
+export const PERSON_MEMORY_READ = ['pk', 'sk', 'cited_feedback_ids'];
+
+/** A Query of `partitions` of `table` for `attributes` alone (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`, required): the
+ *  person's own partitions' walk, never a whole row (the PR #606 review: a Select alone admits any projection). */
+function personKeysQueryStatement(table: dynamodb.ITable, partitions: readonly string[],
+  attributes: readonly string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     actions: ['dynamodb:Query'],
     resources: [table.tableArn],
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   });
@@ -68,8 +75,9 @@ function grantPersonOwnData(role: iam.Role, listings: iam.ManagedPolicy, tables:
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PERSON_CONVERSATION_PARTITIONS,
       `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`, ...PERSON_MEMORY_PARTITIONS] } },
   }));
-  listings.addStatements(personKeysQueryStatement(conversationsTable, PERSON_CONVERSATION_PARTITIONS),
-    personKeysQueryStatement(memoryTable, PERSON_MEMORY_PARTITIONS));
+  listings.addStatements(
+    personKeysQueryStatement(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ),
+    personKeysQueryStatement(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
 }
 
 /**
