@@ -1061,8 +1061,9 @@ How it works:
   walked, and matches by `sub` only). Cost: three GetItems per scope on voc-radar. Not reached: a row whose
   `updated_by` is the username of an account deleted before an erasure reached it, a rerun after
   the deletion included (the saved `sub` still matches; the username is gone): rerun before the account is deleted, or
-  find such a row by hand. Nor a "Scan now" the person started that is still running (up to about 15 minutes) when the
-  walk passes its scope: the scan writes its outcome, `requested_by` included, when it ends. Rerun once it has ended.
+  find such a row by hand. A "Scan now" the person started that is still running (up to about 15 minutes) when the
+  walk passes its scope is reached too: the walk takes them off the scan's lock, and the scan then writes its outcome
+  without `requested_by` (see "A running Radar "Scan now"" below).
 - **The agents' and workflows' attribution fields** (`person_fields.py`
   `agents_step`). Then, in the same scope, the walk pages its agents and workflows (voc-agents' listing index; archived
   ones too) and each one's own partition, and clears what names the person (an id REMOVEd; a name a view shows,
