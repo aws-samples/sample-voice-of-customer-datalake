@@ -868,6 +868,22 @@
     "other": "Einige Einstellungen sind ungültig. Prüfen Sie sie und versuchen Sie es erneut."
   },
   "decision": {
+    "judge": {
+      "title": "KI-Richter",
+      "decided": "Vom KI-Richter entschieden: {{decision}}",
+      "decidedAt": "Vom KI-Richter entschieden: {{decision}}, am {{at}}.",
+      "recommends": "Der KI-Richter empfiehlt: {{decision}}",
+      "noAnswer": "Der KI-Richter hat keine verwertbare Antwort gegeben, daher entscheiden Sie.",
+      "notAsked": "Hier entscheidet eine Person: Die Arbeitsweise des Agentenbesitzers überlässt diesen Prüfpunkt einer Person.",
+      "roundsSpent": "Der KI-Richter hat seine zusätzlichen Runden in diesem Lauf verbraucht und empfiehlt nur noch.",
+      "confidence": "Sicherheit {{percent}} %",
+      "preselected": "Nach der Empfehlung des KI-Richters vorausgewählt. Sie können sie ändern.",
+      "verb": {
+        "accept": "annehmen und fortfahren",
+        "another_round": "eine weitere Runde",
+        "stop": "den Lauf schließen"
+      }
+    },
     "title": "Dieser Lauf braucht Ihre Entscheidung",
     "reason": {
       "loop_exhausted": "Die Personas haben sich nach {{rounds, number}} Runden nicht auf {{node}} geeinigt.",
@@ -3380,6 +3396,16 @@
       "confirmMessage": "Der Durchlauf läuft einmal pro Woche und Flow, mit einem Modellaufruf, der dem Lernanteil am Budget des Flows angerechnet wird. Seine Vorschläge warten auf eine Administratorin oder einen Administrator.",
       "started": "Für {{week}} gestartet. Der Eintrag erscheint hier, wenn der Durchlauf endet.",
       "refused": "Nicht gestartet: {{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "Wer an einem Prüfpunkt entscheidet",
+    "hint": "Wo ein Lauf auf eine Person warten würde: eine Prüfschleife ohne Runden, eine nicht bestandene Prüfung, ein aufgebrauchtes Budget. Der KI-Richter entscheidet nur für einen Besitzer, der KI-gesteuert arbeitet; bei KI-unterstützt empfiehlt er und eine Person entscheidet; bei menschengesteuert entscheidet immer eine Person.",
+    "option": {
+      "workflow": "Wie der Workflow festlegt",
+      "human": "Eine Person",
+      "ai": "Der KI-Richter",
+      "ai_then_human": "Der KI-Richter empfiehlt, eine Person entscheidet"
     }
   }
 }

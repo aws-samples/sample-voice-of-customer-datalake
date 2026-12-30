@@ -3697,7 +3697,9 @@ const ENGINEERING_TEMPLATES = JSON.parse(
 const AGENT_NOT_FOUND = [404, { success: false, error: 'Agent not found' }];
 const RUN_NOT_FOUND = [404, { success: false, error: 'Run not found' }];
 const WORKFLOW_NOT_FOUND = [404, { success: false, error: 'Workflow not found' }];
-const AGENT_EDITABLE_FIELDS = ['name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget', 'engineering'];
+const AGENT_EDITABLE_FIELDS = ['name', 'description', 'enabled', 'owner_sub', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget', 'engineering', 'gate_decider'];
+// (8.00.00) Who decides at a run's gate (shared/gate_decider.py): a workflow's and an agent's (null = its workflow's).
+const GATE_DECIDERS = ['human', 'ai', 'ai_then_human'];
 // The engineering agents' seeded flows (lambda/shared/agent_seed.py): each with a $50 monthly budget.
 const BUG_FIXER_FLOW_ID = 'wf_b0f1e2d3c4a5';
 const ISSUE_TRIAGE_FLOW_ID = 'wf_17a9e5c3b2d0';
@@ -3735,6 +3737,8 @@ function defaultWorkflowDefinition() {
     schema: 'voc-workflow/1',
     name: 'Reviews → Prototype',
     description: 'Aggregate the reviews in scope, choose or create the project, pick personas, write a PR/FAQ until the personas agree, build a prototype, review it with the personas, then a final review and hand-off.',
+    // (8.00.00) the built-in lets the AI judge decide at its gates (shared/workflow_schema.py default_template)
+    gate_decider: 'ai',
     nodes: [
       wfNode('start', 'start', 'Start', [1, 0]),
       wfNode('aggregate', 'aggregate_reviews', 'Aggregate reviews in scope', [1, 1], { role: 'worker', instructions: 'Group the reviews since the last run into the top problems. Cite review ids.' }),
@@ -3938,7 +3942,7 @@ const defaultAgentFields = () => ({
   instructions: '', personas: { fixed: [], allow_generate: true }, triggers: [],
   models: { orchestrator: null, worker: null, reviewer: null, persona: null }, output: { visibility: 'private' },
   workflow_id: 'wf_default', budget: { max_scheduled_runs_per_day: 2, max_model_calls_per_run: 150, monthly_call_cap: 5000 },
-  engineering: null, owner_username: null,
+  engineering: null, owner_username: null, gate_decider: null,
 });
 /** A seeded engineering agent (agent_seed.py): disabled, no connection or language yet. */
 // (the seeds' issue triggers, 7.50.00: Issue triage's at its triage stage; Bug fixer's and Feature builder's acting on
@@ -4036,6 +4040,8 @@ function agentFieldsError(body, agent = null) {
     if (!v2 && engineering) return 'an engineering agent runs an engineering flow: pick one';
   }
   if (engineering && 'owner_sub' in body) return 'an engineering agent runs as the administrator who enabled it: owner_sub is not set by hand';
+  if ('gate_decider' in body && body.gate_decider !== null && !GATE_DECIDERS.includes(body.gate_decider)) return `gate_decider must be one of ${GATE_DECIDERS.join(', ')}`;
+  if (engineering && body.gate_decider != null) return 'an engineering agent has no gate decider: its board decides';
   return engineeringSettingsError(body.engineering);
 }
 
@@ -4185,12 +4191,13 @@ function routeAgentItem(req, agent, action, body) {
 
 // ── Runs: a scripted journal, released one workflow step per events poll ──
 const mockAgentRuns = new Map(); // run_id → run (+ internal _events, _steps, _cursor)
-const RUN_VIEW_KEYS = ['run_id', 'agent_id', 'status', 'trigger', 'trigger_detail', 'started_at', 'finished_at', 'project_id', 'current_node_id', 'model_calls', 'error', 'workflow_id', 'workflow_revision', 'kind', 'engineering_run_id', 'issue', 'prd', 'feedback_count', 'needs_human', 'decision'];
+const RUN_VIEW_KEYS = ['run_id', 'agent_id', 'status', 'trigger', 'trigger_detail', 'started_at', 'finished_at', 'project_id', 'current_node_id', 'model_calls', 'error', 'workflow_id', 'workflow_revision', 'kind', 'engineering_run_id', 'issue', 'prd', 'feedback_count', 'needs_human', 'decision', 'judge'];
 const RUN_DECISIONS = ['accept', 'another_round', 'stop'];
 // `actions`: what an admin may still decide — only on an undecided needs_human run.
 const runView = (run) => ({
   ...Object.fromEntries(RUN_VIEW_KEYS.map((key) => [key, run[key] ?? null])),
   actions: run.status === 'needs_human' && !run.decision ? [...RUN_DECISIONS] : [],
+  judge_decisions: run.judge_decisions ?? 0,
 });
 const STEP_CALLS = { orchestrator: 1, worker: 3, reviewer: 2, persona: 4 };
 const ARTIFACT_DOCS = { write_prfaq: 'prfaq_1', revise_document: 'prfaq_1', write_prd: 'prd_agent_1', build_prototype: 'prototype_agent_1', revise_prototype: 'prototype_agent_1' };
@@ -4315,10 +4322,23 @@ function startMockRun(agent) {
   const waiting = newMockRun(agent, workflow, { trigger: 'threshold', at: daysAgo(0.2) });
   for (let i = 0; i < 6; i += 1) advanceMockRun(waiting);
   appendRunEvent(waiting, { kind: 'verdict', node_id: 'prfaq_review', role: 'persona', summary: 'Personas not agreed after 3 rounds: mean 3.2/5, 1 blocking objection' });
+  // (8.00.00) The AI judge recommends; the agent's owner works AI-assisted, so a person decides (gate_decider.py).
+  const judge = {
+    by: 'ai_judge', status: 'recommended', requested: 'ai', applied: 'ai_then_human', owner_mode: 'ai_assisted',
+    decision: 'another_round', rationale: 'The refund timeline is a blocking objection one more revision can fix; the other objection is minor.',
+    objections_addressed: ['Mention lounge access in the FAQ.'], confidence: 0.72,
+    model_id: 'global.anthropic.claude-opus-4-5-20251101-v1:0', input_tokens: 18400, output_tokens: 420,
+    artifacts: [{ type: 'prfaq', document_id: 'prfaq_1', read: true, sha256: '3f9a1c0d7e2b4a65', chars: 9120 }], at: daysAgo(0.15),
+  };
+  appendRunEvent(waiting, { kind: 'node_started', node_id: 'prfaq_review', role: 'reviewer', summary: 'AI judge at Persona review of the PR/FAQ' });
+  appendRunEvent(waiting, { kind: 'decision', node_id: 'prfaq_review', role: 'reviewer', judge,
+    summary: `The AI judge recommends: one more round — ${judge.rationale} A person decides.` });
   Object.assign(waiting, {
     status: 'needs_human', finished_at: daysAgo(0.15), current_node_id: 'prfaq_review', project_id: 'proj_1', model_calls: 64,
     error: 'The personas did not agree within 3 rounds',
+    judge,
     needs_human: {
+      judge,
       reason: 'loop_exhausted', node_id: 'prfaq_review', node_title: 'Persona review of the PR/FAQ', loop_index: 0, max_rounds: 3,
       verdicts: [
         { name: 'Budget-minded Traveller', score: 2, blocking: true, objections: ['The refund timeline is still vague.', 'Fees are not shown before checkout.'] },

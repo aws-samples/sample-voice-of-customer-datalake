@@ -1078,6 +1078,15 @@ chars}], at}` (`sha256`: the first 16 hex characters of the exact text it judged
 (also for `not_asked`: which option applied, and why a person decides). A run the judge completed says so in its last
 line ("Workflow completed; the AI judge decided at N gate(s)."). Runs that were already waiting are left as they are.
 
+**In the app.** The workflow editor's settings (nothing selected) and an agent's Settings tab have "Who decides at a
+gate" (an agent's also "As the workflow says", null; neither shows for an engineering flow or agent;
+`components/GateDeciderField/`). On the Runs tab a waiting run's card shows what the AI judge said
+(`pages/Agents/JudgeLine.tsx`): its recommendation with its rationale and confidence, which the decision form
+pre-selects (one more round as "Something else" with the rationale as the instructions) for the admin to keep or
+change; or why a person decides (no usable answer, its extra rounds spent, the owner's way of working). A run the
+judge closed says "Decided by the AI judge: …" with its rationale, and one it took past a gate shows that decision.
+Home's decision cards show the same line. The decision email stays as it is (no model output in an email).
+
 ### Email when a run waits (8.00.00, G258)
 
 The owner's decision: email for one thing only, a run that enters `needs_human`, opt-in per person, and only on a

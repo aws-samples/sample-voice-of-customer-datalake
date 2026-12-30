@@ -35,6 +35,9 @@ import type { QueryClient } from '@tanstack/react-query'
 export const DEFAULT_WORKFLOW_ID = 'wf_default'
 
 const WORKFLOW_SCHEMAS = [WORKFLOW_SCHEMA_VERSION, WORKFLOW_SCHEMA_V2] as const
+/** Who decides at a run's gate (8.00.00, lambda/shared/gate_decider.py `GATE_DECIDERS`): a workflow's, an agent's. */
+export const GATE_DECIDERS = ['human', 'ai', 'ai_then_human'] as const
+export type GateDecider = (typeof GATE_DECIDERS)[number]
 
 /** A step of either kind of workflow (an agents workflow's, or an engineering flow's). */
 export type WorkflowNodeType = (typeof WORKFLOW_ALL_NODE_TYPES)[number]
@@ -125,11 +128,15 @@ export function buildWorkflowDefinitionSchema(
     budget: z.strictObject({ monthly_usd: z.number().refine(isMonthlyBudgetUsd, MONTHLY_BUDGET_RULE) }).optional(),
     // An engineering flow's declared inputs (7.52.00, workflow_engineering.py inputs_of: the server checks each).
     inputs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    // (8.00.00) Who decides at a gate: an agents workflow's only, kept only when set (workflow_schema.py).
+    gate_decider: z.enum(GATE_DECIDERS).optional(),
   }).refine((definition) => jsonLength(definition) <= limits.maxDefinitionJsonChars, 'the definition is too large')
     .refine((definition) => definition.budget === undefined || definition.schema === WORKFLOW_SCHEMA_V2,
       { error: 'only an engineering flow has a budget', path: ['budget'] })
     .refine((definition) => definition.inputs === undefined || definition.schema === WORKFLOW_SCHEMA_V2,
       { error: 'only an engineering flow declares inputs', path: ['inputs'] })
+    .refine((definition) => definition.gate_decider === undefined || definition.schema !== WORKFLOW_SCHEMA_V2,
+      { error: 'only an agents workflow sets who decides at a gate', path: ['gate_decider'] })
 }
 
 /** The editor's mirror of the server's definition shape. */
@@ -192,6 +199,8 @@ const LenientDefinitionSchema = z.object({
   budget: z.object({ monthly_usd: z.number() }).optional().catch(undefined),
   // Its declared inputs (7.52.00): kept, so a save from the editor never drops them.
   inputs: z.record(z.string(), z.record(z.string(), z.unknown())).optional().catch(undefined),
+  // (8.00.00) Who decides at a gate: kept, so a save from the editor never drops it.
+  gate_decider: z.enum(GATE_DECIDERS).optional().catch(undefined),
 })
 
 /** A stored/exported definition as the editor's model (unknown keys dropped), or null. */
@@ -221,6 +230,7 @@ export function normalizeDefinition(raw: unknown): WorkflowDefinition | null {
     // (an agents workflow has none: one on an imported file would be an error the editor has no field to clear)
     ...(d.budget === undefined || d.schema !== WORKFLOW_SCHEMA_V2 ? {} : { budget: { monthly_usd: d.budget.monthly_usd } }),
     ...(d.inputs === undefined || d.schema !== WORKFLOW_SCHEMA_V2 ? {} : { inputs: d.inputs }),
+    ...(d.gate_decider === undefined || d.schema === WORKFLOW_SCHEMA_V2 ? {} : { gate_decider: d.gate_decider }),
   }
 }
 

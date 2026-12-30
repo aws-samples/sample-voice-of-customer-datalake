@@ -885,6 +885,22 @@
     "other": "Algumas configurações não são válidas. Verifique-as e tente novamente."
   },
   "decision": {
+    "judge": {
+      "title": "Juiz de IA",
+      "decided": "Decidido pelo juiz de IA: {{decision}}",
+      "decidedAt": "Decidido pelo juiz de IA: {{decision}}, em {{at}}.",
+      "recommends": "O juiz de IA recomenda: {{decision}}",
+      "noAnswer": "O juiz de IA não deu uma resposta utilizável, então você decide.",
+      "notAsked": "Aqui decide uma pessoa: o modo de trabalho do proprietário do agente deixa este ponto de controle para uma pessoa.",
+      "roundsSpent": "O juiz de IA já usou as rodadas extras nesta execução, então só recomenda.",
+      "confidence": "Confiança {{percent}}%",
+      "preselected": "Pré-selecionado pela recomendação do juiz de IA. Você pode alterar.",
+      "verb": {
+        "accept": "aceitar e continuar",
+        "another_round": "mais uma rodada",
+        "stop": "encerrar a execução"
+      }
+    },
     "title": "Esta execução precisa da sua decisão",
     "reason": {
       "loop_exhausted": "As personas não chegaram a acordo sobre {{node}} após {{rounds, number}} rodadas.",
@@ -3400,6 +3416,16 @@
       "confirmMessage": "A passagem ocorre uma vez por semana por fluxo, com uma chamada ao modelo lançada na parte do orçamento do fluxo destinada ao aprendizado. As propostas aguardam um administrador.",
       "started": "Iniciado para {{week}}. O registro aparece aqui quando a passagem terminar.",
       "refused": "Não iniciado: {{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "Quem decide num ponto de controle",
+    "hint": "Onde uma execução esperaria por uma pessoa: um ciclo de revisão sem rodadas, uma revisão reprovada, um orçamento esgotado. O juiz de IA decide só para um proprietário que trabalha conduzido por IA; assistido por IA, ele recomenda e uma pessoa decide; conduzido por pessoas, uma pessoa sempre decide.",
+    "option": {
+      "workflow": "Conforme o fluxo de trabalho",
+      "human": "Uma pessoa",
+      "ai": "O juiz de IA",
+      "ai_then_human": "O juiz de IA recomenda, uma pessoa decide"
     }
   }
 }

@@ -26,6 +26,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Hand } from 'lucide-react'
 import { agentsApi, agentsKeys } from '../../../api/agentsApi'
 import { ReasonLine } from '../../Agents/RunDecisionCard'
+import { JudgeLine } from '../../Agents/JudgeLine'
 import { agentPath } from '../../Agents/agentsPaths'
 import { useAgentsAdmin } from '../../Agents/useAgentsAdmin'
 import { formatDateTime } from '../../../utils/dateUtils'
@@ -81,6 +82,8 @@ function DecisionCard({ agent, isAdmin, onClose }: Readonly<CardProps>) {
           {title}
         </h3>
         <ReasonLine needsHuman={run?.needs_human ?? null} />
+        {/* (8.00.00) the AI judge's recommendation, or why a person decides: never silent */}
+        {run?.needs_human?.judge && <JudgeLine judge={run.needs_human.judge} />}
         <RunFacts run={run} />
         <Link to={agentPath(agent.agent_id, 'runs')} className="btn btn-primary btn-sm">
           {isAdmin ? t('agents:decision.form.submit') : t('agents:decision.reviewRun')}

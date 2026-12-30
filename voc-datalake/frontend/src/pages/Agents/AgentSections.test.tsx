@@ -224,3 +224,26 @@ describe('BudgetSection', () => {
     expect(screen.queryByLabelText('Model calls per run')).not.toBeInTheDocument()
   })
 })
+
+describe('SettingsSection — who decides at its gates (8.00.00)', () => {
+  it("follows its workflow by default and may override it", async () => {
+    const { sent } = renderSection(SettingsSection, draftWith())
+    const picker = screen.getByLabelText('Who decides at a gate')
+    expect(picker).toHaveValue('workflow')
+    await userEvent.setup().selectOptions(picker, within(picker).getByRole('option', { name: 'A person' }))
+    expect(sent()?.gate_decider).toBe('human')
+  })
+
+  it('goes back to its workflow\'s option', async () => {
+    const { sent } = renderSection(SettingsSection, draftWith({ gate_decider: 'ai' }))
+    const picker = screen.getByLabelText('Who decides at a gate')
+    expect(picker).toHaveValue('ai')
+    await userEvent.setup().selectOptions(picker, within(picker).getByRole('option', { name: 'As the workflow says' }))
+    expect(sent()?.gate_decider).toBeNull()
+  })
+
+  it('an engineering agent has no such option', () => {
+    renderSection(SettingsSection, draftWith(), { engineering: true })
+    expect(screen.queryByLabelText('Who decides at a gate')).not.toBeInTheDocument()
+  })
+})

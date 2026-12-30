@@ -16,6 +16,7 @@ import { API_AGENT_LIMITS, API_ENGINEERING_LIMITS } from '../../api/agentsApi'
 import { workflowsApi, workflowsKeys } from '../../api/workflowsApi'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { EnumSelectField } from '../../components/LabeledField/EnumSelectField'
+import { GateDeciderField } from '../../components/GateDeciderField/GateDeciderField'
 import PromptField from '../../components/Document/text/PromptField'
 import { ClampedNumberField } from './ClampedNumberField'
 import { useVisibleCategories } from '../../hooks/useCategories'
@@ -160,6 +161,10 @@ export function SettingsSection({ draft, readOnly, onChange, engineering = false
           </select>
         )}
       </LabeledField>
+      {!engineering && (
+        <GateDeciderField inherit value={draft.gate_decider} disabled={readOnly}
+          onChange={(gateDecider) => onChange({ ...draft, gate_decider: gateDecider })} />
+      )}
       <EnumSelectField label={t('fields.visibility')} hint={t('fields.visibilityHint')} choices={AGENT_VISIBILITIES}
         value={draft.output.visibility} display={(v) => t(`visibility.${v}`)} disabled={readOnly}
         onChange={(visibility) => onChange({ ...draft, output: { visibility } })} />

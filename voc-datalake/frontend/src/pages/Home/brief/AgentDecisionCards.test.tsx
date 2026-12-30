@@ -32,9 +32,9 @@ function waitingAgent(): Agent {
   return agent
 }
 
-function renderCards(role: 'admin' | 'editor' | null) {
+function renderCards(role: 'admin' | 'editor' | null, run: Record<string, unknown> = WAITING_RUN) {
   routeFetchApi({
-    'GET /agents/ag_1/runs/run_1': () => ({ run: WAITING_RUN }),
+    'GET /agents/ag_1/runs/run_1': () => ({ run }),
     'GET /me/workspaces': () => ({ workspaces: role === null ? [] : [{ ...ACME, role }] }),
   })
   renderWithQueryClient(<TestRouter><AgentDecisionCards agents={[waitingAgent()]} onClose={() => undefined} /></TestRouter>)
@@ -72,5 +72,15 @@ describe('the decision card\'s link', () => {
     renderCards('editor')
     expect(await screen.findByRole('link', { name: 'Review the run' })).toHaveAttribute('href', '/agents/ag_1/runs')
     expect(screen.queryByRole('link', { name: 'Make the decision' })).toBeNull()
+  })
+})
+
+describe('the AI judge on the decision card (8.00.00)', () => {
+  it('shows its recommendation and rationale: a decision it took part in is never silent', async () => {
+    const judge = { by: 'ai_judge', status: 'recommended', applied: 'ai_then_human', decision: 'accept',
+      rationale: 'The remaining objection is minor.' }
+    renderCards(null, { ...WAITING_RUN, needs_human: { ...WAITING_RUN.needs_human, judge } })
+    expect(await screen.findByText('The AI judge recommends: accept and continue')).toBeInTheDocument()
+    expect(screen.getByText('The remaining objection is minor.')).toBeInTheDocument()
   })
 })

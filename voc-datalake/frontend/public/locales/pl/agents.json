@@ -925,6 +925,22 @@
     "other": "Niektóre ustawienia są nieprawidłowe. Sprawdź je i spróbuj ponownie."
   },
   "decision": {
+    "judge": {
+      "title": "Sędzia AI",
+      "decided": "Zdecydował sędzia AI: {{decision}}",
+      "decidedAt": "Zdecydował sędzia AI: {{decision}}, {{at}}.",
+      "recommends": "Sędzia AI rekomenduje: {{decision}}",
+      "noAnswer": "Sędzia AI nie dał użytecznej odpowiedzi, więc decydujesz ty.",
+      "notAsked": "Tu decyduje osoba: sposób pracy właściciela agenta zostawia ten punkt kontrolny osobie.",
+      "roundsSpent": "Sędzia AI wykorzystał dodatkowe rundy w tym przebiegu, więc tylko rekomenduje.",
+      "confidence": "Pewność {{percent}}%",
+      "preselected": "Wstępnie wybrane według rekomendacji sędziego AI. Możesz to zmienić.",
+      "verb": {
+        "accept": "zaakceptuj i kontynuuj",
+        "another_round": "jeszcze jedna runda",
+        "stop": "zamknij przebieg"
+      }
+    },
     "reason": {
       "loop_exhausted": "Persony nie doszły do porozumienia w sprawie {{node}} po {{rounds, number}} rundach.",
       "no_fail_path": "{{node}} nie przeszło weryfikacji, a przepływ pracy nie ma dla tego przypadku ścieżki.",
@@ -3479,6 +3495,16 @@
       "confirmMessage": "Przebieg odbywa się raz w tygodniu dla każdego przepływu, z jednym wywołaniem modelu doliczonym do części budżetu przepływu na naukę. Jego propozycje czekają na administratora.",
       "started": "Uruchomiono dla {{week}}. Zapis pojawi się tu po zakończeniu przebiegu.",
       "refused": "Nie uruchomiono: {{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "Kto decyduje w punkcie kontrolnym",
+    "hint": "Tam, gdzie przebieg czekałby na osobę: pętla przeglądu bez rund, nieudany przegląd, wyczerpany budżet. Sędzia AI decyduje tylko za właściciela pracującego w trybie prowadzonym przez AI; w trybie wspieranym przez AI rekomenduje, a decyduje osoba; w trybie prowadzonym przez człowieka zawsze decyduje osoba.",
+    "option": {
+      "workflow": "Zgodnie z przepływem pracy",
+      "human": "Osoba",
+      "ai": "Sędzia AI",
+      "ai_then_human": "Sędzia AI rekomenduje, decyduje osoba"
     }
   }
 }

@@ -868,6 +868,22 @@
     "other": "部分设置无效。请检查后重试。"
   },
   "decision": {
+    "judge": {
+      "title": "AI 裁判",
+      "decided": "由 AI 裁判决定：{{decision}}",
+      "decidedAt": "由 AI 裁判决定：{{decision}}，时间 {{at}}。",
+      "recommends": "AI 裁判建议：{{decision}}",
+      "noAnswer": "AI 裁判没有给出可用的回答，因此由你决定。",
+      "notAsked": "此处由人决定：智能体所有者的工作方式将此关卡交给人工。",
+      "roundsSpent": "AI 裁判已用完本次运行的额外轮次，因此只给出建议。",
+      "confidence": "置信度 {{percent}}%",
+      "preselected": "已根据 AI 裁判的建议预先选择。你可以更改。",
+      "verb": {
+        "accept": "接受并继续",
+        "another_round": "再来一轮",
+        "stop": "结束运行"
+      }
+    },
     "title": "此运行需要您的决定",
     "reason": {
       "loop_exhausted": "经过 {{rounds, number}} 轮后，角色仍未就 {{node}} 达成一致。",
@@ -3380,6 +3396,16 @@
       "confirmMessage": "每个流程每周运行一次,一次模型调用计入该流程预算中的学习份额。其提议等待管理员处理。",
       "started": "已为 {{week}} 启动。运行结束后记录会显示在这里。",
       "refused": "未启动:{{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "在关卡由谁决定",
+    "hint": "运行会等待人工的地方：轮次用完的评审循环、未通过的评审、用完的预算。只有当所有者以 AI 主导方式工作时，AI 裁判才会做决定；AI 辅助时它给出建议，由人决定；人工主导时始终由人决定。",
+    "option": {
+      "workflow": "按工作流设置",
+      "human": "人工",
+      "ai": "AI 裁判",
+      "ai_then_human": "AI 裁判建议，人工决定"
     }
   }
 }

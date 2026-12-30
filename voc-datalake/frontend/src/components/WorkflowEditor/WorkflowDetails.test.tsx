@@ -83,3 +83,38 @@ describe('WorkflowDetails — an engineering flow\'s monthly budget', () => {
     expect(screen.queryByLabelText('Monthly budget (US dollars)')).not.toBeInTheDocument()
   })
 })
+
+describe('WorkflowDetails — who decides at a gate (8.00.00)', () => {
+  const option = (name: string) => screen.getByRole('option', { name })
+
+  it('reads an agents workflow without the option as a person, and sets the AI judge', async () => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    const start = emptyDefinition('Flow')
+    render(<Panel start={start} seen={seen} />)
+    const picker = screen.getByLabelText('Who decides at a gate')
+    expect(picker).toHaveValue('human')
+    expect(option('The AI judge recommends, a person decides')).toBeInTheDocument()
+    await user.selectOptions(picker, option('The AI judge'))
+    expect(seen).toHaveBeenLastCalledWith({ ...start, gate_decider: 'ai' })
+  })
+
+  it('keeps the option when the description changes', async () => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    render(<Panel start={{ ...emptyDefinition('Flow'), gate_decider: 'ai_then_human' }} seen={seen} />)
+    await user.type(screen.getByLabelText('Description'), 'x')
+    expect(seen).toHaveBeenLastCalledWith({ ...emptyDefinition('Flow'), description: 'x', gate_decider: 'ai_then_human' })
+  })
+
+  it('an engineering flow has no such option', () => {
+    render(<Panel start={flow} seen={vi.fn()} />)
+    expect(screen.queryByLabelText('Who decides at a gate')).not.toBeInTheDocument()
+  })
+
+  it('the definition schema refuses the option on an engineering flow', () => {
+    expect(workflowDefinitionSchema.safeParse({ ...flow, gate_decider: 'ai' }).success).toBe(false)
+    expect(workflowDefinitionSchema.safeParse({ ...emptyDefinition('Flow'), gate_decider: 'ai' }).success).toBe(true)
+    expect(workflowDefinitionSchema.safeParse({ ...emptyDefinition('Flow'), gate_decider: 'robot' }).success).toBe(false)
+  })
+})

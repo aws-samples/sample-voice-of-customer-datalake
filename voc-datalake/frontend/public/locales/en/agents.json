@@ -814,6 +814,22 @@
     "other": "Some settings are not valid. Check them and try again."
   },
   "decision": {
+    "judge": {
+      "title": "AI judge",
+      "decided": "Decided by the AI judge: {{decision}}",
+      "decidedAt": "Decided by the AI judge: {{decision}}, at {{at}}.",
+      "recommends": "The AI judge recommends: {{decision}}",
+      "noAnswer": "The AI judge gave no usable answer, so you decide.",
+      "notAsked": "A person decides here: the agent owner's way of working leaves this gate to a person.",
+      "roundsSpent": "The AI judge has used its extra rounds in this run, so it only recommends.",
+      "confidence": "Confidence {{percent}}%",
+      "preselected": "Pre-selected from the AI judge's recommendation. You can change it.",
+      "verb": {
+        "accept": "accept and continue",
+        "another_round": "one more round",
+        "stop": "close the run"
+      }
+    },
     "title": "This run needs your decision",
     "reason": {
       "loop_exhausted": "The personas did not agree on the {{node}} after {{rounds, number}} rounds.",
@@ -3326,6 +3342,16 @@
       "confirmMessage": "The pass runs once a week per flow, with one model call booked to Learn's share of the flow's budget. Its proposals wait for an administrator.",
       "started": "Started for {{week}}. The record appears here when the pass ends.",
       "refused": "Not started: {{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "Who decides at a gate",
+    "hint": "Where a run would wait for a person: a review loop out of rounds, a failed review, a spent budget. The AI judge decides only for an owner working AI-driven; for one working AI-assisted it recommends and a person decides; Human-driven always gets a person.",
+    "option": {
+      "workflow": "As the workflow says",
+      "human": "A person",
+      "ai": "The AI judge",
+      "ai_then_human": "The AI judge recommends, a person decides"
     }
   }
 }

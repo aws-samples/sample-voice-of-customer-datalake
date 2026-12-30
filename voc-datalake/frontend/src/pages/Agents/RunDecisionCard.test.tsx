@@ -225,3 +225,77 @@ describe('RunDecisionCard — everyone else', () => {
     expect(within(card).queryByRole('button', { name: 'Make the decision' })).not.toBeInTheDocument()
   })
 })
+
+describe('RunDecisionCard — the AI judge (8.00.00)', () => {
+  const RECOMMENDS = {
+    by: 'ai_judge', status: 'recommended', applied: 'ai_then_human', owner_mode: 'ai_assisted',
+    decision: 'another_round', rationale: 'One more revision can fix the hidden fees.', confidence: 0.72,
+  }
+  const waitingWith = (judge: Record<string, unknown>) => run({ needs_human: { ...LOOP_EXHAUSTED, judge } })
+
+  it('shows its recommendation, its rationale and its confidence', async () => {
+    routes(waitingWith(RECOMMENDS))
+    renderTab()
+    const note = within(await findCard()).getByRole('note', { name: 'AI judge' })
+    expect(within(note).getByText('The AI judge recommends: one more round')).toBeInTheDocument()
+    expect(within(note).getByText('One more revision can fix the hidden fees.')).toBeInTheDocument()
+    expect(within(note).getByText('Confidence 72%')).toBeInTheDocument()
+  })
+
+  it('pre-selects its recommendation with the rationale as the instructions', async () => {
+    const decide = vi.fn((_body: unknown) => ({ run: run({ status: 'queued', actions: [] }) }))
+    routes(waitingWith(RECOMMENDS), { 'POST /agents/ag_1/runs/run_1/decision': decide })
+    renderTab()
+    const card = await findCard()
+    expect(within(card).getByText("Pre-selected from the AI judge's recommendation. You can change it.")).toBeInTheDocument()
+    expect(within(card).getByRole('radio', { name: /Something else/ })).toBeChecked()
+    await userEvent.click(within(card).getByRole('button', { name: 'Make the decision' }))
+    await waitFor(() => expect(decide).toHaveBeenCalledWith({
+      decision: 'another_round', note: 'One more revision can fix the hidden fees.' }))
+  })
+
+  it('pre-selects nothing the server no longer allows', async () => {
+    routes(run({ needs_human: { ...LOOP_EXHAUSTED, judge: RECOMMENDS }, actions: ['accept', 'stop'] }))
+    renderTab()
+    const card = await findCard()
+    expect(within(card).getAllByRole('radio').filter((radio) => radio instanceof HTMLInputElement && radio.checked))
+      .toHaveLength(0)
+  })
+
+  it.each([
+    [{ by: 'ai_judge', status: 'no_answer', applied: 'ai' }, 'The AI judge gave no usable answer, so you decide.'],
+    [{ by: 'ai_judge', status: 'not_asked', applied: 'human', owner_mode: 'human_driven' },
+      "A person decides here: the agent owner's way of working leaves this gate to a person."],
+  ])('says why a person decides (%o)', async (judge, sentence) => {
+    routes(waitingWith(judge))
+    renderTab()
+    expect(within(await findCard()).getByText(sentence)).toBeInTheDocument()
+  })
+
+  it('says when the judge spent its extra rounds', async () => {
+    routes(waitingWith({ ...RECOMMENDS, rounds_spent: true }))
+    renderTab()
+    expect(within(await findCard()).getByText('The AI judge has used its extra rounds in this run, so it only recommends.'))
+      .toBeInTheDocument()
+  })
+
+  it('names the AI judge on a run it closed', async () => {
+    routes(run({
+      status: 'completed', actions: [],
+      decision: { decision: 'stop', note: 'Not a problem for this agent.', by_username: 'AI judge', by: 'ai_judge', at: '2026-10-04T10:00:00Z' },
+    }))
+    renderTab()
+    expect(await screen.findByText(/^Decided by the AI judge: close the run, at /)).toBeInTheDocument()
+    expect(screen.getByText(/Not a problem for this agent\./)).toBeInTheDocument()
+  })
+
+  it('shows the decision it took on a run that went on past the gate', async () => {
+    routes(run({
+      status: 'completed', actions: [], needs_human: null, judge_decisions: 1,
+      judge: { by: 'ai_judge', status: 'decided', applied: 'ai', decision: 'accept', rationale: 'The objections are minor.' },
+    }))
+    renderTab()
+    expect(await screen.findByText('Decided by the AI judge: accept and continue')).toBeInTheDocument()
+    expect(screen.getByText('The objections are minor.')).toBeInTheDocument()
+  })
+})

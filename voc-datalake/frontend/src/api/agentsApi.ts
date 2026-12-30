@@ -17,7 +17,8 @@ import { fetchApi } from './client'
 import { nextAfterOf } from './seqPages'
 import { lenientList } from './lenientFields'
 import { optionalMethodologyBlock } from './methodologySchema'
-import { NeedsHumanSchema, RunActionsSchema, RunDecisionSchema } from './agentRunDecision'
+import { GateDeciderSchema, JudgeRecordSchema, NeedsHumanSchema, RunActionsSchema, RunDecisionSchema } from './agentRunDecision'
+import { GATE_DECIDERS } from './workflowsApi'
 import { isRecord } from '../lib/typeGuards'
 import { schemaGuard as guard } from './workflowsApi'
 import type { RunDecisionKind } from './agentRunDecision'
@@ -207,6 +208,8 @@ const ENGINEERING_FORM_LIMITS: AgentLimits = {
 /** The agent form's body (create/update) for an agent that runs an agents workflow: every field, API limits. */
 export const agentFormSchema = z.strictObject({
   ...buildAgentFieldsShape(API_AGENT_LIMITS, formIdSchema), scope: formScope(API_AGENT_LIMITS),
+  // (8.00.00) Who decides at its runs' gates; null = its workflow's (never an engineering agent's).
+  gate_decider: z.enum(GATE_DECIDERS).nullable().optional(),
 })
 /** An engineering agent's: its own instructions and runs-per-day bounds, its `github_issue` trigger, its
  *  `engineering` settings (connection and language null until it is set up). */
@@ -317,6 +320,8 @@ const AgentSchema = z.object({
     monthly_call_cap: z.number().int().nullable().catch(5000),
   }).catch({ max_scheduled_runs_per_day: 2, max_model_calls_per_run: 150, monthly_call_cap: 5000 }),
   engineering: EngineeringSchema,
+  /** (8.00.00) Who decides at its runs' gates, over its workflow's; null = the workflow's. */
+  gate_decider: GateDeciderSchema,
   created_by: nullableString,
   created_at: nullableString,
   updated_at: nullableString,
@@ -353,6 +358,9 @@ const RunSchema = z.object({
   needs_human: NeedsHumanSchema,
   decision: RunDecisionSchema,
   actions: RunActionsSchema,
+  /** (8.00.00) The AI judge's last call on the run, and how many gates it decided. */
+  judge: JudgeRecordSchema,
+  judge_decisions: count,
 })
 export type AgentRun = z.output<typeof RunSchema>
 
@@ -368,6 +376,8 @@ const RunEventSchema = z.object({
   ref: RefSchema.optional().catch(undefined),
   /** The block a methodology step's route or job answered (skipped steps, warnings): api/methodologySchema.ts. */
   methodology: optionalMethodologyBlock.optional(),
+  /** (8.00.00) The AI judge's record on its decision event. */
+  judge: JudgeRecordSchema.optional(),
 })
 export type RunEvent = z.output<typeof RunEventSchema>
 

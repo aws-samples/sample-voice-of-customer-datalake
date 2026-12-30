@@ -16,7 +16,7 @@ const ISSUE = { kind: 'github_issue', label: 'voc-agent', trusted_authors: false
 const draft = (extra: Partial<AgentDraft> = {}): AgentDraft => ({
   name: 'Bug fixer', description: '', scope: { all: true, categories: [], subcategories: [] }, instructions: '',
   personas: { fixed: [], allow_generate: true }, triggers: [], models: { orchestrator: null, worker: null, reviewer: null, persona: null },
-  output: { visibility: 'private' }, workflow_id: 'wf_1', budget: { max_scheduled_runs_per_day: 1 }, ...extra,
+  output: { visibility: 'private' }, workflow_id: 'wf_1', budget: { max_scheduled_runs_per_day: 1 }, gate_decider: null, ...extra,
 })
 
 /** An engineering agent's editable triggers holding the GitHub issue trigger, with the user and the change spy. */

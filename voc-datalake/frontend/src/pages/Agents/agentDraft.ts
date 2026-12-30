@@ -10,10 +10,15 @@ import {
   agentFormSchema, API_AGENT_LIMITS, API_ENGINEERING_LIMITS, ENGINEERING_TRIGGER_KINDS, engineeringAgentFormSchema, TRIGGER_KINDS,
 } from '../../api/agentsApi'
 import type { Agent, AgentForm, AgentTrigger } from '../../api/agentsApi'
+import type { GateDecider } from '../../api/workflowsApi'
 
 /** The draft the form edits: an engineering agent's `engineering` settings are set up on their own card
- *  (Automations/SetupDrawer.tsx), never through the draft. */
-export type AgentDraft = Omit<AgentForm, 'workflow_id' | 'engineering'> & { workflow_id: string | null }
+ *  (Automations/SetupDrawer.tsx), never through the draft. `gate_decider` (8.00.00): who decides at its runs' gates,
+ *  null = its workflow's (an engineering agent's always null: its board decides). */
+export type AgentDraft = Omit<AgentForm, 'workflow_id' | 'engineering'> & {
+  workflow_id: string | null
+  gate_decider: GateDecider | null
+}
 
 export function draftOf(agent: Agent): AgentDraft {
   return {
@@ -27,12 +32,14 @@ export function draftOf(agent: Agent): AgentDraft {
     output: agent.output,
     workflow_id: agent.workflow_id,
     budget: agent.budget,
+    gate_decider: agent.gate_decider,
   }
 }
 
 /** Every editable field of the draft (what PUT may send). */
 export const DRAFT_KEYS = [
   'name', 'description', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget',
+  'gate_decider',
 ] as const satisfies readonly (keyof AgentDraft)[]
 
 /** The draft's fields whose value differs from the stored agent's. */

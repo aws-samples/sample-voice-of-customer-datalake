@@ -1,6 +1,7 @@
 /**
  * @fileoverview The side panel when nothing is selected: the workflow's name
- * and description (and an engineering flow's monthly budget), and an outline
+ * and description (and an engineering flow's monthly budget, or an agents
+ * workflow's choice of who decides at a gate, 8.00.00), and an outline
  * of its steps and loops. Each outline entry selects that step / loop (on the
  * canvas too), so every setting is reachable from the keyboard without
  * pointing at the canvas.
@@ -14,6 +15,7 @@ import { API_WORKFLOW_LIMITS, isEngineeringFlow } from '../../api/workflowsApi'
 import { NodeTypeIcon } from './NodeTypeIcon'
 import { selectLoop, selectStep } from './selection'
 import { LabeledField } from '../LabeledField/LabeledField'
+import { GateDeciderField } from '../GateDeciderField/GateDeciderField'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 import type { CanvasSelection } from './selection'
 
@@ -27,15 +29,16 @@ interface WorkflowDetailsProps {
 const OUTLINE_BUTTON = 'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] text-text hover:bg-bg-hover focus-ring'
 
 /** The definition with its optional fields as given: each one left out when it is not set (a stored workflow without
- * one stays unchanged). Its declared inputs (7.52.00) are kept as they are. */
+ * one stays unchanged). Its declared inputs (7.52.00) and who decides at its gates (8.00.00) are kept as they are. */
 function withOptional(definition: WorkflowDefinition, optional: Pick<WorkflowDefinition, 'description' | 'budget'>): WorkflowDefinition {
-  const { schema, name, nodes, edges, loops, inputs } = definition
+  const { schema, name, nodes, edges, loops, inputs, gate_decider: gateDecider } = definition
   const { description, budget } = optional
   return {
     schema, name, nodes, edges, loops,
     ...(description === undefined ? {} : { description }),
     ...(budget === undefined ? {} : { budget }),
     ...(inputs === undefined ? {} : { inputs }),
+    ...(gateDecider === undefined ? {} : { gate_decider: gateDecider }),
   }
 }
 
@@ -139,6 +142,10 @@ export function WorkflowDetails({ definition, readOnly, onChange, onSelect }: Re
         )}
       </LabeledField>
       {isEngineeringFlow(definition) && <BudgetField definition={definition} readOnly={readOnly} onChange={onChange} />}
+      {!isEngineeringFlow(definition) && (
+        <GateDeciderField value={definition.gate_decider ?? null} disabled={readOnly}
+          onChange={(gateDecider) => onChange({ ...definition, gate_decider: gateDecider ?? 'human' })} />
+      )}
       <Outline definition={definition} onSelect={onSelect} />
     </div>
   )

@@ -885,6 +885,22 @@
     "other": "Certains réglages ne sont pas valides. Vérifiez-les et réessayez."
   },
   "decision": {
+    "judge": {
+      "title": "Juge IA",
+      "decided": "Décidé par le juge IA : {{decision}}",
+      "decidedAt": "Décidé par le juge IA : {{decision}}, le {{at}}.",
+      "recommends": "Le juge IA recommande : {{decision}}",
+      "noAnswer": "Le juge IA n'a pas donné de réponse exploitable : c'est à vous de décider.",
+      "notAsked": "Une personne décide ici : la façon de travailler du propriétaire de l'agent laisse ce point de contrôle à une personne.",
+      "roundsSpent": "Le juge IA a utilisé ses tours supplémentaires dans cette exécution : il ne fait plus que recommander.",
+      "confidence": "Confiance {{percent}} %",
+      "preselected": "Présélectionné selon la recommandation du juge IA. Vous pouvez le changer.",
+      "verb": {
+        "accept": "accepter et continuer",
+        "another_round": "un tour de plus",
+        "stop": "fermer l'exécution"
+      }
+    },
     "title": "Cette exécution attend votre décision",
     "reason": {
       "loop_exhausted": "Les personas ne se sont pas accordés sur {{node}} après {{rounds, number}} tours.",
@@ -3400,6 +3416,16 @@
       "confirmMessage": "Le passage a lieu une fois par semaine et par flux, avec un appel au modèle imputé à la part du budget du flux réservée à l’apprentissage. Ses propositions attendent un administrateur.",
       "started": "Lancé pour {{week}}. L’enregistrement apparaît ici quand le passage se termine.",
       "refused": "Non lancé : {{reason}}"
+    }
+  },
+  "gateDecider": {
+    "label": "Qui décide à un point de contrôle",
+    "hint": "Là où une exécution attendrait une personne : une boucle de revue sans tours restants, une revue échouée, un budget épuisé. Le juge IA décide seulement pour un propriétaire qui travaille piloté par l'IA ; assisté par l'IA, il recommande et une personne décide ; piloté par l'humain, une personne décide toujours.",
+    "option": {
+      "workflow": "Selon le workflow",
+      "human": "Une personne",
+      "ai": "Le juge IA",
+      "ai_then_human": "Le juge IA recommande, une personne décide"
     }
   }
 }
