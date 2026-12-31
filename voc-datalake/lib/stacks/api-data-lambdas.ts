@@ -381,7 +381,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     timeout: cdk.Duration.seconds(120),
     memorySize: 1536, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: { ...scrapersSharedSecretEnv, AGGREGATES_TABLE: aggregatesTable.tableName, RADAR_TABLE: radarTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName,
-      WATERMARKS_TABLE: watermarksTableName, ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv },
+      WATERMARKS_TABLE: watermarksTableName, ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv,
+      // A run's plugin check (shared/workspace_plugin_settings.py plugin_is_enabled) reads the deployment's plugins.
+      ENABLED_SOURCES: enabledSourcesEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ScrapersApiLogs', ctx.uniqueName('voc-scrapers-api')),
   };

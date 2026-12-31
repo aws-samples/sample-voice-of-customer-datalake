@@ -14,6 +14,16 @@
       "key": "VocProcessingStack/EngineeringBrokerSigningDepsLayer*::pillow",
       "kind": "unused-distribution",
       "reason": "The engineering broker's copy of voc-datalake/lambda/layers/signing-deps (for cryptography) also ships Pillow since 8.00.00: the persona avatars' thumbnails (shared/avatar_thumbnail.py, the projects API and the persona jobs), which the broker never imports. One requirements file per layer directory, and VocApiStack has no room for a layer of its own (api-engagement-budget.test.ts)."
+    },
+    {
+      "key": "VocCoreStack/UserMessagesSigningDepsLayer*::pypdf",
+      "kind": "unused-distribution",
+      "reason": "The Cognito user-messages trigger (lib/stacks/core-auth-messages.ts) installs its own copy of voc-datalake/lambda/layers/signing-deps for cryptography (the invitation email's signed logo link), as the engineering broker does; that directory also pins pypdf, the projects API's Documents Library reader, which the trigger never imports. One requirements file per layer directory."
+    },
+    {
+      "key": "VocCoreStack/UserMessagesSigningDepsLayer*::pillow",
+      "kind": "unused-distribution",
+      "reason": "The Cognito user-messages trigger's copy of voc-datalake/lambda/layers/signing-deps (for cryptography) also ships Pillow since 8.00.00: the persona avatars' thumbnails, which the trigger never imports. One requirements file per layer directory."
     }
   ]
 }

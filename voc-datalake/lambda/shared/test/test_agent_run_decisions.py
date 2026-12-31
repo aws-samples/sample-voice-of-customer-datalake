@@ -78,8 +78,10 @@ class TestActions:
         judged = {**run['decision'], 'by': 'ai_judge', 'by_username': 'AI judge'}
         by_the_judge = d.decision_view({'decision': judged})
         by_a_person = d.decision_view({'decision': {**judged, 'by': 'alice'}})
-        assert by_the_judge is not None and by_the_judge['by'] == 'ai_judge'
-        assert by_a_person is not None and by_a_person['by'] is None
+        assert by_the_judge is not None
+        assert by_the_judge['by'] == 'ai_judge'
+        assert by_a_person is not None
+        assert by_a_person['by'] is None
         assert d.needs_human_view({**run, 'status': 'completed'}) is None
         assert d.needs_human_view({'status': 'needs_human', 'needs_human': 'x'}) is None
         assert d.decision_view({}) is None

@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from shared.forms_v2 import MAX_OPEN_TEXT_CHARS, OPEN_TEXT, definition_of
+from shared.forms_v2 import HIDDEN_PREFIX, MAX_OPEN_TEXT_CHARS, OPEN_TEXT, definition_of
 from shared.forms_v2_report_ai import MAX_ANSWERS, MAX_TOTAL_CHARS
 from shared.mcp_delegate import DomainCall, DomainResult, call_domain
 from shared.project_access import ACTING_SUBJECT_CLAIM, claims_from_event
@@ -37,7 +37,6 @@ READER_CLAIMS_KEY: Final = 'reader_claims'
 _READER_CLAIM_NAMES: Final = ('sub', 'cognito:groups', 'email', ACTING_SUBJECT_CLAIM)
 #: The view's filters the responses route reads (``_view_filters``); the others (``days``) are only recorded.
 _FORWARDED_FILTERS: Final = frozenset({'from', 'to', 'language', 'ending'})
-_HIDDEN_PREFIX: Final = 'hidden.'
 PAGE: Final = 100
 #: At most this many pages of responses are read (the newest 1,000): enough for 300 answers with text.
 MAX_PAGES: Final = 10
@@ -71,7 +70,7 @@ def _answer(response: Mapping[str, Any], question_ids: Sequence[str]) -> dict[st
 
 def _query(filters: Mapping[str, str]) -> dict[str, str]:
     forwarded = {key: value for key, value in filters.items()
-                 if key in _FORWARDED_FILTERS or key.startswith(_HIDDEN_PREFIX)}
+                 if key in _FORWARDED_FILTERS or key.startswith(HIDDEN_PREFIX)}
     return {**forwarded, 'include_test': 'false', 'limit': str(PAGE)}
 
 

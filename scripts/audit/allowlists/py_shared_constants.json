@@ -85,8 +85,20 @@
       "reason": "a memory extraction cursor (voc-memory) and a ballot session row (voc-aggregates): different tables, same word"
     },
     {
-      "key": "PROMPT_VERSION|REVISE_PROMPT_VERSION|SERVER_VERSION::*",
-      "reason": "the feature-request enrichment prompt's version, the Revise from comments prompt's version and the MCP server's advertised version; each bumps on its own, all 1.0.0 by coincidence"
+      "key": "PROMPT_VERSION|SERVER_VERSION::*",
+      "reason": "the feature-request enrichment prompt's version, the form report AI summary prompt's version and the MCP server's advertised version; each bumps on its own, all 1.0.0 by coincidence"
+    },
+    {
+      "key": "DRAFT_PROMPT_VERSION|REVISE_PROMPT_VERSION::*",
+      "reason": "(8.00.00) the prototype draft prompt's version and the Revise from comments prompt's version; each bumps on its own, both 1.1.0 by coincidence"
+    },
+    {
+      "key": "CACHE_POINT|_CACHE_POINT::lambda/engineering/runtime/harness/caching.py,lambda/shared/converse.py",
+      "reason": "(8.00.00) Bedrock Converse's prompt-cache block, spelled by the API: the platform's model calls (shared/converse.py) and the engineering harness's (runtime/harness/caching.py, which the engineering images ship without shared/, test_engineering_images.py SHIPPED_SHARED), so it could not import the other"
+    },
+    {
+      "key": "HUMAN::lambda/jobs/retention/engineering_messages.py,lambda/shared/gate_decider.py",
+      "reason": "(8.00.00) two meanings of one word: a person's sender kind on the engineering bus (engineering/bus/schema.py FROM_KINDS, which the retention worker mirrors) and who decides at an agent run's gate (shared/gate_decider.py); they move apart"
     },
     {
       "key": "DATA_SOURCE_KEY|FEATURE_REQUESTS_SOURCE::*",

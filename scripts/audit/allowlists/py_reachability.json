@@ -1,6 +1,10 @@
 {
   "entries": [
     {
+      "key": "lambda/shared/feature_requests_raw_gone.py::SWEEP_ROW_ATTRIBUTES",
+      "reason": "(8.00.00, review cdk-02) Every attribute a board raw-gone sweep row may hold, as the module states it: test_engagement_board_raw_sweeps.py holds the row sweep_row builds to it and to lib/stacks/api-participants-lambda.ts SWEEP_ROW_ATTRIBUTES (the engagement role's PutItem held to these attributes, LOCKSTEP). The writer builds the row itself; this constant is the contract the IAM grant and the test share."
+    },
+    {
       "key": "lambda/custom_resources/fable_price/fable_price.py::TIMEOUT_SECONDS",
       "reason": "The Fable price resource's function timeout (engineering-fable-price.ts's 2 minutes) as the handler's module states it: test_fable_price.py holds it equal to the CDK's timeout and NEEDS_SECONDS under it, so a page is never started without the time to finish. The handler itself reads the time left from its context (time_left), never this constant."
     },

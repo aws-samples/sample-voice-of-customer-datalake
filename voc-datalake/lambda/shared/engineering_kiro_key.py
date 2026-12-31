@@ -40,7 +40,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_kiro_listing as listing
 from shared.artifact_ai_mode import UNKNOWN
-from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK, SettingsView, as_view
+from shared.engineering_settings_view import SettingsView, as_view
 from shared.logging import logger
 from shared.start_outcome import NOT_STARTED, STARTED, UNDER_WAY
 
@@ -50,7 +50,6 @@ __all__ = [
 ]
 
 KEY_SK: Final = 'KIRO_KEY'
-AUDIT_PK: Final = DEPLOYMENT_AUDIT_PK
 #: A key's shape: printable, no whitespace, 16 to 4096 characters (a Kiro key is a long opaque token).
 _KEY: Final = re.compile(r'[!-~]{16,4096}')
 _LAST: Final = 4

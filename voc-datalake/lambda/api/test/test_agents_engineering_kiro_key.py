@@ -22,6 +22,7 @@ from shared import engineering_gate
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_kiro_listing as kiro_listing
 from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK
 from shared.exceptions import AuthorizationError
 
 KEY_ROUTE = '/agents/engineering/kiro-key'
@@ -76,7 +77,7 @@ def test_replacing_the_key_overwrites_it_and_audits_set_then_replace(lambda_cont
                                                                           stack: dict[str, Any]) -> None:
     _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
     status, body = _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': OTHER})
-    kinds = sorted((row['kind'], row['status']) for row in _rows(kiro_key.AUDIT_PK))
+    kinds = sorted((row['kind'], row['status']) for row in _rows(DEPLOYMENT_AUDIT_PK))
     assert (status, body['last4'], _value(stack), kinds) == (
         200, OTHER[-4:], OTHER, [('kiro_key.replace', 'requested'), ('kiro_key.set', 'requested')])
 
@@ -108,7 +109,7 @@ def test_a_failed_store_writes_its_failed_row_and_answers_503_storing_nothing(la
         {'Error': {'Code': 'InternalServerError', 'Message': 'quotes nothing'}}, 'PutParameter')
     with patch.object(kiro_key, '_put_parameter', side_effect=refused):
         status, _body = _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
-    rows = sorted((row['kind'], row['status']) for row in _rows(kiro_key.AUDIT_PK))
+    rows = sorted((row['kind'], row['status']) for row in _rows(DEPLOYMENT_AUDIT_PK))
     state = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': kiro_key.KEY_SK}).get('Item')
     assert (status, rows, state) == (503, [('kiro_key.set', 'failed'), ('kiro_key.set', 'requested')], None)
 
@@ -126,7 +127,7 @@ def test_a_key_stored_whose_record_fails_is_said_stored_and_audited_so(lambda_co
     the answer says it is stored and asks to store it again to record it, and the audit says so."""
     with _state_unwritable():
         status, body = _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
-    rows = sorted(row['status'] for row in _rows(kiro_key.AUDIT_PK))
+    rows = sorted(row['status'] for row in _rows(DEPLOYMENT_AUDIT_PK))
     assert (status, 'is stored' in str(body), _value(stack), rows) == (
         503, True, CANARY, ['requested', 'stored_unrecorded'])
 
@@ -137,7 +138,7 @@ def test_a_key_removed_whose_record_fails_is_said_removed_and_audited_so(lambda_
     _call(lambda_context, 'PUT', KEY_ROUTE, body={'key': CANARY})
     with _state_unwritable():
         status, body = _call(lambda_context, 'DELETE', KEY_ROUTE)
-    rows = sorted((row['kind'], row['status']) for row in _rows(kiro_key.AUDIT_PK) if row['kind'] == 'kiro_key.remove')
+    rows = sorted((row['kind'], row['status']) for row in _rows(DEPLOYMENT_AUDIT_PK) if row['kind'] == 'kiro_key.remove')
     assert (status, 'is removed' in str(body), _stored(stack), rows) == (
         503, True, [], [('kiro_key.remove', 'removed_unrecorded'), ('kiro_key.remove', 'requested')])
 
@@ -148,7 +149,7 @@ def test_only_a_deployment_administrator_acting_for_themselves_reaches_the_route
                                                                                 claims: dict[str, Any]) -> None:
     answers = [_call(lambda_context, method, path, body=body, claims=claims)[0] for method, path, body in (
         ('PUT', KEY_ROUTE, {'key': CANARY}), ('DELETE', KEY_ROUTE, None), ('GET', STATE_ROUTE, None))]
-    assert (answers, _stored(stack), _rows(kiro_key.AUDIT_PK)) == ([403] * 3, [], [])
+    assert (answers, _stored(stack), _rows(DEPLOYMENT_AUDIT_PK)) == ([403] * 3, [], [])
 
 
 def test_every_route_goes_through_the_engineering_gate_as_every_engineering_write(lambda_context: Any,
@@ -159,7 +160,7 @@ def test_every_route_goes_through_the_engineering_gate_as_every_engineering_writ
                       side_effect=AuthorizationError('not an engineering admin')) as gate:
         answers = [_call(lambda_context, method, path, body=body)[0] for method, path, body in (
             ('PUT', KEY_ROUTE, {'key': CANARY}), ('DELETE', KEY_ROUTE, None), ('GET', STATE_ROUTE, None))]
-    assert (answers, gate.call_count, _stored(stack), _rows(kiro_key.AUDIT_PK)) == ([403] * 3, 3, [], [])
+    assert (answers, gate.call_count, _stored(stack), _rows(DEPLOYMENT_AUDIT_PK)) == ([403] * 3, 3, [], [])
 
 
 @pytest.mark.parametrize('body', [{'key': ''}, {'key': 'short'}, {'key': 'k' * 15}, {'key': 'has a space in it ok'},
@@ -168,7 +169,7 @@ def test_every_route_goes_through_the_engineering_gate_as_every_engineering_writ
 def test_a_key_off_its_shape_is_a_400_and_stores_nothing(lambda_context: Any, stack: dict[str, Any],
                                                         body: dict[str, Any]) -> None:
     status, _answer = _call(lambda_context, 'PUT', KEY_ROUTE, body=body)
-    assert (status, _stored(stack), _rows(kiro_key.AUDIT_PK)) == (400, [], [])
+    assert (status, _stored(stack), _rows(DEPLOYMENT_AUDIT_PK)) == (400, [], [])
 
 
 def test_a_key_of_sixteen_characters_the_floor_is_stored(lambda_context: Any, stack: dict[str, Any]) -> None:

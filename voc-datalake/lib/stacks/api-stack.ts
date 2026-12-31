@@ -342,7 +342,9 @@ export class VocApiStack extends VocStack {
       const webhookFn = this.createWebhookLambda(plugin, webhookRole, apiLayer, {
         processingQueueUrl, secretsArn, brandName,
         rawDataBucketName: rawDataBucket.bucketName, aggregatesTableName: aggregatesTable.tableName,
-        workspaceEnv: { WORKSPACES_TABLE: props.workspacesTable.tableName, ...webhookWorkspaceSecrets },
+        // ENABLED_SOURCES: a delivery's plugin check (shared/workspace_plugin_settings.py plugin_is_enabled).
+        workspaceEnv: { WORKSPACES_TABLE: props.workspacesTable.tableName, ...webhookWorkspaceSecrets,
+          ENABLED_SOURCES: data.enabledSourcesEnv },
       });
       webhookLambdas.set(plugin.id, webhookFn);
     }

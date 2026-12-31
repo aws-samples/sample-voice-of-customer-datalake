@@ -132,15 +132,6 @@ def parse_answer(raw: object, options: tuple[str, ...]) -> JudgeAnswer | None:
     return answer if answer.decision in options else None
 
 
-def artifacts_of(context: Mapping[str, Any]) -> list[dict[str, str]]:
-    """The run's documents the judge read, ``[{type, document_id}]`` (the run context's ``documents``), bounded."""
-    documents = context.get('documents')
-    if not isinstance(documents, Mapping):
-        return []
-    return [{'type': str(kind), 'document_id': doc} for kind, doc in sorted(documents.items())
-            if isinstance(doc, str) and doc][:MAX_ARTIFACTS]
-
-
 def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_option: str, owner_mode: str | None,
            evidence: Mapping[str, Any], rounds_spent: bool = False) -> dict[str, Any]:
     """The judge's record (the needs_human payload's ``judge``, the journal event's and the run's ``judge``).
