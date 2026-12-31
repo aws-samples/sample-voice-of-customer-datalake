@@ -1314,7 +1314,8 @@ voc-engineering's literal
 `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`, `RUNCANCEL#`, voc-idempotency, voc-jobs (`ASSIST#`), `MANUAL_IMPORT#`,
 `SENDCOUNT#`, the boards' `RATE#` (`feedback_board_rates`), the room votes, the agent decision emails' send guards
 `AGENTMAIL` / `SENT#…`, `DAY#…` (`agent_decision_mail_guards`, 8.00.00 G258), the daily aggregates reconciliation's
-`AGGREGATES_CHECK` rows (8.00.00). **Rebuilt:** counters, `board_audience`,
+`AGGREGATES_CHECK` rows (8.00.00). **Rebuilt:** counters (their index partitions, the deployment's `COUNTERS` and a
+workspace's `WS#{ws}#COUNTERS` on `gsi2-by-workspace-counter`, are values on the counter rows, not rows), `board_audience`,
 `ADOPTION#ROLLUP`, the brief's org layers (`BRIEFORG#`). **Kept, never moved or cleaned up:** the audit trails and tombstones (`AUDIT#…`, `MCPAUDIT#…`; D4),
 `JOB#erasure`, `JOB#category_reprocess`, the cost history, the registries' marker, the switch row, the freeze row,
 `MIGRATION#mark`, `MIGRATION#runs`, `PLATFORM#retention`, `EMAIL_INBOX#{local}`, the layout backfills' progress

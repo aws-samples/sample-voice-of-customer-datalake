@@ -121,6 +121,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-feedback', MOVES, 'feedback', 'SOURCE#', personal=True),
     *_forms('voc-feedback', KEPT, 'audit', 'AUDIT#', personal=True),  # an audit row names its actor
     # voc-aggregates
+    # the counters, rebuilt; their index partitions, the deployment's ``COUNTERS`` and a workspace's ``WS#{ws}#COUNTERS``
+    # (gsi2-by-workspace-counter, shared/metric_keys.py, 8.00.00), are each row's ``ws_counter`` value, no row keyed so
+    # (test_migration_families_sweep.py's INDEX_ONLY)
     *_forms(_AGG, REBUILT, 'counters', 'METRIC#'),
     *_forms(_AGG, MOVES, 'settings', *(f'SETTINGS#{kind}' for kind in _WORKSPACE_SETTINGS)),
     *_forms(_AGG, KEPT, 'deployment_settings', *(f'SETTINGS#{kind}' for kind in _DEPLOYMENT_SETTINGS)),

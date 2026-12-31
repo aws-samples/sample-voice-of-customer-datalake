@@ -20,7 +20,10 @@ _FAMILIES = repo_root() / 'scripts' / 'workspaces' / 'migration_families.py'
 _LAMBDA = repo_root() / 'lambda'
 
 #: An index's partition value, never a table's partition key (its writer puts it in ``gsi1pk``).
-INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 'FRS', 'TYPE#PROJECT'})
+INDEX_ONLY = frozenset({'AGENTS', 'WORKFLOWS', 'RUNS_ACTIVE', 'ASKS', 'BOARDS', 'FRS', 'TYPE#PROJECT',
+                        # (8.00.00, cdk-01) the deployment's counters on gsi2-by-workspace-counter (shared/metric_keys.py
+                        # DEPLOYMENT_COUNTERS_PARTITION): a counter row's ``ws_counter`` value, its row keyed METRIC#
+                        'COUNTERS'})
 #: Constants that name a key attribute, not a key.
 ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition',
                              # (8.00.00, W7b) a brief citation index row's naming of its brief row's partition,

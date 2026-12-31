@@ -71,7 +71,7 @@ CONSTRUCTS = {
         ('stacks/trial-expiry.ts', "scheduleWorker(scope, 'Schedule', job, naming.uniqueName(TRIAL_EXPIRY_RULE_BASE_NAME),"),
     ),
     AFTER_CANCEL: (
-        ('stacks/daily-rollups.ts', "createAggregatesRebuildWorker(stack, 'AggregatesRebuildWorker', counters)"),
+        ('stacks/daily-rollups.ts', "createAggregatesRebuildWorker(stack, 'AggregatesRebuildWorker',"),
         ('stacks/aggregates-check-worker.ts', "const role = workerRole(worker, 'AggregatesRebuildRole');"),
         ('stacks/aggregates-check-worker.ts', "scheduleWorker(worker, 'AggregatesRebuildAfterCancelSchedule', fn,"),
     ),
