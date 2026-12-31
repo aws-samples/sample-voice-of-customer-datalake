@@ -1234,8 +1234,10 @@ Agents → Skills → a connection → Benchmark cases): same callers (administr
 - `PUT /agents/engineering/connections/<id>/benchmark-cases/<case>` `{expected_version, case: {record, files}, reason?}`
   (a new version: `record` the case's `case.json`, `files` its fixture's files as text by path) or
   `{expected_version, retired: true, reason?}` (its retirement) → `{connection, case}`. 400 when the case does not load
-  exactly as the benchmark session loads it (every bound, path and link rule of a shipped case) or past `max_live` (10)
-  live cases; 404 for the retirement of a case not stored; 409 when it moved since the screen read it.
+  exactly as the benchmark session loads it (every bound, path and link rule of a shipped case, and UTF-8 text), past
+  `max_live` (10) live cases, or a new case past 200 kept on the connection, retired ones included (give a retired
+  case a new version instead: the list's one read then always holds every case); 404 for the retirement of a case
+  not stored; 409 when it moved since the screen read it.
 Rows `WS#<ws>#BENCH#<connection>`: `HEAD#<case>` and one create-only `CASE#<case>#V<nnnnnn>` per version (who, when,
 why), written in one transaction held to `expected_version`. Nothing is overwritten or deleted (D1): a retired case
 is a version of its own, no longer run, and a later version brings it back. Grant `BenchmarkCaseWrites`: PutItem on
