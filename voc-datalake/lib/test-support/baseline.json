@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "05ef9df40f7ad1a429e68a23c6ad0b1217916d99eb1c244a29b38bb9efa018ca",
+      "templateSha256": "6650119a36f3d4148a458edcb5e71064a4c60eb8af59f491cc032c44eae73e68",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -379,7 +379,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "2e5931bcbe0c3991a3e64390a242a87ae409885b0012891f5626f469d6f78bee",
+      "templateSha256": "9904f4d7d50200b7aa30a773f9902420a201f759168c4f99f93c1d7161c572c8",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -444,7 +444,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "440363fb88484a2c20483f5457e7d6ccea6bb83847dd96dbdf9c9d208db59ee0",
+      "templateSha256": "e27c1e4d51666c2a2cf5c2d8a1970d7e17a924a8311e1a0885a7d19a56f36e16",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::Runtime AgentRuntimeName = voc_persona_voice",
