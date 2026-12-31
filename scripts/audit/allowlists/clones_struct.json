@@ -191,6 +191,14 @@
       ],
       "name": "erase",
       "reason": "the product rows' and the project rows' de-identification since the loop is one (jobs/retention/deidentify.py rewrite_row, RowRecord, record_key, read_row, 8.00.00): each names its own record kind, counter, write and projection; what is left alike is the call's shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/jobs/projects_ttl_audit/handler.py",
+        "voc-datalake/lambda/shared/agent_run_decisions.py"
+      ],
+      "name": "is_ttl_removal",
+      "reason": "(8.00.00) unrelated: a DynamoDB stream record's REMOVE made by TTL (its userIdentity is the service's) and an agent run's end step whose AI judge recommends accepting (agent_run_decisions.py _end_step_accept_recommended); they share only the one-field-then-nested-mapping-fields predicate shape"
     }
   ]
 }
