@@ -40,7 +40,10 @@ run_pytest() {
   (cd "$CDK" && PYTHONPATH="$CDK/lambda${PYTHONPATH:+:$PYTHONPATH}" PYTEST_PLUGINS=shared.test.network_guard \
     "$PYTHON_BIN" -m pytest -q --no-header --tb=short -p no:cacheprovider "$@")
 }
-traced() { run_pytest -n "$VALIDATE_PYTEST_WORKERS" --dist loadgroup -m "not timing" --cov-config="$RCFILE" "$@"; }
+# Every parallel run (the traced one and, 8.00.00, the incremental ones) goes through this one command: workers, then
+# pytest's arguments (lambda/shared/test/test_network_guard.py holds the suite to one parallel and one serial pytest).
+parallel() { local workers="$1"; shift; run_pytest -n "$workers" --dist loadgroup "$@"; }
+traced() { parallel "$VALIDATE_PYTEST_WORKERS" -m "not timing" --cov-config="$RCFILE" "$@"; }
 timing() { run_pytest -p no:xdist --no-cov -m timing "$@"; }
 # (8.00.00) A local run's junit report in the run's log folder: the failed tests a later `validate.sh --failed` runs
 # first (scripts/lib/incremental.sh). Empty on CI and outside validate.sh: no report, the command as before.
@@ -142,7 +145,7 @@ failed_first() {  # label, shard ('' | k), work folder
   echo "incremental: the $FIRST_COUNT test(s) that failed in $(basename "$VALIDATE_LAST_RUN") first"
   if [[ -s "$work/failed.txt" ]]; then
     args_of "$work/failed.txt"; j="$(junit "$label-failed")"
-    pass_empty run_pytest -n 2 --dist loadgroup --no-cov ${j:+"$j"} "${ARGS[@]}" || rc=$?
+    pass_empty parallel 2 --no-cov ${j:+"$j"} "${ARGS[@]}" || rc=$?
   fi
   if [[ "$rc" -eq 0 && -s "$work/failed-timing.txt" ]]; then
     args_of "$work/failed-timing.txt"; j="$(junit "$label-failed-timing")"
@@ -193,7 +196,7 @@ incremental_run() {  # label (all | shard-k), shard ('' | k)
   if [[ -s "$work/traced.txt" ]]; then
     n="$(lines "$work/traced.txt")"; [[ "$n" -gt "$VALIDATE_PYTEST_WORKERS" ]] && n="$VALIDATE_PYTEST_WORKERS"
     args_of "$work/traced.txt"
-    pass_empty run_pytest -n "$n" --dist loadgroup -m "not timing" --no-cov ${j:+"$j"} "${ARGS[@]}" || rc=$?
+    pass_empty parallel "$n" -m "not timing" --no-cov ${j:+"$j"} "${ARGS[@]}" || rc=$?
   fi
   if [[ "$rc" -eq 0 && -s "$work/timing.txt" ]]; then
     args_of "$work/timing.txt"
