@@ -102,6 +102,15 @@ def test_the_runner_keeps_the_standard_counts_and_drops_one_off_its_shape():
         'c': {'in': 1, 'out': 1}, 'd': {'in': 1, 'out': 1}}
 
 
+@pytest.mark.parametrize('bad', ['many', float('inf'), float('nan'), -5, 2.5, True, None, [1]])
+def test_an_in_or_out_count_off_its_shape_reads_as_zero_and_never_fails_the_status(bad):
+    """(8.00.00 review, engineering-15) The session writes ``status.json``: an ``in`` or ``out`` that is not a whole
+    number >= 0 (a string, JSON's Infinity, a negative, a float, a bool) reads as 0, never a ValueError or an
+    OverflowError that would fail the runner's status op and, three in a row, crash the session."""
+    report = {'tokens': {'m': {'in': bad, 'out': 7}, 'n': {'in': 3, 'out': bad}}}
+    assert unit_runner.bounded_status(report)['tokens'] == {'m': {'in': 0, 'out': 7}, 'n': {'in': 3, 'out': 0}}
+
+
 # -- the caps --------------------------------------------------------------------------------------------------------
 
 

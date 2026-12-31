@@ -83,7 +83,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Final, Literal, override
+from typing import Any, Final, Literal, TypeGuard, override
 
 TAIL_CHARACTERS: Final = 4000
 #: (8.00.00, paged command output) A page of one stream's whole output (``GET /exec/<id>/output/<stream>?offset=<n>``,
@@ -389,6 +389,16 @@ def sandboxed_argv(argv: list[str], *, repository_code: bool, network: bool,
             SH, '-c', f'{IP} link set lo up && exec "$@"', 'sh', *boxed]
 
 
+def _is_count(value: object) -> TypeGuard[int]:
+    """A token count as the session file may hold one: a whole number >= 0, never a bool."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _count(value: object) -> int:
+    """``value`` when it is a count (``_is_count``), else 0."""
+    return value if _is_count(value) else 0
+
+
 def bounded_status(raw: object) -> dict[str, Any]:
     """The harness's report, cut to what the run monitor shows: a step, ten tool names, token counts (and a Kiro
     session's millionths of a credit, 7.58.00: a whole number from 0 to ``MAX_MICRO_CREDITS``, else none), and
@@ -400,13 +410,15 @@ def bounded_status(raw: object) -> dict[str, Any]:
     tokens: dict[str, dict[str, int]] = {}
     for model, counts in list(raw_tokens.items())[:MAX_MODELS]:
         if isinstance(counts, dict):
-            kept = {kind: int(counts.get(kind, 0) or 0) for kind in ('in', 'out')}
+            # (8.00.00 review: ``in`` and ``out`` are whole numbers >= 0 too, else 0: a string, a float, a negative or
+            # JSON's Infinity in the session-written file never fails the status read)
+            kept = {kind: _count(counts.get(kind)) for kind in ('in', 'out')}
             micro = counts.get(MICRO_CREDITS)
             if isinstance(micro, int) and not isinstance(micro, bool) and 0 <= micro <= MAX_MICRO_CREDITS:
                 kept[MICRO_CREDITS] = micro
             for kind in (*STANDARD_COUNTS, *CACHE_COUNTS):
                 standard = counts.get(kind)
-                if isinstance(standard, int) and not isinstance(standard, bool) and standard >= 0:
+                if _is_count(standard):
                     kept[kind] = standard
             tokens[str(model)[:100]] = kept
     fallback = bounded_fallback(report.get('model_fallback'))
