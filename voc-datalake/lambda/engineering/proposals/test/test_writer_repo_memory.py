@@ -18,7 +18,7 @@ from engineering.board.test.table import TABLE, engineering_table
 from engineering.proposals import wire
 from engineering.proposals.knowledge_writes import RUN_META_ATTRIBUTES
 from engineering.proposals.stores import ProposalWriter, ProposingMemoryStore, local_sender
-from engineering.proposals.test.fixtures import AT, CONN, WS, Recording
+from engineering.proposals.test.fixtures import AT, CONN, WS, Recording, seed_run
 from engineering.proposals.writer import answer
 from engineering.skills.test.fixtures import RUN
 
@@ -28,11 +28,8 @@ ENTRIES = (RepositoryEntry('build', 'The repository builds with npm run build.')
            RepositoryEntry('test', 'Its tests run with npm test.'))
 
 
-def _seed_run(dynamo: Any, *, ws: str = WS, run_id: str = RUN, connection: str = CONN, names: str = RUN) -> None:
-    """The run's own row as runtime/runs.py ``start`` writes it (the attributes this op reads, and one more)."""
-    dynamo.put_item(TableName=TABLE, Item={'pk': {'S': f'WS#{ws}#RUN#{run_id}'}, 'sk': {'S': 'META'},
-                                           'run_id': {'S': names}, 'connection': {'S': connection},
-                                           'status': {'S': 'active'}})
+def _seed_run(dynamo: Any, **change: str) -> None:
+    seed_run(dynamo, TABLE, **change)
 
 
 @pytest.fixture

@@ -36,6 +36,15 @@ WRITES = ('put_item', 'update_item', 'transact_write_items', 'delete_item', 'bat
 KIND_OF = {'put_item': 'Put', 'update_item': 'Update', 'delete_item': 'Delete', 'batch_write_item': 'BatchWrite'}
 
 
+def seed_run(dynamo: Any, table: str, *, ws: str = WS, run_id: str = RUN, connection: str = CONN,
+             names: str = RUN) -> None:
+    """The run's own row as runtime/runs.py ``start`` writes it (the attributes the writer reads, and one more): the
+    writer refuses a learning write for a run it cannot read there (8.00.00 review)."""
+    dynamo.put_item(TableName=table, Item={'pk': {'S': f'WS#{ws}#RUN#{run_id}'}, 'sk': {'S': 'META'},
+                                           'run_id': {'S': names}, 'connection': {'S': connection},
+                                           'status': {'S': 'active'}})
+
+
 def shared_v1(client: Any, table: str) -> SkillVersion:
     """The shared Fixer skill's first version, an administrator's, accepted (the Agents API's write, direct here)."""
     store = SkillStore(client, table, now=lambda: AT)

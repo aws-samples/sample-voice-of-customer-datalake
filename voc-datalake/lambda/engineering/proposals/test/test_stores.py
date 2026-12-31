@@ -41,6 +41,7 @@ from engineering.proposals.test.fixtures import (
     SCOPE,
     WS,
     Recording,
+    seed_run,
     shared_v1,
 )
 from engineering.skills.store import PROPOSED, SkillConflict, SkillForbidden, SkillStore
@@ -54,6 +55,7 @@ OTHER_WS = 'ws_01JD0000000000000000000000'
 @pytest.fixture
 def client() -> Iterator[Recording]:
     with engineering_table() as dynamo:
+        seed_run(dynamo, TABLE)
         yield Recording(dynamo)
 
 

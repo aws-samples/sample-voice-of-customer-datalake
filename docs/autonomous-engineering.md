@@ -1284,7 +1284,10 @@ which the runtime invokes by name and waits for (`lambda/engineering/proposals/`
 `writer.py` the writer's). The writer makes only those writes, with the stores' own code: it rebuilds every value
 through the model's types, requires the request's workspace to be the invocation's scope and open (the writers' fence),
 and the proposer or the lesson's agent to be the coach of the run it names (a repository memory is written as the run's
-step, `engineering-run-<run>`, its run id a ULID). Its rows are create-only, and its one update of a skill's partition
+step, `engineering-run-<run>`, its run id a ULID). Every write names a run of the workspace, read from its own `META`
+row before anything is written (8.00.00 review: a skill proposal, a lesson and a scorecard row as a repository memory
+was), and the connection that run started on in every part of the request (the proposer's, a connection's base, the
+lesson's scope and agent, the scorecard's run). Its rows are create-only, and its one update of a skill's partition
 is the counter (IAM holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a
 `HEAD`'s `current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no
 fixed cost (`lib/stacks/engineering-proposals.ts`).

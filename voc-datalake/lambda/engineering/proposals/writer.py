@@ -13,6 +13,9 @@ the writer adds:
 - the proposer, or the lesson's agent, is an agent (never a person: a person's writes are the Agents API's), and the
   coach of the run the request names (``coach-<run>``), so a request cannot speak as another run's coach;
 - a lesson is a role's (never a repository's or a person's memory);
+- (8.00.00 review) a skill proposal, a lesson and a scorecard row name a run of this workspace that started on the
+  connection the request names in every part (the proposer's, a connection's base, the lesson's scope and agent, the
+  scorecard's run), read from the run's own ``META`` row as a repository memory's is;
 - (8.00.00) a repository memory is the request's connection's, written as the run's step (the store's
   ``engineering-run-<run>`` author, a run id the runtime's own check takes), never a person's or a role's memory; and
   (the owner's decision of 2026-12-26) the run is the request's workspace's and started on that connection, read from
@@ -70,10 +73,26 @@ def _coach_of(run_id: str) -> str:
     return f'{COACH_KIND}-{run_id}'
 
 
+def _require_run_on(client: Any, table: str, ws: str, run_id: str, *connections: str) -> None:
+    """(8.00.00 review) The run a write names is this workspace's and started on the connection every part of the
+    request names (``connections``), read from its own ``META`` row (``run_connection``) before anything is written:
+    a request cannot write as a run that never was, or for another repository than its run's."""
+    try:
+        check_run_id(run_id)
+    except RuntimeRefused as exc:
+        raise ProposalRefused("a learning write names its run by its id") from exc
+    found = run_connection(client, table, ws, run_id)
+    if not found or any(connection != found for connection in connections):
+        raise ProposalRefused("a learning write is a run of this workspace's, for the connection that run started on")
+
+
 def _skill(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
     args = skill_arguments(request)
     if not args['reason'].run_id or args['proposer'].id != _coach_of(args['reason'].run_id):
         raise ProposalRefused("a proposal is the coach's of the run it names")
+    base = args['base']
+    _require_run_on(client, table, text(request, 'ws'), args['reason'].run_id, args['connection'],
+                    args['proposer'].connection, *(() if base is None or not base.connection else (base.connection,)))
     proposed = SkillStore(client, table, now=now).propose_version(text(request, 'ws'), **args)
     return {'ok': True, 'version': proposed.version.version}
 
@@ -83,6 +102,7 @@ def _lesson(request: Mapping[str, Any], client: Any, table: str, now: Callable[[
     run = args['run']
     if run.agent.id != _coach_of(run.run_id):
         raise ProposalRefused("a lesson is learned by the coach of the run it names")
+    _require_run_on(client, table, text(request, 'ws'), run.run_id, args['scope'].connection, run.agent.connection)
     # A role's lessons only: no person memory is learned here, so no user is looked up.
     store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
     learned = store.learn_agent_memory(text(request, 'ws'), args['scope'], args['memory'], run=run,
@@ -99,8 +119,16 @@ def _run(request: Mapping[str, Any]) -> RunRecord:
                      ended_at=text(run, 'ended_at'), tasks=(), history={}, agents=())
 
 
+def _checked_run(request: Mapping[str, Any], client: Any, table: str) -> RunRecord:
+    """The scorecard's run, once its own row says it is this workspace's and on the connection named (its status and
+    times are the runtime's record of it: this role reads no more of the row)."""
+    run = _run(request)
+    _require_run_on(client, table, run.ws, run.run_id, run.connection)
+    return run
+
+
 def _scorecard(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
-    written = ScorecardStore(client, table, now=now).write(_run(request), score_line(request))
+    written = ScorecardStore(client, table, now=now).write(_checked_run(request, client, table), score_line(request))
     return {'ok': True, 'written': written}
 
 
@@ -110,7 +138,7 @@ def _scorecard_human(request: Mapping[str, Any], client: Any, table: str,
     if not isinstance(reverted, bool):
         raise ProposalRefused('reverted is true or false')
     written = ScorecardStore(client, table, now=now).write_human(
-        _run(request), text(request, 'role', empty=False), text(request, 'version', empty=False),
+        _checked_run(request, client, table), text(request, 'role', empty=False), text(request, 'version', empty=False),
         text(request, 'read_at', empty=False), changes_requested=whole(request, 'changes_requested'),
         people_commits_after_merge=whole(request, 'people_commits_after_merge'), reverted=reverted)
     return {'ok': True, 'written': written}
