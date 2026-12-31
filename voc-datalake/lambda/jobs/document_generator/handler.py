@@ -81,7 +81,12 @@ from shared.document_versions import (
     series_base_title,
     versioned_document_id,
 )
-from shared.document_writer_brief import clean_stored_text, prompt_feature_idea, with_writer_brief
+from shared.document_writer_brief import (
+    clean_stored_text,
+    prompt_feature_idea,
+    with_upstream_documents,
+    with_writer_brief,
+)
 from shared.dynamo_paging import iter_query
 from shared.exceptions import NotFoundError, ValidationError
 from shared.feature_request_context import (
@@ -197,6 +202,8 @@ class GatheredContext(NamedTuple):
     feature_request_ids: tuple[str, ...] = ()
     # Selected reference documents the cap left out (M7), recorded in the methodology block.
     skipped_document_ids: tuple[str, ...] = ()
+    # (8.00.00) The upstream documents among those (a PRD's PR/FAQ), which the writing steps read too.
+    upstream_documents: str = ''
 
 
 class ChainInputs(NamedTuple):
@@ -307,13 +314,14 @@ def _gather_context(
 
     # Gather reference documents (appended to the feedback context after the board requests)
     documents: list[dict] = []
-    doc_text = ''
+    doc_text = upstream_text = ''
     if data_sources.get('documents') or data_sources.get('research'):
         ctx.update_progress(30, 'fetching_documents')
         documents = _project_rows(projects_table, project_id, REFERENCE_DOCUMENT_PREFIXES, workspace=workspace,
                                   fields=REFERENCE_DOCUMENT_FIELDS)
         doc_text, used_sources, selected_document_count = _reference_documents(
             documents, doc_config, budget=max(budget - len(personas_context), 0))
+        upstream_text = _upstream_documents(documents, doc_config, budget=max(budget - len(personas_context), 0))
         skipped_document_ids = _capped_reference_ids(documents, doc_config)
 
     # Board requests: their own fenced section after the reviews, cited [FR:<id>] (opt-in; since 8.00.00 a request
@@ -346,7 +354,7 @@ def _gather_context(
         'persona_ids': used_persona_ids,
     }
     return GatheredContext(feedback_context, personas_context, inputs, feedback, feature_requests.ids,
-                           skipped_document_ids)
+                           skipped_document_ids, upstream_text)
 
 
 def _board_requests(doc_config: dict, *, workspace: WorkspaceScope | None,
@@ -490,6 +498,17 @@ def _is_upstream(document: Mapping[str, Any], doc_type: str) -> bool:
     sk = str(document.get('sk'))
     step = next((name for prefix, name in _REFERENCE_STEP.items() if sk.startswith(prefix)), None)
     return step in methodology.UPSTREAM.get(doc_type, ())
+
+
+def _upstream_documents(project_items: list, doc_config: dict, *, budget: int) -> str:
+    """The upstream documents of those that reach the prompt (a PRD's PR/FAQ), as the first step reads them, without
+    the block's heading: what every writing step reads too (shared/document_writer_brief.py
+    ``with_upstream_documents``), since a step reads only the previous step's output. Empty when there is none."""
+    doc_type = str(doc_config.get('doc_type') or 'prd')
+    kept = _selected_reference_docs(project_items, doc_config)[:REFERENCE_DOCUMENT_CAP]
+    upstream = [d for d in kept if _is_upstream(d, doc_type)]
+    text, _, _ = _reference_documents(upstream, {'doc_type': doc_type}, budget=budget)
+    return text.removeprefix(REFERENCE_DOCUMENTS_HEADING)
 
 
 def reference_shares(docs: Sequence[Mapping[str, Any]], doc_type: str, budget: int) -> list[int]:
@@ -784,16 +803,17 @@ def _visual_brief(project_id: str, doc_ids, *, workspace: WorkspaceScope | None)
 def _run_document_chain(ctx: JobContext, build_steps, feature_idea: str,
                         feedback_context: str, personas_context: str,
                         doc_config: dict, product_context: str,
-                        grounding: Grounding | None = None) -> list[str]:
+                        grounding: Grounding | None = None, upstream: str = '') -> list[str]:
     """Build the chain steps with *build_steps* and run them, mapping the
-    chain's 15-75% progress into this job's 50-85% range."""
-    chain_steps = with_writer_brief(_with_step_guidance(build_steps(
+    chain's 15-75% progress into this job's 50-85% range. ``upstream``: the
+    documents the writing steps read too (``GatheredContext.upstream_documents``)."""
+    chain_steps = with_writer_brief(with_upstream_documents(_with_step_guidance(build_steps(
         feature_idea=prompt_feature_idea({**doc_config, 'feature_idea': feature_idea}),
         personas_context=personas_context,
         feedback_context=feedback_context,
         product_context=product_context,
         response_language=doc_config.get('response_language'),
-    ), grounding), doc_config)
+    ), grounding), upstream), doc_config)
 
     def progress_callback(progress, step):
         # Map chain progress (15-75%) into our 50-85% range
@@ -940,11 +960,11 @@ def _chain_doc_type(doc_type: str) -> ChainDocType:
 def _generate_chain_document(ctx: JobContext, spec: ChainDocType, feature_idea: str,
                              feedback_context: str, personas_context: str,
                              doc_config: dict, product_context: str,
-                             grounding: Grounding | None = None) -> tuple[str, dict]:
+                             grounding: Grounding | None = None, upstream: str = '') -> tuple[str, dict]:
     """Run ``spec``'s chain in this invocation and assemble ``(content, analysis)``."""
     results = _run_document_chain(
         ctx, spec.build_steps, feature_idea, feedback_context,
-        personas_context, doc_config, product_context, grounding,
+        personas_context, doc_config, product_context, grounding, upstream,
     )
     return spec.assemble(ChainOutput(str(doc_config.get('title') or 'Untitled'), results))
 
@@ -2252,7 +2272,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
 
     content, analysis = _generate_chain_document(
         ctx, spec, feature_idea, gathered.feedback_context, gathered.personas_context,
-        doc_config, product_context_str, grounding=grounding,
+        doc_config, product_context_str, grounding=grounding, upstream=gathered.upstream_documents,
     )
 
     ctx.update_progress(90, 'saving_document')
@@ -2421,13 +2441,13 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict, *, workspace: W
         ctx, projects_table, feedback_table, project_id, doc_config, workspace=workspace,
     )
 
-    chain_steps = with_writer_brief(_with_step_guidance(spec.build_steps(
+    chain_steps = with_writer_brief(with_upstream_documents(_with_step_guidance(spec.build_steps(
         feature_idea=prompt_feature_idea(doc_config),
         personas_context=gathered.personas_context,
         feedback_context=gathered.feedback_context,
         product_context=product_context_str,
         response_language=doc_config.get('response_language'),
-    ), grounding), doc_config)
+    ), grounding), gathered.upstream_documents), doc_config)
 
     import json as _json
     _put_text(_scratch_key(job_id, 'steps'), _json.dumps(chain_steps))

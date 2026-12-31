@@ -607,6 +607,7 @@ class TestHandleJob:
         mocks['_with_org_context'].assert_called_once_with('PCTX', GROUNDED, workspace=None)
         mocks['_generate_chain_document'].assert_called_once_with(
             ctx, spec, 'idea', 'FB', 'PE', config, 'PCTX+ORG', grounding=GROUNDED,
+            upstream=gathered.upstream_documents,
         )
         mocks['_feedback_usage_fields'].assert_called_once_with(sample)
         mocks['_feedback_corpus_fields'].assert_called_once_with(sample)

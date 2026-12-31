@@ -706,6 +706,12 @@ before deploying over 7.09.05 or earlier.
   other references and the feedback corpus share what is left, and a document is cut only when it alone passes its
   share, the prompt then saying so. Each call's input tokens stay on its `bedrock_usage` log line
   ([project-workspace.md](docs/project-workspace.md)).
+- **The step that writes a PRD reads its PR/FAQ:** each step of the PR/FAQ and PRD chains reads only the previous
+  step's answer, and the reference documents reached the first one alone, so the PRD's writing step saw the solution
+  design and never the PR/FAQ (the agents' PRDs said "The agreed PR/FAQ was not included with this request"). The
+  document the methodology puts upstream (a PRD's PR/FAQ) now also reaches every step whose text is the document, as
+  the first step reads it; a PR/FAQ, which has no upstream document, is unchanged
+  ([project-workspace.md](docs/project-workspace.md)).
 - **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
   time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
   rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).

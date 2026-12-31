@@ -78,7 +78,9 @@ Since 8.00.00 the documents a model reads are budgeted by its context window, wi
 characters, 1,920,000 characters on Claude Sonnet 5.5 and Opus 5.5 (1,000,000 tokens each). A PR/FAQ or PRD prompt
 reads the document the methodology puts upstream of it (a PRD's PR/FAQ, `UPSTREAM` in `lambda/shared/methodology.py`)
 first and whole; the other selected reference documents each keep at most an equal share, with the feedback corpus, of
-what is left, and the feedback corpus takes the rest. A merge reads its documents, a research run its reference
+what is left, and the feedback corpus takes the rest. The chain's steps each read only the previous step's answer, so that upstream
+document also reaches every step whose text is the document (a PRD's `prd_document`; `with_upstream_documents` in
+`lambda/shared/document_writer_brief.py`), not only the first, analysis step. A merge reads its documents, a research run its reference
 documents (an equal share with the corpus), the persona review the reviewed document, the walkthrough draft the PRD
 and PR/FAQ, and Validate's criteria the PRD the same way. A document is cut only when it alone passes its share, and
 the prompt then says so after it ("… is clipped for this prompt: its first N of M characters"), so the model does not
