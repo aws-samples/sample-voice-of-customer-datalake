@@ -141,8 +141,9 @@ class TestStop:
             run = body['run']
             assert (run['status'], run['finished_at'], run['actions'], run['needs_human']) == (
                 'completed', FINISHED_AT, [], None)
+            # `by` is None for a person's decision (the AI judge's says ai_judge, 8.00.00).
             assert {k: v for k, v in run['decision'].items() if k != 'at'} == {
-                'decision': 'stop', 'note': None, 'by_username': 'alice'}
+                'decision': 'stop', 'note': None, 'by_username': 'alice', 'by': None}
             assert run['decision']['at']
             env.sfn.start_execution.assert_not_called()
             assert _summaries(env, run_id)[-1] == 'Closed by alice: no further action.'
