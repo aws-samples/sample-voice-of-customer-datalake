@@ -351,6 +351,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +4 (S1c-a): the erasure's deployment path (`_erase_deployment`'s person read and list removals, `_delete_rows`'
     # project links and META), which takes no workspace: `erase_person` reaches it only when its workspace is None.
     'lambda/shared/participants_erasure.py': 4,
+    # +1 +1 (8.00.00, a workspace's daily email cap): the scope's settings (`scope_settings`) and a workspace's
+    # settings save (`put_settings`) read the deployment's row for its `workspace_daily_max`, the most a workspace's
+    # daily cap may be (a limit its administrators set, no data; both marked on the line).
+    'lambda/shared/participants_intake.py': 1,
+    'lambda/shared/participants_routes.py': 1,
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)

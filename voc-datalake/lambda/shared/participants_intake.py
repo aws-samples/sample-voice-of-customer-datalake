@@ -54,7 +54,7 @@ def scope_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScop
     route, an ask's daily cap and the send job read the scope's own row). In a workspace its daily cap is held to the
     deployment's ``workspace_daily_max`` (``in_workspace``: the deployment's row read too, a limit, no data)."""
     own = load_settings(scoped_calls(table, workspace), brand_name, workspace=workspace)
-    return own if workspace is None else in_workspace(own, load_settings(table, workspace=None))
+    return own if workspace is None else in_workspace(own, load_settings(table, workspace=None))  # deployment: the cap
 
 
 def branded_scope_settings(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, Any]:

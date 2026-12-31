@@ -145,7 +145,7 @@ def put_settings():
     scope = require_participants_reader(_event(), write=True)
     # In a workspace its daily cap may be at most the deployment's maximum (8.00.00), which only the deployment's
     # administrators set, on the deployment's row.
-    deployment = None if scope.workspace is None else load_settings(_table(), workspace=None)
+    deployment = None if scope.workspace is None else load_settings(_table(), workspace=None)  # deployment: its max
     try:
         changes = validate_changes(json_body_value(app), workspace_max=None if deployment is None else
                                    int(deployment['workspace_daily_max']))
