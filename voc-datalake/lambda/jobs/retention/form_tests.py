@@ -61,7 +61,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import exports, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.project_people import DEPLOYMENT, DEPLOYMENT_DONE
-from jobs.retention.runs import AS_DEPLOYMENT_OF, MODE_ERASE, MODE_RETENTION
+from jobs.retention.runs import AS_DEPLOYMENT_OF, MODE_RETENTION
 from shared.aws import is_conditional_check_failure
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE
 from shared.form_test_responses import (
@@ -219,8 +219,9 @@ class FormTestEraser:
         self._run['scanned'] = int(self._run.get('scanned') or 0) + len(rows)
         matched = [row for row in rows if self._matches(row)]
         if matched:
-            if scope is not None and self._run.get('mode') == MODE_ERASE:
-                # Its exports hold a copy of the row: closed before it goes, cleared by the `exports` phase.
+            if scope is not None:
+                # Its exports hold a copy of the row: closed before it goes, cleared by the `exports` phase, in an
+                # erasure and a retention window alike (copies.py's rule for an item; 8.00.00 review, D5).
                 exports.note_workspace(self._run, scope, self._aggregates)
             self.tombstones(matched, scope)
             for row in matched:

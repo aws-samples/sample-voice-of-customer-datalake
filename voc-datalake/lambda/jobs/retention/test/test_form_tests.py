@@ -143,6 +143,17 @@ class TestRetention:
         stone = _tombstones(aws)[f'{WS}#test#old']
         assert (stone['workspace_id'], stone['store'], stone['legal_basis']) == (WS, 'form_test', 'DPA, 30 days')
 
+    def test_a_window_that_deletes_a_workspace_s_test_response_clears_its_exports(self, aws, worker_context):
+        """8.00.00 review (retention-02, D5): an export holds the forms test partition, so a window that deletes a
+        workspace's test response closes and clears its exports as it does for a deleted item (copies.py)."""
+        _profiles(aws, {'id': 'feedback_form', 'retention_days': 30, 'retention_legal_basis': 'DPA, 30 days'})
+        _list_workspace(aws, WS, 'Alpha')
+        _row(aws, 'old', created=days_ago(31), ws=WS)
+        _seed_exports(aws, WS)
+        result = handler.handle_event({'mode': 'retention'}, worker_context)
+        assert (result['status'], result['form_test_responses_deleted']) == ('completed', 1)
+        assert _versions(aws, f'ws/{WS}/exports/') == []
+
     @pytest.mark.parametrize('profiles', [[{'id': 'web', 'retention_days': 30}], [{'id': 'feedback_form'}]])
     def test_a_source_that_keeps_its_data_keeps_its_test_responses(self, aws, worker_context, profiles):
         _profiles(aws, *profiles)
