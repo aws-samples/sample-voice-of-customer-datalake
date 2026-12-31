@@ -26,7 +26,7 @@ from shared.mcp_delegate import DomainCall, DomainResult, call_domain
 from shared.project_access import ACTING_SUBJECT_CLAIM, claims_from_event
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['FORMS_FUNCTION_ENV', 'READER_CLAIMS_KEY', 'ReadAnswers', 'read_answers', 'reader_claims']
+__all__ = ['READER_CLAIMS_KEY', 'read_answers', 'reader_claims']
 
 #: The forms API's function name on the settings API (and its assist twin): the read is delegated to it.
 FORMS_FUNCTION_ENV: Final = 'FEEDBACK_FORM_FUNCTION'

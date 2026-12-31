@@ -82,7 +82,6 @@ from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES, i
 from shared.timestamps import parse_iso
 from shared.ws_repo import (
     WORKSPACE_FIELD,
-    WorkspaceScope,
     agent_registry_pk,
     is_workspace_key,
     plan_pk,
@@ -187,7 +186,7 @@ class PlanAt:
     def pk(self) -> str:
         if self.keyed_in is None:
             return f'{PLAN_PK_PREFIX}{self.plan_id}'
-        return plan_pk(WorkspaceScope(self.keyed_in), self.plan_id)
+        return plan_pk(scope_from_message({WORKSPACE_FIELD: self.keyed_in}), self.plan_id)
 
 
 #: A plan as this module's functions take it: where its rows are, or its id alone (``PLAN#{id}``).
@@ -374,7 +373,7 @@ def listing_pk(keyed_in: str | None, prefix: str, sub: str) -> str:
     workspace's layer."""
     if keyed_in is None:
         return f'{prefix}{sub}'
-    return plans_listing_pk(WorkspaceScope(keyed_in), prefix.removesuffix('#'), sub)
+    return plans_listing_pk(scope_from_message({WORKSPACE_FIELD: keyed_in}), prefix.removesuffix('#'), sub)
 
 
 def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conversation_id: str | None,

@@ -27,7 +27,8 @@ from agents.graph import WorkflowGraph
 from shared import agent_run_decisions as decisions
 from shared import gate_decider
 from shared.ai_writing import owner_way_of_working
-from shared.tables import get_aggregates_table
+from shared.aws import get_dynamodb_resource
+from shared.tables import optional_aggregates_table
 
 #: What the conductor does after consulting: wait for a person, or carry out the judge's decision.
 WAIT: Final = 'wait'
@@ -72,7 +73,9 @@ def consult(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[str, 
     option = gate_decider.requested(agent, {gate_decider.FIELD: graph.gate_decider})
     if option == gate_decider.HUMAN:
         return _wait(payload, None)
-    owner_mode = owner_way_of_working(get_aggregates_table(), agent.get('owner_sub'))
+    # The owner's way of working (USERFLAGS#{sub}, a person's, every workspace's); no aggregates table: unreadable, so a
+    # person decides.
+    owner_mode = owner_way_of_working(optional_aggregates_table(get_dynamodb_resource), agent.get('owner_sub'))
     applied = gate_decider.applied(option, owner_mode)
     facts = {'option': option, 'applied_option': applied, 'owner_mode': owner_mode}
     if applied == gate_decider.HUMAN:

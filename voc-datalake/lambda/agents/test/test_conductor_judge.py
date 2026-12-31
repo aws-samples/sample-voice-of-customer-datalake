@@ -50,7 +50,7 @@ def judge(runtime_env) -> Iterator[Judge]:
     _, aggregates = runtime_env
     scripted = Judge()
     with patch('agents.llm.converse_detailed', scripted), \
-            patch('agents.conductor.gates.get_aggregates_table', return_value=aggregates):
+            patch('agents.conductor.gates.optional_aggregates_table', return_value=aggregates):
         yield scripted
 
 
