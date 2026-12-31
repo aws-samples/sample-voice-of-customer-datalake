@@ -27,9 +27,11 @@ function deps(routes: Record<string, unknown> = {}) {
   return fakeDeps({ [`GET ${BASE}`]: overview(), [`GET ${BASE}/board`]: board(), ...routes });
 }
 
+const ADMIN = { isAdmin: true };
+
 type Shown = { run: Record<string, unknown>; agents: Record<string, unknown>[]; tasks_unavailable?: boolean };
 async function read(args: Record<string, unknown>, fake = deps(), page: Record<string, string> = {}): Promise<Shown> {
-  const result = await serverTool(fake, 'get_engineering_run').execute(args, fakeContext('agents', page));
+  const result = await serverTool(fake, 'get_engineering_run').execute(args, fakeContext('agents', page, ADMIN));
   return JSON.parse(result.content) as Shown;
 }
 
@@ -99,7 +101,7 @@ describe('get_engineering_run', () => {
     const fake = deps();
     await read({}, fake, { engineeringRunId: RUN });
     expect(fake.calls[0]?.call.path).toBe(BASE);
-    await expect(serverTool(deps(), 'get_engineering_run').execute({}, fakeContext('agents')))
+    await expect(serverTool(deps(), 'get_engineering_run').execute({}, fakeContext('agents', {}, ADMIN)))
       .rejects.toMatchObject({ code: 'invalid_input' });
   });
 
@@ -123,10 +125,17 @@ describe('get_engineering_run', () => {
   it.each([{ run_id: 'run-1' }, { run_id: RUN, agent: 'Fixer 2' }, { run_id: RUN, extra: 1 }])(
     'refuses %o before any read', async (args) => {
       const fake = deps();
-      await expect(serverTool(fake, 'get_engineering_run').execute(args, fakeContext()))
+      await expect(serverTool(fake, 'get_engineering_run').execute(args, fakeContext('dashboard', {}, ADMIN)))
         .rejects.toMatchObject({ code: 'invalid_input' });
       expect(fake.calls).toHaveLength(0);
     });
+
+  it('is refused when called by anyone but an administrator, before any read (8.00.00 review)', async () => {
+    const fake = deps();
+    await expect(serverTool(fake, 'get_engineering_run').execute({ run_id: RUN }, fakeContext('agents')))
+      .rejects.toMatchObject({ code: 'not_permitted' });
+    expect(fake.calls).toHaveLength(0);
+  });
 
   it('is offered to administrators only', () => {
     const catalogue = buildCatalogue(fakeDeps());

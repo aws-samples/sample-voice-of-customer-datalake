@@ -77,6 +77,9 @@ export function getEngineeringRunTool(deps: ToolDeps): ServerToolDefinition {
     },
   );
   return serverTool('get_engineering_run', 'agents', spec, async (raw, ctx) => {
+    // Refused here too, as every admin-only read (contract.ts ADMIN_ONLY_SERVER_TOOLS: "refused when called"), for a
+    // call that did not come through the toolset's filter (a plan step's lookup; 8.00.00 review).
+    if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', 'get_engineering_run is only available to administrators.');
     const args = parseToolInput(input, raw);
     // The run asked for, else the run on screen (its monitor page); both are ULIDs by their own schemas.
     const runId = resolveId(args.run_id, ctx.page.engineeringRunId, 'run_id');
