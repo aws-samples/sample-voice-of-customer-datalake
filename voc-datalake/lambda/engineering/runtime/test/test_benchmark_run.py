@@ -224,6 +224,15 @@ def test_a_result_the_gate_cannot_decide_records_nothing(result: bytes | None) -
     assert (world.recorded, world.runtime.ended) == ([], ['vm-1'])
 
 
+def test_a_readable_result_s_tokens_are_booked_even_when_the_gate_cannot_decide_it() -> None:
+    """(8.00.00 review, engineering-12) The tokens the session spent reach the run's Learn spend whatever the gate
+    makes of the result; only a result that does not read books nothing (it says no count)."""
+    world = _World(result=result_body(_card('a', False), Scorecard('b', (CaseResult('other-case', True, 'ok'),)), []))
+    assert step(_state(), world.ports()) == {'outcome': FAILED}
+    assert world.spent
+    assert world.recorded == []
+
+
 def test_a_refused_record_is_said_and_the_session_ended() -> None:
     from engineering.skills.store import SkillConflict
     world = _World(record_error=SkillConflict("version 7's benchmark is recorded already"))

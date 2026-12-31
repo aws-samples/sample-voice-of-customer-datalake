@@ -213,12 +213,18 @@ def _finish(state: State, ports: Ports) -> str:
         return FAILED
     try:
         result = read_result(body)
-        verdict = decide(result.baseline, result.candidate, state.failure_case)
     except BenchmarkError as refused:
         logger.warning('engineering benchmark: the result is not one the gate decides',
                        extra=_extra(state, reason=str(refused)[:300]))
         return FAILED
+    # (8.00.00 review: the tokens a readable result spent are booked whatever the gate makes of it)
     ports.spend(state, *_tokens(result))
+    try:
+        verdict = decide(result.baseline, result.candidate, state.failure_case)
+    except BenchmarkError as refused:
+        logger.warning('engineering benchmark: the gate could not decide the result (its tokens are booked)',
+                       extra=_extra(state, reason=str(refused)[:300]))
+        return FAILED
     run = replace(benchmark_run(result.baseline, result.candidate, verdict),
                   run_ref=f'benchmark of {state.role} v{state.version}, run {state.run_id}')
     try:
