@@ -200,12 +200,16 @@ def _decision(body: Mapping[str, Any]) -> tuple[str, int]:
 # --- the knowledge pack ---------------------------------------------------------------------------------------------
 
 
-def pack_overview(client: Any, table: str, connection: str) -> list[dict[str, Any]]:
-    """Each package of the connection with a pack: its approved version, its versions (oldest first, summaries)."""
+def pack_overview(client: Any, table: str, connection: str) -> tuple[list[dict[str, Any]], bool]:
+    """Each package of the connection with a pack: its approved version, its versions (oldest first, summaries); and
+    whether the read stopped at ``MAX_PACK_ROWS`` (8.00.00 review: the later versions, drafts waiting for a decision
+    among them, are then not listed, and the answer says so, never silently)."""
     from engineering.knowledge.store import PackVersion, repo_pk
     from engineering.rows import partition_rows
     from engineering.workspace.layout import encode_package
-    rows = partition_rows(client, table, repo_pk(current_scope(), connection), 'KPACK#', max_items=MAX_PACK_ROWS)
+    rows = partition_rows(client, table, repo_pk(current_scope(), connection), 'KPACK#', max_items=MAX_PACK_ROWS + 1)
+    truncated = len(rows) > MAX_PACK_ROWS
+    rows = rows[:MAX_PACK_ROWS]
     approved = {item['sk']['S'].removeprefix('KPACK#'): int(item.get('approved_version', {}).get('N', '0'))
                 for item in rows if item['sk']['S'].count('#') == 1}
     packages: dict[str, dict[str, Any]] = {}
@@ -220,20 +224,24 @@ def pack_overview(client: Any, table: str, connection: str) -> list[dict[str, An
         entry['versions'].append(version.view())
     _named([view for entry in packages.values() for view in entry['versions']], 'approved_by')
     _named([view for entry in packages.values() for view in entry['versions']], 'rejected_by')
-    return sorted(packages.values(), key=lambda entry: (entry['package'] != '.', entry['package']))
+    if truncated:
+        logger.warning('engineering: a knowledge overview stopped at its row bound', extra={'rows': MAX_PACK_ROWS})
+    return sorted(packages.values(), key=lambda entry: (entry['package'] != '.', entry['package'])), truncated
 
 
 @app.get('/agents/engineering/knowledge/<connection_id>')
 @tracer.capture_method(capture_response=False)
 def get_engineering_knowledge(connection_id: str):
-    """The connection's knowledge pack: each package's versions and approved one, and the docs' recorded rendering."""
+    """The connection's knowledge pack: each package's versions and approved one, ``truncated`` when the overview read
+    stopped at its bound (``MAX_PACK_ROWS``), and the docs' recorded rendering."""
     _admin()
     connection = _connection(connection_id)
     client, table = _client_and_table()
     from engineering.knowledge.docs import KnowledgeDocs
-    packages = _call(lambda: pack_overview(client, table, connection))
+    packages, truncated = _call(lambda: pack_overview(client, table, connection))
     rendering = _call(lambda: KnowledgeDocs(_packs()).recorded(current_scope(), connection))
-    return {'connection': connection, 'packages': packages, 'rendering': None if rendering is None else rendering.view()}
+    return {'connection': connection, 'packages': packages, 'truncated': truncated,
+            'rendering': None if rendering is None else rendering.view()}
 
 
 @app.get('/agents/engineering/knowledge/<connection_id>/<package>/versions/<version>')

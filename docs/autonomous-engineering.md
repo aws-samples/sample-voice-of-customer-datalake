@@ -370,7 +370,8 @@ root package is `docs/agents/repository.md`, and packages named `index` or `repo
 - `POST /agents/engineering/knowledge/<connection>/<package>/versions/<version>/approve`: approve, record the rendering.
   `…/reject` `{reason}` marks a draft rejected (it stays, never approvable, never read by the agents); 409 unless it is
   still a draft.
-- `GET /agents/engineering/knowledge/<connection>` and `…/<package>/versions/<version>`: versions and documents.
+- `GET /agents/engineering/knowledge/<connection>` and `…/<package>/versions/<version>`: versions and documents (the
+  overview reads at most 5,000 of the connection's pack rows and says `truncated: true` when it stopped there).
 - `GET /agents/engineering/docs/<connection>/preview?kind=knowledge|tenets`: the files and a patch to apply by hand.
 - `POST /agents/engineering/docs/<connection>/publish` `{kind, digest, pr?}` → 202 with the pull request (409
   `human_driven` for a Human-driven requester). The broker's `push_approved_docs` renders the approved records again

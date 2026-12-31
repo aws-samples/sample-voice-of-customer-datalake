@@ -124,7 +124,7 @@ def test_404_while_the_module_is_off(lambda_context: Any, monkeypatch: pytest.Mo
 def test_an_approval_records_the_docs_and_the_preview_renders_them_again(lambda_context: Any, world: World) -> None:
     _draft_pack(world)
     status, overview = _call(lambda_context, 'GET', f'/agents/engineering/knowledge/{CONN}')
-    assert (status, overview['rendering']) == (200, None)
+    assert (status, overview['rendering'], overview['truncated']) == (200, None, False)
     (root,) = overview['packages']
     assert (root['package'], root['segment'], root['approved_version'], root['versions'][0]['status']) == (
         '.', '=2E', None, 'draft')
@@ -152,6 +152,16 @@ def test_an_approval_records_the_docs_and_the_preview_renders_them_again(lambda_
     again = _call(lambda_context, 'GET', f'/agents/engineering/knowledge/{CONN}')[1]
     assert again['packages'][0]['approved_version'] == 1
     assert again['rendering']['digest'] == approved['rendering_digest']
+
+
+def test_an_overview_cut_at_its_bound_says_so(lambda_context: Any, world: World,
+                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """review 8.00.00 agents-03: a connection past ``MAX_PACK_ROWS`` rows (a counter and a version row here, the
+    bound 1) answers ``truncated``, never a silently shorter list whose later drafts no one can decide."""
+    _draft_pack(world)
+    monkeypatch.setattr(routes, 'MAX_PACK_ROWS', 1)
+    status, overview = _call(lambda_context, 'GET', f'/agents/engineering/knowledge/{CONN}')
+    assert (status, overview['truncated']) == (200, True)
 
 
 def test_unknown_versions_packages_and_kinds(lambda_context: Any, world: World) -> None:

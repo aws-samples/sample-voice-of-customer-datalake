@@ -1,7 +1,7 @@
 // A repository's knowledge pack, its tenets and the pull request of the approved docs (7.52.00;
 // lambda/shared/agents_engineering_knowledge_routes.py), in their wire shape, for `npm run dev`. Fictional packs and
 // tenets of the sample connection `storefront` (mock-engineering-runs.js):
-//   GET  /agents/engineering/knowledge/<conn>                          {connection, packages, rendering}
+//   GET  /agents/engineering/knowledge/<conn>                          {connection, packages, truncated, rendering}
 //   GET  /agents/engineering/knowledge/<conn>/<pkg>/versions/<v>        {connection, version, documents, flagged}
 //   POST …/approve {}                                                   the version approved (409: moved, read it again)
 //   POST …/reject {reason}                                              the draft rejected with who and why (409: not a draft)
@@ -175,7 +175,7 @@ function publish(connection, body) {
 function knowledge(connection) {
   const packages = (PACKS[connection] ?? []).map((pkg) => ({ package: pkg.package, segment: pkg.segment,
     approved_version: pkg.approved, versions: pkg.versions }));
-  return [200, { connection, packages, rendering: RENDERING[connection] ? { ...RENDERING[connection], digest: 'b'.repeat(64), packages: {}, source: null } : null }];
+  return [200, { connection, packages, truncated: false, rendering: RENDERING[connection] ? { ...RENDERING[connection], digest: 'b'.repeat(64), packages: {}, source: null } : null }];
 }
 
 function packOf(connection, segment) {
