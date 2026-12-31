@@ -36,10 +36,13 @@ DECLARED, IMPORTS = 'manifest', 'imports'
 _NPM_TABLES: Final = ('dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies')
 _CARGO_TABLES: Final = ('dependencies', 'dev-dependencies', 'build-dependencies')
 _PEP508_NAME: Final = re.compile(r'\s*([A-Za-z0-9][A-Za-z0-9._-]*)')
-_GO_REQUIRE: Final = re.compile(r'^\s*(?:require\s+)?([A-Za-z0-9][\w.~/-]*\.[\w.~/-]+)\s+v\S+', re.MULTILINE)
+#: A Go module path (8.00.00 review: matched whole on one token, never searched for in a line, so a hostile go.mod
+#: cannot make it backtrack: ``_go``).
+_GO_MODULE: Final = re.compile(r'[A-Za-z0-9][\w.~/-]*')
+#: The longest manifest line read as a requirement (a module path and its version are far shorter).
+MAX_LINE_CHARS: Final = 1_000
 _GRADLE_PROJECT: Final = re.compile(r'project\(\s*(?:path\s*[:=]\s*)?["\']:([A-Za-z0-9_.:-]{1,200})["\']')
-_MAVEN_DEPENDENCY: Final = re.compile(r'<dependency>.*?<artifactId>\s*([^<\s]{1,200})\s*</artifactId>.*?</dependency>',
-                                      re.DOTALL)
+_MAVEN_ARTIFACT: Final = re.compile(r'<artifactId>\s*([^<\s]{1,200})\s*</artifactId>')
 _MANIFESTS: Final = ('package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod', 'build.gradle', 'build.gradle.kts',
                      'pom.xml')
 
@@ -141,6 +144,39 @@ def _pyproject(text: str) -> list[str]:
     return [f'py:{_python_name(name)}' for name in names]
 
 
+def _go(text: str) -> list[str]:
+    """The modules a go.mod requires: each line ``[require] <module path> v<version>``, its path holding a dot, read
+    token by token (linear in the file: a line past ``MAX_LINE_CHARS`` is skipped)."""
+    found: list[str] = []
+    for line in text.splitlines():
+        if len(line) > MAX_LINE_CHARS:
+            continue
+        tokens = line.split()
+        if tokens[:1] == ['require']:
+            tokens = tokens[1:]
+        # (a dot past the path's first character and before its last, as the module path's own rule had it)
+        if len(tokens) >= 2 and tokens[1].startswith('v') and len(tokens[1]) > 1 and '.' in tokens[0][1:-1] \
+                and _GO_MODULE.fullmatch(tokens[0]):
+            found.append(tokens[0])
+    return found
+
+
+def _maven(text: str) -> list[str]:
+    """The artifacts a pom.xml's ``<dependency>`` elements name, each element found with ``str.find`` and its
+    ``<artifactId>`` searched within it alone (linear in the file: no pattern spans the document)."""
+    found: list[str] = []
+    at = text.find('<dependency>')
+    while at != -1:
+        end = text.find('</dependency>', at)
+        if end == -1:
+            break
+        artifact = _MAVEN_ARTIFACT.search(text, at, end)
+        if artifact is not None:
+            found.append(artifact.group(1))
+        at = text.find('<dependency>', end)
+    return found
+
+
 def _named_by(manifest: str, text: str, directory: str) -> list[str]:
     """What one manifest names: package names, ``py:<name>`` for Python, ``path:<dir>`` and ``dir:<dir>`` for a
     directory, ``base:<name>`` for a Maven module's directory name."""
@@ -151,9 +187,9 @@ def _named_by(manifest: str, text: str, directory: str) -> list[str]:
     if manifest == 'pyproject.toml':
         return _pyproject(text)
     if manifest == 'go.mod':
-        return _GO_REQUIRE.findall(text)
+        return _go(text)
     if manifest == 'pom.xml':
-        return [f'base:{name}' for name in _MAVEN_DEPENDENCY.findall(text)]
+        return [f'base:{name}' for name in _maven(text)]
     return [f'dir:{name.replace(":", "/")}' for name in _GRADLE_PROJECT.findall(text)]
 
 
