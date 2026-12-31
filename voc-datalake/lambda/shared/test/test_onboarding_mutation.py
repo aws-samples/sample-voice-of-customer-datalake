@@ -257,8 +257,10 @@ class TestSignals:
         table = _table()
         assert onboarding.signals(table) == NO_SIGNALS
         table.get_item.assert_called_once_with(Key=WATERMARK_KEY)
+        # review 8.00.00 settings-models-03: a form row only, never an AI draft's hourly counter or a revision snapshot
         table.query.assert_called_once_with(
-            KeyConditionExpression=Key('pk').eq('FEEDBACK_FORM'), Limit=1, ProjectionExpression='pk')
+            KeyConditionExpression=Key('pk').eq('FEEDBACK_FORM') & Key('sk').begins_with('FORM#'), Limit=1,
+            ProjectionExpression='pk')
 
     def test_both_present(self):
         table = _table(watermark={'date': '2025-01-15'}, forms=[{'pk': 'FEEDBACK_FORM'}])

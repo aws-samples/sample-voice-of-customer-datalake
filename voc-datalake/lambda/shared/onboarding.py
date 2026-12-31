@@ -76,7 +76,7 @@ from shared.exceptions import ValidationError
 from shared.form_test_responses import test_responses_partition
 from shared.ingest_tables import table_view
 from shared.request_body import require_known_change
-from shared.scoped_query import query_partition
+from shared.scoped_query import SortRange, query_partition
 
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
@@ -247,9 +247,15 @@ def preference_view(item: dict | None, now: datetime) -> dict:
     }
 
 
-def _has_a_row(table: Any, scope: 'WorkspaceScope | None', partition: str) -> bool:
-    """Whether ``partition`` (of ``scope``) holds at least one row: a one-row, keys-only Query."""
-    page = query_partition(scope, table, 'pk', partition, Limit=1, ProjectionExpression='pk')
+#: A form's own row in its scope's forms partition (``FORM#{form_id}``).
+FORM_SORT_PREFIX: Final = 'FORM#'
+
+
+def _has_a_row(table: Any, scope: 'WorkspaceScope | None', partition: str, *, sort_prefix: str | None = None) -> bool:
+    """Whether ``partition`` (of ``scope``) holds at least one row (whose ``sk`` begins with ``sort_prefix``, when
+    given): a one-row, keys-only Query."""
+    sort = None if sort_prefix is None else SortRange('sk', 'begins_with', sort_prefix)
+    page = query_partition(scope, table, 'pk', partition, sort=sort, Limit=1, ProjectionExpression='pk')
     return bool(page.get('Items'))
 
 
@@ -272,7 +278,9 @@ def signals(table: Any, scope: 'WorkspaceScope | None' = None, *, sub: str = '',
     watermark = table_view(scope, table).get_item(earliest_date_key(scope)).get('Item')
     facts = {
         'feedback_present': earliest_date_from_item(watermark) is not None,
-        'feedback_form_configured': _has_a_row(table, scope, forms_partition(scope)),
+        # A form row only (8.00.00 review): the partition also holds a form's revision snapshots, its funnel rows and
+        # the AI drafts' hourly counters, none of them a form.
+        'feedback_form_configured': _has_a_row(table, scope, forms_partition(scope), sort_prefix=FORM_SORT_PREFIX),
     }
     for name in playbooks.server_signals_of(playbook):
         if name not in facts:
