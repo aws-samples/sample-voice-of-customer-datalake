@@ -706,7 +706,8 @@ of the workspace, every key the workspace's).
    an export or erasure runs. It takes both locks for `delete-{ws}`, then ONE transaction (a `ClientRequestToken`, kept
    as `request_token`): `META` and the `WORKSPACES` row → `deleting` (`deleting_at`), the job row `WSDELETE` / `{ws}`,
    the drop counter `WS#{ws}` / `WSDELETE_DROPS` at 0, audit rows `AUDIT#WS#{ws}` (`workspace_delete_requested`) and
-   `AUDIT#workspace-deletes` (`requested`). It invokes `voc-workspace-delete` and answers 202 `{delete: {…, status:
+   `AUDIT#workspace-deletes` (`requested`), each naming the workspace by its id and slug, never its name (a name may
+   name a person, and an audit row is kept for good). It invokes `voc-workspace-delete` and answers 202 `{delete: {…, status:
    'waiting', phase: 'fence', fence_at, …}}`. A failed invoke leaves the job `failed` in its fence for a platform admin
    to cancel or resume. From then on every route answers the workspace's one 404.
 

@@ -133,6 +133,9 @@ def test_an_admin_asks_and_the_workspace_is_deleting_its_job_waiting_both_audit_
     [platform] = _rows(world, 'AUDIT#workspace-deletes')
     assert (audit['kind'], audit['actor'], audit['legal_basis']) == ('workspace_delete_requested', 'sub-ada', BASIS)
     assert (platform['kind'], platform['workspace_id'], platform['slug']) == ('requested', WS, 'acme')
+    # 8.00.00 review (workspace-04, D5): an audit row is never changed or removed, so it never holds the name
+    assert 'name' not in audit
+    assert 'name' not in platform
     assert (_lock(world, 'export')['job_id'], _lock(world, 'erasure')['job_id']) == (f'delete-{WS}', f'delete-{WS}')
     world.invoke.assert_called_once_with(FUNCTION, {'workspace_id': WS})
 

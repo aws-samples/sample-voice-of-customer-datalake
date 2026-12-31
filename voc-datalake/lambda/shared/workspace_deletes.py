@@ -443,8 +443,10 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
     row = workspace_payload(_job_fields(ws, now, actor=actor, platform_admin=context.platform_admin,
                                         legal_basis=request.legal_basis, name=context.name, slug=context.slug,
                                         carried=carried), context)
+    # (8.00.00 review, D5) never the name: an audit row is never changed or removed, and a name may name a person
+    # (workspace_rename.py's rule); the slug and the id identify the workspace
     fields = {'actor': actor, 'platform_admin': context.platform_admin, 'legal_basis': request.legal_basis,
-              'slug': context.slug, 'name': context.name}
+              'slug': context.slug}
     items = _request_items(workspaces, row, ACTIVE, _audit_rows(workspaces, ws, WORKSPACE_DELETE_REQUESTED, REQUESTED,
                                                                  fields, at))
     try:
@@ -705,7 +707,7 @@ def _discard_under_the_lock(workspaces: Any, aggregates: Any, jobs: WorkspaceTab
            DISCARD_FIELD: True, 'reviewer': request.reviewer, 'report_sha256': request.report_sha256,
            LOCK_HOLDER_FIELD: holder_id, WORKSPACE_FIELD: ws}
     fields = {'actor': actor, 'platform_admin': False, 'legal_basis': request.legal_basis, 'slug': meta.get('slug'),
-              'name': meta.get('name'), 'reviewer': request.reviewer, 'report_sha256': request.report_sha256}
+              'reviewer': request.reviewer, 'report_sha256': request.report_sha256}
     items = [*_request_items(workspaces, row, MIGRATING,
                              _audit_rows(workspaces, ws, MIGRATION_DISCARD_REQUESTED, DISCARD_REQUESTED, fields, at)),
              _lock_still_mine(aggregates, holder_id),
@@ -888,14 +890,14 @@ def count_dropped(workspaces: Any, ws: str, dropped: int) -> bool:
 
 def audit_completed(workspaces: Any, row: Mapping[str, Any], counts: Mapping[str, Any], kept: Mapping[str, str],
                     at: str, dropped: int = 0, verified: Mapping[str, int] | None = None) -> None:
-    """The platform's ``completed`` row: the workspace's id, name and slug, who asked, the basis, the counts, at
+    """The platform's ``completed`` row: the workspace's id and slug (never its name: 8.00.00 review), who asked, the basis, the counts, at
     least how many of its messages the processor dropped while it was deleting (``dropped_messages``, the counter as
     the delete read it before sweeping it), what the verify pass found left per sweep (``verified``, 8.00.00, G109:
     every sweep named, 0 each on a completion) and what is kept or left to expire; never a row's content. Put once (a
     retried put of the same row passes)."""
     put_new_audit_row(workspaces, {
         'pk': AUDIT_PARTITION, 'sk': f'{row.get("requested_at")}#completed#{row.get("sk")}', 'kind': COMPLETED,
-        'at': at, 'workspace_id': row.get('sk'), 'name': row.get('name'), 'slug': row.get('slug'),
+        'at': at, 'workspace_id': row.get('sk'), 'slug': row.get('slug'),
         'actor': row.get('requested_by_sub'), 'platform_admin': row.get('platform_admin'),
         'legal_basis': row.get('legal_basis'), 'requested_at': row.get('requested_at'),
         'counts': dict(counts), 'dropped_messages': dropped, 'verified': dict(verified or {}), 'kept': dict(kept)})
@@ -942,7 +944,7 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     if row.get('status') == CANCELLED:
         return _repeated_cancel(workspaces, row, scope.ws, replay, now)
     at = now.isoformat()
-    fields = {'actor': actor, 'platform_admin': True, 'slug': row.get('slug'), 'name': row.get('name'),
+    fields = {'actor': actor, 'platform_admin': True, 'slug': row.get('slug'),
               # At least: a batch the processor counts after this read is not in it (the module docstring).
               'dropped_messages': read_dropped(workspaces, scope.ws),
               # (8.00.00, G114) rebuilt by the daily voc-aggregates-rebuild run once the stream has settled
