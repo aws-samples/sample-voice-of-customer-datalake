@@ -223,7 +223,8 @@ describe('the voc-workspace-export job', () => {
 
 // 3g3-c part 3, 8.00.00: with the engineering agents on (the default) every workspace's export carries its engineering
 // rows and objects (lambda/jobs/workspace_export/engineering.py), with or without -c engineeringWorkspace: a Scan of
-// voc-engineering (LeadingKeys cannot bind a Scan; the code filters it to the exported workspace's keys) and the
+// voc-engineering's keys (LeadingKeys cannot bind a Scan; the code filters it to the exported workspace's keys), its
+// rows by BatchGetItem in one workspace id's partitions (8.00.00 review, cdk-iam-07), and the
 // listing of voc-eng-workspace under one workspace id's exact shape (`ONE_WORKSPACE`, never `default`, a literal id or
 // a bare `*`); since part 4 its objects read there (GetObject under that folder alone, the bucket key's decrypt); no
 // write.
@@ -244,12 +245,18 @@ describe.each([
       'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
   });
 
-  it('Scans voc-engineering, lists and reads one workspace id\'s folder of voc-eng-workspace, nothing else there', () => {
+  it('Scans voc-engineering\'s keys, reads one workspace id\'s rows by key, lists and reads its folder of voc-eng-workspace, nothing else there', () => {
     // (3g3-c part 4: GetObject of the objects under that folder, which the export copies into the zip)
     expect(reaching().filter((s) => !s.actions.some((action) => action.startsWith('kms:')))
       .map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition,
         objects: s.resource.includes('/*') }))).toStrictEqual([
-      { actions: ['dynamodb:Scan'], condition: undefined, objects: false },
+      // (8.00.00 review, cdk-iam-07) the Scan reads keys alone, the rows by key in one workspace id's partitions only
+      { actions: ['dynamodb:Scan'], condition: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } },
+      objects: false },
+      { actions: ['dynamodb:BatchGetItem'], condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${ONE_WORKSPACE}#*`] } }, objects: false },
       { actions: ['s3:ListBucket'], condition: { StringLike: { 's3:prefix': [`ws/${ONE_WORKSPACE}/*`] } },
         objects: false },
       { actions: ['s3:GetObject'], condition: undefined, objects: true },

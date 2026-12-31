@@ -4,16 +4,19 @@ Since 8.00.00 every workspace has its own engineering agents, keyed by its id (s
 ``scope_of``): every workspace's export reads its engineering data here. Without the engineering agents (the job told
 no table and no bucket: lib/stacks/workspace-export-worker.ts) the entities hold nothing and the manifest says why
 (``engineering.exported``). The table also holds the deployment's ``default`` scope and every other workspace's rows:
-the Scan reaches them too, and only its prefix filter and the layer's row check keep the export to the workspace's own
-rows. The runs' routing rows (``RUN_SCOPE#<run>``, ``RUN_SCOPES``, shared/engineering_run_scopes.py) name no
+the Scan reaches their keys too, and its prefix filter and the layer's row check keep the export to the workspace's own
+keys; since the 8.00.00 review (cdk-iam-07) the Scan is keys-only (``KEYS_ONLY``: the role's Scan requires it) and the
+rows are read whole by BatchGetItem of those keys, which IAM holds to one workspace id's partitions (``WS#<one
+id>#*``: never ``default``'s), as the hard delete's keys-only Scan. The runs' routing rows (``RUN_SCOPE#<run>``, ``RUN_SCOPES``, shared/engineering_run_scopes.py) name no
 workspace's partition: routing only, never exported (entities.py ``NOT_EXPORTED`` ``engineering_routing``).
 
 * ``engineering``: voc-engineering's rows under ``WS#{ws}#`` (runs and their boards and conversations, the runs list
   and registry, knowledge packs and tenets, the agents' memory, cards, skills, spend and budgets, run requests, writes,
-  sandboxes: about twenty key families, none listed in a registry an export could walk). A Scan of the table through
-  the workspace's view (shared/ws_repo.py ``WorkspaceTable.scan``: filtered to ``begins_with(pk, 'WS#{ws}#')``, any
-  other row refused), a page of at most ``PAGE_LIMIT`` evaluated rows at a time; it answers only the workspace's own
-  rows by that filter and check (``default``'s originals are in the table too; other workspaces keep c1's 409). Each
+  sandboxes: about twenty key families, none listed in a registry an export could walk). A keys-only Scan of the
+  table through the workspace's view (shared/ws_repo.py ``WorkspaceTable.scan``: filtered to ``begins_with(pk,
+  'WS#{ws}#')``, any other row refused), a page of at most ``PAGE_LIMIT`` evaluated rows at a time, then its keys read
+  by the view's BatchGetItem (``batch_get_item``: every key checked in the scope, strongly consistent), the rows in
+  the Scan's order (a row gone meanwhile left out); it answers only the workspace's own rows by that filter and check (``default``'s originals are in the table too; other workspaces keep c1's 409). Each
   row whole, its index keys aside (``gsi*``), every text in it scanned for a credential and redacted (8.00.00, W7d:
   secret_scan.py ``scanned_row``): they are the workspace's own records, and voc-engineering keeps no credential (the
   connections' secrets are in SSM, which the export never reads).
@@ -43,6 +46,7 @@ from jobs.workspace_export.engineering_agents import agents_rows_page
 from jobs.workspace_export.objects import ObjectsState
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, start
 from jobs.workspace_export.secret_scan import scanned_row
+from shared.dynamo_paging import KEYS_ONLY
 from shared.ws_repo import WorkspaceObjects, WorkspaceScope, WorkspaceTable, s3_prefix
 
 __all__ = ['ENTITIES', 'NOT_DEPLOYED', 'OBJECTS_ENTITY', 'EngineeringSource', 'check_after', 'objects_section']
@@ -131,6 +135,11 @@ class EngineeringSource:
         return _rows_page(table, cursor) if entity == 'engineering' else Page([], None)
 
 
+def _key_of(item: Mapping[str, Any]) -> tuple[str, ...]:
+    """A row's table key, as a dict key."""
+    return tuple(str(item[attribute]) for attribute in TABLE_KEY)
+
+
 def _row(item: Mapping[str, Any]) -> Row:
     """A voc-engineering row as written (``_shown``, then every text redacted), resuming right after it."""
     shown, tally = scanned_row(_shown(item))
@@ -138,8 +147,11 @@ def _row(item: Mapping[str, Any]) -> Row:
 
 
 def _rows_page(table: WorkspaceTable, cursor: Mapping[str, Any]) -> Page:
-    """One Scan page of the workspace's rows (the layer's filter and row check keep them its own)."""
-    page = table.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **start(cursor.get('start')))
-    rows = [_row(item) for item in items(page)]
+    """One keys-only Scan page of the workspace's keys (the layer's filter and row check keep them its own), its rows
+    read whole by BatchGetItem and given in the Scan's order, so each row's cursor resumes right after it."""
+    page = table.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **KEYS_ONLY, **start(cursor.get('start')))
+    keys = [key(item, TABLE_KEY) for item in items(page)]
+    found = {_key_of(row): row for row in table.batch_get_item(keys)} if keys else {}
+    rows = [_row(found[_key_of(wanted)]) for wanted in keys if _key_of(wanted) in found]
     following = last_key(page)
     return Page(rows, {'start': following} if following else None)

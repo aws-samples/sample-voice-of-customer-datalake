@@ -271,9 +271,10 @@ approved before), and with the engineering agents a Query of `CONNECTIONS#{one i
 (`ws/{one id}/exports/*/work/*`) only; read-only on the workspace's own objects: `s3:ListBucket` with `s3:prefix`
 `ws/{one id}/*` and `s3:GetObject` on `ws/{one id}/*` (`lambda/shared/ws_repo.py` `WorkspaceObjects` lists and
 reads the event's workspace only, never its exports); KMS; invoke itself; the `jobs` publish policy. No Scan but one (with
-the engineering agents, on unless `-c engineeringAgents=false`, for every workspace's export since 8.00.00: a Scan of voc-engineering, which IAM can't condition,
-held by the code's filter on `WS#{ws}#` and its row check to the exported workspace's rows, the `default` scope's and
-other workspaces' rows in its reach too, and `s3:ListBucket` of voc-eng-workspace with `s3:prefix` `ws/{one id}/*`), no other delete, no
+the engineering agents, on unless `-c engineeringAgents=false`, for every workspace's export since 8.00.00: a keys-only Scan of voc-engineering (`pk`, `sk`,
+`SPECIFIC_ATTRIBUTES`), which IAM can't hold to a partition, held by the code's filter on `WS#{ws}#` and its row check to
+the exported workspace's keys, the `default` scope's and other workspaces' keys in its reach too, its rows then read
+by BatchGetItem of `WS#{one id}#*` only (the 8.00.00 review), and `s3:ListBucket` of voc-eng-workspace with `s3:prefix` `ws/{one id}/*`), no other delete, no
 DynamoDB delete, no SSM or Secrets Manager (credentials are never exported). The raw bucket expires objects tagged
 `voc-export=true` after 10 days and denies that tag, and a copy of an export object, outside `ws/{one id}/exports/*`
 (`lib/stacks/core-buckets.ts`).

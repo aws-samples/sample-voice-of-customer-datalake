@@ -92,7 +92,7 @@ import { grantInvokeByName, type JobWorkerProps, workerRole } from '../utils/wor
 import { WORKSPACE_PLAN_PARTITION } from '../utils/workspace-delete-grants';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 import {
-  engineeringExportedAgentPartitionsOf, engineeringObjectsOf, type WorkspaceDeleteEngineering,
+  engineeringExportedAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf, type WorkspaceDeleteEngineering,
 } from './workspace-delete-engineering';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_export/` with `shared/` beside `jobs/`. */
@@ -210,12 +210,15 @@ export interface WorkspaceExportWorkerProps extends JobWorkerProps {
 }
 
 /**
- * The engineering entities' reads (3g3-c part 3; every workspace's since 8.00.00), with the engineering agents: a Scan
- * of voc-engineering, whole rows, which no condition can hold to a partition (`dynamodb:LeadingKeys` does not bind a
- * Scan). The deployment's `default` scope and the other workspaces' rows sit inside the Scan's reach too: only the
- * code holds it to the exported workspace's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/
- * ws_repo.py `WorkspaceTable.scan`, which refuses any other row; no credential is kept there: the connections'
- * secrets are in SSM, which the job never reads). And the listing of voc-eng-workspace under `ws/<one id>/`
+ * The engineering entities' reads (3g3-c part 3; every workspace's since 8.00.00), with the engineering agents: a
+ * keys-only Scan of voc-engineering (`dynamodb:Attributes` `pk`, `sk`, `SPECIFIC_ATTRIBUTES`, a projection required),
+ * which no condition can hold to a partition (`dynamodb:LeadingKeys` does not bind a Scan), then the rows read whole by
+ * BatchGetItem of those keys, held to one workspace id's partitions (`WS#<one id>#*`: never the deployment's
+ * `default` scope or the runs' routing rows). Since the 8.00.00 review (cdk-iam-07; before it a whole-row Scan): the
+ * Scan reaches the `default` scope's and the other workspaces' keys only, and the code holds both reads to the
+ * exported workspace's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/ws_repo.py
+ * `WorkspaceTable.scan`, which refuses any other row, and `batch_get_item`, which checks every key; no credential is
+ * kept there: the connections' secrets are in SSM, which the job never reads), as the hard delete's keys-only Scan. And the listing of voc-eng-workspace under `ws/<one id>/`
  * (`s3:prefix`, `WORKSPACE_ID_PATTERN`: one workspace id's shape, never `default`'s) and (3g3-c part 4)
  * `s3:GetObject` of its objects there, under `ws/<one id>/*` only (the export copies them whole into the zip as
  * `engineering_objects/…`), with `kms:Decrypt` of
@@ -226,9 +229,20 @@ export interface WorkspaceExportWorkerProps extends JobWorkerProps {
 function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering,
   kmsKey: kms.IKey, agentsTable: dynamodb.ITable): void {
   role.addToPolicy(new iam.PolicyStatement({
-    sid: 'ScanEngineeringScope',
+    sid: 'ScanEngineeringScopeKeys',
     actions: ['dynamodb:Scan'],
     resources: [table.tableArn],
+    conditions: {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    },
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ReadEngineeringScopeRows',
+    actions: ['dynamodb:BatchGetItem'],
+    resources: [table.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringPartitionsOf(workspace) } },
   }));
   // (8.00.00, W7d) The engineering agents' own rows in voc-agents (lambda/jobs/workspace_export/engineering_agents.py):
   // Query only, of one workspace id's connections, their attestations, issue claims and triage rows.

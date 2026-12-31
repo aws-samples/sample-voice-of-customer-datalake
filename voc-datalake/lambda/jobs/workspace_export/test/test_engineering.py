@@ -26,6 +26,7 @@ from jobs.workspace_export import handler
 from jobs.workspace_export.test.conftest import OTHER, WS, Budget, World, seed
 from jobs.workspace_export.test.test_handler import _jsonl, _unzip
 from jobs.workspace_export.test.test_memory import _run
+from shared import ws_repo
 from shared.test.export_s3_double import ExportS3
 from shared.test.moto_tables import create_pk_sk_table
 
@@ -104,6 +105,45 @@ class TestAWorkspacesEngineeringExport:
                    for payload in payloads)
         assert row_keys(_jsonl(files, 'engineering')) == row_keys(engineering_rows_of(WS))
         assert json.loads(files['manifest.json'])['entities']['engineering']['count'] == len(engineering_rows_of(WS))
+
+    def test_scans_the_tables_keys_alone_and_reads_its_own_rows_by_key(self, world):
+        """(8.00.00 review, cdk-iam-07) the Scan reaches every scope's keys, never a row's content: the role's Scan is
+        keys-only, and the rows come by BatchGetItem, which IAM holds to one workspace id's partitions."""
+        scans: list[dict[str, Any]] = []
+        gets: list[list[dict[str, Any]]] = []
+        real_scan, real_get = ws_repo.WorkspaceTable.scan, ws_repo.WorkspaceTable.batch_get_item
+
+        def scan(view: Any, **kwargs: Any) -> dict:
+            scans.append(kwargs)
+            return real_scan(view, **kwargs)
+
+        def batch_get(view: Any, keys: Any, **kwargs: Any) -> list[dict]:
+            gets.append([dict(one) for one in keys])
+            return real_get(view, gets[-1], **kwargs)
+
+        with patch.object(ws_repo.WorkspaceTable, 'scan', scan), \
+                patch.object(ws_repo.WorkspaceTable, 'batch_get_item', batch_get):
+            files, _payloads = _export(world)
+
+        assert scans
+        assert all(kwargs['Select'] == 'SPECIFIC_ATTRIBUTES' for kwargs in scans)
+        assert all(kwargs['ProjectionExpression'] == '#pk, #sk' for kwargs in scans)
+        assert all(one['pk'].startswith(f'WS#{WS}#') for keys in gets for one in keys)
+        assert row_keys(_jsonl(files, 'engineering')) == row_keys(engineering_rows_of(WS))
+
+    def test_a_row_gone_between_the_scan_and_its_read_is_left_out(self, world, engineering):
+        real_get = ws_repo.WorkspaceTable.batch_get_item
+        gone = {'pk': f'WS#{WS}#RUN#{RUN}', 'sk': 'META'}
+
+        def batch_get(view: Any, keys: Any, **kwargs: Any) -> list[dict]:
+            engineering['table'].delete_item(Key=gone)
+            return real_get(view, keys, **kwargs)
+
+        with patch.object(ws_repo.WorkspaceTable, 'batch_get_item', batch_get):
+            files, _payloads = _export(world)
+
+        assert row_keys(_jsonl(files, 'engineering')) == row_keys(
+            [row for row in engineering_rows_of(WS) if {'pk': row['pk'], 'sk': row['sk']} != gone])
 
     def test_carries_each_engineering_object_whole_under_its_own_folder(self, world):
         """3g3-c part 4: the objects' bytes, as engineering_objects/<key without ws/<id>/> (no listing rows)."""

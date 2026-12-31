@@ -3086,6 +3086,7 @@
           "dynamodb:Query"
         ],
         "VocCoreStack/EngineeringTable4A6E1C35": [
+          "dynamodb:BatchGetItem",
           "dynamodb:Scan"
         ],
         "VocCoreStack/FeedbackTableF528636C": [
