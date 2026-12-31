@@ -263,6 +263,11 @@ def get_validation(project_id: str) -> dict[str, Any]:
 
 # ── Criteria ─────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _criteria_exist() -> ConflictError:
+    return ConflictError('This project already has success criteria: edit them, or ask again with replace',
+                         code='criteria_exist')
+
+
 @app.post("/projects/<project_id>/validation/criteria")
 @tracer.capture_method
 def extract_validation_criteria(project_id: str):
@@ -270,9 +275,9 @@ def extract_validation_criteria(project_id: str):
     body = json_object_body(app)
     table, workspace = _projects(), _workspace()
     block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
-    if block.get('criteria') and body.get('replace') is not True:
-        raise ConflictError('This project already has success criteria: edit them, or ask again with replace',
-                            code='criteria_exist')
+    replace = body.get('replace') is True
+    if block.get('criteria') and not replace:
+        raise _criteria_exist()
     prd_id = body.get('prd_document_id')
     if prd_id is not None:
         if not isinstance(prd_id, str):
@@ -282,7 +287,8 @@ def extract_validation_criteria(project_id: str):
         prd_id = _newest(_rows(table, project_id, workspace=workspace), 'PRD#')
     if not prd_id:
         raise ValidationError(NO_PRD)
-    return _accepted(project_id, ASSIST_CRITERIA, {'prd_document_id': prd_id, 'response_language': _language(body)})
+    return _accepted(project_id, ASSIST_CRITERIA, {'prd_document_id': prd_id, 'response_language': _language(body),
+                                                   'replace': replace})
 
 
 def _criteria_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
@@ -290,8 +296,17 @@ def _criteria_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> 
     project_id, prd_id = config['project_id'], config['prd_document_id']
     prd = _row(table, project_id, f'PRD#{prd_id}', 'PRD not found', workspace=workspace)
     criteria = ai.extract_criteria(str(prd.get('content') or ''), language=config.get('response_language'))
-    block = pv.update_block(table, project_id, lambda _stored: {'criteria': criteria, 'prd_document_id': prd_id},
-                            actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED, workspace=workspace)
+    replace = config.get('replace') is True
+
+    def changes(stored: Mapping[str, Any]) -> dict[str, Any]:
+        # (8.00.00 review) The route's "once, unless replace" again at the write: criteria a person saved while the
+        # model ran are never replaced by a job that was not asked to replace them.
+        if stored.get('criteria') and not replace:
+            raise _criteria_exist()
+        return {'criteria': criteria, 'prd_document_id': prd_id}
+
+    block = pv.update_block(table, project_id, changes, actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED,
+                            workspace=workspace)
     return {'validation': block}
 
 

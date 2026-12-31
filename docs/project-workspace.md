@@ -566,7 +566,8 @@ criteria, plan, open card and report).
 **Success criteria** `[{id, text, target?}]` (1 to 10, `c` + 6 hex ids, never reused): statements testers rate from 1 to
 5. `target` is the average real testers must reach for the criterion to be **met** (1 to 5; 4 when unset). **Read them
 from the PRD** (`POST …/validation/criteria`, one model call on the documents surface) turns the PRD's Success Metrics into
-criteria, once: it refuses (409 `criteria_exist`) over saved criteria unless asked again with `replace`. A PRD's own
+criteria, once: it refuses (409 `criteria_exist`) over saved criteria unless asked again with `replace`, and so does
+its job at the save, for criteria a person saved while the model read the PRD (the job ends failed, theirs kept). A PRD's own
 numbers (a business target a prototype test cannot measure) stay in the criterion's text; no target is invented. They are
 edited by hand (`PUT …/validation/criteria`).
 

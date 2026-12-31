@@ -20,6 +20,7 @@ from shared import project_validation as pv
 from shared import project_validation_routes as routes
 from shared import prototype_pins, validation_ai
 from shared import prototype_validation as proto
+from shared.exceptions import ConflictError
 from shared.prompt_safety import DATA_NOTICE
 from shared.prototype_pins import PIN_SUBMIT_URL_METADATA_KEY, inject_pin_widget, pin_form_id, pin_submit_url
 from shared.prototypes import prototype_s3_key
@@ -181,6 +182,24 @@ class TestCriteria:
         assert '<document>' in model.call_args.kwargs['prompt']
         assert [c['text'] for c in result['validation']['criteria']] == ['Finding an invoice takes under a minute']
         assert (tables.block()['reason'], tables.block()['prd_document_id']) == (pv.REASON_CRITERIA_EXTRACTED, 'prd_1')
+
+
+    @pytest.mark.parametrize(('replace', 'kept'), [(False, ['Quick']), (True, ['Finding an invoice takes a minute'])])
+    def test_criteria_a_person_saved_while_the_job_ran_are_kept_unless_it_replaces(self, tables, replace, kept):
+        # review 8.00.00 documents-09: the job wrote over criteria saved by hand meanwhile (a lost update).
+        tables.add_prd()
+        _criteria(tables, 'Quick')
+        reply = json.dumps({'criteria': [{'text': 'Finding an invoice takes a minute'}]})
+        config = {'project_id': PROJECT, 'prd_document_id': 'prd_1', 'actor': {'sub': 'editor-sub', 'kind': 'user'},
+                  'replace': replace}
+        with patch('shared.validation_ai.converse', return_value=reply):
+            if replace:
+                routes._criteria_work(config, None)
+            else:
+                with pytest.raises(ConflictError) as refused:
+                    routes._criteria_work(config, None)
+                assert refused.value.code == 'criteria_exist'
+        assert [c['text'] for c in tables.block()['criteria']] == kept
 
 
 class TestThePlan:
