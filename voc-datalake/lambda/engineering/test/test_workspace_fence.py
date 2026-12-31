@@ -15,10 +15,11 @@ from engineering import workspace_fence
 from engineering.connectors import handler as broker_handler
 from engineering.connectors.identity import Caller
 from engineering.freeze import write_refusal
-from shared.engineering_scope import use_scope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+#: A run id (a ULID): the broker reads an agent's run's workspace by it.
+RUN = '01JD0000000000000000000001'
 
 
 @pytest.fixture
@@ -54,15 +55,19 @@ def test_a_status_that_cannot_be_read_refuses_retryably(monkeypatch):
         (503, 'workspace_status_unreadable'), '60')
 
 
-@pytest.mark.usefixtures('ws_closed')
 @pytest.mark.parametrize('operation', sorted(broker_handler.WRITING_OPERATIONS))
-def test_each_broker_write_in_a_closed_workspace_is_refused_and_nothing_reaches_the_host(operation):
-    broker = MagicMock()
-    with use_scope(WS):
+def test_an_agents_write_is_fenced_by_its_runs_own_workspace_not_the_brokers_process_scope(operation, ws_closed):
+    """(8.00.00 review, engineering-07) The broker runs in the deployment's scope; the run's workspace comes from its
+    routing row (``scope_of``). Its write is refused once that workspace is deleting, and another run's is not."""
+    def answer_in(run_scope: str) -> tuple[str | None, int, object, list[Any]]:
+        broker = MagicMock()
         named, answer = broker_handler._answer({'body': json.dumps({'operation': operation, 'args': {}})},
-                                               Caller('fixer', 'r1', 1), broker)
-    assert (named, _body(answer), broker.method_calls) == (operation, (409, workspace_fence.NOT_ACTIVE_CODE), [])
+                                               Caller('fixer', RUN, 1), broker, scope_of=lambda _run: run_scope)
+        return named, answer['statusCode'], json.loads(answer['body']).get('code'), broker.method_calls
 
+    assert answer_in(WS) == (operation, 409, workspace_fence.NOT_ACTIVE_CODE, [])
+    assert answer_in(OTHER)[2] != workspace_fence.NOT_ACTIVE_CODE
+    assert ws_closed == [WS, OTHER]
 
 @pytest.mark.parametrize(('stored', 'open_'), [({'status': 'active'}, True), ({'status': 'deleting'}, False),
                                               (None, False)], ids=['active', 'deleting', 'no-meta'])

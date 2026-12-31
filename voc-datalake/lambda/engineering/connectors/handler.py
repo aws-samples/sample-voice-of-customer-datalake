@@ -428,8 +428,8 @@ def _answer(event: Mapping[str, object], caller: Caller, broker: Broker,
         except (ClientError, BotoCoreError, RunScopeError):
             logger.exception('broker: the run\'s workspace could not be read')
             return operation, _response(503, {'error': 'The run\'s workspace could not be read: retry.'})
-        if operation in WRITING_OPERATIONS and (refused := write_refusal()) is not None:
-            return operation, refused   # M3's freeze, or the move before the scope is default's
+        if operation in WRITING_OPERATIONS and (refused := write_refusal(scope)) is not None:
+            return operation, refused   # M3's freeze, the move, or the run's own workspace no longer active
         with use_scope(scope):   # (the run's own workspace: its records, connections and patches there alone)
             return operation, _response(200, {'result': _OPERATIONS[operation](broker, caller, args)})
     except BadRequest as exc:
