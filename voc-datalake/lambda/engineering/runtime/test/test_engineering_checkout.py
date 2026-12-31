@@ -181,7 +181,7 @@ def test_the_generation_is_a_small_whole_number(generation):
 
 
 def test_the_mounts_entry_is_the_one_the_cache_writer_lays_out():
-    under_the_mount = entry_prefix('conn-1', COMMIT, 7).split('/', 3)[3]   # (the mount is the connection's prefix)
+    under_the_mount = entry_prefix('conn-1', COMMIT, 7).split('/', 4)[4]   # (the mount is the scope's connection prefix)
     assert cache_source(COMMIT, 7) == f'file://{MOUNT_POINT}/{under_the_mount}{REPOSITORY_DIR}'
 
 

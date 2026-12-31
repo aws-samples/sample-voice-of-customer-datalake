@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from engineering.connectors.cache import CacheFiller, SubprocessGit, remote_url
-from engineering.connectors.cache_layout import BASE_REF, generation_at
+from engineering.connectors.cache_layout import BASE_REF, connection_prefix, generation_at
 from engineering.connectors.hosts import FetchAccess
 from engineering.runtime.checkout import CHECKOUT_DIR, GIT_DIR, checkout_commands, repo_git
 
@@ -104,7 +104,8 @@ def _fill(tmp_path: Path) -> tuple[Path, str]:
                          tokens=lambda _connection: FetchAccess(REPOSITORY, TOKEN), scratch=str(scratch))
     assert filler.fill(CONNECTION, commit, generation) == 'filled'
     assert filler.fill(CONNECTION, commit, generation) == 'ready'
-    return bucket / 'engineering/cache' / CONNECTION / commit / f'g{generation}', commit
+    # (8.00.00 review) the entry sits under the running scope's prefix, engineering/cache/<scope>/<connection>/
+    return bucket / connection_prefix(CONNECTION) / commit / f'g{generation}', commit
 
 
 def test_the_entry_is_a_bare_repository_of_the_one_commit_at_depth_one_under_one_ref(tmp_path: Path) -> None:

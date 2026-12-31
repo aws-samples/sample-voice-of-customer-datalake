@@ -75,7 +75,8 @@ def test_each_image_ships_the_kb_package_without_its_tests_and_eval(language):
                  'COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/',
                  'COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/',
                  ('COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py '
-                  'lambda/engineering/knowledge/package_graph.py lambda/engineering/knowledge/shards.py '
+                  'lambda/engineering/knowledge/globs.py lambda/engineering/knowledge/package_graph.py '
+                  'lambda/engineering/knowledge/shards.py '
                   '/opt/voc/engineering/knowledge/'),
                  'COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py'):
         assert line in dockerfile

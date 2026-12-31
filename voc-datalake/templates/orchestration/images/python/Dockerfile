@@ -37,7 +37,7 @@ RUN sh /tmp/install-kiro.sh 3.12.0 8a2cb33eedd3f151a35b3c5a615da7d6419fbab161193
 # The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
 # each pinned with its sha256) root-owned in /opt/voc/kb/site for the harness's own Python, their licences in
 # /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
-# (knowledge/workspaces.py), the packages' dependency graph (knowledge/package_graph.py), the shards' budget the
+# (knowledge/workspaces.py, with the globs it matches by, knowledge/globs.py), the packages' dependency graph (knowledge/package_graph.py), the shards' budget the
 # harness holds a mapper to (knowledge/shards.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
 # codekb/languages.py and the copies to the package.
 COPY templates/orchestration/images/common/kb/requirements.txt templates/orchestration/images/common/kb/install-kb.sh /tmp/kb/
@@ -64,7 +64,7 @@ COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py
 COPY lambda/engineering/codekb/*.py /opt/voc/engineering/codekb/
 COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/
 COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/
-COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py lambda/engineering/knowledge/package_graph.py lambda/engineering/knowledge/shards.py /opt/voc/engineering/knowledge/
+COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py lambda/engineering/knowledge/globs.py lambda/engineering/knowledge/package_graph.py lambda/engineering/knowledge/shards.py /opt/voc/engineering/knowledge/
 COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py
 # The benchmark's runner (8.00.00, G249): a coach's proposed skill version measured on the eval cases in a session of
 # its own, each case's check run as `code` through the runner (runtime/harness/benchmark_cmd.py): the standard-library

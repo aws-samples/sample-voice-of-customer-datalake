@@ -118,7 +118,10 @@ class TestTheBallotsWalk:
 
         assert named(aws, None) == {'config': USERNAME, 'brands': USERNAME, 'LAST': None}
 
-    @pytest.mark.parametrize('bad', [['a', 'b'], [7], 'avery', ['']])
+    # (8.00.00 review, retention-01: the cursor carries every account the address names, so two usernames are one
+    # person's; past the directory's cap is not)
+    @pytest.mark.parametrize('bad', [[f'u{n}' for n in range(board_ballots.MAX_USERNAMES + 1)], [7], 'avery', ['']],
+                             ids=['over-the-cap', 'not-text', 'not-a-list', 'empty'])
     def test_a_carried_username_that_is_not_one_fails_the_job(self, aws, pool, bad):
         eraser = _eraser(pool, {'aggregates': aws['aggregates']})
 

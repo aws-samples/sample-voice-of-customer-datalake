@@ -47,7 +47,7 @@ SHIPPED_BENCHMARK = ('__init__.py', 'limits.py', 'cases.py', 'runner.py', 'proce
 #: What else the images ship, which the harness imports but this file does not check (the code knowledge base's own
 #: tests do, test_engineering_kb_images.py): codekb and the package detector, its graph and the shards' budget.
 KB_MODULES = sorted([*(RUNTIME.parent / 'codekb').glob('*.py'), *(RUNTIME.parent / 'codekb' / 'index').glob('*.py'),
-                     *(RUNTIME.parent / 'knowledge' / name for name in ('__init__.py', 'workspaces.py',
+                     *(RUNTIME.parent / 'knowledge' / name for name in ('__init__.py', 'workspaces.py', 'globs.py',
                                                                        'package_graph.py', 'shards.py'))])
 SHIPPED = sorted([RUNTIME / name for name in SHIPPED_RUNTIME] + [CONNECTORS / name for name in SHIPPED_CONNECTORS]
                  + [SHARED / name for name in SHIPPED_SHARED] + [BENCHMARK / name for name in SHIPPED_BENCHMARK]

@@ -77,6 +77,10 @@ class ReadyPorts:
         del workflow_id
         return Decimal(0)
 
+    def month_held_usd(self, workflow_id: str) -> Decimal:
+        del workflow_id
+        return Decimal(0)
+
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         return dict.fromkeys(model_ids, self.access)
 

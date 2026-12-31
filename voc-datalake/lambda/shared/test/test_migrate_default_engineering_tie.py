@@ -23,8 +23,9 @@ from shared.test.migrate_scripts import migrate_copy_script
 from shared.test.repo_paths import load_module_from_path, repo_root
 
 DEFAULTS_ID = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-#: The call each function URL's dispatch makes before a write (a comment or a docstring naming it does not count).
-REFUSAL = re.compile(r'^\s+if .*\(refused := write_refusal\(\)\) is not None:', re.MULTILINE)
+#: The call each function URL's dispatch makes before a write (a comment or a docstring naming it does not count); the
+#: broker's names its run's own scope (8.00.00 review: ``write_refusal(scope)``), the board's the process scope.
+REFUSAL = re.compile(r'^\s+if .*\(refused := write_refusal\((?:scope)?\)\) is not None:', re.MULTILINE)
 
 
 @pytest.fixture(scope='module')
