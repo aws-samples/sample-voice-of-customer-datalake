@@ -1,7 +1,7 @@
 /**
  * Where the Data Explorer offers a write, as lambda/api/data_explorer_handler.py takes it: in a workspace only under
  * `raw/` (every other prefix is a 400 read-only); in the deployment anywhere but its read-only prefixes
- * (`_reject_read_only_prefix`: prototypes/, silver/, engineering/). An existing `raw/` object is never overwritten.
+ * (`_reject_read_only_prefix`: prototypes/, silver/, engineering/, quarantine/). An existing `raw/` object is never overwritten.
  */
 import { describe, it, expect } from 'vitest'
 import { canEditExisting, explorerAccess, explorerPlace, isWritableKey, newFilePrefix } from './writablePlace'
@@ -61,6 +61,8 @@ describe('canEditExisting', () => {
     expect(canEditExisting('silver/a.json', 'deployment')).toBe(false)
     expect(canEditExisting('prototypes/a.json', 'deployment')).toBe(false)
     expect(canEditExisting('engineering/a.json', 'deployment')).toBe(false)
+    // (frontend-19: the handler refuses quarantined messages too)
+    expect(canEditExisting('quarantine/2026/12/m.json', 'deployment')).toBe(false)
   })
 
   it('offers no edit at all in a workspace (only raw/ is written there, and raw/ is write-once)', () => {

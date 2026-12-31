@@ -16,8 +16,9 @@
 export type ExplorerPlace = 'workspace' | 'deployment'
 
 const RAW_PREFIX = 'raw/'
-/** The deployment's read-only prefixes (data_explorer_handler.py `_reject_read_only_prefix`). */
-const DEPLOYMENT_READ_ONLY_PREFIXES: readonly string[] = ['prototypes/', 'silver/', 'engineering/']
+/** The deployment's read-only prefixes (data_explorer_handler.py `_reject_read_only_prefix`; quarantine/ is
+ *  shared/quarantine.py `QUARANTINE_PREFIX`). */
+const DEPLOYMENT_READ_ONLY_PREFIXES: readonly string[] = ['prototypes/', 'silver/', 'engineering/', 'quarantine/']
 
 /** The place of the app's current workspace (`null`: in none). */
 export function explorerPlace(workspace: Readonly<{ id: string }> | null): ExplorerPlace {
