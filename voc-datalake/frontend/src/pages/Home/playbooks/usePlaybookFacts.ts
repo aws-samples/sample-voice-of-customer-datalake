@@ -8,7 +8,7 @@
  * @module pages/Home/playbooks/usePlaybookFacts
  */
 import { useQuery } from '@tanstack/react-query'
-import { briefPreferencesKey, briefingApi } from '../../../api/briefingApi'
+import { briefPreferencesScopedKey, briefingApi } from '../../../api/briefingApi'
 import { connectApi, CONNECT_TOKENS_KEY } from '../../../api/connectApi'
 import { engineeringConnectionsApi, engineeringConnectionsKeys } from '../../../api/engineeringConnectionsApi'
 import { projectsApi } from '../../../api/projectsApi'
@@ -17,6 +17,7 @@ import { isMenuItemEnabled } from '../../../config/menuConfig'
 import { isEngineeringAvailable } from '../../../runtimeConfig'
 import { useAuthStore, useIsAdmin } from '../../../store/authStore'
 import { useConfigStore } from '../../../store/configStore'
+import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import { needsEvidence } from './playbookCatalogue'
 import type { PlaybookRole } from '../../../api/onboardingApi'
 import type { BrowserFacts } from './playbookSteps'
@@ -31,8 +32,9 @@ const PROJECT_EVIDENCE = ['personas_generated', 'document_written', 'project_sha
 
 /** Whether the caller's morning brief is on (false once the read failed, undefined while loading or not asked). */
 function useBriefSubscribed(role: PlaybookRole | null, enabled: boolean, userSub: string | undefined): boolean | undefined {
-  // (Home's brief reads the same settings under the same key: useBriefPreferences)
-  const brief = useQuery({ queryKey: [...briefPreferencesKey(), userSub ?? ''] as const, queryFn: briefingApi.getPreferences,
+  // (Home's brief reads the same settings under the same key, the person's in this scope: useBriefPreferences)
+  const workspaceId = useCurrentWorkspace()?.id ?? ''
+  const brief = useQuery({ queryKey: briefPreferencesScopedKey(userSub ?? '', workspaceId), queryFn: briefingApi.getPreferences,
     enabled: enabled && needsEvidence(role, 'brief_subscribed') })
   return brief.isError ? false : brief.data?.enabled
 }
