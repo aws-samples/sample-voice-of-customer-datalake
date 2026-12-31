@@ -105,19 +105,37 @@ def test_the_start_function_writes_the_starters_mode_on_meta(wired: Any, monkeyp
         MODE_AI_ASSISTED, 'admin-2', ['admin-2'])
 
 
+def _unread(_actor: str) -> str:
+    """``_start_dial`` when the way of working cannot be read (a throttle)."""
+    raise RuntimeRefused('the way of working of the person starting the run could not be read: start it again')
+
+
 def test_an_unread_way_of_working_refuses_the_start_before_anything_is_written(wired: Any,
                                                                                 monkeypatch: pytest.MonkeyPatch):
     assert wired is not None
     handed = _handing_on_launches(monkeypatch)
 
-    def unread(_actor: str) -> str:
-        raise RuntimeRefused('the way of working of the person starting the run could not be read: start it again')
-
-    monkeypatch.setattr(handler, '_start_dial', unread)
+    monkeypatch.setattr(handler, '_start_dial', _unread)
     with pytest.raises(RuntimeRefused, match='could not be read'):
         handler.start_handler({**COORDINATED, 'actor': 'admin-2'}, None)
     assert (_runs().get(OTHER_RUN), handed) == (None, [])
 
+
+def test_a_retried_start_whose_way_of_working_cannot_be_read_leaves_the_live_run_alone(
+        wired: Any, monkeypatch: pytest.MonkeyPatch):
+    """(8.00.00 review, engineering-13) A retry of a start that wrote its run, whose read of the way of working fails
+    (a throttle), is refused: it never sends the live run, its coordinator working, to a person."""
+    assert wired is not None
+    _reading(monkeypatch)
+    _handing_on_launches(monkeypatch)
+    handler.start_handler({**COORDINATED, 'actor': 'admin-2'}, None)
+
+    monkeypatch.setattr(handler, '_start_dial', _unread)
+    with pytest.raises(RuntimeRefused, match='could not be read'):
+        handler.start_handler({**COORDINATED, 'actor': 'admin-2'}, None)
+    run = _runs().get(OTHER_RUN)
+    assert run is not None
+    assert run.status == 'active'
 
 def test_the_runtimes_own_start_writes_no_dial(wired: Any, monkeypatch: pytest.MonkeyPatch):
     assert wired is not None

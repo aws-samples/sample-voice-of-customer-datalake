@@ -2774,8 +2774,11 @@ def _start(event: Mapping[str, Any], context: object) -> dict[str, Any]:
                              f'({run_signals.SIGNAL_ACTION!r}), publishes approved docs ({PUBLISH_DOCS_ACTION!r}) or '
                              f"hands a Kiro key's models listing on ({LIST_KIRO_MODELS_ACTION!r})")
     run_id, actor = str(event.get('run_id', '')), str(event.get('actor') or '')
+    # (8.00.00 review: the way of working is read before anything else, outside the hand-over's guard, so a read that
+    # fails refuses this start, saying so, and never sends a run a retry finds written to a person)
+    dial = _start_dial(actor)
     try:
-        answer = start_run(event, launch=False, dial=_start_dial(actor))
+        answer = start_run(event, launch=False, dial=dial)
         _hand_on_launch(run_id, actor)
     except Exception as error:
         written = _written(run_id)
