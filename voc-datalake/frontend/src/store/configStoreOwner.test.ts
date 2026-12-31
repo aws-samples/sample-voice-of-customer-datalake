@@ -84,6 +84,24 @@ describe('the config of a signed-in person', () => {
     expect(useConfigStore.getState().timeRange).toBe('48h')
   })
 
+  it('takes config.json\'s API endpoint at a sign-in, over one their record saved before the API changed', async () => {
+    const runtime = { apiEndpoint: 'https://new-api.example.com/v1', cognito: { userPoolId: 'p', clientId: 'c', region: 'us-east-1' } }
+    vi.doMock('../runtimeConfig', async (original) => ({
+      ...await original<typeof import('../runtimeConfig')>(), isConfigLoaded: () => true, getRuntimeConfig: () => runtime,
+    }))
+    const stale = { apiEndpoint: 'https://old-api.example.com/v1', brandName: '', brandHandles: [], hashtags: [], urlsToTrack: [], sources: {} }
+    saved.set('voc-config:u/sub-ann', JSON.stringify({ state: { config: stale, timeRange: '48h' }, version: 3 }))
+    try {
+      const { useAuthStore, useConfigStore } = await storesAt('/login')
+      useAuthStore.getState().setUser(ANN)
+
+      await vi.waitFor(() => { expect(useConfigStore.getState().config.apiEndpoint).toBe('https://new-api.example.com/v1') })
+      expect(useConfigStore.getState().timeRange).toBe('48h')
+    } finally {
+      vi.doUnmock('../runtimeConfig')
+    }
+  })
+
   it('is per workspace too, inside one', async () => {
     const { useAuthStore, useConfigStore, configStorageKey } = await storesAt('/workspace/acme/dashboard')
     useAuthStore.getState().setUser(ANN)

@@ -274,5 +274,7 @@ useAuthStore.subscribe((state, previous) => {
     name: configKeyState.current,
     merge: (persisted, current) => ({ ...current, ...storedOrDefault(persisted) }),
   })
-  void useConfigStore.persist.rehydrate()
+  // The person's record may name an endpoint config.json no longer does (a replaced API stack): the runtime config
+  // decides it again once the record is read, as the page load's sync does for the signed-out record (App.tsx).
+  void useConfigStore.persist.rehydrate().then(() => { useConfigStore.getState().syncWithRuntimeConfig() })
 })
