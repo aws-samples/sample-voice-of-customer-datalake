@@ -56,6 +56,13 @@ describe('the Radar Exa key cleanup', () => {
     expect(statements[0]?.resource).toMatch(/arn:.*:ssm:.*:parameter\/voc\/radar\/exa-api-key"/);
   });
 
+  it('(review cdk-iam-06) describes its own stack only, to delete the key only while that stack is being deleted', () => {
+    const statements = policyStatementsOf(protectedBuild, 'RadarExaKeyCleanupLambda')
+      .filter((s) => s.actions.some((action) => action.startsWith('cloudformation:')));
+    expect(statements.map((s) => [s.actions, s.resource, s.condition]))
+      .toStrictEqual([[['cloudformation:DescribeStacks'], JSON.stringify({ Ref: 'AWS::StackId' }), undefined]]);
+  });
+
   it('is not in VocApiStack, whose resource budget it would spend', () => {
     expect(Object.keys(apiTemplate().findResources(RADAR_EXA_KEY_CLEANUP_TYPE))).toStrictEqual([]);
   });
