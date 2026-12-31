@@ -98,9 +98,11 @@ describe('classifyHref', () => {
     expect(classifyHref('/projects/p1')).toStrictEqual({ kind: 'internal', path: '/projects/p1' })
   })
 
-  it.each(['/\\evil.example', 'relative/path', undefined])('treats %s as unsafe', (href) => {
-    expect(classifyHref(href)).toStrictEqual({ kind: 'unsafe' })
-  })
+  // (a tab or newline inside is dropped by the browser: `/\t/host` is `//host`, frontend-07)
+  it.each(['/\\evil.example', 'relative/path', undefined, '/\t/evil.example', '/\n/evil.example', ' /\r\n\\evil.example'])(
+    'treats %s as unsafe', (href) => {
+      expect(classifyHref(href)).toStrictEqual({ kind: 'unsafe' })
+    })
 
   it.each([
     ['/feedback/fb_1', 'fb_1'],

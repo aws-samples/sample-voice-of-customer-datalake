@@ -30,7 +30,9 @@ function internal(path: string): SafeHref {
 }
 
 export function classifyHref(href: string | undefined): SafeHref {
-  const raw = (href ?? '').trim()
+  // Browsers drop a tab or a newline anywhere in a URL, so `/\t/host` is `//host`: judged on the href without them,
+  // as StoredParts.tsx and links.ts judge theirs.
+  const raw = (href ?? '').replace(/[\s\p{Cc}]/gu, '')
   if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) return internal(raw)
   try {
     const url = new URL(raw)
