@@ -1316,7 +1316,7 @@ only, under the view's filters, newest first, at most 10 pages of 100), invoked 
 source access and the workspace membership applied are theirs; each response's free-text answers are joined, never a
 contact detail, each response once (one stored between two pages is not read twice), at most 300 answers and 60,000
 characters. A read the forms API refuses (403, 404) ends the job `form_deleted`, any other failed read fails it as a
-"try again", a view with no free text `no_summary`, and no model is called for any of them. newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
+"try again", a view with no free text `no_summary`, and no model is called for any of them. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
 Results since 8.00.00: the summary is a model call and a stored report);
 deployment-wide any signed-in user, only for a form of the request's own scope (`404` otherwise), 20 per person per
 hour (`429` `rate_limited`, `retry_after`; `FORMREPORTRATE#{sub}#{hour}` beside the drafts' counters, two days' TTL),
@@ -1512,8 +1512,8 @@ refused.
 
 A refusal is a `403` with `code: form_admin_or_creator` (`test_responses_admin_or_creator` for the test responses'
 delete); a viewer's write is the workspace write check's `403`. A form made before 7.04.00 has no `created_by`: only its
-admins change or delete it. Inside a workspace the deployment's `admins` group grants nothing (tenet 6). The deployment's
-delete of an unknown id still answers success and records nothing.
+admins change or delete it. Inside a workspace the deployment's `admins` group grants nothing (tenet 6). An unknown id
+is the 404 "Form not found" in either scope and records nothing ([Deleting a form](#deleting-a-form)).
 
 Every read admits only what the caller's category access and source access admit
 ([Results and responses](#results-and-responses)). **Contact details follow the source's PII policy** (the owner's

@@ -15,8 +15,8 @@ Lambdas (the ingestor and the webhook).
    - *Repository permissions*: **Issues: Read-only** and **Metadata: Read-only** (GitHub adds
      Metadata automatically). Nothing else, and no account permissions.
    - Pick an expiry and put a reminder on it: an expired token shows up as failed runs
-     (`GitHub 401`). Five failures within 15 minutes trip the source's circuit breaker, which turns its schedule off
-     (`plugins/_shared/circuit_breaker.py`).
+     (`GitHub 401`). Five failures within 15 minutes trip the source's circuit breaker, which stops that scope's runs
+     (the deployment's, or one workspace's) and leaves the schedule as it is; **Reset** clears it (`plugins/_shared/circuit_breaker.py`).
 
    With the engineering agents (on by default), connecting a repository under **Agents → Connections** does this
    step and the next for you: see [Configured by your GitHub connection](#configured-by-your-github-connection-75002).

@@ -349,9 +349,9 @@ region, and starts with the deployment prefix when you use one.
 5. Turn the schedule on with the card's toggle.
 
 If a run fails, the card shows the exception type and the log group has the details. After 5
-failures within 15 minutes the circuit breaker pauses the plugin. For deployment-wide runs it also
-disables the schedule; in a workspace it pauses only that workspace's runs. Turn the source back
-on, or use **Reset**, once the cause is fixed
+failures within 15 minutes the circuit breaker pauses the plugin's runs in that scope: the deployment-wide runs, or
+in a workspace only that workspace's. It leaves the schedule as it is (since 8.00.00 no trip disables the rule).
+Use **Reset** once the cause is fixed
 ([Plugin Architecture → Circuit breaker](plugin-architecture.md#circuit-breaker)).
 
 ## Other plugin shapes
