@@ -19,6 +19,12 @@ THUMBNAIL_PIXELS: Final = 256
 THUMBNAIL_QUALITY: Final = 80
 #: What a thumbnail key adds to its original's stem: ``avatars/p1/abc.jpeg`` -> ``avatars/p1/abc.thumb.webp``.
 THUMBNAIL_MARK: Final = '.thumb.'
+#: The only decoders an avatar is opened with: the image model writes PNG or JPEG (shared/avatar.py
+#: ``_SUPPORTED_OUTPUT_FORMATS``), and any other bytes make no thumbnail. It keeps every other Pillow decoder out of
+#: reach, the TIFF one among them, the source of the signed 32-bit (mode ``I``) pixels CVE-2026-137940
+#: (GHSA-rr9w-vmjp-9cg9, ImageMath's integer divide and modulo) needs; this module never uses ImageMath either
+#: (.github/dependency-audit-ignore.json).
+DECODED_FORMATS: Final = ('PNG', 'JPEG')
 
 
 @dataclass(frozen=True)
@@ -43,14 +49,14 @@ def is_thumbnail_of(key: str, original_key: str) -> bool:
 def make_thumbnail(image_data: bytes) -> Thumbnail | None:
     """``image_data`` scaled to at most THUMBNAIL_PIXELS on its longest side, as WebP (JPEG without WebP support).
 
-    None when Pillow is not on this function, or the bytes are no image Pillow reads: the caller keeps the original
-    alone. Never raises for a bad image."""
+    None when Pillow is not on this function, or the bytes are no PNG or JPEG image (DECODED_FORMATS): the caller
+    keeps the original alone. Never raises for a bad image."""
     try:
         from PIL import Image, UnidentifiedImageError, features
     except ImportError:  # the function carries no Pillow layer: no thumbnail
         return None
     try:
-        with Image.open(BytesIO(image_data)) as source:
+        with Image.open(BytesIO(image_data), formats=DECODED_FORMATS) as source:
             source.thumbnail((THUMBNAIL_PIXELS, THUMBNAIL_PIXELS), Image.Resampling.LANCZOS)
             image = source.convert('RGB')
     except (UnidentifiedImageError, OSError, ValueError):

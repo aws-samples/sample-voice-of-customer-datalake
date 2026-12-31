@@ -1,4 +1,11 @@
 {
   "$comment": "Reviewed ignores for scripts/dependency-audit.mjs. Each entry: id (GHSA/PYSEC/CVE), package, reason (why it cannot reach us or cannot be fixed yet), expires (YYYY-MM-DD, at most 90 days ahead). Expired or malformed entries fail the audit. See docs/dependencies.md.",
-  "ignores": []
+  "ignores": [
+    {
+      "id": "CVE-2026-137940",
+      "package": "pillow",
+      "reason": "GHSA-rr9w-vmjp-9cg9: ImageMath's integer divide and modulo crash (SIGFPE) on INT32_MIN / -1 pixels of a mode-I image, which a crafted TIFF yields; every release through 13.0.0 is affected and none is fixed yet. Pillow only makes the avatars' thumbnails (lambda/shared/avatar_thumbnail.py), which never uses ImageMath and opens the image model's own bytes with the PNG and JPEG decoders only (Image.open formats=DECODED_FORMATS; a TIFF or any other format makes no thumbnail), held by lambda/shared/test/test_avatar_thumbnail.py. Raise the pin once a fixed release has a cp315 manylinux aarch64 wheel.",
+      "expires": "2027-03-30"
+    }
+  ]
 }

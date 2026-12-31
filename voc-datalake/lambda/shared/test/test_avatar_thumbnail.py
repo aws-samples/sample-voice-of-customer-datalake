@@ -77,6 +77,42 @@ class TestTheResize:
         pytest.importorskip('PIL')
         assert make_thumbnail(b'not an image') is None
 
+    @pytest.mark.parametrize('fmt', ['TIFF', 'GIF', 'BMP', 'WEBP'])
+    def test_only_png_and_jpeg_are_decoded(self, image, fmt):
+        # CVE-2026-137940 (.github/dependency-audit-ignore.json): its signed 32-bit pixels come from a TIFF, whose
+        # decoder, like every one but PNG's and JPEG's, an avatar is never opened with.
+        from PIL import features
+
+        if fmt == 'WEBP' and not features.check('webp'):
+            pytest.skip('this Pillow build has no WebP')
+        assert make_thumbnail(image((64, 64), fmt)) is None
+
+    def test_a_signed_32_bit_tiff_is_refused_before_any_pixel_is_read(self):
+        Image = pytest.importorskip('PIL.Image')
+
+        out = BytesIO()
+        tiff = Image.new('I', (1, 1))
+        tiff.putpixel((0, 0), -2147483648)
+        tiff.save(out, format='TIFF')
+        assert make_thumbnail(out.getvalue()) is None
+
+
+def test_the_module_never_uses_imagemath():
+    # The advisory's vulnerable code is ImageMath's integer divide and modulo: no import, name or attribute of the
+    # module's code names it, so the thumbnail never reaches it.
+    import ast
+    from pathlib import Path
+
+    import shared.avatar_thumbnail as module
+
+    tree = ast.parse(Path(module.__file__).read_text(encoding='utf-8'))
+    named = {alias.name.rsplit('.', 1)[-1] for node in ast.walk(tree) if isinstance(node, ast.Import | ast.ImportFrom)
+             for alias in node.names}
+    named |= {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    named |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    assert 'ImageMath' not in named
+    assert not any(isinstance(node, ast.ImportFrom) and (node.module or '').endswith('ImageMath') for node in ast.walk(tree))
+
 
 def test_without_pillow_there_is_no_thumbnail():
     with patch.dict(sys.modules, {'PIL': None}):
