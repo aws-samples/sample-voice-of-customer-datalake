@@ -141,6 +141,11 @@ describe('Start, an end and a decision', () => {
     expect(screen.getByRole('link', { name: 'PR #7' })).toHaveAttribute('href', 'https://github.com/example-org/shop/pull/7')
   })
 
+  it('shows a run\'s pull request whose address is no http(s) URL as text, never a link (frontend-12)', () => {
+    inspect({ kind: 'step', id: 'pr' }, 'run', runOf({ pullRequest: { number: 7, url: 'data:text/html,<p>x</p>' } }))
+    expect([screen.queryByRole('link', { name: 'PR #7' }), screen.getByText('PR #7').tagName]).toStrictEqual([null, 'SPAN'])
+  })
+
   it('says a decision a run waits at is waiting for you', () => {
     inspect({ kind: 'step', id: 'human' }, 'run', runOf({ states: new Map([['human', { status: 'waiting', rounds: 0 }]]) }))
     expect(screen.getByText('Waiting for you')).toBeInTheDocument()

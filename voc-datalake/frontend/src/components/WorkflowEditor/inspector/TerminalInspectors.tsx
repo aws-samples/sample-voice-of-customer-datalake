@@ -15,6 +15,7 @@
 import { useTranslation } from 'react-i18next'
 import { definitionInputs } from '../../../api/workflowsApi'
 import { isRecord } from '../../../lib/typeGuards'
+import { httpHref } from '../../../utils/httpHref'
 import { LabeledField } from '../../LabeledField/LabeledField'
 import { flowPrState, modelShortName, roleName } from '../nodes/nodeText'
 import { AssertionsField } from './AssertionsField'
@@ -123,6 +124,13 @@ export function TriggerInspector({ props }: Readonly<{ props: KindViewProps }>) 
   )
 }
 
+/** A run's pull request: a link only for an absolute http(s) address (utils/httpHref.ts, FE-7), else its number as text. */
+function PullRequestCell({ url, label }: Readonly<{ url: string; label: string }>) {
+  const href = httpHref(url)
+  if (href === undefined) return <span>{label}</span>
+  return <a href={href} target="_blank" rel="noopener noreferrer" className="link">{label}</a>
+}
+
 export function EndInspector({ props }: Readonly<{ props: KindViewProps }>) {
   const { t } = useTranslation('agents')
   const { node, definition, run } = props
@@ -131,7 +139,7 @@ export function EndInspector({ props }: Readonly<{ props: KindViewProps }>) {
   const rows: ReadonlyArray<readonly [string, ReactNode] | null> = [
     [t('inspector.end.happens'), t(node.type === 'stop_at_pr' ? 'inspector.end.stopAtPr' : 'inspector.end.completed')],
     node.type === 'stop_at_pr' ? [t('inspector.trigger.pr'), t(pr === 'draft' ? 'inspector.trigger.prDraft' : 'inspector.trigger.prReady')] : null,
-    pull === null ? null : [t('inspector.end.pullRequest'), <a key="pr" href={pull.url} target="_blank" rel="noreferrer" className="link">{t('inspector.end.prNumber', { n: pull.number })}</a>],
+    pull === null ? null : [t('inspector.end.pullRequest'), <PullRequestCell key="pr" url={pull.url} label={t('inspector.end.prNumber', { n: pull.number })} />],
   ]
   return (
     <>
