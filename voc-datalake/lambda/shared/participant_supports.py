@@ -28,6 +28,7 @@ import os
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from shared import mcp_delegate
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -41,7 +42,7 @@ from shared.exceptions import (
 )
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.logging import logger
-from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult, call_domain
+from shared.mcp_delegate import DelegationUnavailable, DomainCall, DomainResult
 from shared.workspace import WorkspaceContext
 
 __all__ = ['ORIGIN', 'is_participant_erasure', 'start_supports_erasure', 'stored_address']
@@ -104,9 +105,10 @@ def start_supports_erasure(event: Mapping[str, Any], email: str, *, legal_basis:
         raise ConfigurationError('Settings API not configured')
     body = {'field': _FIELD, 'value': email.strip().lower(), 'source': FEATURE_REQUESTS_SOURCE,
             'legal_basis': legal_basis, 'origin': ORIGIN}
+    domain = call or mcp_delegate.call_domain  # read at call time (a stand-in swapped there is seen)
     try:
-        result = (call or call_domain)(DomainCall(function_name=function, method='POST', path=_PATH, body=body),
-                      claims=_claims(event), workspace=context.ws if context is not None else None)
+        result = domain(DomainCall(function_name=function, method='POST', path=_PATH, body=body),
+                        claims=_claims(event), workspace=context.ws if context is not None else None)
     except DelegationUnavailable as exc:
         logger.warning('The settings API did not start the erasure', extra={'error_type': type(exc).__name__})
         raise ServiceError(_NOT_STARTED) from exc

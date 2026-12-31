@@ -5,7 +5,7 @@ aggregates tables, points the engagement modules at them, and replaces the two c
 that leave the process: SES (``participant_mailer.get_sesv2_client``) and the async
 self-invoke (``participants_send.invoke_lambda_async``), both MagicMocks the tests read; the
 enrichment self-invoke (``feature_requests_enrich.invoke_lambda_async``) is ``enrich_invoke``, and the settings API's
-start of a person's boards erasure (``participant_supports.call_domain``, G103, review cdk-02) is ``settings_call``.
+start of a person's boards erasure (``mcp_delegate.call_domain``, read by participant_supports at call time, G103, review cdk-02) is ``settings_call``.
 ``call`` drives the real handler through an API Gateway REST event as one of the
 callers below (app admin, app user, board user, outsider pool).
 """
@@ -102,7 +102,7 @@ def engagement_world(**env: str) -> Generator[World, None, None]:
         with patch('shared.engagement_config.get_dynamodb_resource', return_value=resource), \
                 patch('shared.engagement_config.get_aggregates_table', return_value=world.aggregates), \
                 patch('shared.participants_ask_routes.get_aggregates_table', return_value=world.aggregates), \
-                patch('shared.participant_supports.call_domain', world.settings_call), \
+                patch('shared.mcp_delegate.call_domain', world.settings_call), \
                 patch('shared.feature_requests_raw_gone.invoke_lambda_async', world.sweep_invoke), \
                 patch('shared.engagement_identity.get_projects_table', return_value=world.projects), \
                 patch('shared.participant_mailer.get_sesv2_client', return_value=world.ses), \

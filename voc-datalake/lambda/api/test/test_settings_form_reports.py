@@ -19,7 +19,7 @@ from test_settings_form_drafts import EDITOR, USER, VIEWER, WS, _call, _job_rows
 from test_settings_form_drafts import world as drafts_world
 
 import settings_handler
-from shared import assist_jobs, forms_report_answers, forms_report_routes, forms_v2_report_ai
+from shared import assist_jobs, forms_report_answers, forms_report_routes, forms_v2_report_ai, mcp_delegate
 from shared.mcp_delegate import DomainResult
 from shared.ws_repo import WorkspaceScope
 
@@ -60,7 +60,7 @@ def stored_responses(monkeypatch):
     def call(domain_call, *, claims, workspace):
         calls.append({'call': domain_call, 'claims': dict(claims), 'workspace': workspace})
         return DomainResult(200, {'success': True, 'responses': STORED, 'next_cursor': None})
-    monkeypatch.setattr(forms_report_answers, 'call_domain', call)
+    monkeypatch.setattr(mcp_delegate, 'call_domain', call)
     return calls
 
 
@@ -226,7 +226,7 @@ class TestTheSummaryReadsTheStoredAnswers:
         assert [(read['workspace'], read['claims']['sub']) for read in stored_responses] == [(WS, 'sub-ed')]
 
     def test_a_read_the_forms_api_refuses_writes_nothing_and_asks_no_model(self, world, lambda_context, monkeypatch):
-        monkeypatch.setattr(forms_report_answers, 'call_domain',
+        monkeypatch.setattr(mcp_delegate, 'call_domain',
                             lambda *_args, **_kwargs: DomainResult(404, {'success': False, 'error': 'Form not found'}))
         result, prompts = self._run(world, lambda_context)
         assert (result['code'], prompts, _reports(world)) == ('form_deleted', [], [])
@@ -234,7 +234,7 @@ class TestTheSummaryReadsTheStoredAnswers:
     def test_no_stored_text_is_no_summary_and_asks_no_model(self, world, lambda_context, monkeypatch):
         only_contacts = [{'response_id': 'fb_3', 'created_at': '2026-11-10T09:00:00',
                           'answers': {'q_mail': 'lee@example.com'}}]
-        monkeypatch.setattr(forms_report_answers, 'call_domain', lambda *_args, **_kwargs: DomainResult(
+        monkeypatch.setattr(mcp_delegate, 'call_domain', lambda *_args, **_kwargs: DomainResult(
             200, {'success': True, 'responses': only_contacts, 'next_cursor': None}))
         result, prompts = self._run(world, lambda_context)
         assert (result['code'], prompts, _reports(world)) == ('no_summary', [], [])

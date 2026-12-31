@@ -20,9 +20,10 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from shared import mcp_delegate
 from shared.forms_v2 import HIDDEN_PREFIX, MAX_OPEN_TEXT_CHARS, OPEN_TEXT, definition_of
 from shared.forms_v2_report_ai import MAX_ANSWERS, MAX_TOTAL_CHARS
-from shared.mcp_delegate import DomainCall, DomainResult, call_domain
+from shared.mcp_delegate import DomainCall, DomainResult
 from shared.project_access import ACTING_SUBJECT_CLAIM, claims_from_event
 from shared.ws_repo import WorkspaceScope
 
@@ -102,11 +103,12 @@ def read_answers(form_id: str, form: Mapping[str, Any], filters: Mapping[str, st
     answers: list[dict[str, str]] = []
     newest: str | None = None
     cursor: str | None = None
+    domain = call or mcp_delegate.call_domain  # read at call time (a stand-in swapped there is seen)
     for _page in range(MAX_PAGES):
         query = {**_query(filters), **({'cursor': cursor} if cursor else {})}
-        result = (call or call_domain)(DomainCall(function_name, 'GET', f'/feedback-forms/{form_id}/responses',
-                                 path_parameters={'form_id': form_id}, query=query),
-                      claims=claims, workspace=None if scope is None else scope.ws)
+        result = domain(DomainCall(function_name, 'GET', f'/feedback-forms/{form_id}/responses',
+                                   path_parameters={'form_id': form_id}, query=query),
+                        claims=claims, workspace=None if scope is None else scope.ws)
         if not result.ok or not isinstance(result.payload, Mapping):
             return None
         responses = result.payload.get('responses')

@@ -103,7 +103,7 @@ def participants_world(lambda_context: Any) -> Generator[World]:
         # (8.00.00, G103; review cdk-02) a person's erasure starts the boards erasure of their address through the
         # settings API (its route's own suite: test_erasure_participant_origin.py): its answer a double.
         settings_call = accepted_erasure_start()
-        stack.enter_context(patch('shared.participant_supports.call_domain', settings_call))
+        stack.enter_context(patch('shared.mcp_delegate.call_domain', settings_call))
         stack.enter_context(patch('shared.engagement_identity.get_projects_table', return_value=projects))
         invoke = MagicMock(name='invoke')
         stack.enter_context(patch('shared.participants_send.invoke_lambda_async', invoke))
