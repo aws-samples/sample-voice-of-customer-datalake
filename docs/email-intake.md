@@ -150,7 +150,7 @@ default 400). Past it, an email that needs a call is **deferred, never dropped**
 its SQS message is hidden until shortly after 00:00 UTC (at most 12 hours per receive), and it is
 retried then. The intake queue allows 9 receives before the DLQ, so a deferral survives several days.
 
-**During M3's freeze (7.595.00).** While the migration's freeze row stands the intake decides no email and writes
+**During the migration's freeze (8.00.00; [multi-workspace.md](multi-workspace.md), the migration into `default`).** While the migration's freeze row stands the intake decides no email and writes
 nothing (`MigrationFrozen`, counted `EmailDeferredFrozen`): the record fails with its message hidden for 90 minutes,
 and once the row goes the email is decided by the move as it then stands. A freeze of up to about 6 hours uses up to
 5 of the 9 receives, which leaves a frozen email four: one to be decided, two for model-budget deferrals (about a

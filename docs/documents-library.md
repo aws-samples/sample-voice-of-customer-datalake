@@ -1,7 +1,7 @@
 # Documents Library
 
 The Documents Library is one place for the documents a team works from that are not customer feedback: a market
-report, interview transcripts, a strategy deck, a survey export. You upload a file once, give it a title and tags,
+report, interview transcripts, a strategy deck. You upload a file once, give it a title and tags,
 and from then on any chat can use it: type `#` and its short name (`#q3-market`) in the AI assistant, and the
 assistant reads the file itself or searches it, and cites what it used.
 
@@ -100,8 +100,12 @@ workspace's items only, and a member of another workspace gets the one 404 for e
 nowhere (`lambda/api/test/test_cross_workspace_routes.py`). A platform admin who is not a member of a workspace sees
 none of its library (no elevated entry here). A request that names no workspace uses the deployment's library.
 
-Category access (a person restricted to some feedback categories) does not apply to the library: an item is not
-feedback and has no category; everyone who can read the library reads all of its items.
+Category and source access (a person restricted to some feedback categories or sources) does not apply to the
+library: an item is not feedback and has no category; everyone who can read the library, and every MCP token, reads
+all of its items. So **customer feedback belongs in an import, never in the library**: a CSV or survey export of a
+restricted source uploaded here would be readable by everyone, outside that source's access, and an erasure by email
+never rewrites it: it only lists an item whose metadata or extracted text holds the address for review (TENETS.md
+D5).
 
 Linking an item to a project needs a project you can see, in the library's own scope, decided as the project routes
 decide it. A workspace holds projects of its own only when the deployment's projects switch is on
