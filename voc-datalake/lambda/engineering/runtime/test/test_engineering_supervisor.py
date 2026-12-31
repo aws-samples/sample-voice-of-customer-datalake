@@ -1,4 +1,5 @@
 """The supervisor on the local fake: boot, done, stall, pause and continue, crash, stop, budget."""
+import fnmatch
 import json
 import sys
 import time
@@ -540,6 +541,13 @@ def test_a_kiro_session_and_its_renewal_are_assumed_with_no_session_policy(world
 
 def test_the_launchers_native_policy_is_its_json_copy():
     assert getattr(launcher_module, 'NATIVE_SESSION_POLICY', None) == json.loads(NATIVE_POLICY_FILE.read_text())
+
+
+@pytest.mark.parametrize('partition', ['aws', 'aws-cn', 'aws-us-gov'])
+def test_the_native_policy_denies_the_kiro_key_in_every_partition(partition: str):
+    """(8.00.00 review, engineering-14) The roles' ARNs may be any partition's, so the deny names every partition."""
+    arn = f'arn:{partition}:ssm:eu-west-1:111111111111:parameter/voc/engineering-kiro/api-key'
+    assert fnmatch.fnmatchcase(arn, launcher_module.KIRO_KEY_ARN_PATTERN)
 
 
 def test_a_run_is_stopped_at_thirty_days_at_a_decision_point_offering_only_stop(world: World):

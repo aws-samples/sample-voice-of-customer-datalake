@@ -16,7 +16,7 @@
         "ssm:GetParametersByPath",
         "ssm:GetParameterHistory"
       ],
-      "Resource": "arn:aws:ssm:*:*:parameter/*engineering-kiro/*"
+      "Resource": "arn:*:ssm:*:*:parameter/*engineering-kiro/*"
     }
   ]
 }

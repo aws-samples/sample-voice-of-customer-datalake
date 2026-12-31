@@ -47,8 +47,9 @@ _ROLE_NAME: Final = re.compile(r'[\w+=,.@-]{1,64}')
 #: Every read of an SSM parameter by name or path (the key is one parameter; a path read could list it).
 _PARAMETER_READS: Final = ('ssm:GetParameter', 'ssm:GetParameters', 'ssm:GetParametersByPath',
                            'ssm:GetParameterHistory')
-#: The Kiro key's parameter, prefixed or not (``/[<prefix>-]voc/engineering-kiro/api-key``), in any region and account.
-KIRO_KEY_ARN_PATTERN: Final = 'arn:aws:ssm:*:*:parameter/*engineering-kiro/*'
+#: The Kiro key's parameter, prefixed or not (``/[<prefix>-]voc/engineering-kiro/api-key``), in any partition, region
+#: and account (the roles' ARNs may be any partition's, ``_ROLE_ARN_PREFIX``).
+KIRO_KEY_ARN_PATTERN: Final = 'arn:*:ssm:*:*:parameter/*engineering-kiro/*'
 #: A native session's policy: whatever its role allows, but the Kiro key's parameter.
 NATIVE_SESSION_POLICY: Final[dict[str, Any]] = {
     'Version': '2012-10-17',
