@@ -80,8 +80,17 @@ def _text(value: object, limit: int, what: str) -> str:
     return value
 
 
+def _utf8_size(text: str) -> int:
+    """``text``'s UTF-8 size; ``BenchmarkError`` for text that is not UTF-8 (a lone surrogate a JSON body can carry,
+    8.00.00 review: a 400 saying so, never an encoding error)."""
+    try:
+        return len(text.encode('utf-8'))
+    except UnicodeEncodeError:
+        raise BenchmarkError("a connection's case is UTF-8 text (it holds a lone surrogate)") from None
+
+
 def _json_bytes(value: object) -> int:
-    return len(json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+    return _utf8_size(json.dumps(value, ensure_ascii=False, separators=(',', ':')))
 
 
 @dataclass(frozen=True)
@@ -100,7 +109,7 @@ class ConnectionCase:
             raise BenchmarkError(f"a connection's case holds 1-{MAX_CASE_FILES} fixture files")
         for path, text in self.files.items():
             plain_path(path, "a fixture file's path")
-            if len(text.encode('utf-8')) > MAX_FILE_BYTES:
+            if _utf8_size(text) > MAX_FILE_BYTES:
                 raise BenchmarkError(f'a fixture file is text of at most {MAX_FILE_BYTES} bytes')
         if _json_bytes(self.record) > MAX_CASE_BYTES or _json_bytes(self.to_json()) > MAX_STORED_CASE_BYTES:
             raise BenchmarkError(f"a connection's case is at most {MAX_STORED_CASE_BYTES} bytes")

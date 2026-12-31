@@ -34,6 +34,10 @@ from engineering.workspace.layout import CONNECTION
 from shared.timestamps import now_iso
 
 MAX_LIVE_CASES: Final = MAX_CONNECTION_CASES
+#: (8.00.00 review) The most cases a connection keeps, retired ones included (a retirement is a version: HEAD rows are
+#: never deleted, D1): a new id past it is refused (an administrator gives a retired case's id a new version instead),
+#: so the list's one read of the HEAD rows always reads them all, and the live cases are counted among all of them.
+MAX_CASE_IDS: Final = 200
 MAX_VERSION: Final = 999_999
 MAX_REASON: Final = 2_000
 MAX_BY: Final = 200
@@ -93,7 +97,7 @@ class CaseStore:
 
     def lines(self, ws: str, connection: str) -> list[CaseLine]:
         """The connection's cases, by id (one bounded Query of their ``HEAD`` rows)."""
-        rows = partition_rows(self.client, self.table, bench_pk(ws, connection), 'HEAD#', max_items=200)
+        rows = partition_rows(self.client, self.table, bench_pk(ws, connection), 'HEAD#', max_items=MAX_CASE_IDS)
         return sorted((_line(row) for row in rows), key=lambda line: line.id)
 
     def live_cases(self, ws: str, connection: str) -> tuple[ConnectionCase, ...]:
@@ -124,7 +128,11 @@ class CaseStore:
         if not by or len(by) > MAX_BY or len(reason) > MAX_REASON:
             raise CaseRefused('invalid', f'a change names who made it, and a reason of at most {MAX_REASON} characters')
         lines = {line.id: line for line in self.lines(ws, connection)}
-        current = lines.get(case_id)
+        head = get_row(self.client, self.table, self._key(ws, connection, f'HEAD#{case_id}'))
+        current = None if head is None else _line(head)
+        if current is None and len(lines) >= MAX_CASE_IDS:
+            raise CaseRefused('invalid', f'a connection keeps at most {MAX_CASE_IDS} cases, retired ones included: '
+                              'give a retired case a new version instead')
         kind, title = self._checked(case, case_id, current)
         live = sum(1 for line in lines.values() if not line.retired and line.id != case_id)
         if case is not None and live >= MAX_LIVE_CASES:

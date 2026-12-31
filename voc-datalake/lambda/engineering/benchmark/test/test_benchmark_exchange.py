@@ -57,7 +57,11 @@ def test_a_connections_case_loads_as_a_shipped_one_does(tmp_path: Path) -> None:
     (lambda: own_case(files={'a.py': 'x' * (256 * 1024 + 1)}), 'at most 262144 bytes'),
     (lambda: own_case('Bad_Id'), 'whose id is the case'),
     (lambda: ConnectionCase('own-x', {'schema': 'voc-bench/1', 'id': 'other'}, {'a.py': ''}), 'whose id is the case'),
-], ids=['dot-dot', 'git', 'no-files', 'a-file-too-big', 'a-bad-id', 'another-id'])
+    # (8.00.00 review: a lone surrogate a JSON body can carry is a refusal, never an encoding error's 500)
+    (lambda: own_case(files={'a.py': 'x\ud800'}), 'UTF-8 text'),
+    (lambda: own_case(title='add \udfff adds'), 'UTF-8 text'),
+], ids=['dot-dot', 'git', 'no-files', 'a-file-too-big', 'a-bad-id', 'another-id', 'a-surrogate-in-a-file',
+        'a-surrogate-in-the-record'])
 def test_a_connections_case_off_its_bounds_is_refused(make: Any, message: str) -> None:
     with pytest.raises(BenchmarkError, match=message):
         make()
