@@ -71,6 +71,13 @@ def _events(table, kind: str | None = None) -> list[dict]:
     return [store.plain(e) for e in partition(table, 'EVT#') if kind is None or e['kind'] == kind]
 
 
+def _plain_map(value: object) -> dict[str, Any]:
+    """``store.plain`` of a stored map (a run row, its ``needs_human``), held to be a dict before a membership test."""
+    plain = store.plain(value)
+    assert isinstance(plain, dict)
+    return plain
+
+
 def _judge_events(table) -> list[dict]:
     return [e for e in _events(table, 'decision') if isinstance(e.get('judge'), dict)]
 
@@ -81,7 +88,7 @@ class TestTheJudgeDecides:
 
         assert drive(model) == {'kind': 'finish', 'status': 'completed'}
 
-        run = store.plain(run_row(seeded))
+        run = _plain_map(run_row(seeded))
         assert 'needs_human' not in run
         assert len(judge.prompts) == 1
         assert judge.surfaces == ['agent_reviewer']  # the agent's reviewer surface, never a model id of its own
@@ -211,7 +218,7 @@ class TestTheOwnersWayOfWorking:
         assert drive(model)['status'] == 'needs_human'
 
         assert judge.prompts == []
-        assert 'judge' not in store.plain(run_row(agents_table)['needs_human'])
+        assert 'judge' not in _plain_map(run_row(agents_table)['needs_human'])
 
 
 class TestNoAnswerIsAPerson:
