@@ -712,6 +712,11 @@ before deploying over 7.09.05 or earlier.
   document the methodology puts upstream (a PRD's PR/FAQ) now also reaches every step whose text is the document, as
   the first step reads it; a PR/FAQ, which has no upstream document, is unchanged
   ([project-workspace.md](docs/project-workspace.md)).
+- **A workspace's erasure no longer fails at its first step:** the pass that indexes the workspace's conversations
+  before an erasure (the review citations) read each member's conversations with a field the retention role was not
+  allowed to read, so every erasure inside a workspace (an erase by email, and the one a person's delete starts)
+  ended "Run failed" before deleting anything. The role may now read those keys and the last-change time, in a
+  workspace's partitions only ([source-policies.md](docs/source-policies.md)).
 - **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
   time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
   rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).
