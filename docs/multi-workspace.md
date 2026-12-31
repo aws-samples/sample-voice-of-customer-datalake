@@ -923,8 +923,9 @@ and re-reads the status before writing text. An MCP credential pins only a proje
 (`shared/mcp_workspace_pin.py` `require_pin`: `400 pin_elsewhere` if the maker can view it elsewhere, else
 `404 pin_not_found`); one whose workspace is not active is refused before any route (`WORKSPACE_NOT_OPEN`; the status
 is cached 300 s while active, 30 s otherwise). Agent calls send the run's workspace as `X-Workspace-Id`
-(`agents/principal.py` `call`). The agents API builds
-only a deployment project's PRD (`agents_handler.py` `_require_deployment_prd`, one 404 otherwise).
+(`agents/principal.py` `call`). A run builds a PRD
+only of a project in its own scope, the deployment's or the workspace's (`agents_handler.py` `_require_prd_project`,
+`shared/engineering_prd.py` `prd_project_live`; one 404 otherwise).
 
 **Export, erasure and delete** ([Export and delete](#export-and-delete)):
 - Export: projects through the registry, deleted ones skipped (`lambda/jobs/workspace_export/projects.py`), with
