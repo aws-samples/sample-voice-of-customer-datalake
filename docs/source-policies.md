@@ -269,8 +269,11 @@ source the upload named, which its S3 metadata names (`source_id`; a JSON upload
 never redacted. Since 8.00.00 an erasure by a value (email, author, source id, CSV row id) that deletes a row it holds
 **rewrites the file** without the erased records (`lambda/jobs/retention/file_rewrite.py`,
 `lambda/shared/whole_file_rows.py`): a CSV data row, a JSON upload's or paste file's record, a JSONL line is left out
-when it holds the value as a whole value (a cell, or any string of the record; an email compared case-insensitively),
-never a part of one; the new version keeps the file's type and metadata (plus `erasure-rewrite-run`), every old
+when it holds the value as a whole value, never a part of one: an email in any cell or any string of the record,
+compared case-insensitively; an author, a source id or a CSV row id only in a column or top-level key of that field
+(the names a CSV upload auto-maps to it, `author`/`user`/`user_id`/`name` and `id`/`review_id`/`source_id`/`csv_row_id`;
+a rating equal to an erased row id is never read as it), so a file whose columns name the field otherwise (an
+explicit column map, a form's questions) leaves nothing out and stays listed; the new version keeps the file's type and metadata (plus `erasure-rewrite-run`), every old
 version is deleted, and a tombstone records it (`AUDIT#tombstone#<source>` / `rewrite#<run id>#<key digest>`: the key,
 the records left out, the state, the legal basis; no content), counted on the job as `files_rewritten`. The same goes
 for a form import's CSV original, a paste's file and the S3 import originals, the deployment's and (since 8.00.00, the
