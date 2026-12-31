@@ -71,6 +71,7 @@ class Ports:
     modes: dict[str, Any] = field(default_factory=lambda: {'admin-sub': 'ai_driven'})
     hard_cap: Any = True
     spent: Any = Decimal('12.5')
+    held: Any = Decimal(0)
     access: Any = None
     #: (7.616.00) Each model's agreement status as the models' read gave it ('' for one not read).
     agreements: dict[str, str] = field(default_factory=dict)
@@ -137,6 +138,10 @@ class Ports:
     def month_spend_usd(self, workflow_id: str) -> Decimal:
         self.asked.append(f'spend {workflow_id}')
         return self._answer(self.spent)
+
+    def month_held_usd(self, workflow_id: str) -> Decimal:
+        self.asked.append(f'held {workflow_id}')
+        return self._answer(self.held)
 
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         self.asked.append(f'models {",".join(model_ids)}')
@@ -431,6 +436,11 @@ def test_the_budget_and_the_hard_cap() -> None:
     assert checks(ports=Ports(hard_cap=False))['hard_cap'].status == 'warn'
     assert checks(ports=Ports(spent=Decimal(50)))['hard_cap'].status == 'fail'
     assert checks(ports=Ports(spent=ReadFailed('x')))['hard_cap'].status == 'unknown'
+    # (8.00.00 review) What the flow's live runs hold counts too: a start gets only what is left after it.
+    held = checks(ports=Ports(spent=Decimal(20), held=Decimal(30)))['hard_cap']
+    assert (held.status, 'live runs hold 30' in held.detail) == ('fail', True)
+    assert checks(ports=Ports(spent=Decimal(20), held=Decimal(29)))['hard_cap'].status == 'pass'
+    assert checks(ports=Ports(held=ReadFailed('x')))['hard_cap'].status == 'unknown'
     assert checks(ports=Ports(hard_cap=ReadFailed('x')))['hard_cap'].status == 'unknown'
     # A template has no month spend of its own.
     ports = Ports()

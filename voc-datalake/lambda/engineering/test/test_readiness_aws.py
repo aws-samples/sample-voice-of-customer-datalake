@@ -215,17 +215,18 @@ def test_an_installation_is_read_only_for_a_connection_through_a_deployments_app
 def test_the_attestation_hard_cap_and_spend_reads_fail_as_read_failed() -> None:
     broken = Table(error=refused('ProvisionedThroughputExceededException'))
     for read in (lambda p: p.attested('shop', 'example-org/shop'), lambda p: p.hard_cap_on(),
-                 lambda p: p.month_spend_usd('wf_1')):
+                 lambda p: p.month_spend_usd('wf_1'), lambda p: p.month_held_usd('wf_1')):
         with pytest.raises(ReadFailed):
             read(ports(agents=broken, engineering=broken))
     attested = Table({'x': {'state': 'attested', 'repository': 'example-org/shop', 'version': 2}})
     assert ports(agents=attested).attested('shop', 'example-org/shop') is True
     assert ports(agents=attested).attested('shop', 'example-org/other') is False
-    spent = Table({'WS#default#SPEND#2026-11#FLOW#wf_1': {'usd': Decimal('7.5')}})
+    spent = Table({'WS#default#SPEND#2026-11#FLOW#wf_1': {'usd': Decimal('7.5'), 'held_usd': Decimal('2')}})
     from datetime import UTC, datetime
     fixed = AwsReadinessPorts(**{**ports(engineering=spent).__dict__,
                                  'now': lambda: datetime(2026, 11, 16, tzinfo=UTC)})
     assert fixed.month_spend_usd('wf_1') == Decimal('7.5')
+    assert fixed.month_held_usd('wf_1') == Decimal('2')   # (8.00.00 review: the live runs' holds, the same row)
 
 
 @dataclass

@@ -326,6 +326,16 @@ class AwsReadinessPorts:
         except _AWS_ERRORS as error:
             raise _failed('the month\'s spend', error) from error
 
+    def month_held_usd(self, workflow_id: str) -> Decimal:
+        from engineering.budget_holds import flow_month
+        from engineering.spend import keyable, month_of
+        if not keyable(workflow_id):
+            return Decimal(0)
+        try:
+            return flow_month(self.engineering, month_of(self.now()), workflow_id).held
+        except _AWS_ERRORS as error:
+            raise _failed('the month\'s holds', error) from error
+
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         """Each model's access (``shared.model_access``), read in turn until ``MODELS_BUDGET_SECONDS`` have passed: a
         model not read by then, or whose read failed, is left out (``unknown``), so the answer always comes in time.

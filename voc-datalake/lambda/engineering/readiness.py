@@ -312,6 +312,11 @@ class ReadinessPorts(Protocol):
         """What the flow spent this month (the spend ledger's ``FLOW#`` total)."""
         ...
 
+    def month_held_usd(self, workflow_id: str) -> Decimal:
+        """(8.00.00 review) What the flow's live hard-capped runs hold this month (the same row's ``held_usd``,
+        engineering/budget_holds.py): a start gets only the budget less what was spent and this."""
+        ...
+
     def models_access(self, model_ids: list[str]) -> Mapping[str, str]:
         """Each model's access in this account and region: ``available`` | ``no_access`` | ``not_subscribed`` |
         ``not_in_region`` | ``unknown`` (a model left out of the answer reads ``unknown``)."""
@@ -512,11 +517,31 @@ def _connection(ctx: _Context) -> Check:
                          'on the fork.', PUBLIC_DOCS)
         return Check('connection', 'pass', f'{where}, read only: what the run finds stays in VoC (no comment, label '
                      'or pull request on GitHub).', '', PUBLIC_DOCS)
-    if ctx.row.get('connection_kind') == 'fork':
-        return Check('connection', 'pass', f'{where}, a fork of {ctx.row.get("upstream", "")}: the run\'s outcome is '
+    return _writing_connection(ctx, where)
+
+
+def _writing_connection(ctx: _Context, where: str) -> Check:
+    """A stored connection that writes: a fork's, a fine-grained token's, a GitLab project's, or an App's."""
+    row = ctx.row or {}
+    if row.get('connection_kind') == 'fork':
+        return Check('connection', 'pass', f'{where}, a fork of {row.get("upstream", "")}: the run\'s outcome is '
                      'a pull request on the upstream.', '', PUBLIC_DOCS)
-    if ctx.row.get('connection_kind') == FINE_GRAINED:
+    if row.get('connection_kind') == FINE_GRAINED:
         return _token_connection(ctx, where)
+    if str(row.get('host') or 'github') == 'gitlab':
+        return _gitlab_connection(ctx, where)
+    return Check('connection', 'pass', where, '', CONNECTORS_DOCS)
+
+
+def _gitlab_connection(ctx: _Context, where: str) -> Check:
+    """(8.00.00 review) A GitLab connection fails once its project access token expired: GitLab stops it, so the broker
+    and the checkout cache can neither read nor write the project, and every flow's run would fail (``_gitlab_token``
+    says the rest: the reminder, and a token with no expiry stored)."""
+    left = _token_days(ctx)
+    if left is not None and left <= 0:
+        return Check('connection', 'fail', f'{where}: its GitLab project access token expired on '
+                     f'{(ctx.row or {}).get("token_expires_at")}, so no run can read or write the project.',
+                     GITLAB_REPLACE_FIX, CONNECTORS_DOCS)
     return Check('connection', 'pass', where, '', CONNECTORS_DOCS)
 
 
@@ -889,13 +914,16 @@ def _hard_cap(ctx: _Context) -> Check:
                      COST_DOCS)
     try:
         spent = ctx.ports.month_spend_usd(ctx.subject.workflow_id)
+        held = ctx.ports.month_held_usd(ctx.subject.workflow_id)
     except ReadFailed as error:
         return _unknown('hard_cap', 'This month\'s spend', error, docs=COST_DOCS)
-    if spent >= budget:
-        return Check('hard_cap', 'fail', f'The hard cap is on and the flow spent {spent} of its {budget} USD this '
-                     'month: a run is refused until next month.', 'Raise the flow\'s monthly budget, or wait for '
-                     'the next month (UTC).', COST_DOCS)
-    return Check('hard_cap', 'pass', f'The hard cap is on; the flow spent {spent} of its {budget} USD this month.', '',
+    # (8.00.00 review: a start gets the budget less what was spent and what the flow's live runs hold)
+    committed = f'spent {spent}' + (f' and its live runs hold {held}' if held > 0 else '')
+    if spent + held >= budget:
+        return Check('hard_cap', 'fail', f'The hard cap is on and the flow {committed} of its {budget} USD this '
+                     'month: a run is refused until a live run ends or the next month.', 'Raise the flow\'s monthly '
+                     'budget, or wait for its live runs to end or the next month (UTC).', COST_DOCS)
+    return Check('hard_cap', 'pass', f'The hard cap is on; the flow {committed} of its {budget} USD this month.', '',
                  COST_DOCS)
 
 

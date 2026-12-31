@@ -1,6 +1,8 @@
 """Readiness's rotation reminder for a GitLab connection's project access token (8.00.00, G256, engineering/readiness.py
 ``write_token``): its days left from the expiry GitLab reported at the save (stored on the row), a warning 14 days or
-fewer before it, a failure once expired or when no expiry is stored; never required (Enable is not refused by it)."""
+fewer before it, a failure once expired or when no expiry is stored; never required (Enable is not refused by it). An
+expired token fails the required ``connection`` check instead (8.00.00 review: GitLab stops it, so no run reads or
+writes the project)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -56,6 +58,21 @@ def test_a_gitlab_connection_whose_token_is_not_set_fails_the_reminder() -> None
 def test_an_expiring_gitlab_token_never_blocks_enable_by_itself() -> None:
     found = evaluate(SUBJECT, Ports(rows={'shop': gitlab_row('2026-11-25')}), ON_TODAY)
     assert 'write_token' not in {check.id for check in found.failing}
+
+
+@pytest.mark.parametrize('expires', ['2026-11-20', '2026-10-01'])
+def test_an_expired_gitlab_token_fails_the_required_connection_check(expires: str) -> None:
+    found = evaluate(SUBJECT, Ports(rows={'shop': gitlab_row(expires)}), ON_TODAY)
+    (connection,) = (check for check in found.failing if check.id == 'connection')
+    assert f'expired on {expires}' in connection.detail
+    assert 'new project access token' in connection.fix
+
+
+@pytest.mark.parametrize('expires', [None, '2026-11-21'])
+def test_a_gitlab_token_with_no_expiry_stored_or_not_expired_leaves_the_connection_passing(
+        expires: str | None) -> None:
+    found = evaluate(SUBJECT, Ports(rows={'shop': gitlab_row(expires)}), ON_TODAY)
+    assert 'connection' not in {check.id for check in found.failing}
 
 
 def test_a_github_app_connection_still_needs_no_token_of_a_person_s() -> None:

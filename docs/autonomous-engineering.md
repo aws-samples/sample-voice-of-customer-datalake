@@ -1387,7 +1387,7 @@ fails. A flow's needs come from its template's `requires`.
 
 | Check | Required | Reads |
 |---|---|---|
-| `connection` | yes | the stored connection ([connectors](#repository-connectors), [public](#any-public-repository-75700)) |
+| `connection` | yes | the stored connection ([connectors](#repository-connectors), [public](#any-public-repository-75700)); fails on an expired GitLab project access token (no run can read or write the project) |
 | `app_installation` | | the GitHub App installation ([App](#a-github-app-in-two-clicks-74500)) |
 | `write_token` | | a fine-grained token's expiry, warns at 14 days ([token](#a-fine-grained-token-76000)); since 8.00.00 a GitLab project access token's too, the rotation reminder (warns at 14 days, fails once expired or with no expiry stored, from the expiry GitLab reported at the save; this role never reads a token, so GitLab is not asked again; no email) |
 | `fork`, `upstream_pr` | | a fork is still its upstream's; the upstream pull request is one click away |
@@ -1397,7 +1397,7 @@ fails. A flow's needs come from its template's `requires`.
 | `pack`, `tenets` | | the [knowledge pack](#the-knowledge-pack); accepted [tenets](#the-repositorys-tenets) (warn) |
 | `issues_source`, `issue_label` | | the GitHub Issues source names the repository; the trigger's label exists |
 | `dial` | yes | the followed person's stored way of working ([trust](#trust-and-safety)) |
-| `budget`, `hard_cap` | yes, no | the flow's monthly budget; the hard cap and spend ([cost](#cost)) |
+| `budget`, `hard_cap` | yes, no | the flow's monthly budget; the hard cap, spend and what the flow's live runs hold ([cost](#cost)) |
 | `bedrock_models` | yes | access to every role's model, Fable 5.2's retention and agreement ([models](#models)) |
 | `fable_retention`, `fable_price` | | the recorded data retention mode; Fable's price read at deploy |
 | `agentcore_quota` | | `L-3E5722B2` against `-c engineeringMaxSessions` |
