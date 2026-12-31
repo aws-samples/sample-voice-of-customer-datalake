@@ -62,6 +62,10 @@ const PY_TREE = {
   'voc-datalake/lambda/other/test/conftest.py': 'import helper_fixtures\n',
   'voc-datalake/lambda/other/test/helper_fixtures.py': 'F = 1\n',
   'voc-datalake/lambda/other/test/test_other.py': 'def test_o():\n    assert True\n',
+  'voc-datalake/lambda/pkg/handler.py': 'H = 1\n',
+  'voc-datalake/lambda/zed/handler.py': 'Z = 1\n',
+  'voc-datalake/lambda/pkg/test/test_h.py': "def test_h():\n    assert 'handler.py'\n",
+  'voc-datalake/lambda/zed/test/test_zed.py': "def test_z():\n    assert 'lambda/zed/handler.py'\n",
 };
 
 function selectFor(root, changed) {
@@ -92,9 +96,14 @@ describe('pytest_select.py affected: the tests a change reaches, through the imp
 
   it('selects every test below a changed conftest or a test-support module it imports, and nothing for a doc', () => {
     assert.deepEqual(selectFor(root, ['voc-datalake/lambda/other/test/helper_fixtures.py']), ['lambda/other/test/test_other.py']);
-    assert.equal(selectFor(root, ['voc-datalake/lambda/conftest.py']).length, 6);
-    assert.equal(selectFor(root, ['voc-datalake/suite_helpers.py']).length, 6);
+    assert.equal(selectFor(root, ['voc-datalake/lambda/conftest.py']).length, 8);
+    assert.equal(selectFor(root, ['voc-datalake/suite_helpers.py']).length, 8);
     assert.deepEqual(selectFor(root, ['docs/unrelated.md']), []);
+  });
+
+  it("links a bare 'handler.py' to its own package's only, and a path to that file only", () => {
+    assert.deepEqual(selectFor(root, ['voc-datalake/lambda/pkg/handler.py']), [`${T}test_h.py`]);
+    assert.deepEqual(selectFor(root, ['voc-datalake/lambda/zed/handler.py']), ['lambda/zed/test/test_zed.py']);
   });
 
   it('answers ALL for a setting every test reads', () => {

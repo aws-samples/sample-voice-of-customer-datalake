@@ -207,12 +207,22 @@ def file_mentions(graph: Graph, changed_repo: list[str], prefix: str) -> dict[st
             if match is not None:
                 hits |= wanted.get(match.group(1), set())
             for changed in hits:
-                # A bare 'handler.py' names the one beside the test, not every handler: same package folder only.
-                if changed.endswith('.py') and changed.startswith(prefix) and '/' not in text \
-                        and package_of(changed[len(prefix):]) != package_of(rel):
-                    continue
-                out[changed].add(rel)
+                if names_file(text, changed, rel, prefix):
+                    out[changed].add(rel)
     return out
+
+
+def names_file(text: str, changed: str, rel: str, prefix: str) -> bool:
+    """Whether the string `text` in `rel` names the changed file (or, for a folder name, its folder).
+
+    A path (``'lambda/jobs/retention/handler.py'``, ``'../templates/x.md'``) must be the end of the changed path; a
+    bare Python file name (``'handler.py'``) names only the one in the same package folder, not every handler."""
+    if '/' in text:
+        tail = text.lstrip('./')   # '../x/y.md', './y.md', an f-string's '/ingestor/handler.py'
+        return bool(tail) and (changed == tail or changed.endswith(f'/{tail}'))
+    if changed.endswith('.py') and changed.startswith(prefix):
+        return package_of(changed[len(prefix):]) == package_of(rel)
+    return True
 
 
 def is_test_support(rel: str) -> bool:
