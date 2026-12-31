@@ -3155,10 +3155,15 @@ def _stopped_fields(stopped: Exception) -> dict[str, Any]:
         return _object_stop(stopped)
     if isinstance(stopped, REFUSALS):
         return _refusal_fields(stopped)
-    reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,
-               objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED,
-               objects.ObjectRefused: OBJECT_REFUSED}
-    return {'reason': reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
+    if isinstance(stopped, _OBJECT_STOPS):
+        # (8.00.00 review) a feedback item's object stop named as the object walks name it: its own reason kept
+        return _object_stop(stopped)
+    reason = FAMILY_DIFFERS if isinstance(stopped, copier.FamilyDiffers) else ITEM_NAMES_WORKSPACE
+    return {'reason': reason, 'family': getattr(stopped, 'family', None)}
+
+
+#: The object copy's stops (migration_objects.py), named by ``_object_stop``.
+_OBJECT_STOPS: Final = (objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused)
 
 
 def _refused_stop(report: Callable[..., dict[str, Any]], lock: LockState, **fields: Any) -> dict[str, Any]:
@@ -3525,9 +3530,9 @@ def _object_stop(stopped: Exception) -> dict[str, Any]:
         return {'reason': stopped.reason, 'family': stopped.family, f'{stopped.family}_archived': stopped.count}
     if isinstance(stopped, objects.ObjectRefused):
         return {'reason': stopped.reason or OBJECT_REFUSED, 'family': stopped.family}
-    reasons = {objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED}
     known = getattr(stopped, 'reason', None)  # a difference the copy named (``copy_unstamped``, 7.477.00)
-    return {'reason': known or reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
+    fallback = OBJECT_CHANGED if isinstance(stopped, objects.ObjectChanged) else OBJECT_DIFFERS
+    return {'reason': known or fallback, 'family': getattr(stopped, 'family', None)}
 
 
 def _placed(plan: ObjectPlan, ws: str, family: str, key: str) -> str:
