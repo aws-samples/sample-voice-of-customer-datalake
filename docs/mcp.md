@@ -391,7 +391,8 @@ summaries, grouped by section. Prompts and the skill use the new names.
 VoC's in-app assistant (`lambda/stream`) is not a client of this server: it has its own tool catalogue
 (`lambda/stream/src/assistant/contract.ts`: read tools run in the stream Lambda, writes are approval cards). Each run
 sends every tool of the page's packs to the model through Bedrock's Converse API, with a cache point after the tool
-specs (`lambda/stream/src/bedrock/converse-stream.ts`). It has no tool search.
+specs, and later tool rounds a cache point after their tool results (`lambda/stream/src/bedrock/converse-stream.ts`;
+[caching](caching.md#bedrock-prompt-cache-80000)). It has no tool search.
 
 ## Prompts and resources
 

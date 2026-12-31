@@ -20,7 +20,7 @@ import pytest
 from agents import context_blocks
 from agents.nodes import aggregate_reviews, documents, revise_document, write_prfaq
 from agents.test.document_node_fixtures import node_ctx, projects_fake
-from shared.document_writer_brief import prompt_feature_idea, with_writer_brief
+from shared.document_writer_brief import prompt_feature_idea, step_prompt, with_writer_brief
 from shared.prompts import get_prfaq_generation_steps
 
 QUOTE = 'Nobody rebooked me and I slept at the gate'
@@ -59,7 +59,7 @@ def _assembled_steps(node_id: str) -> dict[str, dict]:
 @pytest.mark.parametrize('node_id', list(NODES))
 @pytest.mark.parametrize('step_name', WRITING_STEPS)
 def test_every_writing_step_reads_the_review_count_the_quotes_and_the_brief(node_id, step_name):
-    user = _assembled_steps(node_id)[step_name]['user']
+    user = step_prompt(_assembled_steps(node_id)[step_name])
 
     assert '108 customer reviews in scope from the last 30 days' in user
     assert QUOTE in user

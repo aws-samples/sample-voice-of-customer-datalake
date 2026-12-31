@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.document_generator import handler as H
-from shared.document_writer_brief import UPSTREAM_HEADING, with_upstream_documents
+from shared.document_writer_brief import UPSTREAM_HEADING, step_prompt, with_upstream_documents
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
 
 PRFAQ_TEXT = 'The press release of the PR/FAQ. [fb:abc] ' * 400
@@ -32,7 +32,7 @@ def _gather(documents: list[dict], *, doc_type: str = 'prd', selected: list[str]
 
 def _prd_steps(upstream: str) -> dict[str, str]:
     steps = with_upstream_documents(get_prd_generation_steps('IDEA', 'PERSONAS', 'FEEDBACK'), upstream)
-    return {step['step_name']: step['user'] for step in steps}
+    return {step['step_name']: step_prompt(step) for step in steps}
 
 
 def test_a_prds_gathered_context_carries_its_prfaq_as_the_upstream_document_and_nothing_else():
@@ -67,7 +67,8 @@ def test_a_prd_that_selects_another_document_does_not_read_an_unselected_prfaq()
 def test_the_step_that_writes_the_prd_reads_the_prfaq_and_the_analysis_steps_do_not_twice():
     upstream = f'### The PR/FAQ\n{PRFAQ_TEXT}'
     users = _prd_steps(upstream)
-    assert users['prd_document'].endswith(f'\n\n{UPSTREAM_HEADING}\n{upstream}')
+    # (8.00.00) before the step's own prompt, as its cache prefix (shared/converse.py chain_step_request)
+    assert users['prd_document'].startswith(f'{UPSTREAM_HEADING}\n{upstream}\n\n')
     assert UPSTREAM_HEADING not in users['problem_analysis']
     assert UPSTREAM_HEADING not in users['solution_design']
 
@@ -91,5 +92,5 @@ def test_the_stepped_job_stashes_writing_steps_that_read_the_prfaq():
             patch.object(H, '_put_text', side_effect=stashed.__setitem__):
         H._build_steps('proj_1', 'job_1', {'doc_type': 'prd', 'title': 'T'}, workspace=None)
     steps = json.loads(stashed[H._scratch_key('job_1', 'steps')])
-    readers = [step['step_name'] for step in steps if 'PRFAQ BODY' in step['user']]
+    readers = [step['step_name'] for step in steps if 'PRFAQ BODY' in step_prompt(step)]
     assert readers == ['prd_document']

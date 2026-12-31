@@ -59,7 +59,7 @@ def reserve(agent: dict, run_id: str) -> None:
 
 
 def invoke(agent: dict, role: str, prompt: str, *, system_prompt: str = '',
-           max_tokens: int = 2000, step_name: str = 'agent') -> str:
+           max_tokens: int = 2000, step_name: str = 'agent', cache_prefix: str = '') -> str:
     """The model call itself, WITHOUT a reservation — callers must ``reserve`` first.
 
     *max_tokens* is the ANSWER size: the call adds thinking headroom
@@ -67,11 +67,16 @@ def invoke(agent: dict, role: str, prompt: str, *, system_prompt: str = '',
     adaptive-thinking model (Opus / Sonnet 5.5), whose thinking counts against
     maxTokens, and most nodes parse strict JSON from one call — live-caught: the
     aggregate step returned 0 characters and the run failed "not valid JSON".
+    *cache_prefix* (8.00.00): the part of the user prompt the next calls repeat, read before *prompt* and cached
+    (``shared.converse.user_content``; the persona panel's artifact, read by every persona).
 
     Split out so the persona panel can reserve on its main thread (boto3
     resources are not thread-safe) and then call concurrently.
     """
-    return converse(prompt=prompt, **_options(agent, role, system_prompt, max_tokens, step_name))
+    options = _options(agent, role, system_prompt, max_tokens, step_name)
+    if cache_prefix:
+        options['cache_prefix'] = cache_prefix
+    return converse(prompt=prompt, **options)
 
 
 def _options(agent: dict, role: str, system_prompt: str, max_tokens: int, step_name: str) -> ConverseOptions:

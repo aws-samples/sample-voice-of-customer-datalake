@@ -559,7 +559,7 @@ class TestTheChain:
 
         chain_step.assert_called_once_with(
             prompt='', system_prompt='', max_tokens=4096, thinking_budget=0,
-            surface='default', max_retries=5, step_name='llm_step_1',
+            surface='default', max_retries=5, step_name='llm_step_1', cache_prefix='',
         )
 
     def test_a_steps_own_budget_and_no_previous_text_on_the_first_step(self, chain_step):
@@ -567,8 +567,17 @@ class TestTheChain:
 
         converse_module.converse_chain_detailed([{'user': 'a{previous}b', 'max_tokens': 1000}])
 
-        assert chain_step.call_args.kwargs['prompt'] == 'ab'
+        # (8.00.00) the whole prompt as the cache prefix: the step's retries and continuations repeat it
+        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == ('ab', '')
         assert chain_step.call_args.kwargs['max_tokens'] == 1000
+
+    def test_a_steps_shared_documents_are_the_prefix_and_its_own_prompt_follows(self, chain_step):
+        chain_step.return_value = ConverseResult(text='out')
+
+        converse_module.converse_chain_detailed([{'user': 'x'}, {'user': 'after {previous}', 'cache_prefix': 'DOCS'}])
+
+        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == (
+            'DOCS', 'after out')
 
     def test_progress_spreads_15_to_75_percent_across_the_steps(self, chain_step):
         chain_step.return_value = ConverseResult(text='out')

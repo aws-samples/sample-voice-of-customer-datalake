@@ -1,10 +1,18 @@
 """Prompt caching in shared/converse.py (8.00.00): a ``cachePoint`` after the system prompt, and in a continuation
 one text block per chunk of the answer so far with a point after the last, for a Claude 4 or later model only."""
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from shared.converse import continuation_messages, converse, supports_prompt_cache
+from shared.converse import (
+    MIN_CACHE_PREFIX_CHARS,
+    continuation_messages,
+    converse,
+    converse_chain,
+    supports_prompt_cache,
+    user_content,
+)
 from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 
 #: The model settings and check a call reads from voc-aggregates, empty under moto (an xdist worker that loaded a module
@@ -81,3 +89,57 @@ def test_a_continuation_without_cache_keeps_plain_blocks():
     assert messages[1] == {'role': 'assistant', 'content': [{'text': 'A'}, {'text': 'B'}]}
     assert messages[0] == {'role': 'user', 'content': [{'text': 'P'}]}
     assert messages[2]['role'] == 'user'
+
+
+#: A prefix long enough to cache (Bedrock caches from about 1,024 tokens).
+LONG = 'R' * MIN_CACHE_PREFIX_CHARS
+
+
+def _points(kwargs: dict) -> int:
+    blocks = [*kwargs.get('system', []), *(b for m in kwargs['messages'] for b in m['content'])]
+    return sum(1 for block in blocks if 'cachePoint' in block)
+
+
+class TestACachedPrefix:
+    """(8.00.00) The large, repeated part of the user prompt, before a cache point; the varying part after it."""
+
+    @pytest.fixture
+    def client(self):
+        mock = MagicMock()
+        with patch('shared.converse.get_bedrock_client', return_value=mock):
+            yield mock
+
+    def test_the_prefix_comes_first_with_a_point_after_it(self, client):
+        client.converse.return_value = _resp('done')
+        converse('Now the question.', system_prompt='Sys', model_id=CLAUDE, cache_prefix=LONG)
+        kwargs = client.converse.call_args.kwargs
+        assert kwargs['messages'] == [{'role': 'user', 'content': [{'text': LONG}, POINT,
+                                                                   {'text': 'Now the question.'}]}]
+        assert _points(kwargs) == 2
+
+    def test_another_model_reads_the_same_bytes_in_one_block(self, client):
+        client.converse.return_value = _resp('done')
+        converse('Q', model_id='us.amazon.nova-2-lite-v1:0', cache_prefix=LONG)
+        assert client.converse.call_args.kwargs['messages'][0]['content'] == [{'text': f'{LONG}Q'}]
+
+    def test_a_prefix_too_short_to_cache_is_one_block(self):
+        short = 'R' * (MIN_CACHE_PREFIX_CHARS - 1)
+        assert user_content('Q', short, CLAUDE) == [{'text': f'{short}Q'}]
+        assert user_content('', LONG, CLAUDE) == [{'text': LONG}, POINT]
+
+    def test_every_continuation_and_retry_repeats_the_prefix_and_stays_within_four_points(self, client):
+        client.converse.side_effect = [_resp('A', 'max_tokens'), _resp('B', 'max_tokens'), _resp('C')]
+        assert converse('Q', system_prompt='Sys', model_id=CLAUDE, cache_prefix=LONG) == 'ABC'
+        calls = [c.kwargs for c in client.converse.call_args_list]
+        assert {json.dumps(c['messages'][0]) for c in calls} == {json.dumps(
+            {'role': 'user', 'content': [{'text': LONG}, POINT, {'text': 'Q'}]})}
+        assert [_points(c) for c in calls] == [2, 3, 3]
+
+    def test_the_writing_steps_of_one_document_send_the_same_prefix(self, client):
+        client.converse.return_value = _resp('done')
+        documents = f'DOCUMENTS\n{LONG}\n\n'
+        converse_chain([{'user': 'analyse'}, {'user': 'write from {previous}', 'cache_prefix': documents},
+                        {'user': 'faq from {previous}', 'cache_prefix': documents}], surface='documents')
+        first_blocks = [c.kwargs['messages'][0]['content'][0]['text'] for c in client.converse.call_args_list]
+        assert first_blocks[1] == first_blocks[2] == documents  # the bytes the second step cached, the third reads
+        assert client.converse.call_args_list[0].kwargs['messages'][0]['content'] == [{'text': 'analyse'}]

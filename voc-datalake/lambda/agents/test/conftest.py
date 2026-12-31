@@ -311,6 +311,7 @@ class Model:
     _persona_calls_in_round: int = 0
 
     def __call__(self, prompt: str, system_prompt: str = '', **kwargs: Any) -> str:
+        prompt = f"{kwargs.get('cache_prefix') or ''}{prompt}"  # what the model reads (shared/converse.user_content)
         self.calls.append({'step': kwargs.get('step_name'), 'surface': kwargs.get('surface'),
                            'model_id': kwargs.get('model_id'), 'prompt': prompt, 'system': system_prompt})
         step = kwargs.get('step_name')

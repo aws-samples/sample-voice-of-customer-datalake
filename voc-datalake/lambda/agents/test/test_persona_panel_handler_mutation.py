@@ -60,17 +60,17 @@ def _verdict(score: float, objections: list | None = None, blocking: bool = Fals
 def _answers(*answers: object):
     """``invoke`` side effect answering persona N with ``answers[N-1]`` (a verdict text or an exception).
 
-    Keyed by the persona named in the system prompt, NOT by call order: ``review`` consults the panel on
-    ``PERSONA_CONCURRENCY`` threads, so the order of ``invoke`` calls is not the panel order (a list
-    side effect made these cases fail on CI when the threads interleaved differently).
+    Keyed by the persona named in its prompt (8.00.00: after the shared artifact), NOT by call order: ``review``
+    consults the panel on ``PERSONA_CONCURRENCY`` threads, so the order of ``invoke`` calls is not the panel order (a
+    list side effect made these cases fail on CI when the threads interleaved differently).
     """
-    def answer(*_args, system_prompt: str = '', **_kwargs):
+    def answer(_agent, _role, prompt: str, **_kwargs):
         for n, value in enumerate(answers, start=1):
-            if f'Persona {n}' in system_prompt:
+            if f'Persona {n}' in prompt:
                 if isinstance(value, BaseException):
                     raise value
                 return value
-        raise AssertionError(f'no scripted answer for: {system_prompt[:80]}')
+        raise AssertionError(f'no scripted answer for: {prompt[:80]}')
     return answer
 
 
@@ -96,19 +96,23 @@ class TestConstants:
         assert panel.REVIEW_TARGETS == ('prfaq', 'prd', 'prototype')
 
 
-class TestPersonaSystemPrompt:
-    def test_the_prompt_is_project_persona_then_verdict_instructions(self):
-        persona = {'persona_id': 'p1', 'name': 'Ana', 'goals_motivations': {'primary_goal': 'speed'}}
-
-        prompt = panel.persona_system_prompt('Checkout', persona)
-
-        assert prompt == (
-            'You are a synthetic customer persona from the "Checkout" research project. Stay in character.\n\n'
-            + persona_prompt_block(persona) + '\n\n'
-            + 'Review the artifact as yourself — your goals, frustrations and context — and say honestly '
+class TestThePanelPrompts:
+    def test_one_system_prompt_for_every_persona_then_its_verdict_instructions(self):
+        assert panel.PANEL_SYSTEM_PROMPT == (
+            'You are a synthetic customer persona from a research project, described at the end of the user '
+            'message. Stay in character.\n\n'
+            'Review the artifact as yourself — your goals, frustrations and context — and say honestly '
             'whether you would use it. Answer with ONE JSON object only: {"score": 1-5, "objections": '
             '[short strings], "blocking": true|false, "would_use": true|false}. "blocking" means you would '
             'not adopt it unless that objection is fixed. ' + context_blocks.DATA_NOTICE
+        )
+
+    def test_the_persona_comes_after_the_artifact_then_the_call_for_its_verdict(self):
+        persona = {'persona_id': 'p1', 'name': 'Ana', 'goals_motivations': {'primary_goal': 'speed'}}
+
+        assert panel.persona_prompt('Checkout', persona) == (
+            'You are this synthetic customer persona from the "Checkout" research project.\n\n'
+            + persona_prompt_block(persona) + '\n\nGive your verdict as the JSON object now.'
         )
 
 
@@ -192,9 +196,9 @@ class TestPanelComposition:
 
         assert [c.args for c in seams['personas_of'].call_args_list] == [('other', CLAIMS), ('proj', CLAIMS)]
         assert [v['persona_id'] for v in result['updates']['last_verdicts']] == ['other-p2', 'proj-p2', 'proj-p1']
-        systems = [c.kwargs['system_prompt'] for c in seams['invoke'].call_args_list]
-        assert systems[0].startswith('You are a synthetic customer persona from the "Other" research project.')
-        assert systems[1].startswith('You are a synthetic customer persona from the "Checkout" research project.')
+        prompts = [c.args[2] for c in seams['invoke'].call_args_list]
+        assert prompts[0].startswith('You are this synthetic customer persona from the "Other" research project.')
+        assert prompts[1].startswith('You are this synthetic customer persona from the "Checkout" research project.')
 
     def test_a_fixed_reference_without_a_persona_id_takes_every_persona_of_its_project(self, seams):
         seams['personas_of'].side_effect = lambda project_id, _claims: {
@@ -288,33 +292,41 @@ class TestReviewPlumbing:
         seams['load_text'].assert_called_once_with('proj', f'doc_{target}', CLAIMS)
         assert result['artifacts'] == {'project_id': 'proj', 'document_id': f'doc_{target}', 'document_type': target}
         assert result['updates']['last_review_target'] == target
-        assert seams['invoke'].call_args.args[2] == (
+        assert seams['invoke'].call_args.kwargs['cache_prefix'] == (
             f'<conductor_message>\nEnv\n</conductor_message>\n\n'
             f'<artifact>\n{target.upper()}:\n# prfaq content\n</artifact>\n\n'
-            'Give your verdict as the JSON object now.'
         )
 
-    def test_each_persona_is_reserved_on_the_main_thread_then_invoked_with_its_own_description(self, seams):
+    def test_each_persona_is_reserved_on_the_main_thread_then_reads_the_shared_artifact_and_its_own_description(
+            self, seams):
         seams['personas_of'].return_value = ('Checkout', [_persona(1), _persona(2)])
 
         panel.review(_ctx(envelope='Env'))
 
         assert seams['reserve'].call_args_list == [((AGENT, 'ar_1'),), ((AGENT, 'ar_1'),)]
-        prompt = ('<conductor_message>\nEnv\n</conductor_message>\n\n'
-                  '<artifact>\nPRFAQ:\n# prfaq content\n</artifact>\n\n'
-                  'Give your verdict as the JSON object now.')
-        assert sorted(c.kwargs['system_prompt'] for c in seams['invoke'].call_args_list) == sorted(
-            panel.persona_system_prompt('Checkout', _persona(n)) for n in (1, 2))
+        shared = ('<conductor_message>\nEnv\n</conductor_message>\n\n'
+                  '<artifact>\nPRFAQ:\n# prfaq content\n</artifact>\n\n')
+        assert sorted(c.args[2] for c in seams['invoke'].call_args_list) == sorted(
+            panel.persona_prompt('Checkout', _persona(n)) for n in (1, 2))
         for call in seams['invoke'].call_args_list:
-            assert call.args == (AGENT, 'persona', prompt)
-            assert call.kwargs['max_tokens'] == 1200
-            assert call.kwargs['step_name'] == 'agent_persona_review'
-            assert set(call.kwargs) == {'system_prompt', 'max_tokens', 'step_name'}
+            assert call.args[:2] == (AGENT, 'persona')
+            # (8.00.00) the same system prompt and prefix for every persona: one prompt-cache entry for the panel
+            assert call.kwargs == {'system_prompt': panel.PANEL_SYSTEM_PROMPT, 'max_tokens': 1200,
+                                   'step_name': 'agent_persona_review', 'cache_prefix': shared}
+
+    def test_the_first_persona_runs_alone_so_the_others_read_its_cache_write(self, seams):
+        seams['personas_of'].return_value = ('Checkout', [_persona(1), _persona(2), _persona(3)])
+        order: list[str] = []
+        seams['invoke'].side_effect = lambda _a, _r, prompt, **_k: order.append(prompt) or _verdict(5)
+        with patch.object(panel, 'ordered_map', wraps=panel.ordered_map) as pool:
+            panel.review(_ctx())
+        assert 'Persona 1' in order[0]
+        assert [entry[1]['name'] for entry in pool.call_args.args[1]] == ['Persona 2', 'Persona 3']
 
     def test_the_envelope_is_clipped_to_3000_characters(self, seams):
         panel.review(_ctx(envelope='e' * 3001))
 
-        prompt = seams['invoke'].call_args.args[2]
+        prompt = seams['invoke'].call_args.kwargs['cache_prefix']
         assert prompt.startswith('<conductor_message>\n' + 'e' * 3000 + '\n</conductor_message>')
 
     def test_a_150k_artifact_reaches_every_persona_whole_on_a_1m_window(self, seams):
@@ -323,8 +335,8 @@ class TestReviewPlumbing:
 
         panel.review(_ctx())
 
-        prompt = seams['invoke'].call_args.args[2]
-        assert '<artifact>\nPRFAQ:\n' + 'a' * 150_000 + '\n</artifact>\n\nGive your verdict' in prompt
+        prompt = seams['invoke'].call_args.kwargs['cache_prefix']
+        assert prompt.endswith('<artifact>\nPRFAQ:\n' + 'a' * 150_000 + '\n</artifact>\n\n')
         assert 'clipped for this prompt' not in prompt
 
     def test_an_artifact_larger_than_the_window_budget_is_cut_and_says_so(self, seams, crew_context_window):
@@ -333,12 +345,12 @@ class TestReviewPlumbing:
 
         panel.review(_ctx())
 
-        prompt = seams['invoke'].call_args.args[2]
-        system = seams['invoke'].call_args.kwargs['system_prompt']
+        call = seams['invoke'].call_args
+        shared, own, system = call.kwargs['cache_prefix'], call.args[2], call.kwargs['system_prompt']
         budget = llm.prompt_budget(AGENT, 'persona', max_tokens=panel.PERSONA_MAX_TOKENS)
-        assert '\n</artifact>\n(The PRFAQ above is clipped for this prompt: its first ' in prompt
-        assert 'of 150,000 characters. It continues past that point: do not judge it truncated.)' in prompt
-        assert len(prompt) + len(system) <= budget
+        assert '\n</artifact>\n(The PRFAQ above is clipped for this prompt: its first ' in shared
+        assert 'of 150,000 characters. It continues past that point: do not judge it truncated.)' in shared
+        assert len(shared) + len(own) + len(system) <= budget
 
     @pytest.mark.usefixtures('seams')
     def test_three_workers_consult_the_panel(self):

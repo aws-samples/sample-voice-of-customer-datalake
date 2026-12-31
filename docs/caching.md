@@ -202,3 +202,34 @@ aws dynamodb batch-get-item --request-items '{"voc-aggregates-<account>-<region>
 Then change a review's category in the UI and repeat step 1. The ETag changes,
 because the edit bumped `data_version`. In the browser's network tab, revalidated
 requests show `304`.
+
+## Bedrock prompt cache (8.00.00)
+
+The model calls put Converse `cachePoint` blocks where a large part of the request repeats within five minutes, so
+the repeat is read from Bedrock's prompt cache at about a tenth of the input price (a write costs about 1.25 times
+the input). Only Claude 4 and later models get points (`shared/converse.py` `supports_prompt_cache`; the stream's
+`supportsPromptCache`; the engineering harness's `CACHE_POINTS`); any other model is sent the same text without them.
+Bedrock caches nothing under about 1,024 tokens, and a request holds at most four points. Each call logs
+`cache_read_tokens` and `cache_write_tokens` on its `[BEDROCK] Usage` line (the stream and the harness: their usage
+lines).
+
+`shared/converse.py` takes a `cache_prefix`: the large, repeated part of the user prompt, sent first with a point
+after it, then the part that varies (`user_content`). A prefix under 4,096 characters, or a model without points, is
+sent joined to the prompt in one block, the same bytes. With the point after the system prompt and the one a
+continuation puts after the answer so far, a call holds at most three.
+
+| Site | What is cached | Expected reuse |
+|---|---|---|
+| Every Python call with a system prompt (`shared/converse.py`) | the system prompt (a point after it) | the same prompt within 5 minutes, when it is long enough |
+| Continuations (`converse_detailed`) | the prompt and the answer so far | each later continuation of a long answer |
+| PR/FAQ, PRD and persona chain steps (`converse_chain_detailed`, the document generator's `run_step`; `chain_step_request`) | a step's whole user prompt (its corpus, reference documents and personas) | the step's own retries (an empty answer re-sent with a raised budget) and continuations: live, one PR/FAQ step made 14 calls, 938k input tokens, none cached |
+| The writing steps of one document (`shared/document_writer_brief.py`: a PRD's PR/FAQ, the agents' evidence block) | the shared documents, before each step's own prompt (`cache_prefix`) | the PR/FAQ's three writing steps read the evidence the first wrote; their retries |
+| The agents' persona panel (`agents/persona_panel/handler.py`) | the brief and the artifact, one system prompt for the panel, each persona's description after the artifact | every persona after the first (the first runs alone, so the others read its write) |
+| The assistant (`lambda/stream`, `converse-stream.ts`) | the tool specs, the static system prompt, the history, and from the second tool round on the round's tool results (`cacheTail`) | follow-up questions; every later tool round of a run |
+| The engineering harness (`engineering/runtime/harness/caching.py`) | the tools and system prompt, the last two user messages | every turn of a session (no change in 8.00.00 FIN) |
+
+Left without a point on purpose (a write would cost more than it saves): the AI judge and the final review (one call
+per gate or run, its prompt not repeated), the prototype build (one call of up to 64,000 output tokens; a
+continuation already caches it), and one-shot calls (enrichment of one review, memory extraction of one session,
+form drafts and reports, research steps, whose prompts change from step to step). Their system prompts still carry
+the system point.

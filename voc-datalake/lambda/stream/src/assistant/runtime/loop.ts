@@ -119,6 +119,8 @@ interface TurnRequest {
   messages: Message[];
   tools: Tool[];
   messageId: string;
+  /** A round after the first: its last message (the tool results) gets a cache checkpoint (`cacheTail`). */
+  cacheTail: boolean;
 }
 
 /** The model the run is on; moves down the fallback chain when a model cannot serve. */
@@ -149,7 +151,7 @@ function countingEmitter(emitter: Emitter): { emitter: Emitter; emitted: () => b
   };
 }
 
-function startTurn({ input, messages, tools, messageId }: TurnRequest, modelId: string, emitter: Emitter): Promise<TurnState> {
+function startTurn({ input, messages, tools, messageId, cacheTail }: TurnRequest, modelId: string, emitter: Emitter): Promise<TurnState> {
   const stream = input.converse({
     messages,
     systemPrompt: input.systemPrompt,
@@ -158,6 +160,7 @@ function startTurn({ input, messages, tools, messageId }: TurnRequest, modelId: 
     modelId,
     cache: true,
     cacheMessageIndex: input.cacheMessageIndex,
+    cacheTail,
     ...(input.signal === undefined ? {} : { abortSignal: input.signal }),
   });
   return streamTurn(stream, emitter, { messageId });
@@ -264,7 +267,7 @@ async function assertWorkspaceLive(ctx: AssistantRunContext): Promise<void> {
  * Returns the next turn's messages, or null when the run is done.
  */
 async function runRound(input: LoopInput, messages: Message[], round: number, result: LoopResult): Promise<Message[] | null> {
-  const request = { input, messages, tools: input.toolset.bedrockTools, messageId: randomUUID() };
+  const request = { input, messages, tools: input.toolset.bedrockTools, messageId: randomUUID(), cacheTail: round > 0 };
   const turn = await runTurn(request, round === 0, result);
   const { state, messageId } = turn;
   result.usage = addUsage(result.usage, state.usage);

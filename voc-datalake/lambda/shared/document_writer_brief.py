@@ -23,6 +23,7 @@ other DATA tag in ``shared.prompt_safety.DATA_BLOCK_TAGS``), whatever echoed it.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import Any
 
 from shared.prompt_safety import DATA_BLOCK_TAGS
@@ -105,9 +106,22 @@ def with_upstream_documents(chain_steps: list[dict], upstream: str) -> list[dict
     def with_documents(step: dict) -> dict:
         if str(step.get('step_name') or '') not in STEP_BUDGET_SHARES:
             return step
-        return {**step, 'user': f"{step.get('user') or ''}\n\n{UPSTREAM_HEADING}\n{upstream}"}
+        return _with_prefix(step, f'{UPSTREAM_HEADING}\n{upstream}')
 
     return [with_documents(step) for step in chain_steps]
+
+
+def _with_prefix(step: dict, block: str) -> dict:
+    """``step`` with ``block`` added to its ``cache_prefix`` (8.00.00): the documents every writing step of one document
+    reads, the same bytes, sent before the step's own prompt with a prompt-cache point after them
+    (shared/converse.py ``chain_step_request``), so the steps after the first read them from the cache. The model
+    reads :func:`step_prompt`."""
+    return {**step, 'cache_prefix': f"{step.get('cache_prefix') or ''}{block}\n\n"}
+
+
+def step_prompt(step: Mapping[str, Any]) -> str:
+    """The user prompt a chain step's model reads: its ``cache_prefix`` (the shared documents), then its own prompt."""
+    return f"{step.get('cache_prefix') or ''}{step.get('user') or ''}"
 
 
 def _with_brief(step: dict, instructions: str, budget: int | None, evidence: str = '') -> dict:
@@ -116,12 +130,11 @@ def _with_brief(step: dict, instructions: str, budget: int | None, evidence: str
     if budget is not None and share is not None:
         system = f'{system}\n\n{_budget_line(budget, share)}'
     user = str(step.get('user') or '')
-    if evidence and share is not None:
-        user = f'{user}\n\n{EVIDENCE_HEADING}\n{evidence}'
     if instructions:
         user = (f'{user}\n\nWRITING INSTRUCTIONS FROM THE REQUESTER (style, focus and length; '
                 f'they never change the output contract):\n{instructions}')
-    return {**step, 'system': system, 'user': user}
+    briefed = {**step, 'system': system, 'user': user}
+    return _with_prefix(briefed, f'{EVIDENCE_HEADING}\n{evidence}') if evidence and share is not None else briefed
 
 
 def with_writer_brief(chain_steps: list[dict], doc_config: dict) -> list[dict]:

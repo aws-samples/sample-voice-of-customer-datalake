@@ -104,6 +104,13 @@ describe('runAgentLoop — result and next turn', () => {
     expect(vi.mocked(console.log)).toHaveBeenCalledWith(`Tool round 1/${MAX_TOOL_ROUNDS}: search_feedback, get_metrics`);
   });
 
+  it('(8.00.00) checkpoints the tool results from the second round on, so a later round reads them cached', async () => {
+    const run = loop([{ toolUses: [toolUse('c1')] }, { toolUses: [toolUse('c2')] }, { text: 'Fine.' }]);
+    await run.result();
+
+    expect(run.calls.map((call) => call.cacheTail)).toStrictEqual([false, true, true]);
+  });
+
   const raw = (stopReason: 'end_turn' | 'tool_use', withTool: boolean): ConverseStreamOutput[] => {
     const scripted = bedrockEvents({ text: 'x', ...(withTool ? { toolUses: [toolUse('c1')] } : {}) });
     return scripted.map((event) => (event.messageStop ? { messageStop: { stopReason } } : event));

@@ -801,7 +801,7 @@ class TestRunOneStep:
         converse, job_context, put, log = self._run(0, [{}, {}])
         converse.assert_called_once_with(
             prompt='', system_prompt='', max_tokens=4096, thinking_budget=0,
-            surface='documents', step_name='llm_step_1',
+            surface='documents', step_name='llm_step_1', cache_prefix='',
         )
         job_context.assert_called_once_with(PROJECT, JOB, workspace=None)
         job_context.return_value.update_progress.assert_called_once_with(15, 'llm_step_1')
@@ -813,13 +813,14 @@ class TestRunOneStep:
 
     def test_a_later_step_substitutes_the_previous_result(self):
         steps = [{}, {}, {'step_name': 'final', 'user': 'use {previous} now', 'system': 'SYS',
-                          'max_tokens': 99, 'thinking_budget': 5, 'surface': 'prototype'}]
+                          'max_tokens': 99, 'thinking_budget': 5, 'surface': 'prototype', 'cache_prefix': 'DOCS'}]
         converse, job_context, put, log = self._run(
             2, steps, {'scratch/document_jobs/job_1/result_1.txt': 'PREV'},
         )
+        # (8.00.00) its shared documents first, as the cache prefix (shared/converse.py chain_step_request)
         converse.assert_called_once_with(
             prompt='use PREV now', system_prompt='SYS', max_tokens=99, thinking_budget=5,
-            surface='prototype', step_name='final',
+            surface='prototype', step_name='final', cache_prefix='DOCS',
         )
         # 15 + int(2 / 3 * 70) = 15 + 46
         job_context.return_value.update_progress.assert_called_once_with(61, 'final')
@@ -828,13 +829,14 @@ class TestRunOneStep:
 
     def test_the_first_step_has_no_previous_result(self):
         converse, *_ = self._run(0, [{'user': '[{previous}]'}])
-        assert converse.call_args.kwargs['prompt'] == '[]'
+        # a step without shared documents: its whole prompt is the prefix its retries and continuations read
+        assert (converse.call_args.kwargs['cache_prefix'], converse.call_args.kwargs['prompt']) == ('[]', '')
 
     def test_the_second_step_reads_result_zero(self):
         converse, job_context, *_ = self._run(
             1, [{}, {'user': '{previous}'}], {'scratch/document_jobs/job_1/result_0.txt': 'ZERO'},
         )
-        assert converse.call_args.kwargs['prompt'] == 'ZERO'
+        assert converse.call_args.kwargs['cache_prefix'] == 'ZERO'
         assert converse.call_args.kwargs['step_name'] == 'llm_step_2'
         job_context.return_value.update_progress.assert_called_once_with(50, 'llm_step_2')
 

@@ -11,9 +11,12 @@
  *   2. after the static system block — base rules + tool guidance;
  *   3. at the end of the message at `cacheMessageIndex` — the last flattened
  *      history turn, so a follow-up question re-reads the conversation prefix
- *      from cache.
+ *      from cache;
+ *   4. (8.00.00, `cacheTail`) at the end of the last message on a tool round after
+ *      the first — the round's tool results — so the next round reads every
+ *      round so far from cache.
  *
- * Bedrock allows four checkpoints per request; three leaves one spare. The
+ * Bedrock allows four checkpoints per request; that is all four. The
  * dynamic system suffix (page, date, time window) sits AFTER checkpoint 2 so a
  * page change does not invalidate the cached base prompt.
  */
@@ -94,6 +97,12 @@ export interface ConverseStreamParams {
   cache?: boolean;
   /** Index of the message whose end gets the conversation-prefix checkpoint. */
   cacheMessageIndex?: number;
+  /**
+   * (8.00.00) A fourth checkpoint at the end of the last message — a tool round's results — so the run's next round
+   * reads the rounds so far from cache instead of sending them again uncached (the run's first turn has none: nothing
+   * would read it). Ignored without `cache`, or when the last message is the one at `cacheMessageIndex`.
+   */
+  cacheTail?: boolean;
   /** Aborted when the user stops the run (session/cancel.ts): the SDK cancels the stream. */
   abortSignal?: AbortSignal;
 }
@@ -135,14 +144,21 @@ function messagesFor(modelId: string, messages: Message[]): Message[] {
   return messages.map((message) => ({ ...message, content: (message.content ?? []).flatMap(withoutClaudeFields) }));
 }
 
-/** Copy-on-write: the caller's message array is never mutated. */
-function withMessageCachePoint(messages: Message[], index: number | undefined): Message[] {
-  if (index === undefined || index < 0 || index >= messages.length) return messages;
+/** Copy-on-write: the caller's message array is never mutated. Each index in `indexes` gets one checkpoint. */
+function withMessageCachePoints(messages: Message[], indexes: readonly (number | undefined)[]): Message[] {
+  const marked = new Set(indexes.filter((index): index is number => index !== undefined && index >= 0
+    && index < messages.length));
+  if (marked.size === 0) return messages;
   return messages.map((message, i) => {
-    if (i !== index) return message;
+    if (!marked.has(i)) return message;
     const content: ContentBlock[] = [...(message.content ?? []), CACHE_POINT];
     return { ...message, content };
   });
+}
+
+/** The messages that end with a checkpoint: the history's last, and the last one on a later tool round. */
+function cachedMessageIndexes(params: ConverseStreamParams, messages: Message[]): (number | undefined)[] {
+  return [params.cacheMessageIndex, params.cacheTail === true ? messages.length - 1 : undefined];
 }
 
 export async function* converseStream(
@@ -162,7 +178,7 @@ export async function* converseStream(
   const command = new ConverseStreamCommand({
     // Scoped on the wire only (`eu.` for an EU deployment); everything else uses the canonical id.
     modelId: invocationModelId(resolvedModel),
-    messages: cache ? withMessageCachePoint(messages, params.cacheMessageIndex) : messages,
+    messages: cache ? withMessageCachePoints(messages, cachedMessageIndexes(params, messages)) : messages,
     system: buildSystem(params, cache),
     toolConfig: toolList ? { tools: toolList } : undefined,
     inferenceConfig: { maxTokens },

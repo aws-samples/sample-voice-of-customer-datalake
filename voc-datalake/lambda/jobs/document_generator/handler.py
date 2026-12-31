@@ -2321,7 +2321,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
 # each step's output text. `{previous}` in a step's user prompt is substituted
 # with the prior step's result, exactly like converse_chain does.
 
-from shared.converse import converse  # noqa: E402  (used by run_step)
+from shared.converse import chain_step_request, converse  # noqa: E402  (used by run_step)
 
 # ── Claim-check S3 helpers ───────────────────────────────────────────────────
 # Step Functions state is capped at 256KB; long step prompts/outputs don't fit.
@@ -2506,7 +2506,7 @@ def _run_one_step(project_id: str, job_id: str, index: int, *, workspace: Worksp
     JobContext(project_id, job_id, workspace=workspace).update_progress(progress, step_name)
 
     previous = _get_text(_scratch_key(job_id, f'result_{index - 1}')) if index > 0 else ''
-    user = step.get('user', '').replace('{previous}', previous)
+    cache_prefix, user = chain_step_request(step, previous)
 
     logger.info(f"[DOCSTEP] step {index + 1}/{total} '{step_name}': max_tokens={step.get('max_tokens', 4096)}")
     result = converse(
@@ -2516,6 +2516,7 @@ def _run_one_step(project_id: str, job_id: str, index: int, *, workspace: Worksp
         thinking_budget=step.get('thinking_budget', 0),
         surface=step.get('surface', 'documents'),
         step_name=step_name,
+        cache_prefix=cache_prefix,
     )
     logger.info(f"[DOCSTEP] step '{step_name}' produced {len(result)} chars")
     _put_text(_scratch_key(job_id, f'result_{index}'), result)

@@ -305,6 +305,43 @@ describe('converseStream — history checkpoint bounds', () => {
       { role: 'user', content: [{ cachePoint: { type: 'default' } }] },
     ]);
   });
+
+  /** The command input of one fresh call (`commandInputFor` reads the first recorded call). */
+  const freshInput = async (params: Partial<ConverseStreamParams>): Promise<unknown> => {
+    vi.clearAllMocks();
+    return commandInputFor(params);
+  };
+  const tailSent = async (messages: ConverseStreamParams['messages'], cacheMessageIndex: number | undefined,
+    cacheTail: boolean, modelId = SONNET5): Promise<unknown> =>
+    Reflect.get(z.looseObject({}).parse(
+      await freshInput({ messages, cache: true, modelId, cacheMessageIndex, cacheTail }),
+    ), 'messages');
+  const POINT = { cachePoint: { type: 'default' } };
+  const ROUND = [
+    ...TWO,
+    { role: 'user' as const, content: [{ text: 'q' }] },
+    { role: 'assistant' as const, content: [{ text: 'tool use' }] },
+    { role: 'user' as const, content: [{ text: 'tool results' }] },
+  ];
+  const HISTORY_POINTED = [TWO[0], { role: 'assistant', content: [{ text: 'b' }, POINT] }];
+
+  it('(8.00.00) a later tool round also checkpoints its last message: four points in all', async () => {
+    expect(await tailSent(ROUND, 1, true)).toStrictEqual([
+      ...HISTORY_POINTED, ROUND[2], ROUND[3], { role: 'user', content: [{ text: 'tool results' }, POINT] },
+    ]);
+    const input = await freshInput({ messages: ROUND, cache: true, modelId: SONNET5, cacheMessageIndex: 1,
+      cacheTail: true, systemPrompt: 'S', tools: [{ toolSpec: { name: 't', inputSchema: { json: {} } } }] });
+    expect(JSON.stringify(input).split('cachePoint').length - 1).toBe(4);
+  });
+
+  it('the first round has no tail point, and a tail at the history index is one point', async () => {
+    expect(await tailSent(ROUND, 1, false)).toStrictEqual([...HISTORY_POINTED, ROUND[2], ROUND[3], ROUND[4]]);
+    expect(await tailSent(TWO, 1, true)).toStrictEqual(HISTORY_POINTED);
+  });
+
+  it('a model without cache support gets no tail point', async () => {
+    expect(JSON.stringify(await tailSent(ROUND, 1, true, 'us.amazon.nova-2-lite-v1:0'))).not.toContain('cachePoint');
+  });
 });
 
 /** The `bedrock_usage` lines written to stdout while `run` ran (lib/usage-meter.ts). */

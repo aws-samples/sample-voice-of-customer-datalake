@@ -374,10 +374,11 @@ def _build_request(
     temperature: float | None,
     thinking_budget: int,
     model_id: str,
+    cache_prefix: str = '',
 ) -> tuple[dict, bool]:
     """The Converse kwargs for one single-turn request, and whether EXPLICIT
-    extended thinking is on (which also rules out continuation)."""
-    messages = [{'role': 'user', 'content': [{'text': prompt}]}]
+    extended thinking is on (which also rules out continuation). ``cache_prefix``: :func:`user_content`."""
+    messages = [{'role': 'user', 'content': user_content(prompt, cache_prefix, model_id)}]
 
     # Resolved BEFORE the inference config because enabling thinking also
     # constrains `temperature` (see below). Models with always-on adaptive
@@ -437,6 +438,24 @@ def supports_prompt_cache(model_id: str) -> bool:
     return 'anthropic.claude' in model_id and 'claude-3' not in model_id
 
 
+#: (8.00.00) The shortest ``cache_prefix`` that gets its own cache point: Bedrock caches nothing under about 1,024
+#: tokens (the strictest of the allowlisted Claude models), so a shorter one is sent joined to the prompt, as before.
+MIN_CACHE_PREFIX_CHARS: Final = 1024 * CHARS_PER_TOKEN
+
+
+def user_content(prompt: str, cache_prefix: str, model_id: str) -> list[dict]:
+    """The user turn's content blocks (8.00.00).
+
+    ``cache_prefix``: the large part of the user prompt that the next calls repeat byte for byte (a step's corpus and
+    reference documents, the artifact every persona of a panel reads), sent first with a cache point after it, then
+    ``prompt``, the part that varies. A retry, a continuation or the next persona then reads it from the cache (about
+    a tenth of the input price) and the first call writes it (about 1.25x). For a model without cache points or a
+    prefix under :data:`MIN_CACHE_PREFIX_CHARS` the two are one block, ``cache_prefix + prompt``, the same bytes."""
+    if not cache_prefix or len(cache_prefix) < MIN_CACHE_PREFIX_CHARS or not supports_prompt_cache(model_id):
+        return [{'text': f'{cache_prefix}{prompt}'}]
+    return [{'text': cache_prefix}, _CACHE_POINT, *([{'text': prompt}] if prompt else [])]
+
+
 def _cached_system(kwargs: dict, model_id: str) -> dict:
     """``kwargs`` with a cache point after its system prompt, for a model that takes one (else unchanged)."""
     if 'system' not in kwargs or not supports_prompt_cache(model_id):
@@ -444,14 +463,15 @@ def _cached_system(kwargs: dict, model_id: str) -> dict:
     return {**kwargs, 'system': [*kwargs['system'], _CACHE_POINT]}
 
 
-def continuation_messages(prompt: str, chunks: Sequence[str], model_id: str) -> list[dict]:
-    """The messages of a continuation: the prompt, the answer so far (one text block per chunk, then a cache point
-    for a model that takes one) and the resume nudge."""
+def continuation_messages(prompt: str, chunks: Sequence[str], model_id: str, cache_prefix: str = '') -> list[dict]:
+    """The messages of a continuation: the prompt (its ``cache_prefix`` first, ``user_content``), the answer so far
+    (one text block per chunk, then a cache point for a model that takes one) and the resume nudge. At most four
+    points: the system's, the prefix's, the answer's."""
     answer: list[dict] = [{'text': chunk} for chunk in chunks]
     if supports_prompt_cache(model_id):
         answer.append(_CACHE_POINT)
     return [
-        {'role': 'user', 'content': [{'text': prompt}]},
+        {'role': 'user', 'content': user_content(prompt, cache_prefix, model_id)},
         {'role': 'assistant', 'content': answer},
         {'role': 'user', 'content': [{'text': _CONTINUE_PROMPT}]},
     ]
@@ -674,7 +694,7 @@ class ConverseOptions(TypedDict, total=False):
     max_continuations: int
     empty_raise_deadline_seconds: float
     service_tier: str | None
-
+    cache_prefix: str
 
 def converse(prompt: str, *, never_refused: bool = False, **options: Unpack[ConverseOptions]) -> str:
     """Text completion — the text of :func:`converse_detailed` (same arguments).
@@ -699,6 +719,7 @@ def converse_detailed(
     max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
+    cache_prefix: str = '',
     *,
     never_refused: bool = False,
 ) -> ConverseResult:
@@ -744,6 +765,10 @@ def converse_detailed(
             is re-sent ONCE on 'default' (one WARNING log, no ERROR), a
             ``FlexFallback`` metric (dimension Surface) is emitted, and the
             result says so.
+        cache_prefix: (8.00.00) the large part of the user prompt the next calls repeat byte for byte, sent before
+            ``prompt`` with a cache point after it (:func:`user_content`); the model reads ``cache_prefix + prompt``.
+            Only for a prefix that IS repeated (a retry, a continuation, the next step or persona within 5 minutes):
+            a cache write costs about 1.25x the input.
         never_refused: the data path's walk (``run_on_data_path``): the check orders it and never cuts it, the
             models it passes first, then the rest of the capacity chain, so Bedrock is the judge; a refusal (none
             passes) or a fall is counted once, by the ordering walk, and a call a model the check fails serves is
@@ -786,7 +811,7 @@ def converse_detailed(
             max_retries=max_retries, raise_on_throttle=raise_on_throttle,
             step_name=step_name, max_continuations=max_continuations,
             empty_raise_deadline_seconds=empty_raise_deadline_seconds,
-            requested_tier=requested_tier, start_time=start_time,
+            requested_tier=requested_tier, start_time=start_time, cache_prefix=cache_prefix,
         )
 
     if never_refused:
@@ -813,6 +838,7 @@ def _converse_on_model(
     empty_raise_deadline_seconds: float,
     requested_tier: str | None,
     start_time: float,
+    cache_prefix: str = '',
 ) -> ConverseResult:
     """converse_detailed() on ONE model: request build, continuations, raises.
 
@@ -825,6 +851,8 @@ def _converse_on_model(
     logger.info(f"[BEDROCK] Starting converse call for step '{step_name}' with model {used_model} (surface={surface}, service_tier={requested_tier}, model_profile={active_profile() or 'none'})")
     logger.info(f"[BEDROCK] Requested params: max_tokens={max_tokens}, temperature={temperature}, thinking_budget={thinking_budget}")
     logger.info(f"[BEDROCK] Prompt length: {len(prompt)} chars, system_prompt length: {len(system_prompt)} chars")
+    if cache_prefix:
+        logger.info(f"[BEDROCK] Cached prompt prefix: {len(cache_prefix)} chars")
 
     try:
         client = get_bedrock_client()
@@ -835,7 +863,7 @@ def _converse_on_model(
 
     kwargs, explicit_thinking = _build_request(
         prompt=prompt, system_prompt=system_prompt, max_tokens=max_tokens,
-        temperature=temperature, thinking_budget=thinking_budget, model_id=used_model,
+        temperature=temperature, thinking_budget=thinking_budget, model_id=used_model, cache_prefix=cache_prefix,
     )
     logger.info(f"[BEDROCK] Invoking Bedrock converse API for step '{step_name}'...")
 
@@ -878,7 +906,7 @@ def _converse_on_model(
             # (7.66.00) The model's window: the prompt, the answer
             # so far and the next turn's maxTokens must fit, else the answer so far is kept, truncated, rather than sent
             # past the window (a 400 that loses it all).
-            sent_chars = len(system_prompt) + len(prompt) + len(result) + len(_CONTINUE_PROMPT)
+            sent_chars = len(system_prompt) + len(cache_prefix) + len(prompt) + len(result) + len(_CONTINUE_PROMPT)
             next_turn = int(kwargs['inferenceConfig']['maxTokens'])
             if sent_chars // CHARS_PER_TOKEN + next_turn > context_window_tokens(used_model):
                 logger.warning(f"[BEDROCK] Step '{step_name}' stops continuing: the next turn would not fit "
@@ -892,7 +920,7 @@ def _converse_on_model(
                 f"[BEDROCK] Step '{step_name}' hit maxTokens — auto-continuing "
                 f"({continuations}/{max_continuations}), {len(result)} chars so far"
             )
-            cont_kwargs = {**kwargs, 'messages': continuation_messages(prompt, chunks, used_model)}
+            cont_kwargs = {**kwargs, 'messages': continuation_messages(prompt, chunks, used_model, cache_prefix)}
             chunk, stop_reason = invoke(cont_kwargs, f"_cont{continuations}")
             if not chunk:
                 logger.warning(f"[BEDROCK] Step '{step_name}' continuation returned no text; stopping")
@@ -1270,6 +1298,21 @@ def _calculate_backoff(attempt: int) -> float:
     )
 
 
+def chain_step_request(step: Mapping[str, Any], previous: str) -> tuple[str, str]:
+    """``(cache_prefix, prompt)`` of one chain step (8.00.00), ``{previous}`` filled in.
+
+    A step that names a ``cache_prefix`` (the documents every writing step of one document reads, the same bytes:
+    shared/document_writer_brief.py) sends it first, so the steps after the first read it from the cache. Any other
+    step sends its whole user prompt as the prefix: its own retries (an empty answer re-sent with a raised budget) and
+    continuations repeat it byte for byte (live: one PR/FAQ step made 14 calls, 938k input tokens, none cached). A
+    prompt under ``MIN_CACHE_PREFIX_CHARS`` stays one block, as before (``user_content``)."""
+    user = str(step.get('user') or '').replace('{previous}', previous)
+    prefix = step.get('cache_prefix')
+    if isinstance(prefix, str) and prefix:
+        return prefix, user
+    return user, ''
+
+
 def converse_chain_detailed(
     steps: list[dict],
     progress_callback: Callable[[int, str], None] | None = None,
@@ -1324,13 +1367,13 @@ def converse_chain_detailed(
                 logger.exception(f"[CHAIN] Progress callback failed for step '{step_name}' (non-fatal)")
 
         system = step.get('system', '')
-        user = step.get('user', '').replace('{previous}', context)
+        cache_prefix, user = chain_step_request(step, context)
         thinking_budget = step.get('thinking_budget', 0)
         max_tokens = step.get('max_tokens', 4096)
 
         logger.info(f"[CHAIN] Step '{step_name}' config: max_tokens={max_tokens}, thinking_budget={thinking_budget}")
         logger.info(f"[CHAIN] Step '{step_name}' system_prompt length: {len(system)} chars")
-        logger.info(f"[CHAIN] Step '{step_name}' user_prompt length: {len(user)} chars")
+        logger.info(f"[CHAIN] Step '{step_name}' user_prompt length: {len(cache_prefix) + len(user)} chars")
 
         step_start = time.time()
         try:
@@ -1342,6 +1385,7 @@ def converse_chain_detailed(
                 surface=step.get('surface', surface),
                 max_retries=max_retries,
                 step_name=step_name,
+                cache_prefix=cache_prefix,
             )
             step_elapsed = time.time() - step_start
             logger.info(
