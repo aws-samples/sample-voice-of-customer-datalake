@@ -739,6 +739,9 @@ before deploying over 7.09.05 or earlier.
 
 ### Security
 
+- **Pillow advisory CVE-2026-137940** (no fixed release yet): the avatar thumbnails decode only PNG and JPEG, the
+  image model's own output, and never use ImageMath, so the crafted-TIFF crash cannot be reached; the dependency
+  audit carries a reviewed ignore for it until 2027-03-30.
 - **Workspace isolation is tested on every route:** each API route is classified as workspace-scoped or not, and the
   scoped ones answer another workspace's ids with the same 404 as a missing item. A new route that is not classified
   fails the suite.
