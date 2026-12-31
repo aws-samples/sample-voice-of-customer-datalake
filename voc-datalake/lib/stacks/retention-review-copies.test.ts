@@ -67,4 +67,19 @@ describe('the citation index of the conversations and memories', () => {
     expect(JSON.stringify(template.toJSON())).toContain(JSON.stringify({ 'ForAllValues:StringLike': {
       'dynamodb:LeadingKeys': [...MEMCITE_PARTITIONS] } }));
   });
+
+  it('(review cdk-iam-07) never lets a GetItem of voc-retention\'s limited to named attributes read a whole row', () => {
+    // A GetItem with no projection names no attribute, which `ForAllValues` passes vacuously: each limited read also
+    // requires the key (`Null` false), as table-write-grants.ts `projectedGetItem`.
+    const statements = Object.entries(template.findResources('AWS::IAM::ManagedPolicy'))
+      .filter(([id]) => id.startsWith('RetentionWorkerRetention'))
+      .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+      .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow'
+        && statementActions(statement).includes('dynamodb:GetItem')
+        && JSON.stringify(statement.Condition ?? {}).includes('"ForAllValues:StringEquals":{"dynamodb:Attributes"'));
+    expect(statements.length).toBeGreaterThan(0);
+    expect(statements.filter((statement) => JSON.stringify(statement.Condition)
+      .includes('"Null":{"dynamodb:Attributes":"false"}') === false).map((statement) => statement.Sid ?? '(no sid)'))
+      .toStrictEqual([]);
+  });
 });

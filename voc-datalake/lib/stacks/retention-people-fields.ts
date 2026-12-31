@@ -170,6 +170,8 @@ export function peopleFieldsPolicy(scope: Construct, role: iam.IRole, radarTable
         conditions: {
           'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PLAN_CAP_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+          // (8.00.00 review, cdk-iam-07) its key alone: never a GetItem without a projection (the whole row)
+          Null: { 'dynamodb:Attributes': 'false' },
         },
       }),
       keyScopedWriteStatement(projectsTable, ['UpdateItem'], PERSONA_COPIER_PARTITIONS, PERSONA_COPIER_ATTRIBUTES,

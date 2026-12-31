@@ -119,6 +119,9 @@ function keyedRead(table: dynamodb.ITable, partitions: readonly string[], attrib
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
+      // (8.00.00 review, cdk-iam-07) a GetItem with no projection names no attribute, which ForAllValues passes
+      // vacuously: without this it would read the whole row (table-write-grants.ts projectedGetItem).
+      Null: { 'dynamodb:Attributes': 'false' },
     },
   });
 }
