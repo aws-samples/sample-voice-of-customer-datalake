@@ -11,6 +11,7 @@ from typing import Final
 from agents import artifacts, context_blocks, llm
 from agents.conductor.planning import objections_text
 from agents.nodes.base import NodeContext, NodeFailure, done
+from shared.agent_run_decisions import MAX_OBJECTION_CHARS
 from shared.workflow_schema import REVIEW_TARGETS as REVIEWED  # the artifacts the reviewer reads, in prompt order
 
 CHECKLIST = (
@@ -30,6 +31,9 @@ SYSTEM = (
 
 #: The reviewer's answer, in tokens (its thinking headroom is added by agents/llm.py).
 ANSWER_TOKENS: Final = 1500
+#: The failed checks kept with the verdict: the checklist's items and the node's own line, each as the panel keeps
+#: an objection.
+MAX_FAILED_CHECKS: Final = len(CHECKLIST) + 1
 
 
 def _artifact_texts(ctx: NodeContext) -> dict[str, str | None]:
@@ -77,6 +81,24 @@ def start(ctx: NodeContext) -> dict:
         raise NodeFailure('the final review was not valid JSON')
     passed = answer['pass']
     summary = str(answer.get('summary') or ('Passed' if passed else 'Failed'))[:400]
+    # (8.00.00) The checks it failed, kept with the verdict: the AI judge reads them at the end step that asks for a
+    # person (agents/judge.py), and they are recorded as the open objections of a run it accepts there.
     return done(ctx, summary, outcome='pass' if passed else 'fail',
                 artifacts={'project_id': project_id},
-                updates={'final_review': {'pass': passed, 'summary': summary}})
+                updates={'final_review': {'pass': passed, 'summary': summary,
+                                          'objections': failed_checks(answer.get('checklist'))}})
+
+
+def failed_checks(raw: object) -> list[str]:
+    """The checklist items the reviewer marked not ok, ``item — note``, bounded."""
+    if not isinstance(raw, list):
+        return []
+    failed = []
+    for entry in raw:
+        if not isinstance(entry, dict) or entry.get('ok') is not False:
+            continue
+        item, note = str(entry.get('item') or '').strip(), str(entry.get('note') or '').strip()
+        text = f'{item} — {note}' if item and note else item or note
+        if text:
+            failed.append(text[:MAX_OBJECTION_CHARS])
+    return failed[:MAX_FAILED_CHECKS]

@@ -235,8 +235,24 @@ class TestTheVerdictBecomesTheNodeResult:
         assert final_review.start(_ctx({'project_id': PROJECT})) == {
             'node_id': 'final_review', 'status': 'done', 'summary': summary, 'outcome': outcome,
             'artifacts': {'project_id': PROJECT},
-            'updates': {'final_review': {'pass': answer['pass'], 'summary': summary}},
+            'updates': {'final_review': {'pass': answer['pass'], 'summary': summary, 'objections': []}},
         }
+
+    def test_the_failed_checks_are_kept_as_its_objections(self, ask):
+        checklist = [{'item': 'Cites evidence', 'ok': True, 'note': 'yes'},
+                     {'item': 'Design system', 'ok': False, 'note': 'uses #0000ff, not the brand blue'},
+                     {'item': '', 'ok': False, 'note': 'no objective named'},
+                     {'item': 'Personal data', 'ok': None}, 'not a check',
+                     {'item': 'x' * 500, 'ok': False}]
+        ask.return_value = json.dumps({'pass': False, 'summary': 'Close', 'checklist': checklist})
+        review = final_review.start(_ctx({'project_id': PROJECT}))['updates']['final_review']
+        assert review['objections'] == ['Design system — uses #0000ff, not the brand blue', 'no objective named',
+                                        'x' * 400]
+
+    def test_at_most_one_objection_per_check(self):
+        many = [{'item': f'c{i}', 'ok': False} for i in range(20)]
+        assert final_review.failed_checks(many) == [f'c{i}' for i in range(final_review.MAX_FAILED_CHECKS)]
+        assert final_review.failed_checks('nope') == []
 
     @pytest.mark.parametrize('answer', [
         'I cannot judge this.',

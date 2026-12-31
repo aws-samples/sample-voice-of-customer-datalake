@@ -39,6 +39,8 @@ _DECIDED_VERBS: Final = {
     decisions.DECISION_ACCEPT: 'accept and continue',
     decisions.DECISION_ANOTHER_ROUND: 'one more round',
 }
+#: An accept at an end step that asks for a person (8.00.00): it completes the run (``decisions.closes_run``).
+ACCEPTED_AT_END: Final = 'accept the work and complete the run'
 #: How a decision's journal line begins, naming its maker (``{}``, their username): a stop's, then the others'
 #: (``decided_summary``). An erasure by email names "Team member" there instead (7.498.00,
 #: jobs/retention/person_fields.py), the rest of the line kept.
@@ -59,13 +61,14 @@ def decision_record(decision: str, note: str | None, *, username: str, sub: str,
     return {'decision': decision, 'note': note, 'by_username': username, 'by_sub': sub, 'at': store.iso(now)}
 
 
-def decided_summary(record: Mapping[str, Any]) -> str:
-    """The journal line for a decision."""
+def decided_summary(record: Mapping[str, Any], *, closed: bool = False) -> str:
+    """The journal line for a decision (``closed``: an accept that completed the run at an end step)."""
     note, username = record.get('note'), record.get('by_username') or 'An admin'
     if record['decision'] == decisions.DECISION_STOP:
         text = note or 'no further action'
         return f"{CLOSED_BY_LEAD.format(username)}{text}{'' if text.endswith(('.', '!', '?')) else '.'}"
-    base = f"{DECIDED_LEAD.format(username)}{_DECIDED_VERBS[record['decision']]}"
+    verb = ACCEPTED_AT_END if closed else _DECIDED_VERBS[record['decision']]
+    base = f"{DECIDED_LEAD.format(username)}{verb}"
     return f'{base} — {note}' if note else base
 
 

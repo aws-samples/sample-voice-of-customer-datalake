@@ -305,6 +305,7 @@ class Model:
     persona_scores: list[int] = field(default_factory=lambda: [5])  # per persona round (cycled per call batch)
     persona_blocking: bool = False
     final_pass: bool = True
+    final_checklist: list[dict] = field(default_factory=list)  # the final review's checklist answer
     calls: list[dict] = field(default_factory=list)
     _persona_round: int = 0
     _persona_calls_in_round: int = 0
@@ -329,7 +330,7 @@ class Model:
         if step == 'agent_revision_brief':
             return '- Remove a step'
         if step == 'agent_final_review':
-            return json.dumps({'pass': self.final_pass, 'summary': 'ok', 'checklist': []})
+            return json.dumps({'pass': self.final_pass, 'summary': 'ok', 'checklist': self.final_checklist})
         return 'Markdown answer'
 
     def next_persona_round(self) -> None:

@@ -144,8 +144,9 @@ def _dispatch(agent: dict, run: dict, node: Node, loop_rounds: dict, fan_out: di
     agent_id, run_id = agent['agent_id'], run['run_id']
     if node.type == 'end':
         if node.params.get('status') == store.RUN_NEEDS_HUMAN:
-            return _finish(agent_id, run_id, store.RUN_NEEDS_HUMAN, f'{node.title}: the workflow asks for a human.',
-                           resume.payload(decisions.REASON_END_NODE, node))
+            # (8.00.00) a gate like the others: `_guarded` meets the AI judge there (`_at_gate`) before a person
+            raise _Finish(store.RUN_NEEDS_HUMAN, f'{node.title}: the workflow asks for a human.',
+                          resume.payload(decisions.REASON_END_NODE, node))
         return _finish(agent_id, run_id, store.RUN_COMPLETED, _completed_message(run))
     if node.type == 'start':
         raise _Finish(store.RUN_FAILED, 'The workflow loops back to its start node.')
@@ -218,12 +219,11 @@ def _carry_out(agent: dict, run: dict, graph: WorkflowGraph, call: gates.GateCal
     agent_id, run_id, record = agent['agent_id'], run['run_id'], call.record or {}
     decided = int(run.get('judge_decisions') or 0) + 1
     rounds = int(run.get('judge_rounds') or 0)
-    if call.action == decisions.DECISION_STOP or call.payload.get('reason') == decisions.REASON_BUDGET:
-        # A spent budget ends here whatever it accepts: the judge never grants more budget.
+    if call.action == decisions.DECISION_STOP or call.payload.get('reason') in gates.CLOSING_REASONS:
+        # A spent budget ends here whatever it accepts: the judge never grants more budget; an end step has no next.
         store.update_running(agent_id, run_id, {'judge': record, 'judge_decisions': decided})
-        verb = 'accepted the work as it is' if call.action == decisions.DECISION_ACCEPT else 'closed the run'
-        return _finish(agent_id, run_id, store.RUN_COMPLETED,
-                       f"The AI judge {verb}: {record.get('rationale') or ''}".strip(), decision=_judge_decision(record))
+        return _finish(agent_id, run_id, store.RUN_COMPLETED, gates.closing_line(call.action, record),
+                       decision=_judge_decision(record))
     gate = graph.node(str(call.payload.get('node_id') or ''))
     context = dict_field(run, 'context')
     loop_rounds = dict(run.get('loop_rounds') or {})

@@ -83,8 +83,13 @@ class TestThePayload:
 
         assert drive(model)['status'] == 'needs_human'
 
-        assert store.plain(run_row(seeded)['needs_human']) == {
+        # (8.00.00) the end step is a gate: the AI judge is consulted first; the owner's way of working is unreadable
+        # here (no aggregates table), so a person decides, and can only close the run.
+        needs = store.plain(run_row(seeded)['needs_human'])
+        assert isinstance(needs, dict)
+        assert {k: v for k, v in needs.items() if k != 'judge'} == {
             'reason': 'end_node', 'node_id': 'needs_human', 'node_title': 'Needs a human'}
+        assert (needs['judge']['status'], needs['judge']['applied']) == ('not_asked', 'human')
         assert agents_store.run_view(run_row(seeded))['actions'] == ['stop']
 
     def test_a_spent_budget_names_the_step(self, budget_stopped):

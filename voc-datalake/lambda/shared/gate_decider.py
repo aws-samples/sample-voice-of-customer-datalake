@@ -14,8 +14,10 @@ It is set on the workflow definition (``workflow_schema``: ``gate_decider``, kep
 ``ai_then_human``; Human-driven, an unreadable mode or no owner gets ``human``.
 
 The judge decides only the gates a person could continue or close: an exhausted loop, a failed gate with no fail
-path, and a spent budget (where it may only accept what exists or stop: it never grants more budget). An end step
-that asks for a human and a result that could not be verified always wait for a person. At most
+path, a spent budget (where it may only accept what exists or stop: it never grants more budget) and, since the
+owner's "the AI decides before a human", an end step that asks for a human (accept: the run completes with the final
+review's open objections recorded; stop: it closes; no loop, so never another round). A result that could not be
+verified always waits for a person. At most
 :data:`MAX_JUDGE_ROUNDS` ``another_round`` decisions by the judge per run; past them its recommendation waits for a
 person. An answer that does not parse is no decision: the gate waits for a person.
 """
@@ -38,7 +40,7 @@ FIELD: Final = 'gate_decider'
 
 #: The gate reasons the judge decides; the others always wait for a person.
 JUDGED_REASONS: Final = frozenset({decisions.REASON_LOOP_EXHAUSTED, decisions.REASON_NO_FAIL_PATH,
-                                   decisions.REASON_BUDGET})
+                                   decisions.REASON_BUDGET, decisions.REASON_END_NODE})
 #: ``another_round`` decisions the judge may take in one run; past them a person decides.
 MAX_JUDGE_ROUNDS: Final = 2
 #: Judge calls one run may make (its own allowance, beside the crew's budget, so a spent budget can still be
@@ -50,7 +52,7 @@ JUDGE_USERNAME: Final = 'AI judge'
 
 #: Why the run waits for a person although the option asked for the judge (the payload's ``judge.status``).
 STATUS_DECIDED: Final = 'decided'          # the judge decided (``ai``): the run went on or closed
-STATUS_RECOMMENDED: Final = 'recommended'  # the judge recommends (``ai_then_human``, or past its rounds)
+STATUS_RECOMMENDED: Final = decisions.JUDGE_RECOMMENDED  # the judge recommends (``ai_then_human``, or past its rounds)
 STATUS_NO_ANSWER: Final = 'no_answer'      # the answer did not parse, or the call failed
 STATUS_NOT_ASKED: Final = 'not_asked'      # the owner's way of working leaves the gate to a person
 
@@ -58,6 +60,8 @@ MAX_RATIONALE_CHARS: Final = 2000
 MAX_ADDRESSED: Final = 12
 MAX_ADDRESSED_CHARS: Final = decisions.MAX_OBJECTION_CHARS
 MAX_ARTIFACTS: Final = 6
+#: The final review's failed checks a record keeps as the open objections of an end step the judge accepted.
+MAX_OPEN_OBJECTIONS: Final = 12
 
 _Decision = Literal['accept', 'another_round', 'stop']
 
@@ -89,7 +93,7 @@ def applied(option: str, owner_mode: str | None) -> str:
 
 def options_for(payload: Mapping[str, Any]) -> tuple[str, ...]:
     """What the judge may decide at the gate ``payload`` names: never ``another_round`` on a spent budget (that would
-    be more budget) nor outside a loop."""
+    be more budget) nor outside a loop (an end step included)."""
     if payload.get('reason') == decisions.REASON_BUDGET:
         return decisions.DECISION_ACCEPT, decisions.DECISION_STOP
     if payload.get('reason') == decisions.REASON_LOOP_EXHAUSTED and payload.get('loop_index') is not None:
@@ -133,11 +137,13 @@ def parse_answer(raw: object, options: tuple[str, ...]) -> JudgeAnswer | None:
 
 
 def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_option: str, owner_mode: str | None,
-           evidence: Mapping[str, Any], rounds_spent: bool = False) -> dict[str, Any]:
+           evidence: Mapping[str, Any], rounds_spent: bool = False,
+           open_objections: list[str] | None = None) -> dict[str, Any]:
     """The judge's record (the needs_human payload's ``judge``, the journal event's and the run's ``judge``).
 
     ``evidence``: ``{model_id, input_tokens, output_tokens, artifacts, at}`` of the call (empty when none ran).
     ``rounds_spent``: the judge took its :data:`MAX_JUDGE_ROUNDS` ``another_round`` decisions, so it only recommends.
+    ``open_objections``: at an end step, the final review's failed checks (what an accept leaves open).
     """
     body: dict[str, Any] = {
         'by': JUDGE_BY, 'status': status, 'requested': option, 'applied': applied_option,
@@ -147,6 +153,8 @@ def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_opti
     }
     if rounds_spent:
         body['rounds_spent'] = True
+    if open_objections:
+        body['open_objections'] = [str(text)[:MAX_ADDRESSED_CHARS] for text in open_objections][:MAX_OPEN_OBJECTIONS]
     if answer is not None:
         body.update(decision=answer.decision, rationale=answer.rationale,
                     objections_addressed=list(answer.objections_addressed), confidence=answer.confidence)
@@ -154,8 +162,8 @@ def record(answer: JudgeAnswer | None, *, status: str, option: str, applied_opti
 
 
 _VIEW_KEYS: Final = ('by', 'status', 'requested', 'applied', 'owner_mode', 'rounds_spent', 'decision', 'rationale',
-                     'objections_addressed', 'confidence', 'model_id', 'input_tokens', 'output_tokens',
-                     'artifacts', 'at')
+                     'objections_addressed', 'open_objections', 'confidence', 'model_id', 'input_tokens',
+                     'output_tokens', 'artifacts', 'at')
 
 
 def view(raw: object) -> dict[str, Any] | None:

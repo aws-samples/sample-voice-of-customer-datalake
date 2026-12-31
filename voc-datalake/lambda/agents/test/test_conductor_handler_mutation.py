@@ -278,9 +278,13 @@ class TestDispatch:
 
     def test_a_needs_human_end_asks_for_a_human(self, seams):
         end = _node('end', title='Escalate', params={'status': 'needs_human'})
-        assert handler._dispatch(AGENT, _run(), end, {}, {}) == _finish_of('needs_human')
-        seams.finished('needs_human', 'Escalate: the workflow asks for a human.',
-                       {'reason': 'end_node', 'node_id': 'a', 'node_title': 'Escalate'})
+        # (8.00.00) a gate: the stop goes to `_guarded`, which meets the AI judge (`_at_gate`) before a person
+        with pytest.raises(handler._Finish) as stop:
+            handler._dispatch(AGENT, _run(), end, {}, {})
+        assert (stop.value.status, stop.value.message, stop.value.needs_human) == (
+            'needs_human', 'Escalate: the workflow asks for a human.',
+            {'reason': 'end_node', 'node_id': 'a', 'node_title': 'Escalate'})
+        seams.append_mate.assert_not_called()
 
     def test_looping_back_to_start_fails(self, seams):
         with pytest.raises(handler._Finish) as stop:

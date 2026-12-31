@@ -182,6 +182,20 @@ class TestStop:
             assert _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[0] == 200
             assert _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[0] == 409
 
+    def test_an_accept_the_judge_recommends_at_an_end_step_completes_the_run(self, lambda_context):
+        # 8.00.00: `ai_then_human` at the end step that asks for a person; the person keeps the judge's accept
+        recommended = {**END_STOP, 'judge': {'by': 'ai_judge', 'status': 'recommended', 'decision': 'accept',
+                                             'rationale': 'Minor gaps.'}}
+        with _api() as env:
+            agent_id, run_id = _needs_human_run(env, lambda_context, recommended)
+            assert _call(lambda_context, 'GET', f'/agents/{agent_id}/runs/{run_id}')[1]['run']['actions'] == [
+                'accept', 'stop']
+            status, body = _decide(lambda_context, agent_id, run_id, {'decision': 'accept', 'note': 'Ship it.'})
+            assert status == 200
+            assert (body['run']['status'], body['run']['decision']['decision']) == ('completed', 'accept')
+            env.sfn.start_execution.assert_not_called()  # nothing is left to run after an end step
+            assert _summaries(env, run_id)[-1] == 'alice decided: accept the work and complete the run — Ship it.'
+
 
 class TestResume:
     def test_accept_takes_the_lock_queues_the_run_and_starts_execution_r1(self, lambda_context):

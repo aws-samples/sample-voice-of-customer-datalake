@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from agents import judge, store
+from agents.fields import dict_field, list_field
 from agents.graph import WorkflowGraph
 from shared import agent_run_decisions as decisions
 from shared import gate_decider
@@ -32,6 +33,9 @@ from shared.tables import optional_aggregates_table
 
 #: What the conductor does after consulting: wait for a person, or carry out the judge's decision.
 WAIT: Final = 'wait'
+#: The gates where any decision the judge takes closes the run: a spent budget (never more budget) and an end step that
+#: asks for a person (nothing is left to run there).
+CLOSING_REASONS: Final = frozenset({decisions.REASON_BUDGET, decisions.REASON_END_NODE})
 
 _VERBS: Final = {
     decisions.DECISION_ACCEPT: 'accept',
@@ -66,6 +70,25 @@ def summary(record: Mapping[str, Any]) -> str:
     return 'The AI judge gave no usable answer; a person decides.'
 
 
+def closing_line(action: str, record: Mapping[str, Any]) -> str:
+    """The last line of a run the judge closed: its decision, its rationale and, when it accepted at an end step, the
+    final review's objections it leaves open (tenet 2: never silent)."""
+    verb = 'accepted the work as it is' if action == decisions.DECISION_ACCEPT else 'closed the run'
+    line = f"The AI judge {verb}: {record.get('rationale') or ''}".strip()
+    still_open = [str(text) for text in record.get('open_objections') or [] if str(text).strip()]
+    if action == decisions.DECISION_ACCEPT and still_open:
+        line += f" Open objections from the final review: {'; '.join(still_open)}."
+    return line
+
+
+def _open_objections(run: Mapping[str, Any], payload: Mapping[str, Any]) -> list[str] | None:
+    """At an end step that asks for a person, the final review's failed checks (agents/nodes/final_review.py)."""
+    if payload.get('reason') != decisions.REASON_END_NODE:
+        return None
+    review = dict_field(dict_field(dict(run), 'context'), 'final_review')
+    return [text for text in list_field(review, 'objections') if isinstance(text, str) and text.strip()]
+
+
 def consult(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[str, Any]) -> GateCall:
     """Who decides at the gate ``payload`` names, and what they decided."""
     if payload.get('reason') not in gate_decider.JUDGED_REASONS:
@@ -87,7 +110,7 @@ def consult(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[str, 
     answer = judgement.answer
     deciding = answer is not None and applied == gate_decider.AI and not rounds_spent
     record = gate_decider.record(answer, status=_status(answer, deciding), evidence=judgement.evidence,
-                                 rounds_spent=rounds_spent, **facts)
+                                 rounds_spent=rounds_spent, open_objections=_open_objections(run, payload), **facts)
     _journal(agent, run, payload, record)
     if answer is None or not deciding:
         return _wait(payload, record)

@@ -1053,7 +1053,9 @@ def decide_run(agent_id: str, run_id: str):
     table, now = _agents_table(), store.utc_now()
     record = agent_run_resume.decision_record(decision, note, username=caller.username, sub=caller.subject, now=now)
     workspace = _scope(context)
-    if decision == agent_run_decisions.DECISION_STOP:
+    # a stop, or an accept at an end step that asks for a person (nothing is left to run: it completes)
+    closes = agent_run_decisions.closes_run(run, decision)
+    if closes:
         updated = agent_run_resume.close_run(table, agent_id, run_id, record, workspace=workspace)
         if updated is None:
             raise ConflictError(RUN_ALREADY_DECIDED)
@@ -1061,7 +1063,7 @@ def decide_run(agent_id: str, run_id: str):
         agent = _stored_agent(agent_id, include_archived=True, context=context)
         _start_checks(agent, context)
         updated = _resume(table, agent, run, record, context)
-    store.append_event(table, agent_id, run_id, 'decision', agent_run_resume.decided_summary(record),
+    store.append_event(table, agent_id, run_id, 'decision', agent_run_resume.decided_summary(record, closed=closes),
                        now=now, role='system', workspace=workspace)
     logger.info('Agent run decided', extra={'agent_id': agent_id, 'run_id': run_id, 'decision': decision})
     return {'run': store.run_view(updated)}

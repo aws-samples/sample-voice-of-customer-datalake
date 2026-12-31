@@ -992,7 +992,7 @@ A run ends `needs_human` — and writes, in the same update as the status, a `ne
 |---|---|---|
 | `loop_exhausted` | a loop's review failed its last round (`loop_index`, `max_rounds`, the last verdicts) | `accept`, `another_round`, `stop` |
 | `no_fail_path` | a review failed and the workflow has no failing arrow from it (no loop, so no `another_round`) | `accept`, `stop` |
-| `end_node` | the run reached an end step whose status is `needs_human` | `stop` |
+| `end_node` | the run reached an end step whose status is `needs_human` | `stop` (also `accept` when the AI judge recommends it, below: it completes the run, nothing is left to run) |
 | `budget` | the run spent its model-call budget | `stop` |
 | `verification` | a step's claimed result could not be verified | `stop` |
 
@@ -1055,8 +1055,18 @@ verdicts and decisions), the agent's instructions and the workflow's goal (its n
 
 **Rules, all enforced in the conductor:**
 
-- **Which gates.** `loop_exhausted`, `no_fail_path` and `budget`. An end step that asks for a human and a result that
-  could not be verified always wait for a person.
+- **Which gates.** `loop_exhausted`, `no_fail_path`, `budget` and (owner: the AI decides before a human) `end_node`,
+  the end step a workflow sends a failed final review to ("Needs a human" in "Reviews → Prototype"). A result that
+  could not be verified always waits for a person.
+- **At an end step** the judge also reads the final review's verdict, its summary and the checks it failed (the final
+  review keeps them as `final_review.objections`, `agents/nodes/final_review.py`), beside the documents, and is offered
+  `accept` and `stop` only (no loop to return to). `accept` completes the run: the decision is recorded as at the other
+  gates, the final review's failed checks go on the judge record as `open_objections`, and the run's last line names
+  them ("The AI judge accepted the work as it is: … Open objections from the final review: …."). `stop` closes it with
+  the judge's reason. With `ai_then_human` the run waits with the recommendation; when it is `accept`, the person is
+  offered `accept` beside `stop` (pre-selected), which completes the run with no new execution
+  (`agent_run_decisions.closes_run`; journal "… decided: accept the work and complete the run"). `human` and a
+  Human-driven owner: unchanged (`stop` only).
 - **A spent budget** is never another round: the judge is offered `accept` (close the run with the work as it is) and
   `stop` only, and either closes the run. Its call is not the crew's: each run has its own judge allowance of 4 calls
   (`judge_calls`; every one also counted in `model_calls` and the agent's month), so a spent budget can still be
@@ -1072,7 +1082,8 @@ verdicts and decisions), the agent's instructions and the workflow's goal (its n
 
 **Evidence (tenet 2).** Every judge call writes a `decision` event carrying `judge`: `{by: 'ai_judge', status:
 decided|recommended|no_answer|not_asked, requested, applied, owner_mode, rounds_spent?, decision, rationale,
-objections_addressed, confidence, model_id, input_tokens, output_tokens, artifacts: [{type, document_id, read, sha256,
+objections_addressed, open_objections? (an end step: the final review's failed checks), confidence, model_id,
+input_tokens, output_tokens, artifacts: [{type, document_id, read, sha256,
 chars}], at}` (`sha256`: the first 16 hex characters of the exact text it judged). The same record is the run's `judge`
 (the run view's `judge`, with `judge_decisions`, the gates it decided) and, on a run that waits, `needs_human.judge`
 (also for `not_asked`: which option applied, and why a person decides). A run the judge completed says so in its last

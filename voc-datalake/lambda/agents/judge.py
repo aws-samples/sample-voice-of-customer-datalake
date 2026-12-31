@@ -31,6 +31,7 @@ from agents import artifacts, context_blocks, llm, principal, store
 from agents.conductor.planning import objections_text
 from agents.fields import dict_field, list_field
 from agents.graph import WorkflowGraph
+from shared import agent_run_decisions as decisions
 from shared import gate_decider
 from shared.converse import BedrockThrottlingError
 from shared.logging import logger
@@ -47,13 +48,16 @@ MAX_HISTORY_CHARS: Final = 12_000
 MAX_INSTRUCTIONS_CHARS: Final = 8000
 #: The workflow's goal as WorkflowGraph keeps it (its name, 120, and description, 2,000) with the block's labels.
 MAX_GOAL_CHARS: Final = 2200
+#: The final review's verdict at an end step: its summary (400) and its failed checks (8 of 400) with their labels.
+MAX_FINAL_REVIEW_CHARS: Final = 4000
 #: What the history and objection blocks add to their text (their headings).
 _HEADING_CHARS: Final = 40
 #: The call failures that are no answer (the gate waits for a person), never a failed run.
 _CALL_FAILURES: Final = (BedrockThrottlingError, ClientError, BotoCoreError, NoModelAvailable, WorkspaceTokenCapReached)
 
 _DECISION_MEANINGS: Final = {
-    'accept': 'accept the work as it is and go on past the gate (or, when the budget is spent, close the run with it)',
+    'accept': 'accept the work as it is and go on past the gate (or, when the budget is spent or the gate is an end '
+              'step, complete the run with it, its open objections recorded)',
     'another_round': 'run the loop once more: revise, then review again',
     'stop': 'close the run with no further work',
 }
@@ -128,6 +132,18 @@ def _gate_text(payload: Mapping[str, Any], options: tuple[str, ...]) -> str:
     return '\n'.join(lines)
 
 
+def _final_review_text(context: Mapping[str, Any], payload: Mapping[str, Any]) -> str:
+    """At an end step that asks for a person: the final review's verdict, its summary and the checks it failed."""
+    review = dict_field(dict(context), 'final_review')
+    if payload.get('reason') != decisions.REASON_END_NODE or not review:
+        return ''
+    verdict = 'passed' if review.get('pass') is True else 'failed'
+    failed = [f'- {text}' for text in list_field(review, 'objections') if isinstance(text, str)]
+    text = f"Final review: {verdict}. {review.get('summary') or ''}".strip()
+    text += '\nChecks it failed:\n' + ('\n'.join(failed) if failed else 'none named')
+    return context_blocks.wrap('artifact', text, MAX_FINAL_REVIEW_CHARS)
+
+
 def build_prompt(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[str, Any],
                  options: tuple[str, ...], texts: dict[str, str | None]) -> str:
     """The judge's prompt: the gate, the agent's instructions, the goal, the objections and the history first, then
@@ -140,6 +156,7 @@ def build_prompt(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[
         context_blocks.wrap('conductor_message', f'Agent instructions:\n{instructions}\n\nWorkflow goal:\n{graph.goal}',
                             MAX_INSTRUCTIONS_CHARS + MAX_GOAL_CHARS),
         context_blocks.wrap('artifact', 'Open objections:\n' + (objections_text(verdicts) or 'none'), 6000),
+        _final_review_text(context, payload),
         context_blocks.wrap('artifact', 'History of the rounds:\n' + (_history(str(run.get('run_id'))) or 'none'),
                             MAX_HISTORY_CHARS + _HEADING_CHARS),
     )
