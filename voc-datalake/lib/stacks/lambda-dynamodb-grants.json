@@ -323,8 +323,7 @@
       "grants": {
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem",
-          "dynamodb:PutItem",
-          "dynamodb:UpdateItem"
+          "dynamodb:PutItem"
         ],
         "VocCoreStack/FeatureRequestsTable08A3D6C3": [
           "dynamodb:BatchGetItem",
@@ -927,7 +926,8 @@
           "dynamodb:ConditionCheckItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
-          "dynamodb:Query"
+          "dynamodb:Query",
+          "dynamodb:UpdateItem"
         ],
         "VocCoreStack/RadarTableA2D64F1A": [
           "dynamodb:BatchGetItem",
@@ -1249,6 +1249,25 @@
           "dynamodb:GetItem"
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
+          "dynamodb:GetItem"
+        ]
+      },
+      "any_table": []
+    },
+    "VocCoreStack/CustomMessageLambdaServiceRoleCE5D926E": {
+      "entries": [
+        {
+          "file": "lambda/auth/user_messages.py",
+          "handler": "handler"
+        }
+      ],
+      "tables": {
+        "AGGREGATES_TABLE": [
+          "VocCoreStack/AggregatesTable0F8EFB12"
+        ]
+      },
+      "grants": {
+        "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:GetItem"
         ]
       },
@@ -1922,6 +1941,9 @@
         }
       ],
       "tables": {
+        "AGENTS_TABLE": [
+          "VocCoreStack/AgentsTable78E0948F"
+        ],
         "AGGREGATES_TABLE": [
           "VocCoreStack/AggregatesTable0F8EFB12"
         ],
@@ -1933,12 +1955,14 @@
         ]
       },
       "grants": {
+        "VocCoreStack/AgentsTable78E0948F": [
+          "dynamodb:GetItem"
+        ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
           "dynamodb:BatchGetItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
-          "dynamodb:Scan",
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/FeedbackTableF528636C": [
