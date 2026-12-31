@@ -1,12 +1,15 @@
 """A feedback selection's subcategory pairs (shared/subcategory_scope.py, 8.00.00): an agent's ``scope.subcategories``
 carried to the persona, research and document jobs, so they read the subcategories it declares, never the whole
 category; checked at the route, applied to every row of the job's read (``ItemFilters.subcategory_pairs``)."""
+import boto3
+import moto
 import pytest
 
 from shared import api
 from shared.document_feedback import document_feedback_filters, validated_feedback_lists
 from shared.exceptions import ValidationError
-from shared.feedback import context_query_args
+from shared.feedback import context_query_args, feedback_context_exists, get_feedback_context
+from shared.feedback_partitions import category_partition, date_partition, feedback_id_partition
 from shared.item_filters import ItemFilters
 from shared.subcategory_scope import (
     MAX_PAIR_TEXT_CHARS,
@@ -15,6 +18,7 @@ from shared.subcategory_scope import (
     subcategory_selection,
     validate_subcategory_pairs,
 )
+from shared.timestamps import now_iso
 
 LATE = {'category': 'delivery', 'name': 'late'}
 LOST = {'category': 'delivery', 'name': 'lost'}
@@ -84,3 +88,41 @@ def test_a_document_s_pairs_are_checked_with_its_lists_and_reach_its_filters():
     assert document_feedback_filters({})['subcategories'] == []
     with pytest.raises(ValidationError, match='feedback_subcategories'):
         validated_feedback_lists({'feedback_subcategories': [{'category': 'delivery'}]})
+
+
+class TestAJobReadOnAProjectingTable:
+    """8.00.00 review (metrics-feedback-05): the pool's rows are projected (``POOL_FIELDS``) before the pairs judge
+    them, so the projection carries ``subcategory``; in moto, which applies the projection, a pair-scoped read finds
+    its subcategory's reviews, and the pre-check says so."""
+
+    @pytest.fixture
+    def table(self):
+        with moto.mock_aws():
+            full = {'ProjectionType': 'ALL'}
+            names = ('pk', 'sk', 'gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi4pk')
+            created = boto3.resource('dynamodb', region_name='us-east-1').create_table(
+                TableName='feedback', BillingMode='PAY_PER_REQUEST',
+                KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
+                AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'} for name in names],
+                GlobalSecondaryIndexes=[
+                    {'IndexName': f'gsi{n}-{label}', 'Projection': full, 'KeySchema': [
+                        {'AttributeName': f'gsi{n}pk', 'KeyType': 'HASH'},
+                        {'AttributeName': f'gsi{n}sk', 'KeyType': 'RANGE'}]}
+                    for n, label in ((1, 'by-date'), (2, 'by-category'))
+                ] + [{'IndexName': 'gsi4-by-feedback-id', 'Projection': full,
+                      'KeySchema': [{'AttributeName': 'gsi4pk', 'KeyType': 'HASH'}]}])
+            at = now_iso()
+            day = at[:10]
+            for word, subcategory in (('late-one', 'late'), ('lost-one', 'lost')):
+                created.put_item(Item={
+                    'pk': 'SOURCE#web', 'sk': f'FEEDBACK#{word}', 'feedback_id': word, 'date': day,
+                    'gsi1pk': date_partition(None, day), 'gsi1sk': f'{at}#{word}',
+                    'gsi2pk': category_partition(None, 'delivery'), 'gsi2sk': f'{at}#{word}',
+                    'gsi4pk': feedback_id_partition(None, word), 'source_platform': 'web', 'category': 'delivery',
+                    'subcategory': subcategory, 'sentiment_label': 'negative', 'original_text': word})
+            yield created
+
+    def test_the_pairs_subcategory_s_reviews_are_read_and_the_rest_of_its_category_is_not(self, table):
+        filters = {'days': 1, 'categories': ['delivery'], 'subcategories': [LATE]}
+        assert [item['feedback_id'] for item in get_feedback_context(table, filters, workspace=None)] == ['late-one']
+        assert feedback_context_exists(table, filters, workspace=None) is True

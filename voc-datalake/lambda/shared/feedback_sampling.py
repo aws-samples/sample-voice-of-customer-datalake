@@ -62,12 +62,12 @@ POOL_MAX_ROWS: Final = 50_000
 
 # What a pool row carries: the table keys the sample is fetched by, the ids and
 # dates, and every field a filter or the category scope reads (sources, channel,
-# category, sentiment, dims, tags, rating). `gsi5-by-channel` projects all of them.
+# category and (8.00.00) subcategory, sentiment, dims, tags, rating). `gsi5-by-channel` projects all of them.
 # Plus the `usefulness` band, the sample's tiebreaker (`sample_evenly`): the channel
 # index does not project it, so a channel pool reads it from the table (`_with_bands`).
 POOL_FIELDS: Final = (
     'pk', 'sk', 'feedback_id', 'date', 'source_created_at', 'source_platform', 'source_channel',
-    'category', 'sentiment_label', 'dimensions', 'tags', 'rating', USEFULNESS_FIELD,
+    'category', 'subcategory', 'sentiment_label', 'dimensions', 'tags', 'rating', USEFULNESS_FIELD,
 )
 
 
