@@ -14,10 +14,12 @@ from typing import Any
 import pytest
 from boto3.dynamodb.conditions import Key
 
+from engineering.budget_holds import flow_month, hold_key, run_month
+from engineering.runtime import run_caps_raise
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.learn_now import learn_now
 from engineering.runtime.run_caps_raise import parse, raise_caps
-from engineering.runtime.runs import RunCaps, RunStore, run_pk
+from engineering.runtime.runs import RunCaps, RunStore, hard_capped, run_pk
 from engineering.runtime.test.conftest import RUN
 from engineering.spend import MICROVM, Usage, Where, ledger_updates
 
@@ -92,6 +94,81 @@ def test_with_the_hard_cap_on_a_raise_never_passes_what_the_flow_has_left_this_m
     with pytest.raises(RuntimeRefused, match='hard cap is on'):
         raise_caps(runs, _ask(max_cost_usd=6.0), hard_cap_on=lambda: True, now=NOW + 60)
     assert raise_caps(runs, _ask(max_cost_usd=6.0), hard_cap_on=lambda: False, now=NOW + 60)['status'] == 'raised'
+
+
+OTHER = '01JD3R4NZXQ7Y2W8K4M6P9T0ZZ'
+
+
+def _start_held(runs: RunStore, run_id: str, cap: float) -> None:
+    """``run_id`` started under the hard cap on a $100 flow, capped at ``cap`` and holding it."""
+    caps = hard_capped(RunCaps(max_tasks=5, max_cost_usd=cap), budget_usd=100.0, flow=FLOW, run_id=run_id,
+                       table=runs.table, now=NOW)
+    runs.start(run_id, caps=caps, now=NOW, flow=FLOW, budget_usd=100.0)
+
+
+def _held_runs(table: Any) -> RunStore:
+    """(8.00.00 review, engineering-14) A $100 flow whose two runs started under the hard cap hold $50 each; RUN spent
+    its $50 and waits at its budget."""
+    runs = RunStore(table)
+    for run_id in (RUN, OTHER):
+        _start_held(runs, run_id, 50.0)
+    table.meta.client.transact_write_items(TransactItems=ledger_updates(
+        table.name, datetime.fromtimestamp(NOW, UTC), Where(RUN, 'fixer-1', FLOW), {MICROVM: Usage(usd=Decimal('50'))}))
+    # (its agent's priced total, what runs.spend reads, beside the flow's month the ledger write moved)
+    table.put_item(Item={'pk': run_pk(RUN), 'sk': 'AGENT#fixer-1', 'cost_usd': Decimal('50')})
+    return runs
+
+
+def test_a_raise_under_the_hard_cap_counts_the_other_runs_holds(aws: tuple[Any, Any]) -> None:
+    table = aws[1]
+    runs = _held_runs(table)
+    # (before the fix the ceiling read $50 spent + $50 left = $100, as if OTHER's $50 hold were not there)
+    with pytest.raises(RuntimeRefused, match=r'may reach \$50\.00'):
+        raise_caps(runs, _ask(max_cost_usd=100.0), hard_cap_on=lambda: True, now=NOW + 60)
+    assert _logs(table) == []
+    assert flow_month(table, run_month(NOW), FLOW).held == Decimal('100')
+
+
+def test_a_raise_under_the_hard_cap_raises_the_runs_hold_with_its_cap(aws: tuple[Any, Any]) -> None:
+    table = aws[1]
+    runs = RunStore(table)
+    _start_held(runs, RUN, 20.0)
+    assert raise_caps(runs, _ask(max_cost_usd=60.0), hard_cap_on=lambda: True, now=NOW + 60)['status'] == 'raised'
+    month = run_month(NOW)
+    assert flow_month(table, month, FLOW).held == Decimal('60')
+    row = table.get_item(Key=hold_key(month, FLOW, RUN))['Item']
+    assert (row['status'], row['amount_usd'], row['raised_by']) == ('held', Decimal('60'), 'admin-sub')
+    # A start beside it now sees $40 left, not $80.
+    other = hard_capped(RunCaps(max_tasks=5), budget_usd=100.0, flow=FLOW, run_id=OTHER, table=table, now=NOW + 120)
+    assert other.max_cost_usd == 40.0
+
+
+def test_a_raise_of_a_run_that_held_nothing_holds_its_new_cap(aws: tuple[Any, Any]) -> None:
+    table = aws[1]
+    runs = _runs(table, cost=2.0, budget=40.0)   # (started before the hard cap was on: no hold)
+    raise_caps(runs, _ask(max_cost_usd=6.0), hard_cap_on=lambda: True, now=NOW + 60)
+    month = run_month(NOW)
+    assert flow_month(table, month, FLOW).held == Decimal('6')
+    assert table.get_item(Key=hold_key(month, FLOW, RUN))['Item']['status'] == 'held'
+
+
+def test_a_raise_that_races_another_hold_is_refused_and_writes_nothing(
+        aws: tuple[Any, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    table = aws[1]
+    runs = RunStore(table)
+    _start_held(runs, RUN, 20.0)
+    read = run_caps_raise._month_hold
+
+    def then_another_start(*args: Any) -> Any:
+        found = read(*args)
+        hard_capped(RunCaps(max_tasks=5, max_cost_usd=10.0), budget_usd=100.0, flow=FLOW, run_id=OTHER, table=table,
+                    now=NOW)
+        return found
+    monkeypatch.setattr(run_caps_raise, '_month_hold', then_another_start)
+    with pytest.raises(RuntimeRefused, match='changed meanwhile'):
+        raise_caps(runs, _ask(max_cost_usd=60.0), hard_cap_on=lambda: True, now=NOW + 60)
+    assert _logs(table) == []
+    assert flow_month(table, run_month(NOW), FLOW).held == Decimal('30')
 
 
 @pytest.mark.parametrize('event', [{'run_id': RUN, 'actor': 'admin-sub', 'reason': 'Why', 'max_cost_usd': -1},

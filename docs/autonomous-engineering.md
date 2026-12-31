@@ -905,7 +905,9 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
   and the run goes to a person. Since 8.00.00 (G204) an administrator may raise its caps from the run's page (`POST
   /agents/engineering/<run_id>/caps` `{max_cost_usd?, max_tokens?, reason}`, through voc-engineering-start's
   `raise_caps`, `runtime/run_caps_raise.py`): only up, never past the deployment's own caps (`-c engineeringRunCapUsd`,
-  `-c engineeringRunTokenCap`) and, with the hard cap on, never past what the flow has left this month; recorded with
+  `-c engineeringRunTokenCap`) and, with the hard cap on, never past what the flow has left this month after its other
+  live runs' holds (the run's own hold raised to the new cap in the same transaction, so a start beside it sees it;
+  8.00.00 review); recorded with
   who, when, before, after and why on the run's `RUNLOG#…#caps_raised#…` row and in the engineering audit; then the
   run's Resume goes on. An open wait is outside every
   clock: held (no CPU), woken for a signal or its end, after 45 minutes checkpointed and held without a session.

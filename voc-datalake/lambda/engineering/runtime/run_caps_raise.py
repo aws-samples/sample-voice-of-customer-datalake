@@ -9,30 +9,38 @@ refused while it is past (supervisor.py ``_may_resume``). Here a person raises t
 - never past the deployment's: the Agents API holds each to the deployment's own caps (``-c engineeringRunCapUsd``,
   ``-c engineeringRunTokenCap``, shared/engineering_agent_runs.py ``run_caps``) before it asks;
 - with the administrators' hard cap on (engineering/settings.py) and the run's flow budgeted, never past what is left
-  of the flow's month for it: what the run spent already plus what the flow has left (runs.py ``hard_capped``'s rule,
-  read again now), so a raise never takes the flow past its monthly budget;
+  of the flow's month for it (runs.py ``hard_capped``'s rule, read again now, on the month its start held in): what
+  the run spent already, plus the budget less what the flow spent and what its live runs hold, the run's own hold
+  aside (engineering/budget_holds.py; 8.00.00 review: the holds were not counted before, so a raised run beside other
+  held runs could take the flow past its budget). The run's hold is raised to the new cap in the same transaction
+  (its ``HOLD#<flow>#<run>`` row, and the flow's ``held_usd`` by the difference, conditional on the holds' version
+  read: a start or raise racing it refuses this one, nothing written), and a run that held nothing gets a hold of
+  its new cap, so every later start sees it;
 - on a live run only (not ended); recorded with who, when, the caps before and after and the person's reason on a
   create-only ``RUNLOG#…#caps_raised#…`` row in the run's partition, then META's caps changed in one transaction,
   conditional on the caps it read (a raise racing another is refused, nothing written).
 
-Answers ``{run_id, status: "raised", caps, was}``. The start function's role writes the run's rows already
-(engineering-start.ts ``StartRunRows``): no grant is added. Nothing resumes the run here: the person resumes it.
+Answers ``{run_id, status: "raised", caps, was}``. The start function's role writes the run's rows and the holds
+already (engineering-start.ts ``StartRunRows``, ``StartBudgetHold``): no grant is added. Nothing resumes the run here: the person resumes it.
 """
 from __future__ import annotations
 
 import math
 import secrets
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from engineering.budget_holds import RELEASED, flow_month, hold_key, run_month
 from engineering.runtime.interface import RuntimeRefused
-from engineering.runtime.runs import RunStore, meta_key, run_pk, utc
-from engineering.spend import flow_month_usd, month_of
+from engineering.runtime.runs import Run, RunStore, meta_key, run_pk, utc
+from engineering.spend import flow_total_key, keyable
+from shared.aws import consistent_item
 from shared.engineering_people import ENDED
+from shared.held_messages import HELD
 
 __all__ = ['ACTION', 'parse', 'raise_caps']
 
@@ -89,12 +97,59 @@ def _above(new: float | None, old: float | None, what: str) -> None:
         raise RuntimeRefused(f'the run\'s {what} cap is {old:g} already: a raise is above it')
 
 
-def _month_ceiling(runs: RunStore, run: Any, spent: float, now: int) -> Decimal | None:
-    """What the run's cost cap may reach under the hard cap: its own spend plus what its flow has left this month."""
-    if run.budget_usd is None or not run.flow:
+@dataclass(frozen=True)
+class MonthHold:
+    """The run's place on its flow's month under the hard cap, as read for a raise: the month its start held in, the
+    holds' version, the run's own live hold (0 without one) and what its cost cap may reach."""
+
+    month: str
+    rev: int
+    own: Decimal
+    ceiling: Decimal
+
+
+def _month_hold(runs: RunStore, run: Run, spent: float) -> MonthHold | None:
+    """What the run's cost cap may reach under the hard cap: its own spend plus the flow's budget less what the flow
+    spent and what its live runs hold, its own hold aside (a live run's spend is in both). None for a run with no
+    budget or no flow its totals key by."""
+    if run.budget_usd is None or not keyable(run.flow):
         return None
-    month_spent = flow_month_usd(runs.table, month_of(utc(now)), run.flow)
-    return Decimal(str(spent)) + max(Decimal(str(run.budget_usd)) - month_spent, Decimal(0))
+    month = run_month(run.started_at)
+    state = flow_month(runs.table, month, run.flow)
+    found = consistent_item(runs.table, hold_key(month, run.flow, run.run_id))
+    own = Decimal(str(found.get('amount_usd', 0))) if found is not None and found.get('status') == HELD else Decimal(0)
+    left = Decimal(str(run.budget_usd)) - state.spent - state.held + own
+    return MonthHold(month, state.rev, own, Decimal(str(spent)) + max(left, Decimal(0)))
+
+
+def _hold_items(table: Any, run: Run, held: MonthHold, cap: Decimal, *, actor: str, at: str,
+                epoch: int) -> list[dict[str, Any]]:
+    """The raise's writes of the hold: the flow's ``held_usd`` up by the difference (on the holds' version read) and
+    the run's hold row at the new cap (on the amount read; created when the run held nothing)."""
+    revision = {':rev': held.rev} if held.rev else {}
+    total = {'TableName': table.name, 'Key': flow_total_key(held.month, run.flow),
+             'UpdateExpression': 'ADD held_usd :delta SET hold_rev = :next, hold_at = :at, hold_by = :by',
+             'ConditionExpression': 'hold_rev = :rev' if held.rev else 'attribute_not_exists(hold_rev)',
+             'ExpressionAttributeValues': {':delta': cap - held.own, ':next': held.rev + 1, ':at': at, ':by': actor,
+                                           **revision}}
+    key = hold_key(held.month, run.flow, run.run_id)
+    if held.own:
+        hold = {'TableName': table.name, 'Key': key,
+                'UpdateExpression': 'SET amount_usd = :amount, raised_at = :at, raised_by = :by',
+                'ConditionExpression': '#status = :held AND amount_usd = :own',
+                'ExpressionAttributeNames': {'#status': 'status'},
+                'ExpressionAttributeValues': {':amount': cap, ':at': at, ':by': actor, ':held': HELD,
+                                              ':own': held.own}}
+    else:
+        hold = {'TableName': table.name, 'Key': key,
+                'UpdateExpression': ('SET #status = :held, amount_usd = :amount, run_id = :run, flow = :flow, '
+                                     'held_at = :at, held_epoch = :epoch, held_by = :by REMOVE released_at, released_by'),
+                'ConditionExpression': 'attribute_not_exists(sk) OR #status = :released',
+                'ExpressionAttributeNames': {'#status': 'status'},
+                'ExpressionAttributeValues': {':held': HELD, ':released': RELEASED, ':amount': cap,
+                                              ':run': run.run_id, ':flow': run.flow, ':at': at, ':epoch': epoch,
+                                              ':by': actor}}
+    return [{'Update': total}, {'Update': hold}]
 
 
 def raise_caps(runs: RunStore, request: Raise, *, hard_cap_on: Callable[[], bool], now: int) -> dict[str, Any]:
@@ -108,11 +163,13 @@ def raise_caps(runs: RunStore, request: Raise, *, hard_cap_on: Callable[[], bool
     _above(request.max_cost_usd, was.max_cost_usd, 'cost')
     _above(None if request.max_tokens is None else float(request.max_tokens),
            None if was.max_tokens is None else float(was.max_tokens), 'token')
+    held = None
     if request.max_cost_usd is not None and hard_cap_on():
-        ceiling = _month_ceiling(runs, run, runs.spend(request.run_id)[1], now)
-        if ceiling is not None and Decimal(str(request.max_cost_usd)) > ceiling:
-            raise RuntimeRefused(f'the hard cap is on: the run may reach ${ceiling:,.2f}, what it spent plus what its '
-                                 'flow has left this month; raise the flow\'s budget first')
+        held = _month_hold(runs, run, runs.spend(request.run_id)[1])
+        if held is not None and Decimal(str(request.max_cost_usd)) > held.ceiling:
+            raise RuntimeRefused(f'the hard cap is on: the run may reach ${held.ceiling:,.2f}, what it spent plus what '
+                                 'its flow has left this month after its other runs\' holds; raise the flow\'s budget '
+                                 'first')
     cost = was.max_cost_usd if request.max_cost_usd is None else request.max_cost_usd
     tokens = was.max_tokens if request.max_tokens is None else request.max_tokens
     at = utc(now).isoformat().replace('+00:00', 'Z')
@@ -123,14 +180,18 @@ def raise_caps(runs: RunStore, request: Raise, *, hard_cap_on: Callable[[], bool
     changes = {name: (new, old) for name, new, old in (
         ('max_cost_usd', None if cost is None else str(cost), None if was.max_cost_usd is None else str(was.max_cost_usd)),
         ('max_tokens', tokens, was.max_tokens)) if new != old}
-    _write(runs.table, request.run_id, {k: v for k, v in log.items() if v is not None}, changes)
+    holds = [] if held is None or cost is None else _hold_items(
+        runs.table, run, held, Decimal(str(cost)), actor=request.actor, at=at, epoch=now)
+    _write(runs.table, request.run_id, {k: v for k, v in log.items() if v is not None}, changes, holds)
     return {'run_id': request.run_id, 'status': 'raised', 'caps': {'max_cost_usd': cost, 'max_tokens': tokens},
             'was': {'max_cost_usd': was.max_cost_usd, 'max_tokens': was.max_tokens}}
 
 
-def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str, tuple[Any, Any]]) -> None:
-    """The log row (create-only) and META's changed caps, each conditional on the value read, on a run not ended, in
-    one transaction; a transaction cancelled by a condition is the person's refusal, nothing written."""
+def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str, tuple[Any, Any]],
+           holds: Sequence[Mapping[str, Any]] = ()) -> None:
+    """The log row (create-only), META's changed caps, each conditional on the value read, on a run not ended, and
+    the hold's writes (``_hold_items``), in one transaction; a transaction cancelled by a condition is the person's
+    refusal, nothing written."""
     ended = sorted(ENDED)
     values: dict[str, Any] = {f':e{i}': status for i, status in enumerate(ended)}
     sets, conditions = [], ['attribute_exists(pk)', f'NOT (#status IN ({", ".join(values)}))']
@@ -145,7 +206,8 @@ def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str
             {'Put': {'TableName': table.name, 'Item': dict(log), 'ConditionExpression': 'attribute_not_exists(sk)'}},
             {'Update': {'TableName': table.name, 'Key': meta_key(run_id),
                         'UpdateExpression': 'SET ' + ', '.join(sets), 'ConditionExpression': ' AND '.join(conditions),
-                        'ExpressionAttributeNames': {'#status': 'status'}, 'ExpressionAttributeValues': values}}])
+                        'ExpressionAttributeNames': {'#status': 'status'}, 'ExpressionAttributeValues': values}},
+            *holds])
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
             raise RuntimeRefused('the run\'s caps or state changed meanwhile: read it again') from error
