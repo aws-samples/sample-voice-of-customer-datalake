@@ -405,7 +405,8 @@ class TestConverseChain:
 
         # Second call should have the first result injected
         second_call = mock_converse.call_args_list[1]
-        assert second_call.kwargs['prompt'] == 'Continue from: First output'
+        # (8.00.00) the step's whole user prompt is its cache prefix (its retries and continuations repeat it)
+        assert second_call.kwargs['cache_prefix'] + second_call.kwargs['prompt'] == 'Continue from: First output'
 
     @patch('shared.converse.converse_detailed')
     def test_calls_progress_callback(self, mock_converse):

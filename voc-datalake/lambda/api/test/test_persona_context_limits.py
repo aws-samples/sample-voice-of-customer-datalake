@@ -654,7 +654,8 @@ class TestTheChainDoesNotAccumulateContext:
         seen = []
 
         def fake_converse(prompt, **kwargs):
-            seen.append(prompt)
+            # (8.00.00) the model reads cache_prefix + prompt (one request, the prefix first: chain_step_request)
+            seen.append(f"{kwargs.get('cache_prefix', '')}{prompt}")
             return ConverseResult(text=f"output-of-{kwargs.get('step_name')}")
 
         steps = [
