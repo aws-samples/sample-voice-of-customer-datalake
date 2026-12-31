@@ -12,19 +12,18 @@ create-only audit row before the change (``judgement_fable.on`` or ``judgement_f
 workspace its ``workspace_id``; the deployment's in ``AUDIT#engineering``, a workspace's in its own settings partition,
 shared/engineering_settings_view.py ``audit_key``), and a ``failed`` row when the change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
 the deployment runs it (``aws_review``), the listed Fable on Kiro, or why it can't apply. 404 while the engineering
-agents are off.
+agents are off. The engineering package is imported where a route needs it (8.00.00 review), so this module loads in
+a bundle without it (``-c engineeringAgents=false``: api/agents_handler.py imports it in every build).
 """
 from __future__ import annotations
 
 import secrets as _token
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
-from engineering import judgement_fable
-from engineering.runtime import harness_switch
 from shared import engineering_kiro_key as kiro_key
 from shared.agents_store import require_agents_table as _agents_table
 from shared.engineering_gate import require_engineering_admin_name
@@ -36,6 +35,9 @@ from shared.logging import logger, tracer
 from shared.request_body import json_object_body
 from shared.ws_repo import WorkspaceScope
 
+if TYPE_CHECKING:
+    from engineering import judgement_fable
+
 __all__ = ['app', 'stored_setting']
 
 app = Router()
@@ -45,7 +47,9 @@ def _seats(table: Any) -> dict[str, dict[str, Any]]:
     """What turning the setting on does for each seat here (``judgement_fable.applied`` as if on), on the one env built
     for the request (``model_choices.request_env``: the retention record read from its parameter, as every Agents API
     reader of it does), so the seats show what a start would run."""
+    from engineering import judgement_fable
     from engineering.model_choices import request_env
+    from engineering.runtime import harness_switch
 
     env = request_env()
     on_kiro = judgement_fable.SEATS & harness_switch.kiro_roles(env.get(harness_switch.HARNESS_ENV))
@@ -60,6 +64,8 @@ def stored_setting(table: Any, *, workspace: WorkspaceScope | None = None) -> ju
     """The setting as stored in voc-agents (off when never set), the deployment's or (``workspace``) the workspace's
     own; the card's answer and readiness's run models (api/agents_handler.py ``_readiness_settings``, 7.617.00) read
     it. A failed read raises (ClientError)."""
+    from engineering import judgement_fable
+
     return judgement_fable.read_setting(read_setting(table, 'engineering', judgement_fable.SETTING_SK, workspace))
 
 
@@ -70,6 +76,8 @@ def _workspace(*, fresh: bool) -> WorkspaceScope | None:
 
 def _save(table: Any, item: dict[str, Any], workspace: WorkspaceScope | None, at: str) -> None:
     """The setting's row: the deployment's put as before, a workspace's through its view with its registry row."""
+    from engineering import judgement_fable
+
     key = setting_key('engineering', judgement_fable.SETTING_SK, workspace)
     if workspace is None:
         table.put_item(Item={**key, **item})
@@ -109,6 +117,8 @@ def get_judgement_fable():
 @tracer.capture_method(capture_response=False)
 def put_judgement_fable():
     """``{on: bool}`` → the setting, set and audited; 400 for any other body."""
+    from engineering import judgement_fable
+
     by = require_engineering_admin_name(app.current_event.raw_event)
     body = json_object_body(app)
     if set(body) != {'on'} or not isinstance(body['on'], bool):
