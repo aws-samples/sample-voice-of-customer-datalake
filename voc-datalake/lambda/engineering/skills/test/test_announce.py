@@ -6,14 +6,15 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 
 import pytest
+from botocore.exceptions import ClientError
 
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.bus.publish import PublishError
 from engineering.bus.schema import Message, parse
 from engineering.bus.senders import judge
 from engineering.knowledge.store import Actor
-from engineering.skills.announce import NO_BUS, NO_RUN, NOT_A_PARTY, NOT_REACHED, say_decision
-from engineering.skills.model import Reason, SkillContent
+from engineering.skills.announce import NO_BUS, NO_RUN, NOT_A_PARTY, NOT_REACHED, UNREAD_RUN, say_decision
+from engineering.skills.model import Reason, SkillContent, SkillError
 from engineering.skills.store import Change, SkillStore, SkillVersion
 from engineering.skills.test.fixtures import RUN, content, stricter
 
@@ -77,6 +78,26 @@ def test_a_rollback_is_said_to_the_run_of_the_version_it_replaced(store: SkillSt
     bus = Bus()
     said = say_decision(bus, rolled.announcement, rolled.version, by='admin-sub-1', version_of=_version_of(store))
     assert (said.published, said.run_id, bus.sent[0].type) == (True, RUN, 'skill.rolled_back')
+
+
+@pytest.mark.parametrize('error', [
+    ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'GetItem'),
+    SkillError('the stored version does not parse')])
+def test_a_rollback_whose_replaced_version_cannot_be_read_is_a_reason_never_an_error(
+        store: SkillStore, error: Exception) -> None:
+    """(8.00.00 review, engineering-18) The rollback is committed before it is said: a throttled or unparsable read
+    of the version it replaced is a reason on the answer, never a 5xx that a retry would meet as a 409."""
+    _accepted(store, WHY)
+    _accepted(store, NO_GO, stricter())
+    rolled = store.roll_back_to(WS, CONN, 'fixer', 1, ADMIN, 'The stricter rule doubled the run time.')
+    assert rolled.announcement is not None
+
+    def unread(_connection: str, _number: int) -> SkillVersion:
+        raise error
+
+    bus = Bus()
+    said = say_decision(bus, rolled.announcement, rolled.version, by='admin-sub-1', version_of=unread)
+    assert (said.published, said.reason, bus.sent) == (False, UNREAD_RUN, [])
 
 
 def test_a_change_no_run_made_is_kept_on_its_log_row_only(store: SkillStore) -> None:

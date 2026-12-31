@@ -40,6 +40,7 @@ NO_RUN: Final = 'the change came from no run: kept on its log row only'
 NO_BUS: Final = 'this deployment names no engineering bus: kept on its log row only'
 NOT_REACHED: Final = 'the bus could not be reached: kept on its log row only'
 NOT_A_PARTY: Final = 'the person is not a bus party id: kept on its log row only'
+UNREAD_RUN: Final = 'the replaced version could not be read: kept on its log row only'
 
 
 class Publisher(Protocol):
@@ -92,7 +93,14 @@ def say_decision(publisher: Publisher | None, announcement: Announcement, change
                  version_of: Callable[[str, int], SkillVersion]) -> Said:
     """Say an administrator's decision on the bus, after its transaction (module doc); never raises for the bus: the
     change is made whatever comes of this."""
-    run_id = announced_run(announcement, changed, version_of) if announcement.type in DECISIONS else ''
+    # (8.00.00 review: the replaced version's read, a rollback's, is inside the promise too: a throttle or a row that
+    # does not parse never answers a committed rollback as a failure)
+    try:
+        run_id = announced_run(announcement, changed, version_of) if announcement.type in DECISIONS else ''
+    except (ValueError, ClientError, BotoCoreError):   # (a SkillError is a ValueError)
+        logger.warning('engineering skills: the replaced version could not be read for an announcement',
+                       extra={'type': announcement.type}, exc_info=True)
+        return Said(False, reason=UNREAD_RUN)
     if not run_id:
         return Said(False, reason=NO_RUN)
     if publisher is None:
