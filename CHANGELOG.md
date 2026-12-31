@@ -591,6 +591,15 @@ before deploying over 7.09.05 or earlier.
   that step's last green run (coverage not judged); after a failed pytest shard only that shard reruns. The new
   `--incremental` does the same for every step and skips CodeQL, the audit synth and the detector tests while their
   inputs are unchanged. A run without these flags, and CI, run every step as before.
+- **The AI judge also decides at an end step that asks for a person** (the "Needs a human" step a failed final review
+  leads to in "Reviews → Prototype"), when the gate decider is `ai`: it reads the final review's verdict and failed
+  checks with the documents and accepts (the run completes, the failed checks recorded as its open objections) or
+  stops. `ai_then_human` waits with the recommendation, which the person can keep; `human` and Human-driven owners are
+  unchanged ([autonomous-agents.md](docs/autonomous-agents.md#when-a-run-needs-a-human)).
+- **Bedrock prompt caching where a large prompt repeats** ([caching.md](docs/caching.md#bedrock-prompt-cache-80000)):
+  a document step's whole prompt (its retries and continuations read it from the cache), the documents the writing
+  steps of one PR/FAQ or PRD share, the artifact every persona of an agent's review panel reads, and the assistant's
+  tool results from its second tool round on. Claude 4+ models only, at most four cache points per request.
 
 ### Deprecated
 
@@ -741,6 +750,12 @@ before deploying over 7.09.05 or earlier.
   folder through a link issued earlier is left in the bucket unread, its import history row saying "skipped: plugin
   paused"; reprocess it once the trial is extended or converted
   ([multi-workspace.md](docs/multi-workspace.md)).
+- **The agents' final review can check the prototype's design:** it reads the prototype's HTML source with its CSS
+  (styles, inline styles, fonts; scripts left out) beside the workspace's design system, within the model's window. It
+  read only the visible text, so "follows the company design system" could never pass.
+- **An agent that runs again in the same project reuses its personas** instead of adding more: when the project holds
+  the persona step's number, the step makes none ("Reused N persona(s)" in the run's journal); with fewer it makes only
+  the missing ones. A step param `fresh_panel: true` generates a whole new panel.
 
 ### Security
 
