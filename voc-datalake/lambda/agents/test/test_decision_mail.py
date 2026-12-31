@@ -151,6 +151,30 @@ class TestWhoGetsIt:
         assert world['sent'] == []
 
 
+class TestAtScale:
+    """review 8.00.00 agents-01: opted-in people the card is not for cost no account read, and a send about to time
+    out counts the people it left, never drops them silently."""
+
+    def test_a_person_the_card_is_not_for_costs_no_account_read(self, world):
+        _opt_in(world['aggregates'], _row('reader', 'sub-reader'))
+        assert handler.send_for_run(_event(), now=NOW) == {'not_recipient': 1}
+        world['cognito'].admin_get_user.assert_not_called()
+
+    def test_in_a_workspace_a_non_admin_member_costs_no_directory_read(self, world):
+        _opt_in(world['aggregates'], _row('reader', 'sub-reader'), WS)
+        with patch.object(recipients, 'current_role', return_value='editor'):
+            assert handler.send_for_run(_event(WS), now=NOW) == {'not_recipient': 1}
+        world['cognito'].admin_get_user.assert_not_called()
+
+    def test_out_of_time_the_rest_are_counted_and_unchecked(self, world):
+        for username in ('admin', 'owner', 'reader'):
+            _opt_in(world['aggregates'], _row(username, ACCOUNTS[username][0]))
+        left = iter([60_000, 1_000])
+        outcomes = handler.send_for_run(_event(), now=NOW, remaining_ms=lambda: next(left))
+        assert outcomes == {'sent': 1, 'out_of_time': 2}
+        assert len(world['sent']) == 1
+
+
 class TestWhen:
     @pytest.mark.parametrize(('agent', 'run'), [
         (AGENT, {**RUN, 'status': 'queued'}), (AGENT, None), (None, RUN),
@@ -211,6 +235,7 @@ class TestFailures:
     def test_a_directory_fault_leaves_that_person_out(self, world):
         _opt_in(world['aggregates'], _row('admin', 'sub-admin'))
         broken = MagicMock()
+        broken.admin_list_groups_for_user.return_value = {'Groups': [{'GroupName': 'admins'}]}
         broken.admin_get_user.side_effect = ClientError({'Error': {'Code': 'InternalErrorException'}}, 'AdminGetUser')
         with patch.object(recipients, 'get_cognito_idp_client', return_value=broken):
             assert handler.send_for_run(_event(), now=NOW) == {'check_failed': 1}

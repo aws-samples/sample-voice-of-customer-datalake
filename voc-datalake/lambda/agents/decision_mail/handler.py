@@ -20,7 +20,7 @@ the agent's runs: no review, no model output (agents/decision_mail/message.py).
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -41,6 +41,10 @@ OUTCOME_NOT_RECIPIENT: Final = 'not_recipient'
 OUTCOME_UNCHECKED: Final = 'check_failed'
 #: The run no longer waits (or its agent moved on or is archived), the event is malformed, or email is off.
 OUTCOME_NOT_WAITING: Final = 'not_waiting'
+#: Opted-in people left unchecked because the invocation was about to time out (logged and counted, never silent).
+OUTCOME_OUT_OF_TIME: Final = 'out_of_time'
+#: The time one person's check and send may take (two directory reads, two writes, one SES call) and the margin kept.
+TIME_PER_PERSON_MS: Final = 5000
 
 
 def _meter(outcome: str, count: int = 1) -> None:
@@ -81,8 +85,11 @@ def _safely(row: Mapping[str, Any], run_id: str, **context: Any) -> str:
         return OUTCOME_FAILED
 
 
-def send_for_run(event: Mapping[str, Any], *, now: datetime, env: Mapping[str, str] | None = None) -> dict[str, int]:
-    """Email each person the run waits for; ``{outcome: count}``. Never raises."""
+def send_for_run(event: Mapping[str, Any], *, now: datetime, env: Mapping[str, str] | None = None,
+                 remaining_ms: Callable[[], int] | None = None) -> dict[str, int]:
+    """Email each person the run waits for; ``{outcome: count}``. Never raises. ``remaining_ms``: the invocation's
+    time left; once it is below ``TIME_PER_PERSON_MS`` the people not yet checked are counted ``out_of_time`` and
+    logged, never dropped silently by a timeout."""
     environ = os.environ if env is None else env
     from_address = (environ.get('EMAIL_FROM') or '').strip()
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
@@ -102,9 +109,15 @@ def send_for_run(event: Mapping[str, Any], *, now: datetime, env: Mapping[str, s
         step = mapping_or_empty((run or {}).get('needs_human')).get('node_title')
         outcomes: dict[str, int] = {}
         for row in mail.opted_in(aggregates, workspace=workspace):
-            outcome = _safely(row, run_id, agent=agent, step=step, aggregates=aggregates, workspace=workspace,
-                              from_address=from_address, now=now)
+            late = outcomes.get(OUTCOME_OUT_OF_TIME, 0) > 0 or (
+                remaining_ms is not None and remaining_ms() < TIME_PER_PERSON_MS)
+            outcome = OUTCOME_OUT_OF_TIME if late else _safely(
+                row, run_id, agent=agent, step=step, aggregates=aggregates, workspace=workspace,
+                from_address=from_address, now=now)
             outcomes[outcome] = outcomes.get(outcome, 0) + 1
+        if outcomes.get(OUTCOME_OUT_OF_TIME):
+            logger.warning('Decision emails: out of time, people left unchecked',
+                           extra={'run_id': run_id, 'left': outcomes[OUTCOME_OUT_OF_TIME]})
     except Exception as error:  # noqa: BLE001 - the run is already waiting; nothing here may fail it
         logger.warning('Decision emails not sent', extra={'run_id': run_id, 'error': type(error).__name__})
         return {OUTCOME_FAILED: 1}
@@ -113,7 +126,9 @@ def send_for_run(event: Mapping[str, Any], *, now: datetime, env: Mapping[str, s
 
 @instrumented_handler
 def lambda_handler(event: object, context: Any) -> dict[str, Any]:
-    outcomes = send_for_run(event if isinstance(event, dict) else {}, now=datetime.now(UTC))
+    remaining = getattr(context, 'get_remaining_time_in_millis', None)
+    outcomes = send_for_run(event if isinstance(event, dict) else {}, now=datetime.now(UTC),
+                            remaining_ms=remaining if callable(remaining) else None)
     for outcome, count in outcomes.items():
         _meter(outcome, count)
     run_id = event.get('run_id') if isinstance(event, dict) else None

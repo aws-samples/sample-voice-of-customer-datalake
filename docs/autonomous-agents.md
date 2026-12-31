@@ -1124,13 +1124,16 @@ nothing is built and Account shows no setting.
 - **Who.** The people the run's Home card is for: the scope's admins for every agent (a workspace's: its members whose
   role is `admin`; outside one: the `admins` group), everyone else only for the agents they own (in a workspace, while
   still a member). Each is checked again before the send: the account enabled in Cognito, its `sub` the one that opted
-  in, its email verified (the address is read from Cognito, never stored). Another workspace's people are never read.
+  in, its email verified (the address is read from Cognito, never stored); the card's rule is checked first (the
+  owner's sub, a workspace role, the `admins` group), so a person it is not for costs no account read. Another
+  workspace's people are never read.
 - **When.** The conductor's `_finish`, the one place a run enters `needs_human`, hands the run to
   `voc-agent-decision-mail` (one asynchronous invoke, no retry, no schedule; `lambda/agents/decision_mail/`). The worker
   sends only while the run still waits as its agent's last run; once per run per person (a conditional
   `SENT#{run}#{sub}` row, 30-day `ttl`); at most 10 a day per person in a scope (`DAY#{day}#{sub}`, 2-day `ttl`). A
   failed hand-off, read or send is logged and counted (`AgentDecisionEmails` by `Outcome`) and never fails the run or
-  anyone else's email.
+  anyone else's email. Near the worker's one-minute timeout the people not yet checked are counted `out_of_time` and
+  logged, never dropped silently.
 - **What.** The agent's name, the step that waits, the link to the agent's runs (`/agents/{id}/runs`, under
   `/workspace/{slug}` in a workspace), and "turn them off in Account → Preferences". No review, no persona objection,
   no model output, no reason text. A name that reads as a link or an address is not shown (the agent's id instead, the

@@ -101,11 +101,13 @@ def recipient(row: Mapping[str, Any], agent: Mapping[str, Any], *,
     if not sub or not username or not site_url or not site_url.startswith('https://'):
         return None
     owner_sub = text_field(agent, 'owner_sub') or ''
-    # The account first (the groups are read only for the account the row's sub still owns), then the card's rule.
+    # The card's rule first, cheapest read first (the owner's sub, a workspace role's one GetItem, then the deployment's
+    # groups), so a person the card is not for costs no account read (8.00.00 review: hundreds of opted-in members in
+    # a one-minute Lambda); then the account, which must still be the row's sub's, enabled and verified.
+    if not _may_decide(sub, username, owner_sub, workspace):
+        return None
     email = _account_address(username, sub)
     if email is None:
         logger.info('Decision email: an account is gone, disabled or unverified')
-        return None
-    if not _may_decide(sub, username, owner_sub, workspace):
         return None
     return Recipient(sub=sub, email=email, language=language_of(row), site_url=site_url.rstrip('/'))
