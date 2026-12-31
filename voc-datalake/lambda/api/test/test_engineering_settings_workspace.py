@@ -19,7 +19,7 @@ from agents_handler_fixtures import ADMIN, api, call
 from moto_helpers import sorted_rows
 
 from engineering.settings import read_hard_cap, save_hard_cap
-from shared import project_request_scope, request_workspace
+from shared import deployment_freeze_routes, project_request_scope, request_workspace
 from shared.agents_engineering_setup_routes import read_setup
 from shared.test.agents_fixtures import AgentsEnv
 from shared.workspace import NOT_FOUND, MembershipCache
@@ -231,3 +231,16 @@ def test_a_general_agents_route_is_never_refused_by_the_engineering_middleware(l
     assert (status, sorted(agent['name'] for agent in listed['items'])) == (
         200, ['Autonomous Product', 'Bug fixer', 'Feature builder', 'Issue triage'])
 
+
+
+@pytest.mark.parametrize('name', ['GET settings', 'PUT settings'])
+def test_naming_no_workspace_once_the_engineering_agents_moved_is_409(env: AgentsEnv, lambda_context: Any,
+                                                                      name: str) -> None:
+    """review 8.00.00 agents-02: the hard cap's routes take the engineering gate, as every engineering route: once the
+    deployment's engineering agents moved into default, a request naming no workspace is 409 ``moved_into_default``
+    (the runs read default's row), never a 200 on a row no run reads; nothing is written."""
+    method, path, body = ROUTES[name]
+    with patch.object(deployment_freeze_routes, 'engineering_workspace', return_value=WS_A):
+        status, answer = call(lambda_context, method, path, claims=ADMIN, body=body)
+    assert (status, answer.get('code')) == (409, 'moved_into_default')
+    assert _rows(env) == []

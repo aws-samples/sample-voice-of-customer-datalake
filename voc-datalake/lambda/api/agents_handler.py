@@ -2056,8 +2056,10 @@ def get_engineering_settings():
     projects seam on, its admins acting for themselves and its own row: 3g3-c), 404 while the module is off, 503 when
     the read fails."""
     _engineering_on()
-    context, workspace = engineering_scope(app.current_event.raw_event, fresh=False)
-    require_agents_admin(app.current_event.raw_event, context)
+    # The engineering gate, as the setup guide's routes (8.00.00 review: also its 409 ``moved_into_default`` for a
+    # request naming no workspace once the deployment's engineering agents moved into default), then the store scope.
+    require_engineering_admin(app.current_event.raw_event)
+    _context, workspace = engineering_scope(app.current_event.raw_event, fresh=False)
     from engineering.settings import read_hard_cap
     try:
         return read_hard_cap(_agents_table(), workspace=workspace).view()
@@ -2074,8 +2076,8 @@ def put_engineering_settings():
     start). 503 when the write fails. Inside a workspace (3g3-c, with the projects seam on) the workspace's own row,
     its admins acting for themselves, which the workspace's own runs read at their start (8.00.00)."""
     _engineering_on()
-    context, workspace = engineering_scope(app.current_event.raw_event, fresh=True)
-    require_agents_admin(app.current_event.raw_event, context)
+    require_engineering_admin(app.current_event.raw_event)
+    _context, workspace = engineering_scope(app.current_event.raw_event, fresh=True)
     caller = _caller()
     body = json_object_body(app)
     hard_cap = body.get('hard_cap')
