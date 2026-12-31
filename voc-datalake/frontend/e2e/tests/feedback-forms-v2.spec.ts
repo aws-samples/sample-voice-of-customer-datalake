@@ -37,6 +37,7 @@ import { apiCall } from '../lib/api'
 import { recordCreated } from '../lib/ledger'
 import { isRecord } from '../lib/guards'
 import { browserUserAgent } from '../lib/trafficTag'
+import { expectRefusal } from '../lib/expectedRefusal'
 
 const SHOTS_DIR = process.env['E2E_SHOTS']?.trim() || path.join(SCREENS_DIR, 'feedback-forms-v2')
 const NAME = (what: string): string => `${RUN_PREFIX}forms-v2-${what}`
@@ -555,9 +556,14 @@ test.describe('Feedback Forms v2: the owner\'s test plan', () => {
       await renameForm(page, NAME('builder2'))
       await save(page)
       await renameForm(stale, NAME('builder-stale'))
-      const conflict = stale.waitForResponse((r) => isApi(r, 'PUT', /\/feedback-forms\/[^/]+$/))
-      await stale.getByRole('button', { name: 'Save', exact: true }).click()
-      expect((await conflict).status(), 'the stale save is refused').toBe(409)
+      // The refusal this step means (a stale save is a 409), declared for the log sweep (lib/expectedRefusal.ts).
+      const formPut = /\/feedback-forms\/[^/]+$/
+      const conflictStatus = await expectRefusal(stale, { method: 'PUT', path: formPut }, [409], async () => {
+        const conflict = stale.waitForResponse((r) => isApi(r, 'PUT', formPut))
+        await stale.getByRole('button', { name: 'Save', exact: true }).click()
+        return (await conflict).status()
+      })
+      expect(conflictStatus, 'the stale save is refused').toBe(409)
       await expect(stale.getByText(/You saved this form at .+, in another tab or window\.|Someone else saved this form while you were editing it\./)).toBeVisible()
       await expect(stale.getByRole('button', { name: 'Save mine' })).toBeVisible()
       await shot(stale, 'stale-save-conflict')
