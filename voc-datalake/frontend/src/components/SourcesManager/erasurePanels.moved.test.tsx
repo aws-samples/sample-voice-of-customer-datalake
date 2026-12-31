@@ -389,6 +389,13 @@ describe('SourceErasurePanel in a workspace other than default (7.615.00)', () =
     await waitFor(() => expect(erasureScopes('POST')).toStrictEqual(['deployment']))
   })
 
+  it("reads the deployment's own schedules for the deployment's choice, never acme's (its schedule warning, frontend-10)",
+    async () => {
+      await pickTheDeployment()
+      await waitFor(() => expect(fetchApi.mock.calls.filter(([path]) => path === '/sources/status').map((call) => call[2]))
+        .toContain('deployment'))
+    })
+
   it("refuses the deployment's choice moved under its open dialog, saying the form now shows acme's own", async () => {
     const { user, region } = await pickTheDeployment()
     await user.selectOptions(within(region).getByLabelText('Source'), SOURCE)

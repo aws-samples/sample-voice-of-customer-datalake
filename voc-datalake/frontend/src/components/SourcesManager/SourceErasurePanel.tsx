@@ -212,9 +212,12 @@ function useSourceChosenIn(scope: HeaderScope): readonly [string, (chosen: strin
  */
 function useScopedSourceReads(scope: HeaderScope, pageProfiles: readonly SourceProfile[]) {
   const named = typeof scope === 'object'
+  // (the deployment's own form, picked inside a workspace before the move, warns by the deployment's schedules: an
+  // unscoped read there would send the workspace's header)
+  const scopedStatus = named || scope === 'deployment'
   const { data: status } = useQuery({
-    queryKey: named ? [...sourcesStatusKey(), scopeKeyPart(scope)] : sourcesStatusKey(),
-    queryFn: () => (named ? api.getSourcesStatus(undefined, scope) : api.getSourcesStatus()),
+    queryKey: scopedStatus ? [...sourcesStatusKey(), scopeKeyPart(scope)] : sourcesStatusKey(),
+    queryFn: () => (scopedStatus ? api.getSourcesStatus(undefined, scope) : api.getSourcesStatus()),
   })
   const { data: scopedProfiles = [] } = useQuery({
     queryKey: [...sourceProfilesKey(), scopeKeyPart(scope)],
