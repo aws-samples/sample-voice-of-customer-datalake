@@ -36,20 +36,24 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 
 # isort: split
 from shared.dynamo_paging import iter_query
+from shared.exceptions import ConflictError, NotFoundError
 from shared.platform_workspaces import LISTING_PK
+from shared.trial_state import is_paused
 from shared.workspace import ACTIVE, WorkspaceContext, is_workspace_id
-from shared.workspace_plugin_settings import plugin_key, set_plugin_enabled
+from shared.workspace_plugin_settings import plugin_key, set_plugin_enabled, workspace_ceiling
 
 ACTOR = 'script:enable-all-plugins'
 
 
 def active_workspaces(table: Any, only: Sequence[str] = ()) -> Iterator[WorkspaceContext]:
-    """The listing's active workspaces (``only``: these ids), each as a platform admin's context."""
+    """The listing's active workspaces (``only``: these ids), each as a platform admin's context; a paused trial is
+    left out (8.00.00 review: no plugin is enabled in one, ``set_plugin_enabled`` refuses it)."""
     rows = iter_query(table, {'KeyConditionExpression': 'pk = :pk', 'ExpressionAttributeValues': {':pk': LISTING_PK},
                               'ConsistentRead': True})
     for row in rows:
         ws = row.get('workspace_id')
-        if not isinstance(ws, str) or not is_workspace_id(ws) or row.get('status') != ACTIVE:
+        if not isinstance(ws, str) or not is_workspace_id(ws) or row.get('status') != ACTIVE or is_paused(
+                row.get('trial')):
             continue
         if only and ws not in only:
             continue
@@ -88,16 +92,27 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     import boto3
 
-    plugins = json.loads(args.plugins) if args.plugins else deployment_plugins(args.function, args.region)
+    named = json.loads(args.plugins) if args.plugins else deployment_plugins(args.function, args.region)
+    # (8.00.00 review) only the plugins a workspace can run: never a deployment-only one (``s3_import``), whose row no
+    # workspace admin could ever remove
+    plugins = workspace_ceiling(named)
+    for plugin in sorted(set(named) - set(plugins)):
+        print(f'skip {plugin}: the deployment\'s own, never a workspace\'s')
     table = boto3.resource('dynamodb', region_name=args.region).Table(args.table)
     workspaces = list(active_workspaces(table, args.workspace))
     todo = missing(table, workspaces, plugins)
+    refused = 0
     for context, plugin in todo:
         print(f'{"enable" if args.apply else "would enable"} {plugin} in {context.slug} ({context.ws})')
         if args.apply:
-            set_plugin_enabled(table, context, plugin, True, ACTOR)
+            try:
+                set_plugin_enabled(table, context, plugin, True, ACTOR)
+            except (ConflictError, NotFoundError) as error:   # paused, changed or gone meanwhile: the rest go on
+                refused += 1
+                print(f'  refused: {error}')
     print(f'{len(workspaces)} active workspace(s), {len(plugins)} plugin(s): '
-          f'{len(todo)} {"enabled" if args.apply else "to enable (dry run: --apply writes)"}')
+          f'{len(todo) - refused} {"enabled" if args.apply else "to enable (dry run: --apply writes)"}'
+          + (f', {refused} refused (run again once they settle)' if refused else ''))
     return 0
 
 

@@ -59,3 +59,29 @@ def test_a_second_run_enables_nothing(capsys):
     capsys.readouterr()
     assert _run('--apply') == 0
     assert '0 enabled' in capsys.readouterr().out
+
+
+PAUSED = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
+
+
+def test_a_deployment_only_plugin_is_never_enabled_in_a_workspace(table, capsys):
+    """8.00.00 review (workspace-05): ``s3_import`` is the deployment's own; a row of it no workspace admin could remove."""
+    script = load_module_from_path('enable_all_plugins', _SCRIPT)
+    assert script.main(['--table', 'workspaces', '--region', 'us-east-1', '--plugins', '["s3_import", "web_reviews"]',
+                        '--apply']) == 0
+    assert _rows(table, 'PLUGIN#s3_import') == []
+    assert [row['sk'] for row in _rows(table, 'PLUGIN#web_reviews')] == [f'WS#{WS}']
+    assert 'skip s3_import' in capsys.readouterr().out
+
+
+def test_a_paused_trial_is_left_out_and_the_rest_are_enabled(table, capsys):
+    """8.00.00 review (workspace-05): an enable in a paused trial is refused; the run skips it and goes on."""
+    trial = {'days': 30, 'expires_at': '2026-01-01T00:00:00+00:00', 'paused_at': '2026-01-01T00:00:00+00:00'}
+    for item in ({'pk': 'WORKSPACES', 'sk': f'paused#{PAUSED}', 'workspace_id': PAUSED, 'name': 'paused',
+                  'slug': 'paused', 'status': 'active', 'trial': trial},
+                 {'pk': f'WS#{PAUSED}', 'sk': 'META', 'name': 'paused', 'slug': 'paused', 'status': 'active',
+                  'trial': trial}):
+        table.put_item(Item=item)
+    assert _run('--apply') == 0
+    assert [row['sk'] for row in _rows(table, 'PLUGIN#web_reviews')] == [f'WS#{WS}']
+    assert '1 active workspace(s)' in capsys.readouterr().out
