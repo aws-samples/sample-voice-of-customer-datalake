@@ -341,7 +341,7 @@
       "steps": [
         "Create a fine-grained personal access token limited to the repositories you list",
         "Grant it read-only Issues and Metadata permissions and nothing else",
-        "Or, where the engineering agents are on, sign in with a GitHub App made under Agents → Connections: name its id instead of a token (a workspace's runs sign in with an App that workspace connected, a deployment-wide run with the deployment's; a refused sign-in fails the run; each run gets a read-only Issues token for its repositories, revoked when it ends)",
+        "Or, with the engineering agents on, name a GitHub App's id (Agents → Connections) instead of a token: a run signs in with an App its own scope connected, a refused sign-in fails it, and it gets a read-only Issues token revoked when it ends",
         "Paste the token and the repositories above (one owner/name or GitHub URL per line)",
         "Optionally restrict to labels, and name the product so 'Kiro 0.4.2' is read as a version",
         "For a large repository, set a start date and skip maintainer roles: every ingested item costs a model call",
