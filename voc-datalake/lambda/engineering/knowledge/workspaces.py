@@ -33,6 +33,8 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from engineering.knowledge.globs import Glob
+
 ROOT = '.'
 MAX_PATHS = 200_000
 MAX_MANIFESTS = 2_000
@@ -141,10 +143,6 @@ def _join(directory: str, relative: str) -> str | None:
     return '/'.join(parts) if directory == ROOT else '/'.join([directory, *parts])
 
 
-def _glob(pattern: str) -> re.Pattern[str]:
-    wildcards = {'**': '.*', '*': '[^/]*', '?': '[^/]'}
-    body = ''.join(wildcards.get(part) or re.escape(part) for part in re.findall(r'\*\*|\*|\?|[^*?]+', pattern))
-    return re.compile(body + r'\Z')
 
 
 def _starting(dirs: Sequence[str], prefix: str) -> Iterator[str]:
@@ -166,8 +164,8 @@ def _members(directory: str, patterns: Iterable[Any], dirs: Sequence[str]) -> li
         joined = _join(directory, pattern.removeprefix('!'))
         if joined is None:
             continue
-        regex = _glob(joined)
-        matched = {d for d in _starting(dirs, re.split(r'[*?]', joined, maxsplit=1)[0]) if regex.match(d)}
+        glob = Glob.of(joined)   # (8.00.00 review: never a regex, which a repository's pattern could make backtrack)
+        matched = {d for d in _starting(dirs, re.split(r'[*?]', joined, maxsplit=1)[0]) if glob.match(d)}
         (excluded if pattern.startswith('!') else included).update(matched)
     return sorted(included - excluded)
 
@@ -324,25 +322,24 @@ class _Detector:
                 self.add(directory, 'bazel')
 
 
-def _owner_rules(text: str) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
-    rules: list[tuple[re.Pattern[str], tuple[str, ...]]] = []
+def _owner_rules(text: str) -> list[tuple[Glob, tuple[str, ...]]]:
+    rules: list[tuple[Glob, tuple[str, ...]]] = []
     for line in text.splitlines():
         fields = line.split('#', 1)[0].split()
         if not fields or fields[0].startswith('!') or '[' in fields[0]:
             continue
         pattern = fields[0]
         anchored = pattern.startswith('/') or '/' in pattern.strip('/')
-        body = _glob(pattern.strip('/')).pattern.removesuffix(r'\Z')
-        regex = re.compile(('' if anchored else '(?:.*/)?') + body + r'(?:/.*)?\Z')
-        rules.append((regex, tuple(sorted({o for o in fields[1:] if _HANDLE.match(o)}))[:MAX_OWNERS]))
+        glob = Glob.of(pattern.strip('/'), anywhere=not anchored, or_below=True)
+        rules.append((glob, tuple(sorted({o for o in fields[1:] if _HANDLE.match(o)}))[:MAX_OWNERS]))
     return rules
 
 
-def _owners(rules: Sequence[tuple[re.Pattern[str], tuple[str, ...]]], directory: str) -> tuple[str, ...]:
+def _owners(rules: Sequence[tuple[Glob, tuple[str, ...]]], directory: str) -> tuple[str, ...]:
     target = '' if directory == ROOT else directory
     owners: tuple[str, ...] = ()
-    for regex, handles in rules:
-        if regex.match(target):
+    for glob, handles in rules:
+        if glob.match(target):
             owners = handles
     return owners
 
