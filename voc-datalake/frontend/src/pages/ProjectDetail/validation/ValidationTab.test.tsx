@@ -157,6 +157,28 @@ describe('the Validate tab', () => {
     expect(api.saveCard).toHaveBeenCalledExactlyOnceWith('proj_1', expect.objectContaining({ expectedRevision: 3 }))
   })
 
+  it('keeps the tasks being typed when the criteria are saved, and saves them with the newest revision (frontend-24)', async () => {
+    const saved = { ...BLOCK, criteria: [{ id: 'c00aa11', text: 'Paying takes a minute', target: 4.5 }], revision: 4 }
+    api.saveCriteria.mockResolvedValue(saved)
+    api.saveCard.mockResolvedValue({})
+    renderTab()
+    const user = userEvent.setup()
+    const task = await screen.findByRole('textbox', { name: 'Task 1' })
+    await user.clear(task)
+    await user.type(task, 'Pay with a saved card')
+    const criterion = screen.getByRole('textbox', { name: 'Criterion 1' })
+    await user.clear(criterion)
+    await user.type(criterion, 'Paying takes a minute')
+    api.get.mockResolvedValue(view({ validation: saved }))
+    await user.click(screen.getByRole('button', { name: 'Save criteria' }))
+    await vi.waitFor(() => { expect(api.get).toHaveBeenCalledTimes(2) })
+    expect(screen.getByRole('textbox', { name: 'Task 1' })).toHaveValue('Pay with a saved card')
+    await user.click(screen.getByRole('button', { name: 'Save the card' }))
+    expect(api.saveCard).toHaveBeenCalledExactlyOnceWith('proj_1', expect.objectContaining({
+      tasks: [{ id: 't00aa11', text: 'Pay with a saved card' }], expectedRevision: 4,
+    }))
+  })
+
   it('has no Create decision before the report', async () => {
     renderTab()
     await screen.findByRole('button', { name: 'Write the report' })

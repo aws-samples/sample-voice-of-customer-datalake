@@ -97,7 +97,8 @@ function DocumentButton({ documentId, documents, label, onSelectDoc }: Readonly<
 function CriteriaSection({ view, actions }: SectionProps) {
   const { t } = useTranslation('projectDetail')
   const saved = view.validation
-  // Remounted on every saved revision (its key), so the editor always starts from what is stored.
+  // Remounted when the stored criteria change (its key), so the editor starts from what is stored, and a save of the
+  // card (which moves the shared revision too) keeps what is being typed here.
   const [rows, setRows] = useState(() => criteriaRows(saved.criteria))
   const busy = actions.saveCriteria.isPending || actions.extract.isPending
   const extract = () => {
@@ -253,6 +254,19 @@ function ReportSection({ projectId, view, actions, documents, onSelectDoc }: Rea
   )
 }
 
+/**
+ * Each editor's remount key: its own stored data, never the block's shared revision, which every save and every
+ * job that writes the block moves (frontend-24): a save of one section must not throw away the other's unsaved rows.
+ * Each save still sends the newest revision, read from the view at the click.
+ */
+function criteriaKey(saved: ValidationView['validation']): string {
+  return `criteria-${JSON.stringify(saved.criteria)}`
+}
+
+function cardKey(saved: ValidationView['validation']): string {
+  return `card-${JSON.stringify([saved.tasks, saved.form_open])}`
+}
+
 function ValidationSections({ projectId, view, documents, onSelectDoc }: Readonly<{
   projectId: string; view: ValidationView; documents: readonly ProjectDocument[]
   onSelectDoc: (document: ProjectDocument) => void
@@ -260,9 +274,9 @@ function ValidationSections({ projectId, view, documents, onSelectDoc }: Readonl
   const actions = useValidationActions(projectId)
   return (
     <>
-      <CriteriaSection key={`criteria-${view.validation.revision}`} view={view} actions={actions} />
+      <CriteriaSection key={criteriaKey(view.validation)} view={view} actions={actions} />
       <PlanSection view={view} actions={actions} documents={documents} onSelectDoc={onSelectDoc} />
-      <CardSection key={`card-${view.validation.revision}`} view={view} actions={actions} />
+      <CardSection key={cardKey(view.validation)} view={view} actions={actions} />
       <SyntheticSection view={view} actions={actions} />
       <ValidationResults view={view} />
       <ReportSection projectId={projectId} view={view} actions={actions} documents={documents} onSelectDoc={onSelectDoc} />
