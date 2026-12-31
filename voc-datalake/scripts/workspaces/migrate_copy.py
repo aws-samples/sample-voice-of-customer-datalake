@@ -4634,7 +4634,7 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
         family = gone_family(table, copy)
         if (str(copy.get('pk')), str(copy.get('sk'))) in taken:
             continue
-        if not _still_gone(store, ws, table, family, copy, (run, pending)):
+        if family is None or not _still_gone(store, ws, table, family, copy, (run, pending)):
             continue
         held()
         _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
