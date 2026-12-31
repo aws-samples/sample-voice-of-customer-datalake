@@ -27,6 +27,7 @@ import { useConfigStore } from '../../../store/configStore'
 import { downloadFile } from '../../../utils/file'
 import { patchFileName, previewFileAdapter, previewFileDocumentOf, publishOutcomeOf } from '../documents/docsPreviewDocument'
 import ReadOnlySurface from '../documents/ReadOnlySurface'
+import { isHttpsUrl } from '../../../utils/httpsUrl'
 import type { DocsKind, DocsPreview, DocsPublished } from '../../../api/engineeringKnowledgeApi'
 import type { PublishOutcome } from '../documents/docsPreviewDocument'
 
@@ -86,7 +87,8 @@ function Opened({ published }: Readonly<{ published: DocsPublished }>) {
     <div role="status" className="space-y-1 rounded-lg border border-ok/30 bg-ok-subtle p-3 text-sm text-text">
       <p>{t(published.draft ? 'knowledge.publish.openedDraft' : 'knowledge.publish.opened', { number: pr?.number ?? 0 })}</p>
       <p className="text-[12px] text-muted">{t('knowledge.publish.personMerges')}</p>
-      {pr !== null && pr.url !== '' && (
+      {/* (an absolute https address only, as every run link: anything else names no link) */}
+      {pr !== null && isHttpsUrl(pr.url) && (
         <a href={pr.url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">
           {t('knowledge.publish.openPr')}<ExternalLink size={12} aria-hidden="true" />
         </a>

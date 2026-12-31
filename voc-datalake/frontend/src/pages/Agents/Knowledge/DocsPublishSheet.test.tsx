@@ -74,6 +74,14 @@ describe('the publish', () => {
     expect(sentFetchApiBody(PUBLISH, 'POST')).toStrictEqual({ kind: 'knowledge', digest: DIGEST })
   })
 
+  it('names no link for a pull request whose address is no https URL (frontend-14)', async () => {
+    const sheet = await renderSheet({ [`POST ${PUBLISH}`]: () => ({ pr: { url: 'javascript:alert(1)', number: 41,
+      branch: 'voc-agent/docs-knowledge-v3' }, kind: 'knowledge', version: 3, digest: DIGEST, draft: false }) })
+    await publish(sheet)
+    expect(await within(sheet).findByRole('status')).toHaveTextContent('Pull request #41 opened, ready for review.')
+    expect(within(sheet).queryByRole('link')).toBeNull()
+  })
+
   it('gives a Human-driven administrator the patch to apply, with Download', async () => {
     const sheet = await renderSheet({ [`POST ${PUBLISH}`]: () => { throw new ApiError(409, 'You work Human-driven', 'human_driven') } })
     await publish(sheet)
