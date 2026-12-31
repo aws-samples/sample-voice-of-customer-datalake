@@ -22,6 +22,7 @@ from shared import engineering_agent_runs as eng_runs
 from shared import engineering_kiro_key as kiro_key
 from shared import engineering_kiro_listing as listing
 from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK
 from shared.exceptions import ConflictError, ServiceUnavailableError
 
 KEY_ROUTE = '/agents/engineering/kiro-key'
@@ -65,7 +66,7 @@ def _lock() -> dict[str, Any]:
 
 def _audits(kind: str) -> list[tuple[str, str, str]]:
     rows = _table().query(KeyConditionExpression='pk = :pk',
-                          ExpressionAttributeValues={':pk': kiro_key.AUDIT_PK})['Items']
+                          ExpressionAttributeValues={':pk': DEPLOYMENT_AUDIT_PK})['Items']
     return sorted((row['kind'], row['status'], row['actor']) for row in rows if row['kind'] == kind)
 
 

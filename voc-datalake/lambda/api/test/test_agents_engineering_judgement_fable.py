@@ -22,6 +22,7 @@ from shared import agents_store as store
 from shared import engineering_kiro_key as kiro_key
 from shared.agents_engineering_judgement_routes import _audit
 from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_view import DEPLOYMENT_AUDIT_PK
 from shared.ws_repo import WorkspaceScope
 
 ROUTE = '/agents/engineering/judgement-fable'
@@ -40,7 +41,7 @@ def tables(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 def _audits() -> list[tuple[str, str, str]]:
     rows = store.get_agents_table().query(KeyConditionExpression='pk = :pk',
-                                          ExpressionAttributeValues={':pk': kiro_key.AUDIT_PK})['Items']
+                                          ExpressionAttributeValues={':pk': DEPLOYMENT_AUDIT_PK})['Items']
     return sorted((row['kind'], row['status'], row['actor']) for row in rows)
 
 
