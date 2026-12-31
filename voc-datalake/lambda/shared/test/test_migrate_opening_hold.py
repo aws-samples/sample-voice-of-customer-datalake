@@ -118,6 +118,41 @@ def test_a_resumed_opening_reads_the_key_again_and_runs_step_7_alone(script, mon
     assert steps.close_call['freeze_holder'] == FREEZE_HOLDER
 
 
+def _begun_steps(script, monkeypatch, *, holder: str = FREEZE_HOLDER) -> Steps:
+    """The stubs, the freeze row (held by ``holder``) marking step 7 begun by an earlier run."""
+    steps = _steps(script, monkeypatch)
+    steps.store.freeze = {'holder': holder, 'opening_begun_at': NOW.isoformat()}
+    return steps
+
+
+def test_a_begun_step_7_resumed_goes_on_from_open_writes_and_takes_no_check_again(script, monkeypatch):
+    """8.00.00 review (workspace-09): an earlier run marked step 7 begun and may have dropped the saved links (its
+    close then refused or unanswered). A resume runs open_writes again and the close, with the check the earlier run
+    passed before the mark: a new check would read the routed review links as gone and refuse, and the rollback
+    refuses a begun step 7, so the freeze would never lift."""
+    steps = _begun_steps(script, monkeypatch)
+    answer = _run(steps, script.resumed_opening_for(steps_of(script, steps)))
+    assert (answer.get('status'), answer.get('outcome'), answer.get('freeze_lifted')) == ('ready', 'writes_open', True)
+    assert _steps_run(steps) == ['listing-name', 'open-writes', 'close']   # no counters, check, re-read or mark again
+    assert steps.close_call['check']['status'] == 'ready'
+    assert steps.store.marks == []
+
+
+def test_another_runs_begun_mark_is_not_this_runs(script, monkeypatch):
+    """A mark on a freeze row another run holds is not taken for this run's: step 7 runs whole (its close refuses)."""
+    steps = _begun_steps(script, monkeypatch, holder='migration-m3-other')
+    _run(steps, script.resumed_opening_for(steps_of(script, steps)))
+    assert _steps_run(steps) == ['listing-name', *STEP_7]
+
+
+def test_a_begun_step_7_whose_open_writes_stops_again_is_named_there(script, monkeypatch):
+    steps = _begun_steps(script, monkeypatch)
+    steps.answers['open_writes'] = {'status': 'stopped', 'reason': 'lock_lost', 'stopped_at': 'drop-saved-links'}
+    answer = _run(steps, script.resumed_opening_for(steps_of(script, steps)))
+    assert (answer.get('reason'), answer.get('stopped_at')) == ('lock_lost', 'drop-saved-links')
+    assert 'close' not in _steps_run(steps)
+
+
 def test_a_resumed_opening_with_no_name_stops_before_any_write(script, monkeypatch):
     steps = _steps(script, monkeypatch)
     steps.store.name = None

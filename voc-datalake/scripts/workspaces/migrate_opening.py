@@ -215,7 +215,10 @@ def _routed(steps: OpeningSteps, default: str, guard: Callable[[], None]) -> dic
 def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_holder: str,
             listing: Mapping[str, str], guard: Callable[[], None]) -> dict[str, Any]:
     """Step 7: the counters, the last check (before ``open_writes`` drops the saved links, 7.505.00's carry),
-    ``open_writes``, then the close, handed the listing key and the check's answer."""
+    ``open_writes``, then the close, handed the listing key and the check's answer. A step 7 an earlier run marked
+    begun (``_begun``) goes on from ``open_writes`` (``_reopened``)."""
+    if _begun(steps.store, freeze_holder):
+        return _reopened(steps, held, holder, default, freeze_holder, listing, guard)
     counted = steps.counters(held, default)
     if counted.get('status') != cutover.m1.READY:
         return _injected_stop(counted, COUNTERS_REFUSED, STEP_COUNTERS)
@@ -234,9 +237,9 @@ def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_ho
         return _stop(LOCK_LOST, STEP_OPENING_BEGUN)
     if not steps.store.mark_opening_begun(freeze_holder, steps.now().isoformat()):
         return _stop(OPENING_NOT_MARKED, STEP_OPENING_BEGUN)
-    opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
-    if opened.get('status') != 'ready':
-        return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
+    stopped = _writes_opened(steps, default, guard)
+    if stopped is not None:
+        return stopped
     # the check's answer handed to the close, never taken again after the saved links' delete
     closed = cutover.close_held(steps.store, held, holder, default, freeze_holder,
                                 last_check=lambda _held, _holder: checked, listing=listing)
@@ -251,6 +254,37 @@ def _opened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_ho
     reread = {'reread_seconds': round(max((steps.now() - reread_at).total_seconds(), 0.0), 3),
               'reread_carried': sum(1 for carry in read_again.get('carried') or () if not carry.get('carried_earlier'))}
     return {**closed, **drift, **reread}
+
+
+def _writes_opened(steps: OpeningSteps, default: str, guard: Callable[[], None]) -> dict[str, Any] | None:
+    """``open_writes`` applied (its pages renew the hold through ``guard``): None once ready, else its stop."""
+    opened = writes.open_writes(steps.writes_store, default, apply=True, guard=guard, max_pages=steps.max_pages)
+    if opened.get('status') != 'ready':
+        return _stop(opened.get('reason'), str(opened.get('stopped_at') or writes.OPEN_WRITES))
+    return None
+
+
+def _begun(store: cutover.Store, freeze_holder: str) -> bool:
+    """Whether the freeze row this run holds already marks step 7 begun (``opening_begun_at``): an earlier run passed
+    the counters, the last check and the re-read, then marked it, and may have dropped the saved links since."""
+    frozen = store.freeze_row()
+    return (frozen is not None and frozen.get('holder') == freeze_holder
+            and isinstance(frozen.get(cutover.OPENING_BEGUN_AT), str))
+
+
+def _reopened(steps: OpeningSteps, held: Any, holder: str, default: str, freeze_holder: str,
+              listing: Mapping[str, str], guard: Callable[[], None]) -> dict[str, Any]:
+    """(8.00.00 review, workspace-09) A begun step 7 resumed: ``open_writes`` again (each step changes only what is
+    still to change), then the close, its check the one the earlier run passed before the mark. The check is never
+    taken again: once ``drop_saved_links`` ran, the routed review links' saved rows are gone and a new check would read
+    them as gone and refuse, while M4's rollback refuses a begun step 7, so the freeze would never lift. The freeze
+    kept every write of the deployment out since that check (the named gap is unchanged)."""
+    stopped = _writes_opened(steps, default, guard)
+    if stopped is not None:
+        return stopped
+    passed = {'status': cutover.m1.READY, 'checked_before_the_mark': True}
+    return cutover.close_held(steps.store, held, holder, default, freeze_holder,
+                              last_check=lambda _held, _holder: passed, listing=listing)
 
 
 def _phases(steps: OpeningSteps, held: Any, holder: str, default: str, *, routes: bool,

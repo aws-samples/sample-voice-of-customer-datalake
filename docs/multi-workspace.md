@@ -1648,7 +1648,10 @@ container):
    participants re-read (`reread_refused`); `opening_begun_at` (forward-only from here); `open_writes` (agents on,
    `migration_pending` cleared, data_version bumped, `drop_saved_links`); the close (`migrate_close.py`: listing
    `active`, freeze row deleted; `mark_not_default`, `lock_lost`, `default_not_active`, `listing_not_migrating`,
-   `freeze_foreign`, `close_cancelled`; no answer: `close_unanswered`). Then release a manual email hold and redeliver
+   `freeze_foreign`, `close_cancelled`; no answer: `close_unanswered`). A `resume` of a step 7 an earlier run marked
+   begun goes on from `open_writes` and the close, with the check that run passed before the mark: the counters, the
+   check and the re-read are not taken again (once `drop_saved_links` ran, a new check would read the routed review
+   links as gone). Then release a manual email hold and redeliver
    the `github_issues` deliveries refused during the freeze.
 
 **The hold.** `--hold-max`: an hour by default, at most four (`hold_max_too_long`); size it to the deploy. `resume`
