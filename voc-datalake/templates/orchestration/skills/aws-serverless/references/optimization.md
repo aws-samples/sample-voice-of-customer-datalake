@@ -18,8 +18,12 @@
 | Tree-shaking (esbuild) | 30-60% smaller bundle | None | Low |
 | Lazy imports | Defer unused modules | None | Low |
 | Provisioned concurrency | Eliminates cold starts | $$$  | Low |
-| SnapStart (Java, Python 3.12+, .NET 8+) | Up to ~90% reduction | None | Low |
-| Keep-warm pings | Reduces frequency | Minimal | Low |
+| SnapStart (Java, Python 3.12+, .NET 8+) | Up to ~90% reduction | Cache and restore charges (Python, .NET) | Low |
+| Keep-warm pings | Reduces frequency | Invocations and their duration, every interval | Low |
+
+A feature that costs money while nothing runs (provisioned concurrency, SnapStart's cache, keep-warm schedules) is a
+standing cost: in a repository that keeps fixed costs opt-in (this platform's tenet 7), it goes behind its own flag,
+off by default, never on by default.
 
 ### Package Size Optimization
 

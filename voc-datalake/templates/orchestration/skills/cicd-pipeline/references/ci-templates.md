@@ -1,6 +1,6 @@
 # CI/CD Templates
 
-Templates below use tags (`@v4`) for readability. A workflow that merges pins each action to its full SHA (the skill's Step 2).
+Every `uses:` below is pinned to its action's full commit SHA, its tag in the comment (the skill's Step 2).
 
 ## Python CI
 
@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  checks: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -83,7 +82,6 @@ on:
 
 permissions:
   contents: read
-  checks: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -152,9 +150,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  id-token: write
-  packages: write
+  contents: read   # (no push, no role: a step that pushes adds packages: write, one that assumes a role id-token: write)
 
 jobs:
   build:
@@ -257,17 +253,20 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0   # (the commit check reads the pull request's base; a default checkout holds one commit)
 
       - name: Check commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          git log --oneline origin/main..HEAD | while read line; do
+          git log --oneline "$BASE..HEAD" | while read line; do
             if ! echo "$line" | grep -qE '^[a-f0-9]+ (feat|fix|docs|refactor|test|chore|perf|ci|build|revert):'; then
               echo "Bad commit: $line"
               exit 1
