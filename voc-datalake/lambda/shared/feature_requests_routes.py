@@ -52,7 +52,7 @@ from shared.feature_boards_store import board_view, is_paused
 from shared.feature_requests_enrich import queue_if_stale
 from shared.feature_requests_promote import promote
 from shared.feature_requests_raw import archive_request, archive_support
-from shared.feature_requests_raw_gone import delete_with_copies, sweep_if_late
+from shared.feature_requests_raw_gone import delete_with_copies, delete_with_copies_found, sweep_if_late
 from shared.feature_requests_store import (
     ALREADY_SUPPORTED,
     REQUEST_NOT_FOUND,
@@ -305,9 +305,8 @@ def remove_request(request_id: str):
     # Recorded before the delete (8.00.00, G115): a record that cannot be written deletes nothing (the 503).
     record_feature_request_delete(scope.table, request, _delete_actor(scope.viewer), workspace=scope.workspace)
     # (8.00.00, G82) Its raw copies and its +1s' go with it (a sweep row before the delete, voc-retention after).
-    delete_with_copies(scope.workspace,
-                       [request, *supports_of(scope.table, str(request['request_id']), workspace=scope.workspace)],
-                       lambda: delete_request(scope.table, request, workspace=scope.workspace))
+    delete_with_copies_found(scope.workspace, [request], lambda found: delete_request(
+        scope.table, request, workspace=scope.workspace, before_delete=found))
     logger.info('Feature request deleted', extra={'request_id': request_id})
     return {'success': True}
 

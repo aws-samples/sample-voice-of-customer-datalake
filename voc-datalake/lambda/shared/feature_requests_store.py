@@ -406,8 +406,11 @@ def update_request(table: Any, request_id: str, fields: Mapping[str, Any], *,
                                               REQUEST_NOT_FOUND, bump_version=True))
 
 
-def delete_request(table: Any, request: Mapping[str, Any], *, workspace: WorkspaceScope | None = None) -> None:
+def delete_request(table: Any, request: Mapping[str, Any], *, workspace: WorkspaceScope | None = None,
+                   before_delete: Callable[[list[dict[str, Any]]], object] | None = None) -> None:
     """The request, every support and kept enrichment, and one off its board's ``request_count`` (never below 0).
+    ``before_delete`` is given each pass's rows (read after the mark, so every +1 the pass deletes) before they go:
+    the raw copies' sweep rows (shared/feature_requests_raw_gone.py ``delete_with_copies_found``).
     First its META is marked ``DELETING`` (while it still stands), so a +1 that lands from then on is refused
     (``put_support``) and one that landed before is among the supports read next; the META goes last, so a delete cut
     short leaves the request listed, its rows reachable, and running it again finishes."""
@@ -429,6 +432,8 @@ def delete_request(table: Any, request: Mapping[str, Any], *, workspace: Workspa
             break
         if attempt + 1 == MAX_DELETE_PASSES:
             raise RuntimeError("the request's rows kept changing while it was deleted: run the delete again")
+        if before_delete is not None:
+            before_delete(rows)
         _delete_rows(table, rows)
     write_meta(lambda: table.delete_item(Key=request_key(request_id, workspace=workspace)))
     conditional_write(table.update_item, Key=board_key(board_id_of(request), workspace=workspace),
@@ -511,11 +516,14 @@ def update_meta_beside(table: Any, update: Mapping[str, Any], item: Mapping[str,
 
 
 def _partition_rows(table: Any, request_id: str, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    """Every row of the request's partition but its META (its +1s, kept enrichments, any other), keys only,
-    uncapped and strongly consistent: a delete reads them all, however many."""
+    """Every row of the request's partition but its META (its +1s, kept enrichments, any other), its keys and what
+    names its raw folder (a +1's id and ``created_at``), uncapped and strongly consistent: a delete reads them all,
+    however many."""
     rows = query_all(table, {'KeyConditionExpression': 'pk = :pk',
                              'ExpressionAttributeValues': {':pk': request_pk(request_id, workspace=workspace)},
-                             'ProjectionExpression': '#pk, #sk', 'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
+                             'ProjectionExpression': '#pk, #sk, #support, #created',
+                             'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#support': 'support_id',
+                                                          '#created': 'created_at'},
                              'ConsistentRead': True})
     return [row for row in rows if row.get('sk') != 'META']
 

@@ -409,7 +409,9 @@ Deleting a request or a +1 (`DELETE /feature-requests/{id}`, `DELETE …/support
 requests) deletes its raw copies too, since 8.00.00: a board row is the workspace's artifact (TENETS.md D5), but only
 `voc-retention` deletes under `raw/`, so the route first puts a sweep row in the scope's erasure job partition
 (`JOB#erasure` / `RAWGONE#{time}#{random}`, a workspace's `WS#{ws}#JOB#erasure`: each folder with its row's key,
-never content), then deletes the row (a sweep row that cannot be written deletes nothing), then invokes the worker
+never content), then deletes the row (a sweep row that cannot be written deletes nothing; a request's +1s are queued
+from the rows its delete reads after it marks the request, at most 1,000 to a sweep row, so every +1 it removes, however
+many and however late it landed, is swept), then invokes the worker
 (mode `board_raw_gone`, `lambda/shared/feature_requests_raw_gone.py`, `lambda/jobs/retention/board_raw_gone.py`). The
 worker deletes every version in each folder up to the sweep; a row standing at its key again (a +1 given again under
 its id, or a delete that failed after its sweep row) keeps the versions from its own `created_at` on, so a failed

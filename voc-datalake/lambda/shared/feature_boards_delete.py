@@ -24,14 +24,13 @@ from typing import Any, Final
 from shared.delete_audit import delete_target, record_before_delete, scoped_record_id
 from shared.exceptions import ConflictError
 from shared.feature_boards_store import delete_board, update_board
-from shared.feature_requests_raw_gone import delete_with_copies
+from shared.feature_requests_raw_gone import delete_with_copies_found
 from shared.feature_requests_store import (
     board_requests,
     count_board_requests,
     delete_request,
     get_request,
     has_requests,
-    supports_of,
 )
 from shared.request_body import query_flag
 from shared.ws_repo import WorkspaceScope
@@ -133,8 +132,8 @@ def _delete_one(table: Any, request_id: str, archive: _Archiver, actor: Mapping[
     archive()
     record_feature_request_delete(table, request, actor, reason='board deleted', workspace=workspace)
     # (8.00.00, G82) its raw copies and its +1s' go with it, as a request's own delete takes them
-    delete_with_copies(workspace, [request, *supports_of(table, request_id, workspace=workspace)],
-                       lambda: delete_request(table, request, workspace=workspace))
+    delete_with_copies_found(workspace, [request], lambda found: delete_request(
+        table, request, workspace=workspace, before_delete=found))
     return 1
 
 

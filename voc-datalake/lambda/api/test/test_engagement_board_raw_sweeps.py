@@ -63,9 +63,28 @@ def test_a_requests_delete_queues_its_own_folder_and_each_plus_ones(world, lambd
 
     ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}', claims=ADMIN)
 
-    [row] = _sweeps(world)
-    assert _stems(row) == {request_id, created['supports'][0]['support_id']}
+    rows = _sweeps(world)
+    assert set().union(*(_stems(row) for row in rows)) == {request_id, created['supports'][0]['support_id']}
+    assert len(world.sweep_invoke.call_args_list) == len(rows)
     assert world.requests.get_item(Key=request_key(request_id)).get('Item') is None
+
+
+def test_every_plus_one_the_delete_removes_is_queued_past_the_supports_read_cap(world, lambda_context):
+    """8.00.00 review (engagement-forms-02): the sweep row was built from a read capped at MAX_SUPPORTS taken before
+    the delete's mark, so a +1 past the cap (or given meanwhile) lost its row and kept its raw copy for good (D5). The
+    sweep rows now come from the rows the delete itself reads after its mark."""
+    from shared import feature_requests_store
+
+    created = _file(lambda_context)
+    request_id = created['request']['request_id']
+    second = ok(lambda_context, 'POST', f'/feature-requests/{request_id}/supports', 201, claims=BOARD_2,
+                body={'customer': 'Example Air', 'impact': 'committed', 'amount_usd': 5, 'name': 'Kim'})['support']
+
+    with patch.object(feature_requests_store, 'MAX_SUPPORTS', 1):
+        ok(lambda_context, 'DELETE', f'/feature-requests/{request_id}', claims=ADMIN)
+
+    swept = set().union(*(_stems(row) for row in _sweeps(world)))
+    assert swept == {request_id, created['supports'][0]['support_id'], second['support_id']}
 
 
 def test_no_sweep_row_no_delete(world, lambda_context):

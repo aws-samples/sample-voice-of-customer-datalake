@@ -44,7 +44,7 @@ from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['ERASED_AT', 'KIND_DELETED', 'KIND_ERASURE', 'KIND_LATE', 'MODE', 'STATUS_PENDING',
-           'STATUS_SWEPT', 'SWEEP_PREFIX', 'delete_with_copies', 'folder_of', 'queue_sweep',
+           'STATUS_SWEPT', 'SWEEP_PREFIX', 'delete_with_copies', 'delete_with_copies_found', 'folder_of', 'queue_sweep',
            'sweep_if_late']
 
 #: voc-retention's mode for one sweep row (jobs/retention/handler.py).
@@ -146,6 +146,30 @@ def delete_with_copies(scope: WorkspaceScope | None, rows: Sequence[Mapping[str,
     row = queue_sweep(_aggregates(), scope, KIND_DELETED, rows)
     delete()
     run_sweep(row, scope)
+
+
+#: (8.00.00 review) A sweep row's entries at most (each a folder and a key, about 250 bytes): a request with thousands
+#: of +1s is queued in several rows, each well under DynamoDB's 400 KB item limit.
+MAX_SWEEP_ENTRIES: Final = 1_000
+
+
+def delete_with_copies_found(scope: WorkspaceScope | None, rows: Sequence[Mapping[str, Any]],
+                             delete: Callable[[Callable[[Sequence[Mapping[str, Any]]], None]], object]) -> None:
+    """``delete_with_copies`` for a delete that finds more rows itself (a request's: shared/feature_requests_store.py
+    ``delete_request``): ``rows``' sweep row first, then ``delete`` run with a hook it calls with each set of rows it
+    is about to delete, whose sweep rows (``MAX_SWEEP_ENTRIES`` entries each) are put before they go; then every
+    sweep. So every +1 the delete removes has its raw copies swept, however many and however late it landed (8.00.00
+    review: a capped read before the delete's mark left the rest, past 2,000 or given meanwhile, for good, D5)."""
+    aggregates = _aggregates()
+    queued = [queue_sweep(aggregates, scope, KIND_DELETED, rows)]
+
+    def found(more: Sequence[Mapping[str, Any]]) -> None:
+        queued.extend(queue_sweep(aggregates, scope, KIND_DELETED, more[start:start + MAX_SWEEP_ENTRIES])
+                      for start in range(0, len(more), MAX_SWEEP_ENTRIES))
+
+    delete(found)
+    for row in queued:
+        run_sweep(row, scope)
 
 
 def sweep_if_late(scope: WorkspaceScope | None, archived: Mapping[str, Any], current: Mapping[str, Any] | None) -> bool:
