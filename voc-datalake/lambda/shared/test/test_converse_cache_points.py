@@ -5,6 +5,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from shared.converse import continuation_messages, converse, supports_prompt_cache
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+#: The model settings and check a call reads from voc-aggregates, empty under moto (an xdist worker that loaded a module
+#: setting AGGREGATES_TABLE would otherwise send them to AWS: the network guard).
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 CLAUDE = 'global.anthropic.claude-sonnet-5-5'
 POINT = {'cachePoint': {'type': 'default'}}
