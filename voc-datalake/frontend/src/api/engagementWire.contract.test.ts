@@ -14,8 +14,10 @@ import wire from '../../../schemas/engagement-wire.json'
 import { normalize } from './participantsSchema'
 import { createFeatureRequestsApi } from './featureRequestsApi'
 
-/** Absent from the wire until something happens (a null / undefined default is then the truth). */
-const ABSENT_UNTIL_SET = new Set(['unsubscribed_at', 'feature_request_id', 'project_id', 'list_id', 'deal', 'contact_email', 'note', 'updated_by', 'updated_at', 'responded_at'])
+/** Absent from the wire until something happens (a null / undefined default is then the truth). `daily_send_max` is
+ *  sent only in a workspace (shared/participants_settings.py `in_workspace`: the deployment's maximum); the fixture
+ *  records the deployment's settings, where no maximum applies and null is the truth. */
+const ABSENT_UNTIL_SET = new Set(['unsubscribed_at', 'feature_request_id', 'project_id', 'list_id', 'deal', 'contact_email', 'note', 'updated_by', 'updated_at', 'responded_at', 'daily_send_max'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
