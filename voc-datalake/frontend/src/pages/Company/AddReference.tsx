@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next'
 import { Link2, Loader2, RefreshCw } from 'lucide-react'
 import { designSystemApi, putToPresigned, REFERENCE_KINDS, UPLOAD_LIMITS } from '../../api/designSystemApi'
 import type { CreatedReference, DesignReference, ReferenceKind, UploadTarget } from '../../api/designSystemApi'
+import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { serverReason } from '../../lib/errors'
 import { ignoreRejection } from '../../lib/rejections'
 import { urlHost } from './designDraftSummary'
@@ -90,6 +91,21 @@ function UrlField({ kind, url, onChange, references, onFetchAgain }: Readonly<{
  * failed with its reason ("The file did not arrive …"), so it never stays "Reading…"; the PUT's own error is the one
  * the form shows.
  */
+/** The upload-complete call's attempts: a dropped connection or a 5xx is tried again, so the row never stays pending. */
+const COMPLETE_ATTEMPTS = 3
+
+/** Tells the API the upload is done (it starts the read, or marks the row failed); an answer the API gave (4xx) is
+ *  final, a call that never got one, or a 5xx, is made again, up to {@link COMPLETE_ATTEMPTS} in all. */
+async function completeUpload(id: string, attempts = COMPLETE_ATTEMPTS): Promise<void> {
+  try {
+    await designSystemApi.refreshReference(id)
+  } catch (failure) {
+    const status = apiErrorStatus(failure)
+    if (attempts <= 1 || (status !== null && status < 500)) throw failure
+    await completeUpload(id, attempts - 1)
+  }
+}
+
 async function uploadAndRead(created: CreatedReference, file: File): Promise<void> {
   if (!created.upload || !created.reference) throw new Error('no upload target')
   const id = created.reference.id
@@ -97,10 +113,10 @@ async function uploadAndRead(created: CreatedReference, file: File): Promise<voi
     await putToPresigned(created.upload, file)
   } catch (failure) {
     // Best effort: the API marks the reference failed; if this call fails too, the PUT's error is still shown.
-    await designSystemApi.refreshReference(id).catch(ignoreRejection)
+    await completeUpload(id).catch(ignoreRejection)
     throw failure
   }
-  await designSystemApi.refreshReference(id)
+  await completeUpload(id)
 }
 
 export default function AddReference({ references, onAdded, onFetchAgain }: Readonly<{

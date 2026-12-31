@@ -60,6 +60,19 @@ describe('an uploaded reference', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('makes the upload-complete call again when it never got an answer, so the row is not left pending (frontend-18)', async () => {
+    stubUpload(200)
+    const refresh = vi.fn()
+      .mockImplementationOnce(() => { throw new TypeError('Failed to fetch') })
+      .mockImplementation(() => ({ reference: NEW_SHOT }))
+    renderSection([], { 'POST /settings/design-system/references': () => CREATED, [REFRESH]: refresh })
+
+    await addScreenshot()
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('after a failed PUT still makes the call, so the API marks it failed, and says the upload failed', async () => {
     stubUpload(403)
     const refresh = vi.fn(() => { throw new ApiError(409, 'The file did not arrive; add the reference again') })
