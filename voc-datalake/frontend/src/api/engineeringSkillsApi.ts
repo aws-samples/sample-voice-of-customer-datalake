@@ -203,11 +203,26 @@ export const engineeringSkillsKeys = {
     ['engineering-scorecards', connection, role, versions.join(',')] as const,
 }
 
+/** At most this many history pages (20 versions each) are read for a role's accepted versions: 1,000 versions. */
+const MAX_HISTORY_PAGES = 50
+
 export const engineeringSkillsApi = {
   roles: async (connection: string): Promise<SkillRoleLine[]> =>
     parseRoles(await fetchApi<unknown>(skillsPath(connection))),
   history: async (connection: string, role: SkillRole, page: string): Promise<SkillHistoryPage> =>
     parseHistory(await fetchApi<unknown>(historyPath(connection, role, page))),
+  /** A role's accepted versions across its whole history (paged 20 at a time by the server), newest first: Registry
+   *  → Create from a skill, where an accepted version past the first page must still be offered. */
+  acceptedVersions: async (connection: string, role: SkillRole): Promise<SkillVersionLine[]> => {
+    const accepted: SkillVersionLine[] = []
+    let page: string | null = ''
+    for (let read = 0; page !== null && read < MAX_HISTORY_PAGES; read += 1) {
+      const answer: SkillHistoryPage = await engineeringSkillsApi.history(connection, role, page)
+      accepted.push(...answer.versions.filter((line) => line.status === 'accepted'))
+      page = answer.nextPage
+    }
+    return accepted
+  },
   version: async (connection: string, role: SkillRole, version: number): Promise<SkillVersionDetail> =>
     parseDetail(await fetchApi<unknown>(versionPath(connection, role, version))),
   template: async (connection: string, role: SkillRole): Promise<SkillTemplateUpdate> =>

@@ -57,11 +57,7 @@ function useAcceptedVersions(connection: string, role: string) {
   const skillRole = isSkillRole(role) ? role : null
   return useQuery({
     queryKey: engineeringSkillsKeys.accepted(connection, role),
-    queryFn: async () => {
-      if (skillRole === null) return []
-      const page = await engineeringSkillsApi.history(connection, skillRole, '')
-      return page.versions.filter((line) => line.status === 'accepted')
-    },
+    queryFn: async () => (skillRole === null ? [] : engineeringSkillsApi.acceptedVersions(connection, skillRole)),
     enabled: configured && skillRole !== null,
   })
 }
