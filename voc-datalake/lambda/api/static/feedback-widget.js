@@ -3424,13 +3424,37 @@
     });
   }
 
-  /** The config's answer: asked again after each of `delays` while the read fails or is refused as busy. */
-  function fetchConfig(url, delays) {
+  // The boots still waiting for their config, a token each (`{container, cancelled, timer}`): a handle's destroy, or a
+  // new init on the same container, cancels them, so an answer that comes after a retry never draws a form the page
+  // removed or replaced (8.00.00 review: the retries keep a boot alive for seconds, or minutes with `retryDelays`).
+  var booting = [];
+
+  function finishBoot(token) {
+    var at = booting.indexOf(token);
+    if (at >= 0) booting.splice(at, 1);
+  }
+
+  function cancelBoots(container) {
+    booting.slice().forEach(function(token) {
+      if (token.container !== container) return;
+      token.cancelled = true;
+      if (token.timer !== null) clearTimeout(token.timer);
+      finishBoot(token);
+    });
+  }
+
+  /** The config's answer: asked again after each of `delays` while the read fails or is refused as busy, until the
+   * boot's `token` is cancelled. */
+  function fetchConfig(url, delays, token) {
     var again = function(error) {
-      if (!delays.length) throw error;
+      if (!delays.length || token.cancelled) throw error;
       var wait = delays[0] * (0.5 + Math.random() / 2);
-      return new Promise(function(resolve) { setTimeout(resolve, wait); })
-        .then(function() { return fetchConfig(url, delays.slice(1)); });
+      return new Promise(function(resolve) { token.timer = setTimeout(resolve, wait); })
+        .then(function() {
+          token.timer = null;
+          if (token.cancelled) throw new Error('cancelled');
+          return fetchConfig(url, delays.slice(1), token);
+        });
     };
     return fetch(url).then(function(r) {
       return r.status === 429 || r.status >= 500 ? again(new Error('busy: ' + r.status)) : r.json();
@@ -3446,8 +3470,12 @@
     var opts = readOptions(options);
     if (!opts.apiEndpoint) return;
     var url = opts.apiEndpoint + opts.configEndpoint;
-    fetchConfig(url, opts.retryDelays)
+    var token = { container: container, cancelled: false, timer: null };
+    booting.push(token);
+    fetchConfig(url, opts.retryDelays, token)
       .then(function(data) {
+        if (token.cancelled) return;
+        finishBoot(token);
         var answer = isObject(data) ? data : {};
         var config = isObject(answer.config) ? answer.config : answer;
         var form = toForm(answer, config);
@@ -3473,6 +3501,8 @@
         if (onCreated) onCreated(widget);
       })
       .then(null, function() {
+        if (token.cancelled) return;
+        finishBoot(token);
         message(container, STRINGS[chooseLanguage({ languages: [], language: null }, opts.language)].loadFailed);
       });
   }
@@ -3484,6 +3514,7 @@
       var container = resolveContainer(options.container);
       if (!container) return undefined;
       instances.slice().forEach(function(widget) { if (widget.container === container) widget.destroy(); });
+      cancelBoots(container);
       var widget = null;
       var pendingHidden = {};
       var handle = {
@@ -3500,7 +3531,10 @@
           widget.setLanguage(language, false);
         },
         setScheme: function(scheme) { if (widget && widget.preview) widget.setScheme(scheme); },
-        destroy: function() { if (widget) widget.destroy(); }
+        destroy: function() {
+          cancelBoots(container);
+          if (widget) widget.destroy();
+        }
       };
       if (isObject(options.preview)) {
         var preview = options.preview;

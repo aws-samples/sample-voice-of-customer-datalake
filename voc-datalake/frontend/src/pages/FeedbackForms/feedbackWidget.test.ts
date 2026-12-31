@@ -11,8 +11,9 @@ import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { supportedLanguages } from '../../i18n/languages'
 import {
-  WIDGET_SOURCE, backButton, calls, clickNext, clickStart, en, errorText, form, heading, expectHeading,
-  nextButton, noticeText, pickByKey, renderWidget, resetWidgetPage, screen, submissions, submitted, typeText, widgetRoot,
+  WIDGET_SOURCE, backButton, calls, clickNext, clickStart, en, errorText, form, handle, heading, expectHeading,
+  initAgain, nextButton, noticeText, pickByKey, renderWidget, resetWidgetPage, screen, startWidget, submissions,
+  submitted, typeText, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import { WIDGET_START_LABEL, widgetLanguage } from './test/widgetLanguage'
 import { PICK } from '../../test/feedbackWidgetFixtures'
@@ -141,6 +142,32 @@ describe('feedback widget states', () => {
 
     expect(startButton(container).textContent).toBe(WIDGET_START_LABEL.en)
     expect(calls().filter((call) => call.url.endsWith('/config'))).toHaveLength(2)
+  })
+
+  // 8.00.00 review (shared-misc-01): a boot waiting to ask again had no cancellation, so its late answer drew a form
+  // the page had destroyed, or a second form beside the one a new init drew. Waits well past the retry's delay.
+  const pastTheRetry = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 150) })
+  const startButtons = (container: HTMLElement) => (container.shadowRoot ?? container).querySelectorAll('.voc-start')
+  const configCalls = () => calls().filter((call) => call.url.endsWith('/config'))
+
+  it('draws nothing once destroyed while its config read waits to be asked again', async () => {
+    document.body.dataset.configMode = 'reject-once'
+    const container = startWidget(BASE, { retryDelays: [40] })
+    handle().destroy()
+    await pastTheRetry()
+
+    expect(configCalls()).toHaveLength(1)
+    expect(startButtons(container)).toHaveLength(0)
+  })
+
+  it('draws one form when init is called again while the first boot waits to ask again', async () => {
+    document.body.dataset.configMode = 'reject-once'
+    const container = startWidget(BASE, { retryDelays: [40] })
+    initAgain()
+    await pastTheRetry()
+
+    expect(startButtons(container)).toHaveLength(1)
+    expect(configCalls()).toHaveLength(2)
   })
 
   it('labels its Back and Next buttons, each at least 48 px tall, and hides Back on the first question', async () => {

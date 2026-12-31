@@ -125,16 +125,31 @@ function runScript(body: string): void {
   document.body.appendChild(script)
 }
 
+function initLiteral(initOptions: Record<string, unknown>): string {
+  return jsLiteral({ container: '#voc-feedback-form', apiEndpoint: 'https://api.example.com', formId: 'f1', ...initOptions })
+}
+
+/** Run the widget with a config route answering `config`, without waiting for it to render; its container. */
+export function startWidget(config: Record<string, unknown>, initOptions: Record<string, unknown> = {},
+  setup: RenderSetup = {}): HTMLElement {
+  document.body.innerHTML = '<main id="voc-feedback-form"></main>'
+  const path = setup.path === undefined ? '' : `history.replaceState(null, '', ${jsLiteral(setup.path)});`
+  runScript([path, stubs(setup.answer ?? { success: true, config }), WIDGET_SOURCE, setup.beforeInit ?? '',
+    EXPOSE(initLiteral(initOptions))].join('\n'))
+  const container = document.querySelector<HTMLElement>('#voc-feedback-form')
+  if (container === null) throw new Error('no container')
+  return container
+}
+
+/** `init` called again on the same container (the page's own second call); its handle is the one `handle()` gives. */
+export function initAgain(initOptions: Record<string, unknown> = {}): void {
+  runScript(EXPOSE(initLiteral(initOptions)))
+}
+
 /** Run the widget with a config route answering `config`; resolves once it rendered something. */
 export async function renderWidget(config: Record<string, unknown>, initOptions: Record<string, unknown> = {},
   setup: RenderSetup = {}): Promise<HTMLElement> {
-  document.body.innerHTML = '<main id="voc-feedback-form"></main>'
-  const init = jsLiteral({ container: '#voc-feedback-form', apiEndpoint: 'https://api.example.com', formId: 'f1', ...initOptions })
-  const path = setup.path === undefined ? '' : `history.replaceState(null, '', ${jsLiteral(setup.path)});`
-  runScript([path, stubs(setup.answer ?? { success: true, config }), WIDGET_SOURCE, setup.beforeInit ?? '',
-    EXPOSE(init)].join('\n'))
-  const container = document.querySelector<HTMLElement>('#voc-feedback-form')
-  if (container === null) throw new Error('no container')
+  const container = startWidget(config, initOptions, setup)
   // In the shadow root, or in the container itself where the page has no Shadow DOM.
   await waitFor(() => expect((container.shadowRoot ?? container).querySelector('.voc-root')?.textContent ?? '').not.toBe(''))
   return container
