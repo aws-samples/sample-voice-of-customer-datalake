@@ -226,6 +226,21 @@ def test_a_turn_without_finish_is_nudged_once_then_ends_unfinished(tmp_path):
     assert 'call finish' in prompts[1]
 
 
+def test_a_turn_that_calls_a_tool_after_the_nudge_re_arms_it(tmp_path):
+    """(8.00.00 review, engineering-16) As the Converse loop's: a session nudged once early that then works (a tool
+    call) is nudged again at its next idle turn end, never ended by it; two idle turns in a row still end it."""
+    w = world(tmp_path)
+    binary, log = _fake(tmp_path, {'turns': [[{'say': 'hm'}],
+                                             [{'tool': '@voc/report_progress'}, {'say': 'worked a while'}],
+                                             [{'say': 'idle again'}], [{'say': 'never asked'}]]})
+    assert _adapter(binary, w).run(w.session) == 'done'
+    assert w.session.finished_elsewhere is False
+    prompts = [frame['params']['prompt'][0]['text'] for frame in _received(log, 'session/prompt')]
+    # The opening, the first nudge (its turn called a tool), a second nudge; that turn idle ends the session.
+    assert len(prompts) == 3
+    assert all('call finish' in prompt for prompt in prompts[1:])
+
+
 def test_the_coordinator_is_nudged_to_wait_for_its_agents_never_to_finish_while_they_work(tmp_path):
     w = world(tmp_path, role='coordinator')
     binary, log = _fake(tmp_path, {'turns': [[{'say': 'classify running'}], [{'say': 'still running'}]]})

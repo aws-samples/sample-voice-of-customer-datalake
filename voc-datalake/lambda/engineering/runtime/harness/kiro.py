@@ -453,6 +453,8 @@ class _KiroRun:
         self.current: int | None = None
         self.turns = 0
         self.nudged = False
+        #: (8.00.00 review) Tool calls since the last prompt: a turn that made one re-arms the nudge.
+        self.turn_tools = 0
         self.continues = 0
         self.finished_at: float | None = None
         self.seen: dict[str, Any] | None = None
@@ -666,6 +668,7 @@ class _KiroRun:
 
     def tool_call(self, update: Mapping[str, Any]) -> None:
         title, call_id = str(update.get('title', ''))[:200], str(update.get('toolCallId', ''))[:128]
+        self.turn_tools += 1
         name = platform_tool(title)
         if name is not None and name in self.allowed:
             return   # (the tool server records the platform's own calls, with their results)
@@ -817,6 +820,9 @@ class _KiroRun:
         """A prompt to the agent's own session (``session/prompt``, text only); mid-turn, Kiro cancels the running
         turn and goes on with this one, keeping its context."""
         self.flush_chunks()
+        self.turn_tools = 0
+        if kind in ('steer', 'continue'):
+            self.nudged = False   # (8.00.00 review: a person's steering or Kiro's own limit is not the model idling)
         self.record('message', role='user', content=[{'text': text}])
         ident = self.acp.request('session/prompt', {'sessionId': self.session_id,
                                                     'prompt': [{'type': 'text', 'text': text}]})
@@ -905,10 +911,13 @@ class _KiroRun:
     def after_turn(self, reason: str) -> Ending | None:
         """A turn ended: done once the model finished; else continued (Kiro's own limits), nudged once, and done after
         a second turn without its finish (as the Converse loop's two answers without a tool: main sends that task to
-        a person)."""
+        a person). The nudge is re-armed (8.00.00 review, as the Converse loop's) by a turn that called a tool and by a
+        steering or continue prompt, so only two idle turns in a row end the session."""
         self.seen = sync_notes(self.session, self.files, self.seen, self.turns)
         if self.files.read('finished') is not None:
             return self.done()
+        if self.turn_tools:
+            self.nudged = False
         if reason in ('max_tokens', 'max_turn_requests') and self.continues < MAX_CONTINUES:
             self.continues += 1
             self.prompt('continue', CONTINUE_LIMIT)
