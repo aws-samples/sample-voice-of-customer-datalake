@@ -10,7 +10,8 @@ so the gate judges the whole suite's coverage as the one local `pytest` step doe
 fails; it never judges one shard alone, nor two shards of different trees: each shard stamps its data with what it
 tested (on CI the run's commit, `GITHUB_SHA`, so a re-run of only the failed jobs still combines; locally `HEAD` with a
 digest of the uncommitted tracked changes and of the untracked files under `voc-datalake/`), and the combine refuses,
-naming it, a shard whose stamp is not the tree's now; `validate.sh --failed` re-runs both shards with the combine. The
+naming it, a shard whose stamp is not the tree's now; `validate.sh --failed` re-runs both shards with a combine that
+failed itself, and only the failed shard after a shard failed (Incremental local runs, below). The
 shards split the test modules by path
 (`voc-datalake/lambda/shared/test/pytest_shard.py`: shard 1 is `lambda/api/` and `lambda/jobs/` but `lambda/jobs/retention/` and
 `lambda/jobs/workspace_delete/`, shard 2 every other),
@@ -160,6 +161,23 @@ stream 13 s either way. Coverage runs inside the existing test steps, so no suit
 the data of every xdist worker before it writes the report. Recording Python branch data (8.00.00) adds arc
 tracing to the traced pytest run; that cost has not been measured yet (the vitest suites already computed branch
 figures, so theirs is unchanged).
+
+## Incremental local runs (the gate not judged)
+
+`scripts/validate.sh --failed` and `--incremental` (8.00.00, local only; CONTRIBUTING.md → Incremental mode) re-run a
+suite's failed tests first, then only the tests a change since its last green run reaches. Those runs are untraced
+(`--no-cov`, and the vitest suites without `--coverage.enabled`), because the per-file gate needs every test's trace:
+
+- the per-file check is **not judged**: the step's line says so (`pytest … — incremental — N of M tests, coverage gate
+  not judged`) and the run ends with `validate: incremental: run the full gate (CI does) before merging`;
+- a partial run never writes coverage data: `.cache/coverage/python.coverage*`, `python.json`, `python-html/`, the
+  shards' data and the frontend / stream reports stay as the last full run wrote them, so neither a later combine
+  nor a later full step reads a partial run's figures;
+- the shards' combine (`scripts/pytest-suite.sh combine-current` in incremental mode) judges only when both shards'
+  data is of the tree now, and otherwise says it did not judge; the full gate's combine still refuses such data.
+
+Under `--failed`, a step whose last failure was the coverage gate itself (no test failed) runs in full, gate
+included. The full gate (`validate.sh` without these flags) and CI judge every file as described above.
 
 ## Limits
 

@@ -183,13 +183,46 @@ the workflow sets `AI_REVIEW_ENFORCED: 'false'`, so it fails no check (`'true'` 
 |---|---|
 | `npm run validate` | every step (the release gate, once per release) |
 | `npm run validate:affected` | only the steps for the paths you changed (`scripts/validate-affected.sh`) |
-| `npm run validate:failed` | only the steps that did not pass in the last run (`validate.sh --failed`: FAIL, stopped or not-run); repeat until it says nothing is left |
+| `npm run validate:failed` | only the steps that did not pass in the last run (`validate.sh --failed`: FAIL, stopped or not-run), in incremental mode (below); repeat until it says nothing is left |
+| `bash scripts/validate.sh --incremental` | every step, in incremental mode (below): a local shortcut while iterating, never the gate |
 | `npm run validate:test` | the four test suites (pytest, frontend, CDK, stream vitest) |
 | `npm run validate:tenets`, `npm run validate:commit` | one AI review |
 
 `--failed` reads the newest run, so a narrower run in between (say `npm run validate:test`) hides the failures of the
 full run before it. It also trusts that a fix did not break a step that already passed; the full run before the push
 is still the gate.
+
+#### Incremental mode (`--failed`, `--incremental`; local only)
+Agents and topic branches iterate with these instead of re-running whole suites. In incremental mode:
+- **Failed tests first.** The `pytest` step (and each pytest shard, `py1` / `py2`) re-runs only the node ids that
+  failed in the last run (its junit reports in that run's log folder), with `-n 2`, untraced; the three vitest suites
+  re-run their failed test files (vitest's own JSON report). If any still fails, the step fails there, without running
+  anything else. Under `--failed`, a step whose last failure was no failed test (the coverage gate, a collection or
+  setup error) runs in full.
+- **Then only what a change reaches.** Each test step compares the tree now with the tree it last passed on (recorded
+  per worktree in `.cache/validate/incremental/`: every tracked and untracked, not ignored file's blob hash) and runs
+  only the tests the changed files reach: for pytest, `scripts/lib/pytest_select.py` (a static import graph of every
+  Python file under `voc-datalake/`, with the conftest and `__init__.py` files above each test, module names in
+  strings such as `patch()` targets, and tests that name a changed data file); for vitest, `vitest related` on the
+  changed sources plus the test files that name a changed non-code file. A setting every test reads (`pytest.ini`,
+  the requirements, a suite's config, `package.json`, a lockfile, a setup file) or no recorded green run runs the full
+  step. These runs are untraced: their coverage gates are not judged, and the full run's coverage data under
+  `.cache/coverage` is left as it was. Each step's line says what ran (`ok pytest (41s) — incremental — <N> of <M>
+  tests, coverage gate not judged`, M the count of the last full run), and the run ends with `validate: incremental:
+  run the full gate (CI does) before merging`.
+- **Shards.** After a failed shard, `--failed` re-runs that shard (failed tests first, then the affected ones), and the
+  combine judges coverage only when both shards' data is of the tree now (otherwise it says "not judged"). After the
+  combine itself failed (its coverage gate), both shards re-run in full, as before.
+- **Unchanged slow steps are skipped.** CodeQL (its inputs: the Python and JS/TS family sources, its config, its
+  accepted-findings list and the CLI's path), the audit synth and the detector tests (their inputs: the whole tree) are
+  reported `skipped (unchanged since <run>)` while their inputs are as on their last green run; a changed input reruns
+  them. `--failed` counts a skipped step as passed.
+
+A run without these flags runs every step exactly as defined, and CI never records state or reads it. Locally a full
+run also records the trees its test and slow steps passed on, the pytest junit reports and the vitest suites' JSON
+reports (`--reporter=default --reporter=json`, the console output unchanged); those are what the next incremental run
+reads. The selection is conservative but static: a test that reads a file through a path it builds from variables, or
+a subprocess, can be missed, which is why the full gate (and CI) runs every test and judges every coverage gate.
 
 ## Workspaces
 

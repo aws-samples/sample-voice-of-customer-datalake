@@ -89,7 +89,10 @@ review pages' web search GPT models in us-east-1 (off under `-c inferenceScope=e
 ## Quality Checks
 
 > **The gate process: validate ONCE per release.** Agents and track branches fix things WITHOUT the full gate: they
-> run the single tool they need while iterating and `bash scripts/validate-affected.sh [<base>]` (only the
+> run the single tool they need while iterating, `bash scripts/validate.sh --failed` (only the steps that did not pass
+> last time) or `--incremental` (8.00.00: each suite's failed tests first, then only the tests a change since its last
+> green run reaches, untraced, coverage gates not judged; unchanged CodeQL / audit steps skipped; local only,
+> CONTRIBUTING.md → Incremental mode), and `bash scripts/validate-affected.sh [<base>]` (only the
 > `validate.sh` steps for the paths they changed; `--explain` prints the mapping) before handing their branch on. The
 > full `bash scripts/validate.sh` (`npm run validate`) runs ONCE, on the release branch (cut from `main`, see
 > changelog.md → Branches and PRs), just before it is pushed for its PR; it is never skipped, and CI runs it again on
