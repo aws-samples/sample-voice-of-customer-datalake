@@ -73,8 +73,9 @@ class TestTheOtherReaders:
         assert [count, _ids(kept)] == [1, ['c1']]
 
     def test_the_release_watch_reads_no_micro_feedback(self, monkeypatch):
-        monkeypatch.setattr(release_watch, 'iter_query', lambda _table, _kwargs, **_options: iter([CUSTOMER, APP]))
-        items, _ = release_watch.read_recent_items(MagicMock(), 1, now=datetime.now(UTC), budget=WalkBudget())
+        monkeypatch.setattr(release_watch, 'iter_partition', lambda *_args, **_options: iter([CUSTOMER, APP]))
+        items, _ = release_watch.read_recent_items(MagicMock(), 1, now=datetime.now(UTC), budget=WalkBudget(),
+                                                   workspace=None)
         assert _ids(items) == ['c1']
 
     def test_revise_from_comments_sends_no_micro_feedback_as_evidence(self):

@@ -33,16 +33,16 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from boto3.dynamodb.conditions import Key
-
 from shared import category_access
 from shared.brief_cards import BriefCard, BriefContext, CardAction, card_id
-from shared.dynamo_paging import iter_query
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
+from shared.feedback_partitions import date_partition
 from shared.github_metrics import ISSUE_SOURCE, item_version, version_sort_key
 from shared.indexes import FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
+from shared.scoped_query import iter_partition
 from shared.time_budget import WalkBudget, budgeted_days
+from shared.ws_repo import WorkspaceScope
 
 SENTIMENT_DROP_THRESHOLD = 0.15
 NEGATIVE_RISE_THRESHOLD = 0.5
@@ -254,17 +254,18 @@ def thresholds() -> dict[str, float | int]:
 # ── The morning brief's card provider ────────────────────────────────────────
 
 def read_recent_items(table: Any, days: int, *, now: datetime, budget: WalkBudget,
-                      max_items: int = CARD_MAX_ITEMS) -> tuple[list[dict[str, Any]], bool]:
-    """Items imported in the last ``days`` days, newest day first, bounded by count and time.
+                      workspace: WorkspaceScope | None, max_items: int = CARD_MAX_ITEMS) -> tuple[list[dict[str, Any]], bool]:
+    """Items imported in the last ``days`` days, newest day first, bounded by count and time: ``workspace``'s own day
+    partitions (``WS#{ws}#DATE#…``, D8), or the deployment's when None.
 
     Returns ``(items, is_partial)``; partial when either bound cut the walk short.
     """
     items: list[dict[str, Any]] = []
     for day in budgeted_days(days, budget, today=now):
-        kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_DATE_INDEX, 'Limit': _PAGE_LIMIT,
-                                  'KeyConditionExpression': Key('gsi1pk').eq(f'DATE#{day}')}
         # (never the VoC app's own micro-feedback: no customer's reaction to a release, shared/item_filters.py)
-        items.extend(NO_ITEM_FILTERS.filter(list(iter_query(table, kwargs, max_items=max_items - len(items)))))
+        found = iter_partition(workspace, table, 'gsi1pk', date_partition(workspace, day),
+                               max_items=max_items - len(items), IndexName=FEEDBACK_BY_DATE_INDEX, Limit=_PAGE_LIMIT)
+        items.extend(NO_ITEM_FILTERS.filter(list(found)))
         if len(items) >= max_items:
             return items, True
     return items, budget.stopped
@@ -345,7 +346,8 @@ def release_watch_cards(ctx: BriefContext) -> list[BriefCard]:
     window = DEFAULT_WINDOW_DAYS
     today = ctx.now.date()
     budget = WalkBudget(seconds=CARD_WALK_SECONDS)
-    items, _ = read_recent_items(ctx.feedback_table, CARD_RECENT_DAYS + window, now=ctx.now, budget=budget)
+    items, _ = read_recent_items(ctx.feedback_table, CARD_RECENT_DAYS + window, now=ctx.now, budget=budget,
+                                 workspace=ctx.workspace)
     items = category_access.filter_items(ctx.scope, items)
     since = (today - timedelta(days=CARD_RECENT_DAYS - 1)).isoformat()
     releases = github_releases(items, since=since) + [r for r in _launches(ctx.extra) if r.day >= since]
