@@ -5,9 +5,10 @@
  */
 import { test, type Page, type TestInfo } from '@playwright/test'
 import { apiCall, listOf, stringField } from './api'
-import { BUILTIN_WORKFLOW_ID, E2E_PREFIX, type Role } from './env'
+import { BUILTIN_WORKFLOW_ID, E2E_PREFIX, RUN_PREFIX, type Role } from './env'
 import { pinAllTime, roleOf } from './fixtures'
 import type { Screen } from './inventory'
+import { ensureE2eProject } from './projects'
 import type { StepRecorder } from './recorder'
 import { deepAudit, keyboardAudit } from './deepAudit'
 
@@ -26,23 +27,27 @@ async function getJson(role: Role, path: string): Promise<unknown> {
 }
 
 /**
- * The first listed project that no e2e run created. A run's own `e2e-<run>-…` projects are deleted by the spec that
- * made them (sharing, projects-edit, …), often while a parallel shard is still on its pages: picking one turned
- * every later screen of the design track into a 404 (6.04.03 grouped run). A role that can see only e2e projects
- * falls back to the first of them.
+ * The first listed project that no e2e run created, else undefined. A run's own `e2e-<run>-…` projects are deleted by
+ * the spec that made them (sharing, projects-edit, …), often while a parallel shard is still on its pages: picking one
+ * turned every later screen of the design track into a 404 (6.04.03 grouped run; again on 8.00.00 for e2e-viewer, who
+ * sees only run projects in the `e2e` workspace: 28 project-screen 404s a run).
  */
 export function stableProjectId(projects: ReadonlyArray<Record<string, unknown>>): string | undefined {
   const nameOf = (project: Record<string, unknown>): string => stringField(project, 'name') ?? ''
-  const stable = projects.find((project) => !nameOf(project).startsWith(E2E_PREFIX)) ?? projects[0]
-  return stringField(stable, 'project_id', 'id')
+  return stringField(projects.find((project) => !nameOf(project).startsWith(E2E_PREFIX)), 'project_id', 'id')
 }
+
+/** The design track's own project, for a role that sees no stable one: public, so every role opens it; this run's,
+ *  so only this run's cleanup (after its screens) deletes it. */
+const SCREENS_PROJECT = `${RUN_PREFIX}screens`
 
 export async function resolveIds(role: Role): Promise<Ids> {
   const [projects, agents, feedback] = await Promise.all([
     getJson(role, '/projects'), getJson(role, '/agents'), getJson(role, '/feedback?days=0&limit=1'),
   ])
   return {
-    project: stableProjectId(listOf(projects, 'projects')),
+    project: stableProjectId(listOf(projects, 'projects'))
+      ?? await ensureE2eProject(SCREENS_PROJECT, 'public', 'Created by the e2e design track; deleted at the end of the run.'),
     agent: stringField(listOf(agents, 'items')[0] ?? listOf(agents, 'agents')[0], 'agent_id', 'id'),
     feedback: stringField(listOf(feedback, 'items')[0], 'feedback_id', 'id'),
     // The built-in: every deployment and the mock have it, every role may open it, and opening writes nothing.

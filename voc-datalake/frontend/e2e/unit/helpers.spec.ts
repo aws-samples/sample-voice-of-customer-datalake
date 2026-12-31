@@ -676,10 +676,11 @@ test('the 3.00.00 spec fixes stay in their specs (S1, S2, S4, S5, S6)', () => {
   expect(guardSpec).toMatch(/F6-a6[\s\S]*window\.location\.reload\(\)[\s\S]*toEqual\(\['beforeunload'\]\)/)
 })
 
-test('the design track picks a project no e2e run created, else the first one (6.04.03)', () => {
+test('the design track picks a project no e2e run created, never a run\'s own (6.04.03, 8.00.00)', () => {
   const run = { project_id: 'proj_run', name: 'e2e-1794308739827-share-public' }
   const real = { project_id: 'proj_real', name: 'Q1 Product Improvements' }
   expect(stableProjectId([run, real])).toBe('proj_real')
-  expect(stableProjectId([run])).toBe('proj_run')
+  // Another spec deletes a run's project while the screens are on it: resolveIds makes the track's own instead.
+  expect(stableProjectId([run])).toBeUndefined()
   expect(stableProjectId([])).toBeUndefined()
 })
