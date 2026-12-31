@@ -22,11 +22,13 @@ without a failing test. Pinned here, as literals:
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from agents import principal
 from agents.graph import Node
 from agents.nodes import generate_personas
 from agents.nodes.base import NodeContext, NodeFailure
@@ -76,6 +78,56 @@ def posted_body(fake: MagicMock) -> dict:
 
 PENDING = {'node_id': 'n_personas', 'status': 'pending', 'summary': 'Persona generation started',
            'pending': {'project_id': 'p1', 'job_id': 'job_9'}}
+
+
+@pytest.fixture(autouse=True)
+def project_personas() -> Iterator[MagicMock]:
+    """The project's personas as the agent reads them (none, unless a test says otherwise)."""
+    with patch('agents.artifacts.personas_of', return_value=('Checkout', [])) as personas_of:
+        yield personas_of
+
+
+def _personas(*ids: str, archived: tuple[str, ...] = ()) -> tuple[str, list[dict]]:
+    return 'Checkout', [{'persona_id': i, **({'archived': True} if i in archived else {})} for i in ids]
+
+
+class TestARerunReusesThePanel:
+    def test_a_full_panel_is_reused_with_no_generation(self, project_personas):
+        project_personas.return_value = _personas('pe_1', 'pe_2', 'pe_3')
+        ctx, fake = node_ctx(params={'max_new': 3}, persona_ids=['pe_1'])
+        assert generate_personas.start(ctx) == {
+            'node_id': 'n_personas', 'status': 'done',
+            'summary': 'Reused 3 persona(s) already in the project; none generated.',
+            'artifacts': {'project_id': 'p1', 'persona_ids': ['pe_1', 'pe_2', 'pe_3']},
+            'updates': {'persona_ids': ['pe_1', 'pe_2', 'pe_3']}}
+        assert fake.call_count == 0  # no job, so no model call
+        project_personas.assert_called_once_with('p1', {'sub': 'owner-sub'})
+
+    def test_a_short_panel_generates_only_the_missing_ones(self, project_personas):
+        project_personas.return_value = _personas('pe_1')
+        ctx, fake = node_ctx(params={'max_new': 3})
+        assert generate_personas.start(ctx) == {
+            **PENDING, 'summary': 'Persona generation started (reused 1 persona(s), generating 2)'}
+        assert posted_body(fake) == body(persona_count=2)
+
+    def test_archived_personas_are_not_reused(self, project_personas):
+        project_personas.return_value = _personas('pe_1', 'pe_2', 'pe_3', archived=('pe_2', 'pe_3'))
+        ctx, fake = node_ctx(params={'max_new': 3})
+        generate_personas.start(ctx)
+        assert posted_body(fake) == body(persona_count=2)
+
+    def test_a_fresh_panel_generates_the_whole_target(self, project_personas):
+        project_personas.return_value = _personas('pe_1', 'pe_2', 'pe_3')
+        ctx, fake = node_ctx(params={'max_new': 3, 'fresh_panel': True})
+        assert generate_personas.start(ctx) == PENDING
+        assert posted_body(fake) == body()
+        project_personas.assert_not_called()
+
+    def test_unreadable_personas_generate_the_whole_target(self, project_personas):
+        project_personas.side_effect = principal.RouteError(502, 'down')
+        ctx, fake = node_ctx()
+        assert generate_personas.start(ctx) == PENDING
+        assert posted_body(fake) == body()
 
 
 class TestGenerationSwitch:

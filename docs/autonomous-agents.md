@@ -892,7 +892,12 @@ owner of the dominant category (other owners as editors); none → the admin fla
 - **Personas.** `generate_personas` creates portraits like the product does: on unless the step's
   `generate_avatars` param is `false` (the editor's "Create a portrait for each persona"); a deployment with
   `AVATARS_ENABLED=false` (EU) skips them in the persona generator. `max_new` (the editor's "Maximum new personas")
-  sets the count.
+  sets the panel's target. A rerun does not pile personas up (8.00.00): when the run's project already holds that
+  many personas the agent can view (not archived), the step reuses them, starts no job and makes no model call, and
+  says so in the journal ("Reused N persona(s) already in the project; none generated."); with fewer it generates
+  only the missing ones ("Persona generation started (reused N persona(s), generating M)"). The step's param
+  `fresh_panel: true` (in the workflow's definition; no editor control yet) generates the whole target as before. A
+  read of the project's personas that fails generates the whole target.
 - **PR/FAQ and PRD.** The writing steps send `feature_idea` (the aggregated problems, plain text, stored with the
   document), `writer_context` (the `<reviews>`, `<memory>` and `<conductor_message>` DATA blocks, prompt only;
   `<reviews>` opens with the scope's review count and window, "108 customer reviews in scope from the last 30 days",

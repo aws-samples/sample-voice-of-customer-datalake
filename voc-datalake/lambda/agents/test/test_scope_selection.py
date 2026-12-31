@@ -56,6 +56,7 @@ def _ctx(node_type: str, scope: dict) -> tuple[NodeContext, MagicMock]:
                                                   (deep_research, 'deep_research')], ids=['personas', 'research'])
 def test_the_persona_and_research_jobs_read_the_scope_s_sources_and_subcategories(step, node_type, monkeypatch):
     monkeypatch.setattr('agents.nodes.web.granted_queries', lambda *_args: 0)
+    monkeypatch.setattr('agents.artifacts.personas_of', lambda *_args: ('p', []))  # (8.00.00) no panel to reuse yet
     ctx, fake = _ctx(node_type, SCOPE)
     step.start(ctx)
     sent = fake.call_args.kwargs['body']
