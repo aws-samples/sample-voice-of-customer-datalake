@@ -10,15 +10,24 @@
 # repository's Python is its image's toolchain (the python image's base).
 #
 # Usage: install-base.sh <mountpoint-version> <sha256 of that version's .deb for this architecture> <boto3-version>
+#   <harness-requirements.txt>
 # Mountpoint is pinned and checked: the build fails rather than install a package it cannot verify. boto3 (the
-# harness's only dependency: Bedrock and S3) is pinned to one version for the harness's Python.
+# harness's only dependency: Bedrock and S3) and every distribution it needs are installed from the hashed lock file
+# (harness-requirements.txt: wheels only, each checked against its sha256, nothing resolved), for the harness's
+# Python; <boto3-version> must be the lock's boto3, or the build fails.
 set -eu
 version="${1:?the Mountpoint for Amazon S3 version to install (build-arg MOUNTPOINT_VERSION)}"
 expected="${2:?the sha256 of that version's .deb (build-arg MOUNTPOINT_SHA256)}"
 boto3_version="${3:?the boto3 version the harness runs on (build-arg BOTO3_VERSION)}"
+requirements="${4:?the harness's hashed lock file (templates/orchestration/images/common/harness-requirements.txt)}"
+if ! grep -q "^boto3==${boto3_version} " "$requirements"; then
+  echo "BOTO3_VERSION ${boto3_version} is not the boto3 of ${requirements}" >&2
+  exit 1
+fi
 apt-get update
 apt-get install -y --no-install-recommends git ca-certificates util-linux iproute2 iptables curl
-/opt/voc/python/bin/python3 -I -m pip install --no-cache-dir --no-warn-script-location "boto3==${boto3_version}"
+/opt/voc/python/bin/python3 -I -m pip install --no-cache-dir --no-warn-script-location --require-hashes \
+  --only-binary=:all: --no-deps -r "$requirements"
 case "$(dpkg --print-architecture)" in
   arm64) arch=arm64 ;;
   amd64) arch=x86_64 ;;

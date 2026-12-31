@@ -955,7 +955,10 @@ launch an agent on the run's own connection and commit, report, save, finish).
   (python-build-standalone's `20261215` aarch64 build, its tarball checked against the release's SHA256SUMS:
   `templates/orchestration/images/common/install-python.sh`), on which the runner, the harness, its tool server, the
   code knowledge base's indexer and the namespaces' forwarder run; it is on no PATH, and no image installs its
-  distribution's python3. boto3 `BOTO3_VERSION`.
+  distribution's python3. boto3 `BOTO3_VERSION`, with every distribution it needs, from one hashed lock file
+  (`templates/orchestration/images/common/harness-requirements.txt`: wheels only, each checked against its sha256,
+  nothing resolved at build time; 8.00.00 review: before, boto3 was pinned by version alone and its dependencies
+  resolved to the newest at build time); a `BOTO3_VERSION` other than the lock's boto3 fails the build.
 - **Images.** python, node, rust and java on one base (Mountpoint pinned by `MOUNTPOINT_VERSION` and
   `MOUNTPOINT_SHA256`), linux/arm64, one entry point with `walls.sh`. A repository under test on the python image
   builds with that image's own Python, 3.15 since 8.00.00 (`python:3.15.3-slim-bookworm`, the python gate pack's

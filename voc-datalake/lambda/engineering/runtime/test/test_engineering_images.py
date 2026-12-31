@@ -130,13 +130,45 @@ def test_each_image_ships_the_harness_and_pins_boto3(language):
     # (the benchmark's shipped cases where harness/benchmark_cmd.py reads them)
     assert 'COPY templates/orchestration/evals/ /opt/voc/evals/' in dockerfile
     assert 'ARG BOTO3_VERSION' in dockerfile
-    assert '"$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION"' in dockerfile
+    assert ('RUN sh /tmp/base/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" '
+            '/tmp/base/harness-requirements.txt') in dockerfile
+    assert ('COPY templates/orchestration/images/common/install-base.sh '
+            'templates/orchestration/images/common/harness-requirements.txt /tmp/base/') in dockerfile
 
 
-def test_the_base_installs_exactly_the_pinned_boto3():
+#: The harness's hashed lock file (8.00.00 review, engineering-21).
+HARNESS_LOCK = IMAGES / 'common' / 'harness-requirements.txt'
+_LOCK_PIN = re.compile(r'^([a-z0-9-]+)==(\S+) \\\n    --hash=sha256:([0-9a-f]{64})$', re.MULTILINE)
+
+
+def _lock() -> dict[str, str]:
+    return {name: version for name, version, _sha in _LOCK_PIN.findall(HARNESS_LOCK.read_text())}
+
+
+def test_the_base_installs_boto3_from_the_hashed_lock_only():
+    """(8.00.00 review, engineering-21) boto3 and every distribution it needs come from the lock, each wheel checked
+    against its sha256 and nothing resolved at build time; the build arg must name the lock's boto3."""
     base = (IMAGES / 'common' / 'install-base.sh').read_text()
     assert 'boto3_version="${3:?' in base
-    assert '"boto3==${boto3_version}"' in base
+    assert 'requirements="${4:?' in base
+    for flag in ('--require-hashes', '--only-binary=:all:', '--no-deps -r "$requirements"'):
+        assert flag in base
+    assert 'grep -q "^boto3==${boto3_version} " "$requirements"' in base
+    assert '"boto3==${boto3_version}"' not in base
+
+
+def test_the_lock_pins_every_distribution_boto3_needs_each_once_with_its_hash():
+    text = HARNESS_LOCK.read_text()
+    pins = _LOCK_PIN.findall(text)
+    requirement_lines = [line for line in text.splitlines() if line and not line.startswith(('#', ' '))]
+    assert len(pins) == len(requirement_lines)   # (every pin has exactly one hash)
+    assert set(_lock()) == {'boto3', 'botocore', 'jmespath', 'python-dateutil', 's3transfer', 'six', 'urllib3'}
+    assert _lock()['botocore'] == _lock()['boto3']
+
+
+def test_the_images_build_default_boto3_is_the_locks():
+    build = (DATALAKE / 'scripts' / 'images-build.mjs').read_text()
+    assert f"BOTO3_VERSION: '{_lock()['boto3']}'" in build
 
 
 def test_there_is_an_image_for_exactly_the_languages_with_registries():
@@ -147,7 +179,7 @@ def test_there_is_an_image_for_exactly_the_languages_with_registries():
 @pytest.mark.parametrize('language', sorted(REGISTRY_HOSTS))
 def test_each_image_installs_the_shared_base_and_starts_through_the_shared_entry_point(language):
     dockerfile = (IMAGES / language / 'Dockerfile').read_text()
-    assert 'RUN sh /tmp/install-base.sh' in dockerfile
+    assert 'RUN sh /tmp/base/install-base.sh' in dockerfile
     assert 'COPY lambda/engineering/runtime/unit_runner.py /opt/voc/unit_runner.py' in dockerfile
     assert 'ENTRYPOINT ["sh", "/opt/voc/entrypoint.sh"]' in dockerfile
     for hook in ('ready.sh', 'validate.sh'):
@@ -484,7 +516,7 @@ def test_every_image_installs_the_one_pinned_harness_python(language):
     assert 'COPY templates/orchestration/images/common/install-python.sh /tmp/install-python.sh' in dockerfile
     assert _INSTALL_PYTHON.findall(dockerfile) == [HARNESS_PYTHON]
     # First: install-base.sh installs boto3 into it, install-kb.sh the indexer's wheels for it.
-    assert dockerfile.index('RUN sh /tmp/install-python.sh') < dockerfile.index('RUN sh /tmp/install-base.sh') < (
+    assert dockerfile.index('RUN sh /tmp/install-python.sh') < dockerfile.index('RUN sh /tmp/base/install-base.sh') < (
         dockerfile.index('RUN sh /tmp/kb/install-kb.sh'))
 
 
@@ -515,7 +547,7 @@ def test_every_harness_process_runs_on_the_harness_python():
     common = IMAGES / 'common'
     assert f'exec {python} -I /opt/voc/unit_runner.py --host 0.0.0.0' in (common / 'entrypoint.sh').read_text()
     assert f'{python} -I - "$base" "$@" <<\'PY\'' in (common / 'check-runner.sh').read_text()
-    assert f'{python} -I -m pip install --no-cache-dir --no-warn-script-location "boto3==${{boto3_version}}"' in (
+    assert f'{python} -I -m pip install --no-cache-dir --no-warn-script-location --require-hashes' in (
         common / 'install-base.sh').read_text()
     assert f'{python} -I -m pip install --no-cache-dir --require-hashes' in (common / 'kb' / 'install-kb.sh').read_text()
 

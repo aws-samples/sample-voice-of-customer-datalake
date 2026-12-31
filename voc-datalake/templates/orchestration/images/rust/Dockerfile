@@ -18,8 +18,9 @@ ARG BOTO3_VERSION
 COPY templates/orchestration/images/common/install-python.sh /tmp/install-python.sh
 RUN sh /tmp/install-python.sh 3.15.3 20261215 f3cc37a6c2bc9e6e7b1dbae6c4b831a9c40721e06030b8421d0dc1669057e46d \
  && rm /tmp/install-python.sh
-COPY templates/orchestration/images/common/install-base.sh /tmp/install-base.sh
-RUN sh /tmp/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" && rm /tmp/install-base.sh \
+COPY templates/orchestration/images/common/install-base.sh templates/orchestration/images/common/harness-requirements.txt /tmp/base/
+RUN sh /tmp/base/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_VERSION" /tmp/base/harness-requirements.txt \
+ && rm -rf /tmp/base \
  && apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev && rm -rf /var/lib/apt/lists/* \
  && rustup component add clippy rustfmt \
  && cp -a "$RUSTUP_HOME" /opt/voc/cache/rustup && mkdir -p /opt/voc/cache/cargo \
