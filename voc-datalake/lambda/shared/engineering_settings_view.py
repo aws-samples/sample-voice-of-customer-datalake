@@ -30,7 +30,7 @@ from shared.engineering_parameters import credentials_workspace_id
 from shared.engineering_settings_rows import registry_entry, setting_partition
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
 
-__all__ = ['DEPLOYMENT_AUDIT_PK', 'SettingsView', 'as_view']
+__all__ = ['SettingsView', 'as_view']
 
 #: The deployment's engineering audit partition (its sort keys ``<at>#<id>#<status>``).
 DEPLOYMENT_AUDIT_PK: Final = 'AUDIT#engineering'
