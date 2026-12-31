@@ -188,6 +188,20 @@ class TestPut:
         assert status == 409, answer
         assert (_row(table)['default_pii'], _row(table)['updated_by'], _audit(table)) == ('allow', 'other', [])
 
+    def test_a_concurrent_save_that_kept_the_default_says_the_profiles_changed(self, route, table):
+        # review 8.00.00 settings-models-01: every 409 said the default PII policy changed, also when only another
+        # admin's profile list did.
+        _stored(table, default_pii='redact')
+        with _another_save_after_the_read(table, {'sources': [], 'default_pii': 'redact', 'updated_at': 'later'}):
+            status, answer = route('PUT', '/settings/sources', body={'sources': [TICKETS]})
+        assert (status, answer['error']) == (409, settings_handler._SOURCES_CHANGED)
+
+    def test_a_concurrent_change_of_the_default_says_so(self, route, table):
+        _stored(table, default_pii='redact')
+        with _another_save_after_the_read(table, {'sources': [], 'default_pii': 'allow', 'updated_at': 'later'}):
+            status, answer = route('PUT', '/settings/sources', body={'sources': [TICKETS]})
+        assert (status, answer['error']) == (409, settings_handler._DEFAULT_CHANGED)
+
     @pytest.mark.parametrize('read', ['allow', None])
     def test_a_page_that_read_another_default_gets_a_409_and_changes_nothing(self, route, table, read):
         """A stale page: it read ``read`` (None: none saved), another admin has saved ``redact`` since, and this page

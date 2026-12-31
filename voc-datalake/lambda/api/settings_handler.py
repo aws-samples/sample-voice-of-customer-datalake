@@ -2801,10 +2801,18 @@ def _audit_row(scope: WorkspaceScope | None, before: Any, after: str, event: dic
     return row
 
 
-def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], condition: dict[str, Any],
+def _conflict(scope: WorkspaceScope | None, read_default: Any) -> ConflictError:
+    """The 409 of a save whose row changed since its read, saying what changed (8.00.00 review): the default PII
+    policy when the stored one is no longer the one read, else the profiles (another admin's save)."""
+    changed = _stored_sources(scope).raw_default != read_default
+    return ConflictError(_DEFAULT_CHANGED if changed else _SOURCES_CHANGED)
+
+
+def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], stored: _StoredSources,
                        audit: dict[str, Any] | None) -> None:
-    """Put ``item`` (the scope's whole profiles row) on ``condition``; with ``audit``, in one transaction with that
-    audit row, put only if new. A failed condition on the row is the 409 (another save changed the default)."""
+    """Put ``item`` (the scope's whole profiles row) on the read's condition (``_row_condition``); with ``audit``, in
+    one transaction with that audit row, put only if new. A failed condition on the row is the 409 (``_conflict``)."""
+    condition = _row_condition(stored)
     table = _configured_table()
     try:
         if audit is None:
@@ -2818,7 +2826,7 @@ def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], condi
                  workspace=scope)
     except ClientError as error:
         if is_conditional_check_failure(error) or cancelled_by_condition(error, 0):
-            raise ConflictError(_DEFAULT_CHANGED) from error
+            raise _conflict(scope, stored.raw_default) from error
         raise
 
 
@@ -2885,7 +2893,7 @@ def put_sources_route():
             'sources': written, 'updated_at': now, 'updated_by': caller_label(event),
             **({} if kept is None else {'default_pii': kept}),
             **({} if setter is None else {'default_pii_set': setter})}
-    _write_sources_row(scope, item, _row_condition(stored), audit)
+    _write_sources_row(scope, item, stored, audit)
     bump_config_version(_configured_table(), scope)
     clear_source_profiles_cache()
     logger.info('Source profiles saved', extra={'sources': len(sources), 'default_pii_changed': changed})
