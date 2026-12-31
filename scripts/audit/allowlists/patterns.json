@@ -473,12 +473,6 @@
     },
     {
       "rule": "dynamo-paging-loop",
-      "path": "voc-datalake/lambda/shared/aggregates_recount.py",
-      "scope": "_deployment_rows",
-      "reason": "a Scan (not a Query): the deployment's counter rows of a range are spread over every METRIC# partition, and iter_query pages queries only"
-    },
-    {
-      "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/shared/enrichment_pending_counts.py",
       "scope": "count_pending",
       "reason": "Select COUNT through the workspace layer's view: sums each page's Count (no items for iter_query to yield, and count_query takes a boto3 Table's query(**kwargs), not the view's)"
