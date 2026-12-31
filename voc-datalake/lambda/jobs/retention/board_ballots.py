@@ -111,6 +111,7 @@ from jobs.retention.engineering_objects import EngineeringObjects
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
 from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file, walk_scope
+from shared import identity_rows
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.erasure_redact import LiteralRedactor
@@ -138,12 +139,14 @@ CITED_ONLY: Final = 'cited_only'
 CITED_LISTED: Final = 'cited_listed'
 #: The most people a cursor carries, and a saved row may name.
 MAX_SAVED: Final = 50
-#: The labels a cursor carries: one account's username and name.
-MAX_LABELS: Final = 2
-#: The cursor's field of the account's username as Cognito holds it (person_fields.py matches the rows that record a
-#: saver by it; a cursor from before VBF-2 has none, and matches by ``sub`` only), and the most it carries: one.
+#: The cursor's field of the accounts' usernames as Cognito holds them (person_fields.py matches the rows that record
+#: a saver by it; a cursor from before VBF-2 has none, and matches by ``sub`` only), and the most it carries: every
+#: account ``resolve`` can take, the pool's one verified account and each one the users API remembered for the address
+#: (8.00.00, G64: a deleted and re-created user has several).
 USERNAMES: Final = 'usernames'
-MAX_USERNAMES: Final = 1
+MAX_USERNAMES: Final = identity_rows.MAX_REMEMBERED + 1
+#: The labels a cursor carries: each of those accounts' username and name.
+MAX_LABELS: Final = 2 * MAX_USERNAMES
 #: How long ``CONFIG.updated_by`` is, at most (api/projects_handler.py ``_setup_editor_label``).
 MAX_LABEL_CHARS: Final = 128
 SAVED_FOR: Final = timedelta(days=30)
@@ -439,9 +442,9 @@ class BoardBallotEraser(StartRecorded, PersonPhase):
     # ── Resolve and save ──────────────────────────────────────────────────────────────────────────────────────────
 
     def _resolve(self) -> tuple[list[str], list[str], list[str]]:
-        """The verified account the address names (one at most, directory.py), with whom an earlier job of the
-        address left saved, all saved before any is erased; that account's username and name as labels; and its
-        username as Cognito holds it. An account held but not taken is counted on the deployment's job; a workspace's
+        """The accounts the address names (the pool's verified one, at most one, and the remembered ones,
+        directory.py), with whom an earlier job of the address left saved, all saved before any is erased; their
+        usernames and names as labels; and their usernames as Cognito holds them. An account held but not taken is counted on the deployment's job; a workspace's
         job reads it as no account."""
         found = resolve(self._directory, self._typed, str(self._address))
         if workspaces.named(self._run) is None:

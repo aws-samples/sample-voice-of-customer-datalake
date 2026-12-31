@@ -42,6 +42,7 @@ from jobs.retention.test.test_named_workspace_erasure import _job as workspace_j
 from jobs.retention.test.test_named_workspace_erasure import _job_row as workspace_job_row
 from jobs.retention.test.test_project_erasure import _list_workspace
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS, WS_TWO
+from shared import identity_rows
 from shared.digests import sha256_hex
 from shared.retention import ERASURE_JOB_PK
 
@@ -585,6 +586,33 @@ class TestWhoTheAddressNames:
         for row in (job, audit):
             assert row['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
 
+    def test_the_pool_s_account_and_remembered_accounts_are_all_carried_and_erased(self, aws, pool, worker_context):
+        """8.00.00 review (retention-01): the address names the pool's account and accounts the users API remembered
+        (a deleted and re-created user: other subs and usernames). Every one is carried from step to step and every
+        ballot of theirs is erased; the cursor's bounds are sized for them, so the job does not fail its second step."""
+        avery = _account(pool, ADDRESS, name='Avery Reviewer')
+        gone = ['00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000a2']
+        for number, sub in enumerate(gone):
+            identity_rows.remember(aws['aggregates'], ADDRESS, sub, f'u-avery-{number}')
+        _row(aws, None, ROW_A)
+        for sub in (avery, *gone):
+            _ballot(aws, None, ROW_A, f'user:{sub}')
+        setup = {'pk': _board(None), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'u-avery-1'}
+        aws['aggregates'].put_item(Item=setup)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert _ballots(aws, None) == {}
+        assert next(i for i in _items(aws, None) if i['sk'] == 'CONFIG')['updated_by'] == 'Team member'
+        job, _audit = erasure_rows(aws, JOB_ID)
+        assert job[ERASED] == 3
+
+    def test_the_cursor_s_bounds_hold_every_account_the_directory_can_take(self):
+        """The pool's one verified account and every remembered one (``identity_rows.MAX_REMEMBERED``): a username and
+        a name each."""
+        assert board_ballots.MAX_USERNAMES == identity_rows.MAX_REMEMBERED + 1
+        assert board_ballots.MAX_LABELS == 2 * board_ballots.MAX_USERNAMES
+
     def test_a_workspace_s_own_erasure_lists_only_its_own_board_s_legacy_setup(self, aws, pool, worker_context):
         """D8: a workspace's own job walks its board only, so it lists that board's matching legacy setup, under the
         workspace's own prefix, and no other board's; neither setup is rewritten."""
@@ -667,7 +695,7 @@ class TestTheWalk:
     @pytest.mark.parametrize('cursor', [
         {'resolved': False}, {'resolved': True, 'people': ['not-a-sub'], 'labels': []},
         {'resolved': True, 'people': 'x', 'labels': []},
-        {'resolved': True, 'people': [], 'labels': ['a', 'b', 'c']},
+        {'resolved': True, 'people': [], 'labels': [f'label {n}' for n in range(board_ballots.MAX_LABELS + 1)]},
         {'resolved': True, 'people': [], 'labels': [7]},
     ])
     def test_a_carried_cursor_of_the_wrong_shape_fails_the_job(self, aws, cursor):
