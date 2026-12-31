@@ -329,6 +329,30 @@ def test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_i
     assert not _records(deployment)
 
 
+def test_a_row_in_the_items_passages_that_is_no_migration_copy_stops_it_before_any_delete(script, deployment):
+    """8.00.00 review (workspace-07): every row of default's passage partition is checked to be the migration's copy of
+    a deployment passage before the first delete (as a comment series' threads are): one written there otherwise
+    stops the family, every passage, the row and both objects kept, never a half-swept item."""
+    _rows, copies = _item(deployment)
+    _deleted(deployment)
+    stray = {'pk': f'WS#{deployment.ws}#LIBRARY_CHUNKS#{ITEM}', 'sk': 'C#00009', 'text': 'written in default'}
+    _projects(deployment).put_item(Item=stray)
+    store = deployment.store
+
+    def unseen_by_the_walk(table: str, ws: str, cursor: Any) -> Any:
+        # the walk never reaches the stray row itself (its own refusal would come first, by scan order): only the
+        # item's read of its passage partition meets it
+        items, after = store.scan_default(table, ws, cursor)
+        return [row for row in items if (row.get('pk'), row.get('sk')) != (stray['pk'], stray['sk'])], after
+
+    report = _run(script, dataclasses.replace(store, scan_default=unseen_by_the_walk))
+
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs', 'library')
+    assert {(f'WS#{deployment.ws}#{c["pk"]}', c['sk']) for c in CHUNKS} <= _copies(deployment)
+    assert (stray['pk'], stray['sk']) in _copies(deployment)
+    assert all(len(_versions(deployment, key)) == 1 for key in copies)
+
+
 def test_an_item_row_whose_id_has_no_items_shape_is_refused_not_deleted(script, deployment):
     """An ``ITEM#`` row whose id is no item's: its objects cannot be named, so its row is never deleted."""
     odd = {'pk': 'LIBRARY', 'sk': 'ITEM#not-an-item'}

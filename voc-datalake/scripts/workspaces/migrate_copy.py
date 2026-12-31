@@ -4824,8 +4824,13 @@ def _library_item_first(store: Store, ws: str, table: str, copy: Mapping[str, An
     if _chunks_kept(store, table, source):
         raise ChunksKept
     _still_the_copy_read(store, table, copy, 'library')
-    chunks = f'{copier.default_prefix(ws)}{library_rules.LIBRARY_CHUNKS_PREFIX}{item}'
-    for chunk in store.query_partition(table, chunks):  # each source in the partition just read empty
+    source_pk = f'{library_rules.LIBRARY_CHUNKS_PREFIX}{item}'
+    passages = list(store.query_partition(table, f'{copier.default_prefix(ws)}{source_pk}'))
+    # (8.00.00 review) every passage the migration's copy of a row of the deployment's passage partition, all checked
+    # before the first delete (as a comment series' threads are): never a half-swept item, never another's row
+    if any(not _own_copy(chunk, ws, source_pk) for chunk in passages):
+        raise copier.FamilyDiffers('library')
+    for chunk in passages:  # each source in the partition just read empty
         held()
         _delete_gone_copy(store, ws, table, 'library', chunk, run, expired=False)
         taken.add((str(chunk['pk']), str(chunk['sk'])))
