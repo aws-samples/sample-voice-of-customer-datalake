@@ -108,3 +108,21 @@ def test_the_default_row_create_and_its_delete_move_the_count(lambda_context):
                        f'/projects/prioritization/rows/{default_row}')
     assert allowed == 200
     assert _count(aggregates) == 1
+
+
+@mock_aws
+def test_a_composed_rows_delete_never_walks_the_board(lambda_context):
+    """review 8.00.00 documents-03: a project with no stored count (prioritised before 8.00.00) deletes its composed
+    rows without the board's walk, which fails on a board too large to walk; the next compose counts what is left."""
+    aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
+    for row_id in ('p1-a', 'p1-b'):
+        aggregates.put_item(Item={'pk': PARTITION, 'sk': f'ROW#{row_id}', 'row_id': row_id, 'project_id': 'p1',
+                                  'document_ids': ['d1'], 'is_default': False})
+
+    with patch.object(projects_handler, '_project_row_sort_keys', side_effect=AssertionError('walked the board')):
+        status, _ = _call(aggregates, projects, lambda_context, 'DELETE', '/projects/prioritization/rows/p1-a')
+    assert status == 200
+    assert _count(aggregates) is None
+
+    _compose(aggregates, projects, lambda_context)
+    assert _count(aggregates) == 2, 'the row left plus the new one'

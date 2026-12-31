@@ -188,7 +188,7 @@ from shared.prioritization_keys import (
     parse_ballot_sk,
 )
 from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
-from shared.prioritization_row_counts import decrement_entry, ensure_row_count, increment_entry
+from shared.prioritization_row_counts import decrement_entry, ensure_row_count, increment_entry, read_row_count
 from shared.project_access import Caller, ProjectAccess
 from shared.project_keys import (
     PROTOTYPE_SK_PREFIX,
@@ -3957,10 +3957,15 @@ def _row_count_decrement(table, row: dict, *, is_default: bool) -> dict | None:
     project_id = row.get('project_id')
     if not isinstance(project_id, str) or not project_id:
         return None
-    count = _project_row_count(table, project_id)
-    if is_default and count < 2:
+    if not is_default:
+        # (8.00.00 review) A non-default row's delete reads the stored count only: with none stored (a project
+        # prioritised before 8.00.00) there is nothing to move, and the next compose computes it from the rows left.
+        # Never the board's walk here, which fails on a board too large to walk: deleting rows is its remedy.
+        stored = read_row_count(table, _board_pk(), project_id)
+        return None if stored is None else decrement_entry(table, _board_pk(), project_id, keep=None)
+    if _project_row_count(table, project_id) < 2:
         return None
-    return decrement_entry(table, _board_pk(), project_id, keep=1 if is_default else None)
+    return decrement_entry(table, _board_pk(), project_id, keep=1)
 
 
 def _row_ballot_keys(table, row_id: str) -> list[dict[str, str]]:
