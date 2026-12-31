@@ -144,6 +144,9 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
     keyed(table, 'ProposalRunConnection', ['dynamodb:GetItem'], under(RUN_TAIL), {
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': RUN_CONNECTION_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      // A GetItem sent with no projection carries no attribute names, which ForAllValues passes vacuously: without
+      // this it would read the whole META (8.00.00 review, as table-write-grants.ts projectedGetItem).
+      Null: { 'dynamodb:Attributes': 'false' },
     }),
   ]) role.addToPrincipalPolicy(statement);
   role.addToPrincipalPolicy(tableKeyStatement('ProposalRowsKey', ['kms:Decrypt', 'kms:GenerateDataKey'], props.kmsKey,

@@ -110,6 +110,8 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
           'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RUN_PARTITIONS },
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'run_id', 'connection'] },
           StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+          // (review cdk-iam-05) a GetItem with no projection names no attribute: never the whole META.
+          Null: { 'dynamodb:Attributes': 'false' },
         },
       }]);
     });
