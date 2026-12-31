@@ -29,11 +29,12 @@ const RUN_POLL_MS = 2000
  */
 export const STALE_RUN_MS = 60 * 60 * 1000
 
-/** Whether `run` is running now (a `running` row younger than {@link STALE_RUN_MS}). */
+/** Whether `run` is running now (a `running` row younger than {@link STALE_RUN_MS}). Every writer of a run row sets
+ *  `started_at`, so a row without a readable one is malformed: not live, so the card never polls it for good. */
 export function isLiveRun(run: SourceRunStatus | null | undefined, now: number = Date.now()): boolean {
   if (run?.status !== 'running') return false
   const started = run.started_at === undefined ? Number.NaN : Date.parse(run.started_at)
-  return Number.isNaN(started) || now - started < STALE_RUN_MS
+  return !Number.isNaN(started) && now - started < STALE_RUN_MS
 }
 
 /** The server could not read the run row (`status: unknown`): a failed poll, never "it never ran". */

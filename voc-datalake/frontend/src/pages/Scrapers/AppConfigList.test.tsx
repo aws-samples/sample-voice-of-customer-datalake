@@ -105,6 +105,14 @@ describe('after a reload', () => {
     expect(await within(g2).findByText('Did not finish')).toBeInTheDocument()
     expect(within(g2).getByRole('button', { name: 'Run now' })).toBeEnabled()
   })
+
+  it('never takes a running row without a readable start for live, so it is not polled for good (frontend-26)', async () => {
+    server.set(G2, { status: 'running', items_found: 0, errors: [] })
+    renderList()
+    const g2 = await card('G2 - Example')
+
+    expect(await within(g2).findByRole('button', { name: 'Run now' })).toBeEnabled()
+  })
 })
 
 describe('two pages run at once', () => {
