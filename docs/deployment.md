@@ -395,7 +395,7 @@ What one Kiro credit costs, in USD: `-c engineeringKiroCreditPrice=0.04` (0 to 1
 
 Default: `true`.
 
-On by default with the engineering agents. This deployment sets Amazon Bedrock's data retention in <region> to aws_review for the whole account, which lets AWS review prompts and responses for abuse and keep Claude Fable 5.2's request data (its inputs and outputs) within AWS for up to 30 days, so that Fable 5.2 can run. It also accepts Fable 5.2's model agreement. It never lowers the setting and leaves it as it is on removal. To leave the account's setting alone, deploy with -c engineeringFableRetention=false (Fable on Amazon Bedrock is then refused by name unless the account is already set; Fable on Kiro does not depend on it).
+On by default with the engineering agents. This deployment sets Amazon Bedrock's data retention in the deployment's region to `aws_review` for the whole account, which lets AWS review prompts and responses for abuse and keep Claude Fable 5.2's request data (its inputs and outputs) within AWS for up to 30 days, so that Fable 5.2 can run. It also accepts Fable 5.2's model agreement. It never lowers the setting and leaves it as it is on removal. To leave the account's setting alone, deploy with `-c engineeringFableRetention=false` (Fable on Amazon Bedrock is then refused by name unless the account is already set; Fable on Kiro does not depend on it).
 
 **Fable on Kiro.** This flag, the account's mode and the record readiness shows concern Fable on Amazon Bedrock (the native harness) only. A role on Kiro with a Fable choice, and a judgement seat on Kiro, run the Fable model the Kiro key's listing names, under Kiro's terms, outside this account's Bedrock data retention mode: with the flag `false`, or the mode anything but `aws_review`, they still run it wherever the listing names one, and are refused only while it names none ([Fable 5.2 and the data retention](autonomous-engineering.md#fable-52-and-the-data-retention-761400)). With every role on Kiro the resource below is not deployed at all.
 
@@ -1492,6 +1492,7 @@ missing, the alarms themselves say whether alerting is on.
 | `retention-runs` (five alarm metrics; two before 8.00.00) | `VoC` `RetentionRunFailed`, `RetentionLineageOwed` and (8.00.00) `RetentionUnscopedRowsSkipped` of `voc-retention`, and (8.00.00) the worker's own `AWS/Lambda` `Errors` and `AsyncEventsDropped`, one metric-math `SUM`: a retention window or an erasure that failed (a named failure, an unexpected error, too many hand-overs, or one that printed nothing: a timeout, an out-of-memory, a killed run, a dropped hand-over), that owes its lineage marks, or that skipped a row whose `WS#` key names no workspace | Sum > 0 over 5 minutes; the erasure job or `AUDIT#retention` row's `error`, `incomplete_reason` or `unscoped_rows_skipped` says what to run ([source-policies.md](source-policies.md), the runbook for a row naming no workspace); a job that stopped moving reads failed, and starting it again continues it |
 | `deployment-freeze-unreadable` (one metric per function, more than 10 split into `-2`, …) | `VoC` `DeploymentFreezeUnreadable` of every function that refuses a write under M3's freeze (the API Lambdas, the enabled plugins' webhooks and, with the engineering agents, the board and the broker), one metric-math `SUM`: the freeze row, the cut-over's mark or the default slug's guard could not be read, so writes answered 503 `deployment_moving`; also a mark that names no workspace | Sum > 0 over 5 minutes. Outside a migration it is a fault: check the function's `WORKSPACES_TABLE` and its GetItems of `MIGRATION#freeze`, `MIGRATION#mark` and `SLUG#default` in voc-workspaces |
 | `engineering-pull-request-unrecorded` (8.00.00, only with the engineering agents; one more alarm metric) | `VoC` `EngineeringPullRequestUnrecorded` of `voc-engineering-broker`: a run's pull request the broker could not record on the run (the readers take it from the write's done claim meanwhile, [docs/autonomous-engineering.md](autonomous-engineering.md), "The run's issue and pull request") | Sum > 0 over 5 minutes; the broker's log line "broker pull request not recorded" names the run and the number |
+| `aggregates-mismatch` (8.00.00, every build; one more alarm metric) | `VoC` `AggregatesMismatch` of `voc-aggregates-check`: the daily aggregates reconciliation found counters that do not match yesterday's stored items ([docs/processing-pipeline.md](processing-pipeline.md#the-daily-aggregates-reconciliation)) | Sum > 0 over 5 minutes; the day's `AGGREGATES_CHECK` / `<day>` row (or `WS#<workspace id>#AGGREGATES_CHECK`) names the counters; replay `voc-aggregator-stream-failures` first (`scripts/retention/replay_stream_failures.py`), then rebuild the day (Administration → Taxonomy → Rebuild the counters, or `scripts/retention/rebuild_aggregates.py`) |
 | `plugin-secrets-refused` (8.00.00, with any enabled ingestor; one more alarm metric) | `VoC` `PluginSecretsRefused` of `voc-ingestion`: a run that could not read or use its plugin's credentials (a scheduled run leaves no run row, [docs/plugin-architecture.md](plugin-architecture.md)); a workspace's nothing-saved is not counted | Sum > 0 over 5 minutes; search the ingestor's logs for "Refusing to load plugin secrets" |
 | `api-4xx-rate` (8.00.00; two alarm metrics) | `AWS/ApiGateway` `4XXError` over `Count` of the deployment's REST API (by its name): the gateway's throttles (429) and the routes' refusals | the 4XX share over 5 minutes > 25 %, once at least 100 requests were made; the API access log's `status`, `resourcePath` and `userAgent` say which |
 
@@ -1848,7 +1849,7 @@ metrics, about $7.40 a month before the free tier: 8 queue alarms (8.00.00: the 
 skipped row naming no workspace, the worker's Lambda `Errors` and `AsyncEventsDropped`), 1 migration hold, 1 workspace delete, 23 for the freeze (one per function that refuses a write under it: 20 APIs, the
 webhook and the engineering board and broker), 13 for the model refusals (one per surface), and since 8.00.00 1
 aggregates mismatch, 1 unrecorded pull request, 1 refused plugin secret and 2 for the API's 4XX share. Without the
-engineering agents it is 67. The topic adds no KMS key (it uses the Core key, the deployment's one customer-managed
+engineering agents it is 66. The topic adds no KMS key (it uses the Core key, the deployment's one customer-managed
 key); SNS email delivery is free at alarm volumes. Check current CloudWatch and KMS pricing for your region.
 
 **Upgrading from a release that deployed the alarms with CDK (before 5.00.00).** The next deploy deletes the
@@ -2050,6 +2051,38 @@ removes them, the key
 pair's secret is deleted (its value lives on in the parameter, so keeping it would only leave a private key behind),
 and the tokens' secret follows `-c protectData` like the deployment's data (kept by default, for an operator to delete).
 
+**Nothing to run.** The deploy is the upgrade step: VocCoreStack's `CdnSigningKeys` custom resource copies each old
+secret's value into its parameter once, when the parameter does not exist yet, and never overwrites one that does.
+The key pair keeps its public key, so no signed URL already handed out breaks; the tokens keep working without a
+re-save. A read of an old secret that fails (other than "not there") stops the deploy rather than mint a new key.
+
+**The plugin credentials.** A deployment not yet on workspaces (`-c workspacesNative` off: an existing deployment
+before its migration) keeps the shared secret for its deployment-wide path, as before. A deployment on workspaces
+reads every plugin's credentials from its workspaces' parameters only: no Lambda is told the secret, no role may
+read or write it, and a plugin-settings request naming no workspace is a 409 `workspace_required`. The migration
+into `default` ([multi-workspace.md](multi-workspace.md)) copies the shared secret's values into default's
+parameters before the cut-over turns the switch on.
+
+**The old secrets stay one release.** The deployed VocApiStack and VocProcessingStack import their ARNs, and
+VocCoreStack and VocIngestionStack deploy first, so CloudFormation would refuse to drop an export still in use.
+8.00.00 keeps them, retired: read by nothing but the one-time copy, their ARNs exported, and their removal policy now
+the data's (`protectData`). The release after 8.00.00 removes them from the stacks: the key pair's secret is deleted
+then, and under `protectData` (the default) the tokens' secret stays in the account; once you have checked the
+parameters, delete what is left (with no recovery window, so check first):
+
+```bash
+aws ssm get-parameter --name /voc/cdn/signing-key --with-decryption --query Parameter.Name   # present
+aws ssm get-parameter --name /voc/design/integrations --with-decryption --query Parameter.Name   # present once tokens were set
+aws secretsmanager delete-secret --secret-id voc-cdn-signing-key-<account>-<region> --force-delete-without-recovery
+aws secretsmanager delete-secret --secret-id voc/design-integrations-<account>-<region> --force-delete-without-recovery
+# on workspaces, after the migration copied it into default:
+aws secretsmanager delete-secret --secret-id voc-datalake/api-credentials-<account>-<region> --force-delete-without-recovery
+```
+
+Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day recovery window (`restore-secret` undoes
+the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
+stacks also removes the two SecureStrings (the custom resource's delete).
+
 ### The digest key (8.00.00)
 
 A few short-lived rows are keyed by a person's address without storing it: a review link's reviewer counters
@@ -2066,38 +2099,6 @@ record it re-keys takes the erasure's own secret).
 `ttl` (two days); a reviewer or poster counted under the old key that day starts again under the new one, so the
 day of the upgrade allows at most twice the daily budget once. Deleting the parameter and redeploying mints a new
 key: every counter starts again, which is harmless. `-c protectData=false` removes the parameter with the stack.
-
-**Nothing to run.** The deploy is the upgrade step: VocCoreStack's `CdnSigningKeys` custom resource copies each old
-secret's value into its parameter once, when the parameter does not exist yet, and never overwrites one that does.
-The key pair keeps its public key, so no signed URL already handed out breaks; the tokens keep working without a
-re-save. A read of an old secret that fails (other than "not there") stops the deploy rather than mint a new key.
-
-**The plugin credentials.** A deployment not yet on workspaces (`-c workspacesNative` off: an existing deployment
-before its migration) keeps the shared secret for its deployment-wide path, as before. A deployment on workspaces
-reads every plugin's credentials from its workspaces' parameters only: no Lambda is told the secret, no role may
-read or write it, and a plugin-settings request naming no workspace is a 409 `workspace_required`. The migration
-into `default` ([multi-workspace.md](multi-workspace.md)) copies the shared secret's values into default's
-parameters before the cut-over turns the switch on.
-
-**The old secrets stay one release.** The deployed VocApiStack and VocProcessingStack import their ARNs, and
-VocCoreStack and VocIngestionStack deploy first, so CloudFormation would refuse to drop an export still in use.
-8.00.00 keeps them, retired: read by nothing but the one-time copy, their ARNs exported, and their removal policy now
-the data's (`protectData`). The release after 8.00.00 removes them from the stacks. Under `protectData` (the
-default) they then stay in the account; once you have checked the parameters, delete them (with no recovery window,
-so check first):
-
-```bash
-aws ssm get-parameter --name /voc/cdn/signing-key --with-decryption --query Parameter.Name   # present
-aws ssm get-parameter --name /voc/design/integrations --with-decryption --query Parameter.Name   # present once tokens were set
-aws secretsmanager delete-secret --secret-id voc-cdn-signing-key-<account>-<region> --force-delete-without-recovery
-aws secretsmanager delete-secret --secret-id voc/design-integrations-<account>-<region> --force-delete-without-recovery
-# on workspaces, after the migration copied it into default:
-aws secretsmanager delete-secret --secret-id voc-datalake/api-credentials-<account>-<region> --force-delete-without-recovery
-```
-
-Omit `--force-delete-without-recovery` for Secrets Manager's default 30-day recovery window (`restore-secret` undoes
-the delete meanwhile). With `-c protectData=false` the release that removes them deletes them, and deleting the
-stacks also removes the two SecureStrings (the custom resource's delete).
 
 ### Move the prioritization ballots (8.00)
 
