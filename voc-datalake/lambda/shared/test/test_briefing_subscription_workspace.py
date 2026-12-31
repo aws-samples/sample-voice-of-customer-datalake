@@ -60,3 +60,22 @@ def test_turning_email_off_outside_a_workspace_unsubscribes_as_before(table):
     with patch.object(subscription, 'unsubscribe') as unsubscribe:
         subscription.put_preferences(table, ANA, {'email': False}, NOW, workspace=None)
     unsubscribe.assert_called_once_with('arn:aws:sns:us-east-1:1:voc-briefing:s')
+
+
+def test_a_save_that_loses_its_race_never_unsubscribes_first(table):
+    """review 8.00.00 settings-models-02: turning email off in the last scope unsubscribed BEFORE its conditional save;
+    when another tab's save won meanwhile (another scope joining the same subscription), the retry could not undo
+    it, and the winner's row named a deleted subscription. Now the unsubscribe follows the save that says so."""
+    table.put_item(Item={**prefs.preferences_key('sub-ana', workspace=A), 'enabled': True, 'email': True,
+                         'subscription_arn': 'arn:aws:sns:us-east-1:1:voc-briefing:s', 'email_status': 'confirmed'})
+    calls: list[str] = []
+    real_save = subscription.mail.save
+
+    def save(*args, **kwargs):
+        calls.append('save')
+        return False if calls.count('save') == 1 else real_save(*args, **kwargs)
+
+    with patch.object(subscription, 'unsubscribe', side_effect=lambda _arn: calls.append('unsubscribe')), \
+            patch.object(subscription.mail, 'save', side_effect=save):
+        subscription.put_preferences(table, ANA, {'email': False}, NOW, workspace=A)
+    assert calls == ['save', 'save', 'unsubscribe']

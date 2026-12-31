@@ -242,8 +242,8 @@ def _released(wanted: mail.Mail, sub: str) -> mail.Mail:
         applied = apply_filter(wanted.arn, sub, wanted.scopes)
         if applied != FILTER_GONE:
             return replace(wanted, filter_stale=applied == FILTER_STALE)
-    else:
-        unsubscribe(wanted.arn)
+    # The subscription goes once the row saying so is saved (``_saved``, 8.00.00 review): a save that loses its race
+    # is read again and applied again, and must never have removed what the winning save still names.
     return replace(wanted, arn=None, endpoint_hash=None, filter_stale=False)
 
 
@@ -256,11 +256,14 @@ class _Change(Protocol):
 
 
 def _saved(table: Any, sub: str, change: _Change, now: datetime) -> mail.Mail:
-    """Apply ``change(current) -> after`` to the person's row, reading it again after a lost race (``MAX_ATTEMPTS``)."""
+    """Apply ``change(current) -> after`` to the person's row, reading it again after a lost race (``MAX_ATTEMPTS``);
+    a subscription the saved row no longer names is removed after the save, never before it."""
     for _ in range(mail.MAX_ATTEMPTS):
         before = change.current()
         after = change.apply(before)
         if mail.save(table, sub, before, after, now.isoformat()):
+            if before.arn and after.arn is None:
+                unsubscribe(before.arn)  # (released with its last scope: only now that the row says so)
             return after
     logger.warning('Brief email: the person\'s row kept changing')
     raise ServiceError('Could not save your email setting. Please retry.')
