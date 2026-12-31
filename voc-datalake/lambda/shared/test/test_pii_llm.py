@@ -84,6 +84,19 @@ def test_the_longest_entity_goes_first_and_keys_are_never_rewritten():
     assert redacted == {'Max': '[NAME] wohnt in der [ADDRESS]'}
 
 
+def test_an_entity_is_replaced_as_a_whole_word_never_inside_another_or_a_placeholder():
+    """8.00.00 review (ingestion-plugins-02): a plain replace turned "Analysis" into "[NAME]lysis" for the name "Ana",
+    in place and for good (the recheck rewrites the silver history with it)."""
+    entities = Entities(('Ana', 'NAME'), ())
+    redacted = redact_entities({'text': 'Ana wrote the Analysis, Ana. Banana! [NAME] stays'}, entities)
+    assert redacted == {'text': '[NAME] wrote the Analysis, [NAME]. Banana! [NAME] stays'}
+
+
+def test_a_name_held_only_inside_another_word_is_not_kept():
+    entities = model_entities(['The Analysis was slow'], 'de', call=_answer(['Ana']))
+    assert entities == Entities((), ())
+
+
 def test_a_message_is_redacted_in_its_text_title_and_metadata_in_one_call():
     message = {'id': 'm1', 'language': 'de', 'text': GERMAN, 'title': 'Max Mustermann',
                'metadata': {'note': 'Rückruf an Max Mustermann', 'seats': 3}, 'rating': 2}

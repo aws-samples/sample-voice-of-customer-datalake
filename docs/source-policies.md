@@ -245,7 +245,8 @@ languages", shown under `redact` and `summary_only`). It is off by default.
   (`lambda/shared/pii_llm.py`, `processor/handler.py` `_with_owed_check`): for a redacted message of an opted-in
   source whose `language` is not English or Spanish, or is unknown. The text, the title and every metadata string
   are sent in one call (one per 20,000 characters); the model answers the names and the addresses as written, and
-  only a string the texts hold is replaced, with `[NAME]` / `[ADDRESS]`. The texts are data to the model, never
+  only a string the texts hold as a whole word or phrase is replaced, with `[NAME]` / `[ADDRESS]` (never inside
+  another word: a name `Ana` leaves `Analysis` as it is). The texts are data to the model, never
   instructions. No ingestion Lambda calls the model, so the queue message still holds those names until the
   processor reads it (as every message did before 8.00.00); nothing is stored before the pass.
 - **Which model.** The `enrichment` surface's (Administration → AI models: Haiku by default), resolved through

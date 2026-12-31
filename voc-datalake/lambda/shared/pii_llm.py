@@ -21,6 +21,7 @@ them in its texts in any other language (or an unknown one), under a redacting p
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
@@ -120,7 +121,8 @@ def _listed(answer: Mapping[str, Any], field: str, held: str) -> tuple[str, ...]
         raise ValueError(f'{field} must be a list of strings')
     kept = [entry.strip() for entry in raw[:MAX_ENTITIES]]
     return tuple(dict.fromkeys(entry for entry in kept
-                               if _MIN_ENTITY_CHARS <= len(entry) <= _MAX_ENTITY_CHARS and entry in held))
+                               if _MIN_ENTITY_CHARS <= len(entry) <= _MAX_ENTITY_CHARS
+                               and _whole(entry).search(held) is not None))
 
 
 def _answered(text: str, held: str) -> Entities:
@@ -148,12 +150,24 @@ def model_entities(texts: Iterable[str], language: str | None, *, call: ModelCal
     return found
 
 
+#: A placeholder already in the text, matched first and kept as it is (``_replace``), so no entity is ever replaced
+#: inside one.
+_PLACEHOLDER: Final = '|'.join(re.escape(placeholder) for placeholder in PLACEHOLDERS.values())
+
+
+def _whole(entry: str) -> re.Pattern[str]:
+    """``entry`` as a whole word or phrase (8.00.00 review): never inside another word, so a short name the model
+    returns (``Ana``) never cuts ``Analysis`` into ``[NAME]lysis``."""
+    return re.compile(rf'(?<!\w){re.escape(entry)}(?!\w)')
+
+
 def _replace(text: str, entities: Entities) -> str:
     pairs = [(entry, PLACEHOLDERS['NAME']) for entry in entities.names]
     pairs += [(entry, PLACEHOLDERS['ADDRESS']) for entry in entities.addresses]
     # The longest first, so a name inside an address never splits it.
     for entry, placeholder in sorted(pairs, key=lambda pair: len(pair[0]), reverse=True):
-        text = text.replace(entry, placeholder)
+        pattern = re.compile(f'({_PLACEHOLDER})|{_whole(entry).pattern}')
+        text = pattern.sub(lambda match, by=placeholder: match.group(1) or by, text)
     return text
 
 
