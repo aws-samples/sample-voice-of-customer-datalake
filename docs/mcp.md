@@ -327,7 +327,9 @@ public (`lambda/shared/mcp_global_tools_engineering.py`). The skill
   (`WS#<engineering scope>#RUNREQ#queue` / `REQ#<id>`, the scope the token's workspace's id, or for a token made
   outside any workspace the deployment's own: `default`, or the default workspace's id after the move) that waits in Agents → Runs until an administrator signed in confirms it,
   which runs the automation's Run now as that administrator, or declines it; it expires after 24 hours. At most 3 of
-  a token's and 20 in all wait at once, and the same Run now (automation, issue or PRD) is asked once while it waits.
+  a token's and 20 in all wait at once, and the same Run now (automation, issue or PRD) is asked once while it waits:
+  every request of the last 24 hours is counted, before the write and again after it, so of two asked at the same
+  moment the later one withdraws itself (declined by `voc`, saying why).
 - **Rate.** Besides the token's 120 requests a minute, the two that act (steering, a request) count against
   `ENGINEERING_ACTS_PER_HOUR` (20 an hour per token, on the token row); past it, or when the count cannot be written,
   the call is refused (a tool error, audited `denied`). Every call writes its audit row like any tool.
