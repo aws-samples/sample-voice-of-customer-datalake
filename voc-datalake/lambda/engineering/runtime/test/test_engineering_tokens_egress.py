@@ -165,7 +165,7 @@ def test_a_spec_refuses_an_unknown_role_and_its_environment_holds_no_credential(
     assert env['VOC_RESTORE_KEY'] == 'ws/default/runs/r/a/commits/c/_checkpoints/attempt-1/000001-x.json'
     assert (env['VOC_COMMIT'], env['VOC_ATTEMPT'], env['VOC_WORKSPACE_BUCKET']) == ('c' * 40, '2', 'voc-eng-workspace-test')
     assert not [name for name in env if 'TOKEN' in name or 'SECRET' in name or name.startswith('AWS_')]
-    assert CacheMount(bucket='b', connection='k').prefix == 'engineering/cache/k/'
+    assert CacheMount(bucket='b', connection='k').prefix == 'engineering/cache/default/k/'
 
 
 @pytest.mark.parametrize(('argv', 'timeout'), [((), 5), (('ok', ''), 5), (('ok',), 0)],

@@ -27,6 +27,7 @@ from engineering.connectors.cache import CacheFailed, created_once
 from engineering.connectors.cache_layout import EntryFile, EntryRefused
 from engineering.workspace.store import read_refusal
 from shared.digests import checksum_header
+from shared.engineering_scope import scoped_request
 
 #: The event of a dependency fill (``cache.lambda_handler`` routes it on its ``mode``).
 DEPS_MODE: Final = 'deps'
@@ -113,9 +114,10 @@ class S3DepsStore:
 
 
 def deps_event(connection: str, lockfile_hash: str, generation: int, kind: str, hand_overs: int = 0) -> dict[str, Any]:
-    """The event of a dependency fill of one entry, ``hand_overs`` the fills of it handed on before this one."""
-    return {'mode': DEPS_MODE, 'connection': connection, 'lockfile': lockfile_hash, 'generation': generation,
-            'kind': kind, 'hand_overs': hand_overs}
+    """The event of a dependency fill of one entry, ``hand_overs`` the fills of it handed on before this one, in the
+    running scope (8.00.00, D8: ``scoped_request``; the fill it starts keys its entry, claim and credential there)."""
+    return scoped_request({'mode': DEPS_MODE, 'connection': connection, 'lockfile': lockfile_hash,
+                           'generation': generation, 'kind': kind, 'hand_overs': hand_overs})
 
 
 @dataclass(frozen=True)

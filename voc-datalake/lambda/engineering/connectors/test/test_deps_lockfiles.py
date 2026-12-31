@@ -57,7 +57,7 @@ PAD_URL = 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz'
 
 
 def test_an_entry_is_one_prefix_per_connection_lock_file_and_generation_beside_the_checkouts() -> None:
-    prefix = f'engineering/cache/{CONNECTION}/deps/{LOCK}/g{GEN}/'
+    prefix = f'engineering/cache/default/{CONNECTION}/deps/{LOCK}/g{GEN}/'
     assert deps_ready_key(CONNECTION, LOCK, GEN, 'npm') == f'{prefix}READY'
     assert deps_lockfile_key(CONNECTION, LOCK, GEN, 'npm') == f'{prefix}LOCKFILE'
     assert deps_store_key(CONNECTION, LOCK, GEN, 'pypi', 'a-1-py3-none-any.whl') == f'{prefix}store/a-1-py3-none-any.whl'

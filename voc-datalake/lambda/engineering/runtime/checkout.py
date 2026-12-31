@@ -2,9 +2,9 @@
 
 The cache's writer (voc-engineering-cache, ``engineering/connectors/cache.py``: trusted code that holds the
 host's token only for its fetch) keeps one entry per commit and 14-day generation,
-``engineering/cache/<connection>/<commit>/g<N>/repo.git`` in the raw bucket, a bare repository of that commit at depth
-1, complete once its ``READY`` exists (the runtime launches no agent before, and records the generation it found on
-the agent's session). Each session's entry point mounts ``engineering/cache/<connection>/`` read-only at
+``engineering/cache/<scope>/<connection>/<commit>/g<N>/repo.git`` in the raw bucket, a bare repository of that commit
+at depth 1, complete once its ``READY`` exists (the runtime launches no agent before, and records the generation it
+found on the agent's session). Each session's entry point mounts ``engineering/cache/<scope>/<connection>/`` read-only at
 ``/mnt/voc-cache`` (Mountpoint for Amazon S3: no appends or random writes, so nothing is ever written through it),
 its files shown as the agent user's (7.51.03, ``unit_runner.Runner._mount``: the agent's git runs in a user namespace
 that maps only that user, and refuses a repository another uid owns as "dubious ownership"),

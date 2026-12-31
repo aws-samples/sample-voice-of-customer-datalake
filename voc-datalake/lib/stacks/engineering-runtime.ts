@@ -83,10 +83,12 @@ import { engineeringFamilyPartitions, engineeringPartitionsOf } from '../utils/e
 /** A fixed monthly cost, so an opt-in of its own (lib/test-support/fixed-cost-rules.ts OPT_IN_FIXED_COSTS). */
 export const SUPERVISOR_ALARM_FLAG = 'engineeringSupervisorAlarm';
 /**
- * The session's own S3 keys, one template each: its connection's cache in the raw bucket (checkout.py), its run's
- * keys in the workspace bucket (voc-eng-workspace, lambda/engineering/workspace/layout.py; checkpoints.py).
+ * The session's own S3 keys, one template each: its scope's connection cache in the raw bucket (checkout.py; 8.00.00,
+ * D8: `engineering/cache/<ws>/<connection>/`, cache_layout.py `connection_prefix`, so two workspaces' connections of
+ * one id never share a mount), its run's keys in the workspace bucket (voc-eng-workspace,
+ * lambda/engineering/workspace/layout.py; checkpoints.py).
  */
-const CACHE_KEYS = `${ENGINEERING_CACHE_PREFIX}\${aws:PrincipalTag/connection}/*`;
+const CACHE_KEYS = `${ENGINEERING_CACHE_PREFIX}\${aws:PrincipalTag/ws}/\${aws:PrincipalTag/connection}/*`;
 const RUN_KEYS = 'ws/${aws:PrincipalTag/ws}/runs/${aws:PrincipalTag/run}/*';
 // The agent comes right after the run in every workspace key, so this cannot match another agent's keys.
 const OWN_KEYS = 'ws/${aws:PrincipalTag/ws}/runs/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}/*';

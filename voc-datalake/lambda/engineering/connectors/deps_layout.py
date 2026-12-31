@@ -1,11 +1,12 @@
 """The dependency caches' layout, shared by their filler and their one reader (docs/autonomous-engineering.md, "The
 dependency caches").
 
-One immutable entry per (connection, lockfile hash, generation), beside the connection's checkouts in the raw bucket::
+One immutable entry per (scope, connection, lockfile hash, generation), beside the connection's checkouts in the raw
+bucket (``<P>`` = ``engineering/cache/<scope>/<connection>``, ``cache_layout.connection_prefix``)::
 
-    engineering/cache/<connection>/deps/<lockfile hash>/g<N>/LOCKFILE   the lock file's bytes, as the commit holds them
-    engineering/cache/<connection>/deps/<lockfile hash>/g<N>/store/...  its artifacts, laid out for the offline install
-    engineering/cache/<connection>/deps/<lockfile hash>/g<N>/READY      its manifest, written last and create-only
+    <P>/deps/<lockfile hash>/g<N>/LOCKFILE   the lock file's bytes, as the commit holds them
+    <P>/deps/<lockfile hash>/g<N>/store/...  its artifacts, laid out for the offline install
+    <P>/deps/<lockfile hash>/g<N>/READY      its manifest, written last and create-only
 
 The lockfile hash is the sha256 of the lock file's bytes, so an entry stands for exactly one lock file; ``N`` is the
 checkout cache's 14-day generation (``cache_layout.generation_at``). What ``store/`` holds, per kind:

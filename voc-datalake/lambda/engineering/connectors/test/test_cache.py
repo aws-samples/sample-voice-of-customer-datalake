@@ -66,7 +66,7 @@ BUCKET = 'voc-raw-test'
 TABLE = 'voc-engineering-test'
 #: The generation at NOW (14-day generations since the epoch).
 GEN = 1488
-READY = f'engineering/cache/{CONNECTION}/{COMMIT}/g{GEN}/READY'
+READY = f'engineering/cache/default/{CONNECTION}/{COMMIT}/g{GEN}/READY'
 
 
 # --- the layout ----------------------------------------------------------------------------------------------------
@@ -79,10 +79,10 @@ def test_the_generation_is_the_clocks_14_day_period() -> None:
 
 
 def test_an_entry_is_one_prefix_per_connection_commit_and_generation_with_its_ready_beside_its_repository() -> None:
-    assert entry_prefix(CONNECTION, COMMIT, GEN) == f'engineering/cache/{CONNECTION}/{COMMIT}/g{GEN}/'
+    assert entry_prefix(CONNECTION, COMMIT, GEN) == f'engineering/cache/default/{CONNECTION}/{COMMIT}/g{GEN}/'
     assert ready_key(CONNECTION, COMMIT, GEN) == READY
     assert file_key(CONNECTION, COMMIT, GEN, 'objects/pack/p.pack') == \
-        f'engineering/cache/{CONNECTION}/{COMMIT}/g{GEN}/repo.git/objects/pack/p.pack'
+        f'engineering/cache/default/{CONNECTION}/{COMMIT}/g{GEN}/repo.git/objects/pack/p.pack'
     assert claim_key(CONNECTION, COMMIT, GEN) == {'pk': {'S': 'WS#default#CACHE#conn-1'},
                                                   'sk': {'S': f'COMMIT#{COMMIT}#G#{GEN}'}}
 
@@ -101,7 +101,7 @@ def test_a_connection_commit_or_generation_off_its_shape_is_refused(connection: 
 
 
 def test_a_sha256_commit_is_a_full_commit_id() -> None:
-    assert entry_prefix(CONNECTION, 'd' * 64, GEN) == f'engineering/cache/{CONNECTION}/{"d" * 64}/g{GEN}/'
+    assert entry_prefix(CONNECTION, 'd' * 64, GEN) == f'engineering/cache/default/{CONNECTION}/{"d" * 64}/g{GEN}/'
 
 
 @pytest.mark.parametrize('path', ['', '/etc/passwd', '../READY', 'objects/../../x', 'a//b', 'a\\b', 'a\nb', '.'])

@@ -1,9 +1,15 @@
 """The checkout cache's layout and its pure rules (docs/autonomous-engineering.md, "The checkout cache").
 
-One immutable entry per (connection, commit, generation), in the raw bucket::
+One immutable entry per (scope, connection, commit, generation), in the raw bucket::
 
-    engineering/cache/<connection>/<commit>/g<N>/repo.git/...   a bare repository holding exactly that commit at depth 1
-    engineering/cache/<connection>/<commit>/g<N>/READY          its manifest, written last and create-only
+    engineering/cache/<scope>/<connection>/<commit>/g<N>/repo.git/...   a bare repository of that commit at depth 1
+    engineering/cache/<scope>/<connection>/<commit>/g<N>/READY          its manifest, written last and create-only
+
+``<scope>`` is the engineering scope the fill runs in (``identity.current_ws``: ``default``, or a workspace id; 8.00.00,
+D8): connection ids repeat across workspaces, so no two scopes' connections of one id share an entry, a claim or a
+session's mount (the session's grant is ``engineering/cache/<ws tag>/<connection tag>/*``, lib/stacks/
+engineering-runtime.ts). Entries of before 8.00.00 (``engineering/cache/<connection>/…``) are never read again; the
+bucket's rule expires them.
 
 The generation ``N`` is ``floor(epoch seconds / GENERATION_SECONDS)`` (14 days), from the caller's clock: a fill writes
 the current one, and a reader takes READY of generation ``N``, or of ``N - 1`` when its manifest was written under
@@ -16,14 +22,14 @@ objects in one pack; the ref stays a loose file (S3 has no empty directory, and 
 ``refs/``). An entry is complete only once ``READY`` exists: nobody reads one without it, so a fill redone after a
 failed one may overwrite the files of the same names under ``repo.git/`` (the bucket is versioned: the old ones
 become noncurrent versions, which the cache's rule expires a day later) and leave a pack of another name the
-manifest does not list (the same commit's objects: harmless), never ``READY`` (``If-None-Match: *``). Each session mounts its connection's
-prefix read-only and clones ``/mnt/voc-cache/<commit>/g<N>/repo.git`` (``runtime/checkout.py``).
+manifest does not list (the same commit's objects: harmless), never ``READY`` (``If-None-Match: *``). Each session mounts its scope's
+connection prefix read-only and clones ``/mnt/voc-cache/<commit>/g<N>/repo.git`` (``runtime/checkout.py``).
 
 The filler (``cache.py``) and the runtime's check of an entry (``runtime/checkout_cache.py``) share these rules: the
 inputs' shapes, the generations, the keys, the claim's row, the size caps and the manifest. Nothing here does IO.
 
 The dependency caches (``deps_fill.py``, layout in ``deps_layout.py``) sit beside the checkouts, one entry per
-(connection, lockfile hash, generation): ``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``, its
+(scope, connection, lockfile hash, generation): ``engineering/cache/<scope>/<connection>/deps/<lockfile hash>/g<N>/``, its
 ``LOCKFILE``, its ``store/`` and its ``READY`` last; their keys, claim rows, caps and manifest are here too.
 """
 from __future__ import annotations
@@ -105,10 +111,18 @@ def check_entry(connection: str, commit: str, generation: int) -> None:
         raise EntryRefused(str(refused)) from None
 
 
+def connection_prefix(connection: str) -> str:
+    """``engineering/cache/<scope>/<connection>/``: the running scope's (``current_ws``) entries of ``connection``,
+    what its sessions mount (``runtime/interface.py`` ``CacheMount``)."""
+    if not CONNECTION_ID.fullmatch(connection):
+        raise EntryRefused('the connection is not a connection id (lower-case letters, digits and "-")')
+    return f'{CACHE_PREFIX}{current_ws()}/{connection}/'
+
+
 def entry_prefix(connection: str, commit: str, generation: int) -> str:
-    """``engineering/cache/<connection>/<commit>/g<N>/``, after ``check_entry``."""
+    """``engineering/cache/<scope>/<connection>/<commit>/g<N>/``, after ``check_entry``."""
     check_entry(connection, commit, generation)
-    return f'{CACHE_PREFIX}{connection}/{commit}/g{generation}/'
+    return f'{connection_prefix(connection)}{commit}/g{generation}/'
 
 
 def ready_key(connection: str, commit: str, generation: int) -> str:
@@ -204,9 +218,9 @@ def check_deps_entry(connection: str, lockfile_hash: str, generation: int, kind:
 
 
 def deps_prefix(connection: str, lockfile_hash: str, generation: int, kind: str) -> str:
-    """``engineering/cache/<connection>/deps/<lockfile hash>/g<N>/``, after ``check_deps_entry``."""
+    """``engineering/cache/<scope>/<connection>/deps/<lockfile hash>/g<N>/``, after ``check_deps_entry``."""
     check_deps_entry(connection, lockfile_hash, generation, kind)
-    return f'{CACHE_PREFIX}{connection}/{deps_layout.entry_relative(lockfile_hash, generation)}'
+    return f'{connection_prefix(connection)}{deps_layout.entry_relative(lockfile_hash, generation)}'
 
 
 def deps_ready_key(connection: str, lockfile_hash: str, generation: int, kind: str) -> str:

@@ -18,6 +18,7 @@ from typing import Any, Final, Protocol
 from engineering.connectors.identity import AGENT_ROLES as ROLES
 from engineering.connectors.identity import DEFAULT_WORKSPACE as DEFAULT_ENGINEERING_SCOPE
 from engineering.connectors.identity import WORKSPACE_ENV, current_ws
+from shared.engineering_scope import is_scope
 
 #: An issue's or a pull request's number on a repository host (the broker's hosts, the harness's handed numbers).
 HOST_NUMBER: Final = re.compile(r'[1-9][0-9]{0,9}')
@@ -93,7 +94,7 @@ class AgentSpec:
     language: str
     #: Hosts the session may reach (``egress.egress_allowlist``; its runner's egress proxy holds it to them).
     egress: tuple[str, ...]
-    #: The repository connection: its cache is ``engineering/cache/<connection>/``, mounted read-only.
+    #: The repository connection: its cache is ``engineering/cache/<scope>/<connection>/``, mounted read-only.
     connection: str
     #: The checkpoint a continuation restores from (``checkpoints.CheckpointReader.latest``), if any.
     restore_key: str | None = None
@@ -141,14 +142,21 @@ class AgentSpec:
 
 @dataclass(frozen=True)
 class CacheMount:
-    """The connection's cache prefix, mounted read-only at ``/mnt/voc-cache`` once the agent has its role session."""
+    """The connection's cache prefix in the run's scope, mounted read-only at ``/mnt/voc-cache`` once the agent has its
+    role session: ``engineering/cache/<scope>/<connection>/`` (8.00.00, D8: connection ids repeat across workspaces;
+    the scope is read when the mount is made, as the role session's ``ws`` tag is, so the two never disagree)."""
 
     bucket: str
     connection: str
+    scope: str = field(default_factory=current_ws)
+
+    def __post_init__(self) -> None:
+        if not is_scope(self.scope):
+            raise RuntimeRefused('a cache mount is in default or one workspace id\'s scope')
 
     @property
     def prefix(self) -> str:
-        return f'engineering/cache/{check_id("connection", self.connection)}/'
+        return f'engineering/cache/{self.scope}/{check_id("connection", self.connection)}/'
 
 
 #: (7.58.00) A Kiro session's credits ride on its tokens per model as a third count, in millionths of a credit (whole

@@ -519,9 +519,9 @@ def test_the_cache_is_mounted_read_only_with_its_files_shown_as_the_agent_users(
     for _ in range(2):   # (the first session mounts it; a renewal does not again)
         runner.keep_session({'Version': 1, 'AccessKeyId': 'ASIAFAKE', 'SecretAccessKey': 'fake',
                              'SessionToken': 'fake', 'Expiration': '2026-11-12T12:15:00+00:00',
-                             'mount': {'bucket': 'voc-raw-test', 'prefix': 'engineering/cache/repo-1/'}})
+                             'mount': {'bucket': 'voc-raw-test', 'prefix': 'engineering/cache/default/repo-1/'}})
     assert mounted == [['/usr/bin/mount-s3', '--read-only', '--allow-other', '--uid', '10001', '--gid', '10000',
-                        '--prefix', 'engineering/cache/repo-1/', 'voc-raw-test', '/mnt/voc-cache']]
+                        '--prefix', 'engineering/cache/default/repo-1/', 'voc-raw-test', '/mnt/voc-cache']]
 
 
 def test_every_command_ends_once_the_role_session_lapses_unrenewed(tmp_path):
@@ -788,7 +788,7 @@ def test_the_agents_own_commands_get_its_ids_and_bucket_and_repository_code_none
     runner = _runner(tmp_path)
     runner.keep_session({'Version': 1, 'AccessKeyId': 'ASIAFAKE', 'SecretAccessKey': 'fake', 'SessionToken': 'fake',
                          'Expiration': '2026-11-12T12:15:00+00:00',
-                         'mount': {'bucket': 'voc-raw-test', 'prefix': 'engineering/cache/repo-1/'}})
+                         'mount': {'bucket': 'voc-raw-test', 'prefix': 'engineering/cache/default/repo-1/'}})
     show = [sys.executable, '-c', "import os; print(os.environ.get('VOC_RUN_ID'), os.environ.get('VOC_BUCKET'))"]
     agent = _wait_runner(runner, runner.start({'argv': show, 'timeout_seconds': 10, 'repository_code': False}))
     code = _wait_runner(runner, runner.start({'argv': show, 'timeout_seconds': 10}))

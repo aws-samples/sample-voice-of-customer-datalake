@@ -36,6 +36,7 @@ from engineering.connectors.cache_layout import EntryRefused, claim_key, generat
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.supervisor import SessionBusy
 from engineering.workspace.store import read_refusal
+from shared.engineering_scope import scoped_request
 from shared.logging import logger
 
 #: How long the runtime waits for a fill: the cache function's own limit (lib/stacks/engineering-cache.ts, 240 s)
@@ -200,7 +201,9 @@ class CheckoutCache:
         try:
             answer = self.lambda_client.invoke(
                 FunctionName=self.function_name, InvocationType='RequestResponse',
-                Payload=json.dumps({'connection': connection, 'commit': commit, 'generation': generation}).encode())
+                # (in the run's scope, D8: the writer reads that scope's credential and keys its entry and claim there)
+                Payload=json.dumps(scoped_request(
+                    {'connection': connection, 'commit': commit, 'generation': generation})).encode())
             read = json.loads(answer['Payload'].read() or b'{}')
         except ClientError as error:
             if error.response.get('Error', {}).get('Code') == 'ResourceNotReadyException':

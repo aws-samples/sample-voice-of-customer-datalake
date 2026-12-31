@@ -206,7 +206,7 @@ def test_hold_wake_status_and_the_role_session_are_invocations_of_the_same_sessi
     assert {call[1]['runtimeSessionId'] for call in client.calls} == {vm.vm_id}
     handed = _payload(client.calls[2])['session']
     assert (handed['AccessKeyId'], handed['mount']) == ('ASIAFAKE', {'bucket': 'voc-raw-test',
-                                                                     'prefix': 'engineering/cache/repo-1/'})
+                                                                     'prefix': 'engineering/cache/default/repo-1/'})
     assert (status.step, len(status.recent_tools)) == (f'token={MASK}', 10)
 
 

@@ -92,7 +92,7 @@ def _found(s3: Any, now: float = NOW) -> tuple[str, int]:
 def test_no_ready_in_either_generation_is_the_current_one_to_fill(aws: Any) -> None:
     s3, _ = aws
     assert _found(s3) == ('missing', GEN)
-    s3.put_object(Bucket=BUCKET, Key=f'engineering/cache/{CONNECTION}/{COMMIT}/g{GEN}/repo.git/HEAD', Body=b'ref')
+    s3.put_object(Bucket=BUCKET, Key=f'engineering/cache/default/{CONNECTION}/{COMMIT}/g{GEN}/repo.git/HEAD', Body=b'ref')
     assert _found(s3) == ('missing', GEN)   # (files without READY: an entry still being written)
 
 

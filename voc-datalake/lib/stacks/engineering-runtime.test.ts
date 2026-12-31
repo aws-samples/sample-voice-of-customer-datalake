@@ -291,7 +291,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     const prefixes = (sid: string) => statements.find((statement) => statement.Sid === sid)?.Condition?.StringLike?.['s3:prefix'];
     const read = JSON.stringify(statements.find((statement) => statement.Sid === 'ReadCacheAndRun')?.Resource);
     const listed = [...prefixes('ListCache') ?? [], ...prefixes('ListRun') ?? []];
-    expect(listed).toStrictEqual(['engineering/cache/${aws:PrincipalTag/connection}/*',
+    expect(listed).toStrictEqual(['engineering/cache/${aws:PrincipalTag/ws}/${aws:PrincipalTag/connection}/*',
       'ws/${aws:PrincipalTag/ws}/runs/${aws:PrincipalTag/run}/*']);
     for (const keys of listed) expect(read).toContain(`/${keys}`);
     // Each in its own bucket: the cache in the raw one, the run (read, list, its own writes) in the workspace one.
@@ -306,7 +306,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     const agent = policyText(on.template, 'EngineeringAgentFixerRole');
     expect(agent).toContain('ws/${aws:PrincipalTag/ws}/runs/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}/*');
     expect(agent).not.toContain('engineering/runs/');
-    expect(agent).toContain('engineering/cache/${aws:PrincipalTag/connection}/*');
+    expect(agent).toContain('engineering/cache/${aws:PrincipalTag/ws}/${aws:PrincipalTag/connection}/*');
     // No queue: an agent's run's messages are pushed to it (the delivery function) and read through the board.
     expect(agent).not.toMatch(/s3:DeleteObject|s3:\*|dynamodb:|iam:|lambda:\*|sqs:/);
   });

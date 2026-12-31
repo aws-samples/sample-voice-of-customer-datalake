@@ -80,8 +80,9 @@ and improve from run to run (versioned skills, a coach, memory, a benchmark). Th
   run's commit (the `kb_build` step), and the agents that read code ask it which packages a change reaches
   (`kb_query` `impact`, `kb_changed_since`): the packages holding the changed paths and, transitively, those that
   import them or declare a dependency on them in their manifests (`knowledge/package_graph.py`).
-- **Warm caches** in S3 under `engineering/cache/<connection>/…`, per (connection, commit) and (connection, lockfile
-  hash), expiring after 30 days (`engineering-cache-expiry`). An agent reads only its connection's prefix; only
+- **Warm caches** in S3 under `engineering/cache/<scope>/<connection>/…`, per (connection, commit) and (connection,
+  lockfile hash) of one scope (`default` or a workspace id), expiring after 30 days (`engineering-cache-expiry`). An
+  agent reads only its own scope's connection prefix; only
   `voc-engineering-cache` (no repository code: git only fetches, and the dependency caches' filler only downloads)
   writes them ([The dependency caches](#the-dependency-caches)). npm's `package-lock.json`, a hashed
   `requirements.txt` / `requirements-dev.txt` and Cargo's `Cargo.lock` install offline from their entry in the gate
@@ -813,9 +814,15 @@ for [readiness](#readiness-75000)'s `sandbox` check. If the service closes user 
 **The checkout cache.** Its writer is `voc-engineering-cache` (`voc-datalake/lambda/engineering/connectors/cache.py`,
 layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinned container image from
 `voc-datalake/engineering-cache/Dockerfile`), which runs no repository code.
-- *Layout.* In the raw bucket, `engineering/cache/<connection>/<commit>/g<N>/repo.git/…`: a bare repository with the
-  commit at depth 1 on `refs/heads/voc-base`, complete only once its create-only `READY` manifest (each file's size and
-  sha256) is written last. `N = floor(epoch seconds / 14 days)`; a launch uses `N`, or `N - 1` written under 28 days
+- *Layout.* In the raw bucket, `engineering/cache/<scope>/<connection>/<commit>/g<N>/repo.git/…`: a bare repository
+  with the commit at depth 1 on `refs/heads/voc-base`, complete only once its create-only `READY` manifest (each file's
+  size and sha256) is written last. `<scope>` is the run's engineering scope (`default`, or a workspace id; 8.00.00,
+  D8): connection ids repeat across workspaces, so the runtime sends the fill in the run's scope (`scoped_request`),
+  the writer enters it (the connection's credential, its claim row and the entry's keys are that scope's, never the
+  deployment's for a workspace's run), and each agent session mounts and may read only
+  `engineering/cache/${aws:PrincipalTag/ws}/${aws:PrincipalTag/connection}/*`. Entries written before 8.00.00
+  (`engineering/cache/<connection>/…`) are no longer read; the lifecycle rule expires them, and a run's first launch
+  after the upgrade fills its commit again. `N = floor(epoch seconds / 14 days)`; a launch uses `N`, or `N - 1` written under 28 days
   ago, else fills `N`. Entries expire 30 days after writing (S3 lifecycle).
 - *The fill.* A depth-1 fetch from `https://github.com/<owner>/<repo>.git` with a `contents: read` installation token
   (revoked after) or `https://<instance>/<namespace>/<project>.git` (gitlab.com, or the connection's self-managed
@@ -838,7 +845,8 @@ layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinne
 (`voc-datalake/lambda/engineering/connectors/deps_fill.py`; parsers `lockfiles.py`, downloads `registries.py`, keys
 `deps_store.py` and `cache_layout.py`, the layout shared with the gate's reader in `deps_layout.py`) fills one entry per
 (connection, lockfile hash, generation), and runs no repository code: it parses the lock file as data and downloads.
-- *Layout.* `engineering/cache/<connection>/deps/<lockfile hash>/g<N>/`: `LOCKFILE` (the lock file's bytes; the hash is
+- *Layout.* `engineering/cache/<scope>/<connection>/deps/<lockfile hash>/g<N>/` (the scope as the checkout's, handed on
+  with each dependency fill): `LOCKFILE` (the lock file's bytes; the hash is
   their sha256), `store/` (npm: its content store, `_cacache/content-v2/sha512/…`, each tarball under the sha512 its
   lock file pins; pip: the wheels; Cargo: a local registry, `index/…` with the locked versions' index lines and
   `<name>-<version>.crate`), and `READY` last (each file's size and sha256, `usable_until` 28 days after writing).

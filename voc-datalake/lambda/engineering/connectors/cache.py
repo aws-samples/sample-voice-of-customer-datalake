@@ -80,6 +80,7 @@ from engineering.connectors.hosts import FetchAccess, HostBusy, HostError, NoCon
 from engineering.connectors.lockfiles import Lockfile
 from engineering.quality_gate.text import redact
 from engineering.workspace.store import WRITE_BACKOFF_S, WRITE_TRIES, read_refusal
+from shared.engineering_scope import scope_of_event, use_scope
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger
 
@@ -673,11 +674,23 @@ def invocation_ends_by(context: object, now: float) -> float | None:
 
 @measure_invocation_cost
 def lambda_handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
-    """``{"connection", "commit", "generation"}``: the entry made, or found ready. A refusal raises ``EntryRefused``, a
+    """``{"connection", "commit", "generation"}`` (and the sender's ``engineering_scope``, ``scoped_request``): the
+    entry made, or found ready. The fill runs in that scope (8.00.00, D8): the connection's credential, the claim row
+    and the entry's keys are its own (``cache_layout.connection_prefix``), never the deployment's for a workspace's
+    run; a scope that is neither ``default`` nor a workspace id is refused. A refusal raises ``EntryRefused``, a
     claim held by another fill ``CacheBusy``, a failure ``CacheFailed`` (the runtime reads each by its type). The fill
     keeps to Lambda's remaining time too, when ``context`` gives it (``invocation_ends_by``). An event of the
     dependency mode (``{"mode": "deps", ...}``, which a checkout fill starts) is a dependency fill
     (``deps_fill.handle``)."""
+    try:
+        scope = scope_of_event(event)
+    except ValueError as refused:
+        raise EntryRefused(str(refused)) from None
+    with use_scope(scope):
+        return _handle(event, context)
+
+
+def _handle(event: Mapping[str, Any], context: object) -> dict[str, Any]:
     if event.get('mode') == 'deps':   # (deps_store.DEPS_MODE: that module imports this one)
         from engineering.connectors.deps_fill import handle
 

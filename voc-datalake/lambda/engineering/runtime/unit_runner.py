@@ -206,7 +206,12 @@ MAX_EGRESS_HOSTS: Final = 64
 SESSION_LAPSE_GRACE: Final = 60
 #: How often the image's runner checks for that.
 LAPSE_CHECK_SECONDS: Final = 30
-_PREFIX_RE: Final = re.compile(r'^engineering/cache/[A-Za-z0-9_-]{1,80}/\Z')
+#: The cache mount's prefix: ``engineering/cache/<scope>/<connection>/``, the scope ``default`` or a workspace id
+#: (8.00.00, D8: ``interface.CacheMount``; the session's grant is that prefix's, by its ``ws`` and ``connection`` tags).
+#: The workspace id spelled as shared/workspace_ids.py ``WORKSPACE_ID_TEXT`` (this runner imports the standard library
+#: only; test_unit_runner pins the two equal).
+SCOPE_TEXT: Final = r'(?:default|ws_[0-7][0-9A-HJKMNP-TV-Z]{25})'
+_PREFIX_RE: Final = re.compile(rf'^engineering/cache/{SCOPE_TEXT}/[A-Za-z0-9_-]{{1,80}}/\Z')
 _SESSION_KEYS: Final = ('Version', 'AccessKeyId', 'SecretAccessKey', 'SessionToken', 'Expiration')
 MAX_STATUS_BYTES: Final = 64 * 1024
 MAX_STEP_CHARACTERS: Final = 200
@@ -853,7 +858,7 @@ class Runner:
         read-only, so owning the files gives ``unit`` no write.
         """
         if not _BUCKET_RE.match(bucket) or not _PREFIX_RE.match(prefix):
-            raise ValueError('the cache mount needs a bucket name and an engineering/cache/<connection>/ prefix')
+            raise ValueError('the cache mount needs a bucket name and an engineering/cache/<scope>/<connection>/')
         uid, gid = _unit_ids()
         subprocess.run(
             [MOUNT_S3, '--read-only', '--allow-other', '--uid', str(uid), '--gid', str(gid), '--prefix', prefix,

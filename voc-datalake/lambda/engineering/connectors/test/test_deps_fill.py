@@ -128,7 +128,7 @@ def test_an_entry_already_ready_or_refused_is_left_as_it_is(tmp_path: Any) -> No
     fetcher = FakeFetcher()
     assert _filler(store, fetcher, tmp_path=tmp_path).fill(CONNECTION, digest, GEN, 'npm') == 'ready'
     refused_store, refused_digest = _stashed(_npm_lock())
-    refused_store.objects[f'engineering/cache/{CONNECTION}/deps/{refused_digest}/g{GEN}/REFUSED'] = b'why'
+    refused_store.objects[f'engineering/cache/default/{CONNECTION}/deps/{refused_digest}/g{GEN}/REFUSED'] = b'why'
     assert _filler(refused_store, fetcher, tmp_path=tmp_path).fill(CONNECTION, refused_digest, GEN, 'npm') == 'refused'
     assert fetcher.asked == []
 
@@ -143,7 +143,7 @@ def test_bytes_that_are_not_the_pinned_hash_refuse_the_entry_for_its_generation(
     store, digest = _stashed(_npm_lock())
     fetcher = FakeFetcher({TARBALL_URL: b'something else'})
     assert _filler(store, fetcher, tmp_path=tmp_path).fill(CONNECTION, digest, GEN, 'npm') == 'refused'
-    refused = f'engineering/cache/{CONNECTION}/deps/{digest}/g{GEN}/REFUSED'
+    refused = f'engineering/cache/default/{CONNECTION}/deps/{digest}/g{GEN}/REFUSED'
     assert b'not the hash its lock file pins' in store.objects[refused]
     assert deps_ready_key(CONNECTION, digest, GEN, 'npm') not in store.objects
     assert not any('/store/' in key for key in store.objects)
