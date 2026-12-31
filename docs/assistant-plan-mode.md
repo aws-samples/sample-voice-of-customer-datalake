@@ -176,7 +176,7 @@ A background job is a write step of `run_source`, `run_scraper`, `run_agent`, `s
 cap is counted when the plan is proposed, like the others; the conductor still refuses one more start at run time.
 
 The plan must also have a dependency graph without cycles, use only packs the caller may use (every pack except
-`settings` for non-admins), put each write tool in its step's pack, and give every literal a value its tool's zod
+`settings` and `participants` for non-admins), put each write tool in its step's pack, and give every literal a value its tool's zod
 schema accepts.
 
 ### One plan for import, analysis and build
