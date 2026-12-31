@@ -36,6 +36,7 @@ from engineering.runtime.test.test_engineering_runtime_handler import (
     _runs,
     _start_budgeted,
 )
+from shared import aws as shared_aws
 
 THIRD = '01JD3R4NZXQ7Y2W8K4M6P9T0EF'
 MONTH = '2026-11'
@@ -153,3 +154,59 @@ class TestThroughTheRuntime:
         assert flow_month(_runs().table, month, 'wf_cap').held == Decimal('0')
         row = _runs().table.get_item(Key=hold_key(month, 'wf_cap', OTHER_RUN))['Item']
         assert row['status'] == 'released'
+
+    @staticmethod
+    def _parent_ended(*, settled: bool) -> None:
+        """OTHER_RUN ended failed; ``settled``: its hold given back too (its settle), else still held."""
+        handler._runs().end(OTHER_RUN, 'failed', now=int(handler.clock()), actor='supervisor')
+        parent = _runs().get(OTHER_RUN)
+        assert parent is not None
+        if settled:
+            handler._give_back_hold(_runs(), 'wf_cap', OTHER_RUN, parent.started_at)
+
+    @staticmethod
+    def _restart(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+        """A person's Restart of OTHER_RUN, ended failed: its child THIRD (the seeding's hand-on dropped)."""
+        monkeypatch.setattr(shared_aws, 'invoke_lambda_async', lambda *_: None)
+        monkeypatch.setenv('ENGINEERING_RUNTIME_FUNCTION', 'voc-engineering-runtime')
+        return handler.start_handler({'action': 'restart_run', 'run_id': OTHER_RUN, 'child_run_id': THIRD,
+                                      'mode': 'restart', 'base': 'same', 'actor': 'admin-2'}, None)
+
+    def test_a_restart_under_the_hard_cap_holds_what_is_left_of_the_month_for_its_child(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """(8.00.00 review, engineering-13) A child is capped and held as a first start is, never the parent's cap
+        as it was: two children of a spent flow would otherwise pass its budget together."""
+        _flow_spent('7')
+        _hard_cap(True)
+        _start_budgeted()
+        self._parent_ended(settled=True)
+        _flow_spent('1')   # (the parent spent $1 of its $3: $2 left of the month)
+        assert self._restart(monkeypatch)['run_id'] == THIRD
+        child = _runs().get(THIRD)
+        assert child is not None
+        assert child.caps.max_cost_usd == 2.0
+        month = run_month(child.started_at)
+        assert flow_month(_runs().table, month, 'wf_cap').held == Decimal('2.0')
+        assert _runs().table.get_item(Key=hold_key(month, 'wf_cap', THIRD))['Item']['status'] == 'held'
+
+    def test_a_restart_of_a_spent_flow_under_the_hard_cap_is_refused_and_writes_no_child(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _flow_spent('7')
+        _hard_cap(True)
+        _start_budgeted()
+        self._parent_ended(settled=False)
+        _flow_spent('3')   # (the parent's hold, $3, is still held: nothing is left)
+        with pytest.raises(RuntimeRefused):
+            self._restart(monkeypatch)
+        assert _runs().get(THIRD) is None
+
+    def test_a_child_that_is_not_written_gives_its_hold_back(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _hard_cap(True)
+        _start_budgeted()
+        self._parent_ended(settled=True)
+        with mock.patch.object(handler.RunStore, 'start', side_effect=RuntimeError('the write failed')), \
+                pytest.raises(RuntimeError):
+            self._restart(monkeypatch)
+        month = run_month(int(handler.clock()))
+        assert flow_month(_runs().table, month, 'wf_cap').held == Decimal('0')
+        assert _runs().table.get_item(Key=hold_key(month, 'wf_cap', THIRD))['Item']['status'] == 'released'

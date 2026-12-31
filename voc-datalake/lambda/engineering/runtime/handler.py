@@ -2349,6 +2349,22 @@ def _head_commit(connection: str, repository: str, branch: str) -> str:
         raise StartReadFailed('the repository\'s head could not be read: restart the run again') from error
 
 
+def _start_child(runs: RunStore, child_id: str, parent: Run, *, caps: RunCaps, now: int, meta: Mapping[str, Any],
+                 copy: Mapping[str, Any], commit: str, actor: str, review: Mapping[str, Any] | None,
+                 issue: Mapping[str, Any], origin: Mapping[str, Any], extra: tuple[Mapping[str, Any], ...],
+                 model: str, role_models: Mapping[str, str], dial: str) -> None:
+    """``restart_run``'s write of the child: its parent's repository, flow, budget and models, with ``caps`` (the
+    parent's, or the hard cap's for it)."""
+    runs.start(child_id, caps=caps, now=now, goal=str(meta.get('goal', '')), repo=parent.repo, flow=parent.flow,
+               connection=parent.connection, commit=commit, language=parent.language, actor=actor,
+               budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),
+               flow_revision=int(copy.get('revision', 0)) if copy else 0,
+               default_branch=str(meta.get('default_branch', '')), issue=int(issue.get('number', 0) or 0),
+               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), review=review,
+               parent=origin, extra=extra, coordinator_seed=seed_key_of(child_id),
+               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host, dial=dial)
+
+
 def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     """voc-engineering-start's ``restart_run`` (7.51.00, ``{"run_id": <parent>, "child_run_id"?, "mode": resume |
     restart, "base": same | head, "agents"?: [<agent>], "model_choice"?, "actor"}``): the child run written
@@ -2405,17 +2421,24 @@ def restart_run(event: Mapping[str, Any]) -> dict[str, Any]:
     origin = {'run_id': parent_id, 'mode': mode, 'by': actor, 'at': at, 'base': base, **({'agents': list(agents)}
                                                                                        if agents else {})}
     dial = _start_dial(actor)   # (8.00.00, G173: the restarter's way of working, as a first start's)
-    runs.start(child_id, caps=parent.caps, now=now, goal=str(meta.get('goal', '')), repo=parent.repo, flow=parent.flow,
-               connection=parent.connection, commit=commit, language=parent.language, actor=actor,
-               budget_usd=parent.budget_usd, flow_definition=str(copy.get('definition', '')),
-               flow_revision=int(copy.get('revision', 0)) if copy else 0,
-               default_branch=str(meta.get('default_branch', '')), issue=int(issue.get('number', 0) or 0),
-               host=str(issue.get('host', '')), issue_verified=bool(issue.get('verified')), review=review,
-               parent=origin,
-               extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
-                                        fanned=fanned),
-               coordinator_seed=seed_key_of(child_id),
-               model_choice=model, role_models=role_models, gitlab_host=parent.gitlab_host, dial=dial)
+    # (8.00.00 review: the administrators' hard cap holds for a child as for a first start: its cost cap is what is
+    # left of the flow's month, held for it before it is written, and no child with nothing left; given back below
+    # when the child is not written)
+    caps, held = parent.caps, False
+    if parent.budget_usd is not None and _hard_cap_on():
+        caps = hard_capped(parent.caps, budget_usd=parent.budget_usd, flow=parent.flow, run_id=child_id,
+                           table=runs.table, now=now)
+        held = True
+    try:
+        _start_child(runs, child_id, parent, caps=caps, now=now, meta=meta, copy=copy, commit=commit, actor=actor,
+                     review=review, issue=issue, origin=origin,
+                     extra=restart.child_rows(parent_id, child_id, mode=mode, actor=actor, at=at, inherited=inherited,
+                                              fanned=fanned),
+                     model=model, role_models=role_models, dial=dial)
+    except Exception:
+        if held:
+            _give_back_hold(runs, parent.flow, child_id, now)   # (the child was not written: its hold goes back now)
+        raise
     try:
         _switch(True)
         from shared.aws import invoke_lambda_async

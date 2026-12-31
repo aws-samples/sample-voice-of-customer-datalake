@@ -1646,7 +1646,9 @@ once never pass its budget together: the second reads again and gets what is lef
 refused. The run's settle gives the hold back (what it did not spend returns to the month), a start that fails after
 its hold gives it back, and the supervisor gives back, after 20 minutes, the hold of a start that died before its run
 was written. While a run is live its spend so far is counted in both the month and its hold, so a start beside it is
-capped lower than it needs to be, never higher.
+capped lower than it needs to be, never higher. A person's Restart or Resume of an ended run (its child run, and one
+waiting at its spent budget) is capped and held the same way (8.00.00 review): its child's cap is what is left of the
+flow's month, never the parent's cap copied as it was, and a flow with nothing left starts no child.
 
 ## Status and known gaps
 
