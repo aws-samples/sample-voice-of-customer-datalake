@@ -85,6 +85,28 @@ def test_a_hand_over_aws_refuses_fails_the_run(tables):
     assert raised.value.scopes == {'hand_over': 'TooManyRequestsException'}
 
 
+class _SpentAfter(handler._Clock):
+    """A clock with time for ``checks`` checks, then none (no rollup behind it)."""
+
+    def __init__(self, checks: int) -> None:
+        self.left = checks
+
+    def has_time(self) -> bool:
+        self.left -= 1
+        return self.left >= 0
+
+
+def test_a_deadline_reached_after_the_projects_reads_no_conversation_or_agent_run(tables):
+    """8.00.00 review (metrics-feedback-02): the conversation counts (each month reads every scope's conversations)
+    and the agent runs were read with no clock check, so a deployment that used its time on its projects ran the
+    invocation past its timeout: no item, no hand-over. Now they wait for the clock and the item is incomplete."""
+    with patch.object(handler, 'count_query') as counted, patch.object(handler, 'iter_query') as listed:
+        item = handler._scope_item(_rollup(tables), None, _SpentAfter(1))
+    counted.assert_not_called()
+    listed.assert_not_called()
+    assert (item['projects_read'], item['complete']) == (1, False)
+
+
 def test_the_hand_over_is_an_async_invoke_of_the_function_itself(monkeypatch):
     monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'voc-adoption-rollup-123456789012-us-east-1')
     with patch.object(handler, 'invoke_lambda_async') as invoke:

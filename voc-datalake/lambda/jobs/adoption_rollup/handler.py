@@ -41,7 +41,7 @@ Env: ``AGGREGATES_TABLE``, ``PROJECTS_TABLE``, ``WORKSPACES_TABLE``, ``CONVERSAT
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -148,43 +148,6 @@ def _project_rows(table: Any, scope: WorkspaceScope | None, project_id: str) -> 
             return rows
 
 
-def _conversation_counts(table: Any, scope: WorkspaceScope | None, months: list[str]) -> Iterator[tuple[str, int]]:
-    """How many of the scope's assistant conversations were last active in each month: a count, never a row."""
-    start = USER_PARTITION_PREFIX if scope is None else f'{scope.prefix}{USER_PARTITION_PREFIX}'
-    for month in months:
-        yield month, count_query(table, {
-            'IndexName': CONVERSATIONS_BY_KIND_INDEX,
-            'KeyConditionExpression': Key('kind').eq(ASSISTANT_KIND) & Key('updated_at').begins_with(month),
-            'FilterExpression': Attr('pk').begins_with(start)})
-
-
-def _agent_run_starts(table: Any, scope: WorkspaceScope | None) -> list[str]:
-    """When each of the scope's agent runs started (``started_at``), every agent's runs: the deployment's agents
-    (``AGENTS``, ``AGENT#{id}``), or (8.00.00) the workspace's own (``WS#{ws}#AGENTS``, ``WS#{ws}#AGENT#{id}``: since W1
-    a workspace's agents run in its keys), never another scope's."""
-    listing = AGENTS_GSI_PK if scope is None else agents_index_pk(scope, AGENTS_GSI_PK)
-    own = _AGENT_PREFIX if scope is None else f'{scope.prefix}{_AGENT_PREFIX}'
-    agents = iter_query(table, {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(listing),
-                                'ProjectionExpression': 'pk', 'Select': 'SPECIFIC_ATTRIBUTES'})
-    partitions = sorted({str(row['pk']) for row in agents if str(row.get('pk', '')).startswith(own)})
-    starts: list[str] = []
-    for partition in partitions:
-        runs = iter_query(table, {
-            'KeyConditionExpression': Key('pk').eq(partition) & Key('sk').begins_with(_RUN_PREFIX),
-            'ProjectionExpression': '#sk, #started', 'Select': 'SPECIFIC_ATTRIBUTES',
-            'ExpressionAttributeNames': {'#sk': 'sk', '#started': 'started_at'}})
-        starts.extend(str(run['started_at']) for run in runs if isinstance(run.get('started_at'), str))
-    return starts
-
-
-def _months(now: datetime) -> tuple[str, str]:
-    last = now.strftime('%Y-%m')
-    year, month = now.year, now.month - (HISTORY_MONTHS - 1)
-    while month < 1:
-        year, month = year - 1, month + 12
-    return f'{year:04d}-{month:02d}', last
-
-
 class _Clock:
     """Whether the invocation still has time for another chunk of projects: the run's own deadline."""
 
@@ -194,6 +157,55 @@ class _Clock:
 
     def has_time(self) -> bool:
         return self._monotonic() < self._deadline
+
+
+def _conversation_counts(table: Any, scope: WorkspaceScope | None, months: list[str],
+                         clock: _Clock) -> tuple[list[tuple[str, int]], bool]:
+    """How many of the scope's assistant conversations were last active in each month: a count, never a row.
+    ``(counts, complete)``: the clock is checked before each month's count (8.00.00 review: each one reads every
+    scope's conversations of the month, so a large deployment's could run the invocation past its timeout)."""
+    start = USER_PARTITION_PREFIX if scope is None else f'{scope.prefix}{USER_PARTITION_PREFIX}'
+    counts: list[tuple[str, int]] = []
+    for month in months:
+        if not clock.has_time():
+            return counts, False
+        counts.append((month, count_query(table, {
+            'IndexName': CONVERSATIONS_BY_KIND_INDEX,
+            'KeyConditionExpression': Key('kind').eq(ASSISTANT_KIND) & Key('updated_at').begins_with(month),
+            'FilterExpression': Attr('pk').begins_with(start)})))
+    return counts, True
+
+
+def _agent_run_starts(table: Any, scope: WorkspaceScope | None, clock: _Clock) -> tuple[list[str], bool]:
+    """When each of the scope's agent runs started (``started_at``), every agent's runs: the deployment's agents
+    (``AGENTS``, ``AGENT#{id}``), or (8.00.00) the workspace's own (``WS#{ws}#AGENTS``, ``WS#{ws}#AGENT#{id}``: since W1
+    a workspace's agents run in its keys), never another scope's. ``(starts, complete)``: the clock is checked before
+    the listing and before each agent's runs."""
+    if not clock.has_time():
+        return [], False
+    listing = AGENTS_GSI_PK if scope is None else agents_index_pk(scope, AGENTS_GSI_PK)
+    own = _AGENT_PREFIX if scope is None else f'{scope.prefix}{_AGENT_PREFIX}'
+    agents = iter_query(table, {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(listing),
+                                'ProjectionExpression': 'pk', 'Select': 'SPECIFIC_ATTRIBUTES'})
+    partitions = sorted({str(row['pk']) for row in agents if str(row.get('pk', '')).startswith(own)})
+    starts: list[str] = []
+    for partition in partitions:
+        if not clock.has_time():
+            return starts, False
+        runs = iter_query(table, {
+            'KeyConditionExpression': Key('pk').eq(partition) & Key('sk').begins_with(_RUN_PREFIX),
+            'ProjectionExpression': '#sk, #started', 'Select': 'SPECIFIC_ATTRIBUTES',
+            'ExpressionAttributeNames': {'#sk': 'sk', '#started': 'started_at'}})
+        starts.extend(str(run['started_at']) for run in runs if isinstance(run.get('started_at'), str))
+    return starts, True
+
+
+def _months(now: datetime) -> tuple[str, str]:
+    last = now.strftime('%Y-%m')
+    year, month = now.year, now.month - (HISTORY_MONTHS - 1)
+    while month < 1:
+        year, month = year - 1, month + 12
+    return f'{year:04d}-{month:02d}', last
 
 
 def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock) -> dict[str, Any]:
@@ -213,10 +225,13 @@ def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock) -> 
                                 max_workers=PROJECT_READERS):
             buckets.add_project(rows)
             read += 1
-    for month, count in _conversation_counts(rollup.conversations, scope, months_between(first, last)):
+    counts, counted = _conversation_counts(rollup.conversations, scope, months_between(first, last), clock)
+    for month, count in counts:
         buckets.add_count(month, 'assistant_conversations', count)
-    for started in _agent_run_starts(rollup.agents, scope):
+    starts, listed = _agent_run_starts(rollup.agents, scope, clock)
+    for started in starts:
         buckets.add_agent_run(started)
+    complete = complete and counted and listed
     return {
         **rollup_key(scope), 'schema': SCHEMA, 'rolled_up_at': now_iso(), 'first_month': first, 'last_month': last,
         'months': buckets.stored(), 'projects': len(project_ids), 'projects_read': read, 'complete': complete,

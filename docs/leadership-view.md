@@ -115,7 +115,8 @@ run fails after them; the next day rebuilds it. Each invocation has one deadline
 writes); once it is reached the invocation hands the day's remaining scopes over to a new invocation of itself
 (8.00.00: `{"mode": "continue", "from": <workspace id>, "hand_overs": n}`, the deployment first, then the active
 workspaces by id; at most 200 a day, and its role may invoke itself only), so the deployment, which may take a whole
-invocation, never leaves the workspaces unrolled. A scope cut short is rolled up again, whole, by the next invocation;
+invocation, never leaves the workspaces unrolled. The deadline is checked before each chunk of projects, each
+month's conversation count and each agent's runs. A scope cut short is rolled up again, whole, by the next invocation;
 only one that was the first of its invocation is written with `complete: false`, and only where no complete item is
 stored; otherwise the last complete figures stay, and the page shows their `as_of`. While the migration into `default` holds its freeze, or once the deployment's scope has
 moved into `default`, the deployment's figures are left and only the workspaces' are rolled up.
