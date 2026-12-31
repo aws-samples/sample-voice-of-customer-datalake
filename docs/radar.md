@@ -78,6 +78,7 @@ The brand of a review is decided at ingestion:
 A Radar review goes through the same enrichment as your own: language, translation, sentiment, category and the PII policy. It is then written **only** to the `voc-radar` table, never to `voc-feedback`, so the aggregator, the dashboards, the metrics routes, search, agents and MCP never see it.
 
 - **Fail-closed reads.** If the source profiles or the brand list cannot be read, the processor stores nothing, anywhere, and SQS retries the message. A stamped key that no brand has (`UnknownRadarBrandError`) and a malformed key (refused by the queue schema) are retried too and then land in the processing DLQ: never in `voc-feedback`. Re-add the brand and redrive the DLQ to recover them.
+- **Never stored pending.** A Radar review that still owes its name and address check or its enrichment (a Comprehend or Bedrock outage) is not stored: neither the owed check nor the re-enrich pass reads `voc-radar`, so it would stay pattern-redacted or unenriched for good. SQS retries it, its last delivery leaves it in the processing DLQ (`RadarPendingRefused`), and a redrive once the outage is over stores it enriched (8.00.00).
 - **One transaction per review.** The review, a dedupe marker and its daily counters are written together. A redelivered message never double-counts.
 
 Table layout (`lambda/shared/radar_store.py`, `lambda/shared/radar_releases.py`):

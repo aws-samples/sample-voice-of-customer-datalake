@@ -686,6 +686,7 @@ Processor metrics (CloudWatch namespace `VoC`):
 | `IdempotencyReplayed` | Redelivered records answered from the idempotency store, nothing written |
 | `BedrockThrottleRetry` | Records returned to the queue after Bedrock throttling |
 | `FeedbackStoredUnenriched` | Reviews stored pending on an enrichment outage's last delivery (8.00.00) |
+| `RadarPendingRefused` | Radar reviews refused (retried, then dead-lettered) because they still owe their PII check or enrichment: Radar never stores one pending (8.00.00, [radar.md](radar.md)) |
 | `SourceUpdatesApplied` | Stored issue-tracker items refreshed in place |
 | `CsvUpdatesApplied`, `CsvUpdatesReenriched`, `CsvUpdatesFieldsOnly` | Confirmed CSV corrections applied (fields only when the re-enrichment failed) |
 | `UploadFileLinked`, `UploadFilesPastTheCap` | Upload files linked to a stored item, and links past the 20-file cap |

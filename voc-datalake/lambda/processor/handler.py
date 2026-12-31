@@ -1438,6 +1438,7 @@ def process_radar_record(raw_record: dict, brand_label: str, scope: WorkspaceSco
         refused = _erased_check(raw_record, stub, scope).refused   # a removal during the enrichment
         if refused is not None:
             return {**refused, "radar": True}
+        _refuse_pending_radar(item)
         stored = radar_store.store_item(radar_table, brand, radar_store.radar_item(
             item, brand, workspace=scope), workspace=scope)
     if not stored:
@@ -1446,6 +1447,20 @@ def process_radar_record(raw_record: dict, brand_label: str, scope: WorkspaceSco
     count_metric("RadarFeedbackProcessed")
     radar_changed.mark(scope)   # (the workspace's own Radar version, or the deployment's)
     return {"status": "success", "feedback_id": feedback_id, "radar": True}
+
+
+class RadarItemPendingError(Exception):
+    """A Radar review that still owes its name and address check or its enrichment (an outage): never stored, since
+    neither the owed check (``_queue_recheck``) nor the re-enrich pass (``ENRICH_PENDING``) reads voc-radar. The record
+    fails, SQS retries it, and its last receive leaves it in the DLQ for a redrive, so a stored Radar review is never
+    left pattern-redacted only or unenriched for good (8.00.00 review)."""
+
+
+def _refuse_pending_radar(item: dict) -> None:
+    """Raise ``RadarItemPendingError`` (counted ``RadarPendingRefused``) for an item marked pending."""
+    if is_pending(item) or is_enrichment_pending(item):
+        count_metric("RadarPendingRefused")
+        raise RadarItemPendingError('a Radar review still owes its PII check or its enrichment')
 
 
 def _radar_result(raw_record: dict, scope: WorkspaceScope | None) -> dict | None:

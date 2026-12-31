@@ -106,6 +106,22 @@ def test_a_radar_review_without_a_radar_table_is_retried_not_redirected(radar_ta
     assert feedback.method_calls == []
 
 
+@pytest.mark.parametrize('marks', [{'pii_check': 'pending'}, {'enrichment': 'pending'}], ids=['pii', 'enrichment'])
+def test_a_radar_review_still_pending_is_retried_never_stored(radar_table, marks):
+    """8.00.00 review (metrics-feedback-03): neither the owed PII check nor the re-enrich pass reads voc-radar, so a
+    pending Radar review stored once stayed pattern-redacted or unenriched for good. It is refused (SQS retries it,
+    the DLQ keeps it), stored nowhere."""
+    table, feedback, _ = radar_table
+    real = handler.build_feedback_item
+
+    def pending(*args, **kwargs):
+        return {**real(*args, **kwargs), **marks}
+
+    with patch.object(handler, 'build_feedback_item', pending), pytest.raises(handler.RadarItemPendingError):
+        handler.record_handler(_sqs(_record()))
+    assert (feedback.method_calls, table.scan()['Items']) == ([], [])
+
+
 def test_a_backfilled_review_is_bucketed_by_the_day_it_was_written(radar_table):
     # Regression: a CSV backfill of another brand's reviews was dated by import day, so the
     # whole history piled onto one day of the Radar trend.
