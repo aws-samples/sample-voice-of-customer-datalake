@@ -195,21 +195,30 @@ def _day_keys(table: Any, scope: WorkspaceScope | None, day: str, budget: WalkBu
                                        if all(isinstance(row.get(name), str) for name in _TABLE_KEYS)))
 
 
-def _window_keys(table: Any, scope: WorkspaceScope | None, days: Sequence[str], budget: WalkBudget,
-                 max_rows: int) -> tuple[list[dict[str, str]], bool]:
-    """The window's keys, day by day; a read the cap or the budget ends records on ``budget`` the oldest day it read
-    in full (the day before a day it cut, None when it cut the first), as the import walk does."""
-    keys: list[dict[str, str]] = []
+def _window_rows(table: Any, scope: WorkspaceScope | None, days: Sequence[str], budget: WalkBudget,
+                 max_rows: int, fields: Sequence[str]) -> tuple[list[dict], bool]:
+    """The window's rows day by day: a day's keys, then its rows (``_read_rows``, the budget checked before each
+    BatchGetItem, so a large window's row reads stop with the walk's budget instead of running past API Gateway's
+    limit); one row per review, even if a CSV correction moved it between two day reads (its key read twice). A read
+    the cap or the budget ends records on ``budget`` the oldest day it read in full (the day before a day it cut, None
+    when it cut the first), as the import walk does."""
+    rows: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    taken = 0
     previous: str | None = None
     for day in days:
-        found, cut = _day_keys(table, scope, day, budget, max_rows - len(keys))
-        keys.extend(found)
-        if cut or len(keys) >= max_rows or budget.exhausted():
+        found, cut = _day_keys(table, scope, day, budget, max_rows - taken)
+        taken += len(found)
+        fresh = [key for key in dict.fromkeys((key['pk'], key['sk']) for key in found) if key not in seen]
+        seen.update(fresh)
+        day_rows, complete = _read_rows(table, scope, [{'pk': pk, 'sk': sk} for pk, sk in fresh], fields, budget)
+        rows.extend(day_rows)
+        if cut or not complete or taken >= max_rows or budget.exhausted():
             reason = TIME_BUDGET_PARTIAL_REASON if budget.exhausted() else ROW_CAP_PARTIAL_REASON
-            budget.record_stop(previous if cut else day, reason)
-            return keys, True
+            budget.record_stop(previous if cut or not complete else day, reason)
+            return rows, True
         previous = day
-    return keys, False
+    return rows, False
 
 
 def _chunks(keys: Sequence[dict[str, str]], size: int = 100) -> Iterator[Sequence[dict[str, str]]]:
@@ -218,19 +227,26 @@ def _chunks(keys: Sequence[dict[str, str]], size: int = 100) -> Iterator[Sequenc
 
 
 def _read_rows(table: Any, scope: WorkspaceScope | None, keys: Sequence[dict[str, str]],
-               fields: Sequence[str]) -> list[dict]:
+               fields: Sequence[str], budget: WalkBudget) -> tuple[list[dict], bool]:
     """The rows behind ``keys`` (``fields`` and the table keys only; every attribute when ``fields`` is empty), in
     ``keys``' order; a vanished row is absent. A workspace's are read through its own view, so a key outside it is
-    refused before DynamoDB."""
+    refused before DynamoDB. ``(rows, complete)``: not complete when ``budget`` ran out before a batch (8.00.00
+    review: up to a thousand sequential BatchGetItems were sent unbudgeted)."""
     options: dict[str, Any] = {'ConsistentRead': False}
     if fields:
         names = {f'#r{index}': name for index, name in enumerate(dict.fromkeys((*_TABLE_KEYS, *fields)))}
         options.update(ProjectionExpression=', '.join(names), ExpressionAttributeNames=names)
     found: dict[tuple[str, str], dict] = {}
     for chunk in _chunks(keys):
+        if budget.exhausted():
+            return _in_order(keys, found), False
         rows = ws_table(scope, table).batch_get_item(chunk, **options) if scope is not None else batch_get_all(
             table, chunk, failure=RuntimeError('BatchGetItem left review-date keys unprocessed'), read_options=options)
         found.update({(row['pk'], row['sk']): row for row in rows})
+    return _in_order(keys, found), True
+
+
+def _in_order(keys: Sequence[dict[str, str]], found: Mapping[tuple[str, str], dict]) -> list[dict]:
     return [found[(key['pk'], key['sk'])] for key in keys if (key['pk'], key['sk']) in found]
 
 
@@ -248,12 +264,7 @@ def read_review_window(table: Any, scope: WorkspaceScope | None, cutoff_day: str
     if not days:
         return None
     try:
-        keys, capped = _window_keys(table, scope, days, budget, max_rows)
+        return _window_rows(table, scope, days, budget, max_rows, fields)
     except ReviewIndexUnavailable:
         logger.warning('[REVIEW INDEX] gsi6-by-review-date is missing; walking the import days')
         return None
-    # One row per review, even if a CSV correction moved it between two day reads (its key read twice).
-    unique: dict[tuple[str, str], dict[str, str]] = {}
-    for key in keys:
-        unique.setdefault((key['pk'], key['sk']), key)
-    return _read_rows(table, scope, list(unique.values()), fields), capped

@@ -209,6 +209,25 @@ def test_a_spent_budget_ends_the_read(feedback):
     assert (capped, budget.partial_reason) == (True, 'time_budget')
 
 
+def test_the_budget_also_stops_the_row_reads_between_days(feedback, monkeypatch):
+    """8.00.00 review (metrics-feedback-01): the rows were fetched after every key, one BatchGetItem per 100 keys with
+    no budget check, so a large window ran past API Gateway's 29 s. The budget spent after the first day's rows: the
+    second day is not read, and the answer names the first day as the last read in full."""
+    now = [0.0]
+    budget = WalkBudget(seconds=10, clock=lambda: now[0])
+    real = index.batch_get_all
+
+    def spends_the_budget(*args: Any, **kwargs: Any) -> Any:
+        rows = real(*args, **kwargs)
+        now[0] = 60.0
+        return rows
+
+    monkeypatch.setattr(index, 'batch_get_all', spends_the_budget)
+    rows, capped = _served(feedback, None, '2026-12-18', fields=FIELDS, budget=budget, max_rows=100, today=TODAY)
+    assert (_ids(rows), capped, budget.partial_reason, budget.scanned_through) == (
+        ['written-today'], True, 'time_budget', '2026-12-20')
+
+
 def test_an_all_time_window_and_a_missing_index_are_walked():
     with mock_aws():
         table = create_pk_sk_table('voc-feedback-no-gsi6')
