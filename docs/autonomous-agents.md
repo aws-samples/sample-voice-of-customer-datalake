@@ -1055,7 +1055,7 @@ model call on the agent's reviewer surface (`agent_reviewer`, Opus 5.5 by defaul
 never a model id of its own). It reads, as data: the gate (why, where, the loop and its rounds), the documents under
 review (the one reviewed last first; whole within what the model's window leaves, `shared/prompt_budget.py`; the
 conductor reads a prototype as the persona panel does), the open objections, every round's history (the journal's
-verdicts and decisions), the agent's instructions and the workflow's goal (its name and description). It answers
+verdicts and decisions, from its newest 500 events), the agent's instructions and the workflow's goal (its name and description). It answers
 `{decision: accept|another_round|stop, rationale, objections_addressed, confidence}`, validated
 (`shared/gate_decider.py` `JudgeAnswer`, Pydantic). In the journal it shows as a step: "AI judge at {step}", then a
 `decision` event.
@@ -1080,8 +1080,9 @@ verdicts and decisions), the agent's instructions and the workflow's goal (its n
   judged and nothing loops.
 - **Bounded.** At most 2 `another_round` decisions by the judge per run (`gate_decider.MAX_JUDGE_ROUNDS`); past them
   the judge only recommends (`rounds_spent`) and a person decides. The run's step ceiling still holds.
-- **No answer is a person.** An answer that does not parse, names a decision the gate does not allow, a failed call or
-  a spent allowance: the run waits as before, its payload saying so.
+- **No answer is a person.** An answer that does not parse, names a decision the gate does not allow, a failed call,
+  a failed read (the projects Lambda unreachable, timed out or failing, or the journal unreadable: the judge never
+  decides on work it could not read) or a spent allowance: the run waits as before, its payload saying so.
 - **Carrying it out.** `accept` takes the gate's passing arrow, `another_round` sets the loop's counter to
   `max_rounds - 1` and takes the failing arrow (its rationale waits for the next revision's brief as "Note from the AI
   judge: …"), both in the same execution with no round counted, as a person's decision would on a resume; `stop` closes

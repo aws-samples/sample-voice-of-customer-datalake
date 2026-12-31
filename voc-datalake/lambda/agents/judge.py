@@ -35,6 +35,7 @@ from shared import agent_run_decisions as decisions
 from shared import gate_decider
 from shared.converse import BedrockThrottlingError
 from shared.logging import logger
+from shared.mcp_delegate import DelegationUnavailable
 from shared.model_pick import NoModelAvailable
 from shared.timestamps import now_iso
 from shared.workspace_token_cap import WorkspaceTokenCapReached
@@ -54,6 +55,9 @@ MAX_FINAL_REVIEW_CHARS: Final = 4000
 _HEADING_CHARS: Final = 40
 #: The call failures that are no answer (the gate waits for a person), never a failed run.
 _CALL_FAILURES: Final = (BedrockThrottlingError, ClientError, BotoCoreError, NoModelAvailable, WorkspaceTokenCapReached)
+#: The read failures (the projects Lambda unreachable, timed out or failing; the journal unreadable) that are no
+#: answer too: the judge never decides on work it could not read, and the run waits for a person, never fails.
+_READ_FAILURES: Final = (DelegationUnavailable, ClientError, BotoCoreError)
 
 _DECISION_MEANINGS: Final = {
     'accept': 'accept the work as it is and go on past the gate (or, when the budget is spent or the gate is an end '
@@ -116,9 +120,11 @@ def _read_documents(agent: dict, context: Mapping[str, Any]) -> tuple[dict[str, 
 
 
 def _history(run_id: str) -> str:
-    """Every round so far, as the journal tells it: the verdicts, the decisions and the failed steps."""
+    """Every round so far, as the journal tells it: the verdicts, the decisions and the failed steps (the newest
+    ``HISTORY_EVENTS`` events, in time order: a long run's latest rounds are the ones the judge must see)."""
     lines = [f"- [{event.get('kind')}] {str(event.get('summary') or '')[:400]}"
-             for event in store.list_events(run_id, HISTORY_EVENTS) if event.get('kind') in HISTORY_KINDS]
+             for event in store.list_events(run_id, HISTORY_EVENTS, newest=True)
+             if event.get('kind') in HISTORY_KINDS]
     text = '\n'.join(lines)
     return text[-MAX_HISTORY_CHARS:] if len(text) > MAX_HISTORY_CHARS else text
 
@@ -176,11 +182,16 @@ def judge(agent: dict, run: dict, graph: WorkflowGraph, payload: Mapping[str, An
     except store.BudgetExhausted:
         logger.info('The AI judge has no call left in this run; a person decides', extra={'run_id': run_id})
         return Judgement(None, {'at': now_iso()})
-    texts, read = _read_documents(agent, dict_field(run, 'context'))
-    evidence: dict[str, Any] = {'artifacts': read, 'at': now_iso()}
     try:
-        result = llm.invoke_detailed(agent, 'reviewer', build_prompt(agent, run, graph, payload, options, texts),
-                                     system_prompt=SYSTEM, max_tokens=ANSWER_TOKENS, step_name='agent_ai_judge')
+        texts, read = _read_documents(agent, dict_field(run, 'context'))
+        evidence: dict[str, Any] = {'artifacts': read, 'at': now_iso()}
+        prompt = build_prompt(agent, run, graph, payload, options, texts)
+    except _READ_FAILURES:
+        logger.exception('The AI judge could not read the run; a person decides', extra={'run_id': run_id})
+        return Judgement(None, {'at': now_iso()})
+    try:
+        result = llm.invoke_detailed(agent, 'reviewer', prompt, system_prompt=SYSTEM, max_tokens=ANSWER_TOKENS,
+                                     step_name='agent_ai_judge')
     except _CALL_FAILURES:
         logger.exception('The AI judge call failed; a person decides', extra={'run_id': run_id})
         return Judgement(None, evidence)

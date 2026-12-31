@@ -9,16 +9,19 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 
-from agents import store
+from agents import artifacts, store
+from agents import judge as judge_module
 from agents.conductor import handler as conductor
 from agents.test.conftest import AGENT_ID, OWNER, RUN_ID, drive, partition, run_row, seed_agent, seed_run
 from shared import agents_store, gate_decider
 from shared.converse import ConverseResult
+from shared.mcp_delegate import DelegationUnavailable
 
 JUDGE_MODEL = 'global.anthropic.claude-opus-test-v1:0'
 
@@ -235,6 +238,34 @@ class TestNoAnswerIsAPerson:
         assert 'decision' not in needs['judge']
         (event,) = _judge_events(seeded)
         assert event['summary'] == 'The AI judge gave no usable answer; a person decides.'
+
+
+    def test_a_projects_lambda_that_fails_the_read_waits_for_a_person(self, seeded, model, judge):
+        # review 8.00.00 agents-01: a transport fault or a timeout of the projects Lambda raised past the gate and
+        # failed the run (which cannot be resumed); the judge never decides on work it could not read.
+        def unreachable(*_args: Any, **_kwargs: Any) -> tuple[str, str]:
+            raise DelegationUnavailable('ReadTimeoutError')
+
+        model.persona_scores = [2]
+        reads = SimpleNamespace(load_text=unreachable, ArtifactUnavailable=artifacts.ArtifactUnavailable)
+        with patch.object(judge_module, 'artifacts', reads):
+            assert drive(model)['status'] == 'needs_human'
+
+        assert judge.prompts == []
+        needs = store.plain(run_row(seeded)['needs_human'])
+        assert (needs['reason'], needs['judge']['status']) == ('loop_exhausted', 'no_answer')
+
+
+class TestTheHistory:
+    @pytest.mark.usefixtures('seeded')
+    def test_it_reads_the_newest_rounds_in_time_order(self):
+        for n in range(1, 6):
+            store.append_event(AGENT_ID, RUN_ID, 'verdict', f'round {n}')
+
+        with patch.object(judge_module, 'HISTORY_EVENTS', 2):
+            history = judge_module._history(RUN_ID)
+
+        assert history == '- [verdict] round 4\n- [verdict] round 5'
 
 
 class TestASpentBudget:

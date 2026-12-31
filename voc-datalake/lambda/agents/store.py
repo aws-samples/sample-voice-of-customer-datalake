@@ -363,11 +363,13 @@ def append_event(agent_id: str, run_id: str, kind: str, summary: str, *,
     return seq
 
 
-def list_events(run_id: str, limit: int) -> list[dict]:
-    """The run's journal, oldest first (at most ``limit`` events)."""
+def list_events(run_id: str, limit: int, *, newest: bool = False) -> list[dict]:
+    """The run's journal, oldest first (at most ``limit`` events: the first ones, or with ``newest`` the last ones,
+    still returned oldest first)."""
     response = query_partition(bound_scope(), _table(), 'pk', _journal(run_id),
-                               sort=SortRange('sk', 'begins_with', 'EVT#'), Limit=limit)
-    return [plain(item) for item in response.get('Items', [])]
+                               sort=SortRange('sk', 'begins_with', 'EVT#'), Limit=limit, ScanIndexForward=not newest)
+    items = [plain(item) for item in response.get('Items', [])]
+    return items[::-1] if newest else items
 
 
 def append_mate(agent_id: str, run_id: str, role: str, node_id: str, direction: str, text: str) -> int:
