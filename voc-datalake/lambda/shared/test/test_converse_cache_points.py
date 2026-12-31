@@ -1,5 +1,5 @@
 """Prompt caching in shared/converse.py (8.00.00): a ``cachePoint`` after the system prompt, and in a continuation
-one text block per chunk of the answer so far with a point after the last, for a built-in Claude model only."""
+one text block per chunk of the answer so far with a point after the last, for a Claude 4 or later model only."""
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,10 +26,6 @@ class TestWhichModelsCache:
         'us.amazon.nova-2-lite-v1:0', 'anthropic.claude-3-haiku-20240307-v1:0', 'openai.gpt-oss-120b-1:0'])
     def test_never_another_model(self, model_id):
         assert not supports_prompt_cache(model_id)
-
-    def test_never_a_custom_model(self):
-        with patch('shared.converse.custom_model', return_value=object()):
-            assert not supports_prompt_cache(CLAUDE)
 
 
 class TestTheRequestShape:

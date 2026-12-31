@@ -57,7 +57,7 @@ def test_a_revision_reads_its_whole_prd_prfaq_and_150k_prior_prototype(window):
 
 
 def test_on_a_small_window_the_sources_are_cut_fairly_flagged_and_inside_the_budget():
-    window = 40_000  # a custom model: 40,000 characters for all three, so each gets about a third
+    window = 40_000  # a small window: 40,000 characters for all three, so each gets about a third
     budget = prompt_char_budget(window, output_tokens=H.PROTOTYPE_MAX_TOKENS)
     prompt = _build_prompt(window)
     assert '(The PRD above is clipped for this prompt: its first ' in prompt
@@ -68,4 +68,4 @@ def test_on_a_small_window_the_sources_are_cut_fairly_flagged_and_inside_the_bud
 
 def test_the_budget_reserves_the_prototype_answer():
     with patch.object(H, 'surface_context_window_tokens', return_value=1_000_000):
-        assert H._prototype_budget() == (1_000_000 - 32_000 - 24_000) // 2 * 4  # 1,888,000 characters
+        assert H._prototype_budget() == (1_000_000 - 64_000 - 24_000) // 2 * 4  # 1,824,000 characters

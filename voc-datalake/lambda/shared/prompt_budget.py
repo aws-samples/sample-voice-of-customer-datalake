@@ -39,7 +39,7 @@ def prompt_char_budget(window_tokens: int, *, output_tokens: int = 0) -> int:
     """Characters one prompt may fill, for a model of ``window_tokens``, answering in up to ``output_tokens``.
 
     ``feedback_char_budget`` with a reserve of at least CONTEXT_OVERHEAD_TOKENS, more for an answer past the
-    16,000 tokens it holds (a prototype's 32,000): the same budget the feedback corpus has always had when nothing
+    16,000 tokens it holds (a prototype's 64,000): the same budget the feedback corpus has always had when nothing
     else is in the prompt, and never more than a small window holds (feedback_char_budget reserves at most half).
     """
     reserve = max(CONTEXT_OVERHEAD_TOKENS, output_tokens + PROMPT_FRAME_TOKENS)

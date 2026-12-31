@@ -414,10 +414,10 @@ def _build_request(
 
 
 def supports_prompt_cache(model_id: str) -> bool:
-    """True when a request to ``model_id`` may carry ``cachePoint`` blocks: a built-in Claude 4 or later model.
+    """True when a request to ``model_id`` may carry ``cachePoint`` blocks: a Claude 4 or later model.
 
-    Never a custom model (shared/custom_models.py) or an older or unknown id, which can refuse the block."""
-    return custom_model(model_id) is None and 'anthropic.claude' in model_id and 'claude-3' not in model_id
+    Never an older Claude or another family's id, which can refuse the block."""
+    return 'anthropic.claude' in model_id and 'claude-3' not in model_id
 
 
 def _cached_system(kwargs: dict, model_id: str) -> dict:

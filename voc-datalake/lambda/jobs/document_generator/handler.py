@@ -1071,7 +1071,7 @@ def _complete_with_existing(project_id: str, job_id: str, existing: dict, *,
 #
 # The prototype's output budget (both the build and the draft): 64,000 (8.00.00; 32,000 before, where a long
 # prototype was cut and continued, each continuation re-sending its prompt). Every allowlisted Claude model writes
-# 64,000 output tokens; a custom model's own ``maxOutputTokens`` caps it (shared/converse.py build_blocks_request).
+# 64,000 output tokens. It is also the output room ``_prototype_budget`` keeps out of the model's window.
 PROTOTYPE_MAX_TOKENS: Final = 64_000
 PROTOTYPE_HTML_SYSTEM_PROMPT = """You are a clickable prototype builder. The user brings a PRD / PR-FAQ / brief; you produce a SINGLE, self-contained, clickable HTML prototype that looks and feels like a real product.
 
@@ -1456,8 +1456,6 @@ def _base_prototype(projects_table, project_id: str, base_prototype_id: str, *, 
 #: RESEARCH_TOTAL_CAP). The PRD, the PR/FAQ and a revision's prior HTML have no fixed cap since 8.00.00: they are what
 #: the prototype is built from, read whole within ``_prototype_budget`` (shared/prompt_budget.py).
 PRODUCT_CONTEXT_CAP = 12000
-#: The answer a prototype build or draft may write (its thinking included).
-PROTOTYPE_MAX_TOKENS: Final = 32000
 #: Room for the logo instruction the build adds after its sources are shared out.
 _LOGO_ROOM: Final = max(len(LOGO_INSTRUCTION), len(LOGO_REMOVED_INSTRUCTION)) + 2
 
