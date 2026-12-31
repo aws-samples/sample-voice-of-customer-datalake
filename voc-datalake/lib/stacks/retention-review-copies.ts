@@ -19,7 +19,9 @@
  *   needs, and a memory rewritten of its words, its embedding's removal and its marks only. Every partition held to
  *   the deployment's and one workspace id's forms. (8.00.00, G98) A workspace's own erasure indexes its own
  *   conversations: its list of conversation owners (`WS#{ws}#CONVERSANTS`) Queried for keys alone, then each owner's
- *   partition there through the person-data listings' Query (retention-person-data.ts).
+ *   partition there Queried for its keys and `updated_at` (what changed since the last pass; before 8.00.00's post-deploy
+ *   fix it went through the person-data listings' Query, retention-person-data.ts, which names no `updated_at`, and was
+ *   refused).
  * - (8.00.00, G75) voc-jobs: the lineage passes read each project's job rows for their results' personas
  *   (lambda/jobs/retention/lineage_jobs.py `JOB_ATTRIBUTES`) and rewrite a persona job's `result` without an erased
  *   id, a Query and an UpdateItem of those attributes only, on the deployment's and one workspace id's project
@@ -36,6 +38,11 @@ import { WORKSPACE_ID_PATTERN } from './core-buckets';
 const ONE_WORKSPACE = `WS#${WORKSPACE_ID_PATTERN}#`;
 /** (8.00.00, G98) One workspace id's list of conversation owners (lambda/shared/ws_repo.py `conversants_pk`). */
 const CONVERSANTS_PARTITIONS = [`${ONE_WORKSPACE}CONVERSANTS`];
+/** (8.00.00, G98) A workspace owner's conversations, as the owners' pass reads them (review_backfill.py
+ *  `_updated_from`: keys and `updated_at`, the filter on what changed since the last pass). The deployment's own
+ *  conversations are walked by the kind index instead, so only the workspace form. */
+const OWNER_CONVERSATION_PARTITIONS = [`${ONE_WORKSPACE}USER#*`];
+const OWNER_CONVERSATION_READ = ['pk', 'sk', 'updated_at'];
 /** (8.00.00, G75) A project's jobs in voc-jobs, the deployment's and one workspace id's (lambda/shared/jobs.py). */
 const JOB_PARTITIONS = ['PROJECT#*', `${ONE_WORKSPACE}PROJECT#*`];
 /** What the lineage reads and rewrites of a job row (lambda/jobs/retention/lineage_jobs.py `JOB_ATTRIBUTES`). */
@@ -88,6 +95,21 @@ function keysQuery(index: keyof typeof INDEX_WALK_ATTRIBUTES & string, table: dy
   });
 }
 
+/** A Query of a table's `partitions` for `attributes` alone (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`, required). */
+function partitionQuery(sid: string, table: dynamodb.ITable, partitions: readonly string[],
+  attributes: readonly string[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({
+    sid,
+    actions: ['dynamodb:Query'],
+    resources: [table.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  });
+}
+
 function keyedRead(table: dynamodb.ITable, partitions: readonly string[], attributes: readonly string[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'],
@@ -110,16 +132,9 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
     roles: [role],
     statements: [
       keysQuery('gsi1-by-kind-updated-at', conversationsTable, CONVERSATION_KINDS),
-      new iam.PolicyStatement({
-        sid: 'QueryConversationOwnerKeys',
-        actions: ['dynamodb:Query'],
-        resources: [conversationsTable.tableArn],
-        conditions: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': CONVERSANTS_PARTITIONS },
-          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
-          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        },
-      }),
+      partitionQuery('QueryConversationOwnerKeys', conversationsTable, CONVERSANTS_PARTITIONS, ['pk', 'sk']),
+      partitionQuery('QueryOwnerConversationsUpdated', conversationsTable, OWNER_CONVERSATION_PARTITIONS,
+        OWNER_CONVERSATION_READ),
       keyedRead(conversationsTable, CONVERSATION_PARTITIONS, conversationRead),
       keyScopedWriteStatement(conversationsTable, ['UpdateItem'], CONVERSATION_PARTITIONS,
         [...conversationRead, 'kind'], { noReturnValues: true }),
@@ -136,16 +151,7 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
       keysQuery('gsi1-by-memory-status', memoryTable, MEMORY_STATUS_PARTITIONS),
       keyedRead(memoryTable, MEMORY_PARTITIONS, MEMORY_READ),
       keyScopedWriteStatement(memoryTable, ['UpdateItem'], MEMORY_ROW_PARTITIONS, MEMORY_WRITE, { noReturnValues: true }),
-      new iam.PolicyStatement({
-        sid: 'QueryPersonaJobResults',
-        actions: ['dynamodb:Query'],
-        resources: [jobsTable.tableArn],
-        conditions: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': JOB_PARTITIONS },
-          'ForAllValues:StringEquals': { 'dynamodb:Attributes': JOB_RESULT_ATTRIBUTES },
-          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        },
-      }),
+      partitionQuery('QueryPersonaJobResults', jobsTable, JOB_PARTITIONS, JOB_RESULT_ATTRIBUTES),
       keyScopedWriteStatement(jobsTable, ['UpdateItem'], JOB_PARTITIONS, JOB_RESULT_ATTRIBUTES, { noReturnValues: true }),
     ],
   });

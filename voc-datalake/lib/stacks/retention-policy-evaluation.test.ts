@@ -269,6 +269,12 @@ const REVIEW_COPIES_REQUESTS: readonly Request[] = [
   ]),
   { what: 'the chat records\' keys-only Scan', action: 'dynamodb:Scan', table: 'Conversations',
     attributes: ['pk', 'sk', 'kind'], context: SPECIFIC },
+  // (8.00.00, G98) A workspace erasure's own pass (review_backfill.py `_owners_page`): its owner list for keys, then each
+  // owner's conversations updated since the last pass, keys and `updated_at` (seen live: AccessDenied on this Query).
+  { what: 'a workspace\'s owner list, keys', action: 'dynamodb:Query', table: 'Conversations',
+    key: `WS#${WS}#CONVERSANTS`, attributes: ['pk', 'sk'], context: SPECIFIC },
+  { what: 'a workspace owner\'s conversations updated since', action: 'dynamodb:Query', table: 'Conversations',
+    key: `WS#${WS}#USER#${PERSON}`, attributes: ['pk', 'sk', 'updated_at'], context: SPECIFIC },
   ...['MEMSTATUS#company#active', `WS#${WS}#MEMSTATUS#personal#archived`].map((key): Request => ({
     what: `the memories' keys of ${key}`, action: 'dynamodb:Query', table: 'Memory', index: 'gsi1-by-memory-status',
     key, attributes: ['pk', 'sk'], context: SPECIFIC })),
@@ -300,6 +306,11 @@ const REVIEW_COPIES_REFUSED: readonly Request[] = [
     key: `USER#${PERSON}`, attributes: CONVERSATION_READ, context: { 'dynamodb:ReturnValues': 'ALL_NEW' } },
   { what: 'the chat records\' Scan of their messages', action: 'dynamodb:Scan', table: 'Conversations',
     attributes: ['pk', 'sk', 'kind', 'messages'], context: SPECIFIC },
+  // (8.00.00, G98) the owners' pass reads a workspace's partitions only, and never a conversation's messages there
+  { what: 'the deployment\'s conversations updated since', action: 'dynamodb:Query', table: 'Conversations',
+    key: `USER#${PERSON}`, attributes: ['pk', 'sk', 'updated_at'], context: SPECIFIC },
+  { what: 'a workspace owner\'s messages by the owners\' pass', action: 'dynamodb:Query', table: 'Conversations',
+    key: `WS#${WS}#USER#${PERSON}`, attributes: ['pk', 'sk', 'updated_at', 'run_status'], context: SPECIFIC },
   ...['CONVCITE', 'MEMCITE'].map((key): Request => ({ what: `a delete in the citation index ${key}`,
     action: 'dynamodb:DeleteItem', table: 'Aggregates', key })),
 ];
