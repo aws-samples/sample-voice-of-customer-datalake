@@ -30,7 +30,9 @@ export default function ContactPiiNotice({ question }: Readonly<{ question: Cont
   const { data } = useSourceSettings('workspace')
   const pii = data?.formsPii ?? null
   if (pii === null || pii === 'allow' || !asksPersonalData(question)) return null
-  const to = inWorkspace ? adminPath({ tab: 'workspaces', section: 'settings' }) : adminPath({ tab: 'access', section: 'policies' })
+  // (inside a workspace its own settings page, which every workspace admin opens; Administration's Workspaces tab is
+  // for the deployment's admins only)
+  const to = inWorkspace ? '/workspace-settings' : adminPath({ tab: 'access', section: 'policies' })
   return (
     <Notice variant="banner" tone="warn" role="note" icon={ShieldAlert}
       text={t(pii === 'summary_only' ? 'contact.summaryOnly' : 'contact.redacted')}
