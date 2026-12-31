@@ -21,13 +21,16 @@ import { apiErrorCode } from '../../../lib/errors'
 import type { EngineeringConnection } from '../../../api/engineeringConnectionsApi'
 import type { RunGo } from '../../../api/engineeringGoApi'
 
-/** The run's token connection (by its id, else its repository), once the list is read; null for none. */
+/** The run's token connection (by its id, else its repository's only one), once the list is read; null for none, or
+ *  when the overview names no connection and two people's tokens share the repository (whose go it waits for is not
+ *  known, so no owner is named and no button offered). */
 function useTokenConnection(connectionId: string | null, repository: string): EngineeringConnection | null {
   const list = useQuery({ queryKey: engineeringConnectionsKeys.list(), queryFn: engineeringConnectionsApi.list, retry: false })
   const wanted = repository.toLowerCase()
   const ours = (connection: EngineeringConnection) => (connectionId === null
     ? connection.repository.toLowerCase() === wanted : connection.connection_id === connectionId)
-  return list.data?.connections.find((connection) => isTokenConnection(connection) && ours(connection)) ?? null
+  const matching = (list.data?.connections ?? []).filter((connection) => isTokenConnection(connection) && ours(connection))
+  return matching.length === 1 ? matching[0] ?? null : null
 }
 
 /** What the go did, or why it was refused. */

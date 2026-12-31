@@ -75,6 +75,14 @@ describe('the go of a run on a token connection', () => {
     expect(screen.queryByTestId('run-token-go')).not.toBeInTheDocument()
   })
 
+  it('shows nothing when the overview names no connection and two people saved a token for the repository (frontend-16)',
+    async () => {
+      renderGo([tokenConnection('partner-sdk', 'partner-org/sdk', 30),
+        tokenConnection('partner-sdk-2', 'partner-org/sdk', 30, { savedByYou: false, owner: 'Robin', login: 'robin-gh' })])
+      // (waited for: the panel would show once the list answers, so it is looked for until then and after)
+      await expect(screen.findByTestId('run-token-go', {}, { timeout: 500 })).rejects.toThrow()
+    })
+
   it('shows nothing for a run on any other connection, or before the list is read', async () => {
     renderGo([appConnection('partner-sdk', 'partner-org/sdk')])
     await waitFor(() => { expect(fetchApi).toHaveBeenCalledWith('/agents/engineering/connections', undefined) })
