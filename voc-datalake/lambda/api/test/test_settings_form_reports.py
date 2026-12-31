@@ -20,6 +20,7 @@ from test_settings_form_drafts import world as drafts_world
 
 import settings_handler
 from shared import assist_jobs, forms_report_answers, forms_report_routes, forms_v2_report_ai, mcp_delegate
+from shared.exceptions import ServiceError
 from shared.mcp_delegate import DomainResult
 from shared.ws_repo import WorkspaceScope
 
@@ -230,6 +231,28 @@ class TestTheSummaryReadsTheStoredAnswers:
                             lambda *_args, **_kwargs: DomainResult(404, {'success': False, 'error': 'Form not found'}))
         result, prompts = self._run(world, lambda_context)
         assert (result['code'], prompts, _reports(world)) == ('form_deleted', [], [])
+
+    def test_a_failed_read_that_is_no_refusal_fails_the_job_as_try_again_never_form_deleted(self, world,
+                                                                                            lambda_context,
+                                                                                            monkeypatch):
+        """8.00.00 review (engagement-forms-03): a 503 or a 500 of the forms route ended the job "The form was
+        deleted." while the form stood."""
+        monkeypatch.setattr(mcp_delegate, 'call_domain', lambda *_args, **_kwargs: DomainResult(
+            503, {'success': False, 'error': 'Source profiles unavailable'}))
+        with pytest.raises(ServiceError, match='try again'):
+            self._run(world, lambda_context)
+        assert _reports(world) == []
+
+    def test_a_response_met_again_on_the_next_page_is_read_once(self, world, lambda_context, monkeypatch):
+        """8.00.00 review (engagement-forms-03): a response stored between two page reads shifts the route's offsets,
+        so the next page starts with one already read; its repeated id failed the whole summary."""
+        pages = iter([DomainResult(200, {'success': True, 'responses': STORED[:2], 'next_cursor': 'c1'}),
+                      DomainResult(200, {'success': True, 'responses': STORED[1:], 'next_cursor': None})])
+        monkeypatch.setattr(mcp_delegate, 'call_domain', lambda *_args, **_kwargs: next(pages))
+        result, _ = self._run(world, lambda_context)
+        assert result['success'] is True
+        [row] = _reports(world)
+        assert row['response_ids'] == ['fb_1', 'fb_2']
 
     def test_no_stored_text_is_no_summary_and_asks_no_model(self, world, lambda_context, monkeypatch):
         only_contacts = [{'response_id': 'fb_3', 'created_at': '2026-11-10T09:00:00',

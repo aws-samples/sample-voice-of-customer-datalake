@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared import mcp_delegate
+from shared.exceptions import ServiceError
 from shared.forms_v2 import HIDDEN_PREFIX, MAX_OPEN_TEXT_CHARS, OPEN_TEXT, definition_of
 from shared.forms_v2_report_ai import MAX_ANSWERS, MAX_TOTAL_CHARS
 from shared.mcp_delegate import DomainCall, DomainResult
@@ -60,6 +61,11 @@ def _summary_questions(definition: Mapping[str, Any]) -> list[str]:
             and (q.get('long') is True or q.get('input_type', 'text') == 'text')] if isinstance(questions, list) else []
 
 
+#: The forms API's refusals of the starter's read: the form is gone, or no longer the starter's to read.
+REFUSED_STATUSES: Final = frozenset({403, 404})
+READ_FAILED: Final = "The form's answers could not be read just now: try again in a few minutes"
+
+
 def _answer(response: Mapping[str, Any], question_ids: Sequence[str]) -> dict[str, str] | None:
     raw = response.get('answers')
     answers: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
@@ -95,12 +101,15 @@ def _within_limits(answers: list[dict[str, str]]) -> list[dict[str, str]]:
 
 def read_answers(form_id: str, form: Mapping[str, Any], filters: Mapping[str, str], claims: Mapping[str, str],
                  scope: WorkspaceScope | None, call: Call | None = None) -> ReadAnswers | None:
-    """The form's stored answers the starter may see under the view's ``filters`` (the module docstring); None when
-    the forms API refused the read (the form gone, or the starter's access to it). A transport fault raises
-    (shared/mcp_delegate.py ``DelegationUnavailable``), so the job fails."""
+    """The form's stored answers the starter may see under the view's ``filters`` (the module docstring), each response
+    once (8.00.00 review: a response stored between two page reads shifts the route's offsets, and a repeated id
+    failed the whole job); None when the forms API refused the read (403 or 404: the form gone, or the starter's
+    access to it). Any other failed answer raises ``ServiceError`` (a "try again", never "the form was deleted"), and
+    a transport fault raises (shared/mcp_delegate.py ``DelegationUnavailable``), so the job fails."""
     question_ids = _summary_questions(definition_of(form))
     function_name = os.environ.get(FORMS_FUNCTION_ENV, '')
     answers: list[dict[str, str]] = []
+    seen: set[str] = set()
     newest: str | None = None
     cursor: str | None = None
     domain = call or mcp_delegate.call_domain  # read at call time (a stand-in swapped there is seen)
@@ -109,8 +118,10 @@ def read_answers(form_id: str, form: Mapping[str, Any], filters: Mapping[str, st
         result = domain(DomainCall(function_name, 'GET', f'/feedback-forms/{form_id}/responses',
                                    path_parameters={'form_id': form_id}, query=query),
                         claims=claims, workspace=None if scope is None else scope.ws)
-        if not result.ok or not isinstance(result.payload, Mapping):
+        if result.status_code in REFUSED_STATUSES:
             return None
+        if not result.ok or not isinstance(result.payload, Mapping):
+            raise ServiceError(READ_FAILED)
         responses = result.payload.get('responses')
         for response in responses if isinstance(responses, list) else []:
             if not isinstance(response, Mapping):
@@ -118,7 +129,8 @@ def read_answers(form_id: str, form: Mapping[str, Any], filters: Mapping[str, st
             created = response.get('created_at')
             if isinstance(created, str) and created and (newest is None or created > newest):
                 newest = created
-            if (answer := _answer(response, question_ids)) is not None:
+            if (answer := _answer(response, question_ids)) is not None and answer['response_id'] not in seen:
+                seen.add(answer['response_id'])
                 answers.append(answer)
         next_cursor = result.payload.get('next_cursor')
         if not isinstance(next_cursor, str) or not next_cursor or len(answers) >= MAX_ANSWERS:

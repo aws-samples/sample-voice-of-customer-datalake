@@ -1314,8 +1314,9 @@ The worker reads the form's stored responses through the forms API's own route (
 only, under the view's filters, newest first, at most 10 pages of 100), invoked as the person who started the summary
 (their sub, groups and email from the start's token: `lambda/shared/forms_report_answers.py`), so the category and
 source access and the workspace membership applied are theirs; each response's free-text answers are joined, never a
-contact detail, at most 300 answers and 60,000 characters. A read the forms API refuses ends the job `form_deleted`, a
-view with no free text `no_summary`, and no model is called for either. newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
+contact detail, each response once (one stored between two pages is not read twice), at most 300 answers and 60,000
+characters. A read the forms API refuses (403, 404) ends the job `form_deleted`, any other failed read fails it as a
+"try again", a view with no free text `no_summary`, and no model is called for any of them. newest response read. A workspace's editors and admins start it (a viewer gets `403`, though a viewer reads the
 Results since 8.00.00: the summary is a model call and a stored report);
 deployment-wide any signed-in user, only for a form of the request's own scope (`404` otherwise), 20 per person per
 hour (`429` `rate_limited`, `retry_after`; `FORMREPORTRATE#{sub}#{hour}` beside the drafts' counters, two days' TTL),
