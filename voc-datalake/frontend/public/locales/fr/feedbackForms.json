@@ -1958,6 +1958,7 @@
     "noToken": "Ce formulaire n’a pas encore de lien de test.",
     "makeLink": "Créer le lien de test",
     "makeLinkFailed": "Impossible de créer le lien de test. Réessayez dans un instant.",
+    "adminOnly": "Seul un administrateur peut créer ou ouvrir le lien de test de ce formulaire.",
     "tokenLoading": "Lecture du lien de test…",
     "qrTitle": "Code QR du lien de test",
     "recordTitle": "Ce que deviennent les réponses de test",

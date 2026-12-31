@@ -30,6 +30,7 @@ import { formLink } from './snippets'
 import type { SnippetInput } from './snippets'
 import { LinkField, OpenLink, SaveFirstNotice } from './linkParts'
 import { testTokenKey, useStoredTestSettings, useTestTokenState } from './testToken'
+import { useScopeAdmin } from '../../../workspace/useScopeAdmin'
 import RecentTestResponses from './RecentTestResponses'
 
 /** The snippet input of this form's test link (null: no test token yet, or it is still being read). */
@@ -144,9 +145,12 @@ function TestLinkBody() {
   const { t } = useTranslation('feedbackForms')
   const { formId } = useBuilderUi()
   const { snippet, loading } = useTestSnippet()
+  const admin = useScopeAdmin()
   if (formId === null) return <SaveFirstNotice />
   if (snippet !== null) return <TestLink snippet={snippet} />
-  return loading ? <p role="status" className="text-sm text-muted">{t('test.tokenLoading')}</p> : <MakeTestLink formId={formId} />
+  if (loading) return <p role="status" className="text-sm text-muted">{t('test.tokenLoading')}</p>
+  // Only an admin of the scope makes or reads a test link (testToken.ts): anyone else is told so, never offered it.
+  return admin ? <MakeTestLink formId={formId} /> : <p className="text-sm text-muted">{t('test.adminOnly')}</p>
 }
 
 export default function TestTab() {

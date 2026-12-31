@@ -3,17 +3,12 @@
  * (8.00.00, lambda/shared/feature_boards_access.py `scope_in`): inside a workspace its admins, a platform admin who
  * entered it included (the role the server applies there, `GET /me/workspaces/current`; the deployment's `admins`
  * group grants nothing inside a workspace); outside one the deployment's `admins`. The server refuses everyone else
- * (403 `ADMIN_REQUIRED`); this only decides what the editors offer.
+ * (403 `ADMIN_REQUIRED`); this only decides what the editors offer. The scope's admin, workspace/useScopeAdmin.ts.
  *
  * @module pages/Settings/boards/useAdministersBoards
  */
-import { useIsAdmin } from '../../../store/authStore'
-import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
-import { useServerRole } from '../../../workspace/useMyWorkspaces'
+import { useScopeAdmin } from '../../../workspace/useScopeAdmin'
 
 export function useAdministersBoards(): boolean {
-  const deploymentAdmin = useIsAdmin()
-  const workspace = useCurrentWorkspace()
-  const role = useServerRole(workspace)
-  return workspace === null ? deploymentAdmin : role === 'admin'
+  return useScopeAdmin()
 }

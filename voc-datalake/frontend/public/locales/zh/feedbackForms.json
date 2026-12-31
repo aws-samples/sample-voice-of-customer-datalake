@@ -1958,6 +1958,7 @@
     "noToken": "此表单还没有测试链接。",
     "makeLink": "创建测试链接",
     "makeLinkFailed": "无法创建测试链接。请稍后再试。",
+    "adminOnly": "只有管理员可以创建或打开此表单的测试链接。",
     "tokenLoading": "正在读取测试链接…",
     "qrTitle": "测试链接二维码",
     "recordTitle": "测试回复如何处理",

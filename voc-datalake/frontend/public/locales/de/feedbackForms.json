@@ -1958,6 +1958,7 @@
     "noToken": "Dieses Formular hat noch keinen Testlink.",
     "makeLink": "Testlink erstellen",
     "makeLinkFailed": "Der Testlink konnte nicht erstellt werden. Versuche es gleich noch einmal.",
+    "adminOnly": "Nur Administratoren können den Testlink dieses Formulars erstellen oder öffnen.",
     "tokenLoading": "Testlink wird gelesen…",
     "qrTitle": "QR-Code des Testlinks",
     "recordTitle": "Was mit Testeinsendungen passiert",

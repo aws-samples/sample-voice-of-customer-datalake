@@ -1958,6 +1958,7 @@
     "noToken": "This form has no test link yet.",
     "makeLink": "Make the test link",
     "makeLinkFailed": "Couldn't make the test link. Try again in a moment.",
+    "adminOnly": "Only an administrator can make or open this form’s test link.",
     "tokenLoading": "Reading the test link…",
     "qrTitle": "Test link QR code",
     "recordTitle": "What happens to test responses",

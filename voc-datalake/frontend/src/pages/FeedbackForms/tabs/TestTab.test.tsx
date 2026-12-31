@@ -21,6 +21,9 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => (await impo
   getResponses: (...args: unknown[]) => getResponses(...args),
   createForm: (form: FormV2) => createForm(form),
 }))
+/** Whether the caller administers the request's scope (workspace/useScopeAdmin.ts): an admin unless a case says not. */
+const scope = vi.hoisted(() => ({ admin: true }))
+vi.mock('../../../workspace/useScopeAdmin', () => ({ useScopeAdmin: () => scope.admin }))
 
 import { useConfigStore } from '../../../store/configStore'
 import { STORED_META, renderWithDraft, sampleForm } from '../test/draftHarness'
@@ -54,9 +57,18 @@ async function openReset() {
   return user
 }
 
+/** The tab told a non-admin only an admin makes or opens the test link, and asked nothing of `…/test-link`. */
+async function expectAdminOnly() {
+  expect(await screen.findByText('Only an administrator can make or open this form’s test link.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Make the test link' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Reading the test link…')).not.toBeInTheDocument()
+  expect(issueTestLink).not.toHaveBeenCalled()
+}
+
 describe('TestTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    scope.admin = true
     useConfigStore.setState({ config: { ...useConfigStore.getState().config, apiEndpoint: 'https://api.example.com' } })
     getResponses.mockResolvedValue({ responses: [], next_cursor: null })
     rotateTestToken.mockResolvedValue('tk_new')
@@ -263,6 +275,20 @@ describe('TestTab', () => {
     pending.answer({ token: 'tk_live', link_enabled: true, record: 'tag' })
     expect(await screen.findByRole('textbox', { name: 'Test link' })).toHaveValue('https://api.example.com/feedback-forms/f_test/iframe?test=tk_live')
     expect(rotateTestToken).not.toHaveBeenCalled()
+  })
+
+  it('never reads a non-admin\'s token of a saved link that is on: says only an admin can', async () => {
+    scope.admin = false
+    renderWithDraft(<TestTab />, formWith({ link_enabled: true, record: 'tag' }), { testToken: null })
+    await expectAdminOnly()
+  })
+
+  it('never offers a non-admin to make a test link once the link is turned on: says only an admin can', async () => {
+    scope.admin = false
+    const user = userEvent.setup()
+    renderWithDraft(<TestTab />, formWith({ link_enabled: false, record: 'tag' }), { testToken: null })
+    await user.click(screen.getByRole('switch', { name: 'Test link' }))
+    await expectAdminOnly()
   })
 
   it('shows nothing to list under Check only', async () => {

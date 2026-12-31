@@ -2052,6 +2052,7 @@
     "noToken": "Ten formularz nie ma jeszcze linku testowego.",
     "makeLink": "Utwórz link testowy",
     "makeLinkFailed": "Nie udało się utworzyć linku testowego. Spróbuj ponownie za chwilę.",
+    "adminOnly": "Tylko administrator może utworzyć lub otworzyć link testowy tego formularza.",
     "tokenLoading": "Wczytywanie linku testowego…",
     "qrTitle": "Kod QR linku testowego",
     "recordTitle": "Co dzieje się z odpowiedziami testowymi",

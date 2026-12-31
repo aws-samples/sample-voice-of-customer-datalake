@@ -1958,6 +1958,7 @@
     "noToken": "Este formulario aún no tiene enlace de prueba.",
     "makeLink": "Crear el enlace de prueba",
     "makeLinkFailed": "No se pudo crear el enlace de prueba. Inténtalo de nuevo en un momento.",
+    "adminOnly": "Solo un administrador puede crear o abrir el enlace de prueba de este formulario.",
     "tokenLoading": "Leyendo el enlace de prueba…",
     "qrTitle": "Código QR del enlace de prueba",
     "recordTitle": "Qué pasa con las respuestas de prueba",
