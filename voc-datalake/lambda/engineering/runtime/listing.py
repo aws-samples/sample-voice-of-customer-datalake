@@ -71,11 +71,22 @@ def _line_count(path: str, size: int) -> int | None:
 
 
 def _base(root: str, package: str) -> str:
-    """The package's directory under the checkout's ``root`` (the root itself for ``.``)."""
+    """The package's directory under the checkout's ``root`` (the root itself for ``.``), refused when a component of
+    it is a link (8.00.00 review: a repository's ``pkg -> /`` would have the walk list the sandbox's own files as the
+    package's) or it resolves outside the root."""
     parts = [part for part in package.split('/') if part not in ('', '.')]
     if any(part in ('..', GIT_NAME) for part in parts):
         raise ValueError(f'{package!r} is not a package path of the checkout')
-    return os.path.join(root, *parts)
+    path = root
+    for part in parts:
+        path = os.path.join(path, part)
+        if os.path.islink(path):
+            raise ValueError(f'{package!r} is not a package path of the checkout (a link)')
+    real_root = os.path.realpath(root)
+    real = os.path.realpath(path)
+    if real != real_root and not real.startswith(real_root + os.sep):
+        raise ValueError(f'{package!r} is not a package path of the checkout')
+    return path
 
 
 def list_package(root: str, package: str) -> Listing:

@@ -54,6 +54,21 @@ def test_a_package_path_outside_the_checkout_is_refused(tmp_path: Path) -> None:
         list_package(str(tmp_path), '../elsewhere')
 
 
+@pytest.mark.parametrize('package', ['pkg', 'pkg/inner', 'deep/via/inner'])
+def test_a_package_reached_through_a_link_is_refused(tmp_path: Path, package: str) -> None:
+    """(8.00.00 review, engineering-14) A repository's ``pkg -> <outside>`` (the package or a component of its path)
+    never has the walk list files outside the checkout as the package's."""
+    outside = tmp_path / 'outside'
+    (outside / 'inner').mkdir(parents=True)
+    (outside / 'inner' / 'secret.txt').write_text('sandbox file\n')
+    root = tmp_path / 'checkout'
+    (root / 'deep').mkdir(parents=True)
+    os.symlink(outside, root / 'pkg')
+    os.symlink(outside, root / 'deep' / 'via')
+    with pytest.raises(ValueError, match='not a package path'):
+        list_package(str(root), package)
+
+
 def test_a_listing_reads_back_as_it_was_written_and_nothing_else_does() -> None:
     written = Listing(files={'packages/web/a.ts': (10, 2), 'packages/web/b.png': (99, None)}, complete=False)
     assert read_listing(listing_body(written)) == written
