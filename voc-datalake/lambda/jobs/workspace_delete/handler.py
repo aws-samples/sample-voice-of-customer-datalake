@@ -272,6 +272,10 @@ class _HandOver(OutOfTime):
     resume."""
 
 
+class _RowMovedOn(Exception):
+    """The job row moved on (cancelled, or another invocation holds it) when the run recorded its phase."""
+
+
 class _VerifyFailed(RuntimeError):
     """The verify pass still found rows after its last round; its message names the families, never a key."""
 
@@ -364,6 +368,10 @@ class DeleteRun:
             return self._execute()
         except OutOfTime:  # _HandOver too
             return self._hand_over()
+        except _RowMovedOn:
+            logger.warning('Workspace delete row moved on (cancelled, or another invocation holds it); this '
+                           'invocation stops', extra={'workspace_id': self.scope.ws})
+            return {'status': 'stopped', 'workspace_id': self.scope.ws}
         except _VerifyFailed as error:
             return self._failed('VerifyFailed', str(error))
         except (*_AWS_ERRORS, ValueError, RuntimeError) as error:
@@ -452,6 +460,18 @@ class DeleteRun:
     def _advance(self) -> None:
         self.run.phase = PHASES[PHASES.index(self.run.phase) + 1]
         self.run.cursor = None
+        if self.run.phase == LATE_SWEPT_PHASES[0]:
+            self._record_phase()
+
+    def _record_phase(self) -> None:
+        """The row's phase (and checkpoint) as the run reaches the import sweep: a late upload's claim reads the row's
+        phase, which only a hand-over or the end wrote, so a delete that swept, verified and finished in one
+        invocation read ``credentials`` throughout and a late upload landing after its import sweep was refused and
+        left behind (8.00.00 review, D5). ``_RowMovedOn`` when the row is no longer this run's."""
+        if not workspace_deletes.record_progress(self.workspaces, self.scope.ws, self.run.generation, {
+                'progress_at': now_iso(), 'phase': self.run.phase, 'checkpoint': self._checkpoint(),
+                'counts': dict(self.run.counts)}):
+            raise _RowMovedOn
 
     # ── Verify ──────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -19,7 +19,9 @@ from jobs.workspace_delete.test.conftest import (
     World,
     job_row,
     request_job,
+    run_to_the_end,
     scanned_rows,
+    seed_requested_delete,
 )
 from shared.late_uploads import late_upload_event
 
@@ -135,6 +137,28 @@ class TestALateUploadIsLeftToTheDelete:
         _job(world, status='completed', phase='complete', workspace_id=OTHER)
 
         assert claim_late_sweep(world.workspaces, WS, handler.LATE_SWEPT_PHASES) is False
+
+
+class TestADeleteInOneInvocation:
+    def test_a_late_upload_after_its_import_sweep_is_claimed_before_the_delete_ends(self, world, monkeypatch):
+        """8.00.00 review (workspace-01): the row's phase was written only by a hand-over or the end, so a delete
+        that swept and verified in one invocation read ``credentials`` throughout, and a late upload landing after
+        its import sweep was refused (``not_begun``) and left behind (D5). The run now records the phase as it
+        reaches the import sweep."""
+        event = seed_requested_delete(world)
+        claims: list[bool] = []
+        real = handler.DeleteRun._verify
+
+        def verify_with_a_late_upload(run: handler.DeleteRun) -> None:
+            if not claims:  # the first verify pass: past the import sweep, before the end
+                claims.append(claim_late_sweep(world.workspaces, WS, handler.LATE_SWEPT_PHASES))
+            real(run)
+
+        monkeypatch.setattr(handler.DeleteRun, '_verify', verify_with_a_late_upload)
+        outcomes = run_to_the_end(world, event)
+
+        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
+        assert claims == [True]
 
 
 class TestTheEvent:

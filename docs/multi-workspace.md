@@ -807,7 +807,8 @@ of the workspace, every key the workspace's).
      gone, invokes the delete by name with `{workspace_id, late_uploads: <count>}` (never a key;
      `voc-datalake/plugins/_shared/late_uploads.py`, its role's only new grant; with the hard delete only). The job
      claims no generation for it: once its row reads `running`, `failed` or `completed` in the `import_objects` phase
-     or a later one (not a discard), it adds 1 to `late_upload_sweeps`, sweeps `ws/{ws}/` of the import bucket again
+     or a later one (not a discard; the run writes that phase on its row as it reaches the import sweep, so a delete
+     that runs to its end in one invocation is claimed too), it adds 1 to `late_upload_sweeps`, sweeps `ws/{ws}/` of the import bucket again
      (open uploads aborted, every version deleted), adds `late_objects_deleted` and `late_uploads_aborted`, and writes
      an `AUDIT#workspace-deletes` row of kind `late_uploads_removed` (counts, whether it left the prefix empty).
      Earlier, it deletes nothing: in the fence a cancel can still win, and before its import sweep the job takes the
