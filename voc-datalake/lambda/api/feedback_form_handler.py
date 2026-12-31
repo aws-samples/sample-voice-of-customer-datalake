@@ -802,20 +802,21 @@ def build_form_item(body: dict, form_id: str | None = None, scope: WorkspaceScop
     return item
 
 
-def _stored_form(form_id: str, scope: WorkspaceScope | None = None) -> dict:
-    """The form record as stored (in ``scope``'s partition for a workspace's form), or a 404. Read errors propagate
-    to the caller."""
-    response = _forms(scope).get_item(_form_key(form_id, scope))
+def _stored_form(form_id: str, scope: WorkspaceScope | None = None, *, consistent: bool = False) -> dict:
+    """The form record as stored (in ``scope``'s partition for a workspace's form; strongly consistent when
+    ``consistent``), or a 404. Read errors propagate to the caller."""
+    response = _forms(scope).get_item(_form_key(form_id, scope), **({'ConsistentRead': True} if consistent else {}))
     item = response.get('Item')
     if not item:
         raise NotFoundError('Form not found')
     return item
 
 
-def _read_form(form_id: str, failure_message: str, scope: WorkspaceScope | None = None) -> dict:
+def _read_form(form_id: str, failure_message: str, scope: WorkspaceScope | None = None, *,
+               consistent: bool = False) -> dict:
     """`_stored_form` for a route: 404 stays a 404, any other read failure is a logged 500."""
     try:
-        return _stored_form(form_id, scope)
+        return _stored_form(form_id, scope, consistent=consistent)
     except NotFoundError:
         raise
     except Exception as e:
@@ -1484,7 +1485,9 @@ def update_form(form_id: str):
             # Put live in a workspace: conditional on the trial in the save's own transaction (S5, review round 1).
             _write_unpaused(scope, {'Update': {'Key': _form_key(form_id, scope),
                                                **{k: v for k, v in request.items() if k != 'ReturnValues'}}})
-            response = {'Attributes': _read_form(form_id, 'Failed to update form', scope)}
+            # Strongly consistent (8.00.00 review): the builder sends this write_count back on its next save, and a
+            # stale one answered the editor's own next save 409 "changed by someone else".
+            response = {'Attributes': _read_form(form_id, 'Failed to update form', scope, consistent=True)}
         else:
             response = _forms(scope).update_item(_form_key(form_id, scope), **request)
     except ConflictError:
@@ -2651,9 +2654,7 @@ def _kept_file(form_id: str, scope: WorkspaceScope | None, run_id: str,
 
 def _queue_batches(messages: list[dict[str, Any]], context: WorkspaceContext | None) -> tuple[int, list[str]]:
     """Send ``messages`` to the processing queue ten a call (shared/sqs_batches.py), each naming the request's
-    workspace (set last); ``(sent, the failures by row)``."""
-    if not PROCESSING_QUEUE_URL:
-        return len(messages), []
+    workspace (set last); ``(sent, the failures by row)``. The queue is checked by the caller, before any write."""
     return send_batches(sqs, PROCESSING_QUEUE_URL,
                         [json.dumps(workspace_payload(stamped(message), context), default=str)
                          for message in messages], first=1)
@@ -2714,6 +2715,10 @@ def import_form_responses(form_id: str):
         fimp.check_redaction_budget(form.definition, read.accepted)
     if request.dry_run:
         return answer
+    if not PROCESSING_QUEUE_URL:
+        # (8.00.00 review) Before any write: it reported every row sent, kept their raw copies and locked the form
+        # as answered while nothing reached the processor.
+        raise ConfigurationError('PROCESSING_QUEUE_URL not configured')
     # Several rows redacted at once, and only their own words read by the entity model (never an id or a code); a row
     # it could not read is refused, not kept with a pattern-only redaction.
     unreadable: list[str] = []

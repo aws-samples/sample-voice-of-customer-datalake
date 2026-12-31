@@ -211,6 +211,17 @@ class TestImportingItsRows:
         assert world['sqs'].send_message_batch.call_args_list == []
         assert _keys(world) == []
 
+    def test_without_a_processing_queue_nothing_is_written_or_reported_imported(self, world, lambda_context):
+        """8.00.00 review (engagement-forms-01): it answered every row accepted, kept their raw copies, recorded the
+        run and locked the form as answered, while nothing reached the processor."""
+        form_id = _imported_form(lambda_context)
+        with patch.object(h, 'PROCESSING_QUEUE_URL', ''):
+            status, _answer = _import(lambda_context, form_id, file=FILE)
+        assert status == 500
+        assert (world['sqs'].send_message_batch.call_args_list, _keys(world)) == ([], [])
+        stored = world['aggregates'].get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{form_id}'})['Item']
+        assert stored.get('has_responses') is not True
+
     def test_the_same_file_again_is_the_same_items(self, world, lambda_context):
         form_id = _imported_form(lambda_context)
         _import(lambda_context, form_id)

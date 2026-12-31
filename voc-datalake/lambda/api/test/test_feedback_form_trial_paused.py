@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from test_feedback_form_workspace import (
@@ -68,6 +69,25 @@ def test_another_workspace_is_not_affected(world, lambda_context):
                       body={'enabled': True}, form_id=FORM_B)
     assert status == 200
     assert _present(_stored(world, f'WS#{WS_B}#FEEDBACK_FORM', FORM_B))['enabled'] is True
+
+
+def test_a_form_put_live_in_a_workspace_answers_its_row_read_strongly_consistent(world, lambda_context):
+    """8.00.00 review (engagement-forms-01): the answer was an eventually consistent read after the transaction, so
+    the builder could get the old write_count back and its own next save failed 409 "changed by someone else"."""
+    table = world['aggregates']
+    reads: list[dict[str, Any]] = []
+    real = table.get_item
+
+    def recorded(**kwargs: Any) -> Any:
+        reads.append(kwargs)
+        return real(**kwargs)
+
+    with patch.object(table, 'get_item', side_effect=recorded):
+        status, body = _call(lambda_context, 'PUT', f'/feedback-forms/{FORM_B}', claims=MEMBER_B, ws=WS_B,
+                             body={'enabled': True}, form_id=FORM_B)
+    assert status == 200, body
+    form_reads = [read for read in reads if read['Key'] == {'pk': f'WS#{WS_B}#FEEDBACK_FORM', 'sk': f'FORM#{FORM_B}'}]
+    assert form_reads[-1].get('ConsistentRead') is True
 
 
 def test_a_pause_that_commits_between_the_saves_reads_and_its_write_still_wins(world, lambda_context, monkeypatch):
