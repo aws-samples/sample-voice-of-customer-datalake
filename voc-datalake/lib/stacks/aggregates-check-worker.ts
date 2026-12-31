@@ -23,7 +23,9 @@
  *     - voc-workspaces: a workspace's status (it stops for one being deleted);
  *     - voc-agents: GetItem of the layout backfills' marks (`PLAN#registry_backfill`: a deployment job waits for the
  *       deployment counters' mark, lambda/jobs/retention/layout_backfills.py);
- *     - its own async invoke, the Core key, the `jobs` publish (its end notice). No delete anywhere.
+ *     - its own async invoke, the Core key, the `jobs` publish (its end notice: the namespace's managed policy and
+ *       `REALTIME_HTTP_DNS`, given by lib/stacks/daily-rollups.ts `grantRealtimePublish`, pinned by
+ *       agent-runtime-realtime.test.ts). No delete anywhere.
  *   (8.00.00, G114) It also runs once a day at 05:10 UTC (an EventBridge rule, `{mode: after_cancel}`: pay per use) to
  *   rebuild the days a cancelled workspace delete left stale (after_cancel.py; its grants: `grantAfterCancel`).
  * Neither has reserved concurrency (free; one rebuild per scope by the lock; the check is one run a day). No async
