@@ -366,6 +366,9 @@ export class EngineeringBus extends Construct {
     denyCostRows(role, props.engineeringTable);
     // 7.50.00: the `skill` and `memory` ops read the skills' and the agent memory's rows; it writes none of them.
     denyLearningWrites(role, props.engineeringTable);
+    // (8.00.00 review, cdk-iam-04) the rows other code trusts: the board, the most exposed of the table-wide writers
+    // (agents call it), reads a run's routing row and writes none of them.
+    denyOthersRows(role, props.engineeringTable);
     const runtime = props.uniqueName(ENGINEERING_RUNTIME_FUNCTION_BASE_NAME);
     this.grantInvokeByName(role, 'EngineeringRuntimeLaunch', runtime);
     const knowledge = engineeringObjectArns(role, props.workspaceBucket, (keys) => keys.knowledge);
@@ -487,7 +490,7 @@ function denyLearningWrites(role: iam.Role, table: dynamodb.ITable): void {
 }
 
 /**
- * (8.00.00, the PR #606 review, cdk-04) The rows other code trusts, which the router and the report builder never write:
+ * (8.00.00, the PR #606 review, cdk-04) The rows other code trusts, which the router, the report builder and the board never write:
  * the repositories' (`WS#<ws>#REPO#…`: the tenets' and packs' counters with an acceptance or an approval, the drafts:
  * voc-engineering-proposals' and the Agents API's), a run's routing rows (`RUN_SCOPE#<run>`, `RUN_SCOPES`:
  * shared/engineering_run_scopes.py, the runtime's), the broker's write claims and host-write audit rows

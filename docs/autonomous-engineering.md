@@ -1281,7 +1281,7 @@ attribute list on a PutItem does not stop a row being replaced, and the tenets' 
 administrator's acceptance and approval, so the runtime's role only reads that partition (`TenetsReads`) and writes a
 pack's objects; the writer moves the counters (never replaces them), writes every other row create-only, takes an
 agent of the request's connection as the author, and checks the run is the workspace's and started on that connection.
-The router's and the report builder's table-wide grants carry explicit Denies of the learning rows
+The router's, the report builder's and the board's table-wide grants carry explicit Denies of the learning rows
 (`DenyLearningWrites`) and of the rows other code trusts (`DenyOthersRowWrites`: `WS#*#REPO#*`, `RUN_SCOPE#*`,
 `RUN_SCOPES`, `WS#*#WRITES#*`, `WS#*#DOCS#*`, `WS#*#CACHE#*`), beside the cost rows'. These Denies keep `WS#*#`, whose
 `*` also matches `#`: a Deny that reaches more partitions only refuses more; every Allow on these families names

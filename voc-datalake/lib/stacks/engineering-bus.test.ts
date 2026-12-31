@@ -187,8 +187,8 @@ describe('the engineering bus', () => {
       })).toHaveLength(1);
     });
 
-  it.each(['ReportsRole', 'RouterRole'])(
-    '(review cdk-04) denies %s every write of the learning rows and of the rows other code trusts', (role) => {
+  it.each(['ReportsRole', 'RouterRole', 'BoardRole'])(
+    '(review cdk-04, cdk-iam-04: the board too) denies %s every write of the learning rows and of the rows other code trusts', (role) => {
       const writes = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
       expect(policiesWithStatement(template('on'), role, {
         Sid: 'DenyLearningWrites', Effect: 'Deny', Action: writes,
