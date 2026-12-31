@@ -500,7 +500,10 @@ the trigger's read, `agents/heartbeat`). The broker reads them with the run's re
 message, added line, pull request text or upstream pull request text that holds one of those sentences, on whole
 words, case, spacing and punctuation aside (`connectors/write_policy.py` `text_refusals`). An erasure that reaches a
 cited review removes its hashes with its id (`jobs/retention/engineering_lineage.py`). A run started by a person, or
-before 8.00.00, keeps none, and only the personal-data checks hold for it. The run's pull request is the one its
+before 8.00.00, keeps none, and only the personal-data checks hold for it. A binary file of a patch (one git calls
+binary: a NUL byte in its first 8,000 bytes) is read too: each run of 24 or more printable characters it holds, as
+ASCII or UTF-8 bytes or as UTF-16, counts as an added line (8.00.00 review: `connectors/patches.py` `text_runs`), so
+no text reaches the host behind one NUL byte. The run's pull request is the one its
 agents may comment on once it is recorded (`run_links.py`, the open's answer), never another number.
 
 **How a flow starts.** An administrator presses **Start a run** or calls `POST /agents/engineering/runs`

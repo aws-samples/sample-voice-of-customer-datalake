@@ -393,6 +393,23 @@ def _require_binary(content: bytes) -> None:
                            'read.')
 
 
+#: The shortest run of printable characters in a binary file the write rules read as text (``text_runs``): far below
+#: a sentence a review could be quoted in, far above the stray printable bytes of an image or a compiled file.
+MIN_TEXT_RUN: Final = 24
+_ASCII_RUN: Final = re.compile(rb'[\t\x20-\x7e]{%d,}' % MIN_TEXT_RUN)
+_UTF16LE_RUN: Final = re.compile(rb'(?:[\t\x20-\x7e]\x00){%d,}' % MIN_TEXT_RUN)
+_UTF16BE_RUN: Final = re.compile(rb'(?:\x00[\t\x20-\x7e]){%d,}' % MIN_TEXT_RUN)
+
+
+def text_runs(content: bytes) -> list[str]:
+    """The runs of printable text a binary file holds, as ASCII or UTF-8 bytes and as UTF-16 in either byte order, each
+    at least ``MIN_TEXT_RUN`` characters (linear scans: one character class each, no nested repetition)."""
+    runs = [found.decode('ascii') for found in _ASCII_RUN.findall(content)]
+    runs += [found.decode('utf-16-le') for found in _UTF16LE_RUN.findall(content)]
+    runs += [found.decode('utf-16-be') for found in _UTF16BE_RUN.findall(content)]
+    return runs
+
+
 def _utf16_text(probe: bytes) -> bool:
     """``probe`` reads as UTF-16 text: every character printable or whitespace, in one byte order or the other."""
     usable = probe[:len(probe) - len(probe) % 2]
@@ -491,6 +508,11 @@ class WorkspacePatches:
                 changes.append(change)
         added = [line.decode(_UTF8, 'replace').removesuffix('\n') for file in files
                  for _, _, body in file.hunks for kind, line in body if kind == b'+']
+        # (8.00.00 review: a binary file's text runs are read by the write rules too, so text past git's 8000-byte
+        # probe, behind one NUL byte, is never pushed unread)
+        binary = {file.new_path for file in files if file.binary is not None and not file.deleted}
+        added += [run for change in changes if change.path in binary and change.content
+                  for run in text_runs(change.content)]
         commit = Commit(message=submission.message, author=AUTHOR, committer=AUTHOR, changes=tuple(changes))
         return BundleContents(heads=(f'refs/heads/{submission.branch}',), tree_hash=submission.tree_hash,
                               changed_paths=tuple(dict.fromkeys(change.path for change in changes)),
