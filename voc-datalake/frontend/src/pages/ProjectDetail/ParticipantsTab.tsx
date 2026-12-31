@@ -84,10 +84,11 @@ export default function ParticipantsTab({ projectId, canEdit }: Readonly<{ proje
   // Only the scope's participants administrators read them (shared/participants_access.py): anyone else is told so,
   // without a read the API would refuse (the 8.00.00 post-deploy sweep: an editor's tab answered 403).
   if (!useManagesParticipants()) return <ParticipantsAdminOnly />
-  return <ProjectParticipants projectId={projectId} canEdit={canEdit} />
+  return <ParticipantsPanel projectId={projectId} canEdit={canEdit} />
 }
 
-function ProjectParticipants({ projectId, canEdit }: Readonly<{ projectId: string; canEdit: boolean }>) {
+/** The tab for a participants administrator (named apart from the `ProjectParticipants` type it reads). */
+function ParticipantsPanel({ projectId, canEdit }: Readonly<{ projectId: string; canEdit: boolean }>) {
   const { t } = useTranslation('participants')
   const [composing, setComposing] = useState(false)
   const linked = useQuery({ queryKey: participantsKeys.project(projectId), queryFn: () => participantsApi.getProject(projectId) })
