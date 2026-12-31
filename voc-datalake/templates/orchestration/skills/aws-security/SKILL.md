@@ -49,7 +49,7 @@ Read config files to determine: CDK (Python/TypeScript), CloudFormation, Terrafo
 - [ ] Document every Resource: `*` with a comment explaining why
 - [ ] Global Bedrock inference profiles use an empty region field in the foundation-model ARN (`arn:aws:bedrock:::foundation-model/<model-id>`), not a literal wildcard. Grant the inference-profile ARN, the in-region model ARN, and the global model ARN as three separate statements, each scoped with `aws:RequestedRegion` and `bedrock:InferenceProfileArn` conditions. Never substitute a bare `Resource: "*"` for this
 - [ ] IAM policy simulation (`simulate-principal-policy`, a person's check: it needs the account) also evaluates SCPs: pass `aws:RequestedRegion` in `--context-entries` or a region-guard SCP reports `explicitDeny` on every regional action
-- [ ] No inline policies on Lambda roles (use managed + grant methods)
+- [ ] No hand-written inline policy documents on Lambda roles: use CDK grant methods or managed policies (a grant method's statements in the role's generated `DefaultPolicy` are the expected shape, not a finding)
 - [ ] Only AWSLambdaBasicExecutionRole as managed policy (no AdministratorAccess, PowerUser)
 
 ### Secrets Management
