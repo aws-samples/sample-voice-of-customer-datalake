@@ -11,8 +11,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.document_generator import handler as H
-from shared.document_writer_brief import UPSTREAM_HEADING, step_prompt, with_upstream_documents
+from shared.document_writer_brief import UPSTREAM_HEADING, with_upstream_documents
 from shared.prompts import get_prd_generation_steps, get_prfaq_generation_steps
+from shared.test.chain_prompts import step_prompt
 
 PRFAQ_TEXT = 'The press release of the PR/FAQ. [fb:abc] ' * 400
 PRFAQ = {'sk': 'PRFAQ#p1', 'document_id': 'p1', 'title': 'The PR/FAQ', 'content': PRFAQ_TEXT}

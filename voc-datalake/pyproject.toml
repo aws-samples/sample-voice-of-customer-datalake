@@ -105,8 +105,12 @@ ignore_names = [
     "secret_key",
     # html.parser.HTMLParser callbacks, called by the parser itself (agents/artifacts.py).
     "handle_starttag",
+    "handle_startendtag",
     "handle_endtag",
     "handle_data",
+    "handle_entityref",
+    "handle_charref",
+    "handle_decl",
     # aws-lambda-powertools BasePartialProcessor hook, called by the batch processor's
     # __enter__/__call__ (lambda/shared/batch.py ConcurrentSqsBatchProcessor overrides it).
     "process",

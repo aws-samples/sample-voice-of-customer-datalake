@@ -23,7 +23,6 @@ other DATA tag in ``shared.prompt_safety.DATA_BLOCK_TAGS``), whatever echoed it.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from typing import Any
 
 from shared.prompt_safety import DATA_BLOCK_TAGS
@@ -114,14 +113,9 @@ def with_upstream_documents(chain_steps: list[dict], upstream: str) -> list[dict
 def _with_prefix(step: dict, block: str) -> dict:
     """``step`` with ``block`` added to its ``cache_prefix`` (8.00.00): the documents every writing step of one document
     reads, the same bytes, sent before the step's own prompt with a prompt-cache point after them
-    (shared/converse.py ``chain_step_request``), so the steps after the first read them from the cache. The model
-    reads :func:`step_prompt`."""
+    (shared/converse.py ``chain_step_request``, which returns the model's prompt as that prefix and the step's own
+    part), so the steps after the first read them from the cache."""
     return {**step, 'cache_prefix': f"{step.get('cache_prefix') or ''}{block}\n\n"}
-
-
-def step_prompt(step: Mapping[str, Any]) -> str:
-    """The user prompt a chain step's model reads: its ``cache_prefix`` (the shared documents), then its own prompt."""
-    return f"{step.get('cache_prefix') or ''}{step.get('user') or ''}"
 
 
 def _with_brief(step: dict, instructions: str, budget: int | None, evidence: str = '') -> dict:
