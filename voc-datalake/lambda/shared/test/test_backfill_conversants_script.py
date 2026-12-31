@@ -59,7 +59,7 @@ def test_a_dry_run_reports_each_owner_and_writes_nothing(backfill, table):
     _seed(table)
     before = _everything(table)
     lines: list[str] = []
-    report = backfill.run(table, apply=False, now=lambda: NOW, out=lines.append)
+    report = backfill.run(table, workspace_active=lambda _scope: True, apply=False, now=lambda: NOW, out=lines.append)
     assert (report.conversations, report.owners, report.listed, report.already_listed, report.skipped) == (4, 3, 3, 0, 2)
     assert lines == [f'{WS_A}  sub-ada  first_at 2026-09-30T00:00:00+00:00', f'{WS_A}  sub-cal  first_at {NOW}',
                      f'{WS_B}  sub-bea  first_at 2026-10-05T00:00:00+00:00']
@@ -69,7 +69,7 @@ def test_a_dry_run_reports_each_owner_and_writes_nothing(backfill, table):
 def test_apply_lists_each_owner_once_with_their_first_conversation(backfill, table):
     _seed(table)
     before = _everything(table)
-    report = backfill.run(table, apply=True, now=lambda: NOW, out=lambda _line: None)
+    report = backfill.run(table, workspace_active=lambda _scope: True, apply=True, now=lambda: NOW, out=lambda _line: None)
     assert (report.listed, report.already_listed) == (3, 0)
     assert _conversants(table, WS_A) == {'sub-ada': '2026-09-30T00:00:00+00:00', 'sub-cal': NOW}
     assert _conversants(table, WS_B) == {'sub-bea': '2026-10-05T00:00:00+00:00'}
@@ -80,25 +80,25 @@ def test_apply_lists_each_owner_once_with_their_first_conversation(backfill, tab
 
 def test_a_second_run_lists_nobody(backfill, table):
     _seed(table)
-    backfill.run(table, apply=True, now=lambda: NOW, out=lambda _line: None)
+    backfill.run(table, workspace_active=lambda _scope: True, apply=True, now=lambda: NOW, out=lambda _line: None)
     once = _everything(table)
-    report = backfill.run(table, apply=True, now=lambda: '2027-01-01T00:00:00+00:00', out=lambda _line: None)
+    report = backfill.run(table, workspace_active=lambda _scope: True, apply=True, now=lambda: '2027-01-01T00:00:00+00:00', out=lambda _line: None)
     assert (report.owners, report.listed, report.already_listed) == (3, 0, 3)
     assert _everything(table) == once
-    dry = backfill.run(table, apply=False, now=lambda: NOW, out=lambda _line: None)
+    dry = backfill.run(table, workspace_active=lambda _scope: True, apply=False, now=lambda: NOW, out=lambda _line: None)
     assert (dry.listed, dry.already_listed) == (0, 3)
 
 
 def test_a_row_a_save_wrote_meanwhile_is_kept(backfill, table):
     _seed(table)
     table.put_item(Item={'pk': f'WS#{WS_A}#CONVERSANTS', 'sk': 'sub-ada', 'first_at': '2026-11-13T08:00:00+00:00'})
-    report = backfill.run(table, apply=True, now=lambda: NOW, out=lambda _line: None)
+    report = backfill.run(table, workspace_active=lambda _scope: True, apply=True, now=lambda: NOW, out=lambda _line: None)
     assert (report.listed, report.already_listed) == (2, 1)
     assert _conversants(table, WS_A)['sub-ada'] == '2026-11-13T08:00:00+00:00'
 
 
 def test_an_empty_table_lists_nobody(backfill, table):
-    report = backfill.run(table, apply=True, now=lambda: NOW, out=lambda _line: None)
+    report = backfill.run(table, workspace_active=lambda _scope: True, apply=True, now=lambda: NOW, out=lambda _line: None)
     assert (report.conversations, report.owners, report.listed) == (0, 0, 0)
     assert _everything(table) == []
 
@@ -143,5 +143,57 @@ def test_the_table_is_the_flag_else_the_core_stack_output(backfill, monkeypatch)
 def test_the_summary_says_what_was_or_would_be_listed(backfill):
     report = backfill.Report(conversations=4, owners=3, listed=2, already_listed=1, skipped=2)
     assert backfill.summary(report, True) == (
-        '4 workspace conversations, 3 owners: listed 2, 1 already listed, 2 other WS# rows left alone')
+        '4 workspace conversations, 3 owners: listed 2, 1 already listed, 0 of a workspace not active left alone, '
+        '2 other WS# rows left alone')
     assert 'would list (dry run; --apply writes) 2' in backfill.summary(report, False)
+
+
+class _StatusTable:
+    """A voc-workspaces stand-in answering ``get_item`` of a ``META`` with its status, recording each workspace read."""
+
+    def __init__(self, statuses: dict[tuple[str, str], str]) -> None:
+        self.statuses = statuses
+        self.reads: list[str] = []
+
+    def get_item(self, Key: dict, **_kwargs: object) -> dict:
+        self.reads.append(str(Key['pk']).removeprefix('WS#'))
+        status = self.statuses.get((str(Key['pk']), str(Key['sk'])))
+        return {} if status is None else {'Item': {**Key, 'status': status}}
+
+
+def test_an_owner_of_a_workspace_not_active_is_left_alone(backfill, table):
+    """(tooling-02 review) A workspace being deleted gets no new row naming a person: the run reads each owner's
+    workspace status first, as every writer of a workspace's data does, and counts those it left alone."""
+    _seed(table)
+    workspaces = _StatusTable({(f'WS#{WS_A}', 'META'): 'active', (f'WS#{WS_B}', 'META'): 'deleting'})
+    report = backfill.run(table, apply=True, workspace_active=backfill.active_check(workspaces), now=lambda: NOW,
+                          out=lambda _line: None)
+    assert (report.listed, report.inactive) == (2, 1)
+    assert _conversants(table, WS_A) == {'sub-ada': '2026-09-30T00:00:00+00:00', 'sub-cal': NOW}
+    assert _conversants(table, WS_B) == {}
+    assert workspaces.reads == [WS_A, WS_B], 'one status read per workspace'
+
+
+
+class _Resources:
+    def __init__(self, resources: list[dict]):
+        self.resources = resources
+        self.asked: list[str] = []
+
+    def get_paginator(self, _name: str) -> _Resources:
+        return self
+
+    def paginate(self, StackName: str) -> list[dict]:
+        self.asked.append(StackName)
+        return [{'StackResourceSummaries': self.resources}]
+
+
+def test_the_workspaces_table_is_the_flag_else_the_core_stacks_resource(backfill, monkeypatch):
+    monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
+    found = _Resources([{'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': 'WorkspacesTable0A1B2C3D',
+                         'PhysicalResourceId': 'voc-workspaces-x'}])
+    assert backfill.workspaces_table_name(backfill.parse_args(['--workspaces-table', 'ws-flag']), found) == 'ws-flag'
+    assert backfill.workspaces_table_name(backfill.parse_args([]), found) == 'voc-workspaces-x'
+    assert found.asked == ['VocCoreStack']
+    with pytest.raises(SystemExit, match='--workspaces-table'):
+        backfill.workspaces_table_name(backfill.parse_args([]), _Resources([]))

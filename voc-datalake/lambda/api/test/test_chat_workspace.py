@@ -342,7 +342,7 @@ def test_a_removed_members_conversations_stay_findable_through_the_list(lambda_c
                                          repo_root() / 'scripts' / 'conversations' / 'backfill_conversants.py')
         missing: list[str] = []
         try:
-            backfill.run(_conversations_table(), apply=False, out=missing.append)
+            backfill.run(_conversations_table(), apply=False, workspace_active=lambda _scope: True, out=missing.append)
         finally:
             sys.modules.pop(backfill.__name__, None)
         assert [line.split()[:2] for line in missing] == [[WS_B, f'sub-{B_MARK}-bea']]
