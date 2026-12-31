@@ -130,11 +130,12 @@ def _guide(answer: Mapping[str, Any] | None, criteria_ids: set[str], persona_ids
     seen: set[str] = set()
     for entry in _list(answer, 'guide'):
         criterion_id = entry.get('criterion_id') if isinstance(entry, Mapping) else None
-        if criterion_id not in criteria_ids or criterion_id in seen:
+        # (8.00.00 review) An id is the model's: a list or an object is no id, never a TypeError past the job.
+        if not _known(criterion_id, criteria_ids) or criterion_id in seen:
             continue
         questions = [text for raw in _list(entry, 'questions') if (text := _clean(raw))][:MAX_GUIDE_QUESTIONS]
         probes = [{'persona_id': probe['persona_id'], 'probe': text} for probe in _list(entry, 'probes')
-                  if isinstance(probe, Mapping) and probe.get('persona_id') in persona_ids
+                  if isinstance(probe, Mapping) and _known(probe.get('persona_id'), persona_ids)
                   and (text := _clean(probe.get('probe')))]
         if questions:
             seen.add(str(criterion_id))
@@ -178,8 +179,13 @@ def persona_system_prompt(persona: Mapping[str, Any]) -> str:
             f'{data_block("reference", persona_prompt_block(dict(persona)))}\n\n{_PERSONA_INSTRUCTIONS}')
 
 
+def _known(value: object, ids: set[str]) -> bool:
+    """Whether a model's id is one of ``ids``: text only (an unhashable list or object is none of them)."""
+    return isinstance(value, str) and value in ids
+
+
 def _by_id(entries: list[Any], ids: set[str]) -> dict[str, Mapping[str, Any]]:
-    return {str(entry['id']): entry for entry in entries if isinstance(entry, Mapping) and entry.get('id') in ids}
+    return {str(entry['id']): entry for entry in entries if isinstance(entry, Mapping) and _known(entry.get('id'), ids)}
 
 
 def parse_persona_verdict(reply: str, persona: Mapping[str, Any], task_ids: set[str],
