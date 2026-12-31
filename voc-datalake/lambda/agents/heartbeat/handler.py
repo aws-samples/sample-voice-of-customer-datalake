@@ -470,14 +470,23 @@ def evaluate(agent: Mapping[str, Any], ctx: Context, prepared: engineering.Ready
     return decision
 
 
+def daily_cap(agent: Mapping[str, Any]) -> int:
+    """The agent's scheduled runs a day: its own, else its kind's default (an engineering agent's
+    ``DEFAULT_ENGINEERING_RUNS_PER_DAY``, every other's ``MAX_SCHEDULED_RUNS_PER_DAY``), the one number the skip and
+    the start both read (8.00.00 review)."""
+    budget = store.plain(agent.get('budget') or {})
+    default = (store.DEFAULT_ENGINEERING_RUNS_PER_DAY if store.is_engineering_agent(agent)
+               else store.MAX_SCHEDULED_RUNS_PER_DAY)
+    return int(budget.get('max_scheduled_runs_per_day', default))
+
+
 def _skip_reason(agent: Mapping[str, Any], now: datetime) -> str | None:
     budget = store.plain(agent.get('budget') or {})
     stats = store.agent_stats(agent, now)
     cap = budget.get('monthly_call_cap', store.DEFAULT_MONTHLY_CALL_CAP)
     if cap is not None and stats['model_calls_this_month'] >= int(cap):
         return 'monthly_cap'
-    daily = int(budget.get('max_scheduled_runs_per_day', store.MAX_SCHEDULED_RUNS_PER_DAY))
-    if stats['scheduled_runs_today'] >= daily:
+    if stats['scheduled_runs_today'] >= daily_cap(agent):
         return 'daily_cap'
     return None
 
@@ -524,7 +533,6 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
         return 'not_due'
     if ctx.remaining_ms() < engineering.TIME_NEEDED_MS:
         return 'out_of_time'
-    budget = store.plain(agent.get('budget') or {})
     issue = decision.issue
     feedback_type = str((agent.get('engineering') or {}).get('feedback_type'))
     repository = str(prepared.connection.get('repository') or '')
@@ -538,7 +546,7 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
         trigger=decision.trigger, requested_by='heartbeat', actor=str(agent.get('owner_sub') or ''),
         sentence=sentence, trigger_detail=decision.detail, issue=issue, feedback=decision.feedback,
         stage=decision.issue_stage, counts_against_daily_cap=True,
-        daily_cap=int(budget.get('max_scheduled_runs_per_day', store.DEFAULT_ENGINEERING_RUNS_PER_DAY)),
+        daily_cap=daily_cap(agent),
         extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None}), ctx.now)
 
 
@@ -591,12 +599,11 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     if workflow is None:
         logger.warning('Agent workflow missing; not starting', extra={'agent_id': agent['agent_id']})
         return 'workflow_missing'
-    budget = store.plain(agent.get('budget') or {})
     run = store.start_run(table, agent, store.RunStart(
         trigger=decision.trigger, requested_by='heartbeat', trigger_detail=decision.detail,
         workflow_revision=int(store.plain(workflow.get('revision')) or 1),
         counts_against_daily_cap=True,
-        daily_cap=int(budget.get('max_scheduled_runs_per_day', store.MAX_SCHEDULED_RUNS_PER_DAY)),
+        daily_cap=daily_cap(agent),
         extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None}, workspace=workspace,
     ), now=ctx.now)
     if run is None:

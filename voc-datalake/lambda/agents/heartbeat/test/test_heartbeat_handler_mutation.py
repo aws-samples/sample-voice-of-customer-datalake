@@ -455,6 +455,9 @@ class TestSkipReason:
          None),
         ({'scheduled_day': TODAY, 'scheduled_count': 1, 'budget': {'max_scheduled_runs_per_day': Decimal(1)}},
          'daily_cap'),
+        # review 8.00.00 agents-01: an engineering agent's default is its start's (1 a day), never the other agents' 2
+        ({'scheduled_day': TODAY, 'scheduled_count': 1, 'engineering': {'connection': 'shop'}}, 'daily_cap'),
+        ({'scheduled_day': TODAY, 'scheduled_count': 0, 'engineering': {'connection': 'shop'}}, None),
     ])
     def test_caps(self, agent, reason):
         assert hb._skip_reason(agent, NOW) == reason
