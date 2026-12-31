@@ -21,6 +21,7 @@ import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useConfigStore } from '../../store/configStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useServerRole } from '../../workspace/useMyWorkspaces'
 import { useProjectsLinkable } from '../../workspace/projectLinks'
 import LibraryIntro from './LibraryIntro'
 import LibraryList from './LibraryList'
@@ -45,7 +46,10 @@ function useProjectOptions(enabled: boolean, workspaceId: string | null): readon
 function LibraryContent() {
   const { t } = useTranslation('library')
   const workspace = useCurrentWorkspace()
-  const canWrite = workspace?.role !== 'viewer'
+  // (the role the server applies here: a platform admin with a viewer membership writes as its admin; read-only
+  // until it answers, as the server decides every write anyway)
+  const role = useServerRole(workspace)
+  const canWrite = workspace === null || (role !== null && role !== 'viewer')
   const projects = useProjectOptions(useProjectsLinkable(), workspace?.id ?? null)
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS)
   const [uploading, setUploading] = useState(false)

@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
 import { renderPicker } from '../test/pickerHarness'
+import { workspacesApi } from '../../../api/workspacesApi'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 
 vi.mock('../preview/PreviewFrame', () => import('../test/previewFrameStub'))
 
@@ -110,6 +112,19 @@ describe('TemplatePicker', () => {
 })
 
 describe('TemplatePicker: Describe your form', () => {
+  afterEach(() => {
+    setCurrentWorkspace(null)
+    vi.restoreAllMocks()
+  })
+
+  it('lets a platform admin with a viewer membership draft, by the role the server applies (frontend-19)', async () => {
+    const viewerMember = { id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'viewer' } as const
+    setCurrentWorkspace(viewerMember)
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue({ ...viewerMember, role: 'admin', trial: null, playbook: null, projects_shared: false })
+    renderPicker()
+    expect(await screen.findByRole('textbox', { name: 'Describe your form' })).toBeInTheDocument()
+    expect(screen.queryByText('Only editors and administrators can draft forms with AI.')).not.toBeInTheDocument()
+  })
   it('fills an empty description from a Try example, and the pilot\'s example also sets Polski and In-app', async () => {
     const user = userEvent.setup()
     renderPicker()

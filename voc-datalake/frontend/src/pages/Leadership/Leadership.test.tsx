@@ -130,6 +130,18 @@ describe('Leadership', () => {
     expect(await screen.findByText('Time saved (estimate)')).toBeInTheDocument()
   })
 
+  it('in a workspace, follows the role the server applies: a platform admin with an editor membership reads it (frontend-21)',
+    async () => {
+      groups.admin = false
+      setCurrentWorkspace(JUNIPER)
+      routeFetchApi({
+        'GET /me/workspaces/current': () => ({ workspace: { ...JUNIPER, role: 'admin', platform_admin: true, trial: null, playbook: null } }),
+        'GET /metrics/adoption': () => leadershipView(),
+      }, { ignoreQuery: true })
+      render()
+      expect(await screen.findByText('Time saved (estimate)')).toBeInTheDocument()
+    })
+
   it('points a platform admin to the platform\'s cost estimate', async () => {
     groups.platform = true
     render()

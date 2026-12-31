@@ -176,6 +176,17 @@ describe('in a workspace', () => {
     expect(screen.getByRole('note')).toHaveTextContent('needs the editor or admin role')
   })
 
+  it('offers a platform admin with a viewer membership the upload, as the server enters them as admin (frontend-21)', async () => {
+    const viewerMember = { id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'viewer' } as const
+    setCurrentWorkspace(viewerMember)
+    route({
+      'GET /projects/library': () => libraryPage([libraryItem()]),
+      'GET /me/workspaces/current': () => ({ workspace: { ...viewerMember, role: 'admin', platform_admin: true, trial: null, playbook: null } }),
+    })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Upload files' })).toBeInTheDocument()
+  })
+
   it('offers an editor no project filter before the projects\' switch, and reads no projects', async () => {
     setCurrentWorkspace(EDITOR_IN_A)
     await expectListedWithoutProjects()

@@ -7,6 +7,7 @@
  */
 import { useIsAdmin, useIsPlatformAdmin } from '../../store/authStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useServerRole } from '../../workspace/useMyWorkspaces'
 
 export interface LeadershipAccess {
   readonly canRead: boolean
@@ -18,10 +19,13 @@ export interface LeadershipAccess {
 
 export function useLeadershipAccess(): LeadershipAccess {
   const workspace = useCurrentWorkspace()
+  // (in a workspace, the role the server applies there: a platform admin who is an editor or a viewer member enters
+  // as its admin; none until `/me/workspaces/current` answers)
+  const role = useServerRole(workspace)
   const isAdmin = useIsAdmin()
   const isPlatformAdmin = useIsPlatformAdmin()
   if (workspace !== null) {
-    const admin = workspace.role === 'admin'
+    const admin = role === 'admin'
     return { canRead: admin, canEdit: admin, showsPlatformCost: false }
   }
   return { canRead: isAdmin || isPlatformAdmin, canEdit: isAdmin, showsPlatformCost: isPlatformAdmin }

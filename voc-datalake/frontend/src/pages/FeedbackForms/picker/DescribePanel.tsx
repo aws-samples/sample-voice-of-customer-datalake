@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Sparkles } from 'lucide-react'
 import { languageNames } from '../../../i18n/languages'
 import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
+import { useServerRole } from '../../../workspace/useMyWorkspaces'
 import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import type { Channel, FormLanguage } from '../model/formsV2'
 import { CHANNELS, LIMITS } from '../model/formsV2'
@@ -57,7 +58,8 @@ export default function DescribePanel({ language, onLanguage, onChangeLanguage, 
 }>) {
   const { t } = useTranslation('feedbackForms')
   const id = useId()
-  const viewer = useCurrentWorkspace()?.role === 'viewer'
+  // (the role the server applies in the workspace: a platform admin with a viewer membership drafts as its admin)
+  const viewer = useServerRole(useCurrentWorkspace()) === 'viewer'
   const [description, setDescription] = useState(initialDescription)
   const [channel, setChannel] = useState<Channel>('link')
   const [tooShort, setTooShort] = useState(false)
