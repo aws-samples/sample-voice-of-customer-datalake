@@ -28,8 +28,9 @@ order, each step safe to repeat after a crash or a hand-over (the run's own tomb
 3. the work copy put at the file's key (``If-None-Match``: none is left), with the file's content type and metadata;
 4. every version of the work key deleted, and the tombstone's state ``rewritten``.
 
-A repeat that finds the tombstone ``rewritten`` does nothing; one that finds it ``rewriting`` reads the work copy if
-the file is gone (step 3 on), else starts again from step 1 (the same bytes: the same file, the same value).
+A repeat that finds the tombstone ``rewritten`` does nothing; one that finds it ``rewriting`` finishes step 4 if the
+file is already its run's version (its metadata names the run: a crash after step 3), reads the work copy if the file
+is gone (a crash after step 2), else starts again from step 1 (the same bytes: the same file, the same value).
 """
 from __future__ import annotations
 
@@ -115,6 +116,9 @@ class FileRewriter:
         state = self._aggregates.get_item(Key=record_key, ConsistentRead=True).get('Item') or {}
         if state.get('state') == REWRITTEN:
             return True
+        if state.get('state') == REWRITING and self._put_already(s3, key):
+            # a repeat past step 3 (8.00.00 review): the file is this run's version, only step 4 is left
+            return self._finish(s3, source, key, scope, int(state.get('rows_removed') or 0))
         new = self._new_bytes(s3, key, state)
         if new is None:
             return False
@@ -124,9 +128,18 @@ class FileRewriter:
         _put_once(s3, self._bucket, working, body, head)
         retention.delete_key_versions(s3, self._bucket, key)
         _put_once(s3, self._bucket, key, body, head)
-        retention.delete_key_versions(s3, self._bucket, working)
+        return self._finish(s3, source, key, scope, removed)
+
+    def _put_already(self, s3: Any, key: str) -> bool:
+        """Whether the file at ``key`` is the version this run put (step 3 done: its metadata names the run)."""
+        head = _head(s3, self._bucket, key)
+        return head is not None and head['Metadata'].get(REWRITE_RUN_META) == str(self._run['run_id'])
+
+    def _finish(self, s3: Any, source: str, key: str, scope: WorkspaceScope | None, removed: int) -> bool:
+        """Step 4: every version of the work key deleted, the record ``rewritten``, the file counted."""
+        retention.delete_key_versions(s3, self._bucket, work_key(key, self._run['run_id']))
         self._record(source, key, scope, REWRITTEN, removed)
-        workspaces.count(run, FILES_REWRITTEN_COUNTER)
+        workspaces.count(self._run, FILES_REWRITTEN_COUNTER)
         return True
 
     def _client_for(self, key: str, scope: WorkspaceScope | None) -> Any | None:

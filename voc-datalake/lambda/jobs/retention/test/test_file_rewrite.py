@@ -109,6 +109,30 @@ def test_a_repeat_after_the_old_versions_went_finishes_from_the_work_copy(aws):
     assert [record['state'] for record in _records(aws)] == ['rewritten']
 
 
+def test_a_repeat_after_the_new_version_was_put_finishes_its_last_step(aws):
+    """8.00.00 review (retention-02): a crash between steps 3 and 4: the file is the run's rewritten version (its
+    metadata names the run), the work copy still there, the record ``rewriting``. The repeat deletes the work copy,
+    records ``rewritten`` with the records it left out, and counts it: never listed for review."""
+    _item(aws)
+    run_id = 'abcdef012345'
+    rewritten = b'id,author,text\n2,Ann,Fine\n'
+    meta = {file_rewrite.REWRITE_RUN_META: run_id}
+    for key in (file_rewrite.work_key(UPLOAD, run_id), UPLOAD):
+        aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=rewritten, ContentType='text/csv', Metadata=meta)
+    record = copies.tombstone_key('csv_reviews', f'rewrite#{run_id}#{sha256_hex(UPLOAD)[:32]}')
+    aws['aggregates'].put_item(Item={**record, 'state': file_rewrite.REWRITING, 'rows_removed': 1, 'key': UPLOAD,
+                                     'run_id': run_id})
+    run = {'mode': 'erase', 'field': 'author', 'run_id': run_id, 'job_id': JOB_ID, 'legal_basis': BASIS}
+    rewriter = file_rewrite.FileRewriter(run, aws['s3'], BUCKET, aws['aggregates'], 'Pat')
+
+    assert rewriter.rewrite(UPLOAD, 'csv_reviews') is True
+
+    assert _body(aws, UPLOAD) == rewritten
+    assert not _versions(aws, file_rewrite.work_key(UPLOAD, run_id))
+    assert [(r['state'], r['rows_removed']) for r in _records(aws)] == [('rewritten', 1)]
+    assert run[file_rewrite.FILES_REWRITTEN_COUNTER] == 1
+
+
 def test_a_retention_windows_run_never_rewrites(aws):
     aws['s3'].put_object(Bucket=BUCKET, Key=UPLOAD, Body=BODY)
     rewriter = file_rewrite.FileRewriter({'mode': 'retention', 'run_id': 'r'}, aws['s3'], BUCKET, aws['aggregates'],
