@@ -44,7 +44,7 @@ def test_the_verifys_parts_are_the_verify_modules_in_order(checks):
 
 
 def test_the_last_checks_parts_are_step_7s_in_order_the_tokens_on_the_routes_store(checks, monkeypatch):
-    seen: list[tuple[Any, str, bytes]] = []
+    seen: list[tuple[Any, str, bytes, int]] = []
     renewals: list[Any] = []
     monkeypatch.setattr(checks.last_tokens, 'last_check_tokens',
                         lambda store, ws, key, renew, *, max_pages: seen.append((store, ws, key, max_pages))

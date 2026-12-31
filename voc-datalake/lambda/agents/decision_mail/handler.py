@@ -20,6 +20,7 @@ the agent's runs: no review, no model output (agents/decision_mail/message.py).
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -124,11 +125,23 @@ def send_for_run(event: Mapping[str, Any], *, now: datetime, env: Mapping[str, s
     return outcomes
 
 
+def _remaining_ms(context: object) -> Callable[[], int] | None:
+    """The invocation's time left in milliseconds, read from the Lambda context; None without one. A reading that is
+    not a whole number counts as no limit (the timeout's guard never stops a run on a context it cannot read)."""
+    remaining = getattr(context, 'get_remaining_time_in_millis', None)
+    if not callable(remaining):
+        return None
+
+    def left() -> int:
+        value = remaining()
+        return value if isinstance(value, int) and not isinstance(value, bool) else sys.maxsize
+    return left
+
+
 @instrumented_handler
 def lambda_handler(event: object, context: Any) -> dict[str, Any]:
-    remaining = getattr(context, 'get_remaining_time_in_millis', None)
     outcomes = send_for_run(event if isinstance(event, dict) else {}, now=datetime.now(UTC),
-                            remaining_ms=remaining if callable(remaining) else None)
+                            remaining_ms=_remaining_ms(context))
     for outcome, count in outcomes.items():
         _meter(outcome, count)
     run_id = event.get('run_id') if isinstance(event, dict) else None
