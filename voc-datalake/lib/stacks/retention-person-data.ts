@@ -12,7 +12,7 @@ import type { Construct } from 'constructs';
 
 import { workspaceListingByIdQueryStatement } from '../utils/workspace-listing-grant';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
-import { grantReviewCopiesAccess } from './retention-review-copies';
+import { grantReviewCopiesAccess, partitionQuery } from './retention-review-copies';
 
 /** The erased person's own partitions (person_own_data.py): their conversations (`USER#{sub}`, one workspace id's
  *  `WS#{ws}#USER#{sub}`) and their personal memories (`MEM#user#{sub}`, a workspace's). IAM cannot pin the sub: the code
@@ -24,21 +24,6 @@ const PERSON_MEMORY_PARTITIONS = ['MEM#user#*', `WS#${WORKSPACE_ID_PATTERN}#MEM#
  *  reviews it cites (shared/review_copies.py CONVERSATION_FIELDS, MEMORY_CITED); a memory's text and embedding never. */
 export const PERSON_CONVERSATION_READ = ['pk', 'sk', 'messages_json', 'messages', 'title', 'page_json'];
 export const PERSON_MEMORY_READ = ['pk', 'sk', 'cited_feedback_ids'];
-
-/** A Query of `partitions` of `table` for `attributes` alone (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`, required): the
- *  person's own partitions' walk, never a whole row (the PR #606 review: a Select alone admits any projection). */
-function personKeysQueryStatement(table: dynamodb.ITable, partitions: readonly string[],
-  attributes: readonly string[]): iam.PolicyStatement {
-  return new iam.PolicyStatement({
-    actions: ['dynamodb:Query'],
-    resources: [table.tableArn],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    },
-  });
-}
 
 /**
  * The one Scan of voc-aggregates the worker may make, the briefs' citation index backfill's: the keys alone
@@ -77,8 +62,8 @@ function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
       `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`, ...PERSON_MEMORY_PARTITIONS] } },
   }));
   reads.addStatements(
-    personKeysQueryStatement(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ),
-    personKeysQueryStatement(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
+    partitionQuery(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ),
+    partitionQuery(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
 }
 
 /**

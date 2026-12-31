@@ -95,11 +95,13 @@ function keysQuery(index: keyof typeof INDEX_WALK_ATTRIBUTES & string, table: dy
   });
 }
 
-/** A Query of a table's `partitions` for `attributes` alone (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`, required). */
-function partitionQuery(sid: string, table: dynamodb.ITable, partitions: readonly string[],
-  attributes: readonly string[]): iam.PolicyStatement {
+/** A Query of a table's `partitions` for `attributes` alone (`dynamodb:Select` `SPECIFIC_ATTRIBUTES`, required): never
+ *  a whole row (the PR #606 review: a Select alone admits any projection). Also the person-data listings' Queries
+ *  (retention-person-data.ts), which name no `sid`. */
+export function partitionQuery(table: dynamodb.ITable, partitions: readonly string[], attributes: readonly string[],
+  sid?: string): iam.PolicyStatement {
   return new iam.PolicyStatement({
-    sid,
+    ...(sid === undefined ? {} : { sid }),
     actions: ['dynamodb:Query'],
     resources: [table.tableArn],
     conditions: {
@@ -132,9 +134,9 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
     roles: [role],
     statements: [
       keysQuery('gsi1-by-kind-updated-at', conversationsTable, CONVERSATION_KINDS),
-      partitionQuery('QueryConversationOwnerKeys', conversationsTable, CONVERSANTS_PARTITIONS, ['pk', 'sk']),
-      partitionQuery('QueryOwnerConversationsUpdated', conversationsTable, OWNER_CONVERSATION_PARTITIONS,
-        OWNER_CONVERSATION_READ),
+      partitionQuery(conversationsTable, CONVERSANTS_PARTITIONS, ['pk', 'sk'], 'QueryConversationOwnerKeys'),
+      partitionQuery(conversationsTable, OWNER_CONVERSATION_PARTITIONS, OWNER_CONVERSATION_READ,
+        'QueryOwnerConversationsUpdated'),
       keyedRead(conversationsTable, CONVERSATION_PARTITIONS, conversationRead),
       keyScopedWriteStatement(conversationsTable, ['UpdateItem'], CONVERSATION_PARTITIONS,
         [...conversationRead, 'kind'], { noReturnValues: true }),
@@ -151,7 +153,7 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
       keysQuery('gsi1-by-memory-status', memoryTable, MEMORY_STATUS_PARTITIONS),
       keyedRead(memoryTable, MEMORY_PARTITIONS, MEMORY_READ),
       keyScopedWriteStatement(memoryTable, ['UpdateItem'], MEMORY_ROW_PARTITIONS, MEMORY_WRITE, { noReturnValues: true }),
-      partitionQuery('QueryPersonaJobResults', jobsTable, JOB_PARTITIONS, JOB_RESULT_ATTRIBUTES),
+      partitionQuery(jobsTable, JOB_PARTITIONS, JOB_RESULT_ATTRIBUTES, 'QueryPersonaJobResults'),
       keyScopedWriteStatement(jobsTable, ['UpdateItem'], JOB_PARTITIONS, JOB_RESULT_ATTRIBUTES, { noReturnValues: true }),
     ],
   });
