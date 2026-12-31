@@ -31,6 +31,8 @@ import { capitalize } from '../plugin-loader';
 import { synthIngestionStacks, synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { attributeReadCondition } from '../test-support/iam-conditions';
+import { WORKSPACE_PAUSE_ATTRIBUTES } from '../utils/plugin-pause-grants';
 
 
 const BucketSchema = z.object({
@@ -330,6 +332,9 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_FREEZE_READ_CONDITION);
   const isMarkRead = (grant: { condition: unknown }) =>
     JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_MARK_READ_CONDITION);
+  // (8.00.00) the S3-triggered ingestor's deployment-only plugin check (ingestion-import-plugin-check.test.ts pins it)
+  const isPauseRead = (grant: { condition: unknown }) =>
+    JSON.stringify(grant.condition) === JSON.stringify(attributeReadCondition(['WS#*'], [...WORKSPACE_PAUSE_ATTRIBUTES]));
   const s3ImportIngestor = () => {
     const unscheduled = Object.keys(template.findResources('AWS::Lambda::Function'))
       .filter((id) => id.startsWith(`Ingestor${capitalize('s3_import')}`));
@@ -365,7 +370,7 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0],
       ...capture])];
     expect(roles).toHaveLength(4);
-    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant) && !isMarkRead(grant));
+    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant) && !isMarkRead(grant) && !isPauseRead(grant));
     expect(reads.map((grant) => grant.roles).flat().sort(byCodeUnit)).toStrictEqual([...roles].sort(byCodeUnit));
     for (const grant of reads) {
       expect(grant.condition).toStrictEqual(WORKSPACE_STATUS_READ_CONDITION);
