@@ -613,8 +613,8 @@ same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are ne
   cost section above): every Python call on a scoped client (`shared/model_config.py` `scope_bedrock_client`
   registers `shared/workspace_token_cap.py`'s `before-parameter-build` and `after-call` hooks, so
   `shared/converse.py` and the raw `converse` / `invoke_model` callers alike; since the 8.00.00 review a Python
-  ConverseStream is refused at the cap too, and the Product tab's extract counts its stream's tokens from the
-  stream's own usage, `count_stream_tokens`), the stream Lambda's and the plan
+  ConverseStream is refused at the cap too, and the Product tab's extract counts its stream's tokens, every count of
+  its last event's usage, `count_stream_tokens`), the stream Lambda's and the plan
   step's ConverseStream and Converse (`lambda/stream/src/bedrock/converse-stream.ts`,
   `lambda/stream/src/lib/workspace-token-cap.ts`) and the product-document extractor's image description (its stdlib
   mirror).

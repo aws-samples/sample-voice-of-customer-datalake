@@ -123,6 +123,46 @@ class TestAWorkspaceCall:
         assert table.scan()['Items'] == []
 
 
+class TestAWorkspaceStream:
+    """(8.00.00 review, cdk-iam-09) the product extract's ConverseStream is refused at the cap like a Converse, and its
+    reader adds its tokens (they come in its last event, after the call)."""
+
+    def _stream(self, client: Any) -> Any:
+        return client.converse_stream(modelId=MODEL, messages=[{'role': 'user', 'content': [{'text': 'A question'}]}])
+
+    def test_at_its_cap_a_stream_is_refused_before_bedrock(self, table, client):
+        _used(table, 2000)
+        usage_meter.attribute(WS)
+        with Stubber(client) as stub:
+            stub.add_response('converse_stream', {})   # (queued, so the stubber's own order check lets the call on)
+            with pytest.raises(cap.WorkspaceTokenCapReached):
+                self._stream(client)
+        with pytest.raises(AssertionError, match='1 responses remaining'):
+            stub.assert_no_pending_responses()   # (the model was never asked)
+        assert _day(table)['tokens'] == 2000
+
+    def test_under_its_cap_a_stream_goes_on_to_bedrock(self, table, client):
+        _used(table, 1999)
+        usage_meter.attribute(WS)
+        with Stubber(client) as stub:
+            stub.add_response('converse_stream', {})
+            self._stream(client)
+            stub.assert_no_pending_responses()   # (the model was asked)
+
+    def test_its_tokens_are_added_by_its_reader(self, table):
+        usage_meter.attribute(WS)
+        cap.count_stream_tokens(1600)
+        cap.count_stream_tokens(400)
+        assert _day(table)['tokens'] == 2000
+
+    @pytest.mark.usefixtures('table')
+    def test_the_deployment_s_stream_is_never_counted(self):
+        usage_meter.attribute(None)
+        with patch.object(cap, 'token_day_view', side_effect=AssertionError('read')) as resource:
+            cap.count_stream_tokens(1600)
+        resource.assert_not_called()
+
+
 class TestNeverCapped:
     @pytest.mark.parametrize('attribution', [None, usage_meter.UNATTRIBUTED], ids=['deployment', 'unattributed'])
     def test_the_deployment_s_and_an_unattributed_call_read_and_write_nothing(self, table, client, attribution):

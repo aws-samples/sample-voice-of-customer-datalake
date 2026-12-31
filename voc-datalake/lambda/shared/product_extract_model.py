@@ -247,6 +247,10 @@ def _refusal(reading: _Reading) -> Refusal | None:
                    explanation[:300] if isinstance(explanation, str) and explanation else None)
 
 
+#: Every count of a stream's usage the cap adds (shared/usage_meter.py's line counts the same four).
+_USAGE_COUNTS: Final = ('inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheWriteInputTokens')
+
+
 def _count(usage: Mapping[str, Any] | None, key: str) -> int:
     value = (usage or {}).get(key)
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
@@ -281,7 +285,7 @@ def stream_answer(client: Any, call: ExtractCall, models: Sequence[str], *, dead
     if reading.usage is not None:
         usage_meter.log_stream_usage(invocation_model_id(opened.model_id), OPERATION,
                                      input_tokens=answer.input_tokens, output_tokens=answer.output_tokens)
-        # (8.00.00 review) counted to the workspace's daily cap too, as a metered call's are (the stream is refused at
-        # the cap by the client's hook, shared/workspace_token_cap.py)
-        workspace_token_cap.count_stream_tokens(answer.input_tokens + answer.output_tokens)
+        # (8.00.00 review) counted to the workspace's daily cap too, every count of its usage as a metered call's are
+        # (the stream is refused at the cap by the client's hook, shared/workspace_token_cap.py)
+        workspace_token_cap.count_stream_tokens(sum(_count(reading.usage, name) for name in _USAGE_COUNTS))
     return answer

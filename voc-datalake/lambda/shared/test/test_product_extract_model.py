@@ -177,6 +177,13 @@ class TestTheAnswer:
         assert (answer.input_tokens, answer.output_tokens, answer.effort, answer.structured) == (1200, 340, 'max', True)
         usage.assert_called_once_with(SONNET55, 'ConverseStream', input_tokens=1200, output_tokens=340)
 
+    def test_its_tokens_count_against_the_workspace_s_daily_cap_every_count_of_its_usage(self):
+        """(8.00.00 review, cdk-iam-09) a stream's tokens arrive after the call: the reader adds them to the cap."""
+        usage = {'inputTokens': 1200, 'outputTokens': 340, 'cacheReadInputTokens': 50, 'cacheWriteInputTokens': 10}
+        with patch('shared.product_extract_model.workspace_token_cap.count_stream_tokens') as counted:
+            _ask(FakeBedrock(FakeStream(_events(usage=usage))))
+        counted.assert_called_once_with(1600)
+
     def test_a_refusal_carries_its_category_and_explanation(self):
         details = {'stop_details': {'type': 'refusal', 'category': 'cyber', 'explanation': 'x' * 400}}
         answer, _usage = _ask(FakeBedrock(FakeStream(_events('', 'refusal', details))))
