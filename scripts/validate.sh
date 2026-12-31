@@ -20,7 +20,17 @@
 #   bash scripts/validate.sh --list           print the steps a run takes (lane, groups, name) and exit
 #   bash scripts/validate.sh --pytest-first   run the pytest step alone, then every other lane (for a loaded machine)
 #   bash scripts/validate.sh --dry-run        schedule and report every step with its command replaced by a no-op
-#   bash scripts/validate.sh --failed         only the steps that did not pass in the last run (FAIL, stopped, not-run)
+#   bash scripts/validate.sh --failed         only the steps that did not pass in the last run (FAIL, stopped, not-run), each
+#                                             in incremental mode (below)
+#   bash scripts/validate.sh --incremental    every step, in incremental mode (a local shortcut: never the gate)
+#
+# Incremental mode (8.00.00, local only; docs/coverage-gate.md → Incremental local runs): the pytest steps and the three
+# vitest suites first re-run the tests that failed in the last run (a failure stops the step there), then only the
+# tests a change since the step's last green run reaches, untraced: their coverage gates are not judged and the full
+# run's coverage data is left as it is. CodeQL, the audit synth and the detector tests are skipped while their inputs
+# are as on their last green run. A run without these flags, and CI, runs every step as defined below; locally it also
+# records the tree each of those steps passed on (.cache/validate/incremental, VALIDATE_STATE_DIR) and the suites'
+# junit / JSON reports in its log folder.
 #
 # Groups (used by scripts/validate-affected.sh): python, frontend, cdk, stream = every step of that
 # package; <package>-static = its lint/type/dead-code steps; <package>-tests = its test suite
@@ -103,7 +113,7 @@ export ROOT CDK FRONTEND STREAM KNIP_PROD TSC_CACHE PYTHON_BIN PATH VALIDATE_PYT
 export VALIDATE_ESLINT_CONCURRENCY
 
 # ---- Options ----
-SERIAL=0; FAIL_FAST=1; ONLY=""; LANE_ONLY=""; LIST=0; PYTEST_FIRST=0; DRY_RUN=0; FAILED_ONLY=0
+SERIAL=0; FAIL_FAST=1; ONLY=""; LANE_ONLY=""; LIST=0; PYTEST_FIRST=0; DRY_RUN=0; FAILED_ONLY=0; INCREMENTAL=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --serial) SERIAL=1 ;;
@@ -116,6 +126,7 @@ while [[ $# -gt 0 ]]; do
     --pytest-first) PYTEST_FIRST=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --failed) FAILED_ONLY=1 ;;
+    --incremental) INCREMENTAL=1 ;;
     -h|--help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { print }' "$0"; exit 0 ;;   # the whole header comment
     *) printf 'validate: unknown option %s (see --help)\n' "$1" >&2; exit 2 ;;
   esac
@@ -224,7 +235,7 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/pytest-suite.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs scripts/dev-npm.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/pytest-suite.test.mjs scripts/incremental.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs scripts/dev-npm.test.mjs'
 # Secrets in the working tree (.gitleaks.toml: default rules + the platform's token formats, build
 # output and dependencies allowlisted by path; .gitleaksignore for reviewed fingerprints).
 def lint repo                               "gitleaks: working tree"             'cd "$ROOT" && bash scripts/gitleaks-tree.sh'
@@ -393,22 +404,33 @@ fi
 # fix did not touch them: the full run before the push is still the gate.
 LOG_ROOT="${VALIDATE_LOG_ROOT:-$ROOT/.cache/validate/logs}"
 RERUN=""
-if [[ "$FAILED_ONLY" -eq 1 ]]; then
-  # A dry run (marker file `dry-run`) never counts; an interrupted run writes no timings.tsv, so the run before it
-  # is used, and the banner below names it and its age.
-  LAST_RUN=""
+INCR_KEEP_FULL=""   # steps an incremental run still runs in full (the shards a failed combine needs)
+# The newest earlier real run (a dry run, marker file `dry-run`, never counts, outside a dry run itself): --failed's
+# scope, and in incremental mode the junit / JSON reports whose failed tests run first. An interrupted run writes no
+# timings.tsv, so the run before it is used.
+newest_run() {
+  local t
   while IFS= read -r t; do
     [[ -e "${t%/timings.tsv}/dry-run" && "$DRY_RUN" -eq 0 ]] && continue
-    LAST_RUN="${t%/timings.tsv}"; break
+    printf '%s' "${t%/timings.tsv}"; return 0
   done < <(ls -1t "$LOG_ROOT"/*/timings.tsv 2>/dev/null || true)
+}
+LAST_RUN=""
+[[ "$FAILED_ONLY" -eq 1 || "$INCREMENTAL" -eq 1 ]] && LAST_RUN="$(newest_run)"
+if [[ "$FAILED_ONLY" -eq 1 ]]; then
+  # the banner below names the run and its age.
   if [[ -z "$LAST_RUN" ]]; then
     printf 'validate: --failed needs an earlier run (none under %s)\n' "$LOG_ROOT" >&2; exit 2
   fi
-  RERUN="$(awk -F'\t' '$1 != "ok" { print $4 }' "$LAST_RUN/timings.tsv")"
+  # A step skipped as unchanged (incremental mode) passed as far as this re-run is concerned.
+  RERUN="$(awk -F'\t' '$1 != "ok" && $1 != "skipped" { print $4 }' "$LAST_RUN/timings.tsv")"
   # (8.00.00) The combine judges only data both shards stamped with the tree now (scripts/pytest-suite.sh): re-running
-  # it re-runs both shards first, so a fix never meets a shard's data of before it.
-  if grep -qxF "pytest: coverage (shards combined)" <<<"$RERUN"; then
+  # it after it failed itself (its coverage gate) re-runs both shards first, in full, so a fix never meets a shard's
+  # data of before it. After a failed shard only that shard re-runs (its failed tests, then the affected ones), and the
+  # combine judges only when both shards' data is of this tree.
+  if grep -qxF "pytest: coverage (shards combined)" <<<"$RERUN" && ! grep -qE '^pytest: shard [12]/2$' <<<"$RERUN"; then
     RERUN="$(printf '%s\n' "$RERUN" "pytest: shard 1/2" "pytest: shard 2/2" | awk '!seen[$0]++')"
+    INCR_KEEP_FULL=$'pytest: shard 1/2\npytest: shard 2/2'
   fi
   if [[ -z "$RERUN" ]]; then
     printf 'validate: every step of the last run (%s) passed; nothing to re-run\n' "$LAST_RUN"; exit 0
@@ -456,6 +478,45 @@ fi
 FIRST_LANE=first
 if [[ "$PYTEST_FIRST" -eq 1 ]]; then
   for i in "${!S_NAME[@]}"; do [[ "${S_NAME[$i]}" == pytest ]] && S_LANE[$i]="$FIRST_LANE"; done
+fi
+# ---- Incremental mode (8.00.00; scripts/lib/incremental.sh) ----
+# --failed and --incremental: the test steps get their incremental commands (failed tests first, then the affected ones,
+# untraced); S_FULL keeps each step's full command for the fallbacks (no green run yet, a setting every test reads). A
+# run without them (VALIDATE_MODE=full) keeps every command; locally a vitest suite also writes its JSON report. The
+# state is recorded locally only: never on CI, and in a dry run only into a VALIDATE_STATE_DIR given by hand (tests).
+# shellcheck source=lib/incremental.sh
+. "$ROOT/scripts/lib/incremental.sh"
+VALIDATE_MODE=full
+[[ "$INCREMENTAL" -eq 1 ]] && VALIDATE_MODE=incremental
+[[ "$FAILED_ONLY" -eq 1 ]] && VALIDATE_MODE=failed
+INCR_RECORD=0
+if [[ -z "${GITHUB_ACTIONS:-}" ]]; then
+  if [[ "$DRY_RUN" -eq 0 ]]; then INCR_RECORD=1
+  # A dry run's no-op steps "pass" on any tree: it records only into a folder a test names, never the real state.
+  elif [[ -n "${VALIDATE_DRY_RUN_STATE:-}" ]]; then INCR_RECORD=1; VALIDATE_STATE_DIR="$VALIDATE_DRY_RUN_STATE"
+  fi
+fi
+VALIDATE_STATE_DIR="${VALIDATE_STATE_DIR:-$ROOT/.cache/validate/incremental}"
+VALIDATE_LAST_RUN="$LAST_RUN"
+export VALIDATE_MODE VALIDATE_STATE_DIR VALIDATE_LAST_RUN
+S_FULL=(); S_DEF=("${S_CMD[@]}")
+for i in "${!S_CMD[@]}"; do
+  S_FULL[$i]="$(incr_full_command "${S_NAME[$i]}" "${S_CMD[$i]}")"
+  if [[ "$VALIDATE_MODE" == full ]] || grep -qxF "${S_NAME[$i]}" <<<"$INCR_KEEP_FULL"; then
+    S_CMD[$i]="${S_FULL[$i]}"
+  else
+    S_CMD[$i]="$(incr_command "${S_NAME[$i]}" "${S_CMD[$i]}")"
+  fi
+done
+# VALIDATE_LIST_COMMANDS=defined|effective: print each selected step's command as defined above, or as this run would
+# run it, `name<TAB>command`, and exit (scripts/validate.test.mjs holds a run without the flags to its defined commands).
+if [[ -n "${VALIDATE_LIST_COMMANDS:-}" ]]; then
+  for i in "${!S_NAME[@]}"; do
+    selected "$i" || continue
+    if [[ "$VALIDATE_LIST_COMMANDS" == defined ]]; then printf '%s\t%s\n' "${S_NAME[$i]}" "${S_DEF[$i]}"
+    else printf '%s\t%s\n' "${S_NAME[$i]}" "${S_CMD[$i]}"; fi
+  done
+  exit 0
 fi
 # --dry-run: the same scheduling, lanes and report, with every command replaced by a no-op (tests the runner).
 # VALIDATE_DRY_RUN_FAIL=<step name> makes that one step exit 1 instead, so a test can drive the failure paths.
@@ -521,22 +582,51 @@ STARTED="$LOG_DIR/started.tsv"   # index
 : > "$RESULTS"; : > "$STARTED"
 step_log() { printf '%s/%02d-%s.log' "$LOG_DIR" "$1" "$(printf '%s' "${S_NAME[$1]}" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//')"; }
 exec 3>&1   # progress lines go to the console from every lane
+SKIPPED="$LOG_DIR/skipped.tsv"   # index: a step skipped as unchanged (incremental mode)
+: > "$SKIPPED"
+INCR_MJS_CLI="$ROOT/scripts/lib/incremental.mjs"
+last_status() {  # step name -> its status in the last run (FAIL, ok, stopped, not-run, skipped; empty when absent)
+  [[ -n "$LAST_RUN" && -f "$LAST_RUN/timings.tsv" ]] || return 0
+  awk -F'\t' -v n="$1" '$4 == n { print $1; exit }' "$LAST_RUN/timings.tsv"
+}
 
 run_step() {  # lane label, step index -> the step's exit code; its result line in $RESULTS
-  local lane="$1" i="$2" rc t0 dur
+  local lane="$1" i="$2" rc t0 dur tree="" note since extra=""
+  note="$(printf '%s/%02d.note' "$LOG_DIR" "$i")"
   printf '%s\n' "$i" >> "$STARTED"
+  # The tree the step runs on (before it starts: what it tests), for its green record and an incremental selection.
+  if [[ "$INCR_RECORD" -eq 1 ]] && incr_is_tracked "${S_NAME[$i]}"; then
+    tree="$(printf '%s/.tree-%02d.tsv' "$LOG_DIR" "$i")"
+    node "$INCR_MJS_CLI" manifest "$ROOT" "$tree" 2>/dev/null || tree=""
+    if incr_is_skippable "${S_NAME[$i]}"; then extra="$(incr_extra "${S_NAME[$i]}")"; fi
+  fi
+  if [[ "$VALIDATE_MODE" != full && -n "$tree" ]] && incr_is_skippable "${S_NAME[$i]}" \
+    && since="$(node "$INCR_MJS_CLI" unchanged "$VALIDATE_STATE_DIR" "${S_NAME[$i]}" "$tree" "$extra")"; then
+    printf 'skipped: its inputs are as on its last green run (%s)\n' "$since" > "$(step_log "$i")"
+    printf '%s\n' "$i" >> "$SKIPPED"
+    printf '%s\t0\t0\n' "$i" >> "$RESULTS"
+    printf '%s  [%-6s] skip   %s (unchanged since %s)\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" "$(basename "$since")" >&3
+    return 0
+  fi
   printf '%s  [%-6s] start  %s\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" >&3
   t0=$(date +%s)
   rc=0
-  VALIDATE_STEP="${S_NAME[$i]}" bash -euo pipefail -c "${S_CMD[$i]}" > "$(step_log "$i")" 2>&1 < /dev/null || rc=$?
+  VALIDATE_STEP="${S_NAME[$i]}" VALIDATE_STEP_MANIFEST="$tree" VALIDATE_STEP_NOTE="$note" \
+    VALIDATE_STEP_FULL_CMD="${S_FULL[$i]}" VALIDATE_STEP_LAST_STATUS="$(last_status "${S_NAME[$i]}")" \
+    bash -euo pipefail -c "${S_CMD[$i]}" > "$(step_log "$i")" 2>&1 < /dev/null || rc=$?
   dur=$(( $(date +%s) - t0 ))
   printf '%s\t%s\t%s\n' "$i" "$rc" "$dur" >> "$RESULTS"
   if [[ "$rc" -ne 0 ]]; then
-    printf '%s  [%-6s] FAIL   %s (%ss, exit %s)\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" "$dur" "$rc" >&3
+    printf '%s  [%-6s] FAIL   %s (%ss, exit %s)%s\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" "$dur" "$rc" "$(note_of "$note")" >&3
     return "$rc"
   fi
-  printf '%s  [%-6s] ok     %s (%ss)\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" "$dur" >&3
+  if [[ -n "$tree" ]]; then   # it passed on that tree
+    node "$INCR_MJS_CLI" record "$VALIDATE_STATE_DIR" "${S_NAME[$i]}" "$tree" "$LOG_DIR" "$extra" >/dev/null 2>&1 || true
+    if [[ "$VALIDATE_MODE" == full ]]; then VALIDATE_RUN="$LOG_DIR" incr_record_counts "${S_NAME[$i]}" || true; fi
+  fi
+  printf '%s  [%-6s] ok     %s (%ss)%s\n' "$(date +%T)" "$lane" "${S_NAME[$i]}" "$dur" "$(note_of "$note")" >&3
 }
+note_of() { [[ -s "$1" ]] && printf ' — %s' "$(head -n 1 "$1")" || true; }
 run_lane() {
   local lane="$1" i
   for i in "${!S_NAME[@]}"; do
@@ -711,7 +801,8 @@ for i in "${!S_NAME[@]}"; do
   r="$(result_of "$i")"
   if [[ -n "$r" ]]; then
     rc="${r%%$'\t'*}"; dur="${r##*$'\t'}"
-    if [[ "$rc" -eq 0 ]]; then status=ok
+    if [[ "$rc" -eq 0 ]] && grep -qx "$i" "$SKIPPED"; then status=skipped
+    elif [[ "$rc" -eq 0 ]]; then status=ok
     elif [[ "$STOPPED" -eq 1 && "$i" != "$STOP_CAUSE" && ( "$rc" -eq 143 || "$rc" -eq 137 ) ]]; then status=stopped
     else status=FAIL
     fi
@@ -727,6 +818,18 @@ printf '%-8s %6s  wall clock\n' total "$TOTAL"
 PRUNED="$(awk '/graduated row\(s\) from/ { keep = 1; print; next } keep && /^  / { print; next } { keep = 0 }' "$LOG_DIR"/*.log 2>/dev/null || true)"
 if [[ -n "$PRUNED" ]]; then
   printf '\nvalidate: COMMIT the pruned coverage baseline (CI fails without it):\n%s\n' "$PRUNED"
+fi
+# Incremental mode: what each test step ran, what was skipped, and that this was not the gate.
+if [[ "$VALIDATE_MODE" != full ]]; then
+  printf '\nvalidate: incremental (%s):\n' "$([[ "$VALIDATE_MODE" == failed ]] && echo "--failed" || echo "--incremental")"
+  for i in "${!S_NAME[@]}"; do
+    selected "$i" || continue
+    n="$(printf '%s/%02d.note' "$LOG_DIR" "$i")"
+    if [[ -s "$n" ]]; then printf '  %s: %s\n' "${S_NAME[$i]}" "$(head -n 1 "$n")"
+    elif grep -qx "$i" "$SKIPPED"; then printf '  %s: skipped (%s)\n' "${S_NAME[$i]}" "$(head -n 1 "$(step_log "$i")")"
+    fi
+  done
+  printf 'validate: incremental: run the full gate (CI does) before merging\n'
 fi
 
 if [[ "$FAILED" -ne 0 ]]; then
