@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 from jobs.retention import handler, support_audit_ids
 from jobs.retention.test.conftest import erasure_job, erasure_rows
@@ -80,6 +81,31 @@ def test_the_deployments_erasure_replaces_the_derived_id_in_every_scopes_record_
     assert {stone['feature_request_id'] for stone in stones} == {REQUEST}
     job, audit = erasure_rows(aws, JOB_ID)
     assert (job['audit_ids_replaced'], audit['audit_ids_replaced']) == (2, 2)
+
+
+def test_a_copy_whose_update_failed_is_replaced_by_the_rerun(aws, worker_context, monkeypatch):
+    """8.00.00 review (retention-05): the workspace's copy is updated before the deployment's record, which marks the
+    record done; a first run that fails at the copy leaves both naming the id, so the rerun replaces both."""
+    _list_workspace(aws, WS, 'Acme')
+    row = _record(aws, '2026-11-01T10:00:00#b', ERASED, WS)
+    real = support_audit_ids.SupportAuditIds._update
+    failed: list[str] = []
+
+    def update_failing_the_copy_once(self, table, key, old, ref):
+        if str(key['pk']).startswith('AUDIT#WS#') and not failed:
+            failed.append(key['pk'])
+            raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, 'UpdateItem')
+        return real(self, table, key, old, ref)
+
+    monkeypatch.setattr(support_audit_ids.SupportAuditIds, '_update', update_failing_the_copy_once)
+    first = handler.handle_event(erasure_job(aws, JOB_ID, 'email', ERASED, legal_basis=BASIS), worker_context)
+    assert first['status'] == 'failed'
+    # the admin's rerun: the same job queued again
+    second = handler.handle_event(erasure_job(aws, JOB_ID, 'email', ERASED, legal_basis=BASIS), worker_context)
+    assert second['status'] == 'completed', second
+    old = support_id_for(REQUEST, ERASED)
+    assert old not in str(_stored(aws, row))
+    assert old not in str(_twin(aws, row))
 
 
 def test_a_run_again_replaces_nothing_twice(aws, worker_context):

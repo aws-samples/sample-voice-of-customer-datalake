@@ -117,12 +117,13 @@ class SupportAuditIds:
         if scope is not None:
             exports.note_workspace(self._run, scope, self._aggregates)
         self._tombstone(request_id, ref, scope)
-        if not self._update(self._requests.table, {'pk': AUDIT_PK, 'sk': str(row['sk'])}, old, ref):
-            return
-        workspaces.count(self._run, AUDIT_IDS_REPLACED_COUNTER)
+        # The workspace's copy first (8.00.00 review): the deployment's record, once replaced, is no longer read, so a
+        # copy left after it would keep the id for good; a copy replaced already is a failed condition, read as done.
         twin = workspace_twin(row) if scope is not None and self._workspaces is not None else None
         if twin is not None:
             self._update(self._workspaces, {'pk': twin['pk'], 'sk': twin['sk']}, old, ref)
+        if self._update(self._requests.table, {'pk': AUDIT_PK, 'sk': str(row['sk'])}, old, ref):
+            workspaces.count(self._run, AUDIT_IDS_REPLACED_COUNTER)
 
     def _tombstone(self, request_id: str, ref: str, scope: WorkspaceScope | None) -> None:
         """The replacement's record, put only if new (a retry of the same job finds the first)."""
