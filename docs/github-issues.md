@@ -200,8 +200,9 @@ for each one the installation that covers it, and one installation token per ins
 code or write anything (the App itself may: its key never leaves the token function and the broker). The run reads
 each repository with its installation's token, skips one no installation covers (logged: "not covered by the GitHub
 App's installation"), and revokes every token when it ends (`DELETE /installation/token`). A token function that
-refuses or cannot be reached fetches nothing (`GitHubAppSignInFailed`); without the engineering agents a source naming
-an App fetches nothing either. Inside a workspace the card offers the workspace's own Apps (8.00.00: its GitHub
+refuses or cannot be reached fails the run (`GitHubAppSignInFailed`, counted by the circuit breaker, the run row
+`error`), and so does a source naming an App without the engineering agents: nothing is fetched, and the failure shows
+(8.00.00; before, the run ended `completed` with 0 items). Inside a workspace the card offers the workspace's own Apps (8.00.00: its GitHub
 connections, read with its `X-Workspace-Id`), and its run names its workspace to the token function, which mints only
 for an App of that workspace (its `CONNECTIONS#<ws>` / `GITHUB_APP#<id>` row, the key from the workspace's own
 parameters: `lambda/engineering/connectors/app_tokens.py` `app_belongs_to`; D8, no workspace signs in with another's

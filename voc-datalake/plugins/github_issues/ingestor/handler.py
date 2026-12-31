@@ -77,6 +77,10 @@ def _lambda_client():
                                                 retries={"total_max_attempts": 1}))
 
 
+class GitHubAppSignInFailed(RuntimeError):
+    """The run's GitHub App could not sign in (no token function, or its refusal): the run ends ``error``."""
+
+
 def _app_tokens(function: str, app_id: str, repos: tuple[str, ...], workspace_id: str | None = None) -> dict | None:
     """The token function's ``issues_token`` answer, or None when it refused or could not be reached (logged by kind,
     never with a token). ``workspace_id``: a workspace's run's (8.00.00), which signs in with that workspace's own App
@@ -199,14 +203,15 @@ class GitHubIssuesIngestor(BaseIngestor):
         return [(GitHubClient(self._token, deadline=self._deadline), self.config.repos)]
 
     def _app_sign_in(self, app_id: str) -> list[tuple[GitHubClient, tuple[str, ...]]]:
+        """The App's clients; ``GitHubAppSignInFailed`` when the run cannot sign in (8.00.00 review: it ended
+        ``completed`` with 0 items and the circuit breaker counted a success, so a refused App failed silently)."""
         function = os.environ.get(APP_TOKENS_FUNCTION_ENV, "")
         if not function:
-            logger.warning("github_issues: signing in with a GitHub App needs the engineering agents; nothing fetched")
-            return []
+            raise GitHubAppSignInFailed("signing in with a GitHub App needs the engineering agents")
         answer = _app_tokens(function, app_id, self.config.repos, None if self.scope is None else self.scope.ws)
         if answer is None:
             metrics.add_metric(name="GitHubAppSignInFailed", unit="Count", value=1)
-            return []
+            raise GitHubAppSignInFailed("the GitHub App's tokens were refused (an App this scope did not connect?)")
         clients = []
         listed = answer.get("tokens")
         for entry in listed if isinstance(listed, list) else []:

@@ -105,14 +105,18 @@ def test_anything_but_an_apps_id_is_the_token(monkeypatch, app_id):
 
 
 @pytest.mark.parametrize("environment", [{}, {handler.APP_TOKENS_FUNCTION_ENV: FUNCTION}])
-def test_without_the_token_function_or_its_answer_nothing_is_fetched(monkeypatch, revoked, environment):
+def test_without_the_token_function_or_its_answer_the_run_fails_and_fetches_nothing(monkeypatch, revoked,
+                                                                                     environment):
+    """8.00.00 review (ingestion-plugins-04): it ended completed with 0 items, the breaker counting a success, so a
+    workspace admin whose App the token function refused saw every run succeed."""
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
     github = FakeGitHub({})
     with patch.object(handler, "_app_tokens", return_value=None), \
-            ingestor_with(github, WatermarkTable(), scope=None, github_app_id=APP_ID) as ingestor:
-        result = ingestor.run()
-    assert (github.calls, result["items_processed"], revoked) == ([], 0, [])
+            ingestor_with(github, WatermarkTable(), scope=None, github_app_id=APP_ID) as ingestor, \
+            pytest.raises(handler.GitHubAppSignInFailed):
+        ingestor.run()
+    assert (github.calls, revoked) == ([], [])
 
 
 def lambda_client(payload: object, function_error: str | None = None) -> MagicMock:

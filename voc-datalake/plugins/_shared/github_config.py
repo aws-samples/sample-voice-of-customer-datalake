@@ -13,9 +13,10 @@ writes every manifest field there):
 * ``exclude_associations`` (optional): comma-separated GitHub author
   associations (``OWNER, MEMBER, COLLABORATOR``) whose issues and comments are
   not customer voice;
-* ``github_app_id`` (optional, 7.45.00): one of the deployment's GitHub Apps
-  (Agents → Connections), which a deployment-wide run signs in with instead of
-  ``token``, and whose webhook secret checks the App's deliveries. Anything
+* ``github_app_id`` (optional, 7.45.00): a GitHub App of the run's scope
+  (Agents → Connections: a workspace's run its workspace's, a deployment-wide run
+  the deployment's, 8.00.00), which the run signs in with instead of ``token``
+  (a refused sign-in fails the run), and whose webhook secret checks the App's deliveries. Anything
   but an App's id (digits, as ``none`` the Settings page saves to clear it) is no
   App: the token, and the repository webhook's secret, as before.
 """
