@@ -113,7 +113,8 @@ before deploying over 7.09.05 or earlier.
   bill.
 - **A daily token cap per workspace**, `-c workspaceDailyTokens=<n>`, off by default and with no fixed cost
   ([multi-workspace.md](docs/multi-workspace.md#a-daily-token-cap-per-workspace)): once a workspace has used `n` tokens
-  in the UTC day its Bedrock calls are refused (429 `workspace_token_cap`, and the assistant says so). The deployment's
+  in the UTC day its Bedrock calls are refused (429 `workspace_token_cap`, and the assistant says so), a streamed call
+  too: the Product tab's extract is refused once the day is used up, and its stream's tokens count. The deployment's
   own calls are never capped.
 - **The migration into `default`** ([multi-workspace.md → The migration into default](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4)):
   operator scripts in `voc-datalake/scripts/workspaces/` move an existing deployment's own data into a workspace named
@@ -600,6 +601,19 @@ before deploying over 7.09.05 or earlier.
   a document step's whole prompt (its retries and continuations read it from the cache), the documents the writing
   steps of one PR/FAQ or PRD share, the artifact every persona of an agent's review panel reads, and the assistant's
   tool results from its second tool round on. Claude 4+ models only, at most four cache points per request.
+- The cut-over report of the migration into `default` names the members the delta settled by sub; it is personal data,
+  the operator's to delete once read ([multi-workspace.md](docs/multi-workspace.md)).
+- The import wizard takes a reviews or tickets file up to 4 MB (was 10 MB, which one import request could not carry),
+  and Confirm says when a file is still too large once sent. After a failed survey import, Back then Continue resumes
+  into the same imported form instead of making a second one ([import-wizard.md](docs/import-wizard.md)).
+- Operator scripts: `remove_orphan_ballots.py` and `move_ballots.py` with `--workspace … --apply`, and
+  `delete_retired_tokens.py` when it finds a workspace's row, need `--workspaces-table` (or `WORKSPACES_TABLE`), so
+  each delete record is copied into the workspace's own audit; `backfill_conversants.py` takes `--workspaces-table`
+  (else the core stack's table) and leaves a workspace that is not active alone.
+- The engineering reviewers' `aws-security` checklist accepts the `DefaultPolicy` that CDK grant methods generate and
+  refuses only hand-written inline policy documents; the agents' serverless guidance prices SnapStart and keep-warm
+  pings as standing costs (opt-in behind a flag, tenet 7), and the CI templates they compare against grant only
+  `contents: read` and check a pull request's commits against its base on a full checkout.
 
 ### Deprecated
 
@@ -632,7 +646,7 @@ before deploying over 7.09.05 or earlier.
 - **A project's delete removes its review links and their comment threads**, each recorded; before, both outlived the
   project ([document-review.md](docs/document-review.md)).
 - **Alerting's alarms read the deployment's `Deployment` dimension** beside the service, so two deployments in one
-  account and region no longer fire each other's alarms.
+  account and region no longer fire each other's alarms; the aggregates-mismatch metric and its alarm carry it too.
 - **The assistant offers the participants tools only to administrators** ([participants.md](docs/participants.md));
   before, anyone else got tools that could only answer 403.
 - **A fresh install of VocApiStack no longer fails on API Gateway's throttle**: the public routes' request models are
@@ -740,8 +754,9 @@ before deploying over 7.09.05 or earlier.
 - An S3 import in a workspace (a source folder, an upload link, a reprocess) needs the `s3_import` plugin enabled
   there (409 otherwise).
 - A workspace's admin can delete a Prioritization row whose project was deleted.
-- The engineering setup guide answers 409 `moved_into_default` for the deployment's once its engineering agents moved
-  into default, as every other engineering route does.
+- The engineering setup guide, and `GET`/`PUT /agents/engineering/settings` for a request naming no workspace,
+  answer 409 `moved_into_default` once the deployment's engineering agents moved into default, as every other
+  engineering route does.
 - The feedback re-key script (`scripts/retention/rekey_feedback.py --apply`) no longer reports the copies it has just
   written as copies "from earlier runs": its line names them as this run's.
 - **The S3 import in a workspace** works in every workspace while the deployment enables the `s3_import` plugin: it
@@ -756,6 +771,158 @@ before deploying over 7.09.05 or earlier.
 - **An agent that runs again in the same project reuses its personas** instead of adding more: when the project holds
   the persona step's number, the step makes none ("Reused N persona(s)" in the run's journal); with fewer it makes only
   the missing ones. A step param `fresh_panel: true` generates a whole new panel.
+- An erasure by email of a person whose account was deleted and re-created no longer fails at the board ballots phase:
+  every account the address names is carried and erased.
+- An erasure's whole-file rewrite leaves out a record only when the erased author, source id or CSV row id is in that
+  field's own column, so a rating or another column equal to the value no longer drops other customers' rows; a
+  rewrite cut after its new version was written finishes on the repeat instead of listing the file for review
+  ([source-policies.md](docs/source-policies.md#whole-files)).
+- An erasure finds the address in research notes, Library items and product documents by the shared boundary rule,
+  never as part of another address.
+- A rerun of an erasure that meets its own earlier re-key of a +1 the person gave again re-keys the new +1 instead of
+  failing `SupportKeptChanging`; a +1 delete record's workspace copy is replaced before the deployment's record, so a
+  rerun after a failed copy still reaches it.
+- Migration: M3's `resume` of a step 7 that already began goes on to the close instead of refusing
+  `last_check_refused` forever; step 7's tokens last check walks with the routes' own page cap (`--max-pages`), so a
+  large deployment's check can finish; M3's delta checks that every passage row of a gone Library item is the
+  migration's own copy before deleting any; M3's apply removes the pending tombstone of a copy whose source came back;
+  M4's rollback finds an erasure's record of a review link made since 8.00.00 instead of stopping `link_copy_changed`;
+  a refused reviewed dry run leaves no orphan report or `.sha256` file; copy steps that stop on an object keep the
+  object engine's own reason ([multi-workspace.md](docs/multi-workspace.md)).
+- `replay_stream_failures.py` counts a message it could not release and always prints its summary;
+  `enable_all_plugins` skips deployment-only plugins and paused trials and reports a refused pair instead of stopping.
+- A persona, research or agent read scoped to subcategories reads those subcategories' reviews.
+- A category reprocess job that hands over writes its change comparison first, so no rewritten review is missing from
+  it, and the comparison stops listing at about 300 KB, so long labels never stop the job.
+- A review-basis metrics read with a source, channel, urgent or facet filter, or by a caller restricted to some
+  categories or sources, walks the processing days with the filter pushed down, so a small source is no longer
+  undercounted; the review-date read stops on the request's time budget instead of timing out
+  ([categories.md](docs/categories.md)).
+- The adoption rollup checks its deadline before the conversation counts and the agent runs, so a long scope is cut
+  short and handed over instead of timing out with nothing written ([leadership-view.md](docs/leadership-view.md)).
+- A Radar review that still owes its PII check or its enrichment after an outage is retried and dead-lettered
+  (`RadarPendingRefused`), never stored pattern-redacted or unenriched for good: redrive the processing DLQ once the
+  outage is over ([radar.md](docs/radar.md)). Radar's compare and page, for a caller whose source access hides one of
+  your sources, read their categories concurrently, so a large taxonomy stays inside the route's time limit.
+- A review lookup no longer reads every DynamoDB validation error as a missing index (which answered 404).
+- A late upload into a workspace whose delete runs to its end in one invocation is swept too, never left in the import
+  bucket (D5; [multi-workspace.md](docs/multi-workspace.md)).
+- Renaming a workspace that the deployment's move has not opened yet answers a 409 that says so and writes no audit
+  row, instead of "reload and try again" forever.
+- The model's name and address pass (`pii_llm`) replaces whole words only: a short name no longer cuts other words
+  such as "Analysis" ([source-policies.md](docs/source-policies.md)).
+- The import wizard refuses a workbook whose rows would pass the response limit (`table_too_large`: save it as CSV)
+  instead of failing with a bare gateway error ([import-wizard.md](docs/import-wizard.md)).
+- A GitHub Issues run whose GitHub App cannot sign in (no engineering agents, or an App its scope did not connect)
+  fails and counts toward the circuit breaker instead of ending "completed" with nothing read; a breaker trip leaves
+  the schedule as it is, and the setup card says a run signs in with its own scope's App
+  ([github-issues.md](docs/github-issues.md)).
+- A survey import into an imported form fails before writing anything when the processing queue is not configured,
+  instead of reporting every row imported; an imported form keeps its answered questions locked even when the import's
+  mark was lost.
+- Putting a form live in a workspace answers the saved form as stored, so the editor's next save is no longer refused
+  as "changed by someone else"; deleting an unknown form id answers 404 "Form not found" in either scope.
+- Deleting a feature request (or its board) removes the raw copies of every +1 it deletes, also past 2,000 +1s or one
+  given during the delete (D5; [feature-requests.md](docs/feature-requests.md)).
+- A form's AI summary reads each response once across its pages, so one arriving while it reads no longer fails it,
+  and a temporary read failure says "try again" instead of "The form was deleted"
+  ([feedback-forms.md](docs/feedback-forms.md)).
+- The embeddable feedback widget never draws a form the page destroyed, or a second form after a new `init`, when a
+  config read it was retrying answers late ([feedback-forms.md](docs/feedback-forms.md)).
+- The AI judge waits for a person when it cannot read the run's documents or journal (the projects Lambda unreachable
+  or timed out), instead of failing the run, and reads the newest 500 journal events of a long run
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- The Agents API starts in a deployment built with `-c engineeringAgents=false` (the judgement routes no longer import
+  the engineering package at load).
+- A workspace's engineering agents start runs from GitHub issues again (the issue claim is written with the run in the
+  workspace).
+- A PR/FAQ, PRD or research step on imported or copied personas with no evidence carries the "personas without
+  evidence" warning again.
+- The agent decision email checks who the run is for before reading their account, and counts the people it could not
+  reach before its timeout (`out_of_time`).
+- An engineering agent with no daily cap of its own is skipped as `daily_cap` once it ran today (its default, one a
+  day), instead of reading the repository on every tick.
+- `GET /agents/engineering/knowledge/<connection>` says `truncated: true` when a connection has more than 5,000 pack
+  rows.
+- A plan's end is retried when an approval of the same person's next plan writes their plan slots at the same moment,
+  so the plan no longer stays running and holding a slot.
+- A workflow whose assertion names a check that is not text is refused with a 400 naming the rule (it was a 500); a
+  change of an engineering flow's inputs shows in the save preview's diff.
+- Deleting a composed Prioritization row no longer reads the whole board (it failed on a large board).
+- Merging documents reads every page of a large project (selected documents past the first 1 MB were dropped).
+- A product source deleted while Extract runs is skipped instead of failing the extract.
+- Project → Validate: "Read criteria from the PRD" no longer overwrites criteria someone saved while it ran (unless
+  asked to replace them); a malformed AI answer (an id that is not text) no longer fails the plan or the synthetic
+  run; saving the criteria no longer throws away the card's unsaved tasks, nor the other way round.
+- A voice interview whose save meets a passing AWS fault is kept and saved on the next read, never deleted, and a
+  transcript part that cannot be read is never dropped ([voice-personas.md](docs/voice-personas.md)).
+- A persona focus group in a workspace at its daily token cap ends with the cap's message instead of a "finished"
+  group with no answers.
+- Deleting a user no longer removes their workspace memberships when the delete then fails (the address is remembered
+  first).
+- OAuth sign-ins (Kiro and other MCP clients) no longer show as personal tokens on the Connect page or count against
+  the 10 active tokens.
+- A source-profiles save that meets another admin's save says which changed (the default PII policy or the profiles).
+- Turning the morning brief's email off in one workspace while turning it on in another no longer leaves the second
+  without email.
+- Home's "Create a feedback form" step is no longer ticked by an AI form draft that was never saved.
+- With `-c protectData=false`, the deployment's Radar Exa key is deleted only while VocProcessingStack itself is being
+  deleted, never on the rollback of a failed update ([radar.md](docs/radar.md)).
+- With the administrators' hard cap on, a person's Restart or Resume of an engineering run is capped at what is left
+  of the flow's month and holds it, as a first start does (a flow with nothing left starts no child), and a raise of a
+  run's cost cap counts the flow's other live runs' holds and raises the run's own hold in the same transaction; the
+  ceiling is read on the month the run's start held in.
+- Engineering readiness refuses Enable for a GitLab connection whose project access token expired, and its hard-cap
+  check counts what the flow's live runs hold, as a start does.
+- An MCP client's engineering run requests keep to their caps (3 a token, 20 in all) and are asked once per Run now,
+  also when two are asked at the same moment or more than 100 were asked in a day: the later one is declined, saying
+  why ([mcp.md](docs/mcp.md)).
+- A connection's own benchmark cases keep to 200 per connection, retired ones included, so their list is always whole
+  and a retirement never answers 404 for a stored case; a case holding a lone surrogate is refused with a 400. A skill
+  benchmark whose result reads but which the gate cannot decide books its tokens to the run's Learn spend.
+- A repository's go.mod and pom.xml are read in linear time, and workspace member and CODEOWNERS globs are matched a
+  path segment at a time, so a hostile file or pattern can no longer hang the impact and layout reads; a malformed
+  gate, triage or tenets record no longer stops a step's assertions from being recorded; a cross-run Learn pass that
+  fails after its week's claim records the week as failed, saying why.
+- A retried engineering start whose read of the starter's way of working fails is refused, saying so, and leaves the
+  live run alone (it moved an active run with a working coordinator to a person).
+- An engineering session's status file with a token count off its shape (a string, a float, a negative, Infinity)
+  reads that count as 0, instead of failing the runner's status read and, three in a row, the session.
+- A Kiro engineering session nudged once is nudged again, not ended, at a later turn end once it has called a tool or
+  been steered or continued since, as the Converse loop is.
+- An administrator's rollback of an engineering skill that committed is answered as done even when the version it
+  replaced cannot be read for its announcement (its reason says so), instead of an error that a retry met with 409.
+- An engineering agent's start whose invoke fails in the Lambda service (a `ServiceException`, or any error but a
+  refusal before the function runs) keeps the run open and its lock held, as a timeout does, so a trigger can no
+  longer start a second run beside a live one.
+- Agents → Automations → Set up (Fix on "Can't run"): an automation whose repository connection was removed starts
+  from a connection it can use, so Save no longer sends the removed one again.
+- Signing in after the deployment's API endpoint changed (a replaced VocApiStack) no longer signs the person out in a
+  loop: the saved browser config takes `config.json`'s endpoint again.
+- A workspace's admins, and platform admins who entered a workspace with an editor or viewer membership, see what the
+  server lets them do: Leadership, the Library's writes, Describe your form, a drafted form card, deleting a
+  participant list, a person's erasure, Build from this PRD, and Administration → Sources' connection settings and
+  Reset follow the role the API applies, and a refused save is said.
+- Projects → Compare and merge keeps the dialog open and marks a ticked change that no longer fits as a conflict,
+  instead of dropping it silently.
+- Links in assistant answers, a run's pull request and a docs pull request are clickable only for safe addresses (a
+  `/\t/host` link is no longer taken for an in-app page; the pull request links need http(s)).
+- Administration → Sources: retention windows saved before a failed profile save are no longer reverted; the
+  deployment's erasure, run inside a workspace, warns by the deployment's schedules.
+- Agents: Save in the leave-page prompt explains why a shared flow cannot be saved there; the Set up drawer saves its
+  own flow's budget and names the Flows page for a shared one; a run's layout survives switching runs; a token go is
+  offered only when one token matches; an unreadable caps raise holds Send; Create from a skill reads every accepted
+  version.
+- A reference upload whose completion call was dropped is retried, so it no longer stays at "Reading".
+- Data Explorer treats `quarantine/` as read-only like the server; the contact question's policy link opens the
+  workspace's own settings inside a workspace; an unknown response id reads at most 20 pages.
+- Data sources: an app card whose run row has no start time no longer polls forever, and Run now comes back.
+- The category reprocess panel says when a platform admin inside a workspace cannot read the source list, instead of
+  hiding the picker.
+- The usefulness band of an untranslated review in another language again counts the English product words it mixes in
+  ("Update", "Login") ([data-quality.md](docs/data-quality.md)).
+- The AI model settings, the `#` list with the Library off (it shows the limit) and the playbook's brief subscription
+  step (seen at once) read their data safely.
 
 ### Security
 
@@ -851,6 +1018,45 @@ before deploying over 7.09.05 or earlier.
 - Every engineering-agent grant on voc-engineering (runs, skills, memories, scorecards, cross-run records, write
   claims, cache claims, the sandbox record) and the scrapers API's workspace watermark reads name the deployment's
   scope and one workspace id, never a wildcard workspace that could match another family's keys.
+- A workspace's morning brief builds its release-watch card from the workspace's own feedback only (D8).
+- A retention window that deletes a workspace's form test responses also closes and clears the workspace's exports
+  (D5).
+- A workspace export leaves out the assistant conversation a plan was approved from (a member's own), reads only keys
+  in its Scan of voc-engineering and reads those rows by key in the workspace's own partitions.
+- A workspace delete's audit rows (kept for good) name the workspace by id and slug, never by its name.
+- A failed paste import's job says "The reviews could not be parsed…", never an AWS error message naming the account
+  or a resource.
+- The persona's turns of a voice interview go through the PII redaction like the person's.
+- The assistant's `get_engineering_run` refuses a caller who is not an administrator itself, beside the toolset's
+  filter.
+- The engineering board's role is denied writes of the rows other code trusts (a run's routing rows, the broker's
+  write claims, the cache claims, the repositories' counters), as the router's and the report builder's are
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- The learning loop's writer and voc-retention read only the attributes they name of a run, a conversation, a memory,
+  a session cursor or a plan cap row: a read without a projection is refused.
+- The engineering checkout and dependency caches are kept per workspace: the cache writer fills in the run's own scope
+  (that workspace's connection credential and claim row), entries live under
+  `engineering/cache/<scope>/<connection>/`, and a session may mount and read only its own scope's prefix; before, a
+  workspace run's fill used the deployment's credential or was refused, and two workspaces' connections of one id
+  shared one cache ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- The connector broker refuses an agent's code-host write once the agent's own run's workspace is being deleted, and
+  reads a binary file's text too (each run of 24 or more printable ASCII, UTF-8 or UTF-16 characters counts as an
+  added line for the quoted-review and personal-data checks), so text no longer reaches the code host behind one NUL
+  byte.
+- The GitLab client's caches (a passed CI-protection check, the default branch, the token's own user, a member's
+  level) are kept per workspace and instance, so one connection's answer is never reused for another workspace's
+  connection of the same id or a connection moved to another instance.
+- The engineering proposals writer reads the run every skill proposal, lesson and scorecard row names from the
+  workspace's own `META` row before it writes, and refuses one whose run is not the workspace's or whose proposer,
+  base, lesson scope, agent or scorecard run names another connection than the run started on
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- An engineering mapper's package listing refuses a package reached through a link or resolving outside the checkout,
+  so a repository's `pkg -> /` never lists the sandbox's files; a native session's deny of the Kiro key names every
+  AWS partition.
+- The engineering images install boto3 and every distribution it needs from one hashed lock file
+  (`templates/orchestration/images/common/harness-requirements.txt`: wheels only, each checked against its sha256,
+  nothing resolved at build time); a `BOTO3_VERSION` that is not the lock's boto3 fails the build
+  ([deployment.md](docs/deployment.md)).
 
 ### Upgrade notes
 
@@ -935,7 +1141,12 @@ before deploying over 7.09.05 or earlier.
   `npm run images:build -- <language> <tag> --push`, then deploy their digests with
   `-c engineeringImages='{"python":"sha256:…","node":"sha256:…","rust":"sha256:…","java":"sha256:…"}'`
   ([deployment.md](docs/deployment.md#engineeringimages)). A language with no image refuses its launches, and a runtime
-  keeps running the image its digest names until the new digest is deployed.
+  keeps running the image its digest names until the new digest is deployed. Build them from this release's final
+  tree: their runner mounts only its own scope's checkout-cache prefix (`engineering/cache/<scope>/<connection>/`),
+  and their harness's boto3 comes from the hashed lock
+  (`templates/orchestration/images/common/harness-requirements.txt`, botocore 1.43.124 with boto3 1.43.124; a
+  `BOTO3_VERSION` other than the lock's fails the build). An image built earlier holds whatever botocore was newest
+  then and cannot read the scoped cache.
 - **Turning the engineering agents off later:** deploy VocProcessingStack and VocApiStack first with
   `-c engineeringAgents=false --exclusively`, then the rest. To turn them back on after turning them off under
   `protectData`, deploy with `-c engineeringKeptStores=true` and keep it on every later deploy
@@ -1080,6 +1291,14 @@ before deploying over 7.09.05 or earlier.
   above 1,000 now sends at most 1,000 a day until the deployment's administrators raise `workspace_daily_max`.
 - **The built-in Autonomous Product workflow** ("Reviews → Prototype") now sets `gate_decider: ai`: an AI-driven
   owner's runs are decided at their gates by the AI judge; runs already waiting keep waiting.
+- **The checkout cache refills once:** entries move to `engineering/cache/<scope>/<connection>/`, so the first launch
+  of each commit after the upgrade fills the cache again; the old entries expire with the bucket's 30-day rule. The
+  agent roles' policies grow by about 44 bytes each.
+- **A paste import parsed but not confirmed inside a workspace before the deploy** answers 404 on confirm (its job
+  moved to the workspace's keys; the job lives an hour): paste it again.
+- **Operator scripts take `--workspaces-table`:** `remove_orphan_ballots.py` and `move_ballots.py` with `--workspace …
+  --apply`, and `delete_retired_tokens.py` when it finds a workspace's row, refuse to run without it (or
+  `WORKSPACES_TABLE`); pass the core stack's voc-workspaces table.
 
 
 ## [7.09.05] - 2026-12-24
