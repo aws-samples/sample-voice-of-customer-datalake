@@ -14,6 +14,12 @@ import { apiErrorStatus } from '../../api/apiErrorStatus'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import Notice from '../../components/Notice/Notice'
 
+/** What a caller who is no participants administrator sees, without asking (the same words as a refused read). */
+export function ParticipantsAdminOnly() {
+  const { t } = useTranslation('participants')
+  return <Notice variant="banner" tone="warn" role="alert" icon={Lock} text={t('errors.adminOnly')} />
+}
+
 export default function ParticipantsReadFailed({ error, onRetry, retrying, message }: Readonly<{
   error: unknown
   onRetry: () => void
@@ -21,9 +27,6 @@ export default function ParticipantsReadFailed({ error, onRetry, retrying, messa
   /** What failed to load, for any failure but a refusal. */
   message: string
 }>) {
-  const { t } = useTranslation('participants')
-  if (apiErrorStatus(error) === 403) {
-    return <Notice variant="banner" tone="warn" role="alert" icon={Lock} text={t('errors.adminOnly')} />
-  }
+  if (apiErrorStatus(error) === 403) return <ParticipantsAdminOnly />
   return <LoadFailed onRetry={onRetry} retrying={retrying} message={message} />
 }

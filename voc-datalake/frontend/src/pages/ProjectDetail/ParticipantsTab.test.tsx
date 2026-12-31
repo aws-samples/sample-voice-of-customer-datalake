@@ -13,6 +13,9 @@ import ParticipantsTab from './ParticipantsTab'
 import { parsedJson } from '@test/jsonText'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
+/** Whether the caller administers the scope's participants (useManagesParticipants): yes unless a case says not. */
+const access = vi.hoisted(() => ({ manages: true }))
+vi.mock('../Participants/useManagesParticipants', () => ({ useManagesParticipants: () => access.manages }))
 
 const PROJECT = { lists: [LIST_BETA], people: [ANA], reach: 2 }
 
@@ -20,6 +23,7 @@ const callsTo = (method: string, endpoint: string) =>
   fetchApi.mock.calls.filter(([path, options]) => path === endpoint && (options?.method ?? 'GET') === method)
 
 beforeEach(() => {
+  access.manages = true
   resetFetchApi()
   routeFetchApi(participantRoutes({
     'GET /participants/projects/proj_1': () => PROJECT,
@@ -100,5 +104,12 @@ describe('the project Participants tab', () => {
     expect(screen.queryByRole('button', { name: /ask for feedback/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /add participants/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /remove the list/i })).not.toBeInTheDocument()
+  })
+
+  it('tells a caller who is no participants administrator so, and asks the API nothing it would refuse', () => {
+    access.manages = false
+    renderWithQueryClient(<ParticipantsTab projectId="proj_1" canEdit />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Only an administrator can see people, lists and asks')
+    expect(fetchApi).not.toHaveBeenCalled()
   })
 })
