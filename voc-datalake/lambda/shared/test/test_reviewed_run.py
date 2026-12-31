@@ -54,6 +54,9 @@ class TestTheDryRun:
         with pytest.raises(FileExistsError):
             rr.write_report(path, {'families': {'feedback': 3}}, command=COMMAND, target=TARGET)
         assert existing.read_text(encoding='utf-8') == 'a reviewed report'
+        # 8.00.00 review (workspace-11): the refused run leaves no file of its own behind, so the next dry run is
+        # refused only by the file that was there
+        assert sorted(entry.name for entry in tmp_path.iterdir()) == [existing.name]
 
     def test_a_dry_run_never_writes_through_a_link_at_its_report_path(self, tmp_path):
         target = tmp_path / 'elsewhere.json'

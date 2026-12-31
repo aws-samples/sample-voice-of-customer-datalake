@@ -73,11 +73,16 @@ def _new_file(path: Path, data: bytes) -> None:
 
 def write_report(path: Path, report: Mapping[str, Any], *, command: str, target: str) -> str:
     """Write a dry run's ``report`` (naming its ``command`` and ``target``) to ``path`` and its sha256 to
-    ``<path>.sha256``, each a new file (``_new_file``); the sha256."""
+    ``<path>.sha256``, each a new file (``_new_file``); the sha256. The report first, then its sha256: a run refused at
+    either removes the report it wrote (8.00.00 review), so no file of its own blocks the next dry run."""
     text = _canonical({**report, COMMAND_FIELD: command, TARGET_FIELD: target})
     digest = report_digest(text)
-    _new_file(path.with_name(path.name + DIGEST_SUFFIX), (digest + '\n').encode('utf-8'))
     _new_file(path, text)
+    try:
+        _new_file(path.with_name(path.name + DIGEST_SUFFIX), (digest + '\n').encode('utf-8'))
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     return digest
 
 
