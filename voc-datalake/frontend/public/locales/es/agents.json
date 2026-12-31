@@ -469,6 +469,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "Otras automatizaciones ejecutan este flujo: guárdalo desde la barra de herramientas, que las nombra antes, o descarta los cambios.",
     "methodology": {
       "title": "Metodología",
       "hint": "Solo un consejo: el flujo se guarda y se ejecuta igual. La metodología va evidencia → personas → PR/FAQ → PRD → prototipo.",

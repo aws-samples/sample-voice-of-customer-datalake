@@ -469,6 +469,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "D’autres automatisations exécutent ce flux : enregistrez-le depuis la barre d’outils, qui les nomme d’abord, ou abandonnez les modifications.",
     "methodology": {
       "title": "Méthode",
       "hint": "Simple conseil : le workflow s'enregistre et s'exécute quand même. La méthode va preuves → personas → PR/FAQ → PRD → prototype.",

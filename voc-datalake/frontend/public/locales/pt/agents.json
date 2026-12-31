@@ -469,6 +469,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "Outras automações executam este fluxo: salve-o pela barra de ferramentas, que as indica antes, ou descarte as alterações.",
     "methodology": {
       "title": "Metodologia",
       "hint": "Apenas um conselho: o fluxo continua a ser guardado e executado. A metodologia vai evidência → personas → PR/FAQ → PRD → protótipo.",

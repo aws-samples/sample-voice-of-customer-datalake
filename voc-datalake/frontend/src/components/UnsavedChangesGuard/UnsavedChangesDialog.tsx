@@ -23,13 +23,15 @@ interface UnsavedChangesDialogProps {
   readonly saving: boolean
   readonly saveFailed: boolean
   readonly canSave: boolean
+  /** Why Save is disabled, when not the draft's problems (the default text). */
+  readonly cannotSaveReason?: string | undefined
   readonly onSave: () => void
   readonly onDiscard: () => void
   readonly onCancel: () => void
 }
 
 export default function UnsavedChangesDialog({
-  isOpen, saving, saveFailed, canSave, onSave, onDiscard, onCancel,
+  isOpen, saving, saveFailed, canSave, cannotSaveReason, onSave, onDiscard, onCancel,
 }: UnsavedChangesDialogProps) {
   const { t } = useTranslation('components')
   const titleId = useId()
@@ -46,7 +48,7 @@ export default function UnsavedChangesDialog({
           </div>
           <DialogClose onClick={onCancel} disabled={saving} label={t('unsavedChanges.cancel')} />
         </div>
-        {!canSave && <p className="text-[12px] text-muted">{t('unsavedChanges.cannotSave')}</p>}
+        {!canSave && <p className="text-[12px] text-muted">{cannotSaveReason ?? t('unsavedChanges.cannotSave')}</p>}
         {saveFailed && <p role="alert" className="text-[12px] text-danger">{t('unsavedChanges.saveFailed')}</p>}
       </div>
       <div className="dialog-footer flex flex-wrap justify-end gap-2">

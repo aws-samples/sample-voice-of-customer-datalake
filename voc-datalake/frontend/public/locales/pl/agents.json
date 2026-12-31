@@ -505,6 +505,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "Ten przepływ uruchamiają też inne automatyzacje: zapisz go z paska narzędzi, który najpierw je wymienia, albo odrzuć zmiany.",
     "methodology": {
       "title": "Metodyka",
       "hint": "Tylko wskazówka: przepływ nadal się zapisuje i uruchamia. Metodyka idzie dowody → persony → PR/FAQ → PRD → prototyp.",

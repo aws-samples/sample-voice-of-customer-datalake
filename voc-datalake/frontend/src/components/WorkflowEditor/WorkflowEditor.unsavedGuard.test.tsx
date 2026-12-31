@@ -103,6 +103,20 @@ describe('WorkflowEditor — unsaved-changes guard over hand-built edits', () =>
     expect(await screen.findByText('Workflow list page')).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
   })
+
+  it('a shared flow sends the person to the toolbar\'s Save, which names its automations, never a refused Save (frontend-11)',
+    async () => {
+      const save = vi.fn()
+      const sharedBy = { automations: [{ agent_id: 'ag_0123456789ab', name: 'Bug fixer', kind: 'agents', connection: null, language: null }], flows: [] }
+      renderInRouter({ 'GET /workflows/wf_1': () => workflowView(3, STORED, { used_by: sharedBy }), 'PUT /workflows/wf_1': save })
+      await renameInSettingsPanel('Renamed flow')
+      await userEvent.click(screen.getByRole('link', { name: 'Back to workflows' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' })
+      expect(dialogButton('Save')).toBeDisabled()
+      expect(within(dialog).getByText(
+        'Other automations run this flow: save it from the toolbar, which names them first, or discard the changes.')).toBeInTheDocument()
+      expect(save).not.toHaveBeenCalled()
+    })
 })
 
 describe('WorkflowEditor — the shared Cancel-keeps-the-draft contract (3.00.00 R2)', () => {

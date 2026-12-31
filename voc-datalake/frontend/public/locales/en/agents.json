@@ -456,6 +456,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "Other automations run this flow: save it from the toolbar, which names them first, or discard the changes.",
     "methodology": {
       "title": "Methodology",
       "hint": "Advice only: the workflow still saves and runs. The methodology goes evidence → personas → PR/FAQ → PRD → prototype.",

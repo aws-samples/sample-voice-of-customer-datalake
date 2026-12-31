@@ -456,6 +456,7 @@
     }
   },
   "editor": {
+    "sharedLeave": "Andere Automatisierungen führen diesen Flow aus: Speichern Sie ihn über die Symbolleiste, die sie zuerst nennt, oder verwerfen Sie die Änderungen.",
     "methodology": {
       "title": "Methodik",
       "hint": "Nur ein Hinweis: Der Workflow lässt sich trotzdem speichern und ausführen. Die Methodik geht Belege → Personas → PR/FAQ → PRD → Prototyp.",

@@ -89,11 +89,14 @@ export function WorkflowEditor({
   // After Save as the draft lives in the copy: moving to it is not leaving unsaved work.
   const handedOff = useRef(false)
   // Shared unsaved-changes guard (E2E F6). The built-in template has no Save, only Save as.
+  const shared = editor.sharedWith.length > 0
   const guard = useUnsavedChangesGuard({
     dirty: canEdit && editor.dirty,
-    canSave: !editor.builtin,
-    // The toolbar's own Save (its checks, its outcome on the status line); the person then leaves as they asked. A
-    // shared flow is saved this way only once confirmed, so here it is held (the editor's Save asks).
+    // A shared flow is saved only once its other automations are named and confirmed (the toolbar's Save asks), so
+    // the leave prompt sends the person there instead of a Save the server would refuse (409 shared_flow).
+    canSave: !editor.builtin && !shared,
+    cannotSaveReason: shared ? t('editor.sharedLeave') : undefined,
+    // The toolbar's own Save (its checks, its outcome on the status line); the person then leaves as they asked.
     onSave: async () => {
       const { outcome: saved } = await editor.saveOrCreate()
       setOutcome(saved)
