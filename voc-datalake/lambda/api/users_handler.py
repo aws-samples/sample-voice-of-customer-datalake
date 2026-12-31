@@ -704,10 +704,12 @@ def _delete_checked_user(username: str) -> dict:
     platform_admin_target = _guard_platform_admin_target(
         username, groups, user_admin_guard.ACTION_DELETE, FAILED_DELETE_USER, removes=True)
     removal = _plan_workspace_removal(username)
+    # The last step that may fail first (8.00.00 review): remembering the address is an unconditional, idempotent put,
+    # so a fault there refuses the delete with nothing changed, never after the revoke's audit row and the memberships.
+    _remember_deleted(username)
     if platform_admin_target:
         _audit_platform_admin(username, PLATFORM_ADMIN_REVOKE, 'delete', FAILED_DELETE_USER)
     _remove_workspace_memberships(removal)
-    _remember_deleted(username)
     # The person's category access rows are kept (TENETS.md D2: access rules are kept; a row holds a sub and names, no
     # email): a workspace's go with its hard delete.
     return _run_user_action(cognito.admin_delete_user, username, failure, FAILED_DELETE_USER, 'User deleted')

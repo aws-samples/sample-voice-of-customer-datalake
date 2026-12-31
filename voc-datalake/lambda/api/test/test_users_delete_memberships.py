@@ -16,6 +16,7 @@ from moto import mock_aws
 from users_table_fixtures import cognito_users
 
 import users_handler
+from shared.exceptions import ServiceError
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.off_the_role import as_the_test
 from shared.workspace_members import VIA_USER_DELETED
@@ -120,6 +121,20 @@ def test_a_fault_while_removing_the_memberships_leaves_the_account(api_gateway_e
     with patch.object(workspaces.meta.client, 'transact_write_items', side_effect=fault):
         status, answer = _delete(api_gateway_event, lambda_context, cognito, ADMIN_CALLER)
     assert (status, answer['error']) == (500, users_handler.FAILED_DELETE_USER)
+    cognito.admin_delete_user.assert_not_called()
+
+
+def test_a_fault_remembering_the_address_leaves_the_memberships_and_the_account(
+        api_gateway_event, lambda_context, workspaces):
+    # review 8.00.00 mcp-auth-01: the address was remembered after the memberships were removed, so its fault left
+    # an account that could still sign in but was in none of its workspaces.
+    _member(workspaces, 'sub-gus', 'editor')
+    cognito = _cognito()
+    fault = ServiceError(users_handler.FAILED_DELETE_USER)
+    with patch.object(users_handler, '_remember_deleted', side_effect=fault):
+        status, answer = _delete(api_gateway_event, lambda_context, cognito, ADMIN_CALLER)
+    assert (status, answer['error']) == (500, users_handler.FAILED_DELETE_USER)
+    assert {(f'WS#{WS}', 'MEMBER#sub-gus'), ('USER#sub-gus', f'WS#{WS}')} <= _rows(workspaces)
     cognito.admin_delete_user.assert_not_called()
 
 
