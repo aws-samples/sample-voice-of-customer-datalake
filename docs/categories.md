@@ -253,7 +253,10 @@ Since 8.00.00 a review window reads its own days from the review-date index (`gs
 review imported in those 30 days: a big import of years-old reviews costs it nothing. Until the scope's
 backfill mark exists (the upgrade step, `scripts/retention/backfill_review_dates.py`), and for an all-time window,
 the read walks the processing days and keeps the reviews written in the window, as before: the answer is the same,
-only the read is longer. A review whose source date is after its processing day (a source's clock ahead of ours) sits
+only the read is longer. A metrics read that narrows its rows (a source, channel, urgent or list-facet filter, or a
+caller restricted to some categories or sources) walks the processing days too, with the filter pushed down to
+DynamoDB, since the index's keys carry nothing to filter on. The index read fetches each day's rows under the
+request's walk budget, so a large window stops with `is_partial` instead of running past API Gateway's limit. A review whose source date is after its processing day (a source's clock ahead of ours) sits
 on its processing day in the index, so both reads find it. A category-filtered generation keeps its category partitions, and a channel filter its channel index; the
 category reprocess (below) keeps its resumable walk of the processing days.
 

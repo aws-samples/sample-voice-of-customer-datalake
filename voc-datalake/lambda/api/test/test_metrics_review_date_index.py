@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 import metrics_handler
+from shared.category_access import CategoryScope
 from shared.feedback import DATE_BASIS_IMPORTED, DATE_BASIS_REVIEW, window_cutoff
 from shared.item_filters import NO_ITEM_FILTERS, parse_item_filters
 from shared.test.clock import today_utc
@@ -27,12 +28,12 @@ def _review_row() -> dict[str, str]:
 INDEXED: Final = 'indexed'
 
 
-def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window: object = INDEXED):
+def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window: object = INDEXED, scope=None):
     answer = ([_review_row()], False) if window == INDEXED else window
     with patch.object(metrics_handler, 'index_ready', return_value=ready) as readiness, \
             patch.object(metrics_handler, 'read_review_window', return_value=answer) as index_read, \
             patch.object(metrics_handler, '_scan_recent_items', return_value=([], False)) as walk:
-        result = metrics_handler._scan_window_items(30, date_basis, extra=extra, read=read)
+        result = metrics_handler._scan_window_items(30, date_basis, scope=scope, extra=extra, read=read)
     return result, readiness, index_read, walk
 
 
@@ -75,8 +76,22 @@ def test_the_review_cutoff_still_drops_a_review_written_before_the_window():
     assert [item['feedback_id'] for item in items] == ['f1']
 
 
-def test_a_usefulness_filter_reads_the_band_from_the_table_too():
-    extra = parse_item_filters({'usefulness': 'high'})
-    _, _, index_read, _ = _scan(DATE_BASIS_REVIEW, ready=True, extra=extra,
-                                read=metrics_handler._aggregate_row_read())
-    assert 'usefulness' in index_read.call_args.kwargs['fields']
+@pytest.mark.parametrize('query', [{'usefulness': 'high'}, {'source': 'small'}, {'sentiment': 'negative'},
+                                   {'channel': 'email'}, {'urgent': '1'}])
+def test_a_filter_dynamodb_can_test_walks_the_import_days(query):
+    """8.00.00 review (metrics-feedback-01): the index's keys carry nothing to filter on, so its row cap was spent on
+    other sources' rows and a small source's answer came out short; the import walk pushes the filter down."""
+    _, _, index_read, walk = _scan(DATE_BASIS_REVIEW, ready=True, extra=parse_item_filters(query),
+                                   read=metrics_handler._aggregate_row_read())
+    assert (index_read.called, walk.called) == (False, True)
+
+
+def test_a_caller_restricted_to_some_categories_walks_the_import_days():
+    scope = CategoryScope(all=False, categories=frozenset({'delivery'}))
+    _, _, index_read, walk = _scan(DATE_BASIS_REVIEW, ready=True, scope=scope)
+    assert (index_read.called, walk.called, walk.call_args.kwargs['scope']) == (False, True, scope)
+
+
+def test_a_caller_who_sees_everything_still_reads_the_index():
+    _, _, index_read, walk = _scan(DATE_BASIS_REVIEW, ready=True, scope=CategoryScope(all=True))
+    assert (index_read.called, walk.called) == (True, False)

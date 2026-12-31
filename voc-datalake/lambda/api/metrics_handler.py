@@ -308,7 +308,8 @@ def _aggregates_query(partition_attribute: str, partition: str, *, sort: SortRan
 # same window — review-basis filtering is a post-filter over the same window.
 # Since 8.00.00 a review window reads its own days from gsi6-by-review-date once
 # the scope's backfill mark exists (`_review_index_rows`, shared/review_date_index.py),
-# and walks the import days as above until then (and for all time).
+# and walks the import days as above until then (and for all time, and for a read whose filters or caller's scope
+# narrow its rows: they are pushed down there).
 
 
 def _query_partition(
@@ -466,7 +467,7 @@ def _scan_window_items(
     containment note above).
     """
     channel_rows = _channel_rows(days, extra, scope) if slim else None
-    review_rows = None if channel_rows is not None else _review_index_rows(days, date_basis, extra, read)
+    review_rows = None if channel_rows is not None else _review_index_rows(days, date_basis, extra, read, scope)
     if channel_rows is not None:
         items, is_partial = channel_rows
         # (the channel index is read from the window's first day on: a window ending on `until` stops there)
@@ -484,16 +485,21 @@ def _scan_window_items(
 
 
 def _review_index_rows(
-    days: int, date_basis: str, extra: ItemFilters, read: SlimRead | None,
+    days: int, date_basis: str, extra: ItemFilters, read: SlimRead | None, scope: CategoryScope | None = None,
 ) -> tuple[list[dict[str, Any]], bool] | None:
     """A review-date window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py): the reviews written in
     the requested window, each read from the table (``read``'s fields, or whole rows), at most the walk's soft cap.
 
     None on the import basis, before the request's scope is backfilled (its mark), for an all-time window (no first
-    day) or without the index: the caller walks the import days. The sources, the channel, the caller's scope and the
-    other filters are applied by the caller (``_scoped_window_items``) and the review cutoff by ``_scan_window_items``.
+    day), without the index, or (8.00.00 review) when the request narrows the rows a DynamoDB filter can test (its
+    sources, channel, urgent or list facets, or the caller's category or source scope): the index's keys carry no
+    attribute to filter on, so its row cap would be spent on rows the caller then drops; the import walk pushes those
+    filters down and counts only the rows that match. The filters are applied again by the caller
+    (``_scoped_window_items``) and the review cutoff by ``_scan_window_items``.
     """
     if date_basis != DATE_BASIS_REVIEW or not index_ready(_ws_scope()):
+        return None
+    if scope_query.combine(extra.source_condition(), extra.row_condition(), scope_query.scope_filter(scope)):
         return None
     projected = _read_with_filters(read, extra)
     return read_review_window(
