@@ -278,6 +278,7 @@
       "rangeHint": "Chaque borne peut rester ouverte. La date de l'avis est celle où le client l'a écrit ; les avis sans cette date utilisent leur date de traitement.",
       "sourcesLabel": "Sources",
       "sourcesHint": "Aucune sélection = toutes les sources. Seules ces sources sont lues. {{max, number}} au maximum.",
+      "sourcesUnread": "La liste des sources n’a pas pu être lue ici : la tâche couvre donc toutes les sources de la période.",
       "categoriesLabel": "Catégories",
       "categoriesPlaceholder": "facturation, livraison",
       "categoriesHint": "Noms de catégorie stockés, séparés par des virgules (y compris ceux qui ne sont plus configurés). Vide = toutes les catégories. {{max, number}} au maximum.",

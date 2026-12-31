@@ -270,6 +270,7 @@
       "rangeHint": "Either end may be left open. The review date is when the customer wrote it; reviews without one use their processed date.",
       "sourcesLabel": "Sources",
       "sourcesHint": "None selected = every source. Only these sources are read. Up to {{max, number}}.",
+      "sourcesUnread": "The list of sources could not be read here, so the job covers every source in the window.",
       "categoriesLabel": "Categories",
       "categoriesPlaceholder": "billing, delivery",
       "categoriesHint": "Stored category names, comma-separated (also ones no longer configured). Empty = every category. Up to {{max, number}}.",

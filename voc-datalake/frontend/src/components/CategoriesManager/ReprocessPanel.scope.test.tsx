@@ -9,14 +9,15 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /** Every fetchApi call with its scope, and each scope's sources (hoisted: the mock factory runs at import). */
-const { calls, SOURCES } = vi.hoisted(() => {
+const { calls, SOURCES, refused } = vi.hoisted(() => {
   const sent: Array<{ endpoint: string; options: unknown; scope: unknown }> = []
-  return { calls: sent, SOURCES: { workspace: ['web_trail_reviews'], deployment: ['webscraper'] } }
+  return { calls: sent, SOURCES: { workspace: ['web_trail_reviews'], deployment: ['webscraper'] }, refused: { list: false } }
 })
 vi.mock('../../api/client', () => ({
   fetchApi: (endpoint: string, options?: unknown, scope?: unknown) => {
     calls.push({ endpoint, options, scope })
     if (endpoint === '/settings/erasure') {
+      if (refused.list) return Promise.reject(new Error('API Error: 404'))
       return Promise.resolve({ jobs: [], sources: scope === 'workspace' ? SOURCES.workspace : SOURCES.deployment })
     }
     return Promise.resolve({ job: null })
@@ -30,7 +31,7 @@ function renderPanel(inWorkspace: boolean) {
   return render(<QueryClientProvider client={queryClient}><ReprocessPanel inWorkspace={inWorkspace} /></QueryClientProvider>)
 }
 
-beforeEach(() => { calls.length = 0 })
+beforeEach(() => { calls.length = 0; refused.list = false })
 
 describe('ReprocessPanel: the source slice in its scope', () => {
   it("offers a workspace's own sources beside its categories and starts a job of them", async () => {
@@ -49,5 +50,12 @@ describe('ReprocessPanel: the source slice in its scope', () => {
     renderPanel(false)
     expect(await screen.findByRole('checkbox', { name: 'webscraper' })).toBeInTheDocument()
     expect(calls.filter((call) => call.endpoint === '/settings/erasure').map((call) => call.scope)).toStrictEqual(['deployment'])
+  })
+
+  it('says the source list could not be read, never hides the slice silently (a platform admin\'s entry, frontend-06)', async () => {
+    refused.list = true
+    renderPanel(true)
+    expect(await screen.findByText('The list of sources could not be read here, so the job covers every source in the window.'))
+      .toHaveAttribute('role', 'note')
   })
 })

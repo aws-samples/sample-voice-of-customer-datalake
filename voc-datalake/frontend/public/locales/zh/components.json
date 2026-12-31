@@ -270,6 +270,7 @@
       "rangeHint": "任一端都可以留空。评论日期是客户撰写评论的日期；没有该日期的评论使用其处理日期。",
       "sourcesLabel": "来源",
       "sourcesHint": "未选择 = 所有来源。只读取所选来源。最多 {{max, number}} 个。",
+      "sourcesUnread": "此处无法读取来源列表，因此该任务涵盖时间范围内的所有来源。",
       "categoriesLabel": "类别",
       "categoriesPlaceholder": "账单, 配送",
       "categoriesHint": "已存储的类别名称，以逗号分隔（包括已不再配置的类别）。留空 = 所有类别。最多 {{max, number}} 个。",

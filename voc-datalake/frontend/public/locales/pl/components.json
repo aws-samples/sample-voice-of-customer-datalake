@@ -278,6 +278,7 @@
       "rangeHint": "Każdy koniec może pozostać otwarty. Data opinii to dzień, w którym klient ją napisał; opinie bez niej używają daty przetworzenia.",
       "sourcesLabel": "Źródła",
       "sourcesHint": "Brak wyboru = wszystkie źródła. Odczytywane są tylko te źródła. Najwyżej {{max, number}}.",
+      "sourcesUnread": "Nie udało się tu odczytać listy źródeł, więc zadanie obejmuje wszystkie źródła z okresu.",
       "categoriesLabel": "Kategorie",
       "categoriesPlaceholder": "rozliczenia, dostawa",
       "categoriesHint": "Zapisane nazwy kategorii rozdzielone przecinkami (także te, których już nie skonfigurowano). Puste = wszystkie kategorie. Najwyżej {{max, number}}.",

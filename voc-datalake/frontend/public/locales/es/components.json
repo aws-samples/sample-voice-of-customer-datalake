@@ -278,6 +278,7 @@
       "rangeHint": "Cualquiera de los extremos puede quedar abierto. La fecha de la opinión es cuando el cliente la escribió; las opiniones sin ella usan su fecha de procesamiento.",
       "sourcesLabel": "Fuentes",
       "sourcesHint": "Sin selección = todas las fuentes. Solo se leen estas fuentes. Hasta {{max, number}}.",
+      "sourcesUnread": "No se pudo leer aquí la lista de fuentes, así que el trabajo abarca todas las fuentes del periodo.",
       "categoriesLabel": "Categorías",
       "categoriesPlaceholder": "facturación, entrega",
       "categoriesHint": "Nombres de categoría almacenados, separados por comas (también los que ya no están configurados). Vacío = todas las categorías. Hasta {{max, number}}.",

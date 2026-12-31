@@ -270,6 +270,7 @@
       "rangeHint": "Beide Enden dürfen offen bleiben. Das Bewertungsdatum ist der Tag, an dem der Kunde sie geschrieben hat; Bewertungen ohne dieses Datum verwenden ihr Verarbeitungsdatum.",
       "sourcesLabel": "Quellen",
       "sourcesHint": "Keine Auswahl = alle Quellen. Es werden nur diese Quellen gelesen. Höchstens {{max, number}}.",
+      "sourcesUnread": "Die Liste der Quellen konnte hier nicht gelesen werden, daher umfasst der Auftrag alle Quellen im Zeitraum.",
       "categoriesLabel": "Kategorien",
       "categoriesPlaceholder": "abrechnung, lieferung",
       "categoriesHint": "Gespeicherte Kategorienamen, durch Kommas getrennt (auch nicht mehr konfigurierte). Leer = alle Kategorien. Höchstens {{max, number}}.",

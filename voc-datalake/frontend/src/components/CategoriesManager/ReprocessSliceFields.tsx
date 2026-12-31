@@ -93,7 +93,9 @@ function SourcePicker({ selected, onChange, scope }: Readonly<{
   selected: readonly string[]; onChange: Change; scope: RequestScope
 }>) {
   const { t } = useTranslation('components')
-  const { data: sources = [] } = useErasableSources(scope)
+  const { data: sources = [], isError } = useErasableSources(scope)
+  // (the list is the erasure route's, which never lets a platform admin's entry in: say so, never hide the slice silently)
+  if (isError) return <p role="note" className="text-xs text-warn">{t('categoriesManager.reprocess.sourcesUnread')}</p>
   if (sources.length === 0) return null
   const toggle = (source: string, on: boolean) =>
     onChange({ sources: on ? [...selected, source] : selected.filter((value) => value !== source) })
