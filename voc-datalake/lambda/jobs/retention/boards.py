@@ -637,6 +637,11 @@ class BoardEraser:
             if outcome == boards_rekey.SUPPORT_REKEYED:
                 boards_rekey.recount(self._table, request_id, **in_place)
                 return True
+            if outcome == boards_rekey.SUPPORT_TAKEN:
+                # (8.00.00 review) a rerun meets the +1 its first run re-keyed there, the person's +1 given again
+                # since: this one's own id, keyed by its own last change too (the same for every try and copy of it)
+                support_id = erased_support_id(erasure_key_id(self._run), request_id,
+                                               f"{_item_id(row)}\x1f{current.get('updated_at') or ''}")
         raise boards_rekey.SupportKeptChanging(f'A +1 of request {request_id} kept changing while an address was '
                                                'being erased from it')
 

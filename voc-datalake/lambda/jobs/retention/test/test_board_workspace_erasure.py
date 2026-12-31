@@ -352,3 +352,30 @@ def test_a_malformed_support_is_skipped_while_the_rest_of_its_page_is_erased(aws
     records = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#tombstone#feature_requests'))['Items']
     assert records
     assert all('not-a-workspace' not in str(record.get('sk')) for record in records)
+
+
+def test_a_rerun_meeting_its_first_rekey_after_the_person_gave_the_plus_one_again_rekeys_it_elsewhere(aws):
+    """8.00.00 review (retention-01): the job's first run re-keyed the +1 to its id; the person then +1s again (the same
+    address-derived old id comes back); the rerun (the same secret) finds its first re-key at that id: it re-keys the
+    new +1 to an id of its own instead of failing ``SupportKeptChanging``, and no row keeps the address."""
+    from jobs.retention import boards, runs
+
+    secret = bytes.fromhex('6e' * 32)
+    table = aws['feature_requests']
+    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+           'rekey_key': secret.hex()}
+    tables = {'feature_requests': table, 'aggregates': aws['aggregates']}
+    boards.BoardEraser(run, tables, None, '', ADDRESS).erase(table.get_item(Key=support_key(REQUEST, old_id))['Item'])
+    again = {**support_key(REQUEST, old_id), 'support_id': old_id, 'request_id': REQUEST, 'email': ADDRESS,
+             'name': 'Supporter', 'is_reporter': False, 'created_at': '2026-12-01T10:00:00+00:00',
+             'updated_at': '2026-12-01T10:00:00+00:00'}
+    table.put_item(Item=again)
+
+    boards.BoardEraser(run, tables, None, '', ADDRESS).erase(again)
+
+    rows = _supports(table, None)
+    assert len(rows) == 2
+    assert _keyed(secret, old_id) in {row['support_id'] for row in rows}
+    assert old_id not in {row['support_id'] for row in rows}
+    assert ADDRESS not in json.dumps(rows, default=str)

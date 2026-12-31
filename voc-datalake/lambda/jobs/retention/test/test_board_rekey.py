@@ -193,7 +193,8 @@ def _cancelled(*codes: str, item: bool = False) -> ClientError:
     (_cancelled('None', 'ConditionalCheckFailed'), boards_rekey.SUPPORT_GONE),
     (_cancelled('None', 'ConditionalCheckFailed', item=True), boards_rekey.SUPPORT_CHANGED),
     (_cancelled('None', 'TransactionConflict'), boards_rekey.SUPPORT_CHANGED),
-    (_cancelled('ConditionalCheckFailed', 'None'), boards_rekey.SUPPORT_CHANGED),
+    (_cancelled('ConditionalCheckFailed', 'None'), boards_rekey.SUPPORT_TAKEN),
+    (_cancelled('ConditionalCheckFailed', 'TransactionConflict'), boards_rekey.SUPPORT_CHANGED),
     (_cancelled(), boards_rekey.SUPPORT_CHANGED),
 ])
 def test_the_cancellation_reasons_tell_a_gone_row_from_a_changed_one(error, outcome):

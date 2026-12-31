@@ -108,21 +108,27 @@ class SupportKeptChanging(RuntimeError):
 SUPPORT_REKEYED: Final = 'support_rekeyed'
 SUPPORT_GONE: Final = 'support_gone'
 SUPPORT_CHANGED: Final = 'support_changed'
+#: (8.00.00 review) The new key already holds a +1 (a rerun of the same job, the person's +1 given again since its
+#: first re-key: the same secret, request and old id give the same new id); the caller derives another id.
+SUPPORT_TAKEN: Final = 'support_taken'
+_NEW_ROW: Final = 0  # the Put's place in the transaction
 _OLD_ROW: Final = 1  # the Delete's place in the transaction, and so in ``CancellationReasons``
 _RETRIED: Final = frozenset({'None', CONDITION_FAILED, TRANSACTION_CONFLICT})
 
 
 def _cancelled(error: ClientError) -> str:
     """What a cancelled re-key's ``CancellationReasons`` say: ``SUPPORT_GONE`` when the Delete's condition failed with
-    no old row returned (``ReturnValuesOnConditionCheckFailure``: the row is not there), ``SUPPORT_CHANGED`` for every
-    other condition failure or conflict, and missing or short reasons (the caller's next read decides); any other code
-    raises the error."""
+    no old row returned (``ReturnValuesOnConditionCheckFailure``: the row is not there), ``SUPPORT_TAKEN`` when only the
+    Put's failed (the new key holds a +1 already), ``SUPPORT_CHANGED`` for every other condition failure or conflict,
+    and missing or short reasons (the caller's next read decides); any other code raises the error."""
     reasons = list(error.response.get('CancellationReasons') or [])
     if not {str(reason.get('Code') or 'None') for reason in reasons} <= _RETRIED:
         raise error
     old = reasons[_OLD_ROW] if len(reasons) > _OLD_ROW else {}
     if old.get('Code') == CONDITION_FAILED and not old.get('Item'):
         return SUPPORT_GONE
+    if reasons and reasons[_NEW_ROW].get('Code') == CONDITION_FAILED and str(old.get('Code') or 'None') == 'None':
+        return SUPPORT_TAKEN
     return SUPPORT_CHANGED
 
 
