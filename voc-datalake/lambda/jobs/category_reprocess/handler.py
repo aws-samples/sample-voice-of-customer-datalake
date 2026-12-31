@@ -972,6 +972,9 @@ def _checkpoint_and_hand_over(
     aggregates_table: Any, context: Any, job_id: str, counters: dict, cursor: dict | None,
     throttle_restarts: int, token: str, scope: WorkspaceScope | None = None,
 ) -> dict:
+    # (8.00.00 review) the comparison written before the next invocation can read it (``_load_changes``): written
+    # after the hand-over, by run_job's ``finally``, the next one's later flushes could overwrite it
+    flush_changes(aggregates_table)
     if jobs.checkpoint(aggregates_table, job_id, counters, cursor, token, **jobs.scope_option(scope)) is None:
         return {'status': jobs.STATUS_CANCELLED}
     _hand_over(context, job_id, cursor, throttle_restarts, token, **jobs.scope_option(scope))

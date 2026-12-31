@@ -144,3 +144,15 @@ class TestTheWorkerRecordsOnlyWhatLanded:
         finally:
             handler._CHANGES.reset(token)
         metric.assert_called_once_with(name='ReprocessChangesNotKept', unit='Count', value=1)
+
+
+def test_a_hand_over_writes_the_comparison_before_the_next_invocation_starts():
+    """8.00.00 review (metrics-feedback-02): the next invocation loads the comparison as stored and rewrites it whole,
+    so this invocation's entries are flushed before the checkpoint and the hand-over, never after them."""
+    order: list[str] = []
+    with patch.object(handler, 'flush_changes', lambda _table: order.append('flush')), \
+            patch.object(handler.jobs, 'checkpoint', lambda *_args, **_kwargs: order.append('checkpoint') or {}), \
+            patch.object(handler, '_hand_over', lambda *_args, **_kwargs: order.append('hand_over')):
+        answer = handler._checkpoint_and_hand_over(MagicMock(), MagicMock(), 'rp_1', {'updated': 1}, {'at': 1}, 0, 't')
+    assert answer['status'] == 'continued'
+    assert order == ['flush', 'checkpoint', 'hand_over']
