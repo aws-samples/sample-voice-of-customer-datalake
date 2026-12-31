@@ -182,6 +182,17 @@ class TestEveryRefusalNamesItsCause:
         world.converse.assert_not_called()
 
 
+class TestTheProjectRead:
+    def test_a_source_past_the_first_page_is_merged(self, world):
+        # review 8.00.00 documents-04: one Query stops at 1 MB; a selected document on the next page was dropped.
+        last_key = {'pk': f'PROJECT#{PROJECT_ID}', 'sk': 'DOC#1'}
+        world.projects.query.return_value = None
+        world.projects.query.side_effect = [{'Items': [DOC_A], 'LastEvaluatedKey': last_key}, {'Items': [DOC_B]}]
+        _run()
+        assert world.converse.called
+        assert world.projects.query.call_args_list[1].kwargs['ExclusiveStartKey'] == last_key
+
+
 class TestTheModelRequest:
     def test_defaults_make_a_custom_document_with_no_instructions(self, world):
         result = _run()

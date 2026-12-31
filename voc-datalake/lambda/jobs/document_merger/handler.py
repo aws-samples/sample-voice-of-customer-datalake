@@ -27,6 +27,7 @@ from shared.document_versions import (
     get_versioned_document_by_allocation,
     persist_versioned_document,
 )
+from shared.dynamo_paging import iter_query
 from shared.feature_request_context import (
     config_context,
     input_feature_request_fields,
@@ -224,8 +225,10 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     selected_doc_ids = merge_config.get('selected_document_ids', [])
     selected_persona_ids = merge_config.get('selected_persona_ids', [])
 
-    resp = projects_table.query(KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=workspace)))
-    all_items = resp.get('Items', [])
+    # Every page of the project's partition (8.00.00 review: one Query stops at 1 MB, and a project of a few dozen
+    # document versions passes it, so selected sources past the first page were dropped silently).
+    all_items = list(iter_query(projects_table, {
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace))}))
 
     selected_docs = [
         i for i in all_items
