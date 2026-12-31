@@ -2,6 +2,7 @@ import type { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { EventType, type BaseEvent } from '@ag-ui/core';
 import { describe, expect, it } from 'vitest';
 import { ServiceError } from '../../lib/errors.js';
+import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
 import { CUSTOM_EVENTS, FOCUS_GROUP_TOOL_CALL_PREFIX, focusGroupEventSchema, type FocusGroup } from '../contract.js';
 import type { ToolDeps } from '../tools/deps.js';
 import { converseSystemText as systemText, converseAnswer, eventsOfType as ofType, fakeContext, fakeDeps } from '../tools/test-fixtures.js';
@@ -228,6 +229,21 @@ describe('a focus group', () => {
     expect(texts(ctx.events)[0]).toBe('Where do you disagree with the others, and why?');
     expect(texts(ctx.events).at(-1)).toContain('could not be written');
     expect(groupEvents(ctx.events).at(-1)?.synthesis).toBeUndefined();
+  });
+
+  it.each(['persona', 'moderator'])('ends with the workspace token cap when a %s call meets it', async (who) => {
+    // review 8.00.00 stream-01: the cap was caught as a failed answer, so the run finished "successfully" with no
+    // answers and never said why.
+    // (an async converse, as meteredConverse is: the cap is a rejected call, never a synchronous throw)
+    const converse: ToolDeps['converse'] = async (command) => {
+      await Promise.resolve();
+      const moderator = systemText(command).startsWith('You moderate');
+      if ((who === 'moderator') === moderator) throw new WorkspaceTokenCapError();
+      return converseAnswer('Fine.');
+    };
+    const { run, ctx } = setup({}, { deps: { converse } });
+    await expect(run()).rejects.toThrow(WorkspaceTokenCapError);
+    expect(groupEvents(ctx.events).some((event) => event.status === 'finished')).toBe(false);
   });
 
   it('names the personas the project no longer has, and with none left asks no one', async () => {
