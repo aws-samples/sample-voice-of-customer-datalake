@@ -172,6 +172,35 @@ class TestLoadTextPrototypes:
 
         assert artifacts.load_text('p1', 'd1', CLAIMS) == ('prototype', 'caf\u00e9 \ufffd')
 
+    def test_for_a_design_review_it_reads_the_source_with_its_css_and_no_scripts(self, chat_context, s3):
+        chat_context.return_value = {'documents': [{'document_id': 'd1', 'document_type': 'prototype'}]}
+        _html(s3, DESIGN_HTML.encode())
+
+        assert artifacts.load_text('p1', 'd1', CLAIMS, design=True) == ('prototype', DESIGN_SOURCE)
+        # the persona panel keeps reading what a person sees
+        _html(s3, DESIGN_HTML.encode())
+        assert artifacts.load_text('p1', 'd1', CLAIMS)[1] == 'Pay now\n[button] Pay Pay & go'
+
+
+DESIGN_HTML = (
+    '<!DOCTYPE html>\n<html><head>\n'
+    '<link href="https://fonts.example.com/css2?family=Inter" rel="stylesheet">\n'
+    '<style>:root { --brand: #FF5A00; } body { font-family: Inter, sans-serif; }</style>\n'
+    '<script>window.track = () => "<b>x</b>";</script>\n'
+    '<!-- a note for the builder -->\n\n\n'
+    '</head><body>\n<h1 style="color: var(--brand)">Pay now</h1>\n'
+    '<button class="btn" aria-label="Pay">Pay &amp; go</button><br/>\n<script src="app.js"></script>\n'
+    '</body></html>'
+)
+DESIGN_SOURCE = (
+    '<!DOCTYPE html>\n<html><head>\n'
+    '<link href="https://fonts.example.com/css2?family=Inter" rel="stylesheet">\n'
+    '<style>:root { --brand: #FF5A00; } body { font-family: Inter, sans-serif; }</style>\n'
+    '</head><body>\n<h1 style="color: var(--brand)">Pay now</h1>\n'
+    '<button class="btn" aria-label="Pay">Pay &amp; go</button><br/>\n'
+    '</body></html>'
+)
+
 
 class TestPersonasOf:
     def test_only_well_formed_personas_are_returned_with_the_project_name(self, chat_context):

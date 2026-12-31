@@ -77,7 +77,7 @@ def _ctx(context: dict, instructions: str = '') -> NodeContext:
 
 
 def _texts(**by_document_id: str):
-    def load_text(_project_id, document_id, _claims):
+    def load_text(_project_id, document_id, _claims, **_options):  # `design=` too, as artifacts.load_text
         if document_id not in by_document_id:
             raise artifacts.ArtifactUnavailable('document not found in the project')
         return 'document', by_document_id[document_id]
@@ -118,6 +118,8 @@ class TestThePromptIsBuiltBlockByBlock:
         assert _prompt(ask) == FULL_PROMPT
         memories.assert_called_once_with(CLAIMS, ctx.aggregate_text(800), PROJECT)
         assert [c.args for c in load_text.call_args_list] == [(PROJECT, 'd1', CLAIMS), (PROJECT, 'p1', CLAIMS)]
+        # (8.00.00) the prototype as its HTML source with its CSS, so the design-system check can be judged
+        assert [c.kwargs for c in load_text.call_args_list] == [{'design': False}, {'design': True}]
 
     def test_without_context_documents_or_verdicts_only_the_checklist_remains(self, ask):
         final_review.start(_ctx({'project_id': PROJECT}))

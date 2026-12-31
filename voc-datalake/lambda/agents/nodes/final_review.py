@@ -37,14 +37,17 @@ MAX_FAILED_CHECKS: Final = len(CHECKLIST) + 1
 
 
 def _artifact_texts(ctx: NodeContext) -> dict[str, str | None]:
-    """Each reviewed artifact the run has: its whole text, or None when it cannot be read."""
+    """Each reviewed artifact the run has: its whole text, or None when it cannot be read. The prototype comes as its
+    HTML source with its CSS (8.00.00), so the design-system check can compare its colours, fonts and tokens with the
+    ``<design_system>`` block; its visible text alone could never pass that check."""
     texts: dict[str, str | None] = {}
     for kind in REVIEWED:
         document_id = ctx.document(kind)
         if not document_id:
             continue
         try:
-            texts[kind] = artifacts.load_text(ctx.require_project(), document_id, ctx.claims)[1]
+            texts[kind] = artifacts.load_text(ctx.require_project(), document_id, ctx.claims,
+                                              design=kind == 'prototype')[1]
         except artifacts.ArtifactUnavailable:
             texts[kind] = None
     return texts

@@ -4,7 +4,8 @@ Visibility is always decided by the projects route first: the document must be
 listed in ``POST /projects/{id}/chat-context`` as the agent. Text documents come
 back from that same call; a prototype's HTML is then read from its S3 key
 (``shared.prototypes.prototype_s3_key``) and reduced to its visible text plus
-structure hints, which is what a persona can react to.
+structure hints, which is what a persona can react to; a reviewer that judges its
+design (the final review) reads its source with its CSS instead (``design_source``).
 
 The text comes back whole (8.00.00: it was cut at 30,000 characters): each reader shares its own prompt's budget out
 (``agents.llm.prompt_budget``) and says so when one document passes it.
@@ -59,6 +60,59 @@ def visible_text(html: str) -> str:
     return '\n'.join(line for line in lines if line)
 
 
+class _DesignSource(HTMLParser):
+    """The HTML as written, its scripts and comments left out: the markup, the ``<style>`` blocks, the inline
+    ``style`` attributes, the classes and the font links are kept verbatim."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.parts: list[str] = []
+        self._script = 0
+
+    def handle_starttag(self, tag, attrs):
+        del attrs  # the raw start tag (get_starttag_text) keeps them as written
+        if tag == 'script':
+            self._script += 1
+        elif not self._script:
+            self.parts.append(self.get_starttag_text() or '')
+
+    def handle_startendtag(self, tag, attrs):
+        del attrs  # as handle_starttag
+        if not self._script and tag != 'script':
+            self.parts.append(self.get_starttag_text() or '')
+
+    def handle_endtag(self, tag):
+        if tag == 'script':
+            self._script = max(self._script - 1, 0)
+        elif not self._script:
+            self.parts.append(f'</{tag}>')
+
+    def handle_data(self, data):
+        if not self._script:
+            self.parts.append(data)
+
+    def handle_entityref(self, name):
+        if not self._script:
+            self.parts.append(f'&{name};')
+
+    def handle_charref(self, name):
+        if not self._script:
+            self.parts.append(f'&#{name};')
+
+    def handle_decl(self, decl):
+        self.parts.append(f'<!{decl}>')
+
+
+def design_source(html: str) -> str:
+    """A prototype's HTML source for a reviewer that judges its design (8.00.00): its CSS and markup as written (the
+    colours, fonts and tokens it uses), without its scripts or comments; blank lines folded."""
+    parser = _DesignSource()
+    parser.feed(html)
+    parser.close()
+    lines = [line.rstrip() for line in ''.join(parser.parts).splitlines()]
+    return '\n'.join(line for line in lines if line.strip())
+
+
 def _listed(context: dict, document_id: str) -> dict | None:
     for document in context.get('documents') or []:
         if isinstance(document, dict) and document.get('document_id') == document_id:
@@ -66,8 +120,10 @@ def _listed(context: dict, document_id: str) -> dict | None:
     return None
 
 
-def load_text(project_id: str, document_id: str, claims: dict[str, str]) -> tuple[str, str]:
-    """``(document_type, text)`` for one document the agent can view."""
+def load_text(project_id: str, document_id: str, claims: dict[str, str], *,
+              design: bool = False) -> tuple[str, str]:
+    """``(document_type, text)`` for one document the agent can view. ``design``: a prototype as its HTML source
+    with its CSS (``design_source``), for a reviewer that judges its design; else its visible text."""
     context = principal.chat_context(project_id, claims, [document_id])
     document = _listed(context, document_id)
     if document is None:
@@ -76,10 +132,11 @@ def load_text(project_id: str, document_id: str, claims: dict[str, str]) -> tupl
     sk = str(document.get('sk'))
     if document_type == 'prototype' or sk.startswith('PROTOTYPE#'):
         bucket = os.environ.get('RAW_DATA_BUCKET', '')
+        reader = design_source if design else visible_text
         try:
             key = prototype_s3_key(project_id, document_id, workspace=store.bound_scope())
             body = get_s3_client().get_object(Bucket=bucket, Key=key)['Body']
-            return 'prototype', visible_text(body.read().decode('utf-8', errors='replace'))
+            return 'prototype', reader(body.read().decode('utf-8', errors='replace'))
         except Exception as exc:
             raise ArtifactUnavailable('prototype HTML could not be read') from exc
     content = document.get('content')

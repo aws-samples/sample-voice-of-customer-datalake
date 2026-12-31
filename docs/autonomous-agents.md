@@ -488,7 +488,9 @@ project, personas and research, the PR/FAQ until the personas agree, then (8.00.
 methodology's order, PR/FAQ → PRD → prototype: the PRD step selects the run's PR/FAQ, so its methodology block does not
 say "not selected"), the prototype from both, its persona review loop, the final review (which reads the PR/FAQ, the
 PRD and the prototype whole within the reviewing model's window budget, `lambda/shared/prompt_budget.py`, and is told
-when one goes on past its share, so a clipped document is not judged truncated) and the hand-off. A workflow copied before 8.00.00 (every agent's own copy, Autonomous Product's
+when one goes on past its share, so a clipped document is not judged truncated; the prototype as its HTML source with its
+CSS, scripts left out, beside the workspace's design system, so its design-system check can compare colours, fonts and
+tokens: `agents/artifacts.py` `design_source`; a persona panel still reads what a person sees) and the hand-off. A workflow copied before 8.00.00 (every agent's own copy, Autonomous Product's
 in each workspace included) keeps the steps it was copied with: add the PRD step in its editor, between the PR/FAQ's
 review (`agreed`) and the prototype. Persona agreement = mean score ≥ 4 and no
 blocking objection; after max rounds the run ends `needs_human`.
