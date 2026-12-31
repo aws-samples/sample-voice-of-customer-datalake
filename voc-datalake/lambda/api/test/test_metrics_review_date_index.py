@@ -4,7 +4,7 @@ walk the import days until then (8.00.00; metrics_handler.py ``_review_index_row
 The data helpers are called directly, deployment-wide (``deployment_wide_metrics_request``); the index read and the
 day walk are stand-ins, so each case says which one ran and with what.
 """
-from datetime import UTC, datetime
+from typing import Final
 from unittest.mock import patch
 
 import pytest
@@ -12,22 +12,25 @@ import pytest
 import metrics_handler
 from shared.feedback import DATE_BASIS_IMPORTED, DATE_BASIS_REVIEW, window_cutoff
 from shared.item_filters import NO_ITEM_FILTERS, parse_item_filters
+from shared.test.clock import today_utc
 
 pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request')
 
-#: Today's review (a fixed date falls out of the 30-day window as the calendar moves on).
-TODAY = datetime.now(UTC).strftime('%Y-%m-%d')
-REVIEW_ROW = {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'feedback_id': 'f1', 'source_platform': 'web',
-              'date': TODAY, 'source_created_at': f'{TODAY}T00:00:00Z'}
+def _review_row() -> dict[str, str]:
+    """Today's review, read when the test runs (a fixed date leaves the 30-day window as the calendar moves on)."""
+    today = today_utc()
+    return {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'feedback_id': 'f1', 'source_platform': 'web',
+            'date': today, 'source_created_at': f'{today}T00:00:00Z'}
 
 
 #: What the index read answers by default: the one review row, the window complete.
-INDEXED = ([REVIEW_ROW], False)
+INDEXED: Final = 'indexed'
 
 
-def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window=INDEXED):
+def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, window: object = INDEXED):
+    answer = ([_review_row()], False) if window == INDEXED else window
     with patch.object(metrics_handler, 'index_ready', return_value=ready) as readiness, \
-            patch.object(metrics_handler, 'read_review_window', return_value=window) as index_read, \
+            patch.object(metrics_handler, 'read_review_window', return_value=answer) as index_read, \
             patch.object(metrics_handler, '_scan_recent_items', return_value=([], False)) as walk:
         result = metrics_handler._scan_window_items(30, date_basis, extra=extra, read=read)
     return result, readiness, index_read, walk
@@ -36,7 +39,7 @@ def _scan(date_basis: str, *, ready: bool, extra=NO_ITEM_FILTERS, read=None, win
 def test_a_marked_scope_reads_its_review_window_from_the_index():
     (items, partial), readiness, index_read, walk = _scan(DATE_BASIS_REVIEW, ready=True,
                                                           read=metrics_handler._aggregate_row_read())
-    assert (items, partial, walk.called) == ([REVIEW_ROW], False, False)
+    assert (items, partial, walk.called) == ([_review_row()], False, False)
     readiness.assert_called_once_with(None)
     (table, scope, cutoff), options = index_read.call_args
     assert (table, scope, cutoff) == (metrics_handler.feedback_table, None, window_cutoff(30))
@@ -66,8 +69,9 @@ def test_a_window_the_index_cannot_serve_walks_the_import_days():
 
 
 def test_the_review_cutoff_still_drops_a_review_written_before_the_window():
-    old = {**REVIEW_ROW, 'feedback_id': 'old', 'source_created_at': '2001-01-01T00:00:00Z'}
-    (items, _), _, _, _ = _scan(DATE_BASIS_REVIEW, ready=True, window=([REVIEW_ROW, old], True))
+    row = _review_row()
+    old = {**row, 'feedback_id': 'old', 'source_created_at': '2001-01-01T00:00:00Z'}
+    (items, _), _, _, _ = _scan(DATE_BASIS_REVIEW, ready=True, window=([row, old], True))
     assert [item['feedback_id'] for item in items] == ['f1']
 
 
