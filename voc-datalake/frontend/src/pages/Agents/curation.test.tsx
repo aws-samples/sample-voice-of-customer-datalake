@@ -114,4 +114,12 @@ describe('a held run\'s caps', () => {
     expect(await screen.findByText(/the cost cap is \$40\.00 now/)).toBeInTheDocument()
     expect(sentFetchApiBody(`/agents/engineering/${RUN}/caps`, 'POST')).toStrictEqual({ reason: 'More room for the fix.', max_cost_usd: 40 })
   })
+
+  it('holds Send while a typed cap does not read as one, never sending the other alone (frontend-15)', async () => {
+    renderWithQueryClient(<RunCapsRaise runId={RUN} spent={25} cap={25} />)
+    await userEvent.type(screen.getByLabelText('New cost cap (USD)'), '40')
+    await userEvent.type(screen.getByLabelText('New token cap'), '2,000,000')
+    await userEvent.type(screen.getByLabelText('Why (kept with the raise)'), 'More room for the fix.')
+    expect(screen.getByRole('button', { name: 'Raise the caps' })).toBeDisabled()
+  })
 })

@@ -19,13 +19,23 @@ import type { CapsRaise } from '../../../api/engineeringCurationApi'
 /** A reason's length (shared/agents_engineering_caps_routes.py MAX_REASON). */
 const MAX_REASON = 500
 
-/** The raise the form holds: each cap given as a positive number, at least one, and a reason. */
+/** A cap field's value: undefined when left empty, null when typed but not a positive number (whole for tokens). */
+function capOf(typed: string, whole: boolean): number | null | undefined {
+  if (typed.trim() === '') return undefined
+  const value = Number(typed)
+  const fits = whole ? Number.isInteger(value) : Number.isFinite(value)
+  return fits && value > 0 ? value : null
+}
+
+/** The raise the form holds: each cap given as a positive number, at least one, and a reason; null while a typed cap
+ *  does not read as one (never sent without it: the run would stay held at that cap with nothing said). */
 function raiseOf(cost: string, tokens: string, reason: string): CapsRaise | null {
-  const costValue = Number(cost)
-  const tokenValue = Number(tokens)
+  const costValue = capOf(cost, false)
+  const tokenValue = capOf(tokens, true)
+  if (costValue === null || tokenValue === null) return null
   const raise: CapsRaise = { reason: reason.trim() }
-  if (cost.trim() !== '' && Number.isFinite(costValue) && costValue > 0) raise.max_cost_usd = costValue
-  if (tokens.trim() !== '' && Number.isInteger(tokenValue) && tokenValue > 0) raise.max_tokens = tokenValue
+  if (costValue !== undefined) raise.max_cost_usd = costValue
+  if (tokenValue !== undefined) raise.max_tokens = tokenValue
   const some = raise.max_cost_usd !== undefined || raise.max_tokens !== undefined
   return some && raise.reason !== '' ? raise : null
 }
