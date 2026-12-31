@@ -3,6 +3,7 @@ shared/radar_ours.py, shared/radar_views.py ``compare``): summed over the per-so
 where it used to get no "us" side at all (moto-backed, the aggregates table with its ``metric_type`` index)."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -115,3 +116,27 @@ def test_a_workspace_reads_its_own_rows_only(tables):
     _own(aggregates, 'webscraper', 'delivery', 'negative', 2, workspace=scope)
     assert own_sources(aggregates, DAY, DAY, workspace=scope) == ['webscraper']
     assert own_sources(aggregates, DAY, DAY, workspace=None) == ['feedback_form', 'webscraper']
+
+
+def test_the_categories_of_a_sourced_side_are_read_at_the_same_time(monkeypatch):
+    """8.00.00 review (metrics-feedback-06): categories x sources x labels Queries one after another could pass the
+    route's 29 s. Two categories' first reads must meet: one after the other, the first waits alone and breaks."""
+    from shared import radar_ours
+
+    meet = threading.Barrier(2, timeout=5)
+    first_reads: set[str] = set()
+    lock = threading.Lock()
+
+    def counter(_table: Any, pk: str, _start: date, _end: date, **_scope: Any) -> Decimal:
+        category = pk.split('#')[3]
+        with lock:
+            first = category not in first_reads
+            first_reads.add(category)
+        if first:
+            meet.wait()
+        return Decimal(1)
+
+    monkeypatch.setattr(radar_ours, 'sum_counter', counter)
+    sides = radar_ours.sourced_category_sides(None, ['delivery', 'billing'], ['webscraper'], DAY, DAY, workspace=None)
+    assert list(sides) == ['delivery', 'billing']
+    assert sides['delivery'] == dict.fromkeys(radar_ours.SENTIMENT_LABELS, 1)

@@ -19,6 +19,7 @@ from datetime import date
 from typing import Any
 
 from shared.category_access import CategoryScope, admits_source
+from shared.concurrency import ordered_map
 from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
 from shared.ingest_tables import table_view
 from shared.metric_keys import SOURCE_PREFIX, metric_partition, metric_type_partition, source_category_sentiment_pk
@@ -67,9 +68,14 @@ def _counts(aggregates_table: Any, category: str, sources: Iterable[str], start:
 
 def sourced_category_sides(aggregates_table: Any, categories: Iterable[str], sources: Iterable[str], start: date,
                            end: date, *, workspace: WorkspaceScope | None) -> dict[str, dict[str, int]]:
-    """Per category, its sentiment counts summed over ``sources`` only (one Query per source, category and label)."""
+    """Per category, its sentiment counts summed over ``sources`` only (one Query per source, category and label).
+
+    The categories are read concurrently (shared/concurrency.py, its default workers; 8.00.00 review): a taxonomy of
+    40 categories with 15 visible sources is 2,400 Queries, which one after another could pass the route's 29 s."""
     names = tuple(sources)
-    return {category: _counts(aggregates_table, category, names, start, end, workspace) for category in categories}
+    wanted = list(categories)
+    counts = ordered_map(lambda category: _counts(aggregates_table, category, names, start, end, workspace), wanted)
+    return dict(zip(wanted, counts, strict=True))
 
 
 def sourced_overall(counts: Mapping[str, Mapping[str, int]]) -> dict[str, Any]:
