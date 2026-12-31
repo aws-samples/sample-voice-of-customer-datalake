@@ -207,11 +207,13 @@ test('cleanup: delete this run\'s e2e entities and prove it', async () => {
     for (const e of [...fromLedger, ...leftovers]) targets.set(e.id, e.name)
     const listedBefore = new Set(before.map((item) => item.id))
     for (const [id, name] of targets) {
-      // DELETE is idempotent on these routes (200 for an id that is already gone),
-      // so whether it still existed is taken from the list made just before.
+      // Whether it still existed is taken from the list made just before. Some routes answer an id already gone
+      // with 200 (idempotent), others (feedback forms, board requests) with 404: for one the UI flow already
+      // deleted, both are the normal answer, so the 404 is declared and asserted as one of the two.
       const existed = listedBefore.has(id)
-      const res = await apiCall(role, 'DELETE', c.del(id))
-      proof.push({ action: `DELETE ${c.list}/{${name}}`, status: res.status, ms: res.ms, detail: existed ? 'was still listed: deleted now' : 'not listed (already deleted by the UI flow); idempotent delete' })
+      const res = await apiCall(role, 'DELETE', c.del(id), undefined, existed ? {} : { expect: [404] })
+      proof.push({ action: `DELETE ${c.list}/{${name}}`, status: res.status, ms: res.ms, detail: existed ? 'was still listed: deleted now' : 'not listed (already deleted by the UI flow); 200 or 404' })
+      if (!existed) expect.soft([200, 404], `DELETE ${c.list}/${id} of a gone item`).toContain(res.status)
     }
     const after = await apiCall(role, 'GET', c.list)
     const remaining = listOf(after.body, c.key).filter((item) => {
