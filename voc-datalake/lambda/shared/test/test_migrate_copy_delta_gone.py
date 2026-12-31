@@ -878,20 +878,35 @@ def test_a_refused_listing_delete_stops_the_family(script, deployment):
     assert listing in rows_by_key(deployment.tables['voc-conversations'])
 
 
+def _throttled_delete(_table: str, _copy: Any) -> bool:
+    raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'DeleteItem')
+
+
 def test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_and_confirms(script, deployment):
     _gone(deployment, 'voc-conversations', CONVERSATION)
     store = deployment.store
-    from botocore.exceptions import ClientError
-
-    def throttled(_table: str, _copy: Any) -> bool:
-        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'DeleteItem')
-
-    assert _run(script, dataclasses.replace(store, delete_copy=throttled))['status'] == 'error'
+    assert _run(script, dataclasses.replace(store, delete_copy=_throttled_delete))['status'] == 'error'
     assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
     report = _run(script, store)
     assert report['deleted'] == {'conversations': 1}
     assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') not in rows_by_key(deployment.tables['voc-conversations'])
     assert [row['state'] for row in _tombstones_of(deployment).values()] == ['deleted']
+
+
+def test_a_pending_tombstone_whose_source_came_back_is_removed_never_confirmed(script, deployment):
+    """8.00.00 review (workspace-07): a stop before the delete leaves a pending tombstone; an operator restores the
+    source before the rerun. The copy is kept, so its tombstone is removed, never confirmed as a delete (D5)."""
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    store = deployment.store
+    assert _run(script, dataclasses.replace(store, delete_copy=_throttled_delete))['status'] == 'error'
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
+    deployment.tables['voc-conversations'].put_item(Item={**CONVERSATION, 'text': 'source'})
+
+    report = _run(script, store)
+
+    assert (report.get('outcome'), report['deleted']) == ('applied', {})
+    assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') in rows_by_key(deployment.tables['voc-conversations'])
+    assert not _tombstones_of(deployment)
 
 
 def test_only_a_pending_tombstone_is_ever_removed(script, deployment):

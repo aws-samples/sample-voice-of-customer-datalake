@@ -4591,8 +4591,31 @@ def ttl_passed(item: Mapping[str, Any], at: str) -> bool:
     return _has_ttl(item) and item['ttl'] <= datetime.fromisoformat(at).timestamp()
 
 
+def _still_gone(store: Store, ws: str, table: str, family: str, copy: Mapping[str, Any],
+                tombstones: tuple[tuple[str, str, str, bytes], set[str]]) -> bool:
+    """Whether a copy of a family whose apply is built still has its source gone (read again). A copy kept because its
+    source is there again (an operator's restore between two runs, which the freeze does not stop) has its pending
+    tombstone, left by an earlier run stopped before the delete, removed, so the completed apply never confirms a
+    delete that did not happen (D5). ``tombstones``: the run and the apply's one read of default's pending tombstones
+    (their sort keys), so a live copy costs no write and no read (only a digest, while any tombstone is pending)."""
+    if family not in GONE_APPLIED:
+        return False
+    if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
+        return True
+    run, pending = tombstones
+    if not pending:
+        return False
+    holder, release, at, key = run
+    tombstone = gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key, (holder, release, at))
+    if tombstone['sk'] in pending:
+        store.drop_pending_tombstone(tombstone)
+        pending.discard(tombstone['sk'])
+    return False
+
+
 def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
-                    held: Callable[[], None], noted: Callable[[], None], run: tuple[str, str, str, bytes]) -> None:
+                    held: Callable[[], None], noted: Callable[[], None], run: tuple[str, str, str, bytes],
+                    pending: set[str]) -> None:
     """Each of a page's copies in a family whose apply is built whose source is still gone (read again): the hold
     renewed (``held``: PageLockHeld when lost); for a ``delete`` family its tombstone put ``pending``; the copy deleted
     only while it is the migration's copy read (``delete_copy``; one gone already, its own ttl's sweep, counts as
@@ -4600,7 +4623,9 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     confirmed; counted ``{family}#{deleted|expired}`` and noted at once (``noted``: the checkpoint); then for a listing
     family its listing row dropped once the partition it lists is empty in default (``_drop_listing``). A review
     link's row is judged again first, and a registry row's link copy goes before it (``_link_first``); a project's
-    row likewise, its objects or a series' threads first (``_project_objects_first``)."""
+    row likewise, its objects or a series' threads first (``_project_objects_first``). A copy skipped because its
+    source is there again has its pending tombstone (``pending``, the apply's sort keys) removed
+    (``_still_gone``)."""
     # an import run's detail its summary took on this page, a library item's passages its row took, and a link's copy
     # its registry row took, and a series' threads its list row took
     taken: set[tuple[str, str]] = set()
@@ -4609,7 +4634,7 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
         family = gone_family(table, copy)
         if (str(copy.get('pk')), str(copy.get('sk'))) in taken:
             continue
-        if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
+        if not _still_gone(store, ws, table, family, copy, (run, pending)):
             continue
         held()
         _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
@@ -4967,6 +4992,8 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
     page's end. A copy changed since it was read stops the family (``family_differs``), the copy kept."""
     max_pages, pages, read = walked
     data_key = store.migration_key(ws, True)  # the tombstones' digests' key: M2's own data key (M2 made it)
+    # read once per apply: a pending tombstone of a copy whose source came back is removed as its page meets it
+    pending = {str(tombstone['sk']) for tombstone in store.pending_tombstones(ws)}
 
     def apply(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
         items, after = store.scan_default(table, ws, cursor)
@@ -4977,7 +5004,7 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
 
         gone_apply_page(store, ws, table, items, state, held,
                         lambda: _checkpointed(store, key, now, cursor, False, applied=dict(state)),
-                        (holder, m1.checkout_version(), now().isoformat(), data_key))
+                        (holder, m1.checkout_version(), now().isoformat(), data_key), pending)
         _checkpointed(store, key, now, after, after is None, applied=dict(state))
         return after
 
@@ -4992,8 +5019,9 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
             counts[name] = counts.get(name, 0) + count
     for tombstone in store.pending_tombstones(ws):
         # A completed apply leaves a pending tombstone only where its delete went through and its confirmation did
-        # not (a stop between the two): every refused delete removed its own, so each is confirmed now. This holds
-        # because the freeze keeps a gone source from coming back between two runs of the apply.
+        # not (a stop between the two): every refused delete removed its own, and a copy kept because its source came
+        # back (an operator's restore, which the freeze does not stop) had its own removed as its page met it, so
+        # each is confirmed now.
         store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
     return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
                   expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED),
