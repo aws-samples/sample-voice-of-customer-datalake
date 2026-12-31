@@ -6,7 +6,7 @@
  * this version"; a draft closes with Escape.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import { selectText } from '../../test/selectText'
@@ -309,6 +309,22 @@ describe('a rail the page hid (View → Comments)', () => {
     act(() => { handle.current?.commentOnSelection() })
     act(() => { handle.current?.showThread('c1') })
     expect(onReveal).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for it back when a second comment is refused for the draft held in it, so the reason shows (frontend-08)', () => {
+    const onReveal = vi.fn()
+    const handle: { current: CommentedDocumentHandle | null } = { current: null }
+    render(<Harness onRevealRail={onReveal} onHandle={(value) => { handle.current = value }} />)
+    selectQuote()
+    act(() => { handle.current?.commentOnSelection() })
+    fireEvent.change(screen.getByLabelText('Add a comment'), { target: { value: 'How long?' } })
+    onReveal.mockClear()
+    selectRange(0, 9)
+
+    act(() => { handle.current?.commentOnSelection() })
+
+    expect(screen.getByText('Finish or cancel the comment you are writing first.')).toBeInTheDocument()
+    expect(onReveal).toHaveBeenCalledTimes(1)
   })
 
   it('asks for it back on a click in a commented passage, its thread then the active one; a click elsewhere asks nothing', async () => {

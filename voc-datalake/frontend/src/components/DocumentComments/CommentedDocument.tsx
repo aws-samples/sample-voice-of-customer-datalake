@@ -174,6 +174,8 @@ export default function CommentedDocument({
   const openDraft = useCallback((next: Draft) => {
     if (draft !== null && draftHasText()) {
       setMessage(t('documents:comments.draftOpen'))
+      // (a rail the page hid shows again first: the reason and the draft that holds the new comment are in it)
+      onRevealRail?.()
       draftBox.current?.querySelector('textarea')?.focus()
       return false
     }
