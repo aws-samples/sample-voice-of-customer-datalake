@@ -4,6 +4,7 @@ staged file a mocked import-bucket client serves, the messages a run queues, and
 import io
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,6 +13,21 @@ from shared.test.source_profile_fixtures import seeded_source_profiles
 
 #: The raw lake's bucket name `with_raw_lake` sets.
 RAW_LAKE = "raw-lake"
+
+
+def ingestor_context(request_id: str) -> SimpleNamespace:
+    """A Lambda context for one invocation of the s3_import ingestor (request ``request_id``), 30 s left."""
+    return SimpleNamespace(
+        function_name="voc-ingestor-s3_import-test", memory_limit_in_mb=512,
+        invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:voc-ingestor-s3_import-test",
+        aws_request_id=request_id, get_remaining_time_in_millis=lambda: 30_000,
+    )
+
+
+def upload_event(bucket: str, *keys: str) -> dict:
+    """The import bucket's ObjectCreated notification of ``keys`` in ``bucket``."""
+    return {"Records": [{"eventSource": "aws:s3", "eventName": "ObjectCreated:Put",
+                         "s3": {"bucket": {"name": bucket}, "object": {"key": key}}} for key in keys]}
 
 
 def serve_staged_file(s3: MagicMock, body: bytes) -> None:

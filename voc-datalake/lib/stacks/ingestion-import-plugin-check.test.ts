@@ -7,6 +7,7 @@
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { attributeReadCondition } from '../test-support/iam-conditions';
 import { type ConditionedStatement, allowedWithConditions } from '../test-support/iam-statements';
 import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { findWorkerFunction } from '../test-support/worker-function';
@@ -33,12 +34,8 @@ describe('VocIngestionStack import plugin check', () => {
   it("lets the s3_import ingestor read a workspace META's keys, status and trial, and nothing else of it", () => {
     const reads = pauseReads(template, 'voc-ingestor-s3_import');
     expect(reads.map((statement) => statement.actions)).toStrictEqual([['dynamodb:GetItem']]);
-    expect(reads.map((statement) => statement.condition)).toStrictEqual([{
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'trial'] },
-      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      Null: { 'dynamodb:Attributes': 'false' },
-    }]);
+    expect(reads.map((statement) => statement.condition))
+      .toStrictEqual([attributeReadCondition(['WS#*'], ['pk', 'sk', 'status', 'trial'])]);
     expect(pluginRowReads(template, 'voc-ingestor-s3_import')).toStrictEqual([]);
   });
 

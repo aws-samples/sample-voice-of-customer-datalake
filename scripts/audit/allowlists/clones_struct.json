@@ -81,9 +81,10 @@
         "voc-datalake/lambda/engineering/registry/cards.py",
         "voc-datalake/lambda/shared/agents_store.py",
         "voc-datalake/lambda/shared/feature_board_fields.py",
-        "voc-datalake/lambda/shared/forms_v2.py"
+        "voc-datalake/lambda/shared/forms_v2.py",
+        "voc-datalake/lambda/shared/participants_settings.py"
       ],
-      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is); and the code knowledge base's reader (codekb/query.py `_bounded`: a tool's number within its range, refused with KbError, standard library only so it runs in the images)"
+      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, an engagement setting's daily cap (participants_settings.py `_validated_cap`: the field and its maximum, a workspace's the deployment's, in the 400), and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is); and the code knowledge base's reader (codekb/query.py `_bounded`: a tool's number within its range, refused with KbError, standard library only so it runs in the images)"
     },
     {
       "files": [

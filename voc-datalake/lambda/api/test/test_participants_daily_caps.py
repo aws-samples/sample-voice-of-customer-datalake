@@ -8,20 +8,16 @@ default, set by the deployment's administrators only), and the deployment's own 
 """
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
-from unittest.mock import patch
 
 import pytest
-from engagement_fixtures import ADMIN, engagement_world, event, ok
+from engagement_fixtures import engagement_world, ok, put_settings_as
 
-from shared import participants_access
 from shared.exceptions import TooManyRequestsError
 from shared.participants_ask_routes import _check_capacity
 from shared.participants_asks import DEPLOYMENT_DAILY_CEILING, claim_send
 from shared.participants_intake import scope_settings
 from shared.participants_settings import DEFAULT_WORKSPACE_DAILY_MAX, SETTINGS_KEY, settings_key
-from shared.workspace import WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
 WS_A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -47,16 +43,7 @@ def _cap(world, workspace: WorkspaceScope | None) -> int:
 
 
 def _put_settings(lambda_context, body: dict, workspace: WorkspaceScope | None) -> tuple[int, dict]:
-    import engagement_handler
-    request = event('PUT', '/participants/settings', claims=ADMIN, body=body)
-    resolved = None
-    if workspace is not None:
-        request['headers']['X-Workspace-Id'] = workspace.ws
-        resolved = WorkspaceContext(ws=workspace.ws, role='admin', name='Team', slug='team', platform_admin=False,
-                                    sub=ADMIN['sub'])
-    with patch.object(participants_access, 'request_workspace', return_value=resolved):
-        response = engagement_handler.lambda_handler(request, lambda_context)
-    return response['statusCode'], json.loads(response['body'])
+    return put_settings_as(lambda_context, body, None if workspace is None else workspace.ws)
 
 
 class TestAWorkspacesMaximum:

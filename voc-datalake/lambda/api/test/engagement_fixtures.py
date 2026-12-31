@@ -164,6 +164,23 @@ def call(lambda_context: Any, method: str, path: str, *, claims: dict | None = A
     return response['statusCode'], json.loads(body) if body else None
 
 
+def put_settings_as(lambda_context: Any, body: dict, ws: str | None, role: str = 'admin') -> tuple[int, Any]:
+    """``PUT /participants/settings`` by ``ADMIN``: the deployment's (``ws`` None) or, with ``X-Workspace-Id``, workspace
+    ``ws``'s as a member of ``role`` (the request's workspace resolved to that membership)."""
+    import engagement_handler
+    from shared import participants_access
+    from shared.workspace import WorkspaceContext
+    request = event('PUT', '/participants/settings', claims=ADMIN, body=body)
+    resolved = None
+    if ws is not None:
+        request['headers']['X-Workspace-Id'] = ws
+        resolved = WorkspaceContext(ws=ws, role=role, name='Team', slug='team', platform_admin=False, sub=ADMIN['sub'])
+    with patch.object(participants_access, 'request_workspace', return_value=resolved):
+        response = engagement_handler.lambda_handler(request, lambda_context)
+    answer = response.get('body')
+    return response['statusCode'], json.loads(answer) if answer else None
+
+
 def ok(lambda_context: Any, method: str, path: str, expected: int = 200, **kwargs: Any) -> Any:
     """``call`` that fails the test unless the status is ``expected``; the body."""
     status, body = call(lambda_context, method, path, **kwargs)

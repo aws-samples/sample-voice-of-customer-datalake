@@ -15,11 +15,11 @@ import pytest
 
 from jobs.retention import person_walks, plan_approvers
 from jobs.retention.test import test_agent_people_fields as people
-from jobs.retention.test.people_records_support import walked
+from jobs.retention.test.people_records_support import approved_plan, walked
 from jobs.retention.test.test_agent_people_walk import _Starts
 from jobs.retention.test.test_board_ballots import PERSON, _run
 from jobs.retention.test.test_persona_copier_erasure import DEPLOYMENT_PROJECT, _copiers, _persona, _seed
-from jobs.retention.test.test_plan_approver_erasure import _cap, _meta, _plan
+from jobs.retention.test.test_plan_approver_erasure import _cap, _meta
 from jobs.retention.test.test_workspace_erasure import WS
 from shared.ws_repo import WorkspaceScope
 
@@ -69,7 +69,7 @@ class TestAcrossPages:
         assert run['persona_copiers_cleared'] == 3
 
     def test_each_sub_s_plans_listing_longer_than_a_page(self, aws, agents):
-        plans = [_plan(agents, sub, people.USERNAME) for sub in (PERSON, PERSON, EARLIER)]
+        plans = [approved_plan(agents, sub, people.USERNAME) for sub in (PERSON, PERSON, EARLIER)]
 
         with patch.object(plan_approvers, 'PLANS_PAGE', 1):
             parts = _walk(_run(), {'agents': agents, 'aggregates': aws['aggregates']}, None, [PERSON, EARLIER])

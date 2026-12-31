@@ -28,6 +28,7 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 import { itemAt } from '../test-support/guards';
+import { attributeReadCondition } from '../test-support/iam-conditions';
 import { corePolicyIdsOf, coreTemplateOf } from '../test-support/core-held-policies';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
@@ -207,25 +208,11 @@ function resolutionPolicyAttachment(role: string): { policies: string[]; attache
 // The operator APIs also read, from their own policy, a PLUGIN# row's key (pk and sk: DynamoDB counts the request's
 // Key in dynamodb:Attributes): a run in a workspace starts only a plugin the workspace enabled (7.14.00,
 // lambda/shared/workspace_plugin_settings.py require_plugin_enabled); a read naming no attributes is refused (Null).
-const PLUGIN_KEY_READ = [{
-  actions: ['dynamodb:GetItem'],
-  condition: {
-    'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PLUGIN#*'] },
-    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
-    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    Null: { 'dynamodb:Attributes': 'false' },
-  },
-}];
+const PLUGIN_KEY_READ = [{ actions: ['dynamodb:GetItem'], condition: attributeReadCondition(['PLUGIN#*'], ['pk', 'sk']) }];
 // The S3 import is deployment-only (8.00.00, lib/utils/plugin-pause-grants.ts): no PLUGIN# row says a workspace has it
 // on, so its check reads the workspace's META, its keys, status and trial alone (on while active, not a paused trial).
 const PAUSE_READ = [{
-  actions: ['dynamodb:GetItem'],
-  condition: {
-    'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
-    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'trial'] },
-    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    Null: { 'dynamodb:Attributes': 'false' },
-  },
+  actions: ['dynamodb:GetItem'], condition: attributeReadCondition(['WS#*'], ['pk', 'sk', 'status', 'trial']),
 }];
 describe.each([
   ['MetricsLambdaRole', []], ['FeedbackEditLambdaRole', []],

@@ -183,6 +183,15 @@ def _completed_message(run: dict) -> str:
 # A gate: a person, or the AI judge (agents/conductor/gates.py, 8.00.00)
 # ---------------------------------------------------------------------------
 
+def _open_one_more_round(graph: WorkflowGraph, gate: Node, loop_rounds: dict) -> None:
+    """Another round of the loop that gates ``gate``, by a person or the AI judge: its round count set one below its
+    maximum in ``loop_rounds``. A gate inside no loop fails the run."""
+    loop = graph.gating_loop(gate)
+    if loop is None:
+        raise _Finish(store.RUN_FAILED, f'{gate.title} is not inside a loop; another round cannot run.')
+    loop_rounds[str(loop.index)] = loop.max_rounds - 1
+
+
 def _judge_decision(record: dict) -> dict:
     """The run's ``decision`` when the AI judge closed it (as a person's: ``shared.agent_run_resume``)."""
     return {'decision': record.get('decision'), 'note': record.get('rationale'), 'by': gate_decider.JUDGE_BY,
@@ -219,10 +228,7 @@ def _carry_out(agent: dict, run: dict, graph: WorkflowGraph, call: gates.GateCal
     context = dict_field(run, 'context')
     loop_rounds = dict(run.get('loop_rounds') or {})
     if call.action == decisions.DECISION_ANOTHER_ROUND:
-        loop = graph.gating_loop(gate)
-        if loop is None:
-            raise _Finish(store.RUN_FAILED, f'{gate.title} is not inside a loop; another round cannot run.')
-        loop_rounds[str(loop.index)] = loop.max_rounds - 1
+        _open_one_more_round(graph, gate, loop_rounds)
         context = {**context, resume.JUDGE_NOTE_KEY: str(record.get('rationale') or '')}
         rounds += 1
         outcome = resume.failing_outcome(gate)
@@ -438,10 +444,7 @@ def _resume(agent: dict, run: dict, graph: WorkflowGraph, revision: int) -> dict
         context = {**context, resume.HUMAN_NOTE_KEY: note.strip()}
     loop_rounds = dict(run.get('loop_rounds') or {})
     if decision == decisions.DECISION_ANOTHER_ROUND:
-        loop = graph.gating_loop(gate)
-        if loop is None:
-            raise _Finish(store.RUN_FAILED, f'{gate.title} is not inside a loop; another round cannot run.')
-        loop_rounds[str(loop.index)] = loop.max_rounds - 1
+        _open_one_more_round(graph, gate, loop_rounds)
         outcome = resume.failing_outcome(gate)
     elif decision == decisions.DECISION_ACCEPT:
         outcome = resume.passing_outcome(gate)

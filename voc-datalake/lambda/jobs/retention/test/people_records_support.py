@@ -12,17 +12,33 @@ import json
 import re
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Final
 
 from jobs.retention.test.test_agent_owner_erasure import _granted_attributes, _top_level
 from jobs.retention.test.wire_requests import wire_requests
+from shared import plans_store
+from shared.test.plan_fixture_plans import fixture_plan
 
 STACKS: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks'
 RETENTION_WORKER: Final = STACKS / 'retention-worker.ts'
 #: The one workspace id the policies' patterns stand for (`WORKSPACE_ID_PATTERN`: `ws_` and 26 characters).
 WORKSPACE_PATTERN: Final = '${WORKSPACE_ID_PATTERN}'
+#: When the plan specs' plans are approved, cancelled and hidden (test_plan_approver_erasure.py,
+#: test_plan_text_erasure.py).
+PLANS_AT: Final = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
+
+
+def approved_plan(table: Any, sub: str, username: str, workspace: str | None = None, *,
+                  plan: dict | None = None) -> plans_store.PlanAt:
+    """``plan`` (the fixture plan by default) as ``sub`` approved it at ``PLANS_AT`` (shared/plans_store.py
+    ``create_plan``: its META, its steps, a slot of its cap row; in ``workspace``, its registry row too, and since
+    8.00.00 its rows in that workspace's layer): where it is."""
+    return plans_store.at_of(plans_store.create_plan(
+        table, fixture_plan() if plan is None else plan, approver=plans_store.Approver(sub=sub, username=username), conversation_id=None, now=PLANS_AT,
+        approval_workspace=workspace))
 
 
 def granted(constant: str) -> set[str]:

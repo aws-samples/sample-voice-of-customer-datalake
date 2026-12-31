@@ -11,6 +11,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.methodology import legacy_block
+from shared.test.keyed_rows import rows_by_key
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import repo_root, scoped_script
 
@@ -49,26 +50,22 @@ def table() -> Iterator[Any]:
         yield projects
 
 
-def _rows(table: Any) -> dict[tuple[str, str], dict]:
-    return {(row['pk'], row['sk']): row for row in table.scan()['Items']}
-
-
 def _apply(operator: str = 'ops-role') -> Namespace:
     return Namespace(apply=True, operator=operator)
 
 
 def test_the_dry_run_counts_the_legacy_documents_by_kind_and_writes_nothing(script, table):
-    before = _rows(table)
+    before = rows_by_key(table)
     text = script.act(table, Namespace(apply=False, operator=None))
     assert text == ('4 documents without a methodology block (1 prd, 1 prfaq, 1 prototype, 1 research); dry run, '
                     'nothing written')
-    assert _rows(table) == before
+    assert rows_by_key(table) == before
 
 
 def test_apply_marks_each_legacy_document_and_only_adds_its_block(script, table):
-    before = _rows(table)
+    before = rows_by_key(table)
     text = script.act(table, _apply())
-    after = _rows(table)
+    after = rows_by_key(table)
     assert text.endswith('4 marked legacy, 0 left (a block there by then, or the row gone); run by ops-role')
     steps = {'PRD#d1': 'prd', 'PRFAQ#d2': 'prfaq', 'RESEARCH#r1': 'research', 'PROTOTYPE#t1': 'prototype'}
     for row in LEGACY:
@@ -81,9 +78,9 @@ def test_apply_marks_each_legacy_document_and_only_adds_its_block(script, table)
 
 def test_a_second_run_marks_none(script, table):
     script.act(table, _apply())
-    once = _rows(table)
+    once = rows_by_key(table)
     assert script.act(table, _apply()).startswith('0 documents without a methodology block (none)')
-    assert _rows(table) == once
+    assert rows_by_key(table) == once
 
 
 def test_a_block_written_meanwhile_is_left_and_counted(script, table):
@@ -92,7 +89,7 @@ def test_a_block_written_meanwhile_is_left_and_counted(script, table):
                       ExpressionAttributeValues={':b': BLOCK})
     script.mark(table, found)
     assert (found.marked, found.left) == (3, 1)
-    assert _rows(table)[('PROJECT#p1', 'PRD#d1')]['methodology'] == BLOCK
+    assert rows_by_key(table)[('PROJECT#p1', 'PRD#d1')]['methodology'] == BLOCK
 
 
 def test_any_other_write_error_stops_the_run(script, table):

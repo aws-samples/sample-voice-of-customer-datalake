@@ -29,3 +29,14 @@ export const ATTRIBUTE_READ_CONDITION_SHAPE = {
   StringEqualsIfExists: z.object({ 'dynamodb:Select': z.literal('SPECIFIC_ATTRIBUTES') }).strict(),
   Null: z.object({ 'dynamodb:Attributes': z.literal('false') }).strict(),
 };
+
+/** The condition of an attribute-limited GetItem (workspace-resolution-grants.ts `workspaceAttributeReadStatement`) of
+ *  `attributes` in the partitions `partitions`, as the template holds it. */
+export function attributeReadCondition(partitions: string[], attributes: string[]): Record<string, unknown> {
+  return {
+    ...leadingKeysLike(partitions),
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    Null: { 'dynamodb:Attributes': 'false' },
+  };
+}

@@ -16,6 +16,7 @@ from botocore.exceptions import ClientError
 
 from _shared import base_ingestor, late_uploads
 from _shared.test.ingestor_fixtures import offline_ingestor_construction
+from _shared.test.s3_import_fixtures import ingestor_context, upload_event
 from _shared.test.workspace_fixtures import OTHER_WS, SCOPE, WS
 from s3_import.ingestor import handler
 from s3_import.ingestor.handler import lambda_handler
@@ -27,16 +28,11 @@ NOT_ACTIVE = {"status": "refused", "reason": "workspace_not_active"}
 
 
 def _context() -> SimpleNamespace:
-    return SimpleNamespace(
-        function_name="voc-ingestor-s3_import-test", memory_limit_in_mb=512,
-        invoked_function_arn="arn:aws:lambda:us-east-1:123456789012:function:voc-ingestor-s3_import-test",
-        aws_request_id="req-s3-import-late-0001", get_remaining_time_in_millis=lambda: 30_000,
-    )
+    return ingestor_context("req-s3-import-late-0001")
 
 
 def _upload(*keys: str) -> dict:
-    return {"Records": [{"eventSource": "aws:s3", "eventName": "ObjectCreated:Put",
-                         "s3": {"bucket": {"name": IMPORT_BUCKET}, "object": {"key": key}}} for key in keys]}
+    return upload_event(IMPORT_BUCKET, *keys)
 
 
 @pytest.fixture

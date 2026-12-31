@@ -4,14 +4,9 @@ the deployment's; a request naming no workspace saves the deployment's row, as b
 test_participants_routes_workspace.py."""
 from __future__ import annotations
 
-import json
-from unittest.mock import patch
+from engagement_fixtures import engagement_world, put_settings_as
 
-from engagement_fixtures import ADMIN, engagement_world, event
-
-from shared import participants_access
 from shared.participants_settings import SETTINGS_KEY, settings_key
-from shared.workspace import WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -19,15 +14,7 @@ BODY = {'company_domains': ['example.com'], 'daily_send_cap': 50}
 
 
 def _put(lambda_context, role: str | None) -> tuple[int, object]:
-    import engagement_handler
-    request = event('PUT', '/participants/settings', claims=ADMIN, body=BODY)
-    if role is not None:
-        request['headers']['X-Workspace-Id'] = WS
-    resolved = None if role is None else WorkspaceContext(ws=WS, role=role, name='Team', slug='team',
-                                                          platform_admin=False, sub=ADMIN['sub'])
-    with patch.object(participants_access, 'request_workspace', return_value=resolved):
-        response = engagement_handler.lambda_handler(request, lambda_context)
-    return response['statusCode'], json.loads(response['body']) if response.get('body') else None
+    return put_settings_as(lambda_context, BODY, None if role is None else WS, role or 'admin')
 
 
 def _saved(row: dict) -> tuple[object, int]:

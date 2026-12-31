@@ -16,12 +16,20 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
 from typing import Any, Final
 
 from jobs.retention import plan_text
 from jobs.retention.test import test_agent_people_fields as people
-from jobs.retention.test.people_records_support import granted, matches, named, partition_of, partitions, recorded
+from jobs.retention.test.people_records_support import (
+    PLANS_AT,
+    approved_plan,
+    granted,
+    matches,
+    named,
+    partition_of,
+    partitions,
+    recorded,
+)
 from jobs.retention.test.test_board_ballots import ADDRESS, OTHER_ADDRESS, SECOND_JOB, _account, _erase
 from jobs.retention.test.test_radar_people_fields import _job, erase_in_ws
 from jobs.retention.test.test_workspace_erasure import WS
@@ -31,7 +39,6 @@ from shared.retention import FREE_TEXT_COUNTER
 from shared.test.plan_fixture_plans import fixture_plan
 
 USERNAME: Final = people.USERNAME
-NOW: Final = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
 #: The address as people typed it: another case than the erased value.
 TYPED: Final = ADDRESS.upper()
 
@@ -47,15 +54,13 @@ def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> 
     plan['goal'] = f'Invite {TYPED} and {OTHER_ADDRESS} to the checkout project'
     plan['steps'][0]['title'] = f'Create the project for {TYPED}'
     plan['steps'][0]['write']['args']['name'] = f'Checkout ({TYPED})'
-    plan_id = plans_store.at_of(plans_store.create_plan(
-        table, plan, approver=plans_store.Approver(sub=sub, username=username), conversation_id=None, now=NOW,
-        approval_workspace=workspace))
+    plan_id = approved_plan(table, sub, username, workspace, plan=plan)
     table.update_item(Key=plans_store.step_key(plan_id, 's1'), UpdateExpression='SET outputs = :o, #e = :e',
                       ExpressionAttributeNames={'#e': 'error'},
                       ExpressionAttributeValues={':o': {'project_id': 'p1', 'note': f'made for {TYPED}'},
                                                  ':e': f'{TYPED} could not be reached'})
-    plans_store.append_event(table, plan_id, 'step_finished', f'Wrote to {TYPED} about it', now=NOW, step_id='s1')
-    plans_store.append_event(table, plan_id, 'step_started', 'Generating personas', now=NOW, step_id='s2')
+    plans_store.append_event(table, plan_id, 'step_finished', f'Wrote to {TYPED} about it', now=PLANS_AT, step_id='s1')
+    plans_store.append_event(table, plan_id, 'step_started', 'Generating personas', now=PLANS_AT, step_id='s2')
     table.update_item(Key=plans_store.plan_key(plan_id), UpdateExpression='SET summary = :s',
                       ExpressionAttributeValues={':s': f'Done for {TYPED}.'})
     return plan_id

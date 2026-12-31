@@ -14,6 +14,7 @@ from moto import mock_aws
 
 from shared.avatar import AVATAR_CACHE_CONTROL, AVATAR_OWNER_METADATA_KEY
 from shared.avatar_thumbnail import THUMBNAIL_PIXELS, make_thumbnail, thumbnail_key
+from shared.test.keyed_rows import rows_by_key
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import repo_script, scoped_script
 from shared.ws_repo import WorkspaceScope
@@ -86,10 +87,6 @@ def world() -> Iterator[tuple[Any, Any]]:
         yield table, s3
 
 
-def _rows(table: Any) -> dict[tuple[str, str], dict]:
-    return {(row['pk'], row['sk']): row for row in table.scan()['Items']}
-
-
 def _objects(s3: Any) -> dict[str, bytes]:
     keys = [entry['Key'] for entry in s3.list_objects_v2(Bucket=BUCKET).get('Contents', [])]
     return {key: s3.get_object(Bucket=BUCKET, Key=key)['Body'].read() for key in keys}
@@ -108,20 +105,20 @@ def _thumb(key: str) -> str:
 
 def test_the_dry_run_counts_and_writes_nothing(script, world):
     table, s3 = world
-    rows, objects = _rows(table), _objects(s3)
+    rows, objects = rows_by_key(table), _objects(s3)
     text = script.run(table, s3, BUCKET, _args(apply=False))
     assert text == f'12 personas with an avatar; 5 without a thumbnail; {LEFT_TEXT}; dry run, nothing written'
-    assert _rows(table) == rows
+    assert rows_by_key(table) == rows
     assert _objects(s3) == objects
 
 
 def test_apply_makes_exactly_the_missing_thumbnails_beside_their_originals(script, world):
     table, s3 = world
-    rows, objects = _rows(table), _objects(s3)
+    rows, objects = rows_by_key(table), _objects(s3)
     text = script.run(table, s3, BUCKET, _args(apply=True))
     assert text.endswith('5 pointed at their thumbnail (0 stored by an earlier run), 0 changed meanwhile (left), '
                          '0 without a thumbnail (original gone or unreadable as an image); run by ops-role')
-    after_rows, after_objects = _rows(table), _objects(s3)
+    after_rows, after_objects = rows_by_key(table), _objects(s3)
     made = {_thumb(key) for _, _, key, _ in CANDIDATES}
     assert set(after_objects) == set(objects) | made
     for key, body in objects.items():
@@ -142,12 +139,12 @@ def test_apply_makes_exactly_the_missing_thumbnails_beside_their_originals(scrip
 def test_a_second_run_does_nothing(script, world):
     table, s3 = world
     script.run(table, s3, BUCKET, _args(apply=True))
-    rows, objects = _rows(table), _objects(s3)
+    rows, objects = rows_by_key(table), _objects(s3)
     with patch.object(s3, 'put_object', side_effect=AssertionError('no write')):
         text = script.run(table, s3, BUCKET, _args(apply=True))
     assert text.startswith('12 personas with an avatar; 0 without a thumbnail; left: 6 already naming a thumbnail;')
     assert '0 pointed at their thumbnail' in text
-    assert _rows(table) == rows
+    assert rows_by_key(table) == rows
     assert _objects(s3) == objects
 
 
@@ -159,7 +156,7 @@ def test_a_row_whose_avatar_changed_meanwhile_is_left(script, world):
                       ExpressionAttributeValues={':u': new})
     script.backfill_thumbnails(table, s3, BUCKET, found)
     assert (found.pointed, found.changed) == (4, 1)
-    assert _rows(table)[('PROJECT#p1', 'PERSONA#pe1')]['avatar_url'] == new
+    assert rows_by_key(table)[('PROJECT#p1', 'PERSONA#pe1')]['avatar_url'] == new
     assert s3.get_object(Bucket=BUCKET, Key='avatars/pe1/aaa.jpeg')['Body'].read() == ORIGINAL
 
 
@@ -177,7 +174,7 @@ def test_one_workspace_only(script, world):
     table, s3 = world
     text = script.run(table, s3, BUCKET, _args(apply=True, workspace=WS))
     assert text.startswith('2 personas with an avatar; 2 without a thumbnail; left: none;')
-    rows = _rows(table)
+    rows = rows_by_key(table)
     assert rows[(f'WS#{OTHER_WS}#PROJECT#p3', 'PERSONA#pe3')]['avatar_url'].endswith('/eee.jpeg')
     assert rows[('PROJECT#p1', 'PERSONA#pe1')]['avatar_url'].endswith('/aaa.jpeg')
 

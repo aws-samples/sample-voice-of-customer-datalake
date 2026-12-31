@@ -17,12 +17,19 @@ by ``gsi1pk`` ``PLANS#{sub}`` (a hidden plan, since 8.00.00, by ``PLANSHIDDEN#{s
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any, Final
 
 from jobs.retention import plan_approvers
 from jobs.retention.test import test_agent_people_fields as people
-from jobs.retention.test.people_records_support import granted, matches, named, partition_of, partitions
+from jobs.retention.test.people_records_support import (
+    PLANS_AT,
+    approved_plan,
+    granted,
+    matches,
+    named,
+    partition_of,
+    partitions,
+)
 from jobs.retention.test.test_board_ballots import ADDRESS, OTHER_ADDRESS, SECOND_JOB, _account, _erase
 from jobs.retention.test.test_plan_text_erasure import erased_plan_calls
 from jobs.retention.test.test_radar_people_fields import _job, erase_in_ws
@@ -31,24 +38,15 @@ from shared import plans_store
 from shared.agents_store import AGENTS_INDEX
 from shared.digests import sha256_hex
 from shared.retention import PLAN_CAPS_COUNTER
-from shared.test.plan_fixture_plans import active_slots, fixture_plan
+from shared.test.plan_fixture_plans import active_slots
 
 CLEARED: Final = people.CLEARED
 USERNAME: Final = people.USERNAME
-NOW: Final = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
 #: What the erasure takes off a plan the person approved.
 GONE: Final = ('approver_sub', 'approver_username', 'gsi1pk')
 
 pool = people.pool
 agents = people.agents
-
-
-def _plan(table: Any, sub: str, username: str, workspace: str | None = None) -> plans_store.PlanAt:
-    """A plan ``sub`` approved (shared/plans_store.py ``create_plan``: its META, its steps, a slot of its cap row; in
-    ``workspace``, its registry row too, and since 8.00.00 its rows in that workspace's layer): where it is."""
-    return plans_store.at_of(plans_store.create_plan(
-        table, fixture_plan(), approver=plans_store.Approver(sub=sub, username=username), conversation_id=None, now=NOW,
-        approval_workspace=workspace))
 
 
 def _meta(table: Any, plan: plans_store.PlanRef) -> dict[str, Any]:
@@ -62,7 +60,7 @@ def _cap(table: Any, sub: str) -> dict[str, Any] | None:
 class TestThePersonsPlans:
     def test_each_loses_its_approver_and_listing_key_and_the_cap_row_goes(self, aws, pool, agents, worker_context):
         avery = _account(pool, ADDRESS, username=USERNAME)
-        plan_ids = [_plan(agents, avery, USERNAME), _plan(agents, avery, USERNAME)]
+        plan_ids = [approved_plan(agents, avery, USERNAME), approved_plan(agents, avery, USERNAME)]
         before = {plan_id: _meta(agents, plan_id) for plan_id in plan_ids}
         assert _cap(agents, avery) is not None
 
@@ -85,8 +83,8 @@ class TestThePersonsPlans:
                                                                               worker_context):
         avery = _account(pool, ADDRESS, username=USERNAME)
         blake = _account(pool, OTHER_ADDRESS, username='blake')
-        _plan(agents, avery, USERNAME)
-        theirs = _plan(agents, blake, 'blake')
+        approved_plan(agents, avery, USERNAME)
+        theirs = approved_plan(agents, blake, 'blake')
         _erase(aws, worker_context)
 
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
@@ -99,12 +97,12 @@ class TestThePersonsPlans:
         """G68 (D8): by its agents registry, each plan's META naming it; another workspace's plan, the deployment's
         and the cap row (a count of every scope's plans) are left."""
         avery = _account(pool, ADDRESS, username=USERNAME)
-        mine = _plan(agents, avery, USERNAME, WS)
-        hidden = _plan(agents, avery, USERNAME, WS)
-        plans_store.cancel_plan(agents, hidden, now=NOW)
-        plans_store.hide_plan(agents, hidden, hidden_by=avery, now=NOW)
-        theirs = _plan(agents, avery, USERNAME, WS_TWO)
-        deployments = _plan(agents, avery, USERNAME)
+        mine = approved_plan(agents, avery, USERNAME, WS)
+        hidden = approved_plan(agents, avery, USERNAME, WS)
+        plans_store.cancel_plan(agents, hidden, now=PLANS_AT)
+        plans_store.hide_plan(agents, hidden, hidden_by=avery, now=PLANS_AT)
+        theirs = approved_plan(agents, avery, USERNAME, WS_TWO)
+        deployments = approved_plan(agents, avery, USERNAME)
 
         erase_in_ws(aws, worker_context)
 
@@ -118,18 +116,18 @@ class TestThePersonsPlans:
         """G69: the hide lists the plan under ``PLANSHIDDEN#{approver}``; the erasure takes the approver and the
         person's ``hidden_by`` off it, and it leaves every listing."""
         avery = _account(pool, ADDRESS, username=USERNAME)
-        plan_id = _plan(agents, avery, USERNAME)
-        plans_store.cancel_plan(agents, plan_id, now=NOW)
-        plans_store.hide_plan(agents, plan_id, hidden_by=avery, now=NOW)
+        plan_id = approved_plan(agents, avery, USERNAME)
+        plans_store.cancel_plan(agents, plan_id, now=PLANS_AT)
+        plans_store.hide_plan(agents, plan_id, hidden_by=avery, now=PLANS_AT)
 
         _erase(aws, worker_context)
 
         meta = _meta(agents, plan_id)
         assert [field in meta for field in (*GONE, 'hidden_by')] == [False] * 4
-        assert (meta['hidden_at'], _job(aws).get(CLEARED)) == (plans_store.iso(NOW), 1)
+        assert (meta['hidden_at'], _job(aws).get(CLEARED)) == (plans_store.iso(PLANS_AT), 1)
 
     def test_the_calls_are_the_ones_iam_grants(self, aws, pool, agents, worker_context):
-        avery, sent = erased_plan_calls(aws, pool, agents, worker_context, _plan)
+        avery, sent = erased_plan_calls(aws, pool, agents, worker_context, approved_plan)
 
         plans = [(op, request) for op, request in sent if partition_of(request).startswith('PLAN')
                  and not partition_of(request).startswith(plans_store.CAP_PREFIX)]
