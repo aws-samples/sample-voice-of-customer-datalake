@@ -115,11 +115,11 @@ def recorded(step: str, tasks: Sequence[Task], read: Read, writes: Iterable[Mapp
             if '/_patches/' in key:
                 patches.append(body.decode('utf-8', 'replace'))
             elif key.endswith('/record.json'):
-                gates.append({**json.loads(body), 'by': task.role})
+                gates.append({**_object(body), 'by': task.role})   # (8.00.00 review: unreadable: no pass)
             elif '/_triage/' in key:
-                triage = json.loads(body)
+                triage = _object(body)
             elif '/_tenets/' in key:
-                tenets = json.loads(body)
+                tenets = _object(body)
             elif '/_review/' in key and key.endswith(f'/{REVIEW_FILE}'):
                 reviews.append({**_object(body), 'by': task.role})
             elif key.endswith('.jsonl'):

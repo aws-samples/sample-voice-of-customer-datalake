@@ -118,6 +118,22 @@ def test_a_board_whose_reviewer_could_not_review_or_recorded_none_fails_review_n
     assert board_with(key, verdict='approve')[0]['status'] == 'pass'
 
 
+@pytest.mark.parametrize('body', [b'not json', b'[1, 2]'], ids=['not-json', 'a-list'])
+@pytest.mark.parametrize('part', ['record.json', '_triage/attempt-1/triage.json', '_tenets/attempt-1/tenets.json'])
+def test_a_malformed_gate_triage_or_tenets_record_is_read_as_empty_never_raised(part: str, body: bytes) -> None:
+    """(8.00.00 review, engineering-09) One unreadable output no longer stops the step's assertions from being recorded
+    (and read again on every flow view): it reads as an empty record, so a check on it fails."""
+    key = f'ws/default/runs/{RUN}/gate-1/commits/{"a" * 40}/{part}'
+    task = Task(task_id='task-1', role='quality-gate', state='done', title='Gate', spec='{}', spec_hash='', depth=0,
+                priority=0, attempt=1, result_keys=(key,), launched_agent='gate-1', flow_step='gate')
+    seen = recorded('gate', [task], lambda wanted, _limit: body if wanted == key else None, [], issue=None,
+                    pr_setting='ready')
+    if part == 'record.json':
+        assert seen.gate_records == ({'by': 'quality-gate'},)
+    else:
+        assert (seen.triage if '_triage/' in part else seen.tenets) == {}
+
+
 def test_a_check_whose_input_the_board_does_not_keep_is_recorded_unread() -> None:
     listed = results([{'check': 'pr.links_issue'}, {'check': 'patch.submitted'}], Recorded())
     assert [(item['check'], item['status']) for item in listed] == [('pr.links_issue', 'unread'),
