@@ -10,13 +10,14 @@ from typing import Any
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 # The inline handler, imported by its own name as its Lambda runs it (``index.handler``).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import radar_exa_key_cleanup as cleanup
-from botocore.exceptions import ClientError
+
 from custom_resources.test.stack_fakes import StackDescriptions
 
 NAME = '/voc/radar/exa-api-key'
@@ -35,8 +36,12 @@ def stack(monkeypatch):
     return stacks
 
 
+# Every case runs with its stack (being deleted unless a case sets another status).
+pytestmark = pytest.mark.usefixtures('stack')
+
+
 @pytest.fixture
-def ssm(monkeypatch, stack):
+def ssm(monkeypatch):
     with mock_aws():
         client = boto3.client('ssm', region_name='us-east-1')
         monkeypatch.setattr(cleanup, 'ssm', client)
