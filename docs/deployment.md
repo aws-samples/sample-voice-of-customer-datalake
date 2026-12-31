@@ -3424,18 +3424,20 @@ long. Schedule it accordingly if forms are live.
 
 ### An old feedback widget snippet stopped working
 
-The only supported embed is the iframe page `/feedback-forms/{form_id}/iframe`, which the feedback-form Lambda
-renders with the widget script inlined (`lambda/api/static/feedback-widget.js`). See
-[Feedback Forms](feedback-forms.md) for the snippet. No standalone `feedback-widget.js` is served from any URL.
+Two embeds are supported: the iframe page `/feedback-forms/{form_id}/iframe`, which the feedback-form Lambda
+renders with the widget script inlined (`lambda/api/static/feedback-widget.js`), and, since 7.04.00, the script
+embed, which loads the same file from the app's own CloudFront at `https://<distribution>/widget/feedback-widget.js`
+(the `/widget/*` behavior, `lib/stacks/core-cdn.ts`; deploy VocCoreStack with the frontend). See
+[Feedback Forms](feedback-forms.md) for both snippets. The API serves no widget file.
 
-Older releases also published a copy at `https://<distribution>/feedback-widget.js` that called retired
-`/feedback-form/*` (singular) routes. If an integration still points there, repoint it at the iframe embed. The
-failure does not look like a missing file:
+Older releases also published a copy at `https://<distribution>/feedback-widget.js` (the site's root, not
+`/widget/`) that called retired `/feedback-form/*` (singular) routes. If an integration still points there,
+repoint it at the iframe embed or at the Share tab's script embed. The failure does not look like a missing file:
 
 | Old snippet points at | Response | Why |
 |---|---|---|
-| the website (`https://<distribution>/feedback-widget.js`) | **`200` + `index.html`** | the distribution answers every missing path with `index.html` so app deep links work; a `<script src>` then fails with `Uncaught SyntaxError: Unexpected token '<'` |
-| an API path (`/feedback-forms/{form_id}/widget.js`) | **`403 Missing Authentication Token`** | API Gateway's answer for a route that does not exist, not an authorization problem |
+| the website's root (`https://<distribution>/feedback-widget.js`) | **`200` + `index.html`** | the distribution answers every missing path with `index.html` so app deep links work; a `<script src>` then fails with `Uncaught SyntaxError: Unexpected token '<'` (the `/widget/*` policy's `nosniff` makes a mistyped `/widget/…` address fail the same way) |
+| an API path (`/feedback-forms/{form_id}/widget.js`) | **`401 Unauthorized`** | a Cognito `{proxy+}` under `{form_id}` serves signed-in GETs since 7.04.00, so the authorizer refuses an anonymous request before any code runs; another missing API path answers `403 Missing Authentication Token` |
 
 Shortly after the deploy that removed the copy, the CDN may still serve the old script for a while. It then shows
 `Failed to load form.` inside the embed, because its configuration request goes to a retired route.
