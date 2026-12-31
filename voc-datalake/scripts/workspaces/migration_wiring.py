@@ -165,7 +165,7 @@ def opening_steps_for(aws: Any, deployment: m1.Deployment, *, holder: str, now: 
     aggregates = resource.Table(tables[routes.AGGREGATES_TABLE])
 
     def last_check(held: Any, run_holder: str, default: str) -> Mapping[str, Any]:
-        parts = checks.last_check_parts(writes_store.routes, key, at=now().isoformat())
+        parts = checks.last_check_parts(writes_store.routes, key, at=now().isoformat(), max_pages=max_pages)
         return checks.last_check_all(held, run_holder, default, parts=parts)
 
     def reread(held: Any, run_holder: str, default: str) -> Mapping[str, Any]:

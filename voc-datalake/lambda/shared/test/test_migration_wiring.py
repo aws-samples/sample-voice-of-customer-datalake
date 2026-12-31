@@ -143,8 +143,8 @@ def test_the_opening_steps_carry_the_runs_plugins_caps_clock_and_one_unwrapped_k
         calls['tables'].append((dict(tables), workspaces, more.get('clock'))), real_store(resource, tables, workspaces,
                                                                                          **more))[1])
     real_parts = wiring.checks.last_check_parts
-    monkeypatch.setattr(wiring.checks, 'last_check_parts', lambda store, key, *, at: (
-        calls['parts_at'].append(at), real_parts(store, key, at=at))[1])
+    monkeypatch.setattr(wiring.checks, 'last_check_parts', lambda store, key, *, at, max_pages: (
+        calls['parts_at'].append((at, max_pages)), real_parts(store, key, at=at, max_pages=max_pages))[1])
     monkeypatch.setattr(wiring.cutover, 'store_for', lambda _aws, _deployment: 'the-cutover-store')
     monkeypatch.setattr(wiring.m2, 'migration_key', lambda *args: (calls['key'].append(args[3]), b'k' * 32)[1])
     monkeypatch.setattr(wiring.checks, 'last_check_all', lambda _held, holder, default, *, parts: (
@@ -166,7 +166,8 @@ def test_the_opening_steps_carry_the_runs_plugins_caps_clock_and_one_unwrapped_k
     assert calls['key'] == [DEFAULT]   # unwrapped once a run
     assert steps.last_check(None, 'migration-m3-run1', DEFAULT) == {'status': 'ready'}
     assert calls['last_check'] == [('migration-m3-run1', DEFAULT, 3)]   # rows, members, tokens
-    assert calls['parts_at'] == [LATER.isoformat()]   # at the time it runs
+    # at the time it runs, and (8.00.00 review) the tokens part walking with the routes' own page cap
+    assert calls['parts_at'] == [(LATER.isoformat(), 40)]
     assert steps.reread(None, 'migration-m3-run1', DEFAULT) == {'status': 'ready'}
     assert calls['reread'] == [('migration-m3-run1', DEFAULT, LATER.isoformat())]
     assert (os.environ.get('AGGREGATES_TABLE'), os.environ.get('WORKSPACES_TABLE')) == (

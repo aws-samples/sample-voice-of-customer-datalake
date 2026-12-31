@@ -47,10 +47,10 @@ def test_the_last_checks_parts_are_step_7s_in_order_the_tokens_on_the_routes_sto
     seen: list[tuple[Any, str, bytes]] = []
     renewals: list[Any] = []
     monkeypatch.setattr(checks.last_tokens, 'last_check_tokens',
-                        lambda store, ws, key, renew: seen.append((store, ws, key)) or renewals.append(renew) or {
-                            'status': 'ready'})
+                        lambda store, ws, key, renew, *, max_pages: seen.append((store, ws, key, max_pages))
+                        or renewals.append(renew) or {'status': 'ready'})
     routes_store = object()
-    parts = checks.last_check_parts(routes_store, lambda ws: b'key-of-' + ws.encode(), at=AT)
+    parts = checks.last_check_parts(routes_store, lambda ws: b'key-of-' + ws.encode(), at=AT, max_pages=250)
 
     assert [name for name, _part in parts] == list(LAST_CHECK_PARTS)
     assert [getattr(part, 'func', part) for name, part in parts if name != 'tokens'] == [
@@ -58,7 +58,8 @@ def test_the_last_checks_parts_are_step_7s_in_order_the_tokens_on_the_routes_sto
     assert getattr(parts[0][1], 'keywords', {}).get('at') == AT
     held = Held()
     parts[2][1](held, DEFAULT, lambda: held.renew_lock(HOLDER))
-    assert seen == [(routes_store, DEFAULT, b'key-of-' + DEFAULT.encode())]
+    # 8.00.00 review (workspace-10): the routes' page cap, never the default 100 pages
+    assert seen == [(routes_store, DEFAULT, b'key-of-' + DEFAULT.encode(), 250)]
     assert len(renewals) == 1
     assert renewals[0]()
     assert held.renewed == [HOLDER]   # the run's own renewal, passed on

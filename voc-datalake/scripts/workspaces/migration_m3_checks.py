@@ -56,11 +56,13 @@ def verify_parts(*, at: str) -> tuple[tuple[str, Part], ...]:
             ('objects_gone', verify.verify_objects_gone), ('objects', partial(readback.verify_objects, at=at)))
 
 
-def last_check_parts(routes_store: routes.Store, key: Callable[[str], bytes], *, at: str) -> tuple[tuple[str, Part], ...]:
+def last_check_parts(routes_store: routes.Store, key: Callable[[str], bytes], *, at: str,
+                     max_pages: int = routes.MAX_PAGES) -> tuple[tuple[str, Part], ...]:
     """Step 7's last check's parts, in order (the module docstring), at the run's time ``at``; the tokens' on the
-    routes' store with default's migration key (``key``, step 5's)."""
+    routes' store with default's migration key (``key``, step 5's) and (8.00.00 review) the page cap step 5's routes
+    walked the same partition with (``max_pages``, M1's ``--max-pages``), so a check never stops short of a route."""
     def tokens(_held: m2.Store, ws: str, renew: Callable[[], bool]) -> Mapping[str, Any]:
-        return last_tokens.last_check_tokens(routes_store, ws, key(ws), renew)
+        return last_tokens.last_check_tokens(routes_store, ws, key(ws), renew, max_pages=max_pages)
 
     return (('rows', partial(last_check.last_check_rows, at=at)), ('members', last_check.last_check_members),
             ('tokens', tokens))
