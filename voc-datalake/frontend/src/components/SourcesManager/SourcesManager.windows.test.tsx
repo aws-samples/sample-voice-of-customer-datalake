@@ -6,9 +6,9 @@
  * profiles editable and savable, with no retention field.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithQueryClient } from '@test/query-client'
+import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -112,10 +112,10 @@ describe('SourcesManager on the platform windows', () => {
   })
 
   /** Saves a window on Sales CSV while the profiles' PUT fails (a 409: another admin changed the default). */
-  async function saveAWindowWhileTheProfilesFail(): Promise<User> {
+  async function saveAWindowWhileTheProfilesFail(client = createTestQueryClient()): Promise<User> {
     route(undefined, () => { throw new Error('409 the default changed') })
     const user = userEvent.setup()
-    renderWithQueryClient(<SourcesManager />)
+    renderWithQueryClient(<SourcesManager />, client)
     await setPartnerWindowAndSave(user, await screen.findByRole('region', { name: 'Sales CSV' }))
     await screen.findByText(/The retention windows were saved/)
     return user
@@ -125,6 +125,18 @@ describe('SourcesManager on the platform windows', () => {
   it('says the windows were saved when the profiles then fail', async () => {
     await saveAWindowWhileTheProfilesFail()
     expect(screen.getByText(/The retention windows were saved/)).toHaveTextContent('409 the default changed')
+  })
+
+  it('keeps the saved windows when the profiles are read again after the failure, never the older read (frontend-10)', async () => {
+    const client = createTestQueryClient()
+    await saveAWindowWhileTheProfilesFail(client)
+
+    // The admin reloads the profiles (the editor remounts on their new read); the windows' cached read is the older one.
+    await act(() => client.refetchQueries({ queryKey: ['source-profiles'] }))
+
+    await waitFor(() => { expect(screen.queryByText(/The retention windows were saved/)).not.toBeInTheDocument() })
+    const region = screen.getByRole('region', { name: 'Sales CSV' })
+    expect(within(region).getByRole('checkbox', { name: 'Keep reviews forever' })).not.toBeChecked()
   })
 
   it('does not send the saved windows again when the save is retried', async () => {

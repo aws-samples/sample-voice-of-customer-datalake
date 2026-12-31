@@ -23,7 +23,7 @@
  *
  * @module components/SourcesManager
  */
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import DraftSaveBar from '../DraftSaveBar/DraftSaveBar'
@@ -156,13 +156,15 @@ async function saveSources(wire: SourceSettingsWire, scope: RequestScope, save: 
   }
 }
 
-function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, erasureId }: Readonly<{
+function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, erasureId, onWindowsWritten }: Readonly<{
   stored: SourceSettings
   /** The windows loaded (the deployment's editor), or null when this editor saves none. */
   windows: readonly RetentionWindow[] | null
   windowsUnavailable: boolean
   withErasure: boolean
   erasureId: string | undefined
+  /** Told the windows a save wrote, kept by the page over a remount (their profiles may then fail). */
+  onWindowsWritten: (saved: readonly RetentionWindow[]) => void
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
   const queryClient = useQueryClient()
@@ -174,11 +176,11 @@ function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, eras
   const dimensions = dimensionsConfig?.dimensions ?? []
   const read = stored.defaultPiiSaved ? stored.defaultPii : null
   // What the platform holds: the windows loaded, then those a save wrote, even one whose profiles then failed (kept
-  // here, not in the query cache, whose change would remount the editor and drop the draft).
+  // here and by the page, not in the query cache, whose change would remount the editor and drop the draft).
   const held = useRef(windows)
   const windowsSave = (): WindowsSave => ({
     stored: held.current, shown: new Set(stored.sources.map((p) => p.id)),
-    written: (saved) => { held.current = saved },
+    written: (saved) => { held.current = saved; onWindowsWritten(saved) },
     profilesFailed: (reason) => t('windowsSavedProfilesNot', { reason }),
   })
   const { draft, edit, barProps, onFieldBlur } = useDraftEditor({
@@ -283,8 +285,12 @@ export default function SourcesManager({ withErasure = true, erasureId }: Readon
   // The deployment's editor shows each source's window, the platform's (a workspace's profile has none).
   const deployment = useEditsWindows(scope)
   const windows = useQuery({ queryKey: retentionWindowsKey(), queryFn: sourceProfilesApi.getWindows, enabled: deployment })
+  // Windows a save wrote while its profiles then failed: kept here, above the editor's remount, so an editor remounted
+  // for the profiles read again starts from them, not from the older cached read, until the windows are read again.
+  const [written, setWritten] = useState<{ readonly windows: readonly RetentionWindow[]; readonly at: number } | null>(null)
+  const latest = written !== null && written.at >= windows.dataUpdatedAt ? written.windows : windows.data
   const windowsUnavailable = deployment && windows.isError
-  const loaded = deployment && !windowsUnavailable ? windows.data ?? [] : null
+  const loaded = deployment && !windowsUnavailable ? latest ?? [] : null
   const settings = data ?? NO_SETTINGS
   // A profile's own window is never shown: the platform's, or none while they cannot be loaded.
   const stored = deployment ? { ...settings, sources: withWindows(settings.sources, loaded ?? []) } : settings
@@ -292,7 +298,8 @@ export default function SourcesManager({ withErasure = true, erasureId }: Readon
     <DraftLoadGate isLoading={isLoading || (deployment && windows.isLoading)} isError={isError} errorText={t('loadError')}>
       {/* Remounted when the stored settings or the windows change, so the draft restarts from them. */}
       <ProfilesEditor key={`${dataUpdatedAt}:${windows.dataUpdatedAt}:${String(windowsUnavailable)}`} stored={stored}
-        windows={loaded} windowsUnavailable={windowsUnavailable} withErasure={withErasure} erasureId={erasureId} />
+        windows={loaded} windowsUnavailable={windowsUnavailable} withErasure={withErasure} erasureId={erasureId}
+        onWindowsWritten={(saved) => { setWritten({ windows: saved, at: Date.now() }) }} />
     </DraftLoadGate>
   )
 }
