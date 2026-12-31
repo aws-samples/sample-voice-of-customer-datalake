@@ -1109,7 +1109,8 @@ from the mark, then a reviewed cleanup removes them ([rollback, the 30 days, the
 from `voc-datalake/`, on a clean checkout of the deployed release (M1 refuses a dirty tree or a function whose
 `APP_VERSION` differs). Every command is a dry run unless `--apply`, and resumes where it stopped. Shared flags:
 `--prefix` (the deploy's `deploymentPrefix`), `--region`, `--report PATH` (JSON, default `~/voc-migrate-reports/`,
-counts and ids only), `--max-pages N` (past it a check refuses, never a partial count), `--wait 0..3600` (M1 samples
+counts and ids only; the cut-over's report from the delta on also names the members it settled by sub, so keep it as
+personal data and delete it once reviewed), `--max-pages N` (past it a check refuses, never a partial count), `--wait 0..3600` (M1 samples
 queues and running work every 30 s until quiet). Exit 0 ready or done, 1 refused (named), 2 an AWS error. Each applied
 step is recorded in voc-aggregates `MIGRATION#runs` / `{at}#{holder}` (step, outcome, counts, operator as account and
 role, release; kept, outside every export). Default's rows name `migration` as actor, never the operator.

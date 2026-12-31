@@ -71,7 +71,10 @@ copied.
 Every applied run is recorded in the deployment (voc-aggregates ``MIGRATION#runs`` / ``{at}#{holder}``, as M2's
 steps'), with who ran it (``operator``). The report (``--report``, JSON, by default under ``~/voc-migrate-reports/``)
 holds the step, its outcome or reason, default's id, the freeze's holder and time, the wait, M1's answers before and
-under the freeze (their failed checks' names), the region, the stacks and the commit: no sub, no name. Exit status as
+under the freeze (their failed checks' names), the region, the stacks and the commit, and no name. From the delta on it
+also names the members the delta settled, by their Cognito sub (``members_raised_to_admin``, ``members_removed``,
+``members_roles_set``): personal data an erasure does not reach, so keep the file as the operator's own and delete it
+once the migration is reviewed (8.00.00 review); the deployment's record (``RUN_FIELDS``) keeps none. Exit status as
 M1's: 0 done (or would be), 1 refused (named), 2 an AWS error or a setup it cannot read.
 
 ``run`` (``run_step``): ``freeze_opening``; then, applied, one take of the lock, kept and renewed to the run's end:
