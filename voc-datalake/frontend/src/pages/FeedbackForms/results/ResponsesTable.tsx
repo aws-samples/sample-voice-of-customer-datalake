@@ -95,16 +95,23 @@ function ResponseCard({ form, response, onOpen }: Readonly<{ form: FormV2; respo
  * response wherever it is, 7.66.00), until it is found or no page is left. A page that fails stops it (7.71.00): it
  * is never asked for again on its own, and the list's Load more retries it.
  */
+/** At most this many pages (50 responses each) are read looking for an open response not yet loaded: an id that
+ *  matches none (erased, edited by hand, a test response with Include test off) never reads a form's whole history. */
+const MAX_PAGES_FOR_OPEN = 20
+
 function usePageUntilOpen(rows: readonly FormResponse[] | undefined, openId: string | null, pages: {
   hasNextPage: boolean; isFetchingNextPage: boolean; isFetchNextPageError: boolean; fetchNextPage: () => Promise<unknown>
+  data: { readonly pages: readonly unknown[] } | undefined
 }): void {
   const missing = rows !== undefined && openId !== null && !rows.some((response) => response.response_id === openId)
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = pages
+  const read = pages.data?.pages.length ?? 0
   // (the rows read so far are a dependency: a page may land with the other flags as they were)
   const loaded = rows?.length ?? 0
+  const readOn = missing && hasNextPage && !isFetchingNextPage && !isFetchNextPageError && read < MAX_PAGES_FOR_OPEN
   useEffect(() => {
-    if (missing && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
-  }, [missing, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, loaded])
+    if (readOn) void fetchNextPage()
+  }, [readOn, fetchNextPage, loaded])
 }
 
 export default function ResponsesTable({ form, formId, filters, openId, onOpen, onClose }: Readonly<{

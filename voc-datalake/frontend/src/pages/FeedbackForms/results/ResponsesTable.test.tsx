@@ -114,6 +114,19 @@ describe('Results responses', () => {
     expect(getResponses).toHaveBeenCalledTimes(3)   // (found on the third page: no fourth read)
   })
 
+  it('reads on for an open response that matches none at most twenty pages, never the whole history (frontend-20)', async () => {
+    // (each read answers one more page and another cursor: the id is on none of them)
+    const cursorOf = (paging: unknown): string =>
+      (typeof paging === 'object' && paging !== null && 'cursor' in paging && typeof paging.cursor === 'string' ? paging.cursor : 'c')
+    getResponses.mockImplementation((...args: unknown[]) => Promise.resolve({
+      responses: [response(`r_${cursorOf(args[2])}`)], next_cursor: `${cursorOf(args[2])}_next`,
+    }))
+    renderWithDraft(<ResultsTab />, RESULTS_FORM, { rest: ['responses', 'r_erased'] })
+    await waitFor(() => expect(getResponses).toHaveBeenCalledTimes(20))
+    await new Promise((resolve) => { setTimeout(resolve, 100) })
+    expect(getResponses).toHaveBeenCalledTimes(20)
+  })
+
   it('stops reading on for an open response once a page fails, and leaves Load more to retry it', async () => {
     // (7.71.00: a failing page 2 was asked for again without end)
     getResponses
