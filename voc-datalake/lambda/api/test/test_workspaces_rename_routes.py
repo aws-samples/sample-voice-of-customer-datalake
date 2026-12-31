@@ -172,6 +172,20 @@ def test_a_workspace_marked_deleting_meanwhile_is_not_renamed(world, lambda_cont
     assert _get(world, 'USER#sub-ada', f'WS#{WS}')['name'] == 'Matisa'
 
 
+@pytest.mark.parametrize('listing_status', ['migrating', 'deleting'])
+def test_a_listing_row_not_active_is_refused_before_the_audit_row(world, lambda_context, listing_status):
+    """8.00.00 review (workspace-04): a marked default (META active, its listing row migrating) passed the gate, wrote
+    an audit row, then always failed the transaction with "reload and try again", and every retry added another
+    audit row for a rename that never happened."""
+    from shared import workspace_rename
+
+    world.table.put_item(Item=_listing('Matisa', status=listing_status))
+    status, body = _call(world, lambda_context, {'name': 'Matias'})
+    assert (status, body['error']) == (409, workspace_rename.LISTING_NOT_ACTIVE)
+    assert _audit_kinds(world) == []
+    assert _get(world, f'WS#{WS}', 'META')['name'] == 'Matisa'
+
+
 def test_an_admin_demoted_meanwhile_renames_nothing(world, lambda_context, monkeypatch):
     from shared import workspace_rename
 

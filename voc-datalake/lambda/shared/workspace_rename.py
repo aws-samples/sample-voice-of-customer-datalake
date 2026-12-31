@@ -47,6 +47,11 @@ from shared.workspace_members import NO_LONGER_ADMIN
 
 WORKSPACE_RENAMED: Final = 'workspace_renamed'
 RENAME_CHANGED_MEANWHILE: Final = 'The workspace changed meanwhile: reload and try again'
+#: (8.00.00 review) META active while the listing row is not: a marked default before the cut-over opens its writes
+#: (its listing row reads ``migrating``, as workspace_deletes.py LISTING_NOT_ACTIVE refuses a delete), or one being
+#: deleted. Refused before the audit row, so no retry records a rename that did not happen.
+LISTING_NOT_ACTIVE: Final = ("This workspace is still being set up by the deployment's move into workspaces, or is "
+                             'being deleted: it can be renamed once it is open to writes')
 
 
 def parse_rename(body: Mapping[str, Any]) -> str:
@@ -57,11 +62,13 @@ def parse_rename(body: Mapping[str, Any]) -> str:
 
 def _listing_row(table: Any, context: WorkspaceContext) -> dict[str, Any]:
     """The workspace's listing row, read strongly consistent; the workspace's one 404 when it is missing (a workspace
-    whose listing row is gone is being swept)."""
+    whose listing row is gone is being swept); 409 ``LISTING_NOT_ACTIVE`` when it is not ``active``."""
     key = {'pk': LISTING_PK, 'sk': listing_sort_key(context.name, context.ws)}
     row = table.get_item(Key=key, ConsistentRead=True).get('Item')
     if not isinstance(row, dict) or row.get('workspace_id') != context.ws:
         raise NotFoundError(NOT_FOUND)
+    if row.get('status') != ACTIVE:
+        raise ConflictError(LISTING_NOT_ACTIVE)
     return row
 
 
