@@ -602,7 +602,7 @@
     "upload": {
       "drop": "Déposez ici un fichier CSV, TSV, JSON ou Excel",
       "choose": "Choisir un fichier",
-      "formats": "CSV, TSV et JSON jusqu’à 10 MB, Excel (.xlsx) jusqu’à 256 KB. Un export d’enquête est conservé en entier, il peut donc aller jusqu’à 2 MB.",
+      "formats": "CSV, TSV et JSON jusqu’à 4 MB, Excel (.xlsx) jusqu’à 256 KB. Un export d’enquête est conservé en entier, il peut donc aller jusqu’à 2 MB.",
       "reading": "Lecture des colonnes…",
       "preview_one": "La première ligne",
       "preview_many": "Les {{count, number}} premières lignes",
@@ -613,7 +613,7 @@
       "legacyEncoding": "Ce fichier n’est pas en UTF-8 : il a été lu en Windows-1252 (Europe occidentale). Vérifiez dans l’aperçu que les lettres accentuées s’affichent bien avant de continuer.",
       "problems": {
         "format": "Ce type de fichier ne peut pas être importé. Choisissez un fichier CSV, TSV, JSON ou Excel (.xlsx).",
-        "tooLarge": "Ce fichier dépasse 10 MB. Divisez-le et importez les parties une par une.",
+        "tooLarge": "Ce fichier dépasse 4 MB. Divisez-le et importez les parties une par une.",
         "workbookTooLarge": "Ce classeur dépasse 256 KB. Enregistrez-le au format CSV et importez ce fichier.",
         "empty": "Ce fichier est vide.",
         "unreadable": "Ce fichier n’a pas pu être lu."
@@ -706,6 +706,7 @@
       "start": "Importer",
       "problems": {
         "surveyTooLarge": "Un export d’enquête est conservé en entier, il peut donc aller jusqu’à 2 MB. Divisez-le et importez les parties.",
+        "reviewsTooLarge": "Ce fichier est trop volumineux pour une seule importation (plus de 4 MB une fois envoyé). Divisez-le et importez les parties.",
         "noForm": "Aucune de ces colonnes ne peut être une question. Revenez en arrière et choisissez un type pour l’une d’elles."
       },
       "formProblems": {

@@ -21,6 +21,7 @@ const PROBLEM_KEYS: Readonly<Record<ConfirmProblem, string>> = {
   noText: 'importWizard.map.problems.noText',
   noQuestion: 'importWizard.map.problems.noQuestion',
   surveyTooLarge: 'importWizard.confirm.problems.surveyTooLarge',
+  reviewsTooLarge: 'importWizard.confirm.problems.reviewsTooLarge',
   noForm: 'importWizard.confirm.problems.noForm',
 }
 

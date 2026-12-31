@@ -5,7 +5,7 @@
  *
  * @module pages/Scrapers/ImportWizard/useImportWizard
  */
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { importWizardApi } from '../../../api/importWizardApi'
 import type { DetectRequest } from '../../../api/importWizardApi'
@@ -20,7 +20,9 @@ import { serverReason } from '../../../lib/errors'
 import { inferredQuestions } from './inferredQuestions'
 import { MAX_SURVEY_BYTES, distinctValues, pickProblem, readWizardFile, sampleOf, tableOf, toCsv } from './wizardFile'
 import type { FilePickProblem, Table, WizardFile } from './wizardFile'
-import { eventBytes, formName, importCalls, importTag, redactedTextsPerRow, wizardMappingProblem, reviewsMapping } from './wizardMapping'
+import {
+  MAX_CALL_BYTES, eventBytes, formName, importCalls, importTag, redactedTextsPerRow, wizardMappingProblem, reviewsMapping,
+} from './wizardMapping'
 import type { MappingProblem } from './wizardMapping'
 
 export type WizardStep = 'upload' | 'map' | 'confirm' | 'insights'
@@ -49,7 +51,7 @@ interface ImportProgress {
   readonly total: number
 }
 
-export type ConfirmProblem = MappingProblem | 'surveyTooLarge' | 'noForm'
+export type ConfirmProblem = MappingProblem | 'surveyTooLarge' | 'reviewsTooLarge' | 'noForm'
 
 /** A survey import under way: the form it made and the calls answered so far, so Import again after a failed call
  * resumes at that call into the same form (the same file and the same inferred form only). */
@@ -70,6 +72,12 @@ const FORM_SOURCE = 'feedback_form'
 function keptKey(first: RowsImported | undefined): string | undefined {
   const uri = first?.raw_s3_key
   return typeof uri === 'string' && uri !== '' ? uri.replace(/^s3:\/\/[^/]+\//u, '') : undefined
+}
+
+/** The same inferred form by content: Confirm infers it again (a new object) on every Continue, so Back then Continue
+ * after a failed call resumes into the form already made rather than a second one (frontend-25). */
+function sameForm(left: InferredForm, right: InferredForm): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
 }
 
 function failure(error: unknown, fallback: string): string {
@@ -158,28 +166,39 @@ export function useImportWizard() {
     }
   }, [dateOrder, detect, detected, kinds, t, target])
 
-  const importReviews = useCallback(async (current: Detected): Promise<ImportOutcome> => {
-    const tag = importTag(new Date())
+  /** A reviews file's one `csv-upload` request, as `importReviews` sends it. */
+  const reviewsRequest = useCallback((current: Detected, tag: string) => {
     const { text, delimiter } = reviewsCsv(current)
-    setProgress({ done: 0, total: current.table.rows.length })
-    const result = await importWizardApi.uploadReviews({
+    return {
       csv_text: text, delimiter, mapping: reviewsMapping(kinds, dimensionsConfig?.dimensions ?? []),
       date_order: dateOrder, import_tag: tag,
-    })
+    }
+  }, [dateOrder, dimensionsConfig?.dimensions, kinds])
+
+  const importReviews = useCallback(async (current: Detected): Promise<ImportOutcome> => {
+    const tag = importTag(new Date())
+    setProgress({ done: 0, total: current.table.rows.length })
+    const result = await importWizardApi.uploadReviews(reviewsRequest(current, tag))
     setProgress({ done: current.table.rows.length, total: current.table.rows.length })
     // The rows the strict redaction left out (7.71.04) read as a survey's per-row refusals do.
     const left = result.redaction_unavailable
     return { target: 'reviews', accepted: result.imported_count, refusedCount: left?.count ?? 0,
              refused: (left?.rows ?? []).map((row) => ({ row, code: 'redaction_unavailable' })), filter: { tag },
              source: MANUAL_IMPORT_SOURCE, npsQuestionIds: [] }
-  }, [dateOrder, dimensionsConfig?.dimensions, kinds])
+  }, [reviewsRequest])
+
+  // A reviews file goes in ONE request, which Lambda's 6 MB synchronous payload must carry once its body is escaped
+  // into the event (frontend-25): measured on the request itself, so a quote-heavy file or a JSON file made CSV is
+  // refused at Confirm, never at Import with a generic error.
+  const reviewsTooLarge = useMemo(() => target === 'reviews' && detected !== null
+    && eventBytes(reviewsRequest(detected, importTag(new Date()))) > MAX_CALL_BYTES, [detected, reviewsRequest, target])
 
   const surveyRun = useRef<SurveyRun | null>(null)
 
   /** The run to go on with (the last one, when it was for this file and this form), else a new form's. */
   const surveyRunFor = useCallback(async (current: Detected, inferred: InferredForm): Promise<SurveyRun> => {
     const last = surveyRun.current
-    if (last?.detected === current && last.form === inferred) return last
+    if (last?.detected === current && sameForm(last.form, inferred)) return last
     const formId = await importWizardApi.createImportedForm({
       name, definition: inferred.definition,
       imported: { from: 'file', at: new Date().toISOString(), filename: current.file.name },
@@ -241,6 +260,7 @@ export function useImportWizard() {
   const confirmProblem = ((): ConfirmProblem | null => {
     const problem = wizardMappingProblem(kinds, target)
     if (problem !== null) return problem
+    if (reviewsTooLarge) return 'reviewsTooLarge'
     if (target !== 'survey') return null
     if ((detected?.file.size ?? 0) > MAX_SURVEY_BYTES) return 'surveyTooLarge'
     return form === null ? 'noForm' : null

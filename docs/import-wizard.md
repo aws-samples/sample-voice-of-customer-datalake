@@ -11,7 +11,7 @@ go straight into it. A paused trial still takes imports: only its plugins and li
 
 ## The four steps
 
-1. **Upload.** A CSV, TSV or JSON file (`.csv`, `.txt`, `.tsv`, `.tab`, `.json`, `.jsonl`, `.ndjson`) up to 10 MB
+1. **Upload.** A CSV, TSV or JSON file (`.csv`, `.txt`, `.tsv`, `.tab`, `.json`, `.jsonl`, `.ndjson`) up to 4 MB
    (a survey export up to 2 MB: it rides the first import call whole),
    or an Excel workbook (`.xlsx`) up to 256 KB. The browser sends the file's first 256 KB (cut at a line end) to
    `POST /scrapers/manual/detect`. A workbook is sent whole, because the browser cannot read one: the server reads its

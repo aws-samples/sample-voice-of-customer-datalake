@@ -15,9 +15,9 @@ import type { ColumnKind, FileFormat } from '../../../api/importWizardSchema'
 import { isRecord } from '../../../lib/typeGuards'
 
 export const SAMPLE_BYTES = 256 * 1024
-/** A reviews file's ceiling (the CSV import's 10 MB), a survey export's (sent whole on the first import call, so its
- * request stays inside Lambda's 6 MB payload: 2 MB). */
-const MAX_REVIEWS_BYTES = 10 * 1024 * 1024
+/** A reviews file's ceiling (sent whole in one `csv-upload` request, which Lambda's 6 MB payload must carry escaped:
+ * 4 MB, the request itself measured again at Confirm), a survey export's (sent whole on the first import call: 2 MB). */
+const MAX_REVIEWS_BYTES = 4 * 1024 * 1024
 export const MAX_SURVEY_BYTES = 2 * 1024 * 1024
 const MAX_COLUMNS = 200
 const MAX_HEADER_CHARS = 256

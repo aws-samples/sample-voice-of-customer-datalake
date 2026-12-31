@@ -571,7 +571,7 @@
     "upload": {
       "drop": "Drop a CSV, TSV, JSON or Excel file here",
       "choose": "Choose a file",
-      "formats": "CSV, TSV and JSON up to 10 MB, Excel (.xlsx) up to 256 KB. A survey export is kept whole, so it can be up to 2 MB.",
+      "formats": "CSV, TSV and JSON up to 4 MB, Excel (.xlsx) up to 256 KB. A survey export is kept whole, so it can be up to 2 MB.",
       "reading": "Reading the columns…",
       "preview_one": "The first row",
       "preview_other": "The first {{count, number}} rows",
@@ -580,7 +580,7 @@
       "legacyEncoding": "This file is not UTF-8, so it was read as Windows-1252 (Western European). Check that accented letters look right in the preview before you go on.",
       "problems": {
         "format": "This file type cannot be imported. Choose a CSV, TSV, JSON or Excel (.xlsx) file.",
-        "tooLarge": "This file is larger than 10 MB. Split it and import the parts one by one.",
+        "tooLarge": "This file is larger than 4 MB. Split it and import the parts one by one.",
         "workbookTooLarge": "This workbook is larger than 256 KB. Save it as CSV and import that.",
         "empty": "This file is empty.",
         "unreadable": "This file could not be read."
@@ -670,6 +670,7 @@
       "start": "Import",
       "problems": {
         "surveyTooLarge": "A survey export is kept whole, so it can be up to 2 MB. Split it and import the parts.",
+        "reviewsTooLarge": "This file is too large to send in one import (over 4 MB once sent). Split it and import the parts.",
         "noForm": "None of these columns can be a question. Go back and choose a kind for one."
       },
       "formProblems": {

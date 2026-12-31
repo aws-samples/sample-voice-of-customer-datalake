@@ -29,7 +29,7 @@ function comprehendCode(language: string): string {
 }
 /** A call's body as its Lambda event carries it (its JSON escaped once more, as the event's `body`): Lambda takes 6 MB
  * a synchronous call, headers and request context included, so a call stays under 4 MB. */
-const MAX_CALL_BYTES = 4 * 1024 * 1024
+export const MAX_CALL_BYTES = 4 * 1024 * 1024
 
 export type MappingProblem = 'noText' | 'noQuestion'
 

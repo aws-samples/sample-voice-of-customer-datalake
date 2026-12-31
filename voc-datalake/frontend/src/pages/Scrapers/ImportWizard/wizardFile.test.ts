@@ -22,7 +22,7 @@ describe('formats and limits', () => {
 
   it('refuses a file it cannot read, an empty one and one too large', () => {
     expect([{ name: 'a.pdf', size: 10 }, { name: 'a.csv', size: 0 }, { name: 'a.xlsx', size: SAMPLE_BYTES + 1 },
-            { name: 'a.csv', size: 11 * 1024 * 1024 }, { name: 'a.csv', size: 1024 }].map(pickProblem))
+            { name: 'a.csv', size: 5 * 1024 * 1024 }, { name: 'a.csv', size: 1024 }].map(pickProblem))
       .toStrictEqual(['format', 'empty', 'workbookTooLarge', 'tooLarge', null])
   })
 

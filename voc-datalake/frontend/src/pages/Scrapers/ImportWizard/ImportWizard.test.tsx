@@ -170,6 +170,18 @@ describe('ImportWizard: reviews or tickets', () => {
     expect(mockAfterIngest).toHaveBeenCalledWith({ afterIngest: true })
   })
 
+  it('refuses at Confirm a reviews file whose one request would not fit a Lambda call, and sends nothing (frontend-25)', async () => {
+    // About 3.5 MB of text, under the file ceiling, but every quote is escaped twice in the event: over 4 MB once sent.
+    const quoted = `"${'"'.repeat(40)}"`
+    const rows = Array.from({ length: 80_000 }, () => `${quoted};App;5;`).join('\n')
+    const user = await upload(`Comment;Product;Stars;Email\n${rows}\n`, 'big.csv')
+    await next(user)
+    await next(user)
+    expect(await screen.findByText(/too large to send in one import/u)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled()
+    expect(sentBodies('/scrapers/manual/csv-upload')).toStrictEqual([])
+  })
+
   it('shows the first insights with a link to the dashboard', async () => {
     await importReviews(await upload(REVIEWS, 'reviews.csv'))
     expect(screen.getByRole('link', { name: 'Open the dashboard' })).toHaveAttribute('href', '/dashboard?source=manual_import')
@@ -282,6 +294,24 @@ describe('ImportWizard: a survey export', () => {
                                 call['file_key']])).toStrictEqual([
       [0, 250, true, undefined], [250, 50, false, 'raw/feedback_form/import/ff_1/x.csv'],
       [250, 50, false, 'raw/feedback_form/import/ff_1/x.csv']])
+  })
+
+  it('resumes into the same form after Back then Continue, though Confirm inferred the form again (frontend-25)', async () => {
+    const answered = { calls: 0 }
+    routeFetchApi({ ...SURVEY_ROUTES, 'POST /feedback-forms/ff_1/import': () => {
+      answered.calls += 1
+      if (answered.calls === 1) throw new Error('API Error: 504')
+      return { accepted: 2, refused: [], refused_count: 0, run_id: 'run-2', raw_s3_key: 's3://raw/raw/feedback_form/import/ff_1/x.csv' }
+    } })
+    const user = await toConfirm()
+    await user.click(screen.getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The import stopped')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await next(user)
+    await screen.findByText('The questions it becomes')
+    await user.click(screen.getByRole('button', { name: 'Import' }))
+    await screen.findByText('2 rows imported.')
+    expect(sentBodies('/feedback-forms')).toHaveLength(1)
   })
 
   it('names the rows it did not import, links to the results and shows the NPS', async () => {

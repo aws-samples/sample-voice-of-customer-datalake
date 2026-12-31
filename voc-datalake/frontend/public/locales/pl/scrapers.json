@@ -633,7 +633,7 @@
     "upload": {
       "drop": "Upuść tutaj plik CSV, TSV, JSON lub Excel",
       "choose": "Wybierz plik",
-      "formats": "CSV, TSV i JSON do 10 MB, Excel (.xlsx) do 256 KB. Eksport ankiety jest zachowywany w całości, więc może mieć do 2 MB.",
+      "formats": "CSV, TSV i JSON do 4 MB, Excel (.xlsx) do 256 KB. Eksport ankiety jest zachowywany w całości, więc może mieć do 2 MB.",
       "reading": "Odczytywanie kolumn…",
       "preview_one": "Pierwszy wiersz",
       "preview_few": "Pierwsze {{count, number}} wiersze",
@@ -646,7 +646,7 @@
       "legacyEncoding": "Ten plik nie jest w UTF-8, więc odczytano go jako Windows-1252 (zachodnioeuropejskie). Zanim przejdziesz dalej, sprawdź w podglądzie, czy litery z akcentami wyglądają poprawnie.",
       "problems": {
         "format": "Tego typu pliku nie można zaimportować. Wybierz plik CSV, TSV, JSON lub Excel (.xlsx).",
-        "tooLarge": "Ten plik ma ponad 10 MB. Podziel go i importuj części po kolei.",
+        "tooLarge": "Ten plik ma ponad 4 MB. Podziel go i importuj części po kolei.",
         "workbookTooLarge": "Ten skoroszyt ma ponad 256 KB. Zapisz go jako CSV i zaimportuj ten plik.",
         "empty": "Ten plik jest pusty.",
         "unreadable": "Nie udało się odczytać tego pliku."
@@ -742,6 +742,7 @@
       "start": "Importuj",
       "problems": {
         "surveyTooLarge": "Eksport ankiety jest zachowywany w całości, więc może mieć do 2 MB. Podziel go i zaimportuj części.",
+        "reviewsTooLarge": "Ten plik jest za duży na jeden import (ponad 4 MB po wysłaniu). Podziel go i zaimportuj części.",
         "noForm": "Żadna z tych kolumn nie może być pytaniem. Wróć i wybierz rodzaj dla jednej z nich."
       },
       "formProblems": {
