@@ -40,7 +40,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from shared import usage_meter
+from shared import usage_meter, workspace_token_cap
 from shared.converse import bedrock_call_with_retry, build_blocks_request
 from shared.logging import logger
 from shared.model_config import PRODUCT_EXTRACT_SURFACE as SURFACE
@@ -281,4 +281,7 @@ def stream_answer(client: Any, call: ExtractCall, models: Sequence[str], *, dead
     if reading.usage is not None:
         usage_meter.log_stream_usage(invocation_model_id(opened.model_id), OPERATION,
                                      input_tokens=answer.input_tokens, output_tokens=answer.output_tokens)
+        # (8.00.00 review) counted to the workspace's daily cap too, as a metered call's are (the stream is refused at
+        # the cap by the client's hook, shared/workspace_token_cap.py)
+        workspace_token_cap.count_stream_tokens(answer.input_tokens + answer.output_tokens)
     return answer

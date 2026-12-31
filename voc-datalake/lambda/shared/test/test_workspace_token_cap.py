@@ -106,6 +106,22 @@ class TestAWorkspaceCall:
                 _converse(client, stub)
         assert _day(table)['tokens'] == 1999 + 1540
 
+    def test_a_streamed_call_at_its_cap_is_refused_too_and_a_stream_s_tokens_count(self, table, client):
+        """8.00.00 review (workspace-05): ConverseStream (the Product tab's extract) is held by the cap as Converse is,
+        and its caller's count of the stream's tokens adds to the day."""
+        usage_meter.attribute(WS)
+        cap.count_stream_tokens(700)
+        assert _day(table)['tokens'] == 700
+        _used(table, 2000)
+        with pytest.raises(cap.WorkspaceTokenCapReached):
+            client.converse_stream(modelId=MODEL,
+                                   messages=[{'role': 'user', 'content': [{'text': 'A fictional question'}]}])
+
+    def test_a_stream_counted_with_no_workspace_writes_nothing(self, table):
+        usage_meter.attribute(None)
+        cap.count_stream_tokens(700)
+        assert table.scan()['Items'] == []
+
 
 class TestNeverCapped:
     @pytest.mark.parametrize('attribution', [None, usage_meter.UNATTRIBUTED], ids=['deployment', 'unattributed'])

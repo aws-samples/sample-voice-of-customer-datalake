@@ -10,7 +10,8 @@ Without them this module reads and writes nothing.
 shared/model_config.py ``scope_bedrock_client`` registers two hooks on every scoped ``bedrock-runtime`` client, so
 every Python call is held, converse.py's and the raw ``converse`` / ``invoke_model`` callers' alike:
 
-* ``refuse_over_cap`` (``before-parameter-build``): a Converse or InvokeModel call counted to a workspace (shared/usage_meter.py
+* ``refuse_over_cap`` (``before-parameter-build``): a Converse or InvokeModel call (and, since the 8.00.00 review, a
+  ConverseStream or InvokeModelWithResponseStream) counted to a workspace (shared/usage_meter.py
   ``current_attribution``, as shared/ws_repo.py ``attributed_scope`` reads it) reads that workspace's row of the day,
   ``WS#{ws}#TOKENS`` / ``YYYY-MM-DD`` (one GetItem, through the workspace layer); at or over the cap the call is
   refused before Bedrock with ``WorkspaceTokenCapReached``, a 429 ``workspace_token_cap`` (``CAP_MESSAGE``), which
@@ -52,8 +53,12 @@ CAP_MESSAGE: Final = ("This workspace has used today's AI tokens. AI features wo
 TOKENS_ATTRIBUTE: Final = 'tokens'
 TTL_DAYS: Final = 3
 TTL_ATTRIBUTE: Final = 'ttl'
-#: The calls the cap holds: the metered ones (shared/usage_meter.py).
+#: The calls the cap counts after the call: the metered ones (shared/usage_meter.py).
 CAPPED_OPERATIONS: Final = frozenset({'Converse', 'InvokeModel'})
+#: (8.00.00 review) The streamed calls, refused at the cap too; a stream's tokens are counted by its caller from the
+#: stream's own usage (``count_stream_tokens``: the Product tab's extract, shared/product_extract_model.py).
+STREAMED_OPERATIONS: Final = frozenset({'ConverseStream', 'InvokeModelWithResponseStream'})
+_REFUSED_OPERATIONS: Final = CAPPED_OPERATIONS | STREAMED_OPERATIONS
 REACHED_LINE: Final = 'workspace_token_cap_reached'
 UNREADABLE_LINE: Final = 'workspace_token_cap_unreadable'
 
@@ -84,10 +89,16 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _capped_scope(model: object) -> tuple[CapSettings, WorkspaceScope] | None:
-    """The cap and the call's workspace, when the call is one the cap holds; None otherwise (no read, no write)."""
-    if str(getattr(model, 'name', '')) not in CAPPED_OPERATIONS:
+def _capped_scope(model: object, operations: frozenset[str] = CAPPED_OPERATIONS
+                  ) -> tuple[CapSettings, WorkspaceScope] | None:
+    """The cap and the call's workspace, when the call is one of ``operations``; None otherwise (no read, no write)."""
+    if str(getattr(model, 'name', '')) not in operations:
         return None
+    return _attributed_cap()
+
+
+def _attributed_cap() -> tuple[CapSettings, WorkspaceScope] | None:
+    """The cap and the workspace the context counts calls to; None when the cap is off or no workspace is named."""
     settings = cap_settings()
     scope = attributed_scope() if settings is not None else None
     if settings is None or scope is None:
@@ -123,7 +134,7 @@ def used_today(settings: CapSettings, scope: WorkspaceScope, now: datetime) -> i
 def refuse_over_cap(model: Any = None, **_kwargs: object) -> None:
     """botocore ``before-parameter-build.bedrock-runtime`` hook (before the request is built or sent):
     ``WorkspaceTokenCapReached`` for a call whose workspace is at or over its day's cap; nothing for any other call."""
-    capped = _capped_scope(model)
+    capped = _capped_scope(model, _REFUSED_OPERATIONS)
     if capped is None:
         return
     settings, scope = capped
@@ -155,3 +166,11 @@ def count_tokens(http_response: Any = None, parsed: Any = None, model: Any = Non
         return
     settings, scope = capped
     add_tokens(settings, scope, call_tokens(str(getattr(model, 'name', '')), http_response, parsed), _now())
+
+
+def count_stream_tokens(tokens: int) -> None:
+    """A streamed call's tokens, read by its caller from the stream's own usage, added to the workspace the context
+    counts calls to (``count_tokens``'s write; the cap off or no workspace named: nothing). Never raises."""
+    capped = _attributed_cap()
+    if capped is not None:
+        add_tokens(capped[0], capped[1], tokens, _now())
