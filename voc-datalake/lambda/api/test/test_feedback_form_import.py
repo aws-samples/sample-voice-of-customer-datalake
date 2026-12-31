@@ -222,6 +222,21 @@ class TestImportingItsRows:
         stored = world['aggregates'].get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{form_id}'})['Item']
         assert stored.get('has_responses') is not True
 
+    def test_an_imported_form_whose_mark_failed_still_locks_its_answered_questions(self, world, lambda_context):
+        """8.00.00 review (engagement-forms-01): no visitor opens an imported form, so with its import's mark lost
+        (``has_responses: false``) the lock skipped the response read and a save could drop an answered question."""
+        form_id = _imported_form(lambda_context)
+        assert _import(lambda_context, form_id, file=FILE)[0] == 200
+        key = {'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{form_id}'}
+        world['aggregates'].update_item(Key=key, UpdateExpression='SET has_responses = :no',
+                                        ExpressionAttributeValues={':no': False})   # the import's mark lost
+        world['feedback'].put_item(Item={'pk': 'SOURCE#feedback_form', 'sk': 'FEEDBACK#r1', 'feedback_id': 'r1',
+                                         'source_platform': 'feedback_form', 'source_channel': f'form_{form_id}',
+                                         'source_created_at': '2026-03-14T09:30:00', 'original_text': 'Too slow'})
+        status, answer = _call(lambda_context, 'PUT', f'/feedback-forms/{form_id}',
+                               body={'questions': FORM['questions'][1:]})
+        assert (status, answer['code']) == (409, 'answers_locked')
+
     def test_the_same_file_again_is_the_same_items(self, world, lambda_context):
         form_id = _imported_form(lambda_context)
         _import(lambda_context, form_id)

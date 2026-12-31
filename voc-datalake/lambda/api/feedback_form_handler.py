@@ -1523,8 +1523,9 @@ def _answered_before(form_id: str, stored: Mapping[str, Any], scope: WorkspaceSc
     before 7.55.00, whose submits never marked it; or one created since whose first response's mark failed
     (``_mark_answered``'s metric). Marked once found, so the next save reads the flag. A form that says
     ``has_responses: false`` is read only when a real visitor ever opened it (``_really_opened``, cheap): a form being
-    built is never read for its responses."""
-    if stored.get('has_responses') is False and not _really_opened(form_id, scope):
+    built is never read for its responses. An imported form is always read (8.00.00 review): it has no public link,
+    so no visitor ever opens it, and its only mark is the import's own best-effort ``_mark_answered``."""
+    if stored.get('has_responses') is False and fv2.imported_of(stored) is None and not _really_opened(form_id, scope):
         return False
     found = _real_response_stored(form_id, stored, scope)
     if found:
