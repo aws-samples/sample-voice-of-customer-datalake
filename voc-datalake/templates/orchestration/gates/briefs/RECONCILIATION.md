@@ -34,7 +34,7 @@ skipped`), the step's `name` is that name.
 | The markers had no `requirements-dev.txt` (the sandbox has it, with `pyproject.toml`) | **Fixed**: `requirements-dev.txt` is a marker. |
 | The brief installs into the interpreter's own site-packages, which the sandbox's repository code cannot write (7.54.00: the first live run's `pip install` failed with `Errno 13` on the image's `/usr/local/lib/python3.12/site-packages`, and the gate stopped) | **Fixed**: `py.venv` (a setup step, before the install) makes a virtual environment per root outside the checkout with the sandbox's interpreter (`{base_python} -I -m venv --clear {venv}`); `{python}` is its interpreter, so `py.install` installs into it (still `-I`, `--isolated`, wheels only, PyPI) and every later step runs against what it installed. |
 | A repository of test files with no marker was no Python root | **Fixed**: `root_globs = ["test_*.py", "tests/test_*.py"]`; its dependency step installs `pytest==8.4.2`, the brief's pin (a new `absent` condition says "no marker file"). |
-| pyright comes from npm (`npx pyright --pythonpath`), not PyPI | **Fixed**: `py.pyright` prefers `npx --no-install pyright --pythonpath {python}` when `package.json` names pyright. A setup step `py.node-tools` runs `npm ci` (no scripts) when the lock file holds pyright. `node = "24"` and `registry.npmjs.org` join the pack. The Python image needs Node 24 (the runtime work's image rebuild). |
+| pyright comes from npm (`npx pyright --pythonpath`), not PyPI | **Fixed**: `py.pyright` prefers `npx --no-install pyright --pythonpath {python}` when `package.json` names pyright. A setup step `py.node-tools` runs `npm ci` (no scripts) when the lock file holds pyright. `node = "24"` and `registry.npmjs.org` join the pack. The Python image needs Node 24 (the runtime work's image rebuild). 8.00.00: the packs and the Python image run Node 26 (`[image] node = "26"`, `install-node.sh 26.13.1`). |
 | vulture, two passes (production, then test support) | **Fixed**: `py.vulture` (`scripts/lint-python.sh --dead-code`, or `python -m vulture` with `[tool.vulture]`) and `py.vulture-tests` (`--dead-code-tests`), each only where the repository has that script or config. |
 | `scripts/check_tests_assert.py` (every test asserts) | **Fixed**: `py.tests-assert`, where the repository has the script. It reads `git ls-files`, so the sandbox needs git. |
 | pytest 8.4.2, ruff 0.15.11 and the other tool pins | **Left**: a target repository pins its own tools (its requirements file), and the gate never adds one. The one exception is pytest for a markerless root. |
@@ -48,13 +48,13 @@ skipped`), the step's `name` is that name.
 
 | Difference | Fixed or left |
 |---|---|
-| A TS-only repository was detected by both `python-ts` and `rust-ts`, so its record named two packs and its image needs pulled in PyPI, crates and Rust | **Fixed**: one `typescript` pack. A TS-only repository gets it alone; network `registry.npmjs.org`, image `node = "24"`. |
+| A TS-only repository was detected by both `python-ts` and `rust-ts`, so its record named two packs and its image needs pulled in PyPI, crates and Rust | **Fixed**: one `typescript` pack. A TS-only repository gets it alone; network `registry.npmjs.org`, image `node = "24"` (8.00.00: `node = "26"`). |
 | knip (dead code), and knip `--production --strict` | **Fixed**: `ts.knip` (with `knip.json(c)` or a `dead-code` script) and `ts.knip-production` (a `dead-code:prod` script). |
 | jscpd over code and tests, `--fail-on-empty` | **Fixed**: `ts.jscpd` (with `.jscpd.json` or a `duplication` script). |
 | `vitest run` (the briefs define no `test` script) | **Fixed**: `ts.test` runs `npm test` when there is a test script, else `npx --no-install vitest run` with a vitest config. |
 | One tsc per program (app and node configs) | **Fixed**: `ts.typecheck-app` and `ts.typecheck-node`, for `tsconfig.app.json` and `tsconfig.node.json`. |
 | `eslint . --max-warnings 0`: neither brief blocks on warnings (a warning is a rule being measured before it blocks) | **Fixed**: `npx --no-install eslint .`, the repository's own severities. |
-| Node 24 (python-ts) against Node 22 (rust-ts) | **Left at the image's Node** (the packs' `[image]` `node`). Both briefs run on it. |
+| Node 24 (python-ts) against Node 22 (rust-ts) | **Left at the image's Node** (the packs' `[image]` `node`). Both briefs run on it. 8.00.00: the packs and images run Node 26; both briefs' Node 24 / 22 still run on it. |
 | ESLint 9.39.5 against 10.14.0, sonarjs, vitest and stryker versions differ between the briefs | **Left**: the repository's lock file pins them, and `npx --no-install` runs its own. |
 | `npm audit --omit=dev` (rust-ts) | **Left**: it needs the network, and only the dependency step has it. |
 | Stryker, the yarn lock | **Left**: mutation is a report; there is no yarn in the images. |
