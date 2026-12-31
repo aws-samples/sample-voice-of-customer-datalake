@@ -330,6 +330,19 @@ class TestTheDetectAnswer:
         answer = detect_view({'format': 'xlsx', 'sample': workbook})
         assert answer['table'] == {'headers': ['Comment', 'Recommend us?'], 'rows': [['Great', '9']], 'truncated': False}
 
+    def test_a_workbook_whose_rows_would_pass_the_response_limit_is_refused(self, monkeypatch):
+        """8.00.00 review (ingestion-plugins-02): a 256 KB workbook's shared strings can expand to several MB of
+        rows, past Lambda's 6 MB response (a bare gateway error); refused, never cut, since the SPA imports what it
+        is sent."""
+        from shared import import_wizard
+
+        monkeypatch.setattr(import_wizard, 'MAX_TABLE_BYTES', 200)
+        cells: list[tuple[str, str, object]] = [('A1', 's', 0), *((f'A{n}', 's', 1) for n in range(2, 12))]
+        workbook = base64.b64encode(_workbook(cells, ['Comment', 'A long shared answer, repeated'])).decode()
+        with pytest.raises(ValidationError) as refused:
+            detect_view({'format': 'xlsx', 'sample': workbook})
+        assert refused.value.code == 'table_too_large'
+
     def test_a_reviews_file_names_no_form_problem_when_it_has_questions(self):
         answer = detect_view({'format': 'csv', 'sample': 'Comment\nGood\nBad\n', 'target': 'reviews'})
         assert answer['suggested']['target'] == 'reviews'

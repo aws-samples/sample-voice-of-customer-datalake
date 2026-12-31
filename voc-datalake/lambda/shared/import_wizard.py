@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -54,6 +55,9 @@ __all__ = ['check_reviews_mapping', 'detect_view', 'reviews_fields']
 
 #: The rows of a workbook the detect answer carries (the wizard imports at most this many from one).
 MAX_TABLE_ROWS: Final = 20_000
+#: (8.00.00 review) A workbook's rows sent back, at most, as JSON: a 256 KB workbook's shared strings and compressed
+#: XML can expand to several MB, past Lambda's 6 MB response, which the admin would see as a bare gateway error.
+MAX_TABLE_BYTES: Final = 4_000_000
 #: The kinds whose distinct values a request may send (``values``), and the bounds on them.
 VALUE_KINDS: Final = frozenset({'choice', 'multi_choice', 'matrix_cell'})
 MAX_VALUE_COLUMNS: Final = 50
@@ -168,10 +172,18 @@ def detect_view(body: Mapping[str, Any]) -> dict[str, Any]:
                       **_form(columns, table, _sent_values(body), str(language))},
     }
     if rows_back:
-        out['table'] = {'headers': table.headers,
-                        'rows': [[row.get(header, '') for header in table.headers] for row in table.rows[:MAX_TABLE_ROWS]],
-                        'truncated': len(table.rows) > MAX_TABLE_ROWS}
+        out['table'] = _table_back(table)
     return out
+
+
+def _table_back(table: Table) -> dict[str, Any]:
+    """A workbook's rows as the SPA imports them; a 400 ``table_too_large`` past ``MAX_TABLE_BYTES`` (never a cut:
+    the SPA imports what it is sent)."""
+    rows = [[row.get(header, '') for header in table.headers] for row in table.rows[:MAX_TABLE_ROWS]]
+    if len(json.dumps(rows, separators=(',', ':')).encode()) > MAX_TABLE_BYTES:
+        raise ValidationError('This workbook holds more text than one import can carry: save it as CSV and import '
+                              'that', code='table_too_large')
+    return {'headers': table.headers, 'rows': rows, 'truncated': len(table.rows) > MAX_TABLE_ROWS}
 
 
 # ── The CSV import's mapping ────────────────────────────────────────────────────────────────────────────────────

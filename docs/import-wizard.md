@@ -16,7 +16,8 @@ go straight into it. A paused trial still takes imports: only its plugins and li
    or an Excel workbook (`.xlsx`) up to 256 KB. The browser sends the file's first 256 KB (cut at a line end) to
    `POST /scrapers/manual/detect`. A workbook is sent whole, because the browser cannot read one: the server reads its
    first sheet with the Documents Library's zip-plus-XML reader (`shared/library_extract.py` `xlsx_rows`, each cell
-   in its own column) and sends its rows back. A text file is read as UTF-8, else as Windows-1252 (what older
+   in its own column) and sends its rows back (a workbook whose rows would come back as more than about 4 MB of text
+   is refused, `table_too_large`: save it as CSV). A text file is read as UTF-8, else as Windows-1252 (what older
    spreadsheet tools write a CSV in), which the step then says, so accented letters are checked in the preview. The
    first 20 rows are shown.
 2. **Map.** What the file is: **reviews or tickets** (each row is one piece of feedback) or **a survey export** (each
