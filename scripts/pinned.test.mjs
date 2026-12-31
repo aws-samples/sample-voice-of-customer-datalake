@@ -31,9 +31,10 @@ const SHOW = (name) => `echo "RUN ${name}"; echo "PATH1 \${PATH%%:*}"; for a in 
   + 'echo "ENV xdist=$PYTEST_XDIST_AUTO_NUM_WORKERS eslint=$VALIDATE_ESLINT_CONCURRENCY codeql=$CODEQL_THREADS '
   + 'pinned=$VALIDATE_PINNED"; exit "${SHOW_EXIT:-0}"';
 
-/** Copies scripts/pinned.sh, scripts/lib/pin.sh and validate.sh into `root`'s scripts/. */
+/** Copies scripts/pinned.sh, validate.sh and the two helpers validate.sh sources (scripts/lib/pin.sh and, since
+ * 8.00.00, scripts/lib/incremental.sh) into `root`'s scripts/. */
 function install(root) {
-  for (const f of ['pinned.sh', 'validate.sh', 'lib/pin.sh']) {
+  for (const f of ['pinned.sh', 'validate.sh', 'lib/pin.sh', 'lib/incremental.sh']) {
     mkdirSync(dirname(join(root, 'scripts', f)), { recursive: true });
     copyFileSync(join(SCRIPTS, f), join(root, 'scripts', f));
   }
