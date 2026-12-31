@@ -31,7 +31,7 @@ from typing import Any, Final
 
 from shared.csv_columns import AUTO_COLUMNS
 
-__all__ = ['FIELD_COLUMNS', 'REWRITABLE_EXTENSIONS', 'without_rows']
+__all__ = ['REWRITABLE_EXTENSIONS', 'without_rows']
 
 #: The keys of a JSON file's object under which its records are listed (the uploads' and the paste file's shapes:
 #: api/manual_import_handler.py ``_archive_json_file`` ``items``, the paste confirm's ``final_reviews``).

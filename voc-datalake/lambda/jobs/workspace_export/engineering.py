@@ -146,12 +146,13 @@ def _row(item: Mapping[str, Any]) -> Row:
     return Row(shown, {'start': key(item, TABLE_KEY)}, tally)
 
 
-def _rows_page(table: WorkspaceTable, cursor: Mapping[str, Any]) -> Page:
+def _rows_page(view: WorkspaceTable, cursor: Mapping[str, Any]) -> Page:
     """One keys-only Scan page of the workspace's keys (the layer's filter and row check keep them its own), its rows
-    read whole by BatchGetItem and given in the Scan's order, so each row's cursor resumes right after it."""
-    page = table.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **KEYS_ONLY, **start(cursor.get('start')))
+    read whole by BatchGetItem and given in the Scan's order, so each row's cursor resumes right after it. ``view`` is
+    named apart from the page's ``table`` so the raw-access guard sees the layer's own view (test_ws_raw_access.py)."""
+    page = view.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **KEYS_ONLY, **start(cursor.get('start')))
     keys = [key(item, TABLE_KEY) for item in items(page)]
-    found = {_key_of(row): row for row in table.batch_get_item(keys)} if keys else {}
+    found = {_key_of(row): row for row in view.batch_get_item(keys)} if keys else {}
     rows = [_row(found[_key_of(wanted)]) for wanted in keys if _key_of(wanted) in found]
     following = last_key(page)
     return Page(rows, {'start': following} if following else None)

@@ -179,6 +179,8 @@ EXPORTED: Final = frozenset({
     'responses', 'missing_count', 'prd_document_id', 'prototype_document_id', 'plan_document_id', 'run_document_id',
     'report_document_id', 'synthetic_run_id', 'form_id', 'form_language', 'form_open', 'form_revision',
     'card_in_prototype', 'results',
+    # (8.00.00 review) the criteria job's config: whether it may replace saved criteria (project_validation_routes.py).
+    'replace',
     # A persona's voice and the voice session a persona_interview came from (7.69.00, shared/voice_transcripts.py).
     'voice_id', 'voice_session',
     # A product proposal (7.104.00, shared/product_proposals.py): what an extract proposed for each field, from which

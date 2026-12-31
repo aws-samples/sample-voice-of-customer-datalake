@@ -610,7 +610,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/radar_views.py': (3, {'METRIC#': 1}),
     'lambda/shared/raw_object_summary.py': (2, {'raw/': 1}),
     'lambda/shared/raw_versions.py': (2, {'put_object': 1, 'raw/': 1}),
-    'lambda/shared/release_watch.py': (3, {'DATE#': 1}),
+    # lambda/shared/release_watch.py: none since the 8.00.00 review (metrics-feedback-07: its day partitions come from
+    # shared/feedback_partitions.py, the scope's own).
     'lambda/shared/retention.py': (3, {'delete_objects': 2, 'raw/': 2}),
     # The run rows' one deployment-wide spelling, consolidated from the integrations API's two (Run now's row and
     # the run status) and the ingestors' one (plugins/_shared/base_ingestor.py); a workspace's partitions come from
