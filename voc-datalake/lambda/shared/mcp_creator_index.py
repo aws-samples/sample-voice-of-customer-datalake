@@ -35,6 +35,7 @@ from shared.aws import put_new
 from shared.batch_get import BATCH_GET_MAX_KEYS, batch_get_all
 from shared.exceptions import ServiceError
 from shared.logging import logger
+from shared.mcp_oauth_grants import is_grant
 
 #: The pointers one pass may put (one request); the rest go in the next request's pass.
 MAX_POINTERS_PER_PASS: Final = 200
@@ -52,6 +53,8 @@ class IndexPass:
     written: int = 0
     left: int = 0
     skipped_malformed: int = 0
+    #: OAuth grants (shared/mcp_oauth_grants.py), stored beside the tokens: never a personal token's pointer.
+    skipped_grants: int = 0
     complete: bool = False
 
 
@@ -76,7 +79,10 @@ def _token_pages(table: Any) -> Iterator[list[dict]]:
 
 
 def pointer_for(row: Mapping[str, Any]) -> dict[str, str] | None:
-    """The pointer row a token row should have; None when its id or minter cannot key one."""
+    """The pointer row a token row should have; None when its id or minter cannot key one, or for an OAuth grant
+    (8.00.00 review: a grant shares the tokens' layout, ``oag_…``, and is listed, counted and revoked apart)."""
+    if is_grant(row):
+        return None
     token_id, subject = row.get('token_id'), row.get('created_by')
     if not gt.is_path_id(token_id) or not isinstance(subject, str):
         return None
@@ -99,7 +105,9 @@ def _index_page(table: Any, page: list[dict], found: IndexPass) -> None:
     pointers = []
     for row in page:
         pointer = pointer_for(row)
-        if pointer is None:
+        if is_grant(row):
+            found.skipped_grants += 1
+        elif pointer is None:
             found.skipped_malformed += 1
         else:
             pointers.append(pointer)
@@ -119,13 +127,14 @@ def index_pass(table: Any, subject: str, now: datetime) -> IndexPass:
     found = IndexPass()
     for page in _token_pages(table):
         found.token_rows += len(page)
-        found.rows.extend(row for row in page if row.get('created_by') == subject)
+        found.rows.extend(row for row in page if row.get('created_by') == subject and not is_grant(row))
         _index_page(table, page, found)
     if found.left == 0:
         put_new(table, {**MARK_KEY, 'completed_at': now.isoformat(), 'token_rows': found.token_rows,
-                        'skipped_malformed': found.skipped_malformed, 'by': 'voc-mcp-tokens-api'}, _FRESH)
+                        'skipped_malformed': found.skipped_malformed, 'skipped_grants': found.skipped_grants,
+                        'by': 'voc-mcp-tokens-api'}, _FRESH)
         found.complete = True
         logger.info('The MCP tokens creator index is complete', extra={
             'token_rows': found.token_rows, 'pointers_written': found.written,
-            'skipped_malformed': found.skipped_malformed})
+            'skipped_malformed': found.skipped_malformed, 'skipped_grants': found.skipped_grants})
     return found

@@ -53,6 +53,7 @@ from operator_common import stack_output
 from shared import mcp_global_tokens as gt
 from shared.dynamo_paging import iter_query
 from shared.mcp_creator_index import pointer_for
+from shared.mcp_oauth_grants import is_grant
 
 FRESH_SORT_KEY = 'attribute_not_exists(sk)'
 
@@ -66,6 +67,8 @@ class Report:
     # Written by a concurrent mint between the read and the conditional put.
     pointers_raced: int = 0
     skipped_malformed: int = 0
+    # OAuth grants, which share the tokens' layout: never a personal token's pointer, and no reason to hold the mark.
+    skipped_grants: int = 0
     marker_present: bool = False
     marker_written: bool = False
 
@@ -96,6 +99,9 @@ def run(table: Any, apply: bool, now: datetime | None = None) -> Report:
     for row in _token_rows(table):
         report.token_rows += 1
         pointer = pointer_for(row)
+        if is_grant(row):
+            report.skipped_grants += 1
+            continue
         if pointer is None:
             report.skipped_malformed += 1
             continue
@@ -150,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f'  pointers missing:       {report.pointers_missing} (written {report.pointers_written},'
           f' raced {report.pointers_raced})')
     print(f'  skipped (malformed):    {report.skipped_malformed}')
+    print(f'  skipped (OAuth grants): {report.skipped_grants}')
     marker = 'present' if report.marker_present else ('written' if report.marker_written else 'not written')
     print(f'  completion marker:      {marker}')
     return 0

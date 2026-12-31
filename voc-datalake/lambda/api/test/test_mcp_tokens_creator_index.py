@@ -13,6 +13,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Iterator
 from contextlib import nullcontext
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import patch
 
@@ -21,9 +22,11 @@ from boto3.dynamodb.conditions import Key
 from global_mcp_world import World, global_mcp_world
 
 import mcp_tokens_handler
-from shared import mcp_creator_index
+from shared import mcp_creator_index, mcp_oauth_grants
 from shared import mcp_global_tokens as gt
 from shared.test.repo_paths import load_module_from_path, repo_root
+
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 _SCRIPT = repo_root() / 'scripts' / 'mcp_tokens' / 'backfill_creator_index.py'
 
@@ -81,6 +84,15 @@ def _legacy_token(world: World, username: str, token_id: str) -> None:
         'secret_hash': 'x', 'scope': 'read', 'created_by': world.subs[username],
         'created_at': '2026-01-01T00:00:00+00:00', 'expires_at': '2099-01-01T00:00:00+00:00',
     })
+
+
+def _grant(world: World, username: str) -> str:
+    """An OAuth grant of ``username`` (shared/mcp_oauth_grants.py), as the consent writes it; its id."""
+    item = mcp_oauth_grants.grant_item(subject=world.subs[username], username=username, is_admin=False,
+                                       client_id='client-1', client_kind='kiro', scope='read', project_id=None,
+                                       code_challenge='c' * 43, now=NOW, workspace=None)
+    world.projects.put_item(Item=item)
+    return str(item['token_id'])
 
 
 def _mark_backfilled(world: World) -> None:
@@ -216,6 +228,21 @@ class TestTheListCompletesTheIndex:
                                         & Key('sk').begins_with(gt.CREATOR_INDEX_SK_PREFIX))['Items']
         assert pointers == []
 
+    def test_an_oauth_grant_is_never_indexed_nor_listed_as_a_token(self, world):
+        # review 8.00.00 mcp-auth-02: a grant shares the tokens' layout (oag_…); the pass indexed and listed it, its
+        # revoke a 404 and its row spending the person's token cap.
+        grant = _grant(world, 'alice')
+        _list(world, 'alice')
+        assert _pointer(world, 'alice', grant) is None
+        assert (_mark(world) or {}).get('skipped_grants') == 1
+        assert [token['token_id'] for token in _list(world, 'alice')] == []
+
+    def test_a_grant_pointer_an_earlier_pass_wrote_is_ignored(self, world):
+        grant = _grant(world, 'alice')
+        world.projects.put_item(Item=gt.creator_index_item(world.subs['alice'], grant, '2026-01-01T00:00:00+00:00'))
+        _mark_backfilled(world)
+        assert [token['token_id'] for token in _list(world, 'alice')] == []
+
     def test_a_marked_deployment_writes_no_second_mark(self, world):
         _mark_backfilled(world)
         _legacy_token(world, 'alice', 'tok_legacy0000000001')
@@ -261,6 +288,12 @@ class TestTheBackfillScript:
         report = backfill.run(world.projects, apply=True)
 
         assert (report.skipped_malformed, report.marker_written) == (1, False)
+
+    def test_an_oauth_grant_is_skipped_apart_and_never_withholds_the_marker(self, world, backfill):
+        _grant(world, 'alice')
+        report = backfill.run(world.projects, apply=True)
+        assert (report.skipped_grants, report.skipped_malformed, report.pointers_missing, report.marker_written) == (
+            1, 0, 0, True)
 
     def test_a_pointer_written_meanwhile_is_not_overwritten(self, world, backfill):
         _legacy_token(world, 'alice', 'tok_legacy0000000001')

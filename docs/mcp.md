@@ -473,7 +473,8 @@ layout), keeps the caller's own (so none of theirs disappears meanwhile), and pu
 create-only (at most 200 a request; the next request does the rest). A pass that leaves none to put writes the
 mark; from then on the list reads the caller's prefix alone and the old layout is never read again. A token
 row whose id or minter cannot key a pointer (no credential this app mints) is counted on the mark
-(`skipped_malformed`), never indexed. No new grant: the tokens API already queries, reads and puts in the
+(`skipped_malformed`), never indexed; an OAuth grant, stored in the same layout, is counted apart (`skipped_grants`)
+and never indexed nor listed as a personal token (a pointer an earlier pass wrote for one is ignored). No new grant: the tokens API already queries, reads and puts in the
 `MCPGTOKEN` partition. The layout itself is unchanged. The script stays as a manual fallback, for an operator who
 wants the mark before the first list:
 

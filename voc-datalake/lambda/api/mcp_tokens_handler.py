@@ -38,7 +38,15 @@ from typing import Any
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from shared import mcp_creator_index, mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate, write_audit
+from shared import (
+    mcp_creator_index,
+    mcp_oauth_consent_routes,
+    mcp_oauth_grants,
+    mcp_oauth_routes,
+    mcp_tokens,
+    project_gate,
+    write_audit,
+)
 from shared import mcp_global_tokens as gt
 from shared.api import api_handler, create_api_resolver
 from shared.batch_get import batch_get_all
@@ -144,8 +152,10 @@ def _rows_minted_by(subject: str) -> list[dict]:
     (shared/mcp_creator_index.py ``index_pass``, which also keeps the caller's own rows,
     so a token minted before the index stays listed); once marked, the index alone.
     """
+    # (8.00.00 review) Never an OAuth grant, whose pointer an earlier index pass may have written: grants are listed,
+    # counted and revoked apart (shared/mcp_oauth_grants.py).
     rows = {str(row.get('token_id')): row for row in _token_rows(_indexed_token_ids(subject))
-            if row.get('created_by') == subject}
+            if row.get('created_by') == subject and not mcp_oauth_grants.is_grant(row)}
     if not _creator_index_complete():
         found = mcp_creator_index.index_pass(_projects_table(), subject, _now())
         _index_state['complete'] = found.complete
