@@ -224,6 +224,8 @@ def live_key(table: Any, scope: WorkspaceScope | None, source_platform: str, fee
     except ClientError as error:
         if not is_index_missing(error, FEEDBACK_BY_ID_INDEX):
             raise
+        logger.warning(f'[FEEDBACK REKEY] {FEEDBACK_BY_ID_INDEX} is missing; a review under its old key is not found',
+                       extra={'feedback_id': feedback_id})
         return None  # a table without gsi4 (a test's) holds no review under another key either
     for row in page.get('Items', []):
         if isinstance(row, Mapping) and not is_moved_original(row) and row.get('feedback_id') == feedback_id:

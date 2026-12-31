@@ -6,9 +6,11 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared import review_date_index
+from shared.dynamodb_errors import is_index_missing
 from shared.feedback_keys import feedback_item_id, feedback_item_key
 from shared.feedback_partitions import item_key, partition_source, source_partition
 from shared.feedback_rekey import (
@@ -21,6 +23,7 @@ from shared.feedback_rekey import (
     scope_partitions,
     unmoved_query,
 )
+from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
@@ -119,6 +122,30 @@ class TestReaders:
     def test_a_moved_original_is_known_by_its_link(self):
         assert is_moved_original({'feedback_id': 'a', REKEYED_TO: {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#a'}})
         assert not is_moved_original({'feedback_id': 'a', REKEY_OF: {'pk': 'SOURCE#Acme', 'sk': 'FEEDBACK#a'}})
+
+
+class TestAMissingIndex:
+    """8.00.00 review (metrics-feedback-05): every ValidationException read as a missing gsi4, so a bad query let a
+    review stored under its old key answer 404 with nothing logged."""
+
+    @staticmethod
+    def _error(code: str, message: str) -> ClientError:
+        return ClientError({'Error': {'Code': code, 'Message': message}}, 'Query')
+
+    def test_dynamodbs_and_motos_missing_index_answers_are_missing(self):
+        assert is_index_missing(self._error(
+            'ValidationException', f'The table does not have the specified index: {FEEDBACK_BY_ID_INDEX}'),
+            FEEDBACK_BY_ID_INDEX)
+        assert is_index_missing(self._error('ResourceNotFoundException', f'Index {FEEDBACK_BY_ID_INDEX} not found'),
+                                FEEDBACK_BY_ID_INDEX)
+
+    @pytest.mark.parametrize(('code', 'message'), [
+        ('ValidationException', 'Invalid KeyConditionExpression: Syntax error'),
+        ('ValidationException', 'One or more parameter values were invalid: Aggregated size of all range keys'),
+        ('ResourceNotFoundException', 'Requested resource not found'),
+    ])
+    def test_any_other_fault_is_not(self, code, message):
+        assert not is_index_missing(self._error(code, message), FEEDBACK_BY_ID_INDEX)
 
 
 class TestTheMirror:
