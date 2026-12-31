@@ -400,7 +400,7 @@ class TestADeploymentOnlyPluginNeedsNoRow:
 
     def test_a_workspace_with_no_plugin_row_imports(self, lambda_context, world: World) -> None:
         workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
-        assert not [row for row in workspaces.scan()['Items'] if row['pk'].startswith('PLUGIN#')]
+        assert not [row for row in workspaces.scan()['Items'] if str(row['pk']).startswith('PLUGIN#')]
         status, _answer = _call(lambda_context, 'POST', '/s3-import/reprocess', body={'key': 'reviews/june.csv'})
         assert status == 202
         world.ingestor.assert_called_once()
