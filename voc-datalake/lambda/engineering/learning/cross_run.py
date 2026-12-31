@@ -246,15 +246,27 @@ class CrossRunLearn:
         settings, budget_usd = self._settings(indexed[0].run_id)
         if not settings.enabled:
             return Outcome(flow, week, 'skipped', "Learn is off for this flow")
-        if not self._put_row(flow, f'WEEK#{week}', {'runs': len(indexed)}):
-            return Outcome(flow, week, 'skipped', "this week's pass has run already")
+        # (8.00.00 review: the reads and the figures come before the week's claim, and anything past the claim that
+        # fails still records the week's outcome, failed, saying why: a claimed week is never lost without a word)
         digests = tuple(found for found in map(self.reader.digest, indexed) if found is not None)
         counted = figures(digests)
-        analysis = self._analyse(flow, week, digests, counted, settings, budget_usd)
-        record = self._record(flow, week, (indexed, more), digests, counted, analysis,
-                              {'budget_share': settings.budget_share, 'monthly_budget_usd': budget_usd})
-        key = record_key(flow, week)
-        written = self.put_once(key, json.dumps(record, sort_keys=True), 'application/json')
+        if not self._put_row(flow, f'WEEK#{week}', {'runs': len(indexed)}):
+            return Outcome(flow, week, 'skipped', "this week's pass has run already")
+        try:
+            analysis = self._analyse(flow, week, digests, counted, settings, budget_usd)
+            record = self._record(flow, week, (indexed, more), digests, counted, analysis,
+                                  {'budget_share': settings.budget_share, 'monthly_budget_usd': budget_usd})
+            key = record_key(flow, week)
+            written = self.put_once(key, json.dumps(record, sort_keys=True), 'application/json')
+        except Exception as error:
+            try:
+                self._put_row(flow, f'WEEK#{week}#outcome', {
+                    'status': 'failed', 'outcome': f'the pass failed after its claim ({type(error).__name__}): '
+                                                   "next week's pass runs as usual"})
+            except ClientError:
+                logger.exception('cross-run learn: a failed pass\'s outcome could not be recorded',
+                                 extra={'flow': flow, 'week': week})
+            raise
         outcome = Outcome(flow, week, 'written' if written else 'kept', analysis.outcome[:MAX_OUTCOME], key,
                           lessons=sum(line['outcome'] == 'drafted' for line in analysis.lessons),
                           proposed=sum(line['outcome'] == 'proposed' for line in analysis.coach))

@@ -220,6 +220,17 @@ def test_the_weeks_claim_makes_the_pass_run_once_and_ask_the_model_once(world: W
     assert (_row(world, f'WEEK#{WEEK}#outcome') or {}).get('record') == record_key(FLOW, WEEK)
 
 
+def test_a_pass_that_fails_after_its_claim_records_its_week_failed(world: World) -> None:
+    """(8.00.00 review, engineering-10) A claimed week whose record could not be written is never lost without a
+    word: its outcome row says failed and why, and the error is raised for the invocation's own retry and alarm."""
+    def broken(*_args: Any) -> bool:
+        raise RuntimeError('the record could not be written')
+    with pytest.raises(RuntimeError):
+        replace(world.learn, put_once=broken).run(FLOW)
+    outcome = _row(world, f'WEEK#{WEEK}#outcome') or {}
+    assert (outcome.get('status'), 'RuntimeError' in str(outcome.get('outcome'))) == ('failed', True)
+
+
 def test_the_record_counts_by_rule_and_labels_the_models_text(world: World) -> None:
     world.learn.run(FLOW)
     record = _record(world)
