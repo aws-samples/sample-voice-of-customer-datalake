@@ -40,7 +40,7 @@ const CROSS_RUN_CONTEXT_KEY = 'engineeringCrossRunLearn';
 export const CROSS_RUN_SCHEDULE = 'cron(0 6 ? * MON *)';
 /** The flows' cross-run partitions (learning/cross_run.py learn_pk), `WS#<scope>#LEARN#*` under each scope an
  *  engineering grant names (8.00.00, lib/utils/engineering-partitions.ts: never `WS#*#LEARN#*`). */
-export const crossRunPartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'LEARN');
+const crossRunPartitions = (scope: IConstruct): string[] => engineeringFamilyPartitions(scope, 'LEARN');
 
 /** `-c engineeringCrossRunLearn`: nothing, '' or `weekly` enables the schedule; `off` leaves it disabled. */
 function crossRunEnabled(scope: Construct): boolean {

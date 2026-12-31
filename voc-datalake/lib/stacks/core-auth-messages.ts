@@ -39,10 +39,10 @@ const USER_MESSAGES_MEMORY_MB = 256;
 export const TEMPORARY_PASSWORD_DAYS = 7;
 
 /** The brand row's partition key in the aggregates table (api/settings_handler.py SETTINGS_PK). */
-export const BRAND_SETTINGS_PK = 'SETTINGS#brand';
+const BRAND_SETTINGS_PK = 'SETTINGS#brand';
 
 /** The design system's partition key (shared/company_context.py DESIGN_SYSTEM_PK): the invitation's accent colour. */
-export const DESIGN_SYSTEM_SETTINGS_PK = 'SETTINGS#design_system';
+const DESIGN_SYSTEM_SETTINGS_PK = 'SETTINGS#design_system';
 
 /**
  * Every row the invitation trigger may read: the deployment's two and (8.00.00) a workspace's own two, one workspace

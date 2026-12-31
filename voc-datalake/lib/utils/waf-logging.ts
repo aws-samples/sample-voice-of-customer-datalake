@@ -41,10 +41,10 @@ import { LOG_RETENTION } from './log-retention';
 const WAF_LOG_GROUP_PREFIX = 'aws-waf-logs-';
 
 /** The request headers that carry credentials or a bearer id (case-insensitive in WAF): never written to a WAF log. */
-export const WAF_REDACTED_HEADERS = ['authorization', 'cookie', 'referer'] as const;
+const WAF_REDACTED_HEADERS = ['authorization', 'cookie', 'referer'] as const;
 
 /** Every field a WAF log redacts: the headers above, the URI path and the query string (bearer ids). */
-export const WAF_REDACTED_FIELDS: wafv2.CfnLoggingConfiguration.FieldToMatchProperty[] = [
+const WAF_REDACTED_FIELDS: wafv2.CfnLoggingConfiguration.FieldToMatchProperty[] = [
   ...WAF_REDACTED_HEADERS.map((name) => ({ singleHeader: { Name: name } })),
   { uriPath: {} },
   { queryString: {} },
