@@ -5,7 +5,9 @@
 
 import { askRoute } from './mock-participants-asks.js';
 import { legalBasisError } from './mock-legal-basis.js';
-import { enterScope, newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
+import {
+  deploymentSettings, enterScope, inWorkspaceScope, newId, now, personView, state, syncMemberCounts,
+} from './mock-participants-data.js';
 import { named, resolve } from './mock-workspaces.js';
 
 const KINDS = ['employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'];
@@ -19,9 +21,21 @@ const SETTINGS_FIELDS = ['company_domains', 'allow_external_people', 'daily_send
 const MAX_PEOPLE_LISTED = 500;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+/** The most a workspace's daily cap may be: the deployment's `workspace_daily_max` (1000 by default). */
+const workspaceDailyMax = () => deploymentSettings().workspace_daily_max ?? 1000;
+
+/** The scope's settings as the API answers them: in a workspace its cap held to the deployment's maximum, that
+ *  maximum as `daily_send_max`, and no deployment-only field (participants_settings.in_workspace). */
+function scopedSettings(settings) {
+  if (!inWorkspaceScope()) return settings;
+  const own = Object.fromEntries(Object.entries(settings).filter(([name]) => name !== 'workspace_daily_max'));
+  const max = workspaceDailyMax();
+  return { ...own, daily_send_cap: Math.min(settings.daily_send_cap, max), daily_send_max: max };
+}
+
 function settingsView() {
   return {
-    settings: state.settings, email_enabled: state.emailEnabled, board_enabled: true,
+    settings: scopedSettings(state.settings), email_enabled: state.emailEnabled, board_enabled: true,
     board_url: 'https://voc.example.com/board',
   };
 }
@@ -37,8 +51,19 @@ function settingsProblem(body) {
   const cap = body.daily_send_cap;
   if ('daily_send_cap' in body && (!Number.isInteger(cap) || cap < 1 || cap > MAX_DAILY_CAP)) return 'daily_send_cap must be a whole number from 1 to 5000';
   if ('sender_name' in body && (text(body.sender_name) === '' || text(body.sender_name).length > 80)) return 'sender_name must be 1-80 characters';
+  return inWorkspaceScope() ? workspaceProblem(body) : deploymentProblem(body);
+}
+
+function deploymentProblem(body) {
   const max = body.workspace_daily_max;
   if ('workspace_daily_max' in body && (!Number.isInteger(max) || max < 1 || max > MAX_DAILY_CAP)) return 'workspace_daily_max must be a whole number from 1 to 5000';
+  return null;
+}
+
+function workspaceProblem(body) {
+  if ('workspace_daily_max' in body) return "workspace_daily_max is the deployment's setting: its administrators set it outside a workspace";
+  const max = workspaceDailyMax();
+  if ('daily_send_cap' in body && body.daily_send_cap > max) return `daily_send_cap must be a whole number from 1 to ${max} in a workspace`;
   return null;
 }
 
@@ -49,7 +74,7 @@ function putSettings(body) {
   if (Array.isArray(body.company_domains)) changes.company_domains = [...new Set(body.company_domains.map((d) => text(d).toLowerCase().replace(/^@/u, '')).filter(Boolean))];
   if ('sender_name' in body) changes.sender_name = text(body.sender_name);
   state.settings = { ...state.settings, ...changes, updated_at: now(), updated_by: 'mock-admin' };
-  return [200, { settings: state.settings }];
+  return [200, { settings: scopedSettings(state.settings) }];
 }
 
 /** Why a new address cannot become a person, or null. */

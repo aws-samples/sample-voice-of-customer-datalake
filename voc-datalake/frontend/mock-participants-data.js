@@ -96,6 +96,15 @@ export function enterScope(workspaceId) {
   currentScope = key;
 }
 
+/** The deployment's own settings row, whichever scope is entered (a workspace's daily cap is held to its
+ *  `workspace_daily_max`, participants_settings.in_workspace). */
+export function deploymentSettings() {
+  return currentScope === '' ? state.settings : (stores.get('')?.settings ?? state.settings);
+}
+
+/** Whether a workspace's scope is entered (`enterScope`). */
+export const inWorkspaceScope = () => currentScope !== '';
+
 export function syncMemberCounts() {
   for (const [listId, row] of state.lists) row.member_count = state.members.get(listId)?.size ?? 0;
 }

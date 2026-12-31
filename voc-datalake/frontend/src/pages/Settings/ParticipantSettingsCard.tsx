@@ -1,7 +1,8 @@
 /**
  * @fileoverview Administration → Privacy & access → Boards → "Participant email" (`/admin/access/boards#participants`, moved from
  * Users in 7.54.00; docs/participants.md): whether people outside the company domains may be added as
- * participants, the daily send cap, the sender name — and, read-only, whether email sending
+ * participants, the daily send cap (in a workspace at most the deployment's workspace maximum, which the deployment's
+ * administrators set here outside one: DailyCapFields), the sender name — and, read-only, whether email sending
  * is configured (`-c emailFrom`) and the board link to share. The company domains themselves
  * are the Company domains card above it (linked from here); this card never sends them, so its
  * partial save cannot overwrite them. Admin-only save; "Saved" until the next edit.
@@ -27,6 +28,8 @@ import SaveButton from '../Participants/SaveButton'
 import { adminPath } from './adminPaths'
 import { SettingsLoading, SettingsNotice } from './SettingsNotice'
 import { useSaveEngagementSettings } from './useSaveEngagementSettings'
+import DailyCapFields from './DailyCapFields'
+import { isValidCap } from './dailyCaps'
 
 /** What this card saves: every engagement setting but the company domains (Boards owns them). */
 type CardInput = Omit<SettingsInput, 'company_domains'>
@@ -36,10 +39,6 @@ function useDomainsCardPath(): string {
   return useCurrentWorkspace() === null
     ? adminPath({ tab: 'access', section: 'boards', card: 'domains' })
     : workspaceBoardsCardPath('domains')
-}
-
-function isValidCap(value: number): boolean {
-  return Number.isInteger(value) && value >= 1 && value <= MAX_DAILY_SEND_CAP
 }
 
 function StatusLines({ view }: Readonly<{ view: SettingsView }>) {
@@ -83,10 +82,16 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
   view: SettingsView; canSave: boolean; saved: boolean; onSavedChange: (saved: boolean) => void
 }>) {
   const { t } = useTranslation('participants')
+  const inWorkspace = useCurrentWorkspace() !== null
+  // In a workspace its limit is at most the deployment's maximum (`daily_send_max`); outside one the deployment's
+  // administrators also set that maximum (`workspace_daily_max`, only sent from here).
+  const capMax = inWorkspace ? view.settings.daily_send_max ?? MAX_DAILY_SEND_CAP : MAX_DAILY_SEND_CAP
   const [draft, setDraft] = useState<CardInput>(() => ({
     allow_external_people: view.settings.allow_external_people,
     daily_send_cap: view.settings.daily_send_cap,
     sender_name: view.settings.sender_name,
+    ...(inWorkspace || !canSave || view.settings.workspace_daily_max === null
+      ? {} : { workspace_daily_max: view.settings.workspace_daily_max }),
   }))
   const save = useSaveEngagementSettings(onSavedChange)
   const patch = (next: Partial<CardInput>) => {
@@ -95,7 +100,8 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
   }
   // The API refuses an empty From name (participants_settings: 1-80 characters).
   const senderOk = draft.sender_name.trim() !== ''
-  const ready = canSave && isValidCap(draft.daily_send_cap) && senderOk && !save.isPending
+  const maxOk = draft.workspace_daily_max === undefined || isValidCap(draft.workspace_daily_max)
+  const ready = canSave && isValidCap(draft.daily_send_cap, capMax) && maxOk && senderOk && !save.isPending
 
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate({ ...draft, sender_name: draft.sender_name.trim() }) }}>
@@ -103,13 +109,8 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
       <Switch label={t('settings.allowExternal')} checked={draft.allow_external_people} disabled={!canSave}
         onChange={(allowed) => patch({ allow_external_people: allowed })} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="block text-sm font-medium text-text mb-1">{t('settings.dailyCap')}</span>
-          <input type="number" min={1} max={MAX_DAILY_SEND_CAP} step={1} value={Number.isNaN(draft.daily_send_cap) ? '' : draft.daily_send_cap} disabled={!canSave}
-            aria-invalid={!isValidCap(draft.daily_send_cap)}
-            onChange={(e) => patch({ daily_send_cap: e.target.valueAsNumber })} className="input w-full" />
-          <span className="block text-xs text-muted mt-1">{t('settings.dailyCapHint', { max: MAX_DAILY_SEND_CAP })}</span>
-        </label>
+        <DailyCapFields draft={draft} inWorkspace={inWorkspace} capMax={capMax} disabled={!canSave}
+          refused={save.error} onChange={patch} />
         <label className="block">
           <span className="block text-sm font-medium text-text mb-1">{t('settings.senderName')}</span>
           <input value={draft.sender_name} maxLength={MAX_SENDER_NAME_CHARS} disabled={!canSave}

@@ -114,6 +114,9 @@ const DEFAULT_DAILY_SEND_CAP = 500
 /** The route's bounds on `daily_send_cap` (brief: 1–5000). */
 export const MAX_DAILY_SEND_CAP = 5000
 
+/** A daily email count of 1–5000 the wire may leave out (null then). */
+const optionalDailyCap = z.preprocess(toOptionalFiniteNumber, z.number().int().min(1).max(MAX_DAILY_SEND_CAP).nullable().catch(null))
+
 const settingsSchema = z.object({
   company_domains: nonBlankStringList,
   allow_external_people: z.boolean().catch(true),
@@ -121,9 +124,13 @@ const settingsSchema = z.object({
   sender_name: text,
   updated_at: nullableText,
   updated_by: nullableText,
+  /** The deployment's row only (8.00.00): the most one workspace's `daily_send_cap` may be; null in a workspace. */
+  workspace_daily_max: optionalDailyCap,
+  /** In a workspace only: that maximum, the most its own `daily_send_cap` may be; null outside one. */
+  daily_send_max: optionalDailyCap,
 }).catch({
   company_domains: [], allow_external_people: true, daily_send_cap: DEFAULT_DAILY_SEND_CAP,
-  sender_name: '', updated_at: null, updated_by: null,
+  sender_name: '', updated_at: null, updated_by: null, workspace_daily_max: null, daily_send_max: null,
 })
 export type EngagementSettings = z.infer<typeof settingsSchema>
 
