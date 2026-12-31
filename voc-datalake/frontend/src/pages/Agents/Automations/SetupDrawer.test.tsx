@@ -46,13 +46,17 @@ const check = (id: string, status: string) => ({
 })
 const PASSING = ['connection', 'ci_attestation', 'image', 'dial'].map((id) => check(id, 'pass'))
 
-function routes(extra: Record<string, RouteHandler> = {}, connections: unknown[] = [CONNECTION]): void {
+/** The automation's flow at `revision` with a monthly budget of `usd`, as the workflows routes answer it. */
+function flowAt(revision: number, usd: number) {
   const template = findEngineeringTemplate('bug-hunt-and-fix')
   if (template === undefined) throw new Error('no bug-hunt-and-fix template')
+  return workflowView(revision, { ...template.definition, budget: { monthly_usd: usd } }, { kind: 'engineering', monthly_budget_usd: usd })
+}
+
+function routes(extra: Record<string, RouteHandler> = {}, connections: unknown[] = [CONNECTION]): void {
   routeFetchApi({
     'GET /agents/engineering/connections': () => ({ connections, limit: 20 }),
-    'GET /workflows/wf_1': () => workflowView(3, { ...template.definition, budget: { monthly_usd: 50 } },
-      { kind: 'engineering', monthly_budget_usd: 50 }),
+    'GET /workflows/wf_1': () => flowAt(3, 50),
     [BASE_READINESS]: () => ({ checks: PASSING }),
     [previewOf('storefront')]: () => ({ checks: PASSING }),
     ...extra,
@@ -65,6 +69,14 @@ function renderDrawer(agent: Agent = agentOf(), focus: DrawerFocus = 'fields', o
 }
 
 const sheet = () => screen.findByRole('dialog', { name: 'Set up Bug fixer' })
+
+/** Types `usd` as the flow's monthly budget, then presses the form's Save (or Save and enable). */
+async function setBudgetAndSave(usd: string): Promise<void> {
+  const budget = await screen.findByLabelText(/Monthly budget/)
+  await userEvent.clear(budget)
+  await userEvent.type(budget, usd)
+  await userEvent.click(screen.getByRole('button', { name: /^Save/ }))
+}
 
 beforeEach(() => { resetFetchApi() })
 
@@ -113,6 +125,25 @@ describe('SetupDrawer', () => {
     await waitFor(() => { expect(onSaved).toHaveBeenCalledTimes(1) })
     expect(sentFetchApiBody(`/agents/${AGENT}`, 'PUT'))
       .toStrictEqual({ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } })
+  })
+
+  it('saves a changed budget as this automation\'s own edit of its flow (agent_id), so its own use needs no confirmation', async () => {
+    routes({
+      'PUT /workflows/wf_1': () => flowAt(4, 80),
+      [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }),
+      [`POST /agents/${AGENT}/enable`]: () => ({ agent: agentOf({ enabled: true }) }),
+    })
+    const { onSaved } = renderDrawer()
+    await setBudgetAndSave('80')
+    await waitFor(() => { expect(onSaved).toHaveBeenCalledTimes(1) })
+    expect(sentFetchApiBody('/workflows/wf_1', 'PUT')).toMatchObject({ expected_revision: 3, agent_id: AGENT })
+  })
+
+  it('says a flow other automations run has its budget changed on the Flows page when the save is refused as shared', async () => {
+    routes({ 'PUT /workflows/wf_1': () => { throw new ApiError(409, 'other automations run this flow', 'shared_flow') } })
+    renderDrawer()
+    await setBudgetAndSave('80')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Other automations run this flow, so its budget is changed on the Flows page')
   })
 
   it('saves and enables once nothing holds it: the budget it sets itself never does', async () => {

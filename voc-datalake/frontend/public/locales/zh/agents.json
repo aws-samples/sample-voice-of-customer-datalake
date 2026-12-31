@@ -142,6 +142,7 @@
       "budget": "每月预算（美元）",
       "readiness": "运行前",
       "openConnections": "打开“连接”",
+      "sharedBudget": "其他自动化也在运行此流程，因此其预算需在会列出它们的“流程”页面上更改。未保存任何内容。",
       "enableWaits_one": "启用前需修复 {{count, number}} 项。",
       "enableWaits_other": "启用前需修复 {{count, number}} 项。"
     },

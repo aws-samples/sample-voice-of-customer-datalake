@@ -149,6 +149,7 @@
       "budget": "Budget mensuel (USD)",
       "readiness": "Avant de pouvoir tourner",
       "openConnections": "Ouvrir Connexions",
+      "sharedBudget": "D'autres automatisations exécutent ce flux : son budget se modifie donc sur la page Flux, qui les nomme. Rien n'a été enregistré.",
       "enableWaits_one": "L'activation attend {{count, number}} correction.",
       "enableWaits_many": "L'activation attend {{count, number}} de corrections.",
       "enableWaits_other": "L'activation attend {{count, number}} corrections."

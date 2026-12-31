@@ -142,6 +142,7 @@
       "budget": "Monatsbudget (USD)",
       "readiness": "Bevor sie laufen kann",
       "openConnections": "Verbindungen öffnen",
+      "sharedBudget": "Andere Automatisierungen führen diesen Flow aus, daher wird sein Budget auf der Seite Flows geändert, die sie nennt. Es wurde nichts gespeichert.",
       "enableWaits_one": "Aktivieren wartet auf {{count, number}} Korrektur.",
       "enableWaits_other": "Aktivieren wartet auf {{count, number}} Korrekturen."
     },

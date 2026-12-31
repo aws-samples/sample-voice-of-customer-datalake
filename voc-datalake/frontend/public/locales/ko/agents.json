@@ -142,6 +142,7 @@
       "budget": "월 예산(USD)",
       "readiness": "실행하기 전에",
       "openConnections": "연결 열기",
+      "sharedBudget": "다른 자동화도 이 흐름을 실행하므로 예산은 그 자동화를 알려 주는 흐름 페이지에서 변경합니다. 아무것도 저장되지 않았습니다.",
       "enableWaits_one": "활성화하려면 {{count, number}}개를 수정해야 합니다.",
       "enableWaits_other": "활성화하려면 {{count, number}}개를 수정해야 합니다."
     },

@@ -142,6 +142,7 @@
       "budget": "月間予算（USD）",
       "readiness": "実行の前に",
       "openConnections": "接続を開く",
+      "sharedBudget": "このフローは他の自動化でも実行されているため、予算はそれらを示すフローページで変更します。何も保存されていません。",
       "enableWaits_one": "有効化は {{count, number}} 件の修正を待っています。",
       "enableWaits_other": "有効化は {{count, number}} 件の修正を待っています。"
     },

@@ -43,7 +43,10 @@ function useSetupSave(agent: Agent) {
     mutationFn: async ({ form, workflow, enable }: SaveRequest) => {
       const amount = Number(form.budget)
       if (workflow.definition !== null && amount !== workflow.definition.budget?.monthly_usd) {
-        await workflowsApi.save(workflow.workflow_id, { ...workflow.definition, budget: { monthly_usd: amount } }, workflow.revision)
+        // (from this automation's page: its own use needs no confirmation; a flow others run is refused, 409
+        // shared_flow, and changed only on the Flows page, which names them)
+        await workflowsApi.save(workflow.workflow_id, { ...workflow.definition, budget: { monthly_usd: amount } }, workflow.revision,
+          { agentId: agent.agent_id })
       }
       const updated = await agentsApi.update(agent.agent_id, {
         engineering: { connection: form.connection, language: form.language, feedback_type: agent.engineering?.feedback_type ?? 'bug' },

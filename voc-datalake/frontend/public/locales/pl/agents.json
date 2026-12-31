@@ -156,6 +156,7 @@
       "budget": "Budżet miesięczny (USD)",
       "readiness": "Zanim będzie mogła działać",
       "openConnections": "Otwórz Połączenia",
+      "sharedBudget": "Ten przepływ uruchamiają też inne automatyzacje, więc jego budżet zmienia się na stronie Przepływy, która je wymienia. Nic nie zostało zapisane.",
       "enableWaits_one": "Włączenie czeka na {{count, number}} poprawkę.",
       "enableWaits_few": "Włączenie czeka na {{count, number}} poprawki.",
       "enableWaits_many": "Włączenie czeka na {{count, number}} poprawek.",

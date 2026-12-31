@@ -142,6 +142,7 @@
       "budget": "Monthly budget (USD)",
       "readiness": "Before it can run",
       "openConnections": "Open Connections",
+      "sharedBudget": "Other automations run this flow, so its budget is changed on the Flows page, which names them. Nothing was saved.",
       "enableWaits_one": "Enable waits for {{count, number}} fix.",
       "enableWaits_other": "Enable waits for {{count, number}} fixes."
     },

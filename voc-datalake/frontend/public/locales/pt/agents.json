@@ -149,6 +149,7 @@
       "budget": "Orçamento mensal (USD)",
       "readiness": "Antes de poder executar",
       "openConnections": "Abrir Conexões",
+      "sharedBudget": "Outras automações executam este fluxo, por isso o orçamento é alterado na página Fluxos, que as indica. Nada foi salvo.",
       "enableWaits_one": "Ativar aguarda {{count, number}} correção.",
       "enableWaits_many": "Ativar aguarda {{count, number}} de correções.",
       "enableWaits_other": "Ativar aguarda {{count, number}} correções."

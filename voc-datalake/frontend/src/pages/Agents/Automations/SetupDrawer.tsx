@@ -31,6 +31,7 @@ import { FailingChecks } from '../ReadinessChecks'
 import { RUN_LANGUAGES } from '../startRunRules'
 import { DrawerReadiness, StepTitle } from './DrawerReadiness'
 import { isReviewFlowRefusal } from './reviewFlowRefusal'
+import { isSharedFlowRefusal } from '../../../api/workflowsApi'
 import { useSetupDrawerForm } from './useSetupDrawerForm'
 import type { SetupForm } from './useSetupDrawerForm'
 import type { ReactNode, RefObject } from 'react'
@@ -118,6 +119,7 @@ function SaveError({ error }: Readonly<{ error: unknown }>) {
   const failing = failingChecksOf(error)
   if (failing !== null && failing.length > 0) return <FailingChecks checks={failing} />
   if (isReviewFlowRefusal(error)) return <p role="alert" className="text-[12px] text-danger">{t('automations.reviewFlow')}</p>
+  if (isSharedFlowRefusal(error)) return <p role="alert" className="text-[12px] text-danger">{t('automations.drawer.sharedBudget')}</p>
   return <p role="alert" className="text-[12px] text-danger">{serverReason(error) ?? t('engineeringAgent.setupFailed')}</p>
 }
 
