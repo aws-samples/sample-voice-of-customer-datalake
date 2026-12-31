@@ -21,7 +21,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { pathOrQueryChanged } from '../../UnsavedChangesGuard/pathOrQueryChanged'
 import { useUnsavedChangesGuard } from '../../UnsavedChangesGuard/useUnsavedChangesGuard'
 import { ignoreRejection } from '../../../lib/rejections'
-import { mergeChanges, takeChanges } from '../diff/merge'
+import { markNotTaken, mergeChanges, takeChanges } from '../diff/merge'
 import { useSaveFlow } from './useSaveFlow'
 import { useSaveShortcut } from './saveShortcut'
 import { useFollowedVersion } from './followVersion'
@@ -337,7 +337,13 @@ function useMerge<S extends StoredDocument>(
   const take = useCallback((changeIds: readonly string[]) => {
     if (proposal === null) return
     const chosen = (proposal.changes ?? []).filter((change) => changeIds.includes(change.id))
-    const { text } = takeChanges(currentText(), chosen)
+    const { text, taken } = takeChanges(currentText(), chosen)
+    if (taken.length < chosen.length) {
+      // A ticked change no longer fits once an earlier one is in (its passage is no longer in one place): nothing is
+      // taken, the dialog stays open with that change shown as a conflict, so no Save drops it without a word.
+      setProposal({ ...proposal, changes: markNotTaken(proposal.changes ?? [], chosen, taken) })
+      return
+    }
     clearConflict()
     setProposal(null)
     // The draft now stands on the latest version: its next save is checked against that one.

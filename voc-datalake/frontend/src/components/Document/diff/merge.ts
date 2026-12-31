@@ -121,3 +121,10 @@ export function takeChanges(mine: string, changes: readonly MergeChange[]): { re
     return next === null ? merged : { text: next, taken: [...merged.taken, change.id] }
   }, { text: mine, taken: [] })
 }
+
+/** `changes` with each chosen one that {@link takeChanges} could not take marked a conflict (yours is kept). */
+export function markNotTaken(changes: readonly MergeChange[], chosen: readonly MergeChange[], taken: readonly string[]):
+  readonly MergeChange[] {
+  const skipped = new Set(chosen.map((change) => change.id).filter((id) => !taken.includes(id)))
+  return changes.map((change) => (skipped.has(change.id) ? { ...change, status: 'conflict' } : change))
+}

@@ -66,6 +66,8 @@ export default function MergeDialog({ changes, onTake, onClose }: MergeDialogPro
     if (!next.delete(id)) next.add(id)
     return next
   })
+  // (only ticked changes that still fit: one a merge found no longer fitting is shown as a conflict, never sent again)
+  const chosen = (changes ?? []).filter((change) => change.status === 'applies' && taken.has(change.id)).map((change) => change.id)
   const body = (() => {
     if (changes === null) return <p className="text-sm text-warn">{t('conflict.tooLarge')}</p>
     if (changes.length === 0) return <p className="text-sm text-muted">{t('conflict.nothing')}</p>
@@ -89,7 +91,7 @@ export default function MergeDialog({ changes, onTake, onClose }: MergeDialogPro
       <div className="dialog-body max-h-[70vh] space-y-3 overflow-y-auto">{body}</div>
       <div className="dialog-footer">
         <button type="button" className="btn btn-secondary" onClick={onClose}>{t('conflict.cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={taken.size === 0} onClick={() => onTake([...taken])}>
+        <button type="button" className="btn btn-primary" disabled={chosen.length === 0} onClick={() => onTake(chosen)}>
           {t('conflict.takeChosen')}
         </button>
       </div>

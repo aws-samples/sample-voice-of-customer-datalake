@@ -3,9 +3,21 @@
  * Revise's exactly-once rule; taking them leaves every other edit of the draft as it was.
  */
 import { describe, expect, it } from 'vitest'
-import { applyOnce, mergeChanges, occursOnce, takeChanges } from './merge'
+import { applyOnce, markNotTaken, mergeChanges, occursOnce, takeChanges } from './merge'
 
 const BASE = ['# Plan', 'Ship on Monday.', 'Budget: 10k.', 'Owner: Sam.'].join('\n\n')
+
+describe('a ticked change an earlier one makes ambiguous (frontend-06)', () => {
+  const base = ['Intro.', 'Keep.', 'Ship on Monday.'].join('\n\n')
+  const theirs = ['Ship on Monday. Really.', 'Keep.', 'Ship on Tuesday.'].join('\n\n')
+
+  it('is left by takeChanges and marked a conflict, the other kept as it was', () => {
+    const changes = mergeChanges(base, theirs, base) ?? []
+    const { taken } = takeChanges(base, changes)
+    expect([changes.map((change) => change.status), taken, markNotTaken(changes, changes, taken).map((change) => change.status)])
+      .toStrictEqual([['applies', 'applies'], ['change-1'], ['applies', 'conflict']])
+  })
+})
 
 describe('the exactly-once rule', () => {
   it('finds a passage only when it occurs at exactly one place, overlapping places counted', () => {
