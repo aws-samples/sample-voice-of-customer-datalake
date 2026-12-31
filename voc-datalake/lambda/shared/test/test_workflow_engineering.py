@@ -291,6 +291,25 @@ def test_a_flow_with_no_budget_reads_and_encodes_as_before() -> None:
     assert validate_definition({**bug_fix(), 'budget': None}).definition == result.definition
 
 
+def test_an_inputs_change_shows_in_the_diff() -> None:
+    # review 8.00.00 agents-05: a flow's declared inputs are kept since 7.52.00; an edit of them alone is a change.
+    before = validate_definition(bug_fix()).definition
+    after = validate_definition({**bug_fix(), 'inputs': {'issue': {'type': 'issue', 'required': True}}}).definition
+    assert before is not None
+    assert after is not None
+    assert (diff_definitions(before, after)['meta_changed'], diff_definitions(before, after)['unchanged']) == (
+        ['inputs'], False)
+
+
+@pytest.mark.parametrize('check', [[], {'a': 1}])
+def test_an_assertion_whose_check_is_not_a_name_is_an_issue_not_a_crash(check: object) -> None:
+    # review 8.00.00 agents-05: an unhashable check raised TypeError past validate_definition (a 500).
+    definition = bug_fix()
+    definition['nodes'][3]['data']['params']['assert'] = [{'check': check}]
+    messages = [message for message, _node in errors(definition)]
+    assert any(message.startswith('an assertion is {check, args?, on_fail?}') for message in messages), messages
+
+
 def test_a_budget_change_shows_in_the_diff() -> None:
     before = validate_definition(bug_fix()).definition
     after = validate_definition({**bug_fix(), 'budget': {'monthly_usd': 80}}).definition

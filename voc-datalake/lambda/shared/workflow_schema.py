@@ -648,7 +648,7 @@ def diff_definitions(before: Mapping[str, Any] | None, after: Mapping[str, Any])
     edges = _diff_items(_by_id(before.get('edges')), _by_id(after.get('edges')), edge_fields)
     loops_before = sorted(_loop_key(loop) for loop in before.get('loops') or [])
     loops_after = sorted(_loop_key(loop) for loop in after.get('loops') or [])
-    meta = [name for name in ('name', 'description', 'budget', gate_decider.FIELD)
+    meta = [name for name in ('name', 'description', 'budget', 'inputs', gate_decider.FIELD)
             if before.get(name) != after.get(name)]
     loops_changed = loops_before != loops_after
     unchanged = not (meta or loops_changed or any(nodes.values()) or any(edges.values()))

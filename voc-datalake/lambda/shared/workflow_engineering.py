@@ -369,7 +369,8 @@ def _assertion_issues(raw: object, place: str) -> list[str]:
         check = item.get('check') if isinstance(item, Mapping) else None
         args = item.get('args', {}) if isinstance(item, Mapping) else None
         on_fail = item.get('on_fail', 'block') if isinstance(item, Mapping) else None
-        if not isinstance(item, Mapping) or set(item) - {'check', 'args', 'on_fail'} or check not in ASSERTION_ARGS:
+        if not isinstance(item, Mapping) or set(item) - {'check', 'args', 'on_fail'} or not isinstance(check, str) \
+                or check not in ASSERTION_ARGS:
             issues.append(f"an assertion is {{check, args?, on_fail?}}, its check one of {', '.join(ASSERTION_ARGS)}")
         elif not isinstance(args, Mapping) or set(args) != set(ASSERTION_ARGS[check]):
             issues.append(f"the assertion {check} takes {', '.join(ASSERTION_ARGS[check]) or 'no arguments'}")
