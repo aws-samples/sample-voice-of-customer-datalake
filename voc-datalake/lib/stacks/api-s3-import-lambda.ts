@@ -24,9 +24,8 @@ import { functionArnByName } from './api-assist-workers';
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { IMPORT_STAGED_EXPIRATION_DAYS } from './ingestion-stack';
-import {
-  PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS, grantRequestWorkspace, grantWorkspaceAttributeRead,
-} from '../utils/workspace-resolution-grants';
+import { grantRequestWorkspace } from '../utils/workspace-resolution-grants';
+import { grantDeploymentOnlyPluginCheck } from '../utils/plugin-pause-grants';
 import { grantWriteAudit } from '../utils/write-audit-grants';
 
 /** The S3 import plugin (`infrastructure.s3Trigger`, lib/plugin-capabilities.ts: never its id, TENETS.md tenet 5). */
@@ -38,7 +37,7 @@ export const S3_IMPORT_RUN_PARTITION = `SOURCE_RUN#${S3_IMPORT_PLUGIN_ID}`;
 export const S3_IMPORT_WORKSPACE_RUN_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#${S3_IMPORT_RUN_PARTITION}`;
 
 /** Whether VocIngestionStack creates the s3_import ingestor in this deployment (plugin enabled, ingestor on). */
-export function s3ImportIngestorDeployed(enabledPlugins: readonly PluginManifest[]): boolean {
+function s3ImportIngestorDeployed(enabledPlugins: readonly PluginManifest[]): boolean {
   return getPluginsWithIngestor([...enabledPlugins]).some((plugin) => plugin.id === S3_IMPORT_PLUGIN_ID);
 }
 
@@ -71,8 +70,8 @@ function grantReprocess(ctx: ApiStackContext, role: iam.Role, ingestorDeployed: 
   return { S3_IMPORT_INGESTOR_FUNCTION: ingestorName, AGGREGATES_TABLE: aggregatesTable.tableName };
 }
 
-/** *ingestorDeployed*: `s3ImportIngestorDeployed` of the stack's enabled plugins (loaded once, in api-data-lambdas.ts). */
-export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boolean): lambda.Function {
+/** *enabledPlugins*: the stack's enabled plugins (loaded once, in api-stack.ts). */
+export function createS3ImportLambda(ctx: ApiStackContext, enabledPlugins: readonly PluginManifest[]): lambda.Function {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const { kmsKey, s3ImportBucket, workspacesTable, userPool, aggregatesTable } = ctx.props;
 
@@ -80,12 +79,14 @@ export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boo
   s3ImportBucket.grantReadWrite(s3ImportRole);
   // Also the aggregates table's CMK for the run rows.
   kmsKey.grantEncryptDecrypt(s3ImportRole);
-  const reprocessEnv = grantReprocess(ctx, s3ImportRole, ingestorDeployed);
+  const reprocessEnv = grantReprocess(ctx, s3ImportRole, s3ImportIngestorDeployed(enabledPlugins));
   // X-Workspace-Id as the manual import resolves it: the stack's one workspace-resolution policy (membership reads, a
   // platform admin's entry audited) and the live platform-admin check in Cognito.
   const workspaceEnv = grantRequestWorkspace(workspacesTable, s3ImportRole, userPool);
-  // An import in a workspace needs the s3_import plugin enabled there: its PLUGIN# row's key, read (the PR #606 review).
-  grantWorkspaceAttributeRead(s3ImportRole, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
+  // An import in a workspace needs the s3_import plugin on there (the PR #606 review): a deployment-only plugin, on
+  // while the deployment enables it and the workspace is active and not a paused trial (8.00.00, plugin-pause-grants.ts).
+  const pluginCheckEnv = grantDeploymentOnlyPluginCheck(s3ImportRole, workspacesTable,
+    enabledPlugins.map((plugin) => plugin.id));
   // (8.00.00, G139) A write's audit row, the deployment's (a workspace's goes through the resolution policy).
   grantWriteAudit(aggregatesTable, s3ImportRole);
 
@@ -103,6 +104,7 @@ export function createS3ImportLambda(ctx: ApiStackContext, ingestorDeployed: boo
       // The reprocess 404 names the import bucket's real staged-file expiry (lambda/api/s3_import_handler.py).
       IMPORT_STAGED_EXPIRATION_DAYS: String(IMPORT_STAGED_EXPIRATION_DAYS),
       POWERTOOLS_SERVICE_NAME: 'voc-s3-import-api', LOG_LEVEL: 'INFO', ...reprocessEnv, ...workspaceEnv,
+      ...pluginCheckEnv,
       // The write audit's table (lambda/shared/write_audit.py), with or without the reprocess.
       AGGREGATES_TABLE: aggregatesTable.tableName,
     },

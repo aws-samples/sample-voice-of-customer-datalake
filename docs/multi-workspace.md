@@ -312,12 +312,14 @@ Every member reads the member list; only admins add, change roles or remove othe
   not offered): an audit row (`plugin_enabled`, `plugin_disabled`), then one transaction putting or deleting
   `PLUGIN#{plugin_id}` / `WS#{ws}` that checks the workspace `active` and the admin still admin (409, 403). Run now
   and a scraper's run need it enabled (`require_plugin_enabled`: 409). The S3 import is deployment-only
-  (`DEPLOYMENT_ONLY_PLUGINS`); its own API serves a workspace's files under `ws/{ws}/` of the import bucket, only
-  while the workspace's `PLUGIN#s3_import` / `WS#{ws}` row exists (a folder, an upload link, a reprocess: 409
-  otherwise). A file that lands without the row (an upload link issued before it went) is never read: the ingestor
-  reads the row once per run (`plugin_enabled_in`, its role a GetItem of that partition's keys alone), writes the
-  file's history row ("skipped: plugin paused", status `failed`) and leaves the file where it is; a reprocess reads it
-  once the row is back.
+  (`DEPLOYMENT_ONLY_PLUGINS`): no workspace enables it and no `PLUGIN#` row says it is on; it is on in every workspace
+  that is active and not a paused trial while the deployment enables it (`plugin_is_enabled`, 8.00.00: the
+  deployment's `ENABLED_SOURCES` and the workspace `META`'s `status` and `trial`). Its own API serves a workspace's
+  files under `ws/{ws}/` of the import bucket, a folder, an upload link or a reprocess only while it is on (409
+  otherwise). A file that lands while it is off (an upload link issued before a trial paused) is never read: the
+  ingestor runs the same check once per run (`plugin_enabled_in`, its role a GetItem of the `META`'s keys, status and
+  trial alone), writes the file's history row ("skipped: plugin paused", status `failed`) and leaves the file where it
+  is; a reprocess reads it once the trial is extended or converted.
 - **Model picker** per workspace (8.00.00, `lambda/shared/model_picks.py`): with `X-Workspace-Id`, `GET`/`PUT /settings/model`
   read and write `WS#{ws}#SETTINGS#model`; any member reads, its admins pick (`require_settings_admin`), test a model
   and read the quotas; a surface on Automatic runs the deployment's default (its pick for all surfaces from before the

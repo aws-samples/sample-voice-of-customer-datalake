@@ -1,9 +1,9 @@
 """A workspace's file that lands while the workspace has the S3 import turned off is never read (8.00.00).
 
 The S3 import API refuses a new upload link, folder or reprocess in a workspace without the plugin on (409), but a
-link issued before the plugin was turned off (a trial's pause included) still lands its file. The ingestor reads the
-workspace's ``PLUGIN#s3_import`` / ``WS#{ws}`` row once per run (``_shared/base_ingestor.py`` ``plugin_enabled_in``,
-never cached), and a file of a run whose plugin is off gets its history row ("skipped: plugin paused") and stays where
+link issued before the plugin was turned off (a trial's pause) still lands its file. The ingestor reads whether the
+plugin is on in the workspace once per run (``_shared/base_ingestor.py`` ``plugin_enabled_in``, never cached: a
+deployment-only plugin, on while the deployment enables it and the workspace is active and not a paused trial), and a file of a run whose plugin is off gets its history row ("skipped: plugin paused") and stays where
 it is: no S3 read, nothing queued, nothing moved or deleted (TENETS.md D1).
 """
 
@@ -110,17 +110,59 @@ class TestOtherwiseTheFileIsImported:
 
 
 class TestPluginEnabledIn:
-    """``base_ingestor.plugin_enabled_in``: the row's key, read strongly consistent, its key alone."""
+    """``base_ingestor.plugin_enabled_in``: shared/workspace_plugin_settings.py ``plugin_is_enabled``, the S3 import
+    API's check too. s3_import is deployment-only (no workspace enables it, no ``PLUGIN#`` row): on while the deployment
+    enables it and the workspace is active and not a paused trial, its ``META`` read strongly consistent."""
 
-    def test_reads_the_workspaces_plugin_row(self, monkeypatch):
+    @pytest.fixture
+    def table(self, monkeypatch):
         table = MagicMock()
-        table.get_item.side_effect = [{"Item": {"pk": "PLUGIN#s3_import"}}, {}]
         monkeypatch.setattr(base_ingestor, "WORKSPACES_TABLE", "voc-workspaces")
         monkeypatch.setattr(base_ingestor, "workspaces_table", lambda: table)
+        monkeypatch.setenv("ENABLED_SOURCES", '["webscraper", "s3_import"]')
+        return table
+
+    def test_on_in_an_active_workspace_with_no_plugin_row(self, table):
+        table.get_item.return_value = {"Item": {"pk": f"WS#{WS}", "sk": "META", "status": "active"}}
         assert base_ingestor.plugin_enabled_in(SCOPE, "s3_import") is True
+        table.get_item.assert_called_once_with(
+            Key={"pk": f"WS#{WS}", "sk": "META"}, ConsistentRead=True, ProjectionExpression="#a0, #a1, #a2, #a3",
+            ExpressionAttributeNames={"#a0": "pk", "#a1": "sk", "#a2": "status", "#a3": "trial"})
+
+    @pytest.mark.parametrize("meta", [
+        {"status": "active", "trial": {"days": 30, "paused_at": "2026-12-01T00:00:00+00:00"}},
+        {"status": "deleting"},
+        None,
+    ])
+    def test_off_in_a_paused_trial_or_an_inactive_workspace(self, table, meta):
+        table.get_item.return_value = {} if meta is None else {"Item": {"pk": f"WS#{WS}", "sk": "META", **meta}}
         assert base_ingestor.plugin_enabled_in(SCOPE, "s3_import") is False
-        table.get_item.assert_called_with(Key={"pk": "PLUGIN#s3_import", "sk": f"WS#{WS}"}, ConsistentRead=True,
+
+    def test_a_converted_trial_is_on(self, table):
+        trial = {"paused_at": "2026-12-01T00:00:00+00:00", "converted_at": "2026-12-02T00:00:00+00:00"}
+        table.get_item.return_value = {"Item": {"status": "active", "trial": trial}}
+        assert base_ingestor.plugin_enabled_in(SCOPE, "s3_import") is True
+
+    def test_off_when_the_deployment_does_not_enable_it_and_nothing_is_read(self, table, monkeypatch):
+        monkeypatch.setenv("ENABLED_SOURCES", '["webscraper"]')
+        assert base_ingestor.plugin_enabled_in(SCOPE, "s3_import") is False
+        table.get_item.assert_not_called()
+
+    def test_another_plugin_still_reads_its_row(self, table):
+        table.get_item.side_effect = [{"Item": {"pk": "PLUGIN#webscraper"}}, {}]
+        assert base_ingestor.plugin_enabled_in(SCOPE, "webscraper") is True
+        assert base_ingestor.plugin_enabled_in(SCOPE, "webscraper") is False
+        table.get_item.assert_called_with(Key={"pk": "PLUGIN#webscraper", "sk": f"WS#{WS}"}, ConsistentRead=True,
                                           ProjectionExpression="pk")
+
+    def test_a_paused_workspaces_late_file_is_skipped_unread(self, table, world, monkeypatch):
+        invoke, enabled, s3, recorded, sent = world
+        monkeypatch.setattr(handler, "plugin_enabled_in", base_ingestor.plugin_enabled_in)
+        table.get_item.return_value = {"Item": {"status": "active", "trial": {"paused_at": "2026-12-01T00:00:00Z"}}}
+        invoke(_upload(FILES[0]))
+        assert [run.errors for run in recorded] == [[handler.PLUGIN_PAUSED]]
+        assert (sent, s3.method_calls) == ([], [])
+        enabled.assert_not_called()
 
     def test_refuses_without_the_workspaces_table(self, monkeypatch):
         monkeypatch.setattr(base_ingestor, "WORKSPACES_TABLE", "")

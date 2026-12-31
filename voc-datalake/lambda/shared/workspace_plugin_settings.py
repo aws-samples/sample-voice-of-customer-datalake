@@ -24,7 +24,8 @@ workspace's own raw data, processing, counters, erasure and replay (the data pat
 the next tick no longer reaches the workspace. A run the operator routes start in a workspace (Run now, a scraper's
 run) runs only a plugin the workspace enabled (``require_plugin_enabled``: 409 ``PLUGIN_NOT_ENABLED`` otherwise), and a
 workspace webhook takes a delivery only for one (plugins/_shared/base_webhook.py, the bad signature's 401 otherwise).
-The deployment-only plugins (``DEPLOYMENT_ONLY_PLUGINS``) are neither listed for a workspace nor enabled in one.
+The deployment-only plugins (``DEPLOYMENT_ONLY_PLUGINS``) are neither listed for a workspace nor enabled in one: one runs
+in every active workspace that is not a paused trial while the deployment enables it (``plugin_is_enabled``, 8.00.00).
 
 A trial workspace (7.71.00, shared/trials.py): its expiry turns its plugins off through the same change
 (``set_trial_plugin``: the audit row, kind ``plugin_disabled`` with ``reason`` ``trial_paused`` and the job as the actor,
@@ -44,12 +45,14 @@ from botocore.exceptions import ClientError
 
 from shared.audit_rows import put_new_audit_row
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes
+from shared.enabled_sources import enabled_plugin_ids
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from shared.plugin_capabilities import s3_trigger_plugins
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.request_body import reject_unknown_fields
 from shared.timestamps import now_iso
 from shared.trial_state import (
+    TRIAL,
     TRIAL_PAUSED,
     TRIAL_PAUSED_CODE,
     is_paused,
@@ -108,10 +111,28 @@ def parse_plugin_change(body: dict[str, Any]) -> bool:
     return enabled
 
 
+#: What a deployment-only plugin's check reads of a workspace's ``META``: the keys, its status and its trial (LOCKSTEP
+#: with lib/utils/workspace-resolution-grants.ts ``WORKSPACE_PAUSE_ATTRIBUTES``).
+PAUSE_READ_ATTRIBUTES: Final = ('pk', 'sk', 'status', TRIAL)
+
+
+def _workspace_unpaused(table: Any, ws: str) -> bool:
+    """Whether workspace ``ws`` is ``active`` and not a paused trial (one strongly consistent GetItem of
+    ``PAUSE_READ_ATTRIBUTES``)."""
+    names = {f'#a{index}': name for index, name in enumerate(PAUSE_READ_ATTRIBUTES)}
+    meta = table.get_item(Key={'pk': ws_key(ws), 'sk': 'META'}, ConsistentRead=True,
+                          ProjectionExpression=', '.join(names), ExpressionAttributeNames=names).get('Item')
+    return isinstance(meta, dict) and meta.get('status') == ACTIVE and not is_paused(meta.get(TRIAL))
+
+
 def plugin_is_enabled(table: Any, ws: str, plugin_id: str) -> bool:
-    """Whether workspace ``ws`` enabled ``plugin_id`` now: its ``PLUGIN#{plugin_id}`` / ``WS#{ws}`` row exists (one
-    strongly consistent GetItem of ``pk`` alone, as the attribute-limited grants of the roles that call it require).
-    DynamoDB errors propagate."""
+    """Whether ``plugin_id`` is on in workspace ``ws`` now. A deployment-only plugin (``DEPLOYMENT_ONLY_PLUGINS``, which
+    no workspace enables, so no ``PLUGIN#`` row says so) is on when the deployment enables it (``ENABLED_SOURCES``,
+    shared/enabled_sources.py) and the workspace is active and not a paused trial (``_workspace_unpaused``); any other
+    plugin when its ``PLUGIN#{plugin_id}`` / ``WS#{ws}`` row exists (one strongly consistent GetItem of ``pk`` alone, as
+    the attribute-limited grants of the roles that call it require). DynamoDB errors propagate."""
+    if plugin_id in DEPLOYMENT_ONLY_PLUGINS:
+        return plugin_id in enabled_plugin_ids() and _workspace_unpaused(table, ws)
     found = table.get_item(Key=plugin_key(plugin_id, ws), ConsistentRead=True, ProjectionExpression='pk')
     return 'Item' in found
 

@@ -38,6 +38,7 @@ import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
 import { grantEngineeringCredentialWrites } from './api-engineering-credential-writes';
 import { grantEngineeringCuration } from './api-engineering-curation';
 import { engineeringRunCaps } from './engineering-start';
+import type { PluginManifest } from '../plugin-loader';
 import { denyIssueTriageWrites, denyKiroListingWrites } from './engineering-runtime-grants';
 import { grantMemoryCitationWrites } from './retention-review-copies';
 import { grantExactReads } from '../utils/table-write-grants';
@@ -312,7 +313,7 @@ function grantKnowledgePackReads(ctx: ApiStackContext, policy: iam.ManagedPolicy
 }
 
 export function createAssistantLambdas(
-  ctx: ApiStackContext, delegates: AssistantDelegates, options: Readonly<{ s3ImportIngestorDeployed: boolean }>,
+  ctx: ApiStackContext, delegates: AssistantDelegates, options: Readonly<{ enabledPlugins: readonly PluginManifest[] }>,
 ): AssistantLambdas {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
@@ -633,7 +634,7 @@ export function createAssistantLambdas(
   }
 
   // S3 Import API (api-s3-import-lambda.ts)
-  const s3ImportLambda = createS3ImportLambda(ctx, options.s3ImportIngestorDeployed);
+  const s3ImportLambda = createS3ImportLambda(ctx, options.enabledPlugins);
 
   // Data Explorer API (api-data-explorer-lambda.ts)
   const dataExplorerLambda = createDataExplorerLambda(ctx);

@@ -227,7 +227,7 @@ export class VocIngestionStack extends VocStack {
     // Setup S3 triggers for plugins that need them
     const s3TriggerPlugins = getPluginsWithS3Trigger(enabledPlugins);
     for (const plugin of s3TriggerPlugins) {
-      this.setupS3Trigger(plugin, workspacesTable);
+      this.setupS3Trigger(plugin, workspacesTable, enabledPlugins.map((enabled) => enabled.id));
     }
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
@@ -566,7 +566,7 @@ export class VocIngestionStack extends VocStack {
     return null;
   }
 
-  private setupS3Trigger(plugin: PluginManifest, workspacesTable: dynamodb.ITable): void {
+  private setupS3Trigger(plugin: PluginManifest, workspacesTable: dynamodb.ITable, enabledPluginIds: readonly string[]): void {
     const s3Trigger = plugin.infrastructure.s3Trigger;
     if (!s3Trigger?.enabled) return;
 
@@ -584,7 +584,7 @@ export class VocIngestionStack extends VocStack {
     fn.addEnvironment(S3_IMPORT_BUCKET_ENV, this.s3ImportBucket.bucketName);
     // A refused upload in a workspace being deleted goes to its delete (8.00.00, G108; ingestion-late-uploads.ts), and
     // one that lands with the plugin turned off there is left unread (ingestion-import-plugin-check.ts).
-    grantRefusedUploadHandling(this, fn, workspacesTable, plugin.id, (baseName) => this.uniqueName(baseName));
+    grantRefusedUploadHandling(this, fn, workspacesTable, enabledPluginIds, (baseName) => this.uniqueName(baseName));
 
     // Add event notifications for each suffix
     for (const suffix of s3Trigger.suffixes) {

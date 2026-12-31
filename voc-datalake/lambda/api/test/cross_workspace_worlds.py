@@ -1715,10 +1715,9 @@ def s3_import_world(lambda_context: Any) -> Generator[World]:
             stack.enter_context(patch.object(h, target, value))
         stack.enter_context(patch.object(s3_import_runs, 'invoke_lambda_async', ingestor))
         stack.enter_context(patch.object(h._request, 'workspace', resolver))
-        # Both workspaces enabled the s3_import plugin (an import there needs it, s3_import_handler.py).
-        for ws in (WS_A, WS_B):
-            workspaces.put_item(Item={'pk': 'PLUGIN#s3_import', 'sk': f'WS#{ws}', 'enabled_by': 'sub-ada',
-                                      'enabled_at': '2026-11-13T00:00:00+00:00'})
+        # The deployment enables the s3_import plugin, so both (active) workspaces have it on: deployment-only, no
+        # PLUGIN# row (an import there needs it, s3_import_handler.py; shared/workspace_plugin_settings.py).
+        stack.enter_context(patch.dict('os.environ', {'ENABLED_SOURCES': '["s3_import"]'}))
         yield World(call=_caller(h, lambda_context, aggregates=aggregates),
                     doubles={'cognito': cognito, 'ingestor': ingestor}, deployment_mark='before_workspaces')
 

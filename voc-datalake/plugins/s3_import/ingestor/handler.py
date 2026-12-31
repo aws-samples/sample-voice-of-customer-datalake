@@ -24,7 +24,8 @@ the error only when it has a supported extension.
 
 A file of a run in a workspace whose s3_import plugin is turned off there (a trial's pause included) is not read
 (8.00.00): the API issues no upload link, folder or reprocess then, but a link issued before still lands its file. The
-run reads the workspace's ``PLUGIN#{plugin}`` / ``WS#{ws}`` row once before its first file (``_plugin_paused``), and
+run reads whether the plugin is on there (a deployment-only plugin: the workspace active and not a paused trial) once
+before its first file (``_plugin_paused``), and
 each such file gets a history row, ``PLUGIN_PAUSED``, and is left where it is (never moved or deleted: TENETS.md D1).
 
 An archived file (``processed/...``, a workspace's ``ws/{ws}/processed/...``) is never imported from the bucket's

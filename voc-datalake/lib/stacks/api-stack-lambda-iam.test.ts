@@ -216,14 +216,25 @@ const PLUGIN_KEY_READ = [{
     Null: { 'dynamodb:Attributes': 'false' },
   },
 }];
+// The S3 import is deployment-only (8.00.00, lib/utils/plugin-pause-grants.ts): no PLUGIN# row says a workspace has it
+// on, so its check reads the workspace's META, its keys, status and trial alone (on while active, not a paused trial).
+const PAUSE_READ = [{
+  actions: ['dynamodb:GetItem'],
+  condition: {
+    'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'trial'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    Null: { 'dynamodb:Attributes': 'false' },
+  },
+}];
 describe.each([
   ['MetricsLambdaRole', []], ['FeedbackEditLambdaRole', []],
   ['IntegrationsLambdaRole', PLUGIN_KEY_READ], ['ScrapersLambdaRole', PLUGIN_KEY_READ],
   // The manual import (7.67.00, the import wizard): an import in a workspace.
   ['ManualImportLambdaRole', []],
   // The S3 import: its files under ws/{ws}/ and its runs in WS#{ws}#SOURCE_RUN#s3_import; an import there only with
-  // the s3_import plugin enabled (the PR #606 review).
-  ['S3ImportLambdaRole', PLUGIN_KEY_READ],
+  // the s3_import plugin on (the PR #606 review): the workspace active and not a paused trial.
+  ['S3ImportLambdaRole', PAUSE_READ],
 ])('%s resolves X-Workspace-Id', (role, own) => {
   it('attaches the one workspace-resolution policy and writes nothing in voc-workspaces from its own', () => {
     const { policies, attached } = resolutionPolicyAttachment(role);

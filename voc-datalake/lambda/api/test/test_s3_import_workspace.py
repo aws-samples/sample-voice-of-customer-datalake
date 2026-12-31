@@ -10,6 +10,7 @@ files, and ``ws`` (the workspaces' folder) is no source name in either place. Mo
 from __future__ import annotations
 
 import json
+import os
 import urllib.parse
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -24,7 +25,7 @@ from moto_helpers import pk_sk_table, rest_event, seed_members
 import s3_import_handler as h
 from shared import s3_import_runs
 from shared.workspace import NOT_FOUND
-from shared.workspace_plugin_settings import PLUGIN_NOT_ENABLED, plugin_key
+from shared.workspace_plugin_settings import PLUGIN_NOT_ENABLED
 from shared.workspace_request import RequestWorkspace
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -65,8 +66,6 @@ def world() -> Iterator[World]:
         aggregates, workspaces = pk_sk_table('aggregates'), pk_sk_table('workspaces')
         seed_members(workspaces, ((WS_A, ADMIN_A, 'admin'), (WS_A, EDITOR_A, 'editor'), (WS_A, VIEWER_A, 'viewer'),
                                   (WS_B, ADMIN_B, 'admin')))
-        for ws in (WS_A, WS_B):  # both enabled the s3_import plugin (an import there needs it)
-            workspaces.put_item(Item=plugin_key('s3_import', ws))
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         for key in OBJECTS:
@@ -76,7 +75,8 @@ def world() -> Iterator[World]:
         with patch.object(h._request, 'workspace', resolver), patch.object(h, 's3_client', s3), \
                 patch.object(h, 'S3_IMPORT_BUCKET', BUCKET), patch.object(h, 'S3_IMPORT_INGESTOR_FUNCTION', INGESTOR), \
                 patch.object(h, 'get_aggregates_table', return_value=aggregates), \
-                patch.object(s3_import_runs, 'invoke_lambda_async', ingestor):
+                patch.object(s3_import_runs, 'invoke_lambda_async', ingestor), \
+                patch.dict(os.environ, {'ENABLED_SOURCES': '["webscraper", "s3_import"]'}):
             yield World(s3, aggregates, ingestor)
 
 
@@ -394,15 +394,32 @@ class TestPollingARunInAWorkspace:
             404, {'success': False, 'error': 'Run not found'})
 
 
-class TestAnImportNeedsThePluginEnabled:
-    """(the PR #606 review) A workspace that turned the s3_import plugin off, or a paused trial, starts no import: no
+class TestADeploymentOnlyPluginNeedsNoRow:
+    """(8.00.00) The s3_import plugin is deployment-only: no workspace enables it, so no ``PLUGIN#`` row says it is
+    on. A workspace imports while the deployment enables it and it is active and not a paused trial."""
+
+    def test_a_workspace_with_no_plugin_row_imports(self, lambda_context, world: World) -> None:
+        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+        assert not [row for row in workspaces.scan()['Items'] if row['pk'].startswith('PLUGIN#')]
+        status, _answer = _call(lambda_context, 'POST', '/s3-import/reprocess', body={'key': 'reviews/june.csv'})
+        assert status == 202
+        world.ingestor.assert_called_once()
+
+
+class TestAnImportNeedsThePluginOn:
+    """(the PR #606 review) A paused trial, or a deployment that does not enable the plugin, starts no import: no
     upload link, no folder, no reprocess (409); its files stay listed and deletable."""
 
-    @pytest.fixture(autouse=True)
-    def plugin_off(self, world: World) -> None:
-        del world  # the world first: its workspaces table holds A's plugin row
-        boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces').delete_item(
-            Key=plugin_key('s3_import', WS_A))
+    @pytest.fixture(params=['paused trial', 'deployment off'], autouse=True)
+    def plugin_off(self, request: pytest.FixtureRequest, world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+        del world  # the world first: its workspaces table and environment
+        if request.param == 'deployment off':
+            monkeypatch.setenv('ENABLED_SOURCES', '["webscraper"]')
+            return
+        boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces').update_item(
+            Key={'pk': f'WS#{WS_A}', 'sk': 'META'}, UpdateExpression='SET #trial = :trial',
+            ExpressionAttributeNames={'#trial': 'trial'},
+            ExpressionAttributeValues={':trial': {'days': 30, 'paused_at': '2026-12-01T00:00:00+00:00'}})
 
     @pytest.mark.parametrize(('path', 'body'), [
         ('/s3-import/upload-url', {'filename': 'july.csv', 'source': 'reviews'}),

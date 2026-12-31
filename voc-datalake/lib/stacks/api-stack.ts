@@ -34,7 +34,6 @@ import { VocStack, VocStackProps } from '../utils/voc-stack';
 import type { ApiCodeOptions, ApiStackContext } from './api-context';
 import { createAssistantLambdas } from './api-assistant-lambdas';
 import { createWebhookRole } from './api-webhooks';
-import { s3ImportIngestorDeployed } from './api-s3-import-lambda';
 import { createDataLambdas } from './api-data-lambdas';
 import { createEngagementLambdas } from './api-engagement-lambdas';
 import { engineeringAgentsEnabled } from './engineering-broker';
@@ -316,7 +315,7 @@ export class VocApiStack extends VocStack {
       usersLambda: engagement.usersLambda,
       radarLambda, engagementLambda, manualImportLambda: data.manualImportLambda,
     }, {
-      s3ImportIngestorDeployed: s3ImportIngestorDeployed(getEnabledPlugins(data.allPlugins, props.enabledSources)),
+      enabledPlugins: getEnabledPlugins(data.allPlugins, props.enabledSources),
     });
     // cryptography only where live code can sign CloudFront URLs (py_layers derives the set).
     const signingLayer = attachSigningLayer(this);

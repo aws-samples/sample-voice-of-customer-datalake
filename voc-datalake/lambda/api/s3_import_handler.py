@@ -119,9 +119,10 @@ app.use(middlewares=[audit_writes])
 
 
 def _require_import_enabled() -> None:
-    """In a workspace, 409 unless it enabled the S3 import plugin (``PLUGIN#s3_import`` / ``WS#{ws}``): a workspace that
-    turned it off, or a trial its pause turned off, starts no import (an upload link, a new folder, a reprocess); the
-    reads and a delete stay. Deployment-wide nothing is read (the PR #606 review)."""
+    """In a workspace, 409 unless the S3 import plugin is on there (shared/workspace_plugin_settings.py
+    ``plugin_is_enabled``: a deployment-only plugin, on while the deployment enables it and the workspace is active and
+    not a paused trial, 8.00.00): a paused trial starts no import (an upload link, a new folder, a reprocess); the reads
+    and a delete stay. Deployment-wide nothing is read (the PR #606 review)."""
     _request.require_plugin_enabled(S3_IMPORT_SOURCE)
 
 

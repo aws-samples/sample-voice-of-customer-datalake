@@ -217,8 +217,9 @@ def workspace_active(scope: WorkspaceScope) -> bool:
 
 
 def plugin_enabled_in(scope: WorkspaceScope, plugin_id: str) -> bool:
-    """Whether the run's workspace has *plugin_id* enabled NOW (its ``PLUGIN#{plugin_id}`` / ``WS#{ws}`` row,
-    shared/workspace_plugin_settings.py ``plugin_is_enabled``, read through the control plane's table): never cached,
+    """Whether the run's workspace has *plugin_id* on NOW (shared/workspace_plugin_settings.py ``plugin_is_enabled``,
+    the S3 import API's check too, read through the control plane's table: a deployment-only plugin while the
+    deployment enables it and the workspace is active and not a paused trial, another its ``PLUGIN#`` row): never cached,
     so a plugin turned off (a trial's pause included) a moment ago reads off. For a run that a work item started before
     the plugin was turned off (an S3 upload through a link issued earlier). A failed read raises; so does a run
     without ``WORKSPACES_TABLE``."""
