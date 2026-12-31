@@ -23,8 +23,8 @@ interface UnsavedChangesDialogProps {
   readonly saving: boolean
   readonly saveFailed: boolean
   readonly canSave: boolean
-  /** Why Save is disabled, when not the draft's problems (the default text). */
-  readonly cannotSaveReason?: string | undefined
+  /** Why Save is disabled, when not the draft's problems (undefined: the default text). */
+  readonly cannotSaveReason: string | undefined
   readonly onSave: () => void
   readonly onDiscard: () => void
   readonly onCancel: () => void

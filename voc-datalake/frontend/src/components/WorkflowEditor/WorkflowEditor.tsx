@@ -95,7 +95,7 @@ export function WorkflowEditor({
     // A shared flow is saved only once its other automations are named and confirmed (the toolbar's Save asks), so
     // the leave prompt sends the person there instead of a Save the server would refuse (409 shared_flow).
     canSave: !editor.builtin && !shared,
-    cannotSaveReason: shared ? t('editor.sharedLeave') : undefined,
+    ...(shared ? { cannotSaveReason: t('editor.sharedLeave') } : {}),
     // The toolbar's own Save (its checks, its outcome on the status line); the person then leaves as they asked.
     onSave: async () => {
       const { outcome: saved } = await editor.saveOrCreate()

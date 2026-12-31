@@ -206,6 +206,14 @@ export const engineeringSkillsKeys = {
 /** At most this many history pages (20 versions each) are read for a role's accepted versions: 1,000 versions. */
 const MAX_HISTORY_PAGES = 50
 
+/** The accepted versions from `page` on, reading at most `pages` pages (each page's token from the one before). */
+async function acceptedFrom(connection: string, role: SkillRole, page: string, pages: number): Promise<SkillVersionLine[]> {
+  const answer = await engineeringSkillsApi.history(connection, role, page)
+  const accepted = answer.versions.filter((line) => line.status === 'accepted')
+  if (answer.nextPage === null || pages <= 1) return accepted
+  return [...accepted, ...await acceptedFrom(connection, role, answer.nextPage, pages - 1)]
+}
+
 export const engineeringSkillsApi = {
   roles: async (connection: string): Promise<SkillRoleLine[]> =>
     parseRoles(await fetchApi<unknown>(skillsPath(connection))),
@@ -213,16 +221,8 @@ export const engineeringSkillsApi = {
     parseHistory(await fetchApi<unknown>(historyPath(connection, role, page))),
   /** A role's accepted versions across its whole history (paged 20 at a time by the server), newest first: Registry
    *  → Create from a skill, where an accepted version past the first page must still be offered. */
-  acceptedVersions: async (connection: string, role: SkillRole): Promise<SkillVersionLine[]> => {
-    const accepted: SkillVersionLine[] = []
-    let page: string | null = ''
-    for (let read = 0; page !== null && read < MAX_HISTORY_PAGES; read += 1) {
-      const answer: SkillHistoryPage = await engineeringSkillsApi.history(connection, role, page)
-      accepted.push(...answer.versions.filter((line) => line.status === 'accepted'))
-      page = answer.nextPage
-    }
-    return accepted
-  },
+  acceptedVersions: async (connection: string, role: SkillRole): Promise<SkillVersionLine[]> =>
+    acceptedFrom(connection, role, '', MAX_HISTORY_PAGES),
   version: async (connection: string, role: SkillRole, version: number): Promise<SkillVersionDetail> =>
     parseDetail(await fetchApi<unknown>(versionPath(connection, role, version))),
   template: async (connection: string, role: SkillRole): Promise<SkillTemplateUpdate> =>

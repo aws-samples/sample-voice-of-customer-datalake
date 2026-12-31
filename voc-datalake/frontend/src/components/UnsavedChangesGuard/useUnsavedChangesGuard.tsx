@@ -44,7 +44,7 @@ export interface UnsavedChangesGuardOptions {
   /** False when the draft cannot be saved as it stands (invalid): Save is disabled. */
   readonly canSave?: boolean
   /** Why Save is disabled, when it is not the draft's problems (the default text names those). */
-  readonly cannotSaveReason?: string | undefined
+  readonly cannotSaveReason?: string
   /** Which route changes need the dialog. Default: any change of path or query. */
   readonly shouldBlock?: (current: Location, next: Location) => boolean
 }

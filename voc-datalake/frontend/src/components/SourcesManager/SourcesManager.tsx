@@ -271,6 +271,17 @@ export function MovedSourcePolicies({ erasureId }: Readonly<{ erasureId?: string
 const NO_SETTINGS: SourceSettings = { sources: [], defaultPii: null, defaultPiiSaved: false, formsPii: null }
 
 /**
+ * Windows a save wrote while its profiles then failed: kept by the page, above the editor's remount, so an editor
+ * remounted for the profiles read again starts from them, not from the older cached read, until the windows are read
+ * again (`readAt`, the read's `dataUpdatedAt`, newer than the write).
+ */
+function useWrittenWindows(read: readonly RetentionWindow[] | undefined, readAt: number) {
+  const [kept, setKept] = useState<{ readonly windows: readonly RetentionWindow[]; readonly at: number } | null>(null)
+  const latest = kept !== null && kept.at >= readAt ? kept.windows : read
+  return { latest, written: (saved: readonly RetentionWindow[]) => { setKept({ windows: saved, at: Date.now() }) } }
+}
+
+/**
  * `withErasure` (default on): the erasure panels (`POST /settings/erasure`). An erasure by author, source id, CSV
  * row or email names the current workspace inside one (that workspace's member admins; its reviews only) and is
  * the deployment's outside; a whole-source erasure is the current workspace's own in one other than default
@@ -285,10 +296,7 @@ export default function SourcesManager({ withErasure = true, erasureId }: Readon
   // The deployment's editor shows each source's window, the platform's (a workspace's profile has none).
   const deployment = useEditsWindows(scope)
   const windows = useQuery({ queryKey: retentionWindowsKey(), queryFn: sourceProfilesApi.getWindows, enabled: deployment })
-  // Windows a save wrote while its profiles then failed: kept here, above the editor's remount, so an editor remounted
-  // for the profiles read again starts from them, not from the older cached read, until the windows are read again.
-  const [written, setWritten] = useState<{ readonly windows: readonly RetentionWindow[]; readonly at: number } | null>(null)
-  const latest = written !== null && written.at >= windows.dataUpdatedAt ? written.windows : windows.data
+  const { latest, written } = useWrittenWindows(windows.data, windows.dataUpdatedAt)
   const windowsUnavailable = deployment && windows.isError
   const loaded = deployment && !windowsUnavailable ? latest ?? [] : null
   const settings = data ?? NO_SETTINGS
@@ -299,7 +307,7 @@ export default function SourcesManager({ withErasure = true, erasureId }: Readon
       {/* Remounted when the stored settings or the windows change, so the draft restarts from them. */}
       <ProfilesEditor key={`${dataUpdatedAt}:${windows.dataUpdatedAt}:${String(windowsUnavailable)}`} stored={stored}
         windows={loaded} windowsUnavailable={windowsUnavailable} withErasure={withErasure} erasureId={erasureId}
-        onWindowsWritten={(saved) => { setWritten({ windows: saved, at: Date.now() }) }} />
+        onWindowsWritten={written} />
     </DraftLoadGate>
   )
 }
