@@ -584,6 +584,8 @@ before deploying over 7.09.05 or earlier.
   fit with its open threads is refused. Prompt version 1.1.0 ([document-review.md](docs/document-review.md)).
 - The agent conductor may read the prototype under review (S3 `prototypes/*`, `ws/{id}/prototypes/*`, read only) for
   the AI judge, and the assistant's agent run reads include the run's decision state and the AI judge's record.
+- Plans approved in a workspace before 8.00.00 stay where they are and keep working (read, list, cancel, step
+  decisions, export, erasure, hard delete); new plans are stored in their workspace.
 
 ### Deprecated
 
@@ -809,6 +811,12 @@ before deploying over 7.09.05 or earlier.
 - A form report's AI summary is built from the form's stored answers that the person who asks may see (read by the
   server through the forms API with their own category, source and workspace access), never from text the browser
   sends; `POST /settings/form-reports` takes `{form_id, filters}` ([feedback-forms.md](docs/feedback-forms.md)).
+- An assistant plan approved in a workspace is keyed in that workspace (`WS#{ws}#PLAN#{id}`, listed per workspace), so
+  no other workspace's request can reach it by key; the export, hard delete and erasure grants name one workspace id
+  there, never a wildcard workspace ([assistant-plan-mode.md](docs/assistant-plan-mode.md)).
+- Every engineering-agent grant on voc-engineering (runs, skills, memories, scorecards, cross-run records, write
+  claims, cache claims, the sandbox record) and the scrapers API's workspace watermark reads name the deployment's
+  scope and one workspace id, never a wildcard workspace that could match another family's keys.
 
 ### Upgrade notes
 
