@@ -3,7 +3,8 @@
 
 The worker (jobs/category_reprocess/handler.py) records each review it rewrites, after the update landed: its id, its
 source and, per changed field, the value before and after. Bounded: the first ``MAX_ITEMS`` reviews a job rewrites
-are listed (every one is counted, ``total``), each value cut to ``MAX_VALUE_CHARS``.
+are listed (every one is counted, ``total``), each value cut to ``MAX_VALUE_CHARS``, and the listing stops once its
+entries would pass ``MAX_ENTRIES_BYTES`` (well under DynamoDB's 400 KB item limit, whatever the labels' lengths).
 
 No customer text is copied: a field whose value is a review's words (its translated text, summary, quote, root cause,
 a persona's name) is listed as changed with no values (``values_kept: false``); only the labels a reprocess derives
@@ -18,6 +19,7 @@ end (the worker's grant on voc-aggregates is UpdateItem), swept with the partiti
 """
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -34,6 +36,9 @@ MAX_ITEMS: Final = 200
 MAX_VALUE_CHARS: Final = 120
 #: A dimensions map's entries kept per value (the configured dimensions are few).
 MAX_MAP_ENTRIES: Final = 20
+#: (8.00.00 review) The listed entries' size, as JSON, at most: 200 entries of long labels and two full dimensions maps
+#: could pass the 400 KB item limit, and the checkpoint's UpdateItem would then stop the job.
+MAX_ENTRIES_BYTES: Final = 300_000
 #: The labels kept before and after.
 VALUE_FIELDS: Final = frozenset({
     'category', 'subcategory', 'sentiment_label', 'sentiment_score', 'urgency', 'persona_type', 'original_language',
@@ -81,6 +86,11 @@ def item_change(before: Mapping[str, Any], changed: Mapping[str, Any]) -> dict[s
             or ''), 'fields': fields}
 
 
+def entry_bytes(entry: Mapping[str, Any]) -> int:
+    """An entry's size as compact JSON (a Decimal as its text): close to, and above, what DynamoDB counts for it."""
+    return len(json.dumps(plain(entry), default=str, separators=(',', ':')).encode())
+
+
 @dataclass
 class ChangeLog:
     """One invocation's view of a job's comparison: what is stored, plus what it recorded since."""
@@ -90,6 +100,11 @@ class ChangeLog:
     entries: list[dict[str, Any]] = field(default_factory=list)
     total: int = 0
     dirty: bool = False
+    #: The listed entries' size as JSON (``entry_bytes``), against ``MAX_ENTRIES_BYTES``.
+    size: int = field(init=False, default=0)
+
+    def __post_init__(self) -> None:
+        self.size = sum(entry_bytes(entry) for entry in self.entries)
 
     def add(self, before: Mapping[str, Any], changed: Mapping[str, Any]) -> None:
         entry = item_change(before, changed)
@@ -97,8 +112,12 @@ class ChangeLog:
             return
         self.total += 1
         self.dirty = True
-        if len(self.entries) < MAX_ITEMS:
+        if len(self.entries) >= MAX_ITEMS:
+            return
+        grown = self.size + entry_bytes(entry)
+        if grown <= MAX_ENTRIES_BYTES:
             self.entries.append(entry)
+            self.size = grown
 
     def flush(self, table: Any) -> None:
         """Write the row whole when anything was recorded since the last flush."""

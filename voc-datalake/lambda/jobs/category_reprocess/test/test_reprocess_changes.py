@@ -69,6 +69,32 @@ def test_the_log_lists_the_first_items_counts_every_one_and_is_stored_beside_the
     assert view['total'] == 3
 
 
+def _widest(n: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A review whose every kept label is as long as kept, before and after: one entry of several KB."""
+    long = {name: f'{name}-{n}-' + 'x' * changes.MAX_VALUE_CHARS for name in changes.VALUE_FIELDS}
+    dims = {f'{"k" * 100}{k:02d}': 'v' * changes.MAX_VALUE_CHARS for k in range(changes.MAX_MAP_ENTRIES)}
+    before = {**BEFORE, 'feedback_id': f'f{n}', **long, 'dimensions': dims, 'dimension_sources': dims}
+    changed_dims = dict.fromkeys(dims, 'w' * changes.MAX_VALUE_CHARS)
+    after = {**{name: f'{value}!' for name, value in long.items()}, 'dimensions': changed_dims,
+             'dimension_sources': changed_dims}
+    return before, after
+
+
+def test_the_listing_stops_at_its_size_bound_and_still_counts_every_review(table):
+    """8.00.00 review (metrics-feedback-07): 200 entries of long labels and full dimensions maps could pass the 400 KB
+    item limit, and the checkpoint's UpdateItem would stop the job. The listing stops at MAX_ENTRIES_BYTES."""
+    log = changes.ChangeLog('rp_000000000001')
+    for n in range(changes.MAX_ITEMS):
+        log.add(*_widest(n))
+    assert log.total == changes.MAX_ITEMS
+    assert 0 < len(log.entries) < changes.MAX_ITEMS
+    assert log.size <= changes.MAX_ENTRIES_BYTES
+    log.flush(table)
+    view = changes.changes_view(table, 'rp_000000000001')
+    assert (view['truncated'], view['total'], len(view['items'])) == (True, changes.MAX_ITEMS, len(log.entries))
+    assert changes.load(table, 'rp_000000000001').size == log.size  # a hand-over goes on from the same size
+
+
 def test_a_flush_with_nothing_new_writes_nothing():
     table = MagicMock()
     log = changes.ChangeLog('rp_000000000001')

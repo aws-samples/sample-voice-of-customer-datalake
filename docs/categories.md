@@ -398,7 +398,8 @@ slice, and a **Resume** button on a partial job.
   text, summary, quote, root cause) is named as changed and never copied, so the comparison holds
   nothing an erasure must find beyond the review's id, which its tombstone keeps too. Index keys,
   stamps, provenance and the model's metadata are not compared. The first 200 reviews are listed,
-  every one is counted (`total`, `truncated`), each value cut to 120 characters. It is stored beside
+  every one is counted (`total`, `truncated`), each value cut to 120 characters, and the listing stops
+  earlier once its entries reach about 300 KB (long labels), so the row stays under DynamoDB's item limit. It is stored beside
   the job, `CHANGES#{job_id}` in its partition, written at each checkpoint and at the end of each
   invocation (best effort: a failed write is logged and counted, `ReprocessChangesNotKept`, never
   the job's failure). Its admins read it with
