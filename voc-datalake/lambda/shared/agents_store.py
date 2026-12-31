@@ -1366,6 +1366,38 @@ def _daily_cap_clause(agent: Mapping[str, Any], today: str, cap: int) -> tuple[s
             '(attribute_not_exists(scheduled_day) OR scheduled_day <> :today)', {':today': today, ':one': 1})
 
 
+#: Where a start's issue claim sits in its transaction: after the agent's lock and the run row (its cancellation
+#: reason there is :class:`IssueClaimed`).
+CLAIM_INDEX: Final = 2
+#: What an issue claim row holds (:func:`issue_claim_item`): no index attribute, nothing else.
+_CLAIM_FIELDS: Final = frozenset({'pk', 'sk', 'repository', 'number', 'agent_id', 'agent_run_id', 'engineering_run_id',
+                                  'feedback_id', 'claimed_at', 'stage'})
+
+
+def _start_transaction(table: Any, entries: list[dict[str, Any]], claim: Mapping[str, Any] | None,
+                       workspace: WorkspaceScope | None) -> None:
+    """A run's start, with the issue's ``claim`` (when it has one) put create-only at ``CLAIM_INDEX``. In a workspace
+    the claim is the engineering scope's own row, ``ISSUE_RUN#{ws}`` (keyed by the workspace's id outside ``WS#{ws}#``,
+    as the export and the hard delete find it: jobs/workspace_export/engineering_agents.py, jobs/workspace_delete/
+    sweeps.py), which the workspace's view refuses as outside it (8.00.00 review: every issue trigger of a
+    workspace's engineering agents failed). So, as :func:`run_end_calls`, every other entry is checked in the scope by
+    its view and the claim here: this workspace's issue partition, a claim row's fields only; anything else is refused
+    (``OutOfScopeError``) before DynamoDB."""
+    if claim is None:
+        _transact(table, entries, workspace)
+        return
+    put = {'Put': {'Item': dict(claim), 'ConditionExpression': 'attribute_not_exists(pk)'}}
+    if workspace is None:
+        _transact(table, [*entries[:CLAIM_INDEX], put, *entries[CLAIM_INDEX:]], None)
+        return
+    if claim.get('pk') != f'ISSUE_RUN#{workspace.ws}' or not isinstance(claim.get('sk'), str) \
+            or not set(claim) <= _CLAIM_FIELDS:
+        raise OutOfScopeError("an issue claim outside the workspace's own issue partition")
+    checked = ws_table(workspace, table).checked_transact_items(entries)
+    named = {'Put': {'TableName': table.name, **put['Put']}}
+    table.meta.client.transact_write_items(TransactItems=[*checked[:CLAIM_INDEX], named, *checked[CLAIM_INDEX:]])
+
+
 def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: datetime) -> dict | None:
     """Write a queued run and take the agent's run lock atomically.
 
@@ -1412,19 +1444,17 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
                     'ExpressionAttributeValues': values}},
         {'Put': {'Item': run, 'ConditionExpression': 'attribute_not_exists(pk)'}},
     ]
-    if request.issue_claim is not None:
-        items.append({'Put': {'Item': dict(request.issue_claim), 'ConditionExpression': 'attribute_not_exists(pk)'}})
     if workspace is not None:
         # The run's journal in the workspace's registry (``RUN#{run}``), which its hard delete walks
-        # (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); last, so the issue claim keeps its place.
+        # (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); after the issue claim (``CLAIM_INDEX``).
         items.append(_registry_entry(f'RUN#{run_id}', 'run_id', run_id, stamp, workspace))
     try:
-        _transact(table, items, workspace)
+        _start_transaction(table, items, request.issue_claim, workspace)
     except ClientError as exc:
         if _is_cancelled_transaction(exc):
             codes = cancellation_codes(exc)
             logger.info('Agent run not started', extra={'agent_id': agent_id, 'reasons': codes})
-            if request.issue_claim is not None and codes[2:3] == [CONDITION_FAILED]:
+            if request.issue_claim is not None and codes[CLAIM_INDEX:CLAIM_INDEX + 1] == [CONDITION_FAILED]:
                 raise IssueClaimed('this issue has started a run already') from exc
             return None
         raise _service_error('start the agent run', exc) from exc

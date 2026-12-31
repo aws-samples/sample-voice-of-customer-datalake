@@ -1992,9 +1992,7 @@ class WorkspaceTable:
         count = len(entries) + len(claimed) + len(meta) + len(project)
         if not 1 <= count <= MAX_TRANSACT_ITEMS:
             raise ValueError(f'a TransactWriteItems takes 1 to {MAX_TRANSACT_ITEMS} entries, not {count}')
-        checked = [self._checked_write(entry) for entry in entries]
-        self._refuse_duplicates('TransactWriteItems',
-                                [body.get('Key') or body['Item'] for entry in checked for body in entry.values()])
+        checked = self.checked_transact_items(entries)
         return self._unscoped_table.meta.client.transact_write_items(
             TransactItems=[*claimed, *checked, *meta, *project], **options)
 
@@ -2100,6 +2098,15 @@ class WorkspaceTable:
             self.check_keys(_deleted_key(request) for request in pending)
         raise UnprocessedItemsError(
             f'BatchWriteItem left {len(pending)} deletes unprocessed after {BATCH_WRITE_ATTEMPTS} calls')
+
+    def checked_transact_items(self, items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """``items`` checked as ``transact_write_items`` checks them (each in the scope, none twice), each with the
+        view's ``TableName``, NOT sent: for the one caller that adds an entry of its own checks beside them
+        (shared/agents_store.py ``start_run``'s issue claim, ``ISSUE_RUN#{ws}``, the engineering scope's key)."""
+        checked = [self._checked_write(entry) for entry in items]
+        self._refuse_duplicates('TransactWriteItems',
+                                [body.get('Key') or body['Item'] for entry in checked for body in entry.values()])
+        return checked
 
     def _checked_write(self, entry: object) -> dict[str, Any]:
         """One ``TransactItems`` entry, checked, with the view's ``TableName``."""

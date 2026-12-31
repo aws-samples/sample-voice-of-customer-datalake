@@ -12,6 +12,7 @@ import pytest
 
 from shared import agents_store as store
 from shared import workflow_schema
+from shared.engineering_scope import use_scope
 from shared.test.agents_fixtures import CATEGORIES, agent_body, agents_env
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
@@ -136,3 +137,44 @@ class TestTheEndsListingRemoval:
         update = {'Key': {'pk': f'WS#{WS}#AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'UpdateExpression': expression,
                   'ExpressionAttributeNames': {'#status': 'status'}}
         assert store.run_end_calls(table, update, workspace=SCOPE) is table
+
+
+class TestAnIssueRunInAWorkspace:
+    """review 8.00.00 agents-04: a workspace's issue-triggered start puts its claim, ``ISSUE_RUN#{ws}`` (the engineering
+    scope's own key, outside ``WS#{ws}#``), in the run's transaction; the workspace's view refused it on every tick."""
+
+    @staticmethod
+    def _claimed_start(env: Any, agent: dict, run_id: str) -> dict | None:
+        claim = store.issue_claim_item('Example-Org/Shop', 7, agent_id=agent['agent_id'], run_id=run_id,
+                                       engineering_run_id='01JDA7K3M9Q2R5T8V0W4X6Y1Z3', feedback_id='f', now=NOW)
+        return store.start_run(env.agents, agent, store.RunStart(
+            trigger='github_issue', requested_by='heartbeat', workflow_revision=1, run_fields={'kind': 'engineering'},
+            issue_claim=claim, run_id=run_id, workspace=SCOPE), now=NOW)
+
+    def test_its_run_and_its_claim_are_one_transaction_and_a_second_start_is_refused(self):
+        with agents_env() as env, use_scope(WS):
+            agent = _agent(env, SCOPE)
+            run = self._claimed_start(env, agent, 'ar_0123456789ab0001')
+            assert run is not None
+            rows = _rows(env)
+            assert rows.get((f'ISSUE_RUN#{WS}', 'example-org/shop#7'), {}).get('agent_run_id') == run['run_id']
+            assert (f"WS#{WS}#AGENT#{agent['agent_id']}", f"RUN#{run['run_id']}") in rows
+            assert (f'WS#{WS}#AGENT_REGISTRY', f"RUN#{run['run_id']}") in rows
+            store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed', workspace=SCOPE)
+
+            with pytest.raises(store.IssueClaimed):
+                self._claimed_start(env, _agent_again(env, agent), 'ar_0123456789ab0002')
+            assert len(store.list_runs(env.agents, agent['agent_id'], limit=10, workspace=SCOPE)[0]) == 1
+
+    def test_a_claim_of_another_scope_is_refused_before_anything_is_sent(self):
+        with agents_env() as env:
+            agent = _agent(env, SCOPE)
+            with use_scope('ws_01JD8X6V3KQ0Z5R7T9W2M4N6PB'), pytest.raises(OutOfScopeError):
+                self._claimed_start(env, agent, 'ar_0123456789ab0003')
+            assert store.list_runs(env.agents, agent['agent_id'], limit=10, workspace=SCOPE)[0] == []
+
+
+def _agent_again(env: Any, agent: dict) -> dict:
+    stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
+    assert stored is not None
+    return stored
