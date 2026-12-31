@@ -435,9 +435,11 @@ partitions, GetItem/UpdateItem on aggregates (the settings API creates the job r
 comparison row is written by UpdateItem, so it needs no other grant),
 read on `raw/*` and `ws/{ws}/raw/*`, the write-once put on `silver/*` and
 `ws/{ws}/silver/*` (the kept versions), a workspace's status and creation time in
-voc-workspaces, the allowlisted Claude models, Comprehend (DetectSentiment,
-DetectDominantLanguage), Translate, KMS, the `jobs` publish policy, and invoke on
-itself only. The settings Lambda receives its name as `CATEGORY_REPROCESS_FUNCTION`
+voc-workspaces and a Query of its `WORKSPACES` listing (the hourly re-enrich pass's fan-out), the allowlisted Claude
+models, Comprehend (DetectSentiment, DetectDominantLanguage, and DetectPiiEntities for the raw mode's PII replay),
+Translate, KMS, the `jobs` publish policy, invoke on itself only, and (8.00.00) the re-enrich pass's Query and
+DeleteItem of the pending registry's rows, `ENRICH_PENDING` and one workspace id's `WS#{ws}#ENRICH_PENDING`, held to
+those partitions by `dynamodb:LeadingKeys` (`lib/stacks/category-reprocess-worker.ts` `grantPendingEnrichment`). The settings Lambda receives its name as `CATEGORY_REPROCESS_FUNCTION`
 and may invoke exactly that function.
 
 ## Never delete

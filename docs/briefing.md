@@ -267,8 +267,10 @@ The draft lives in memory only (`useAssistantUiStore.pendingDraft`) and is never
   personal call, never the shared org layer.
 - The org layer is shared only by users with exactly the same access.
 - Quotes are PII-redacted with the platform's redaction helper before they are stored.
-- The worker role writes only the brief rows, their citation index (`BRIEFCITE`, below), its scheduled-run row and
-  the recalled memories' `last_used_at`. It has no Scan, and one DeleteItem, pinned to the citation index's two
+- The worker's code writes only the brief rows, their citation index (`BRIEFCITE`, below), its scheduled-run row and
+  the recalled memories' `last_used_at`. IAM does not hold it to those rows: the role's PutItem and UpdateItem on
+  voc-aggregates are table-wide (no `dynamodb:LeadingKeys`; `lib/stacks/briefing-worker.ts` `grantBriefingReads`),
+  limited only by the `AUDIT#*` guard. It has no Scan, and one DeleteItem, pinned to the citation index's two
   partition forms (`BRIEFCITE`, one workspace id's `WS#{ws}#BRIEFCITE`): a brief row is never deleted. Its exact DynamoDB grants are pinned in
   `lib/stacks/memory-agents-dynamodb-grants.json` and enforced on every backend test. On voc-workspaces it reads
   the freeze and the mark, a reader's `MEMBER#` row and a workspace's `META` (the resolver's projections, never a
