@@ -520,7 +520,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (7.80.00, 3g3-a: the deployment's four transactions, an agent's pause with its history row among them, go through
     # one helper, ``_transact``; in a workspace every call goes through the layer)
     # S1c-b: +9 accessor calls, the store's own key builds where its function takes no workspace.
-    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'transact': 1}),
+    # 8.00.00 review (agents-04): +1 transaction, a workspace's issue-triggered start (``_start_transaction``): its
+    # entries checked by the layer (``checked_transact_items``), its ``ISSUE_RUN#{ws}`` claim checked here (the
+    # engineering scope's own key, outside ``WS#{ws}#``), as ``run_end_calls`` sends a run's end.
+    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 2, 'transact': 2}),
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),
