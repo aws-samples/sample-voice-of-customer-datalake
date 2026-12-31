@@ -72,12 +72,17 @@ from botocore.exceptions import ClientError
 from migration_people import FORM_SK_PREFIX, ROUTABLE_FORM_ID
 
 from shared.aws import cancelled_by_condition, is_conditional_check_failure
-from shared.digests import sha256_hex
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.plans_store import PLAN_PK_PREFIX
 from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
-from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_stored_share_id, share_key, workspace_link_key
+from shared.review_share_audience import (
+    ROUTE_WORKSPACE_FIELD,
+    is_stored_share_id,
+    link_digest,
+    share_key,
+    workspace_link_key,
+)
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
 from shared.workspace_routing import lookup_key
@@ -90,10 +95,9 @@ UNDONE: Final = (routes.ROUTE_TOKENS, routes.ROUTE_PARTICIPANT_TOKENS, routes.RO
 LEFT: Final = (routes.ROUTE_DELETED_PROJECTS, routes.ROUTE_PLUGINS)
 #: The fields an erasure by email rewrites on a link (jobs/retention/project_people.py ``ROW_ATTRIBUTES['link']``).
 ERASED_LINK_FIELDS: Final = ('audience', 'created_by_name', 'revoked_by', 'revoked')
-#: The erasure's records of a workspace's project rows (project_people.py ``STORE_PROJECTS``), and the digest's length
-#: its link ref keeps (``sha256_hex(id)[:24]``: never the id, the secret its URL carries).
+#: The erasure's records of a workspace's project rows (project_people.py ``STORE_PROJECTS``); a link's ref keeps its
+#: digest (``link_digest``: never the id, the secret its URL carries).
 DEIDENTIFIED_PK: Final = 'AUDIT#tombstone#workspace_projects'
-LINK_REF_DIGEST: Final = 24
 #: The refusals of the check, and of the writes.
 NOT_RECORDED: Final = 'serving_row_not_recorded'
 SAVED_LINK_MISSING: Final = 'saved_link_missing'
@@ -397,8 +401,9 @@ def restored_link(walk: Walk, share: str) -> dict[str, Any]:
     held = {name: copy[name] for name in ERASED_LINK_FIELDS if name in copy}
     if all(copy.get(name) == link.get(name) for name in ERASED_LINK_FIELDS):
         return {'link': dict(link), 'scrubbed': False, 'copy_fields': held}
-    # the erasure keys its record on the copy's own project id (project_people.py ``_link_step``)
-    ref = f"{walk.ws}#link#{copy.get('project_id') or '-'}#{sha256_hex(share)[:LINK_REF_DIGEST]}#"
+    # the erasure keys its record on the copy's own project id and the link's digest, the same for both stored shapes
+    # (project_people.py ``_link_step``, shared/review_share_audience.py ``link_digest``)
+    ref = f"{walk.ws}#link#{copy.get('project_id') or '-'}#{link_digest(share)}#"
     if not walk.store.deidentified(ref):
         raise routes.RouteStopped(LINK_COPY_CHANGED)
     back = {name: value for name, value in link.items() if name not in ERASED_LINK_FIELDS}

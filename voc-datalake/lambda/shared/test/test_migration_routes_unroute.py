@@ -18,6 +18,7 @@ import boto3
 import pytest
 
 from shared.digests import sha256_hex
+from shared.review_share_audience import link_digest
 from shared.test.migrate_scripts import loaded_script, rows_by_key
 from shared.test.repo_paths import repo_root
 from shared.test.routes_fixtures import (  # noqa: F401  (fixtures, taken by name)
@@ -200,15 +201,16 @@ def test_a_saved_link_gone_refuses_before_any_write(routes, unroute, world):
     assert token['workspace'] == WS   # the check pass refused: the token, first in the writes, still routed
 
 
-def _erase_from_the_copy(world: dict[str, Any], *, recorded: str | None) -> None:
+def _erase_from_the_copy(world: dict[str, Any], *, recorded: str | None, share: str = SHARE) -> None:
     """An erasure by email that, through the hold, de-identified default's copy of the link (its address out of the
     audience, a list audience left with none revoked), and its record: ``'done'`` (the outcome beside the attempt),
-    ``'attempt'`` (an erasure cut between its write and its outcome), or none."""
+    ``'attempt'`` (an erasure cut between its write and its outcome), or none. The record's link ref is the erasure's
+    own (jobs/retention/project_people.py ``_link_step``: ``link_digest`` of the stored id)."""
     world['projects'].update_item(
-        Key={'pk': f'WS#{WS}#DOCSHARE#{SHARE}', 'sk': 'META'},
+        Key={'pk': f'WS#{WS}#DOCSHARE#{share}', 'sk': 'META'},
         UpdateExpression='SET audience = :a, revoked = :r, revoked_by = :b',
         ExpressionAttributeValues={':a': {'mode': 'list', 'emails': []}, ':r': True, ':b': 'an erasure'})
-    record = f'{WS}#link#p1#{sha256_hex(SHARE)[:24]}#er_0123456789ab'
+    record = f'{WS}#link#p1#{link_digest(share)}#er_0123456789ab'
     for suffix, action in (('', 'deidentifying'), ('#done', 'deidentified')):
         if recorded == 'done' or (recorded == 'attempt' and not suffix):
             world['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#workspace_projects', 'sk': record + suffix,
@@ -227,6 +229,23 @@ def test_an_address_erased_from_defaults_copy_is_never_written_back(routes, unro
     assert (restored['audience'], restored['revoked'], restored['secret_hash']) == (
         {'mode': 'list', 'emails': []}, True, 'h-link')
     assert 'workspace_id' not in restored   # the deployment's own row again, not a routing row
+
+
+def test_an_address_erased_from_defaults_copy_of_a_hashed_link_is_never_written_back(routes, unroute, world):
+    """8.00.00 review (workspace-11): a link made since 8.00.00 is stored by its hashed id (``shk_``), whose erasure
+    record names it by the stored hash (``link_digest``), not a hash of it: the undo finds that record."""
+    hashed = 'shk_' + 'c' * 64
+    for row in ({'pk': f'WS#{WS}#DOCSHARE_IDS', 'sk': hashed}, _link(pk=f'DOCSHARE#{hashed}', share_id=hashed),
+                _link(pk=f'WS#{WS}#DOCSHARE#{hashed}', share_id=hashed)):
+        world['projects'].put_item(Item=row)
+    _routed(routes, world)
+    _erase_from_the_copy(world, recorded='done', share=hashed)
+    answer = _undo(unroute, world)
+    assert answer['status'] == 'ready', answer
+    assert answer['routes']['review-links']['erased_kept_out'] == 1
+    restored = rows_by_key(world['projects'])[f'DOCSHARE#{hashed}', 'META']
+    assert 'reviewer@example.com' not in str(restored)
+    assert 'workspace_id' not in restored
 
 
 def test_a_copy_changed_with_no_erasures_record_refuses_named(routes, unroute, world):
