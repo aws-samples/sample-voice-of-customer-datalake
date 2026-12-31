@@ -3,11 +3,13 @@
  * members with add / remove and the AI-assistant draft, the people table and person modal with
  * erasure, the asks list and its recipients.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
+import { ACME } from '@test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { asRecord } from '../../api/wireRecord'
 import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -120,6 +122,19 @@ describe('Participants page', () => {
     await screen.findByRole('alert')
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /new ask/i })).not.toBeInTheDocument()
+  })
+
+  it('offers a workspace\'s admin outside the deployment\'s admins the list\'s Delete, as the API lets them (frontend-22)', async () => {
+    adminFlag.isAdmin = false
+    setCurrentWorkspace(ACME)
+    onTestFinished(() => { setCurrentWorkspace(null) })
+    routeFetchApi(participantRoutes({
+      'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: false, trial: null, playbook: null } }),
+    }), { ignoreQuery: true })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
   })
 
   it('deletes a list after the confirmation that says its people stay', async () => {

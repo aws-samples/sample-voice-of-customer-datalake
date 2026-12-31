@@ -18,8 +18,7 @@ import { Hammer } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import { agentsApi, agentsKeys } from '../../api/agentsApi'
 import { isEngineeringAvailable } from '../../runtimeConfig'
-import { useIsAdmin } from '../../store/authStore'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useScopeAdmin } from '../../workspace/useScopeAdmin'
 import { EngineeringStartError } from '../Agents/EngineeringStartError'
 import { featureBuilders } from '../Agents/engineeringAgentRules'
 import { engineeringRunPagePath } from '../Agents/workflowPaths'
@@ -86,9 +85,8 @@ function BuildButton(prd: Readonly<PrdRef>) {
 
 /** The PRD's "Build from this PRD", or nothing (module doc). */
 export default function BuildFromPrd({ projectId, documentId }: Readonly<PrdRef>) {
-  const isAdmin = useIsAdmin()
-  const workspace = useCurrentWorkspace()
-  const administers = workspace === null ? isAdmin : workspace.role === 'admin'
+  // (the scope's admin by the role the server applies: a platform admin who is an editor member enters as admin)
+  const administers = useScopeAdmin()
   if (!administers || !isEngineeringAvailable()) return null
   return <BuildButton projectId={projectId} documentId={documentId} />
 }

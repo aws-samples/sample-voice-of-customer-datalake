@@ -13,7 +13,7 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import LegalBasisField from '../../components/LegalBasisField/LegalBasisField'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { Person, PersonDetail } from '../../api/participantsSchema'
-import { useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from './useManagesParticipants'
 import { formatDateTime } from '../../utils/dateUtils'
 import { isLegalBasis } from '../../utils/legalBasis'
 import { KindBadge, PersonStatusBadge, RecipientStatusBadge } from './ParticipantBadges'
@@ -137,7 +137,8 @@ function ErasePerson({ person, onErased }: Readonly<{ person: Person; onErased: 
 
 export default function PersonModal({ personId, onClose }: Readonly<{ personId: string; onClose: () => void }>) {
   const { t } = useTranslation('participants')
-  const isAdmin = useIsAdmin()
+  // (the scope's admin, as the engagement API decides it: a workspace's admins inside one, useManagesParticipants)
+  const isAdmin = useManagesParticipants()
   const detail = useQuery({ queryKey: participantsKeys.person(personId), queryFn: () => participantsApi.getPerson(personId) })
   const person = detail.data?.person
 

@@ -14,7 +14,7 @@ import { deleteGroup } from '../../components/RowActionsMenu/rowMenuEntries'
 import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList } from '../../api/participantsSchema'
-import { useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from './useManagesParticipants'
 import ListFormModal from './ListFormModal'
 import ListMembersModal from './ListMembersModal'
 import type { ListDialogProps } from './ListMembersModal'
@@ -104,7 +104,8 @@ function DialogView({ dialog, onClose }: Readonly<{ dialog: Dialog; onClose: () 
 
 export default function ListsTab() {
   const { t } = useTranslation('participants')
-  const isAdmin = useIsAdmin()
+  // (the scope's admin, as the engagement API decides it: a workspace's admins inside one, useManagesParticipants)
+  const isAdmin = useManagesParticipants()
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' })
   const lists = useQuery({ queryKey: participantsKeys.lists(), queryFn: participantsApi.getLists })
   const create = () => setDialog({ kind: 'form', list: null })

@@ -82,13 +82,29 @@ describe('BuildFromPrd', () => {
 
   it("is not offered inside a workspace to its editor, even one in the deployment's admins", async () => {
     adminFlag.isAdmin = true
-    routeFetchApi({ 'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }) })
+    routeFetchApi({
+      'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }),
+      'GET /me/workspaces/current': () => ({ workspace: { ...ACME, role: 'editor' } }),
+    })
     setCurrentWorkspace({ ...ACME, role: 'editor' })
     try {
       renderButton()
       await new Promise((resolve) => { setTimeout(resolve, 20) })
-      expect(fetchApi).not.toHaveBeenCalled()
+      expect(fetchApi.mock.calls.filter(([path]) => path.startsWith('/agents'))).toHaveLength(0)
       expect(screen.queryByRole('button', { name: 'Build from this PRD' })).not.toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it('is offered to a platform admin with an editor membership, as the server enters them as admin (frontend-22)', async () => {
+    adminFlag.isAdmin = false
+    routeFetchApi({ 'GET /agents': () => ({ items: [agent('ag_a', 'feature_request')] }),
+      'GET /me/workspaces/current': () => ({ workspace: { ...ACME, role: 'admin', platform_admin: true } }) })
+    setCurrentWorkspace({ ...ACME, role: 'editor' })
+    try {
+      renderButton()
+      expect(await screen.findByRole('button', { name: 'Build from this PRD' })).toBeInTheDocument()
     } finally {
       setCurrentWorkspace(null)
     }
