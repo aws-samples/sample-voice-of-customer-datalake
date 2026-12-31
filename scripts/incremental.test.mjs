@@ -193,22 +193,38 @@ function suiteTree() {
   const state = join(root, '.cache', 'incr');
   const run = join(root, '.cache', 'run');
   mkdirSync(run, { recursive: true });
-  return { root, state, run, calls: () => (existsSync(join(root, '.cache', 'calls.log')) ? readFileSync(join(root, '.cache', 'calls.log'), 'utf8').trim().split('\n') : []) };
+  return { root, state, run, calls: () => callsOf(root) };
 }
-function suite(tree, args, env = {}) {
+/** What the stand-in tool was called with, one call a line. */
+const callsOf = (root) => {
+  const log = join(root, '.cache', 'calls.log');
+  return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
+};
+/**
+ * One step's script on `tree` as validate.sh's run_step starts it: the tree now as its manifest, the state folder, a
+ * note file and a full command that only says it ran. Its exit status, output and note.
+ */
+function stepRun(tree, script, args, env) {
   const tm = join(tree.root, '.cache', 'tree-now.tsv');
   spawnSync('node', [join(HERE, 'lib', 'incremental.mjs'), 'manifest', tree.root, tm]);
-  const result = spawnSync('/bin/bash', [SUITE, ...args], {
+  const cdk = join(tree.root, 'voc-datalake');
+  const noteFile = join(tree.root, '.cache', 'note.txt');
+  const result = spawnSync('/bin/bash', [script, ...args], {
     encoding: 'utf8',
     env: {
-      PATH: process.env.PATH, HOME: process.env.HOME, ROOT: tree.root, CDK: join(tree.root, 'voc-datalake'),
-      PYTHON_BIN: join(tree.root, 'bin', 'python'), VALIDATE_PYTEST_WORKERS: '4', COVERAGE_PRUNE: '', GITHUB_SHA: '',
-      VALIDATE_RUN: tree.run, VALIDATE_STATE_DIR: tree.state, VALIDATE_STEP: 'pytest', VALIDATE_STEP_MANIFEST: tm,
-      VALIDATE_STEP_NOTE: join(tree.root, '.cache', 'note.txt'), VALIDATE_STEP_FULL_CMD: 'echo FULL-STEP', ...env,
+      PATH: process.env.PATH, HOME: process.env.HOME, ROOT: tree.root, CDK: cdk, FRONTEND: join(cdk, 'frontend'),
+      STREAM: join(cdk, 'lambda', 'stream'), VALIDATE_RUN: join(tree.root, '.cache', 'run'), VALIDATE_STATE_DIR: tree.state,
+      VALIDATE_STEP_MANIFEST: tm, VALIDATE_STEP_NOTE: noteFile, VALIDATE_STEP_FULL_CMD: 'echo FULL-STEP', ...env,
     },
   });
-  const note = existsSync(join(tree.root, '.cache', 'note.txt')) ? readFileSync(join(tree.root, '.cache', 'note.txt'), 'utf8').trim() : '';
+  const note = existsSync(noteFile) ? readFileSync(noteFile, 'utf8').trim() : '';
   return { status: result.status, out: `${result.stdout}${result.stderr}`, note };
+}
+function suite(tree, args, env = {}) {
+  return stepRun(tree, SUITE, args, {
+    PYTHON_BIN: join(tree.root, 'bin', 'python'), VALIDATE_PYTEST_WORKERS: '4', COVERAGE_PRUNE: '', GITHUB_SHA: '',
+    VALIDATE_STEP: 'pytest', ...env,
+  });
 }
 const recordNow = (tree) => record(tree.state, 'pytest', manifest(tree.root), 'run-green');
 
@@ -293,6 +309,63 @@ describe('pytest-suite.sh incremental: failed tests first, then the affected one
     assert.match(result.note, /^not judged: the shards' coverage data is not of this tree/);
     assert.equal(readFileSync(join(tree.root, '.cache/coverage/python.coverage'), 'utf8'), 'the full run\'s data\n');
     assert.equal(suite(tree, ['combine']).status, 1, 'the full gate\'s combine still refuses');
+  });
+});
+
+/**
+ * scripts/lib/vitest-incremental.sh on a git tree whose CDK suite has two specs, with a stand-in `npx` that appends
+ * its arguments to calls.log, writes the JSON report it is asked for (3 tests) and exits FAKE_RC.
+ */
+function vitestTree() {
+  const root = gitTree({
+    'voc-datalake/lib/a.ts': 'export const a = 1\n', 'voc-datalake/lib/a.test.ts': "import { a } from './a'\n",
+    'voc-datalake/lib/reads.test.ts': "readFileSync('sweeps.py')\n", 'voc-datalake/lambda/jobs/sweeps.py': 'X = 1\n',
+  });
+  write(root, {
+    'bin/npx': `#!/bin/bash\nprintf '%s\\n' "$*" >> "${root}/.cache/calls.log"\nfor a in "$@"; do case "$a" in --outputFile.json=*) printf '{"numTotalTests":3,"testResults":[]}' > "\${a#--outputFile.json=}" ;; esac; done\nexit "\${FAKE_RC:-0}"\n`,
+  });
+  chmodSync(join(root, 'bin', 'npx'), 0o755);
+  mkdirSync(join(root, '.cache', 'run'), { recursive: true });
+  const state = join(root, '.cache', 'incr');
+  record(state, 'vitest: CDK app', manifest(root), 'run-green');
+  return { root, state, calls: () => callsOf(root) };
+}
+function vitestSuite(tree, env = {}) {
+  return stepRun(tree, join(HERE, 'lib', 'vitest-incremental.sh'), ['cdk'], {
+    PATH: `${join(tree.root, 'bin')}:${process.env.PATH}`, VALIDATE_STEP: 'vitest: CDK app', VALIDATE_VITEST_TIMEOUT_MS: '30000', ...env,
+  });
+}
+
+describe('vitest-incremental.sh: failed files first, then vitest related, without coverage', () => {
+  it('stops on a failed file of the last run that still fails, without the related run', () => {
+    const tree = vitestTree();
+    const failed = join(tree.root, 'voc-datalake', 'lib', 'a.test.ts');
+    const last = join(tree.root, '.cache', 'last');
+    write(last, { 'vitest-cdk.json': JSON.stringify({ testResults: [{ name: failed, status: 'failed' }] }) });
+    const result = vitestSuite(tree, { VALIDATE_LAST_RUN: last, FAKE_RC: '1' });
+    assert.equal(result.status, 1, result.out);
+    assert.deepEqual(tree.calls().map((c) => c.split(' ').slice(0, 3).join(' ')), [`vitest run ${failed}`]);
+    assert.match(result.note, /still fail/);
+  });
+
+  it('runs vitest related on the changed source and the specs that name a changed file, files before options', () => {
+    const tree = vitestTree();
+    write(tree.root, { 'voc-datalake/lib/a.ts': 'export const a = 2\n', 'voc-datalake/lambda/jobs/sweeps.py': 'X = 2\n' });
+    const result = vitestSuite(tree);
+    assert.equal(result.status, 0, result.out);
+    const calls = tree.calls();
+    assert.equal(calls.length, 1, calls.join('\n'));
+    const cdk = join(tree.root, 'voc-datalake');
+    assert.ok(calls[0].startsWith(`vitest related ${cdk}/lib/a.ts ${cdk}/lib/reads.test.ts --run --passWithNoTests `), calls[0]);
+    assert.doesNotMatch(calls[0], /coverage/);
+    assert.equal(result.note, 'incremental — 3 tests, coverage gate not judged');
+  });
+
+  it('runs the full step after a change to a setting the whole suite reads', () => {
+    const tree = vitestTree();
+    write(tree.root, { 'voc-datalake/vitest.config.ts': 'export default {}\n' });
+    assert.match(vitestSuite(tree).out, /vitest\.config\.ts changed[\s\S]*FULL-STEP/);
+    assert.deepEqual(tree.calls(), []);
   });
 });
 
