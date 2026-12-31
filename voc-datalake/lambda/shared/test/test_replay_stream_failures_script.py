@@ -11,6 +11,7 @@ import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import MagicMock
 
 import boto3
 import pytest
@@ -185,6 +186,23 @@ def test_a_trimmed_ranges_pointer_is_kept_after_its_derived_rebuild(replay, worl
     assert len(plan.trimmed) == 1
     assert outcome.deleted_messages == 0
     assert _visible(world) == 1
+
+
+def test_a_receipt_that_ran_out_is_counted_and_the_run_goes_on_to_its_summary(replay):
+    """8.00.00 review (retention-06): rebuilds longer than the messages' hold leave receipts SQS no longer takes; each
+    is counted and left on the queue, never an uncaught error that loses the summary after the counters were written."""
+    plan = replay.Replay(ranges=[_parsed(replay, _pointer())], malformed_messages=['handle-2'])
+    sqs = MagicMock()
+    gone = ClientError({'Error': {'Code': 'MessageNotInflight', 'Message': 'not in flight'}}, 'ChangeMessageVisibility')
+    sqs.delete_message.side_effect = ClientError({'Error': {'Code': 'ReceiptHandleIsInvalid', 'Message': 'expired'}},
+                                                 'DeleteMessage')
+    sqs.change_message_visibility.side_effect = gone
+    outcome = replay.Outcome()
+
+    replay.release_messages(sqs, 'https://queue', plan, delete=True, outcome=outcome)
+
+    assert (outcome.deleted_messages, outcome.unreleased_messages) == (0, 2)
+    assert any('not released:   2' in line for line in replay.summary_lines(plan, outcome, True))
 
 
 def test_the_queue_is_found_by_its_name_or_named(replay, world):

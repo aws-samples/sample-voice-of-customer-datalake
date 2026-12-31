@@ -28,7 +28,7 @@ Usage:
 """
 import json
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,6 +38,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import rebuild_aggregates
+from botocore.exceptions import ClientError
 from retention_common import resolve_tables, table_parser
 
 from operator_common import workspace_arg
@@ -221,6 +222,9 @@ def windows(replay: Replay) -> list[tuple[Scope, tuple[str, str]]]:
 class Outcome:
     plans: list[Any] = field(default_factory=list)
     deleted_messages: int = 0
+    #: (8.00.00 review) messages whose receipt no longer held (a run longer than ``VISIBILITY_SECONDS``): left on the
+    #: queue, visible again once their hold ends, for the next run; never a crash that loses the summary
+    unreleased_messages: int = 0
     refused: str | None = None
 
 
@@ -245,13 +249,26 @@ def release_messages(sqs: Any, queue_url: str, replay: Replay, *, delete: bool, 
     trimmed = {failed.message_id for failed in replay.trimmed}
     for failed in replay.ranges:
         if delete and failed.message_id not in trimmed:
-            sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=failed.receipt_handle)
-            outcome.deleted_messages += 1
+            if _released(lambda handle=failed.receipt_handle: sqs.delete_message(
+                    QueueUrl=queue_url, ReceiptHandle=handle), outcome):
+                outcome.deleted_messages += 1
         else:
-            sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=failed.receipt_handle,
-                                          VisibilityTimeout=0)
+            _released(lambda handle=failed.receipt_handle: sqs.change_message_visibility(
+                QueueUrl=queue_url, ReceiptHandle=handle, VisibilityTimeout=0), outcome)
     for receipt_handle in replay.malformed_messages:
-        sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt_handle, VisibilityTimeout=0)
+        _released(lambda handle=receipt_handle: sqs.change_message_visibility(
+            QueueUrl=queue_url, ReceiptHandle=handle, VisibilityTimeout=0), outcome)
+
+
+def _released(call: Callable[[], object], outcome: Outcome) -> bool:
+    """One message's delete or release; a receipt SQS no longer takes (its hold ran out while the rebuilds ran:
+    ``MessageNotInflight``, ``ReceiptHandleIsInvalid``) is counted and left, so the run goes on to its summary."""
+    try:
+        call()
+    except ClientError:
+        outcome.unreleased_messages += 1
+        return False
+    return True
 
 
 def summary_lines(replay: Replay, outcome: Outcome, apply: bool) -> list[str]:
@@ -273,6 +290,9 @@ def summary_lines(replay: Replay, outcome: Outcome, apply: bool) -> list[str]:
     for plan in outcome.plans:
         lines.extend(f'    {line}' for line in rebuild_aggregates.summary_lines(plan, apply))
     lines.append(f'  queue messages deleted:        {outcome.deleted_messages}')
+    if outcome.unreleased_messages:
+        lines.append(f'  queue messages not released:   {outcome.unreleased_messages} (their hold ran out during the '
+                     'rebuilds: they are visible again; run again to delete the replayed ones)')
     return lines
 
 
