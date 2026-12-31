@@ -623,26 +623,44 @@ def _end_plan(table: Any, plan: PlanRef, sets: Mapping[str, Any], when: Iterable
     change = Change({**sets, 'updated_at': iso(now)}, allowed, remove=('holds_slot',))
     if not meta.get('holds_slot') or not meta.get('approver_sub'):
         return _apply(table, plan_key(plan), change)
+    return _end_with_slot(table, plan, change, str(meta['approver_sub']), now)
+
+
+#: How many times a plan's end and its slot's release are sent when a concurrent write to the approver's cap row (an
+#: approval taking a slot at the same moment) cancels the transaction (``TransactionConflict``) or it is throttled.
+END_ATTEMPTS: Final = 3
+
+
+def _end_with_slot(table: Any, plan: PlanRef, change: Change, approver: str, now: datetime) -> dict | None:
+    """The plan's end and its slot's release, one transaction. None when its META's status condition failed (another
+    finisher ended it); the META alone when only the slot's condition failed (8.00.00, G69: no cap row counts it, an
+    erasure deleted the row). Any other cancellation (a conflict on the cap row, a throttle) is sent again, up to
+    ``END_ATTEMPTS`` times, then a ServiceError: never a plan left ``running`` holding its slot (8.00.00 review)."""
     update, condition, names, values = _conditional(change)
-    try:
-        table.meta.client.transact_write_items(TransactItems=[
-            {'Update': {'TableName': table.name, 'Key': plan_key(plan), 'UpdateExpression': update,
-                        'ConditionExpression': condition, 'ExpressionAttributeNames': names,
-                        'ExpressionAttributeValues': values}},
-            _release_slot(table, str(meta['approver_sub']), iso(now)),
-        ])
-    except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
+    for attempt in range(1, END_ATTEMPTS + 1):
+        try:
+            table.meta.client.transact_write_items(TransactItems=[
+                {'Update': {'TableName': table.name, 'Key': plan_key(plan), 'UpdateExpression': update,
+                            'ConditionExpression': condition, 'ExpressionAttributeNames': names,
+                            'ExpressionAttributeValues': values}},
+                _release_slot(table, approver, iso(now)),
+            ])
+        except ClientError as exc:
+            if exc.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
+                raise _service_error('finish the plan', exc) from exc
+            codes = cancellation_codes(exc)
+            if codes[:1] == [CONDITION_FAILED]:
+                return None
+            if codes[1:2] == [CONDITION_FAILED]:
+                return _apply(table, plan_key(plan), change)
+            if attempt == END_ATTEMPTS:
+                raise _service_error('finish the plan', exc) from exc
+            logger.info('Plans store: the end met a concurrent write; sending it again', extra={'reasons': codes})
+        except BotoCoreError as exc:
             raise _service_error('finish the plan', exc) from exc
-        codes = cancellation_codes(exc)
-        if codes[:1] == [CONDITION_FAILED] or codes[1:2] != [CONDITION_FAILED]:
-            return None
-        # Only the slot's condition refused (8.00.00, G69): no cap row counts it (an erasure deleted the row), so the
-        # plan ends alone, its META still conditional on its status.
-        return _apply(table, plan_key(plan), change)
-    except BotoCoreError as exc:
-        raise _service_error('finish the plan', exc) from exc
-    return get_meta(table, plan)
+        else:
+            return get_meta(table, plan)
+    return None
 
 
 def finish_plan(table: Any, plan: PlanRef, status: str, *, now: datetime, summary: str) -> dict | None:

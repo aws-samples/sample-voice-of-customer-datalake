@@ -430,6 +430,36 @@ class TestEndPlan:
         logger.exception.assert_called_once_with('Plans store: finish the plan failed',
                                                  extra={'error_type': error_type})
 
+    def test_a_conflict_on_the_cap_row_is_sent_again_and_ends_the_plan(self, table: Any) -> None:
+        # review 8.00.00 agents-04: an approval taking a slot at the same moment cancels the end with
+        # ['None', 'TransactionConflict']; it was None, the plan left running and holding its slot.
+        _create(table)
+        client = table.meta.client
+        real = client.transact_write_items
+        conflict = _client_error('TransactionCanceledException', [{'Code': 'None'}, {'Code': 'TransactionConflict'}])
+        calls: list[int] = []
+
+        def once_in_conflict(**kwargs: Any) -> Any:
+            calls.append(1)
+            if len(calls) == 1:
+                raise conflict
+            return real(**kwargs)
+
+        with patch.object(client, 'transact_write_items', side_effect=once_in_conflict):
+            meta = ps.finish_plan(table, PLAN_ID, ps.PLAN_COMPLETED, now=LATER, summary='done')
+        assert len(calls) == 2
+        assert (meta or {}).get('status') == 'completed'
+        assert active_slots(table, 'user-sub') == 0
+
+    def test_a_conflict_every_time_is_a_service_error_never_none(self) -> None:
+        mocked = _mock_table()
+        mocked.get_item.return_value = {'Item': {'status': 'running', 'holds_slot': True, 'approver_sub': 'u'}}
+        mocked.meta.client.transact_write_items.side_effect = _client_error(
+            'TransactionCanceledException', [{'Code': 'None'}, {'Code': 'TransactionConflict'}])
+        with patch.object(ps, 'logger'), pytest.raises(ServiceError):
+            ps.finish_plan(mocked, 'p', ps.PLAN_FAILED, now=NOW, summary='x')
+        assert mocked.meta.client.transact_write_items.call_count == ps.END_ATTEMPTS
+
     def test_the_end_transaction_items(self) -> None:
         mocked = _mock_table()
         mocked.get_item.return_value = {'Item': {'status': 'running', 'holds_slot': True, 'approver_sub': 'u'}}
