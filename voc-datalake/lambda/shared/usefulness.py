@@ -20,8 +20,9 @@ Otherwise ``HIGH_POINTS`` or more points is ``high``, ``MEDIUM_POINTS`` or more 
 
 The cue words are read in the review's own language: ``original_text`` against the table of its detected
 ``original_language`` (the primary subtag: ``pt-BR`` reads ``pt``, ``zh-TW`` ``zh``), English when the table has no
-such language or none was detected (``CUE_FALLBACK_LANGUAGE``); a translation (``normalized_text``) is read against
-the English words too, as before 8.00.00. Length, the number and the boilerplate check read the translation when the
+such language or none was detected (``CUE_FALLBACK_LANGUAGE``); the text read before 8.00.00 (the translation,
+``normalized_text``, else the original) is read against the English words too, as before, so an untranslated review
+that mixes in English product words ("Update", "Login") keeps its point. Length, the number and the boilerplate check read the translation when the
 review has one, else the original.
 Length is script-aware: in scripts written without spaces between words (Chinese, Japanese
 kana, Thai, ...) every ``CJK_CHARS_PER_WORD`` characters count as one word and each such
@@ -273,13 +274,13 @@ def usefulness_band(
 def item_usefulness(item: Mapping[str, Any]) -> str:
     """The band of a feedback item as built or stored: its (translated) text, summary and type.
 
-    The product-term point reads the original text in its detected language and the translation in English (see
-    the module).
+    The product-term point reads the original text in its detected language and, as before 8.00.00, the translation
+    (else the original) in English (see the module), so no review rates lower than it did before the table.
     """
     dimensions = item.get('dimensions')
     feedback_type = dimensions.get(FEEDBACK_TYPE_KEY) if isinstance(dimensions, Mapping) else None
     original, translation = item.get('original_text'), item.get('normalized_text')
-    cue_texts = ((original, item.get('original_language')), (translation, CUE_FALLBACK_LANGUAGE))
+    cue_texts = ((original, item.get('original_language')), (translation or original, CUE_FALLBACK_LANGUAGE))
     return usefulness_band(translation or original, problem_summary=item.get('problem_summary'),
                            feedback_type=feedback_type, cue_texts=cue_texts)
 

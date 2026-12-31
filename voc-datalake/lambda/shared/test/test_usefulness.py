@@ -252,6 +252,13 @@ class TestItem:
         assert item_usefulness({**item, 'original_text': 'Mi reembolso nunca llegó a mi cuenta'}) == 'medium'
         assert item_usefulness({**item, 'normalized_text': 'My refund never reached my account'}) == 'medium'
 
+    def test_an_untranslated_review_keeps_the_english_words_it_mixes_in(self):
+        # (docs-04) Before 8.00.00 an untranslated original was read with the English words: "Update" and "Login" in a
+        # German review earned the point. The German table has neither, so the English one still reads the original.
+        item = {'original_text': 'Seit dem Update geht der Login nicht mehr', 'original_language': 'de'}
+        assert item_usefulness(item) == item_usefulness({**item, 'original_language': 'en'})
+        assert item_usefulness(item) != 'low'
+
     def test_a_translation_is_never_read_with_the_original_language_words(self):
         # A Spanish cue word in the (English) translation earns nothing: the translation reads the English words.
         item = {'original_text': 'La gente siempre fue muy amable conmigo', 'original_language': 'es',

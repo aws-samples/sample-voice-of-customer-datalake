@@ -38,8 +38,9 @@ French, Japanese, Korean, Polish, Portuguese, Chinese), each written in that lan
   holds simplified and traditional forms);
 - the English list when the detected language has no list of its own, or none was detected
   (`CUE_FALLBACK_LANGUAGE`);
-- and, when the review has a translation (`normalized_text`, stored for a review in another language than the
-  deployment's), the translation with the English list too, as before 8.00.00.
+- and the English list, as before 8.00.00, on the translation when the review has one (`normalized_text`, stored for
+  a review in another language than the deployment's), else on the original, so an untranslated review that mixes in
+  English product words ("Update", "Login") keeps its point.
 
 Either match earns the point, so no review rates lower than it did before the table. In German, French, Polish,
 Portuguese and Spanish a cue must start a word (`pago` matches `pagos`, not `apago`); in Japanese, Chinese and
