@@ -1298,6 +1298,16 @@ class TestRound2:
         notes = [{'author': f'Rae <{REVIEWER.upper()}>'}, {'author': 'Ada'}]
         assert eraser._research_notes(notes) == [{'author': comments.TEAM_MEMBER_NAME}, {'author': 'Ada'}]
 
+    def test_another_address_that_contains_the_erased_one_is_never_matched(self, aws):
+        """8.00.00 review (retention-04): the shared boundary rule, not a substring: erasing ``rae@partner.example``
+        leaves a note by ``jrae@partner.example`` or ``rae@partner.example.au``, and a file or library item naming only
+        them is not listed (its workspace's exports stay open)."""
+        eraser = project_people.ProjectPeopleEraser(_run(), _tables(aws), REVIEWER, aws['s3'], BUCKET)
+        notes = [{'author': f'j{REVIEWER}'}, {'author': f'{REVIEWER}.au'}]
+        assert eraser._research_notes(notes) is None
+        aws['s3'].put_object(Bucket=BUCKET, Key='ws/x/other.txt', Body=f'Ask j{REVIEWER} or {REVIEWER}.au'.encode())
+        assert eraser._holds_address('ws/x/other.txt') is False
+
     def test_a_long_address_cut_to_the_name_length_still_matches(self, aws):
         long_address = 'r' * 130 + '@partner.example'
         eraser = project_people.ProjectPeopleEraser(_run(), _tables(aws), long_address)

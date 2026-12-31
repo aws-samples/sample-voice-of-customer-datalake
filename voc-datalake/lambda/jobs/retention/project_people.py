@@ -689,7 +689,7 @@ class ProjectPeopleEraser:
             workspaces.count(self._run, MALFORMED_ID_COUNTER)
             return
         original = library_original_key(item_id, workspace=scope)
-        if any(self._wanted in value.casefold() for name in LISTED_FIELDS['library_item']
+        if any(self._text.holds(value) for name in LISTED_FIELDS['library_item']
                for value in _texts_of(row.get(name))):
             self._holds_it(scope, original)
             return
@@ -881,7 +881,7 @@ class ProjectPeopleEraser:
         if len(data) > MAX_TEXT_BYTES:
             return None
         text = decoded_text(data)
-        return None if text is None else self._wanted in text.casefold()
+        return None if text is None else self._text.holds(text)
 
     # ── What each attribute loses (None: nothing of the person's in it) ───────────────────────────────────────
 
@@ -964,12 +964,13 @@ class ProjectPeopleEraser:
         return None
 
     def _research_notes(self, value: object) -> object:
-        """A persona's research notes, each whose free-text ``author`` holds the address anywhere (``casefold``, a
-        name around it too: "Rae <rae@…>") replaced whole by ``TEAM_MEMBER_NAME``; None when none does."""
+        """A persona's research notes, each whose free-text ``author`` holds the address as the shared rule finds it
+        (``LiteralRedactor.holds``: any case, a name around it too, "Rae <rae@…>", never ``jan@…`` or ``…@x.com.au``;
+        8.00.00 review) replaced whole by ``TEAM_MEMBER_NAME``; None when none does."""
         if not isinstance(value, list):
             return None
         hit = [isinstance(note, Mapping) and isinstance(note.get('author'), str)
-               and self._wanted in str(note['author']).casefold() for note in value]
+               and self._text.holds(note['author']) for note in value]
         if not any(hit):
             return None
         return [{**note, 'author': TEAM_MEMBER_NAME} if matched else note for note, matched in zip(value, hit,
