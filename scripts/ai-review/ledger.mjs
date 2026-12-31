@@ -130,16 +130,30 @@ const citesFix = (note, verify) => {
 
 /**
  * A verifier of cited fixes that asks git (`run(args)` → stdout, or null when git fails: review.mjs `git` bound to
- * the repository): the SHA names a commit (`git cat-file -e <sha>^{commit}`) that is in `head`'s history (a fix of
- * this pull request, not any commit of the repository), the path is a file at that commit, and the line is one of
- * its lines (`git cat-file -p <sha>:<path>`). Each (sha, path) is read once per round.
+ * the repository): the SHA names a commit (`git cat-file -e <sha>^{commit}`) of this pull request, in `base..head`
+ * (an ancestor of `head` and not of `base`, the merge base: every commit already on the base branch is an ancestor
+ * of `head` too, so `head`'s history alone admitted any old commit), the commit changed the path
+ * (`git diff-tree --no-commit-id --name-only -r <sha>`: a file it did not touch is no evidence of its fix), and the
+ * line is one of the file's lines at that commit (`git cat-file -p <sha>:<path>`). Each (sha, path) is read once per
+ * round, each commit's changed files once.
  */
-export function fixVerifier(run, head) {
+export function fixVerifier(run, head, base) {
   const lines = new Map()
+  const changed = new Map()
+  const changedBy = (sha) => {
+    if (!changed.has(sha)) {
+      const names = run(['diff-tree', '--no-commit-id', '--name-only', '-r', sha])
+      changed.set(sha, new Set(names === null ? [] : names.split('\n').filter(Boolean)))
+    }
+    return changed.get(sha)
+  }
+  const inPullRequest = (sha) => run(['cat-file', '-e', `${sha}^{commit}`]) !== null
+    && run(['merge-base', '--is-ancestor', sha, head]) !== null
+    && run(['merge-base', '--is-ancestor', sha, base]) === null
   const linesAt = (sha, path) => {
     const key = `${sha}:${path}`
     if (!lines.has(key)) {
-      const inPr = run(['cat-file', '-e', `${sha}^{commit}`]) !== null && run(['merge-base', '--is-ancestor', sha, head]) !== null
+      const inPr = inPullRequest(sha) && changedBy(sha).has(path)
       const content = inPr ? run(['cat-file', '-p', `${sha}:${path}`]) : null
       lines.set(key, content === null ? 0 : content.split('\n').length - (content.endsWith('\n') ? 1 : 0))
     }

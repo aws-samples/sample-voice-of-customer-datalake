@@ -111,22 +111,30 @@ test('the verdict follows what is open now: a resolved blocker clears it, an ope
 
 test('a fix citation is checked against git: a commit in the pull request, and a line its file has there', () => {
   const FIX = '1a2b3c4'
-  // A fake git: one commit of the pull request (FIX), one elsewhere (9f8e7d6), a.mjs of three lines at FIX.
+  // A fake git: one commit of the pull request (FIX, which changed a.mjs), one elsewhere (9f8e7d6), one already on the
+  // base branch (5e6f7a8, an ancestor of the head too, as every base commit is), a.mjs of three lines at each.
+  const MAIN = '5e6f7a8'
   const asked = []
   const run = (args) => {
     asked.push(args.join(' '))
-    if (args[0] === 'cat-file' && args[1] === '-e') return ['1a2b3c4^{commit}', '9f8e7d6^{commit}'].includes(args[2]) ? '' : null
-    if (args[0] === 'merge-base') return args[2] === FIX && args[3] === 'refs/pr/head' ? '' : null
-    if (args[0] === 'cat-file' && args[1] === '-p') return args[2] === `${FIX}:a.mjs` ? 'one\ntwo\nthree\n' : null
+    if (args[0] === 'cat-file' && args[1] === '-e') return [`${FIX}^{commit}`, '9f8e7d6^{commit}', `${MAIN}^{commit}`].includes(args[2]) ? '' : null
+    if (args[0] === 'merge-base' && args[3] === 'refs/pr/head') return [FIX, MAIN].includes(args[2]) ? '' : null
+    if (args[0] === 'merge-base' && args[3] === 'base0') return args[2] === MAIN ? '' : null
+    if (args[0] === 'diff-tree') return [FIX, MAIN].includes(args[4]) ? 'a.mjs\n' : null
+    if (args[0] === 'cat-file' && args[1] === '-p') return [`${FIX}:a.mjs`, `${FIX}:other.mjs`, `${MAIN}:a.mjs`].includes(args[2]) ? 'one\ntwo\nthree\n' : null
     return null
   }
-  const verify = fixVerifier(run, 'refs/pr/head')
+  const verify = fixVerifier(run, 'refs/pr/head', 'base0')
   assert.deepEqual(citedFixes(`fixed in ${FIX} ./a.mjs:3 and b.ts:9`), [{ sha: FIX, path: 'a.mjs', line: 3 }, { sha: FIX, path: 'b.ts', line: 9 }])
   assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 3 }), true)
   assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 4 }), false, 'past the last line')
   assert.equal(verify({ sha: FIX, path: 'a.mjs', line: 0 }), false)
   assert.equal(verify({ sha: FIX, path: 'gone.mjs', line: 1 }), false, 'a file the commit does not have')
   assert.equal(verify({ sha: '9f8e7d6', path: 'a.mjs', line: 1 }), false, 'a commit outside the pull request')
+  // (tooling-01) A commit already on the base branch is in the head's history too, and a file the fix commit did not
+  // change proves nothing about its fix.
+  assert.equal(verify({ sha: MAIN, path: 'a.mjs', line: 1 }), false, 'a commit of the base branch')
+  assert.equal(verify({ sha: FIX, path: 'other.mjs', line: 1 }), false, 'a file the commit did not change')
   assert.equal(verify({ sha: '20261108', path: 'a.mjs', line: 1 }), false, 'a date shaped like a SHA')
   assert.equal(asked.filter((line) => line === `cat-file -p ${FIX}:a.mjs`).length, 1, 'each file read once a round')
 

@@ -267,8 +267,9 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ca
   // The STATUS lines are read from the raw answer; the comment shows the answer without them (they are in the recap).
   // The people who commented (bots and the reviewers' own comments left out): a blocker answered as ANSWERED must name one.
   const repliers = [...issueComments, ...readComments(readJson(options.reviewComments))].filter((c) => !c.isBot).map((c) => c.login)
-  // A blocker RESOLVED must cite a commit of this pull request and a line its file has at that commit (git cat-file).
-  const verifyFix = fixVerifier((args) => git(options.repo, args), head)
+  // A blocker RESOLVED must cite a commit of this pull request (in base..head), a file it changed and a line that file
+  // has at that commit (git cat-file).
+  const verifyFix = fixVerifier((args) => git(options.repo, args), head, base)
   const { ledger: next, recap } = advanceLedger(ledger, results.map((r) => (r.error ? r : { ...r, output: r.raw })), { repliers, verifyFix })
   // A pass moves its resume point only when it reviewed this head to the end (no failure, no cut answer).
   // A cut DIFF still moves it: the cut is permanent (the same prefix would be cut again every round, and the pass would
