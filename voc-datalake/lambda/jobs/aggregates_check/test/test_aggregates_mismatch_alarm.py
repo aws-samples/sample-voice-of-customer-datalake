@@ -22,8 +22,10 @@ def test_no_alarm_unless_cdk_names_the_check():
 
 def test_one_alarm_on_any_mismatch_by_the_checks_service():
     alarm = _alarms({**TARGETS, 'OPS_ALERTS_AGGREGATES_CHECK_SERVICE': SERVICE})[SLUG]
+    # 8.00.00 review (metrics-feedback-06): this deployment's alone, never another's of the same service name
     assert (alarm['Namespace'], alarm['MetricName'], alarm['Dimensions']) == (
-        'VoC', 'AggregatesMismatch', [{'Name': 'service', 'Value': SERVICE}])
+        'VoC', 'AggregatesMismatch', [{'Name': 'Deployment', 'Value': ops_alerts.deployment_of(TARGETS)},
+                                      {'Name': 'service', 'Value': SERVICE}])
     assert (alarm['Statistic'], alarm['Threshold'], alarm['ComparisonOperator'], alarm['TreatMissingData']) == (
         'Sum', 0, 'GreaterThanThreshold', 'notBreaching')
     assert 'rebuild_aggregates.py' in alarm['AlarmDescription']
@@ -36,7 +38,8 @@ def test_the_check_prints_the_metric_the_alarm_reads(capsys: pytest.CaptureFixtu
     aggregates_check.emit_mismatches(SERVICE, 3)
     line = json.loads(capsys.readouterr().out.strip())
     assert line['service'] == SERVICE
+    assert line['Deployment'] == ops_alerts.deployment_of()
     assert line['AggregatesMismatch'] == 3
     metric = line['_aws']['CloudWatchMetrics'][0]
     assert (metric['Namespace'], metric['Dimensions'], metric['Metrics']) == (
-        'VoC', [['service']], [{'Name': 'AggregatesMismatch', 'Unit': 'Count'}])
+        'VoC', [['Deployment', 'service']], [{'Name': 'AggregatesMismatch', 'Unit': 'Count'}])

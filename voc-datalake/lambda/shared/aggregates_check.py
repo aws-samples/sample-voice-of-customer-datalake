@@ -28,6 +28,7 @@ from typing import Any, Final
 from shared.aggregates_recount import Mismatch
 from shared.dynamo_values import as_count
 from shared.ingest_tables import table_view
+from shared.model_pick import DEPLOYMENT_DIMENSION, deployment_of
 from shared.ops_alerts import AGGREGATES_CHECK_METRICS_NAMESPACE, AGGREGATES_MISMATCH_METRIC
 from shared.ws_repo import WorkspaceScope
 
@@ -132,9 +133,11 @@ def result_view(item: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def emit_mismatches(service: str, count: int) -> None:
-    """One EMF line: ``AggregatesMismatch`` = ``count`` by ``service`` (the alarm's dimension)."""
-    metric = {'Namespace': AGGREGATES_CHECK_METRICS_NAMESPACE, 'Dimensions': [['service']],
+    """One EMF line: ``AggregatesMismatch`` = ``count`` by this deployment and ``service`` (the alarm's dimensions;
+    8.00.00 review: two deployments in one account and region never page each other)."""
+    metric = {'Namespace': AGGREGATES_CHECK_METRICS_NAMESPACE, 'Dimensions': [[DEPLOYMENT_DIMENSION, 'service']],
               'Metrics': [{'Name': AGGREGATES_MISMATCH_METRIC, 'Unit': 'Count'}]}
     sys.stdout.write(json.dumps({'_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [metric]},
-                                 'service': service, AGGREGATES_MISMATCH_METRIC: count}) + '\n')
+                                 DEPLOYMENT_DIMENSION: deployment_of(), 'service': service,
+                                 AGGREGATES_MISMATCH_METRIC: count}) + '\n')
     sys.stdout.flush()

@@ -566,8 +566,8 @@ compares the result with the stored counter rows. **It never rewrites a counter.
   rebuild that day from Administration, or `rebuild_aggregates.py --from D --to D [--workspace ws_…]
   --apply`, after [replaying discarded stream ranges](#replaying-discarded-stream-ranges) when
   `voc-aggregator-stream-failures` holds messages.
-- **The metric.** Every invocation prints `AggregatesMismatch` (namespace `VoC`, by `service`
-  `voc-aggregates-check`), how many counters disagreed, 0 included. Its CloudWatch alarm
+- **The metric.** Every invocation prints `AggregatesMismatch` (namespace `VoC`, by `Deployment` and
+  `service` `voc-aggregates-check`, so two deployments in one account and Region never page each other), how many counters disagreed, 0 included. Its CloudWatch alarm
   (`aggregates-mismatch`, Sum above 0 in five minutes) exists only while alerting is on
   (Administration → System → Logs → Alerts, `lambda/shared/ops_alerts.py`), like every runtime alarm.
 - **Bounded and resumable.** A scope whose row of the day is already there is skipped; before its time

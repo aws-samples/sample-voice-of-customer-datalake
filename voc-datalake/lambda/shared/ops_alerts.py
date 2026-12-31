@@ -512,8 +512,8 @@ def _aggregates_mismatch_alarm(targets: AlertTargets) -> dict[str, Any]:
                    'voc-aggregator-stream-failures first with scripts/retention/replay_stream_failures.py.')
     return {
         **_base(targets, 'aggregates-mismatch', description),
-        **_single_metric(AGGREGATES_CHECK_METRICS_NAMESPACE, AGGREGATES_MISMATCH_METRIC,
-                         ('service', targets.aggregates_check_service), 'Sum'),
+        **_service_metric(targets, AGGREGATES_CHECK_METRICS_NAMESPACE, AGGREGATES_MISMATCH_METRIC,
+                          targets.aggregates_check_service),
         **_ANY_IN_ONE_PERIOD,
     }
 
