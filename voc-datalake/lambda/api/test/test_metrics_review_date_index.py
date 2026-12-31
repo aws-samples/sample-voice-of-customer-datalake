@@ -4,6 +4,7 @@ walk the import days until then (8.00.00; metrics_handler.py ``_review_index_row
 The data helpers are called directly, deployment-wide (``deployment_wide_metrics_request``); the index read and the
 day walk are stand-ins, so each case says which one ran and with what.
 """
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
@@ -14,8 +15,10 @@ from shared.item_filters import NO_ITEM_FILTERS, parse_item_filters
 
 pytestmark = pytest.mark.usefixtures('deployment_wide_metrics_request')
 
+#: Today's review (a fixed date falls out of the 30-day window as the calendar moves on).
+TODAY = datetime.now(UTC).strftime('%Y-%m-%d')
 REVIEW_ROW = {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'feedback_id': 'f1', 'source_platform': 'web',
-              'date': '2026-12-01', 'source_created_at': '2026-12-01T08:00:00Z'}
+              'date': TODAY, 'source_created_at': f'{TODAY}T00:00:00Z'}
 
 
 #: What the index read answers by default: the one review row, the window complete.
