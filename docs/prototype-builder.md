@@ -544,8 +544,8 @@ tester typed.
 The project's documents list (`frontend/src/pages/ProjectDetail/DocumentList.tsx`) groups its documents in four
 sections, always in this order:
 
-1. **PRD** (`prd`)
-2. **PR/FAQ** (`prfaq`)
+1. **PR/FAQ** (`prfaq`)
+2. **PRD** (`prd`)
 3. **Prototypes** (`prototype`)
 4. **Documents**: everything else (`research` reports, `custom` documents, `product_report`s, `decision`
    records, saved `focus_group`s, the Validate step's `validation_plan`, `validation_run` and `validation_report`,

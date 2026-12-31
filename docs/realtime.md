@@ -171,21 +171,3 @@ grant and no function sees as they land, so nothing announces them.
 A notice reaches one person: the run's starter, the listing's asker, a job's starter. Another administrator watching
 the same run, export or reference keeps the poll as without push (the run monitor's) or at the 10 s fallback (the job
 views').
-
-## Cost
-
-Pay per use, no fixed monthly cost (TENETS.md, tenet 7): about $1.00 per million Event API operations
-(each publish, each delivered message, each connect) and $0.08 per million connection minutes
-([AppSync pricing](https://aws.amazon.com/appsync/pricing/)). One signed-in tab open for an 8-hour day is 480
-connection minutes. Managed policies cost nothing. Nothing here is listed in
-`OPT_IN_FIXED_COSTS` (`voc-datalake/lib/test-support/fixed-cost-rules.ts`), and
-`lib/stacks/core-realtime.test.ts` checks VocCoreStack carries no fixed-cost resource.
-
-## Not covered yet
-
-Design references (Knowledge → Company → Design system, `pages/Company/DesignSystemSection.tsx`) still only poll
-every 5 s while one is read: the capture worker (VocIngestionStack) records no starter, so wiring it needs the
-settings route to pass one, the worker to publish and a dedicated grant.
-
-A workspace's export card (`pages/WorkspaceSettings/WorkspaceExportCard.tsx`) polls every 5 s while an export runs;
-it does not listen for the `workspace_export` notice its worker sends.

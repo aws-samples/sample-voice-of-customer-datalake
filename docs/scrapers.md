@@ -245,13 +245,14 @@ the webscraper plugin ([multi-workspace.md](multi-workspace.md)).
 ### Time limit
 
 A run stops starting new pages 90 seconds before the ingestor's 300-second timeout, so it ends itself with its
-reviews sent. Between pages it waits 2–5 seconds. A scraper it stops in records "stopped before the time limit" in
-its run's errors and keeps its place: its next scheduled run resumes at that page, unless its URL list changed. The
-scrapers after it wait for the next tick.
+reviews sent. Between pages it waits 2–5 seconds. A scraper it stops in keeps its place: its next run reads the first page
+again (the newest on a listing), then goes on from the stored page, unless its URL list changed. A manual **Run now**
+also records "stopped before the time limit" in its run's errors; a scheduled run has no run row, so its cut shows in
+the logs only. The scrapers after it wait for the next tick.
 
 ## Run Status
 
-Each run is recorded in `voc-aggregates` (`SCRAPER_RUN#<scraper id>`; `WS#{ws}#SCRAPER_RUN#<scraper id>` for a run
+Each manual run (**Run now**) is recorded in `voc-aggregates` (`SCRAPER_RUN#<scraper id>`; `WS#{ws}#SCRAPER_RUN#<scraper id>` for a run
 in a workspace, [multi-workspace.md](multi-workspace.md)). The card shows the last run's date and its
 pages and reviews; `GET /scrapers` adds each scraper's `last_run` time; `GET /scrapers/{id}/status` returns the
 latest run (`execution_id`, `started_at`, `completed_at`), with stored errors redacted:
