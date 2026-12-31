@@ -16,8 +16,15 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { RADAR_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { ATTRIBUTE_READ_CONDITION_SHAPE, ONE_WORKSPACE } from '../test-support/iam-conditions';
+import { LEGACY_GUARD_MOVE_ATTRIBUTES } from '../utils/radar-brand-guard-grants';
 
 const LikeSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) });
+/** A legacy guard's move (`grantBrandGuardWrite`): its partition, its attributes, nothing returned. */
+const MoveSchema = z.object({
+  'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }),
+  'ForAllValues:StringEquals': z.object({ 'dynamodb:Attributes': z.array(z.string()) }),
+  StringEqualsIfExists: z.object({ 'dynamodb:ReturnValues': z.literal('NONE') }),
+}).strict();
 const EqualsSchema = z.object({
   'ForAllValues:StringEquals': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }),
 });
@@ -49,25 +56,37 @@ describe('the Radar API in a workspace', () => {
     expectRequestWorkspace(apiTemplate(), 'RadarLambdaRole', RADAR_API_FUNCTION_BASE_NAME);
   });
 
-  it("writes the brand guard only in one workspace id's config partition of voc-aggregates (G225)", () => {
+  it("writes the brand guard only in one workspace id's guard partition of voc-aggregates (G225, cdk-08)", () => {
     const onAggregates = statements().filter((s) => s.resource.includes('Aggregates')
       && s.actions.some((action) => ['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'].includes(action)));
     expect(onAggregates.map((s) => [s.actions,
       LikeSchema.parse(s.condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']]))
-      .toStrictEqual([[['dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]],
+      .toStrictEqual([[['dynamodb:PutItem'], [`WS#${ONE_WORKSPACE}#RADAR_BRAND_GUARD`]],
+        // The config rows it read, checked in the save's transaction: no write that could replace a list.
+        [['dynamodb:ConditionCheckItem'], [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]],
         // (8.00.00, G139) and a write's audit row, the put alone (lib/utils/write-audit-grants.ts).
         [['dynamodb:PutItem'], ['AUDIT#write#*']]]);
+  });
+
+  it("moves a legacy guard by its moved_at alone, in one workspace id's config partition (cdk-08 #3)", () => {
+    const moves = statements()
+      .filter((s) => s.resource.includes('Aggregates') && s.actions.includes('dynamodb:UpdateItem'));
+    expect(moves.map((s) => [s.actions, MoveSchema.parse(s.condition)])).toStrictEqual([[['dynamodb:UpdateItem'], {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': LEGACY_GUARD_MOVE_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    }]]);
   });
 });
 
 describe("a workspace's source saves check the brand guard (G225)", () => {
   it.each(['IntegrationsLambdaRole', 'ScrapersLambdaRole'])(
-    '%s holds ConditionCheckItem on one workspace id\'s config partition', (role) => {
+    '%s holds ConditionCheckItem on one workspace id\'s guard and config partitions (a legacy guard there)', (role) => {
       const checks = policyStatementsOf(apiTemplate(), role)
         .filter((s) => s.resource.includes('Aggregates') && s.actions.length === 1
           && s.actions[0] === 'dynamodb:ConditionCheckItem');
       expect(checks.map((s) => LikeSchema.parse(s.condition)['ForAllValues:StringLike']['dynamodb:LeadingKeys']))
-        .toStrictEqual([[`WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]]);
+        .toStrictEqual([[`WS#${ONE_WORKSPACE}#RADAR_BRAND_GUARD`, `WS#${ONE_WORKSPACE}#PLUGIN_CONFIG`]]);
     });
 });
 

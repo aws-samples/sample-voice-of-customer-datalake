@@ -49,7 +49,9 @@ describe('the engineering runs\' scope rows (8.00.00)', () => {
   it('lets the runtime put and read them, and Query and delete in the registry alone (its one delete statement)', () => {
     expect(runScopeGrants('EngineeringSupervisorRole').sort((a, b) => byCodeUnit(a[0].join(), b[0].join())))
       .toStrictEqual([
-        [['dynamodb:DeleteItem'], [expect.stringMatching(/#RUNS$/), 'RUN_SCOPES']],
+        // A run's list row under each scope an engineering grant names (lib/utils/engineering-partitions.ts: the
+        // deployment's `default` and one workspace id, never `WS#*#RUNS`).
+        [['dynamodb:DeleteItem'], ['WS#default#RUNS', `WS#${ONE_WORKSPACE}#RUNS`, 'RUN_SCOPES']],
         [['dynamodb:GetItem', 'dynamodb:PutItem'], ['RUN_SCOPE#*', 'RUN_SCOPES']],
         [['dynamodb:Query'], ['RUN_SCOPES']],
       ]);

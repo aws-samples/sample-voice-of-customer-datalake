@@ -81,8 +81,17 @@ describe('voc-settings-api resolves the workspace of a request', () => {
       .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow')
       .map((statement) => ({ actions: statementActions(statement), condition: statement.Condition }));
     expect(allows).toStrictEqual([
+      // The membership reads, held to the resolver's projections (8.00.00 review, 7d75e223a: never a member's email
+      // or name; lambda/shared/workspace.py MEMBER_READ_ATTRIBUTES and META_READ_ATTRIBUTES).
+      { actions: ['dynamodb:GetItem'], condition: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status', 'name', 'slug'] },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        Null: { 'dynamodb:Attributes': 'false' },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      } },
+      // The audit read-back compares the whole row, on its own statement.
       { actions: ['dynamodb:GetItem'],
-        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*', WORKSPACE_AUDIT_PARTITION] } } },
+        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AUDIT_PARTITION] } } },
       { actions: ['dynamodb:PutItem'],
         condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_AUDIT_PARTITION] } } },
       // M3's freeze row, its keys only (M3-2, 7.551.00): every API attaching this policy refuses a deployment write
