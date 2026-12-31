@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import moto
 import pytest
+from botocore.exceptions import ClientError
 
 from shared.product_sources import UNTRUSTED_DOC_NOTICE
 from shared.test.moto_tables import create_pk_sk_table
@@ -37,16 +38,21 @@ def fenced_block(text: str) -> tuple[str, str]:
 
 
 class FakeS3:
-    """``get_object`` over a dict of key → bytes (a missing key raises KeyError: no test reads one)."""
+    """``get_object`` over a dict of key → bytes (a missing key raises KeyError: no test reads one by mistake). A key
+    in ``gone`` answers as S3 answers the document generator's role (no ``s3:ListBucket``) for a deleted object: 403
+    ``AccessDenied``."""
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
         self.reads: list[str] = []
+        self.gone: set[str] = set()
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
         if Bucket != 'raw-bucket':
             raise KeyError(Bucket)
         self.reads.append(Key)
+        if Key in self.gone:
+            raise ClientError({'Error': {'Code': 'AccessDenied', 'Message': 'Access Denied'}}, 'GetObject')
         return {'Body': io.BytesIO(self.objects[Key])}
 
 

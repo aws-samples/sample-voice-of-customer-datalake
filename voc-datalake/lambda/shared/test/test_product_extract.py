@@ -234,6 +234,17 @@ class TestTheSources:
         assert [source['doc_id'] for source in proposal['sources']] == [f'doc{index}' for index in range(6)]
         assert proposal['skipped_sources'] == [{'doc_id': 'doc6', 'name': 'doc6.md', 'kind': 'file'}]
 
+    def test_a_source_deleted_while_the_extract_runs_is_skipped_never_the_extract_failed(self, world):
+        # review 8.00.00 documents-08: a source deleted after the rows were read (every version of its objects gone)
+        # failed the whole extract, its attempt already counted against the limits.
+        world.source('kept')
+        deleted = world.source('deleted', created_at='2026-11-02T00:00:00+00:00')
+        world.s3.gone.add(deleted['s3_extracted_key'])
+        _run(world)
+        [proposal] = _proposals(world)
+        assert [source['doc_id'] for source in proposal['sources']] == ['kept']
+        assert proposal['skipped_sources'] == [{'doc_id': 'deleted', 'name': 'deleted.md', 'kind': 'file'}]
+
     def test_an_image_is_sent_itself_never_its_description(self, world):
         world.source('shot', text='A design description', content_type='image/png', image=PNG)
         _result, ask = _run(world)

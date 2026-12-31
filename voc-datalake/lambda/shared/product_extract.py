@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared.aws import is_unlisted_missing_s3_object
 from shared.exceptions import ApiError, ValidationError
 from shared.image_limits import IMAGE_CONTENT_TYPE_EXTENSIONS, MAX_IMAGE_BYTES, converse_image_format
 from shared.jobs import JobContext
@@ -197,8 +198,18 @@ def _ready_rows(table: Any, project_id: str, *, workspace: WorkspaceScope | None
     return sorted(ready_sources(table, project_id, workspace=workspace), key=order)
 
 
-def _read(s3: Any, bucket: str, key: str, limit: int) -> bytes:
-    return s3.get_object(Bucket=bucket, Key=key)['Body'].read(limit + 1)
+def _read(s3: Any, bucket: str, key: str, limit: int) -> bytes | None:
+    """A source's object, at most ``limit + 1`` bytes; None when it is gone (8.00.00 review: a source deleted while
+    the extract runs, its every version removed, is skipped as any source that could not be sent, never the whole
+    extract failed). The role reads these keys with no ``s3:ListBucket``, so a missing one is a denial
+    (``is_unlisted_missing_s3_object``)."""
+    try:
+        return s3.get_object(Bucket=bucket, Key=key)['Body'].read(limit + 1)
+    except ClientError as error:
+        if not is_unlisted_missing_s3_object(error):
+            raise
+        logger.info('Product extract: a source is gone; skipped')
+        return None
 
 
 def _paged(text: str) -> tuple[str, int | None]:
@@ -232,7 +243,7 @@ def _image_source(row: Mapping[str, Any], base: Source, budget: _Budget, s3: Any
     if image_format is None or ext is None or not base.doc_id or budget.images < 1:
         return None
     data = _read(s3, bucket, product_doc_raw_key(project_id, base.doc_id, ext, workspace=workspace), MAX_IMAGE_BYTES)
-    if len(data) > MAX_IMAGE_BYTES or len(data) > budget.image_bytes or not data:
+    if data is None or len(data) > MAX_IMAGE_BYTES or len(data) > budget.image_bytes or not data:
         return None
     budget.images -= 1
     budget.image_bytes -= len(data)
@@ -245,6 +256,8 @@ def _text_source(_row: Mapping[str, Any], base: Source, budget: _Budget, s3: Any
     if not base.doc_id or budget.chars < MIN_PART_CHARS:
         return None
     data = _read(s3, bucket, product_doc_extracted_key(project_id, base.doc_id, workspace=workspace), _MAX_SOURCE_BYTES)
+    if data is None:
+        return None
     text, pages = _paged(data[:_MAX_SOURCE_BYTES].decode('utf-8', errors='ignore'))
     room = min(MAX_SOURCE_CHARS, budget.chars)
     cut = len(text) > room or len(data) > _MAX_SOURCE_BYTES
