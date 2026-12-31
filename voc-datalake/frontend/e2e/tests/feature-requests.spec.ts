@@ -102,6 +102,12 @@ async function addSupport(detail: Locator): Promise<void> {
 /** A request's status badge (StatusBadge's `fr-status-badge`) inside `scope`: the detail dialog or a card. */
 const statusBadge = (scope: Locator): Locator => scope.getByTestId('fr-status-badge')
 
+/** The detail's two supporter controls: "+1 with my customer", or "Edit my +1" once the viewer supports it. */
+const supportControls = (detail: Locator): { plusOne: Locator; editMine: Locator } => ({
+  plusOne: detail.getByRole('button', { name: '+1 with my customer' }).first(),
+  editMine: detail.getByRole('button', { name: 'Edit my +1' }).first(),
+})
+
 /** The `<dd>` beside a totals term inside `scope`. */
 const figure = (scope: Locator, term: string): Locator =>
   scope.locator('dt', { hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
@@ -144,8 +150,7 @@ test.describe('feature requests: the in-app board', () => {
       // mock's admin@example.com) is offered "Edit my +1", never a second "+1" (the API refuses it with 409); the
       // second customer's +1 then comes from e2e-user (on the mock: apiCall's `x-mock-board-viewer: user`).
       // A viewer without an email is not matched to the reporter row and +1s here.
-      const plusOne = detail.getByRole('button', { name: '+1 with my customer' }).first()
-      const editMine = detail.getByRole('button', { name: 'Edit my +1' }).first()
+      const { plusOne, editMine } = supportControls(detail)
       await expect(plusOne.or(editMine).first()).toBeVisible()
       if (await plusOne.isVisible()) {
         const added = page.waitForResponse((res) => isApi(res, 'POST', /\/feature-requests\/[^/]+\/supports$/))
@@ -247,7 +252,10 @@ test.describe('feature requests: the in-app board', () => {
       await openBoard(page, id)
       const detail = dialogNamed(page, title)
       await expect(detail).toBeVisible()
-      await expect(detail.getByRole('button', { name: '+1 with my customer' })).toBeVisible()
+      // The newest request is often this run's own, which the admin test has e2e-user +1 (fr-02): then e2e-user is
+      // offered "Edit my +1" instead of a second "+1". Either way a supporter's control shows, and no admin one.
+      const { plusOne, editMine } = supportControls(detail)
+      await expect(plusOne.or(editMine).first()).toBeVisible()
       await expect(detail.getByRole('region', { name: 'Admin' })).toHaveCount(0)
       await expect(detail.getByRole('button', { name: 'Delete request' })).toHaveCount(0)
       await expect(detail.getByRole('region', { name: 'Promote to project' })).toHaveCount(0)
