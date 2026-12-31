@@ -103,7 +103,9 @@ def sweep_row(scope: WorkspaceScope | None, kind: str, entries: Sequence[Mapping
         row['cutoff'] = cutoff
     if scope is not None:
         row['workspace_id'] = scope.ws
-    return row
+    # The engagement role may PutItem these attributes alone (the grant's dynamodb:Attributes, LOCKSTEP): the row is
+    # built from that list, so an attribute added above without it never reaches DynamoDB as an AccessDenied.
+    return {name: row[name] for name in SWEEP_ROW_ATTRIBUTES if name in row}
 
 
 def queue_sweep(aggregates: Any, scope: WorkspaceScope | None, kind: str, rows: Sequence[Mapping[str, Any]], *,
