@@ -153,6 +153,12 @@ async function synthShape(context: Record<string, unknown>, buildHardDelete = fa
     ...(buildHardDelete ? { workspaceHardDelete: true } : {}) }));
   vi.resetModules();
   await import('../bin/voc-datalake');
+  // bin/voc-datalake.ts builds and synthesizes the app in a promise chain (its region and record checks first), so the
+  // import returns before cdk-nag runs: wait for the pack's validateScope (synchronous once called, so a later tick
+  // sees every finding it recorded), or this shape would be judged on nothing and the next on this one's findings.
+  await vi.waitFor(() => {
+    if (recorder.roots.length === 0) throw new Error('cdk-nag has not validated this shape yet');
+  }, { timeout: SYNTH_TIMEOUT_MS, interval: 50 });
   vi.unstubAllEnvs();
   return judged();
 }
