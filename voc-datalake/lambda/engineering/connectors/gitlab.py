@@ -99,6 +99,7 @@ from engineering.connectors.hosts import (
     require_pushable,
     stray_changes,
 )
+from engineering.connectors.identity import current_ws
 from engineering.connectors.reactions import PullRequestReactions
 from engineering.connectors.transport import (
     FIND_PAGE_SIZE,
@@ -364,16 +365,24 @@ class GitLabHost:
         self._fixed = transport
         self._transports = transports or transports_by_host()
         self._clock = clock
-        #: By (connection, project, ...): the default branches, the stored ones confirmed, the rules passed.
+        #: By (scope|instance|connection, project, ...): the default branches, the stored ones confirmed, the rules
+        #: passed (``_cache_id``).
         self._cached = BranchCaches()
         #: The reads a push makes before it writes, counted and timed while they run (``_PreWrite``).
         self._budget: _PreWrite | None = None
-        #: By (connection, project[, user]): the token's own user's id, a member's access level; and when each is read
+        #: By (scope|instance|connection, project[, user]): the token's own user's id, a member's access level; and when each is read
         #: again (``MEMBER_SECONDS``, at most ``MAX_CACHED`` each).
         self._own_users: dict[tuple[str, int], tuple[int, float]] = {}
         self._levels: dict[tuple[str, int, int], tuple[int, float]] = {}
 
     # --- HTTP -------------------------------------------------------------------------------------------------
+
+    def _cache_id(self, connection_id: str) -> str:
+        """(8.00.00 review) What the caches key a connection by: the running engineering scope, the connection's own
+        instance and its id. Connection ids repeat across workspaces and a connection may be connected again on
+        another instance, so a check passed, a default branch, the token's own user or a member's level read for one
+        is never answered for another."""
+        return f'{current_ws()}|{self._credentials(connection_id).host}|{connection_id}'
 
     def _via(self, credential: GitLabTokenCredential) -> Transport:
         """The transport to the connection's own instance (8.00.00, G256), never another's."""
@@ -504,7 +513,7 @@ class GitLabHost:
         it), kept ``MEMBER_SECONDS``: the reactions read's trust filter, and since 7.71.04 the author of the run's
         own issue note (``issue_comment``)."""
         credential = self._credentials(connection_id)
-        key, now = (connection_id, credential.project_id), self._clock()
+        key, now = (self._cache_id(connection_id), credential.project_id), self._clock()
         held = fresh(self._own_users, key, now)
         if held is not None:
             return held
@@ -516,7 +525,7 @@ class GitLabHost:
         """``user``'s access level on the project, inherited ones included (``/members/all/<id>``; 0 for no member),
         kept ``MEMBER_SECONDS``."""
         credential = self._credentials(connection_id)
-        key, now = (connection_id, credential.project_id, user), self._clock()
+        key, now = (self._cache_id(connection_id), credential.project_id, user), self._clock()
         held = fresh(self._levels, key, now)
         if held is not None:
             return held
@@ -529,21 +538,21 @@ class GitLabHost:
     def default_branch(self, connection_id: str, stored: str = '') -> str:
         """``stored`` once the project has it (one branch lookup, kept ``DEFAULT_BRANCH_SECONDS``;
         ``StoredBranchMissing`` when it has none, never kept); for ``stored=''`` the project's own default branch."""
-        project = self.repository(connection_id)
+        project, cached_as = self.repository(connection_id), self._cache_id(connection_id)
         now = self._clock()
         if stored:
-            key = (connection_id, project, stored)
+            key = (cached_as, project, stored)
             if now < self._cached.confirmed_branches.get(key, 0.0):
                 return stored
             if self._head(connection_id, stored) is None:
                 raise StoredBranchMissing(STORED_BRANCH_MISSING)
             keep(self._cached.confirmed_branches, key, now + DEFAULT_BRANCH_SECONDS, MAX_CACHED)
             return stored
-        held = fresh(self._cached.default_branches, (connection_id, project), now)
+        held = fresh(self._cached.default_branches, (cached_as, project), now)
         if held is not None:
             return held
         branch = text_of(json_of(self._api(connection_id, 'GET', '', 'the project read')), 'default_branch')
-        keep(self._cached.default_branches, (connection_id, project), (branch, now + DEFAULT_BRANCH_SECONDS),
+        keep(self._cached.default_branches, (cached_as, project), (branch, now + DEFAULT_BRANCH_SECONDS),
              MAX_CACHED)
         return branch
 
@@ -615,7 +624,7 @@ class GitLabHost:
         requires a passing pipeline to merge, and, where the API shows it to the token, the push rule's branch name
         pattern. The default branch must be covered, with no force push and push and merge for Maintainers only; the
         agent's branch must be covered by none. A pass is kept ``CI_CHECK_SECONDS``; a failure is read again."""
-        key = (connection_id, self.repository(connection_id), default_branch, branch)
+        key = (self._cache_id(connection_id), self.repository(connection_id), default_branch, branch)
         now = self._clock()
         held = fresh(self._cached.ci_checks, key, now)
         if held is not None:

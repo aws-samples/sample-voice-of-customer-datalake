@@ -355,3 +355,24 @@ def test_the_run_monitor_reads_a_self_managed_merge_request_back_and_names_the_r
     assert (links['pull_request']['url'], links['pull_request']['instance'], links['gitlab_host']) == (
         f'{WEB}/-/merge_requests/8', INSTANCE, INSTANCE)
     assert 'gitlab_host' not in saas
+
+
+def test_the_clients_caches_never_answer_one_instance_or_scope_with_anothers() -> None:
+    """(8.00.00 review, engineering-07) A connection id repeats across workspaces, and a connection may be connected
+    again on another instance: a default branch, the token's own user or a member's level read for one is read again
+    for the other, never answered from the first's cache."""
+    from shared.engineering_scope import use_scope
+
+    own, saas = FakeGitLab(), FakeGitLab()
+    own.on('GET', P, answer(200, {'default_branch': 'main'})).on('GET', '/api/v4/user', answer(200, {'id': 7001}))
+    saas.on('GET', P, answer(200, {'default_branch': 'trunk'})).on('GET', '/api/v4/user', answer(200, {'id': 8001}))
+    current = {'conn': _self_managed()}
+    client = GitLabHost(lambda name: current[name], clock=Clock(), transports=Instances({INSTANCE: own,
+                                                                                          GITLAB_HOST: saas}))
+    assert (client.default_branch('conn'), client._own_user('conn')) == ('main', 7001)
+    current['conn'] = _saas()   # (the same id, connected again on gitlab.com)
+    assert (client.default_branch('conn'), client._own_user('conn')) == ('trunk', 8001)
+    current['conn'] = _self_managed()
+    with use_scope('ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'):   # (another workspace's connection of the same id)
+        client.default_branch('conn')
+    assert [path for _, path in own.calls()].count(P) == 2
