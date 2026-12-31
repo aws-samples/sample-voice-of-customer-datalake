@@ -23,6 +23,7 @@ import { onBrand, useSavedFormBrand } from '../../../pages/FeedbackForms/theme/u
 import type { ProblemLocation } from '../../../pages/FeedbackForms/model/validateForm'
 import { languageNames } from '../../../i18n/languages'
 import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
+import { useServerRole } from '../../../workspace/useMyWorkspaces'
 import { ApprovalDeclineContext, ApprovalHoldContext, ShownContext, recordFeedbackFormDraft } from '../shown'
 import { suggestedAddresses, withoutSuggestedAddress } from '../formSchemas'
 import type { DraftFeedbackFormArgs, SuggestedAddress } from '../formSchemas'
@@ -93,8 +94,11 @@ export function FeedbackFormDraftPreview({ args }: Readonly<{ args: DraftFeedbac
   const branded = useMemo(() => onBrand(form, brand), [form, brand])
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set())
   const [leftOut, setLeftOut] = useState<LeftOut | null>(null)
-  // (a workspace's admins and editors; outside a workspace, whoever may open the forms page)
-  const allowed = workspace?.role !== 'viewer'
+  // (a workspace's admins and editors, by the role the server acts with: a platform admin who entered as a viewer
+  // member creates as an admin; held while that role is read; outside a workspace, whoever may open the forms page)
+  const serverRole = useServerRole(workspace)
+  const refused = serverRole === 'viewer'
+  const allowed = workspace === null || (serverRole !== null && !refused)
   const addresses = useMemo(() => suggestedAddresses(form), [form])
   const unchecked = addresses.filter((address) => !checked.has(address.key))
   const named = form.name.trim() !== ''
@@ -135,9 +139,9 @@ export function FeedbackFormDraftPreview({ args }: Readonly<{ args: DraftFeedbac
       <ModelNotes notes={args.notes} warnings={args.warnings} />
       <AddressChecks addresses={addresses} checked={checked} onCheck={check}
         onRemove={(address) => setForm(withoutSuggestedAddress(form, address))} />
-      {allowed
-        ? <CardNote text={t(`${K}.createsOff`)} />
-        : <p role="note" className="text-[12px] text-warn">{t(`${K}.notAllowed`)}</p>}
+      {refused
+        ? <p role="note" className="text-[12px] text-warn">{t(`${K}.notAllowed`)}</p>
+        : <CardNote text={t(`${K}.createsOff`)} />}
       {allowed && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={openInBuilder}>
           <ExternalLink size={14} aria-hidden="true" /> {t(`${K}.openInBuilder`)}

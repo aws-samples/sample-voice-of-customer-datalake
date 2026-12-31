@@ -26,6 +26,7 @@ import type { ShownRecord } from './shown'
 import { getWriteTool } from './registry'
 import { readHandoff } from '../../pages/FeedbackForms/builder/newFormHandoff'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspacesApi, type ServerWorkspace } from '../../api/workspacesApi'
 import { ACME } from '../../test/workspaceFixtures'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
 
@@ -99,6 +100,9 @@ function renderCard(args: DraftFeedbackFormArgs = ARGS): Card {
 
 const tickAddress = async (user: Card['user']) => user.click(screen.getByRole('checkbox', { name: "I've checked this address" }))
 
+/** ACME as `GET /me/workspaces/current` serves it, with the role the server acts with there. */
+const servedAs = (role: ServerWorkspace['role']): ServerWorkspace => ({ ...ACME, role, trial: null, playbook: null, projects_shared: false })
+
 beforeEach(() => {
   stubElementScrollIntoView()
   setCurrentWorkspace(null)
@@ -107,6 +111,7 @@ beforeEach(() => {
 afterEach(() => {
   createForm.mockReset()
   setCurrentWorkspace(null)
+  vi.restoreAllMocks()
 })
 
 describe('the draft_feedback_form args', () => {
@@ -211,11 +216,22 @@ describe('the draft_feedback_form card', () => {
 
   it('tells a workspace viewer they cannot create forms, and keeps Approve held', async () => {
     setCurrentWorkspace({ ...ACME, role: 'viewer' })
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue(servedAs('viewer'))
     const { hold, user } = renderCard()
     await tickAddress(user)
-    expect(screen.getByText('Only editors and administrators can create forms. You can still decline it.')).toBeInTheDocument()
+    expect(await screen.findByText('Only editors and administrators can create forms. You can still decline it.')).toBeInTheDocument()
     expect(hold).toHaveBeenLastCalledWith(true)
     expect(screen.queryByRole('button', { name: 'Open in builder' })).not.toBeInTheDocument()
+  })
+
+  it('lets a platform admin who holds a viewer membership create, as the server acts with admin (frontend-04)', async () => {
+    setCurrentWorkspace({ ...ACME, role: 'viewer' })
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue(servedAs('admin'))
+    const { hold, user } = renderCard()
+    await tickAddress(user)
+    expect(await screen.findByRole('button', { name: 'Open in builder' })).toBeInTheDocument()
+    expect(hold).toHaveBeenLastCalledWith(false)
+    expect(screen.queryByText('Only editors and administrators can create forms. You can still decline it.')).not.toBeInTheDocument()
   })
 })
 
