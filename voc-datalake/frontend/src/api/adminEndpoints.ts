@@ -85,7 +85,7 @@ export function logsEndpoints(fetchApi: FetchApi) {
     // The deployment's view for its `admins` (default, also from a workspace's path: as before), or (8.00.00) a
     // workspace's own lines for its admins (`'workspace'`: the request's X-Workspace-Id).
     getSystemLogs: async (params: SystemLogsParams, scope: 'workspace' | 'deployment' = 'deployment'): Promise<SystemLogs> =>
-      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`, undefined, scope)),
+      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`, { method: 'GET' }, scope)),
 
     // The three diagnostics beside it are admin-only too (shared/system_*.py).
     getSystemRequest: async (params: SystemRequestParams): Promise<SystemRequest> =>
