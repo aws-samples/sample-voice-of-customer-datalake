@@ -10,8 +10,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePlaceNavigate } from '../../../utils/pathPlace'
 import {
-  DEFAULT_LAYOUT, leavesOf, liveTabs, loadLayout, nextActiveAfterClose, openTab, regrid, removeLeaf, replaceLeaf,
-  resizeSplit, saveLayout,
+  leavesOf, liveTabs, loadLayout, nextActiveAfterClose, openTab, regrid, removeLeaf, replaceLeaf, resizeSplit, saveLayout,
 } from './agentGridModel'
 import { runWorkspacePath } from './runWorkspacePaths'
 import type { GridNode, GridSize, SessionLayout } from './agentGridModel'
@@ -37,7 +36,8 @@ export function useSessionLayout(runId: string, current: string | null, orchestr
   const layout = kept.runId === runId ? kept.layout : loadLayout(runId)
   useEffect(() => { saveLayout(kept.runId, kept.layout) }, [kept])
   const update = (change: (before: SessionLayout) => SessionLayout) => {
-    setKept((before) => ({ runId, layout: change(before.runId === runId ? before.layout : DEFAULT_LAYOUT) }))
+    // (another run opened in place starts from its own saved layout, as it shows, never from an empty one)
+    setKept((before) => ({ runId, layout: change(before.runId === runId ? before.layout : loadLayout(runId)) }))
   }
   const go = (agent: string | null) => {
     move({ pathname: runWorkspacePath(runId, agent === orchestrator ? null : agent), search: '' })
