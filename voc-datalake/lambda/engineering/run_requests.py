@@ -10,7 +10,10 @@ One partition of voc-engineering for the deployment, one row per request, by its
 - **Asked** (``create``, create-only) by the Agents API for the global MCP server's ``engineering_run_request`` tool:
   ``via`` is its subject (``mcp:<token>``) and ``requested_for`` its minter. At most ``MAX_PENDING_PER_TOKEN`` of a
   token's and ``MAX_PENDING`` in all wait at once, and the same Run now (agent, issue or PRD) is asked once while it
-  waits. A pending request expires ``EXPIRES_HOURS`` after it was asked (read as ``expired``; nothing deletes it).
+  waits: counted over every request of the last ``EXPIRES_HOURS`` (8.00.00 review: not only the newest listed), before
+  the write and again after it, so a request that a concurrent one made a duplicate or put past a cap withdraws itself
+  (declined by ``voc``, saying why). A pending request expires ``EXPIRES_HOURS`` after it was asked (read as
+  ``expired``; nothing deletes it).
 - **Decided once** (``decide``), by an administrator signed in: a conditional update from ``pending`` while it has not
   expired, to ``declined``, or to ``confirmed`` before the Run now starts. A second decision, a late one or a lost race
   is a conflict naming the status it has.
@@ -24,7 +27,7 @@ and one workspace id) by ``dynamodb:LeadingKeys`` (lib/stacks/api-assistant-lamb
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final
@@ -34,6 +37,7 @@ from botocore.exceptions import ClientError
 from engineering.connectors.identity import current_ws
 from engineering.rows import KindedError, string_attr
 from shared.aws import is_conditional_check_failure
+from shared.logging import logger
 from shared.status_words import PENDING
 from shared.timestamps import second_stamp
 
@@ -52,8 +56,13 @@ DECISIONS: Final = {'confirm': CONFIRMED, 'decline': DECLINED}
 EXPIRES_HOURS: Final = 24
 MAX_PENDING: Final = 20
 MAX_PENDING_PER_TOKEN: Final = 3
-#: The newest requests a list reads (and the caps count among).
+#: The newest requests a list reads.
 MAX_LISTED: Final = 100
+#: The most pages of the last day's requests the caps read before refusing (far past what the caps let wait).
+MAX_WAITING_PAGES: Final = 10
+#: Who declined a request that a concurrent one made a duplicate or put past a cap (``RunRequests._withdraw``).
+WITHDRAWN_BY: Final = 'voc'
+_CROCKFORD: Final = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 MAX_NOTE: Final = 500
 MAX_OUTCOME: Final = 300
 
@@ -80,6 +89,27 @@ def _key(request_id: str) -> dict[str, Any]:
 
 def _same_run_now(row: Mapping[str, Any], wanted: NewRequest) -> bool:
     return (row['agent_id'], row['issue'], row['prd']) == (wanted.agent_id, wanted.issue, dict(wanted.prd or {}) or None)
+
+
+def _check_room(waiting: Sequence[Mapping[str, Any]], wanted: NewRequest) -> None:
+    """Refuse ``wanted`` beside ``waiting`` (the other waiting requests): the same Run now (``conflict``), or a cap
+    reached (``cap``)."""
+    same = next((row for row in waiting if _same_run_now(row, wanted)), None)
+    if same is not None:
+        raise RequestError('conflict', f"this Run now is already asked: request {same['request_id']} waits for an "
+                                       'administrator')
+    if len(waiting) >= MAX_PENDING:
+        raise RequestError('cap', f'{MAX_PENDING} run requests already wait for an administrator: ask later')
+    if sum(row['via'] == wanted.via for row in waiting) >= MAX_PENDING_PER_TOKEN:
+        raise RequestError('cap', f'this token already has {MAX_PENDING_PER_TOKEN} run requests waiting: ask '
+                                  'an administrator to decide them first')
+
+
+def _ulid_floor(at: datetime) -> str:
+    """The smallest ULID of ``at``'s millisecond (its time, then 80 zero bits): every request asked since sorts at or
+    above it."""
+    value = int(at.timestamp() * 1000) << 80
+    return ''.join(_CROCKFORD[(value >> shift) & 31] for shift in range(125, -1, -5))
 
 
 @dataclass(frozen=True)
@@ -119,19 +149,15 @@ class RunRequests:
         return None if item is None else self.view(item)
 
     def create(self, wanted: NewRequest) -> dict[str, Any]:
-        """Ask for a Run now (``RequestError`` ``cap`` past a cap, ``conflict`` for the same one still waiting)."""
+        """Ask for a Run now (``RequestError`` ``cap`` past a cap, ``conflict`` for the same one still waiting).
+
+        The caps and the duplicate check count every waiting request (``_waiting``: the whole window, not only the
+        newest listed), before the write and again after it (8.00.00 review): a request that a concurrent one made a
+        duplicate or put past a cap withdraws itself (``_withdraw``), so whichever of two concurrent requests wrote last
+        always sees the other and never both stay. The withdrawn row stays, declined by ``voc``, saying why."""
         if len(wanted.note) > MAX_NOTE:
             raise RequestError('invalid', f'note is at most {MAX_NOTE} characters')
-        waiting = [row for row in self.listed() if row['status'] == PENDING]
-        same = next((row for row in waiting if _same_run_now(row, wanted)), None)
-        if same is not None:
-            raise RequestError('conflict', f"this Run now is already asked: request {same['request_id']} waits for an "
-                                           'administrator')
-        if len(waiting) >= MAX_PENDING:
-            raise RequestError('cap', f'{MAX_PENDING} run requests already wait for an administrator: ask later')
-        if sum(row['via'] == wanted.via for row in waiting) >= MAX_PENDING_PER_TOKEN:
-            raise RequestError('cap', f'this token already has {MAX_PENDING_PER_TOKEN} run requests waiting: ask '
-                                      'an administrator to decide them first')
+        _check_room(self._waiting(), wanted)
         now = self.now()
         item: dict[str, Any] = {
             **_key(wanted.request_id), 'request_id': {'S': wanted.request_id}, 'agent_id': {'S': wanted.agent_id},
@@ -150,7 +176,47 @@ class RunRequests:
             if is_conditional_check_failure(exc):
                 raise RequestError('conflict', 'a request with this id exists: ask again') from exc
             raise
+        others = [row for row in self._waiting() if row['request_id'] != wanted.request_id]
+        try:
+            _check_room(others, wanted)
+        except RequestError as refused:
+            self._withdraw(wanted.request_id, str(refused))
+            raise
         return self.view(item)
+
+    def _waiting(self) -> list[dict[str, Any]]:
+        """Every request still waiting: those asked within ``EXPIRES_HOURS`` (an id is a ULID, its time first, so the
+        sort key bounds the read), read whole, pending and not expired. Past ``MAX_WAITING_PAGES`` pages the room is
+        refused (``cap``), never counted short."""
+        now = self.now()
+        floor = f'{SK_PREFIX}{_ulid_floor(now - timedelta(hours=EXPIRES_HOURS))}'
+        request: dict[str, Any] = {
+            'TableName': self.table, 'ConsistentRead': True, 'KeyConditionExpression': 'pk = :pk AND sk >= :from',
+            'ExpressionAttributeValues': {':pk': {'S': queue_pk()}, ':from': {'S': floor}}}
+        rows: list[dict[str, Any]] = []
+        for _ in range(MAX_WAITING_PAGES):
+            page = self.client.query(**request)
+            rows += [self.view(item) for item in page.get('Items', [])]
+            if 'LastEvaluatedKey' not in page:
+                return [row for row in rows if row['status'] == PENDING]
+            request['ExclusiveStartKey'] = page['LastEvaluatedKey']
+        raise RequestError('cap', 'too many run requests were asked in the last day to count them: ask later')
+
+    def _withdraw(self, request_id: str, why: str) -> None:
+        """A request a concurrent one made a duplicate or put past a cap: declined by ``voc`` with the refusal's words,
+        from pending only (best effort: a failure is logged, the request then waits for an administrator as any)."""
+        now = second_stamp(self.now())
+        try:
+            self.client.update_item(
+                TableName=self.table, Key=_key(request_id),
+                UpdateExpression='SET #status = :declined, decided_by = :by, decided_at = :now, outcome = :why',
+                ConditionExpression='#status = :pending', ExpressionAttributeNames={'#status': 'status'},
+                ExpressionAttributeValues={':declined': {'S': DECLINED}, ':by': {'S': WITHDRAWN_BY},
+                                           ':now': {'S': now}, ':why': {'S': why[:MAX_OUTCOME]},
+                                           ':pending': {'S': PENDING}})
+        except ClientError:
+            logger.exception('engineering: a run request over its room could not be withdrawn',
+                             extra={'request_id': request_id})
 
     def decide(self, request_id: str, decision: str, by: str) -> dict[str, Any]:
         """``confirm`` or ``decline`` a waiting request, once (``RequestError`` ``not_found``, or ``conflict`` naming the
