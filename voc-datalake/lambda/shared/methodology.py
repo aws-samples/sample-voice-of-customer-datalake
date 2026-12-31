@@ -26,6 +26,7 @@ English for headless clients; the SPA renders them by ``code``.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
+from decimal import Decimal
 from typing import Any, Final
 
 #: The methodology steps that produce an artifact, in order. ``validation`` is tenet 2's "review" (7.68.00).
@@ -125,7 +126,8 @@ def _unbacked_personas(items: Iterable[Mapping[str, Any]], read_ids: Collection[
     for item in items:
         marker = item.get('evidence')
         count = marker.get('count') if isinstance(marker, Mapping) else None
-        unbacked = isinstance(count, int) and not isinstance(count, bool) and count == 0
+        # A stored marker's count reads back as a Decimal (boto3's resource tables), a built one as an int.
+        unbacked = isinstance(count, int | Decimal) and not isinstance(count, bool) and count == 0
         sk = str(item.get('sk', ''))
         persona_id = str(item.get('persona_id') or sk[len(prefix):])
         if unbacked and sk.startswith(prefix) and (read_ids is None or persona_id in read_ids):

@@ -1,4 +1,6 @@
 """shared/methodology.py: the upstream steps a generation skips, said on the answer and the artifact."""
+from decimal import Decimal
+
 import pytest
 
 from shared import methodology as m
@@ -46,6 +48,15 @@ class TestAssess:
         out = m.assess(step, items, evidence=5)
         [warning] = [w for w in out['warnings'] if w['code'] == 'personas_without_evidence']
         assert (warning['step'], warning['persona_ids'], warning['count']) == ('personas', ['pe_imp'], 1)
+
+    def test_a_stored_marker_read_back_as_a_decimal_is_a_warning_too(self):
+        # review 8.00.00 documents-07: the projects table hands the marker back with ``count: Decimal('0')``.
+        items = [{'sk': 'PERSONA#pe_imp', 'persona_id': 'pe_imp', 'evidence': {'source': 'import',
+                                                                               'count': Decimal(0)}},
+                 {'sk': 'PERSONA#pe_gen', 'persona_id': 'pe_gen', 'evidence': {'count': Decimal(3)}}]
+        out = m.assess('prd', [*items, *_items('PRFAQ#f1')], evidence=5)
+        [warning] = [w for w in out['warnings'] if w['code'] == 'personas_without_evidence']
+        assert warning['persona_ids'] == ['pe_imp']
 
     @pytest.mark.parametrize(('used', 'marker'), [({'personas': False}, {'count': 0}), (None, {'count': 1}),
                                                   (None, {'count': False}), (None, 'none')])
