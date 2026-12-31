@@ -156,6 +156,11 @@ def test_the_feedback_a_run_carries_is_ids_their_top_category_and_the_count() ->
     (Lambda(payload=[1]), 'uncertain', ''),
     (Lambda(raises=EndpointConnectionError(endpoint_url='https://lambda')), 'unreachable', ''),
     (Lambda(raises=ClientError({'Error': {'Code': 'TooManyRequestsException'}}, 'Invoke')), 'unreachable', ''),
+    (Lambda(raises=ClientError({'Error': {'Code': 'ResourceNotFoundException'}}, 'Invoke')), 'unreachable', ''),
+    # (8.00.00 review, engineering-19) A service error that may follow a start that wrote its run is uncertain: the
+    # agent's run stays open and its lock held, never a second run beside a live one.
+    (Lambda(raises=ClientError({'Error': {'Code': 'ServiceException'}}, 'Invoke')), 'uncertain', ''),
+    (Lambda(raises=ClientError({'Error': {'Code': 'SomethingNew'}}, 'Invoke')), 'uncertain', ''),
     (Lambda(raises=ReadTimeoutError(endpoint_url='https://lambda')), 'uncertain', ''),
 ])
 def test_what_came_of_a_start(client: Lambda, outcome: str, message: str) -> None:

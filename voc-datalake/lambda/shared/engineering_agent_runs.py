@@ -443,6 +443,13 @@ def start_request(plan: StartPlan) -> dict[str, Any]:
 
 Outcome = Literal['started', 'unreachable', 'refused', 'not_written', 'uncertain']
 
+#: (8.00.00 review) The Lambda Invoke error codes that refuse the call before the function runs (throttled, no such
+#: function or version, no access, not ready, a request the service rejects): only these are ``unreachable``.
+REFUSED_BEFORE_RUNNING: Final = frozenset({
+    'TooManyRequestsException', 'ResourceNotFoundException', 'AccessDeniedException', 'ResourceNotReadyException',
+    'ResourceConflictException', 'InvalidParameterValueException', 'InvalidRequestContentException',
+    'RequestTooLargeException', 'UnsupportedMediaTypeException'})
+
 
 @dataclass(frozen=True)
 class StartAnswer:
@@ -484,14 +491,28 @@ def invoke_start(client: Any, function: str, request: Mapping[str, Any], *, run_
     try:
         response = client.invoke(FunctionName=function, InvocationType='RequestResponse',
                                  Payload=json.dumps(scoped_request(request)).encode())
-    except (EndpointConnectionError, ConnectTimeoutError, ClientError):
-        # (never connected, or the service refused the call: the start function did not run)
+    except (EndpointConnectionError, ConnectTimeoutError):
+        # (never connected: the start function did not run)
         logger.exception('engineering: the start function could not be reached')
         return StartAnswer('unreachable')
+    except ClientError as error:
+        # (8.00.00 review: only a refusal before the function runs is ``unreachable``; any other service error, a
+        # ServiceException above all, may follow a start that wrote its run)
+        code = str(error.response.get('Error', {}).get('Code', ''))
+        if code in REFUSED_BEFORE_RUNNING:
+            logger.exception('engineering: the start function refused the call', extra={'code': code})
+            return StartAnswer('unreachable')
+        logger.warning('engineering: the run\'s start failed in the service', extra={'run_id': expected, 'code': code})
+        return StartAnswer('uncertain')
     except BotoCoreError:
         # (a read timeout, a connection dropped mid-call: the start may have written the run)
         logger.warning('engineering: the run\'s start did not answer', extra={'run_id': expected})
         return StartAnswer('uncertain')
+    return _answer_of(response, expected)
+
+
+def _answer_of(response: Mapping[str, Any], expected: str) -> StartAnswer:
+    """What the start function's answer says (``invoke_start``): its run started, refused, not written or unknown."""
     payload = _payload(response, expected)
     if payload is None:
         return StartAnswer('uncertain')
