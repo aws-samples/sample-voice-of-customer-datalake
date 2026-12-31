@@ -45,7 +45,7 @@ NOT_THIS_WORKSPACES: Final = 'plans_not_this_workspaces'
 #: A plan's META: the API's ``plan_view`` fields as stored, the approved plan and its fingerprint, the approver's sub,
 #: the workspace it was approved in, the page context its steps ran in, its counts, and its key.
 META_FIELDS: Final = (
-    'pk', 'sk', 'plan_id', 'status', 'goal', 'plan_json', 'fingerprint', 'approver_sub', 'conversation_id',
+    'pk', 'sk', 'plan_id', 'status', 'goal', 'plan_json', 'fingerprint', 'approver_sub',
     'workspace_id', 'created_at', 'updated_at', 'started_at', 'finished_at', 'summary', 'model_calls', 'step_count',
     # 8.00.00: the approving page's window, language and date basis its steps ran in (shared/plan_env.py).
     'env',
@@ -60,10 +60,12 @@ STEP_FIELDS: Final = (
 EVENT_FIELDS: Final = ('pk', 'sk', 'plan_id', 'seq', 'at', 'kind', 'summary', 'step_id', 'methodology')
 #: What the plan's writers set that the export leaves out, by row kind, each decided: the approver's name (the API
 #: never serves it), the listing index's keys and the hide that takes a plan off it, the slot flag, the journal's
-#: counter, an e2e approval's run id (``test_run``: a log tag for the deployment's sweeps, 8.00.00).
+#: counter, an e2e approval's run id (``test_run``: a log tag for the deployment's sweeps, 8.00.00), and (8.00.00
+#: review) the assistant conversation it was approved from (``conversation_id``: one member's conversation, which the
+#: export never names, conversations.py).
 LEFT_OUT: Final[Mapping[str, frozenset[str]]] = {
-    'META': frozenset({'approver_username', 'gsi1pk', 'gsi1sk', 'holds_slot', 'event_seq', 'hidden_at', 'hidden_by',
-                       'test_run'}),
+    'META': frozenset({'approver_username', 'conversation_id', 'gsi1pk', 'gsi1sk', 'holds_slot', 'event_seq',
+                       'hidden_at', 'hidden_by', 'test_run'}),
     'STEP': frozenset(),
     'EVT': frozenset(),
 }

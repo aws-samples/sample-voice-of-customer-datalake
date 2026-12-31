@@ -240,8 +240,9 @@ EXCLUDED: Final = {
                    + ': its active listing\'s keys, its counters\' sequences, its execution, the starter\'s model '
                    'profile, the conductor\'s polling and resume bookkeeping, and the web search\'s running count.'),
     'plans': ("A plan's row in plans leaves out " + ', '.join(sorted(PLANS_LEFT_OUT['META']))
-              + ": the approver's name, the listing index's keys and its hide, the slot flag and the journal's "
-              'counter (the approver is exported by their member id).'),
+              + ": the approver's name, the assistant conversation it was approved from (a member's own), the listing "
+              "index's keys and its hide, the slot flag and the journal's counter (the approver is exported by their "
+              'member id).'),
     'settings': ("settings holds the workspace's own settings rows only (WS#{ws}#SETTINGS#<kind>, every kind its "
                  "delete removes), and radar its own Radar rows (its settings, its last scan, every partition its "
                  "scans wrote), never one it reads through a fallback (the deployment's or the default "
