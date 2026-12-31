@@ -40,9 +40,14 @@ KEPT_ROWS = [
 
 
 @pytest.fixture
-def table() -> Iterator[Any]:
+def table(request, monkeypatch) -> Iterator[Any]:
+    """voc-projects with the rows, and voc-workspaces named (WORKSPACES_TABLE), where a workspace's records are
+    copied (shared.tables' cached tables dropped for the test, so the copy finds this one)."""
+    request.getfixturevalue('reset_table_cache')
     with mock_aws():
         projects = create_pk_sk_table('projects')
+        create_pk_sk_table('workspaces')
+        monkeypatch.setenv('WORKSPACES_TABLE', 'workspaces')
         for row in (*RETIRED_ROWS, *KEPT_ROWS):
             projects.put_item(Item=row)
         yield projects
@@ -103,6 +108,25 @@ def test_a_run_stopped_after_a_record_writes_no_second_one(table):
     report = retired.run(table, apply=True, operator=OPERATOR)
     assert (report.deleted, report.records_written, report.already_recorded) == (3, 2, 1)
     assert len(delete_record_rows(table)) == 3
+
+
+def test_a_workspaces_record_is_copied_into_its_own_audit(table):
+    """(tooling-03) The workspace's row's record lands in its own ``AUDIT#WS#{ws}`` too, which its export reads."""
+    retired.run(table, apply=True, operator=OPERATOR)
+    workspaces = table.meta.client.query(TableName='workspaces', KeyConditionExpression='pk = :pk',
+                                         ExpressionAttributeValues={':pk': f'AUDIT#WS#{DEFAULT_WS}'})['Items']
+    assert [row['record_sk'] for row in workspaces] == [f'mcp_token_retired#{DEFAULT_WS}#tok_ws1']
+
+
+def test_a_workspaces_row_is_not_deleted_while_no_voc_workspaces_is_named(table, monkeypatch):
+    """(tooling-03) Without voc-workspaces the workspace's record would land in the deployment's audit only, its
+    copy only logged as failed: the run refuses before any record or delete, and the command line names the flag."""
+    monkeypatch.delenv('WORKSPACES_TABLE')
+    before = table.scan(ConsistentRead=True)['Items']
+    with pytest.raises(SystemExit, match='--workspaces-table'):
+        retired.run(table, apply=True, operator=OPERATOR)
+    assert table.scan(ConsistentRead=True)['Items'] == before
+    assert retired.parse_args(['--apply', '--operator', OPERATOR, '--workspaces-table', 'w']).workspaces_table == 'w'
 
 
 def test_nothing_is_deleted_when_its_record_cannot_be_written(table):

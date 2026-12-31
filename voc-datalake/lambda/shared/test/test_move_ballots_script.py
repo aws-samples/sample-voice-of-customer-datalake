@@ -146,8 +146,11 @@ def test_a_workspaces_board_is_moved_alone_and_its_records_name_it(script, table
 
 
 @pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x'],
-                                  ['--all'], ['--all', '--workspace', WS, '--workspaces-table', 't']])
-def test_the_command_line_refuses_before_any_read(script, argv):
+                                  ['--all'], ['--all', '--workspace', WS, '--workspaces-table', 't'],
+                                  # (tooling-03) a workspace's deletes need voc-workspaces, for their records' copy
+                                  ['--workspace', WS, '--apply', '--operator', 'ops-role']])
+def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
+    monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
     with pytest.raises(SystemExit) as stopped:
         script.main(argv)
     assert stopped.value.code == 2

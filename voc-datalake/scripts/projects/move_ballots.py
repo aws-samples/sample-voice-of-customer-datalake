@@ -43,7 +43,6 @@ migration's board step runs (scripts/workspaces/migration_board.py).
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -235,9 +234,8 @@ def summary(moves: list[Move], *, applied: bool) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
+    # (`--workspaces-table`, ballots_cli's: listed with --all; a workspace's records copied there)
     parser = ballots_cli.parser((__doc__ or '').split('\n\n')[0], apply_help='move the ballots')
-    parser.add_argument('--workspaces-table',
-                        help='voc-workspaces: listed with --all; a workspace\'s records copied there')
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--workspace', help="a workspace's board (its id, ws_…); else the deployment's")
     scope.add_argument('--all', action='store_true', help="the deployment's board and every listed workspace's")
@@ -250,8 +248,6 @@ def main(argv: list[str] | None = None) -> int:
     workspace, actor = ballots_cli.board_and_actor(parser, args)
     if args.all and not args.workspaces_table:
         parser.error('--all lists the workspaces from voc-workspaces: pass --workspaces-table')
-    if args.workspaces_table:
-        os.environ['WORKSPACES_TABLE'] = args.workspaces_table   # (shared/delete_audit.py: a record's workspace copy)
 
     session, table = ballots_cli.aggregates_session(args)
     if args.all:

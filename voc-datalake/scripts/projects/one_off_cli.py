@@ -48,6 +48,35 @@ COMMON_OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
 )
 
 
+#: voc-workspaces, where a workspace's delete records are copied (its ``AUDIT#WS#{ws}``, lambda/shared/delete_audit.py
+#: ``_put_twin``, which finds the table by the ``WORKSPACES_TABLE`` environment): a script that deletes a workspace's
+#: rows takes it, and its ``--apply`` refuses to delete one without it (``require_workspace_copies``).
+WORKSPACES_TABLE_OPTION: Final[tuple[str, dict[str, Any]]] = (
+    '--workspaces-table', {'help': "voc-workspaces, where a workspace's delete records are copied (else the "
+                                   'WORKSPACES_TABLE environment, read when the run starts)'})
+
+#: Why a workspace's delete is refused without voc-workspaces named.
+WORKSPACE_COPIES_NEEDED: Final = ("a workspace's delete records are copied into its own audit (voc-workspaces "
+                                  'AUDIT#WS#{ws}, its export\'s): pass --workspaces-table')
+
+
+def name_workspaces_table(name: object) -> bool:
+    """Point the delete records' workspace copy at voc-workspaces ``name`` (the ``WORKSPACES_TABLE`` environment
+    lambda/shared/delete_audit.py reads), when one is named; answers whether a table is named now (the flag or the
+    environment)."""
+    if isinstance(name, str) and name:
+        os.environ['WORKSPACES_TABLE'] = name
+    return bool(os.environ.get('WORKSPACES_TABLE'))
+
+
+def require_workspace_copies(deletes_in_a_workspace: bool) -> None:
+    """Stop, before any delete, a run that would delete a workspace's rows while no voc-workspaces is named: its
+    records would land in the deployment's ``AUDIT#delete`` only, never the workspace's own audit (the copy is best
+    effort, its failure only logged), so the workspace's export would not show them (TENETS.md D4, D5)."""
+    if deletes_in_a_workspace and not os.environ.get('WORKSPACES_TABLE'):
+        raise SystemExit(WORKSPACE_COPIES_NEEDED)
+
+
 def apply_option(help_text: str) -> tuple[str, dict[str, Any]]:
     """A script's ``--apply`` (its options name it: ``parse`` reads it), a flag whose ``help_text`` says what it
     writes; without it the script is a dry run."""

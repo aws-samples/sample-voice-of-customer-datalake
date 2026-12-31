@@ -131,7 +131,8 @@ read, the recompose's freeze check, the row delete's one transaction (both copie
 export, its hard delete and the orphan sweep below. A ballot in both partitions (a save landed in the new one before
 the old one was moved: a save assigns only the fields it sends) reads as the old one with the new one's fields over it,
 which is what the save would have stored in place. `scripts/projects/move_ballots.py` moves them, one board at a time
-(the deployment's, `--workspace ws_…`, or `--all` with `--workspaces-table`): a dry run lists how many there are; with
+(the deployment's, `--workspace ws_…`, or `--all` with `--workspaces-table`; a workspace's `--apply` needs
+`--workspaces-table` or `WORKSPACES_TABLE` too, its records' copy): a dry run lists how many there are; with
 `--apply --operator ID`, for each one it copies the ballot with a conditional put (in one transaction with its row's
 `ballot_writes`, so a row delete that listed the ballots before the copy is cancelled, not left with a copy behind),
 reads the copy back and compares it, records the old one's removal first (`AUDIT#delete`, kind `prioritization_ballot`,
@@ -172,7 +173,9 @@ record first (`AUDIT#tombstone#prioritization` / `room#{job}`, naming nothing bu
 A row's delete takes its ballots in the same transaction, so a ballot whose row id names no row is one written
 before rows existed (keyed by a document id, deliberately not migrated) or one a defect left. The board's read drops it
 and logs `Discarded … prioritization ballot(s)` on every page load. `scripts/projects/remove_orphan_ballots.py`
-(8.00.00) removes them for one board (the deployment's, or `--workspace ws_…`'s), in both of its ballot partitions
+(8.00.00) removes them for one board (the deployment's, or `--workspace ws_…`'s, whose `--apply` also needs
+`--workspaces-table` or `WORKSPACES_TABLE`: each delete record is copied into the workspace's own `AUDIT#WS#{ws}`,
+which its export reads, and the run refuses before any read without it), in both of its ballot partitions
 until the board is moved (8.00.00): a dry run lists them by row and ballot kind; `--apply --operator ID` reads each one's row again (a row made meanwhile keeps its ballot), writes its
 delete record first (`AUDIT#delete` in voc-aggregates, kind `prioritization_ballot`, the board's workspace, the row id
 and the reviewer's key segment, never the scores or notes), then deletes it. A second run finds nothing.

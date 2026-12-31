@@ -34,19 +34,25 @@ def parser(description: str, *, apply_help: str) -> argparse.ArgumentParser:
     built.add_argument('--aggregates-table', help='the voc-aggregates table (else the stack output)')
     built.add_argument('--apply', action='store_true', help=f'{apply_help} (default: dry run)')
     built.add_argument('--operator', help='with --apply: who runs it, the records\' actor (an id, never an email)')
+    flag, settings = one_off_cli.WORKSPACES_TABLE_OPTION
+    built.add_argument(flag, **settings)
     return built
 
 
 def board_and_actor(built: argparse.ArgumentParser,
                     args: argparse.Namespace) -> tuple[WorkspaceScope | None, dict[str, str] | None]:
     """The board ``--workspace`` names (None: the deployment's) and, with ``--apply``, the actor ``--operator`` names
-    (None for a dry run); a malformed one stops the script here (``parser.error``, exit 2), before any read."""
+    (None for a dry run); a malformed one stops the script here (``parser.error``, exit 2), before any read, and so
+    does ``--apply`` on a workspace's board without ``--workspaces-table`` (its delete records' copy into the
+    workspace's own audit, one_off_cli ``require_workspace_copies``). A named table is where the records are copied."""
     try:
         workspace = None if args.workspace is None else workspace_arg(args.workspace)
         actor = one_off_cli.operator_actor(args.operator) if args.apply else None
     except (argparse.ArgumentTypeError, ValueError) as error:
         built.error(str(error))
         raise   # (parser.error exits 2 first: this only says no refused read reaches the return)
+    if not one_off_cli.name_workspaces_table(args.workspaces_table) and actor is not None and workspace is not None:
+        built.error(one_off_cli.WORKSPACE_COPIES_NEEDED)
     return workspace, actor
 
 

@@ -138,7 +138,10 @@ def _record_ids(row: RetiredRow) -> dict[str, str]:
 
 
 def delete(table: Any, rows: list[RetiredRow], actor: dict[str, str], report: Report) -> None:
-    """Each row's record first (raising when it cannot be written: then nothing more is deleted), then the row."""
+    """Each row's record first (raising when it cannot be written: then nothing more is deleted), then the row; none
+    at all while a workspace's row is among them and no voc-workspaces is named (its record's copy into the
+    workspace's own audit, one_off_cli ``require_workspace_copies``)."""
+    one_off_cli.require_workspace_copies(any(row.scope is not None for row in rows))
     for row in rows:
         ids = _record_ids(row)
         written = record_delete_once(table, kind=RECORD_KIND, record_id=scoped_record_id(row.scope, *ids.values()),
@@ -176,6 +179,7 @@ def summary(report: Report, apply: bool) -> str:
 
 OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
     one_off_cli.apply_option('delete what the dry run lists, each recorded first'),
+    one_off_cli.WORKSPACES_TABLE_OPTION,
 )
 DESCRIPTION: Final = 'Delete the per-project MCP tokens 3.00.00 retired, each recorded.'
 #: The command line (one_off_cli ``parse``: ``--apply`` needs a valid ``--operator``): the tests' handle on it.
@@ -183,6 +187,7 @@ parse_args: Callable[[list[str] | None], argparse.Namespace] = partial(one_off_c
 
 
 def _act(table: Any, options: argparse.Namespace) -> str:
+    one_off_cli.name_workspaces_table(options.workspaces_table)
     return summary(run(table, apply=options.apply, operator=options.operator), options.apply)
 
 

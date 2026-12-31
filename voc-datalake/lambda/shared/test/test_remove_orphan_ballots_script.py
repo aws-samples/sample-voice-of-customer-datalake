@@ -1,6 +1,7 @@
 """``scripts/projects/remove_orphan_ballots.py``: the prioritization ballots no row describes, removed with a delete
 record first (8.00.00; docs/prioritization.md "Orphaned ballots"). Against moto; the script is loaded by path
 (``scripts/`` is not a package)."""
+import os
 from collections.abc import Iterator
 from typing import Any, Final
 from unittest.mock import patch
@@ -123,8 +124,23 @@ def test_once_the_move_is_done_the_board_s_partition_holds_no_ballot_it_reads(sc
     assert (sweep.rows, sweep.ballots, sweep.orphans) == (1, 0, [])
 
 
-@pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x']])
-def test_the_command_line_refuses_before_any_read(script, argv):
+@pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x'],
+                                  # (tooling-03) a workspace's deletes need voc-workspaces, for their records' copy
+                                  ['--workspace', WS, '--apply', '--operator', 'ops-role']])
+def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
+    monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
     with pytest.raises(SystemExit) as stopped:
         script.main(argv)
     assert stopped.value.code == 2
+
+
+def test_a_named_voc_workspaces_is_where_a_workspaces_records_are_copied(script, monkeypatch):
+    """(tooling-03) ``--workspaces-table`` names the table the delete records' workspace copy writes to
+    (lambda/shared/delete_audit.py reads WORKSPACES_TABLE), so the board's records reach its own audit."""
+    monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
+    parser = script.ballots_cli.parser('x', apply_help='y')
+    parser.add_argument('--workspace')
+    args = parser.parse_args(['--workspace', WS, '--apply', '--operator', 'ops-role', '--workspaces-table', 'voc-ws'])
+    workspace, actor = script.ballots_cli.board_and_actor(parser, args)
+    assert (workspace, actor) == (WorkspaceScope(WS), OPERATOR)
+    assert os.environ['WORKSPACES_TABLE'] == 'voc-ws'

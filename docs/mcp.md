@@ -541,6 +541,9 @@ hash of its secret), so 8.00.00 removes them with a recorded one-off script, run
 .venv/bin/python scripts/mcp_tokens/delete_retired_tokens.py --apply --operator ID    # delete, each recorded first
 ```
 
+A workspace's row is deleted only while voc-workspaces is named (`--workspaces-table`, or `WORKSPACES_TABLE`): its
+record is copied into the workspace's own `AUDIT#WS#{ws}`, and without the table the run refuses before any delete.
+
 It finds the rows by key (one strongly consistent Scan of voc-projects filtered to `MCPTOKEN`, `MCPTOKEN#…` and a
 workspace's `WS#{ws}#MCPTOKEN` / `WS#{ws}#MCPTOKEN#…`, projected to `pk`, `sk` and `token_id`: a secret hash is never
 read), the workspace read from the key by the workspace layer (`partition_scope`; a `WS#` key naming no workspace is
