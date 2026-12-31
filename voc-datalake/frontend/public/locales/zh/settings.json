@@ -387,6 +387,7 @@
     "hide": "隐藏",
     "save": "保存",
     "saveToSecrets": "保存到Secrets Manager",
+    "saveFailed": "无法保存这些设置。请重试。",
     "selectOption": "选择...",
     "show": "显示",
     "webhooks": "Webhook",

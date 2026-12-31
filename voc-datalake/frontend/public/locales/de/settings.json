@@ -387,6 +387,7 @@
     "hide": "Ausblenden",
     "save": "Speichern",
     "saveToSecrets": "In Secrets Manager speichern",
+    "saveFailed": "Diese Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.",
     "selectOption": "Auswählen...",
     "show": "Anzeigen",
     "webhooks": "Webhook-URLs",

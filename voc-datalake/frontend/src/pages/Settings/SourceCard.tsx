@@ -44,7 +44,9 @@ import type { RequestScope } from '../../api/baseUrl'
 interface SourceCardProps {
   readonly manifest: PluginManifest
   readonly apiEndpoint: string
-  /** Whether the current user is an admin. THREE things depend on it, all three
+  /** Whether the current user is in the deployment's `admins`. In the deployment's scope it is the card's admin
+   *  right; in the workspace's scope the workspace's admin role is (`useBrandEditRight`, frontend-27), which the
+   *  integration-status query, Save and a breaker's Reset follow. THREE things depend on the right, all three
    *  because the route behind them is admin-gated server-side:
    *
    *    1. the integration-status query (`GET /integrations/status`) is not issued
@@ -115,12 +117,16 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
   const [saveSuccess, setSaveSuccess] = useState(false)
   const { copy: copyToClipboard, copiedKey: copiedUrl } = useCopyToClipboard()
 
-  // GET /integrations/status is admin-gated server-side; only issue the query
-  // for admin users to prevent a 403 for regular authenticated users.
+  // The admin routes behind the card (`GET /integrations/status`, the credentials' save, a breaker's reset) need, in
+  // the workspace's scope, the caller's admin role in the workspace (integrations_handler.py: the deployment's
+  // `admins` grants nothing there); in the deployment's scope, which sends no header, the deployment's `admins`
+  // (frontend-27). The status is read only by one who may, so nobody else provokes a 403.
+  const workspaceAdmin = useBrandEditRight(isAdmin)
+  const mayAdmin = scope === 'deployment' ? isAdmin : workspaceAdmin
   const { data: integrationStatus } = useQuery({
     queryKey: scopedKey(INTEGRATION_STATUS_KEY, scope),
     queryFn: () => api.getIntegrationStatus(scope),
-    enabled: isAdmin && !!apiEndpoint,
+    enabled: mayAdmin && !!apiEndpoint,
   })
 
   const sourceStatus = integrationStatus?.[manifest.id]
@@ -153,7 +159,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
 
       <SourceCircuitNotice
         circuit={serverStatus.circuit}
-        isAdmin={isAdmin}
+        isAdmin={mayAdmin}
         resetting={serverStatus.resetting}
         resetFailed={serverStatus.resetFailed}
         onReset={() => void resetCircuit()}
@@ -182,7 +188,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
                 credentials={credentials}
                 showSecrets={showSecrets}
                 saveSuccess={saveSuccess}
-                isAdmin={isAdmin}
+                isAdmin={mayAdmin}
                 updateCredentialsMutation={updateCredentialsMutation}
                 onCredentialsChange={(next) => { setSaveSuccess(false); setCredentials(next) }}
                 onToggleSecrets={() => setShowSecrets(!showSecrets)}
@@ -194,7 +200,7 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
             <SetupInstructionsSection setup={manifest.setup} />
           )}
 
-          {manifest.hasS3Trigger && apiEndpoint && <S3ImportSection isDeploymentAdmin={isAdmin} />}
+          {manifest.hasS3Trigger && apiEndpoint && <S3ImportSection mayImport={mayAdmin} />}
         </div>
       )}
     </div>
@@ -208,13 +214,11 @@ export default function SourceCard({ manifest, apiEndpoint, isAdmin, initiallyOp
 /**
  * The S3 import card's file explorer. Every /s3-import/* route is admin-only (#242), so a non-admin is told so
  * instead of an explorer whose every call 403s. The API acts in the workspace the header names, for its admins
- * (7.86.00): in the workspace scope the workspace's admin role decides (`useBrandEditRight`: outside a workspace, the
- * deployment's `admins`); in the deployment's scope, which sends no header, the deployment's `admins`, as before.
+ * (7.86.00): `mayImport` is the card's own admin right (in the workspace scope the workspace's admin role,
+ * `useBrandEditRight`: outside a workspace, the deployment's `admins`; in the deployment's scope the deployment's).
  */
-function S3ImportSection({ isDeploymentAdmin }: Readonly<{ isDeploymentAdmin: boolean }>) {
+function S3ImportSection({ mayImport }: Readonly<{ mayImport: boolean }>) {
   const { t } = useTranslation('settings')
-  const workspaceAdmin = useBrandEditRight(isDeploymentAdmin)
-  const mayImport = useConfigScope() === 'deployment' ? isDeploymentAdmin : workspaceAdmin
   return (
     <div>
       <h4 className="text-sm font-semibold text-text mb-2 sm:mb-3 flex items-center gap-2">

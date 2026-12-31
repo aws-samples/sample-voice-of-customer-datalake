@@ -387,6 +387,7 @@
     "hide": "非表示",
     "save": "保存",
     "saveToSecrets": "Secrets Managerに保存",
+    "saveFailed": "この設定を保存できませんでした。もう一度お試しください。",
     "selectOption": "選択...",
     "show": "表示",
     "webhooks": "Webhook",

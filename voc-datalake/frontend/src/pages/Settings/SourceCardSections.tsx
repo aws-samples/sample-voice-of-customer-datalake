@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
 import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
+import { serverReason } from '../../lib/errors'
 import { ConfigFieldOptions } from '../Scrapers/PluginConfigParts'
 import type { ConfigField, SetupInfo, WebhookInfo } from '../../plugins/types'
 import SavedStatus from '../../components/SavedStatus/SavedStatus'
@@ -119,7 +120,11 @@ interface CredentialsSectionProps {
    *  request that 403s. Only Save: the fields stay editable (a non-admin can
    *  already read them). */
   readonly isAdmin: boolean
-  readonly updateCredentialsMutation: { isPending: boolean; mutate: (creds: Record<string, string>) => void }
+  readonly updateCredentialsMutation: {
+    isPending: boolean; mutate: (creds: Record<string, string>) => void
+    /** A refused or failed save, said under Save (the server's reason when it gave one). */
+    error?: unknown
+  }
   readonly onCredentialsChange: (creds: Record<string, string>) => void
   readonly onToggleSecrets: () => void
   /** What comes before the fields (the GitHub Issues card's "Sign in with", which decides the fields shown). */
@@ -175,6 +180,11 @@ export function CredentialsSection({
           {/* The one Saved (components/SavedStatus): until the next edit of these fields. */}
           <SavedStatus saved={saveSuccess} />
         </StickyActionBar>
+        {updateCredentialsMutation.error == null ? null : (
+          <p role="alert" className="text-sm text-danger">
+            {serverReason(updateCredentialsMutation.error) ?? t('sourceCard.saveFailed')}
+          </p>
+        )}
       </div>
     </div>
   )

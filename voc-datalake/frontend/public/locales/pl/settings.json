@@ -427,6 +427,7 @@
     "hide": "Ukryj",
     "save": "Zapisz",
     "saveToSecrets": "Zapisz w Secrets Manager",
+    "saveFailed": "Nie udało się zapisać tych ustawień. Spróbuj ponownie.",
     "selectOption": "Wybierz...",
     "show": "Pokaż",
     "webhooks": "Webhooki",

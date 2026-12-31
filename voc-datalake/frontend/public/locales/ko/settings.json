@@ -387,6 +387,7 @@
     "hide": "숨기기",
     "save": "저장",
     "saveToSecrets": "Secrets Manager에 저장",
+    "saveFailed": "이 설정을 저장하지 못했습니다. 다시 시도하세요.",
     "selectOption": "선택...",
     "show": "표시",
     "webhooks": "웹훅",

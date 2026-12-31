@@ -387,6 +387,7 @@
     "hide": "Hide",
     "save": "Save",
     "saveToSecrets": "Save to Secrets Manager",
+    "saveFailed": "Could not save these settings. Try again.",
     "selectOption": "Select...",
     "show": "Show",
     "webhooks": "Webhooks",

@@ -407,6 +407,7 @@
     "hide": "Masquer",
     "save": "Enregistrer",
     "saveToSecrets": "Enregistrer dans Secrets Manager",
+    "saveFailed": "Impossible d’enregistrer ces paramètres. Réessayez.",
     "selectOption": "Sélectionner...",
     "show": "Afficher",
     "webhooks": "URL de webhooks",

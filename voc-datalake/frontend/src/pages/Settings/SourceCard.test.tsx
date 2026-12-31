@@ -561,6 +561,50 @@ describe('SourceCard', () => {
     })
   })
 
+  // frontend-27: in the workspace's scope the integration routes need the caller's admin role THERE
+  // (integrations_handler.py: the deployment's `admins` grants nothing); the card's status read and Save follow it.
+  describe("the credentials in the workspace's scope", () => {
+    afterEach(() => { workspaceRole.adminThere = null })
+
+    async function openWorkspaceCard(isAdmin: boolean) {
+      const user = userEvent.setup()
+      renderWithQueryClient(
+        <ConfigScopeContext.Provider value="workspace">
+          <SourceCard manifest={mockManifest} apiEndpoint="https://api.example.com" isAdmin={isAdmin} />
+        </ConfigScopeContext.Provider>)
+      await user.click(screen.getByRole('button', { name: /test source/i }))
+      await user.type(screen.getByPlaceholderText('Enter api key'), 'secret-key')
+      return { user, save: screen.getByRole('button', { name: /save/i }) }
+    }
+
+    it("lets a workspace's admin who is no deployment admin read the status and save", async () => {
+      workspaceRole.adminThere = true
+      mockUpdateIntegrationCredentials.mockResolvedValue({ success: true })
+      const { user, save } = await openWorkspaceCard(false)
+      expect(save).not.toHaveAttribute('aria-disabled')
+      await user.click(save)
+      expect(mockUpdateIntegrationCredentials).toHaveBeenCalledExactlyOnceWith('test_source', { api_key: 'secret-key' })
+      expect(mockGetIntegrationStatus).toHaveBeenCalledWith()
+    })
+
+    it('gates Save and reads no status for a deployment admin who is only an editor of the workspace', async () => {
+      workspaceRole.adminThere = false
+      const { user, save } = await openWorkspaceCard(true)
+      expect(save).toHaveAttribute('aria-disabled', 'true')
+      await user.click(save)
+      expect(mockUpdateIntegrationCredentials).not.toHaveBeenCalled()
+      expect(mockGetIntegrationStatus).not.toHaveBeenCalled()
+    })
+
+    it('says a refused save in words, never nothing', async () => {
+      workspaceRole.adminThere = true
+      mockUpdateIntegrationCredentials.mockRejectedValue(new Error('API Error: 403'))
+      const { user, save } = await openWorkspaceCard(false)
+      await user.click(save)
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save these settings. Try again.')
+    })
+  })
+
   describe('Setup Instructions panel', () => {
     // Labels vs status (design-system rule 15): the manifest's `setup.color` names a
     // plugin, not a state, so every plugin's instructions sit in the same neutral panel.
