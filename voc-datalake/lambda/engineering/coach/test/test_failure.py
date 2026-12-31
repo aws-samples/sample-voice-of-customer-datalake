@@ -16,6 +16,7 @@ from engineering.coach.test.fakes import CONN, TASK, evidence, failure
 from engineering.quality_gate.text import REDACTED
 from engineering.skills.model import FAILURE_KINDS
 from engineering.skills.test.fixtures import RUN
+from shared.engineering_scope import use_scope
 
 KEY = 'AKIA' + 'Q' * 16
 
@@ -84,3 +85,11 @@ def test_a_text_is_measured_as_it_is_kept_after_redaction() -> None:
     assert len(long) > MAX_EXCERPT
     found = evidence(conversation=(long,))
     assert found.conversation == ('x' * (MAX_EXCERPT - 20) + ' ' + REDACTED,)
+
+
+def test_a_failure_made_without_a_workspace_is_in_the_scope_it_is_made_in() -> None:
+    """(8.00.00 review, engineering-04) The default is read when the failure is made, never at import."""
+    workspace = 'ws_01JD3R4NZXQ7Y2W8K4M6P9T0AA'
+    with use_scope(workspace):
+        assert failure().ws == workspace
+    assert failure().ws == 'default'

@@ -10,7 +10,7 @@ A record over a bound is refused, never cut: the caller chooses what to keep.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 from engineering.bus.schema import ID, ULID, WS
@@ -88,7 +88,9 @@ class Failure:
     attempt: int
     kind: str
     evidence: Evidence
-    ws: str = current_ws()
+    #: The run's engineering scope, read when the failure is made (8.00.00 review: never at import, so a warm container
+    #: that serves several workspaces keys each failure under its own run's).
+    ws: str = field(default_factory=current_ws)
 
     def __post_init__(self) -> None:
         self._check_ids()
