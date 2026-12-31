@@ -10,7 +10,7 @@ import os
 import re
 import sys
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -67,6 +67,14 @@ Return JSON in this exact format:
 }}
 
 Remember: Do NOT modify the review text. Extract it exactly as written."""
+
+
+class ParseRefused(ValueError):
+    """A parse that cannot go on, for a reason worth saying to the person (stored on the job word for word)."""
+
+
+#: What a failed parse's job says for any other error: never the error's own text.
+PARSE_FAILED: Final = 'The reviews could not be parsed: try again in a few minutes, or import them as a file'
 
 
 def _mark_job_failed(jobs: PasteJobs, job_id: str, error: str) -> None:
@@ -132,7 +140,7 @@ def _first_text_block(response_body: dict) -> str:
             if text:
                 return text
             break
-    raise ValueError("No text response from Bedrock")
+    raise ParseRefused("No text response from Bedrock")
 
 
 # A leading calendar date: "2026-01-05" or the date part of an ISO timestamp.
@@ -300,7 +308,9 @@ def _parse_job(jobs: PasteJobs, job_id: str, scope: WorkspaceScope | None) -> tu
         logger.exception(f"Failed to process job {job_id}: {e}")
 
         try:
-            _mark_job_failed(jobs, job_id, str(e))
+            # Our own reason word for word; any other error as fixed text (BE-9, 8.00.00 review): a boto message names
+            # the account, the resource and the request id, and GET /scrapers/manual/parse/{job_id} returns it.
+            _mark_job_failed(jobs, job_id, str(e) if isinstance(e, ParseRefused) else PARSE_FAILED)
         except (ClientError, BotoCoreError) as mark_error:
             # The job stays 'processing' and expires with its TTL.
             logger.warning(f"Could not mark job {job_id} failed: {mark_error}")

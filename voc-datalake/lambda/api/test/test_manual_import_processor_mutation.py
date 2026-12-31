@@ -321,7 +321,9 @@ class TestTheCompletedWrite:
 
 
 class TestTheFailurePath:
-    def test_an_error_is_logged_and_stored_on_the_job_word_for_word(self, world):
+    def test_an_aws_error_is_logged_and_the_job_stores_fixed_text_never_its_message(self, world):
+        """8.00.00 review (ingestion-plugins-01): the boto message (account, resource, request id) was stored and
+        returned by GET /scrapers/manual/parse/{job_id}; the handler's own failures already store fixed text (BE-9)."""
         world.job(raw_text='x')
         world.bedrock.invoke_model.side_effect = MODEL_ERROR
         world.run()
@@ -330,7 +332,7 @@ class TestTheFailurePath:
             Key=JOB_KEY,
             UpdateExpression='SET #status = :status, #error = :error',
             ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
-            ExpressionAttributeValues={':status': 'failed', ':error': MODEL_ERROR_TEXT},
+            ExpressionAttributeValues={':status': 'failed', ':error': p.PARSE_FAILED},
         )
 
     def test_no_text_block_fails_the_job_with_the_reason(self, world):
