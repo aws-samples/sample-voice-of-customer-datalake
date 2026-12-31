@@ -586,6 +586,11 @@ before deploying over 7.09.05 or earlier.
   the AI judge, and the assistant's agent run reads include the run's decision state and the AI judge's record.
 - Plans approved in a workspace before 8.00.00 stay where they are and keep working (read, list, cancel, step
   decisions, export, erasure, hard delete); new plans are stored in their workspace.
+- **A faster local gate** ([coverage-gate.md](docs/coverage-gate.md)): `scripts/validate.sh --failed` reruns each test
+  step's failed tests first and stops if one still fails, then runs only the tests reached by the files changed since
+  that step's last green run (coverage not judged); after a failed pytest shard only that shard reruns. The new
+  `--incremental` does the same for every step and skips CodeQL, the audit synth and the detector tests while their
+  inputs are unchanged. A run without these flags, and CI, run every step as before.
 
 ### Deprecated
 
