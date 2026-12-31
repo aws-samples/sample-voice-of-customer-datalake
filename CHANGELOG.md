@@ -369,6 +369,19 @@ before deploying over 7.09.05 or earlier.
   ([plugin-architecture.md](docs/plugin-architecture.md)); a superseded locked Prioritization row offers "Add a row
   with the newer documents" ([prioritization.md](docs/prioritization.md)); an agent or workflow archived in a
   workspace can be deleted for good (`?permanent=true`, recorded first).
+- **Who decides at an agent run's gate** is an option: `gate_decider` on a workflow (`human`, `ai`,
+  `ai_then_human`) with a per-agent override, bounded by the agent owner's way of working (AI-driven only for `ai`,
+  AI-assisted gets `ai_then_human`, Human-driven a person). The workflow editor's settings and an agent's Settings set
+  it ([autonomous-agents.md](docs/autonomous-agents.md)).
+- **The AI judge:** at an exhausted loop, a failed gate without a fail path or a spent budget it decides (`ai`) or
+  recommends (`ai_then_human`) on the agent's reviewer model; at most 2 more rounds by the judge per run, never more
+  budget, and an unusable answer waits for a person. Each decision is a journal event with its rationale, model, tokens
+  and the documents judged; the Runs tab and Home's decision cards show the recommendation or decision with its
+  rationale and confidence, and a recommendation is pre-selected in the decision form
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- **Workspace settings → Logs → System errors:** a workspace's admins see their own workspace's error lines
+  (redacted), never another workspace's; the deployment's admins see the deployment's lines as before
+  ([deployment.md → System errors](docs/deployment.md)).
 
 ### Changed
 
@@ -556,12 +569,29 @@ before deploying over 7.09.05 or earlier.
   [deployment.md → Upgrading to 8.00.00: secrets to SSM](docs/deployment.md#upgrading-to-80000-secrets-to-ssm)).
 - Claude Opus 5.5's context window is recorded as 1,000,000 tokens (it was 200,000): the prototype build and the
   agent conductor and reviewer budget their prompts on it.
+- Avatars and prototype links are signed with an expiry rounded to a 5-minute window, so the browser reuses its
+  cached images instead of downloading each avatar again on every page read.
+- Persona avatars declare their size and load lazily in lists, so pages no longer jump as they arrive and off-screen
+  avatars are not downloaded.
+- A new persona avatar is also stored as a 256 px WebP beside its original, and the app shows that copy (about 10 KB
+  instead of hundreds); avatars made earlier get theirs from a one-off backfill (Upgrade notes).
+- The document, persona and research jobs cache their prompt with Bedrock (Claude models), so a long PRD's
+  continuations re-read the earlier text at the cached price; a PRD's final step writes up to 16,000 tokens and a
+  prototype up to 64,000 before continuing.
+- **Revise from comments** no longer refuses a document over 60,000 characters: the document, its threads and its
+  evidence share the `documents` model's budget; the oldest resolved threads, then evidence reviews, are left out when
+  they do not fit (the prompt says how many; the result lists `left_out_thread_ids`), and only a document that cannot
+  fit with its open threads is refused. Prompt version 1.1.0 ([document-review.md](docs/document-review.md)).
+- The agent conductor may read the prototype under review (S3 `prototypes/*`, `ws/{id}/prototypes/*`, read only) for
+  the AI judge, and the assistant's agent run reads include the run's decision state and the AI judge's record.
 
 ### Deprecated
 
 - **Kept for one more release, then removed:** the Cognito identity pool (now without a role), because the deployed
-  7.x VocApiStack still imports its id; the three secrets the CDN key pair, design-tool tokens and plugin credentials
-  moved out of, whose exports are still imported; the email inbox's S3 → intake queue statements, so a 7.09.05 inbox
+  7.x VocApiStack still imports its id; the two retired secrets the design-tool tokens and plugin credentials moved out
+  of, created only on an upgraded deployment (`-c keepRetiredSecrets`, recorded per deployment) and never on a new one
+  (the CDN signing-key secret is deleted with the stack: its key pair lives in SSM); the email inbox's S3 → intake
+  queue statements, so a 7.09.05 inbox
   upgrades to 8.00.00 directly ([email-intake.md](docs/email-intake.md)); and the prioritization ballots' reads and
   deletes in the boards' own partitions ([prioritization.md → Storage](docs/prioritization.md#storage)).
 
@@ -685,6 +715,14 @@ before deploying over 7.09.05 or earlier.
 - A workspace's admin can delete a Prioritization row whose project was deleted.
 - The engineering setup guide answers 409 `moved_into_default` for the deployment's once its engineering agents moved
   into default, as every other engineering route does.
+- The feedback re-key script (`scripts/retention/rekey_feedback.py --apply`) no longer reports the copies it has just
+  written as copies "from earlier runs": its line names them as this run's.
+- **The S3 import in a workspace** works in every workspace while the deployment enables the `s3_import` plugin: it
+  is deployment-only, so no workspace turns it on and a workspace no longer needs a plugin row of its own (before, a
+  workspace without one got 409 on every import). A paused trial starts no import (409), and a file that lands in its
+  folder through a link issued earlier is left in the bucket unread, its import history row saying "skipped: plugin
+  paused"; reprocess it once the trial is extended or converted
+  ([multi-workspace.md](docs/multi-workspace.md)).
 
 ### Security
 
@@ -762,6 +800,15 @@ before deploying over 7.09.05 or earlier.
   are denied the learning, repository, run-routing, write-claim and cache rows.
 - The Radar brand guard of a workspace has a partition of its own, so the Radar API can no longer write over a
   source's config list; a guard written before keeps working until the next brand-list save moves it.
+- **One workspace can no longer use up the day's email sending of the others or of the deployment:** a workspace's
+  daily send cap is at most the deployment's new `workspace_daily_max` (1,000 by default, set by the deployment's
+  administrators in Administration → Privacy & access → Boards → Participant email, or with `PUT
+  /participants/settings`), and the deployment's own asks are counted apart (`SENDCOUNT#{day}` / `SCOPE#deployment`);
+  5,000 a day over every scope still holds. In a workspace the card's daily limit takes that maximum as its own
+  ([participants.md](docs/participants.md)).
+- A form report's AI summary is built from the form's stored answers that the person who asks may see (read by the
+  server through the forms API with their own category, source and workspace access), never from text the browser
+  sends; `POST /settings/form-reports` takes `{form_id, filters}` ([feedback-forms.md](docs/feedback-forms.md)).
 
 ### Upgrade notes
 
@@ -829,6 +876,10 @@ before deploying over 7.09.05 or earlier.
   worker), and the category reprocess worker gains `comprehend:DetectPiiEntities` with `PII_COMPREHEND=1`; VocCoreStack
   gains one customer-managed policy, `AgentsApiWriteAuditPolicy`, attached to the agents API's role; the MCP tokens
   role may put voc-projects' `AUDIT#write#*` and voc-workspaces' `AUDIT#WS#*`. None has a fixed cost.
+- **Rebuild the layers** (`scripts/build-layers.sh`) before deploying: the signing-deps layer now ships Pillow 13.0.0
+  and is also attached to the persona generator and importer jobs.
+- The settings API (and its assist twin) may now invoke `voc-feedback-form-api` synchronously (VocCoreStack's
+  settings core policy).
 
 **Deploy order**
 
@@ -977,6 +1028,16 @@ before deploying over 7.09.05 or earlier.
   deployment's older counter rows on its own (two daily windows, at least 12 hours apart). Until then a rebuild of the
   deployment's counters ends failed with "The deployment's counters are still being listed for the rebuild": start it
   again a day or two later. Workspace rebuilds and new deployments are not affected.
+- **Run the avatar thumbnails backfill once** from `voc-datalake/` (`.venv/bin/python
+  scripts/projects/backfill_avatar_thumbnails.py` for the dry run, then `--apply --operator <id>`; needs Pillow): it
+  gives every persona avatar made earlier, projects' and company personas', in every workspace, its 256 px copy beside
+  the original and points the persona at it; the original is never changed or deleted, and a second run changes
+  nothing ([deployment.md](docs/deployment.md#upgrading-to-80000-the-avatar-thumbnails-backfill)).
+- **Email counts:** the deployment's own asks start a new count (`SCOPE#deployment`) at zero on the deploy day, so they
+  may send up to their cap again that day (still within 5,000 for every scope); a workspace whose stored daily cap is
+  above 1,000 now sends at most 1,000 a day until the deployment's administrators raise `workspace_daily_max`.
+- **The built-in Autonomous Product workflow** ("Reviews → Prototype") now sets `gate_decider: ai`: an AI-driven
+  owner's runs are decided at their gates by the AI judge; runs already waiting keep waiting.
 
 
 ## [7.09.05] - 2026-12-24
