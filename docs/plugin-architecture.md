@@ -132,7 +132,7 @@ complete minimal example:
 | `version` | No | `X.Y.Z` | Shown in the UI manifest |
 | `minPlatformVersion` | No | `X.Y.Z` | The platform release the plugin needs: a manifest that names a later one than the repo-root `package.json` `version` fails the load, so the synth stops (each part compared as a number, `8.00.00` = `8.0.0`) |
 | `integrity` | No | `{ingestor?, webhook?}` as `sha256-<hex>` | Code hashes, verified on every load when recorded ([Tooling](#tooling)) |
-| `capabilities` | No | `{updatesItems?: boolean}`, no other key (a misspelt one fails the load) | What the platform does differently for this source's records ([Capabilities](#capabilities)) |
+| `capabilities` | No | `{updatesItems?, issueAnalytics?, scraperConfigs?, connectors?}`, no other key (a misspelt one fails the load) | What the platform does differently for this source's records ([Capabilities](#capabilities)) |
 
 A **safe string** is at most 256 characters, has no control characters and does not contain
 `<script`, `javascript:` or `data:`. Labels, placeholders, setup steps and webhook names follow the
@@ -149,6 +149,7 @@ same rule.
 | `bedrock` | false | boolean | Dedicated role with `bedrock:InvokeModel` on the curated model allowlist |
 | `browser` | false | boolean | Dedicated role with sessions of the deployment's AgentCore browser (its Web Bot Auth browser and profile, or `aws.browser.v1` with `-c webReviewsBotAuth=false`; [web-reviews.md](web-reviews.md)) |
 | `webSearch` | false | boolean | Dedicated role that may read a page through Amazon Bedrock web search and AgentCore Web Search ([Roles](#ingestor-vocingestionstack)). The GPT model is the `web_reviews_search` surface's (Administration → AI models). While such a plugin is enabled and `-c inferenceScope=eu` is not set, the deploy requests its GPT models' agreements in us-east-1 |
+| `githubAppSignIn` | false | boolean | With the engineering agents on, a dedicated role that may invoke the GitHub App token function; its webhook's deliveries are checked with an App's secret; one plugin at most ([Capabilities](#capabilities)) |
 | `jobNotices` | false | boolean | A run the API started tells its starter when it ends ([realtime.md](realtime.md)): a dedicated role carrying VocCoreStack's `jobs` publish policy (`appsync:EventPublish` on `jobs`) and the Event API's host |
 | `selfInvoke` | - | refused | A manifest that sets it fails the load: every scheduled ingestor may invoke its own function, and an unscheduled one may not |
 
@@ -309,7 +310,7 @@ the run.
   active gets no new data), and the migration's freeze row and mark;
 - `comprehend:DetectPiiEntities`.
 
-Plugins that need nothing else share one role. A plugin gets its own role when it has:
+On top of the base grants, a plugin's role (every plugin has its own since 8.00.00) also holds, for:
 
 - a schedule: for the tick's fan-out, `dynamodb:PutItem` on `voc-idempotency` for its own
   claim keys (`ingestor#fanout#<id>#*`) only, `dynamodb:Query` on `voc-workspaces` for its own
@@ -714,8 +715,11 @@ A run or a delivery in a workspace reads that workspace's own SSM SecureString o
 `/voc/ws/{ws}/credentials/{plugin}` ([multi-workspace.md](multi-workspace.md#credentials)), and IAM keeps each
 plugin's role to its own plugin's parameter. A deployment on workspaces (`-c workspacesNative`, every new
 deployment since 8.00.00, and an existing one once migrated) has nothing else: no shared secret is read or
-written there, no Lambda is told `SECRETS_ARN`, an ingestor run naming no workspace is refused, a delivery to
-`/webhooks/{plugin}` finds no secret to verify it with and is refused, and the integrations and scrapers APIs
+written there, no Lambda is told `SECRETS_ARN`, an ingestor run naming no workspace is refused, and a delivery to
+`/webhooks/{plugin}` is either the moved workspace's (a deployment migrated into `default`: once the move's mark is
+there and its freeze row is gone, it is `default`'s, checked with `default`'s credentials parameter, while `default` is
+active and enabled the plugin; `plugins/_shared/base_webhook.py` `_marked_delivery`, [A workspace's webhook endpoint](#a-workspaces-webhook-endpoint)) or, on a
+deployment created on workspaces (no mark), finds no secret to verify it with and is refused. The integrations and scrapers APIs
 answer a plugin-settings request naming no workspace with 409 `workspace_required`.
 
 A deployment not yet on workspaces (an existing one before its migration) keeps its deployment-wide path: all
