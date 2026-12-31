@@ -324,7 +324,9 @@ test.describe('security probes (API level)', () => {
     errorBodies.length = 0
     // Each probe declares the refusal its own status test asserts (above), so the log sweep counts it as expected.
     const gated: ExpectedStatuses = [role === 'admin' ? 400 : 403]
-    await probe(api, 'unknown project', 'GET', '/projects/e2e-nonexistent-0000', { role, expect: [404] })
+    // In the run's workspace: outside one a workspace-native deployment answers 409 workspace_required, not this 404.
+    await probe(api, 'unknown project', 'GET', '/projects/e2e-nonexistent-0000',
+      { role, expect: [404], workspace: await runWorkspaceId(role) })
     await probe(api, 'bad token', 'GET', '/feedback', { authorization: 'e2e-not-a-token', origin: new URL(siteUrl()).origin, expect: [401] })
     await probe(api, 'iframe hostile id', 'GET', `/feedback-forms/${HOSTILE_FORM_ID}/iframe`, { expect: [404] })
     await probe(api, 'analyze-url metadata IP', 'POST', '/scrapers/analyze-url', { role, body: { url: 'http://169.254.169.254/' }, expect: gated })
