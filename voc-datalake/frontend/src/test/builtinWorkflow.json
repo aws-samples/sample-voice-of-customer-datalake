@@ -2,6 +2,7 @@
   "schema": "voc-workflow/1",
   "name": "Reviews → Prototype",
   "description": "Aggregate the reviews in scope, choose or create the project, gather personas and research, write a PR/FAQ until the personas agree, write the PRD from it, build a prototype with the company design system, review it with the personas, then a final review and hand-off.",
+  "gate_decider": "ai",
   "nodes": [
     { "id": "start", "type": "start", "position": { "x": 280, "y": 0 }, "data": { "title": "Start", "params": {} } },
     {
