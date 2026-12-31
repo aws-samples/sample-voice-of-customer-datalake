@@ -21,7 +21,7 @@
 //                                                                     the vitest test files (.test/.spec) under <root>
 //                                                                     that name a changed non-code file (its basename)
 //                                                                     or a deleted code file (its stem)
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -115,18 +115,25 @@ export function changedPaths(a, b) {
 export const slug = (step) => step.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
 const recordFile = (state, step) => join(state, 'green', `${slug(step)}.json`);
 
+/** Write `text` to `file` in one step: a temporary file of this writer's own, then a rename over `file`, so a reader
+ * (or a lane recording at the same time) sees the whole old file or the whole new one, never a partial one, and no
+ * existence check stands between a look and the write. */
+function writeAtomic(file, text) {
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  writeFileSync(tmp, text);
+  renameSync(tmp, file);
+}
+
 /** Keep `tree` (content-addressed under trees/) as the one `step` last passed on, with its inputs' digest. */
 export function record(state, step, tree, run, extra = '') {
   const text = serialize(tree);
   const treeId = createHash('sha256').update(text).digest('hex');
   mkdirSync(join(state, 'trees'), { recursive: true });
   mkdirSync(join(state, 'green'), { recursive: true });
-  const treeFile = join(state, 'trees', `${treeId}.tsv`);
-  if (!existsSync(treeFile)) writeFileSync(treeFile, text);
+  // Content-addressed: rewriting an existing tree writes the same bytes, so it is written without a look first.
+  writeAtomic(join(state, 'trees', `${treeId}.tsv`), text);
   const entry = { step, run, tree: treeId, digest: inputDigest(step, tree, extra), at: new Date().toISOString() };
-  const target = recordFile(state, step);
-  writeFileSync(`${target}.tmp`, `${JSON.stringify(entry)}\n`);
-  renameSync(`${target}.tmp`, target);
+  writeAtomic(recordFile(state, step), `${JSON.stringify(entry)}\n`);
   return entry;
 }
 
