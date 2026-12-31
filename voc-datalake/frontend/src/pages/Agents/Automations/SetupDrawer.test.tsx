@@ -104,6 +104,17 @@ describe('SetupDrawer', () => {
       .toStrictEqual([{ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } }, false])
   })
 
+  it('starts from a usable connection when the stored one was removed (Fix on "Can\'t run"), and saves that one', async () => {
+    routes({ [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }) })
+    const removed = agentOf({ enabled: true, engineering: { connection: 'removed-repo', language: 'python', feedback_type: 'bug' } })
+    const { onSaved } = renderDrawer(removed)
+    expect(await screen.findByText('example-org/storefront')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => { expect(onSaved).toHaveBeenCalledTimes(1) })
+    expect(sentFetchApiBody(`/agents/${AGENT}`, 'PUT'))
+      .toStrictEqual({ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } })
+  })
+
   it('saves and enables once nothing holds it: the budget it sets itself never does', async () => {
     routes({
       [previewOf('storefront')]: () => ({ checks: [...PASSING, check('budget', 'fail')] }),

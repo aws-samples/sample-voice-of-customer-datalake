@@ -83,8 +83,10 @@ function useDrawerReads(agent: Agent) {
 
 function initialForm(agent: Agent, workflow: WorkflowView, connections: readonly EngineeringConnection[]): SetupForm {
   const stored = workflow.definition?.budget?.monthly_usd
+  // (the stored connection only while it can still be used: a removed one, "Can't run", starts from the first usable)
+  const kept = connections.find((entry) => entry.connection_id === agent.engineering?.connection)
   return {
-    connection: agent.engineering?.connection ?? connections.at(0)?.connection_id ?? '',
+    connection: (kept ?? connections.at(0))?.connection_id ?? '',
     language: agent.engineering?.language ?? 'python',
     budget: stored === undefined ? '' : String(stored),
   }
