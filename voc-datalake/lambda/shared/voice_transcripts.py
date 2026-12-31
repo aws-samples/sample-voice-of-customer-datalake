@@ -41,11 +41,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from shared import product_sources, usage_meter, voice_sessions, voice_subjects
 from shared.aws import is_missing_s3_object
 from shared.converse import converse
 from shared.dynamo_values import as_count
-from shared.exceptions import NotFoundError, ValidationError
+from shared.exceptions import NotFoundError, ServiceError, ServiceUnavailableError, ValidationError
 from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD
 from shared.logging import logger
 from shared.pii_check import PII_CHECK_FIELD, PII_CHECK_PENDING, count_pending
@@ -138,11 +140,16 @@ def _evidence_pack(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _json_object(stores: Stores, key: str) -> dict[str, Any]:
-    """One scratch file as JSON, ``{}`` when it is gone (scratch/ expires) or unreadable."""
+    """One scratch file as JSON, ``{}`` when it is gone (scratch/ expires) or not JSON; any other read error raises."""
     try:
         body = stores.s3.get_object(Bucket=stores.bucket, Key=key)['Body'].read(MAX_PART_BYTES + 1)
-    except Exception:  # noqa: BLE001 - a missing part leaves its turns out, never the interview
-        logger.warning('A voice session file could not be read', extra={'key': key})
+    except Exception as error:
+        # (8.00.00 review) Only a part that is not there is left out; any other read error (a throttle, a timeout)
+        # raises, and the session is kept for a retry (``_keep_for_retry``), never saved without the part's turns
+        # and the part deleted.
+        if not is_missing_s3_object(error):
+            raise
+        logger.warning('A voice session file is gone', extra={'key': key})
         return {}
     if len(body) > MAX_PART_BYTES:
         logger.warning('A voice transcript part is too large and was left out', extra={'key': key})
@@ -186,14 +193,14 @@ def read_turns(stores: Stores, row: Mapping[str, Any], allowed: frozenset[str]) 
     return turns
 
 
-def _redacted(turns: Sequence[Turn], language: str, *, every_turn: bool = False) -> list[Turn]:
-    """The person's turns through the PII redaction, the persona's as spoken (it speaks from redacted evidence); with
-    ``every_turn`` (a product interview, 7.104.00 round 2) the interviewer's too: it confirms in a few words what it
-    heard, so it repeats the person's words, an address or a number among them. Strict (8.00.00, G121): a turn the
-    entity model should have read and could not raises ``EntityModelFailed`` (``finalize`` keeps the session for a
-    retry) instead of saving the patterns' redaction alone."""
-    return [dataclasses.replace(t, text=redact_text(t.text, language, strict=True).text)
-            if every_turn or t.role == 'user' else t for t in turns]
+def _redacted(turns: Sequence[Turn], language: str) -> list[Turn]:
+    """Every turn through the PII redaction: the person's, and the other voice's, which answers conversationally and
+    so can repeat the person's words, an address or a number among them (a product interview's interviewer since
+    7.104.00 round 2; a persona's since the 8.00.00 review: it speaks from redacted evidence, but echoes what it
+    heard). A turn's cited reviews are kept apart (``feedback_ids``). Strict (8.00.00, G121): a turn the entity model
+    should have read and could not raises ``EntityModelFailed`` (``finalize`` keeps the session for a retry) instead
+    of saving the patterns' redaction alone."""
+    return [dataclasses.replace(t, text=redact_text(t.text, language, strict=True).text) for t in turns]
 
 
 def _owe_check(stores: Stores, row: Mapping[str, Any]) -> None:
@@ -209,6 +216,33 @@ def _owe_check(stores: Stores, row: Mapping[str, Any]) -> None:
         Key=voice_sessions.session_key(sid), UpdateExpression='SET #status = :ended, #check = :pending',
         ExpressionAttributeNames={'#status': 'status', '#check': PII_CHECK_FIELD},
         ExpressionAttributeValues={':ended': voice_sessions.STATUS_ENDED, ':pending': PII_CHECK_PENDING})
+
+
+def _passing(error: Exception) -> bool:
+    """Whether a failure of the save may pass on a retry: a DynamoDB or S3 call that failed or was throttled, or a
+    service's passing answer (``ServiceError``, ``ServiceUnavailableError``). Its evidence gone, a scratch prefix not
+    its own, a refusal or any other error never passes: the session is closed failed and its files deleted."""
+    return isinstance(error, ClientError | BotoCoreError | ServiceError | ServiceUnavailableError)
+
+
+def _keep_for_retry(stores: Stores, row: Mapping[str, Any]) -> None:
+    """(8.00.00 review) A passing fault: nothing is saved, the session goes back to ``ended`` with its scratch files
+    kept, so its starter's next read claims it again (shared/voice_sessions.py ``status``), as ``_owe_check`` does for
+    the entity model. The scratch prefix's own expiry still bounds how long the files wait."""
+    logger.warning('A voice transcript could not be saved for a passing fault; the session is kept for a retry',
+                   extra={'session_id': str(row['session_id'])})
+    stores.projects.update_item(
+        Key=voice_sessions.session_key(str(row['session_id'])), UpdateExpression='SET #status = :ended',
+        ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues={':ended': voice_sessions.STATUS_ENDED})
+
+
+def _failed(stores: Stores, row: Mapping[str, Any], error: Exception, saved_as: str | None = None) -> None:
+    """The save failed: closed ``failed`` (its files deleted) only when it can never pass, else kept for a retry.
+    ``saved_as``: the row's field of what it saves (``SAVED_DOCUMENT`` when None)."""
+    if _passing(error):
+        _keep_for_retry(stores, row)
+    else:
+        _close(stores, row, voice_sessions.STATUS_FAILED, None, saved_as or SAVED_DOCUMENT)
 
 
 def _plain(text: str) -> str:
@@ -306,7 +340,9 @@ _CLOSE_REMOVES: Final = ' REMOVE pii_check'
 def _close(stores: Stores, row: Mapping[str, Any], status: str, saved_id: str | None,
            saved_as: str = SAVED_DOCUMENT, *, over_cap: bool = False) -> None:
     """The scratch files gone and the row's outcome: its status, what it saved, and (``over_cap``) that a product
-    interview was saved past the project's cap of sources."""
+    interview was saved past the project's cap of sources. The session's model usage is logged here, once, whatever
+    the outcome (8.00.00 review: never again by a retried save)."""
+    _log_usage(row)
     sid = str(row['session_id'])
     try:
         prefix = voice_sessions.prefix_of(row)
@@ -347,9 +383,7 @@ def _save_product_interview(stores: Stores, row: Mapping[str, Any], *,
     whose start found room: the interview is kept rather than lost)."""
     sid = str(row['session_id'])
     project_id = str(row['project_id'])
-    turns = _redacted(read_turns(stores, row, frozenset()),
-                      str(row.get('language') or 'en'), every_turn=True)
-    _log_usage(row)
+    turns = _redacted(read_turns(stores, row, frozenset()), str(row.get('language') or 'en'))
     if not turns:
         return None, False
     started = str(row.get('connected_at') or row.get('created_at') or '')
@@ -374,8 +408,8 @@ def _finalize_product(stores: Stores, row: Mapping[str, Any], *, workspace: Work
     except EntityModelFailed:
         _owe_check(stores, row)
         raise
-    except Exception:
-        _close(stores, row, voice_sessions.STATUS_FAILED, None, SAVED_SOURCE)
+    except Exception as error:
+        _failed(stores, row, error, SAVED_SOURCE)
         raise
     _close(stores, row, voice_sessions.STATUS_FINALIZED, source_id, SAVED_SOURCE, over_cap=over_cap)
     logger.info('Voice product interview saved as a source', extra={
@@ -402,24 +436,21 @@ def finalize(stores: Stores, config: Mapping[str, Any], *, workspace: WorkspaceS
         return _finalize_product(stores, row, workspace=workspace)
     try:
         evidence = _evidence_pack(stores, row)
-    except (EvidenceGone, voice_sessions.ScratchPrefixRefused):
-        _close(stores, row, voice_sessions.STATUS_FAILED, None)
+    except Exception as error:
+        _failed(stores, row, error)
         raise
-    # (any other read error raises here with the session left finalizing and its files kept, for a retry)
     try:
         pack = listed if isinstance(listed := evidence.get('evidence'), list) else []
         allowed = frozenset(str(item.get('feedback_id')) for item in pack if isinstance(item, Mapping))
         persona = profile if isinstance(profile := evidence.get('persona'), Mapping) else {}
         name = str(persona.get('name') or '')
-        turns = _redacted(read_turns(stores, row, allowed),
-                          str(row.get('language') or 'en'))
-        _log_usage(row)
+        turns = _redacted(read_turns(stores, row, allowed), str(row.get('language') or 'en'))
         document = _document(stores, row, name, turns, summarize, workspace=workspace) if turns else None
     except EntityModelFailed:
         _owe_check(stores, row)
         raise
-    except Exception:
-        _close(stores, row, voice_sessions.STATUS_FAILED, None)
+    except Exception as error:
+        _failed(stores, row, error)
         raise
     document_id = str(document['document_id']) if document else None
     _close(stores, row, voice_sessions.STATUS_FINALIZED, document_id)

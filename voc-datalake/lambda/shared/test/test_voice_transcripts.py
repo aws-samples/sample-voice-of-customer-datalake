@@ -72,6 +72,13 @@ def _session(store: voice.Stores) -> dict[str, Any]:
     return store.projects.get_item(Key=voice.session_key(SID))['Item']
 
 
+def _claim_again(store: voice.Stores) -> None:
+    """What the starter's next read does with a session kept for a retry (shared/voice_sessions.py ``_finalize``:
+    ended -> finalizing)."""
+    store.projects.update_item(Key=voice.session_key(SID), UpdateExpression='SET #s = :f',
+                               ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':f': 'finalizing'})
+
+
 def _finalize(store: voice.Stores, summary: str = SUMMARY) -> dict[str, Any]:
     with patch.object(transcripts.usage_meter, 'log_stream_usage') as usage:
         result = transcripts.finalize(store, CONFIG, workspace=None, summarize=lambda _prompt, _system: summary)
@@ -196,8 +203,10 @@ class TestTheSession:
 
     def test_an_evidence_read_that_fails_keeps_the_session_and_its_files_for_a_retry(self, stores):
         """(7.588.00's landing review) Only evidence that is gone ends the interview: a read that fails for another
-        reason (S3 throttled, a network error) raises and leaves the session finalizing, its evidence and parts kept,
-        so saving it again files the interview, never deleting it for good on a passing fault."""
+        reason (S3 throttled, a network error) raises and leaves the session's evidence and parts kept, so saving it
+        again files the interview, never deleting it for good on a passing fault. Since the 8.00.00 review the session
+        goes back to ``ended`` (finalizing was never claimed again: it waited for the scratch's expiry), so its
+        starter's next read retries it."""
         real_get = stores.s3.get_object
         throttled = boto3.client('s3', region_name='us-east-1').exceptions.ClientError(
             {'Error': {'Code': 'SlowDown', 'Message': 'Please reduce your request rate.'}}, 'GetObject')
@@ -211,9 +220,10 @@ class TestTheSession:
                 pytest.raises((type(throttled), transcripts.EvidenceGone)) as raised:
             _finalize(stores)
         assert isinstance(raised.value, type(throttled)), f'the passing fault ended the interview: {raised.value!r}'
-        assert _session(stores)['status'] == 'finalizing'
+        assert _session(stores)['status'] == 'ended'
         listed = stores.s3.list_objects_v2(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
         assert voice.evidence_key(voice.scratch_prefix(SID, workspace=None)) in [o['Key'] for o in listed['Contents']]
+        _claim_again(stores)
         assert _finalize(stores)['document_id']
 
 
