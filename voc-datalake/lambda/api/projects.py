@@ -3156,7 +3156,7 @@ def generate_personas(
     ``workspace``: the job's (None: the deployment's; 3h-S8 part 5). Every read and write is its: the feedback and the
     labels, the names to avoid and the kept personas, the replace (its avatar sweep and its delete records), the
     persona rows and the project's count. In a workspace the personas' avatars are its own (3h-S6) and the feedback
-    boards' requests are never read (their one table is the deployment's; ``config_context``).
+    boards' requests read are its own boards' (8.00.00: a workspace's boards are its own; ``config_context``).
     """
     import time
 
@@ -3186,8 +3186,8 @@ def generate_personas(
         chain_steps = with_persona_knowledge(
             _build_persona_chain(corpus, filters, persona_count, avoid_names, kept.section), knowledge,
         )
-        # Board requests (opt-in, a separate source): the analysis and every persona call read them (never in a
-        # workspace: the boards' one table is the deployment's).
+        # Board requests (opt-in, a separate source): the analysis and every persona call read them, the job's own
+        # scope's boards (a workspace's are its own).
         feature_requests = config_context(filters, workspace=workspace)
         chain_steps = with_feature_requests(
             chain_steps, feature_requests, (PERSONA_KNOWLEDGE_STEP, PERSONA_SYNTHESIS_STEP),
