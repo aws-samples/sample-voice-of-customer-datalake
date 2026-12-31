@@ -455,7 +455,8 @@ export const api = {
       ...raw,
       // `own_default` (7.104.00): true when Automatic keeps the surface's own default under a pin (the product
       // extract, the web search surface); absent on an older API, where every Claude surface runs the pin.
-      surfaces: raw.surfaces.map((surface) => ({
+      // (a drifted answer without the list reads as no surfaces, never a crash of the AI models section)
+      surfaces: (Array.isArray(raw.surfaces) ? raw.surfaces : []).map((surface) => ({
         ...surface, allowlist: readSurfaceAllowlist(surface.allowlist), own_default: surface.own_default === true,
         // The model check (S2a): a pick that stopped passing and what it falls to; whether Automatic's walk passes.
         fallback: readFallback(surface.fallback), default_usable: surface.default_usable !== false,

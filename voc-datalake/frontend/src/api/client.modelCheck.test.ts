@@ -46,6 +46,12 @@ describe('getModelSettings and the model check', () => {
       [OPUS55, SONNET55], [SONNET55, '']])
   })
 
+  it('reads an answer without its surfaces list as no surfaces (frontend-01)', async () => {
+    mockJsonOnce({ available_models: [], model_id: null })
+    const settings = await api.getModelSettings()
+    expect(settings.surfaces).toStrictEqual([])
+  })
+
   it('reads an older answer as nothing to say', async () => {
     mockJsonOnce({ available_models: [], surfaces: [], model_id: null })
     const settings = await api.getModelSettings()
