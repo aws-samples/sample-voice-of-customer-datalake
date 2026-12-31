@@ -10,8 +10,10 @@
  *   - the stack's workspace-resolution policy (`WORKSPACES_TABLE`) and Cognito AdminListGroupsForUser /
  *     AdminGetUser on the user pool (`USER_POOL_ID`: a platform admin's entry, live-checked);
  *   - aggregates: GetItem / Query (source profiles = the brands, category access
- *     and config, and OUR per-category counters for the comparison); PutItem + ConditionCheckItem on one workspace
- *     id's `WS#{ws}#PLUGIN_CONFIG` (the brand guard a workspace's brand-list save writes, lib/utils/radar-brand-guard-grants.ts);
+ *     and config, and OUR per-category counters for the comparison); the brand guard a workspace's brand-list save
+ *     writes (lib/utils/radar-brand-guard-grants.ts `grantBrandGuardWrite`): PutItem only in one workspace id's own
+ *     `WS#{ws}#RADAR_BRAND_GUARD`, and on its `WS#{ws}#PLUGIN_CONFIG` a ConditionCheckItem and an UpdateItem of a legacy
+ *     guard's `moved_at` alone (never a put: the role cannot replace a workspace's scraper or connector lists);
  *   - lambda:InvokeFunction on `voc-radar-scan` by name ("Scan now", admin);
  *   - ssm:PutParameter / DeleteParameter / GetParameter on exactly the Exa key parameter
  *     (`lib/utils/radar-exa-parameter.ts`; PUT / DELETE /radar/settings/exa-key, admin; GET reads it

@@ -200,7 +200,8 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
     },
     preventUserExistenceErrors: true,
     generateSecret: false,
-    // (8.00.00, G64) a person writes their name, never their address (`selfWritableAttributes`)
+    // (8.00.00, G64) a person writes their name and their address, a new address in effect only once verified
+    // (`selfWritableAttributes`: Cognito refuses a client that cannot write the required email; `keepOriginal`)
     writeAttributes: selfWritableAttributes(),
     accessTokenValidity: cdk.Duration.hours(1),
     idTokenValidity: cdk.Duration.hours(1),
