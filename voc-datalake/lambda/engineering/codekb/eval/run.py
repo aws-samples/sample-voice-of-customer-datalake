@@ -25,7 +25,8 @@ if __package__ in (None, ''):   # run as a script: the lambda/ root, so `enginee
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from engineering.codekb.index.build import Source, build
-from engineering.codekb.query import KbError, Reader, open_kb
+from engineering.codekb.kbfile import KbError, open_kb
+from engineering.codekb.query import Reader
 
 BARS = {'symbol_top1': 0.95, 'callers_precision': 0.80, 'callers_recall': 0.70, 'recall_at_10': 0.70}
 

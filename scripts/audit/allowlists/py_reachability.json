@@ -613,6 +613,10 @@
       "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },
     {
+      "key": "lambda/engineering/codekb/kbfile.py",
+      "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it. The opening of a KB file, split out of codekb/query.py (8.00.00) so the reader stays within its line cap."
+    },
+    {
       "key": "lambda/engineering/codekb/languages.py",
       "reason": "The code knowledge base (KB-2, 7.207.00; its run, KB-3, 8.00.00) runs inside each engineering agent's image (/opt/voc/kb.py and the codekb package, copied by templates/orchestration/images/*/Dockerfile), never in a Lambda: the run coordinator's kb_build step runs the indexer there as code, and the agents' kb_query and kb_changed_since read it there (runtime/harness/kb_tools.py), which the Lambda graph cannot see. lambda/engineering/runtime/test/test_engineering_kb_images.py pins what the images ship, and codekb/test/ and runtime/harness/test/test_kb_tools.py drive it."
     },

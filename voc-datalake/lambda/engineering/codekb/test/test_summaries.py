@@ -4,7 +4,8 @@ import json
 
 from engineering.codekb.index.summaries import MAX_SUMMARY_CHARS, NEVER_SUMMARISED, summarise
 from engineering.codekb.index.write import Rows
-from engineering.codekb.query import Reader, open_kb
+from engineering.codekb.kbfile import open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo
 
 

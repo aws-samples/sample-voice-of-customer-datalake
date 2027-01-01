@@ -11,7 +11,8 @@ from engineering.codekb.index import cluster
 from engineering.codekb.index import files as listing
 from engineering.codekb.index.parse import Import
 from engineering.codekb.index.resolve import Resolver
-from engineering.codekb.query import KbError, Reader, open_kb
+from engineering.codekb.kbfile import KbError, open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo
 
 

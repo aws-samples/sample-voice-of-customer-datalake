@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 from engineering.codekb.eval import run
-from engineering.codekb.query import Reader, open_kb
+from engineering.codekb.kbfile import open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo
 
 GOLD = Path(run.__file__).resolve().parent / 'gold' / 'fixture.json'

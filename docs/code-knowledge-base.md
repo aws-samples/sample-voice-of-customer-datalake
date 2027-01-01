@@ -68,7 +68,8 @@ recorded here yet.
 
 ## The reader
 
-`codekb/query.py` is the one way anything reads a KB. The file is untrusted (it was built from untrusted code), so
+`codekb/query.py` is the one way anything reads a KB, once `codekb/kbfile.py` has opened it. The file is untrusted
+(it was built from untrusted code), so
 it is opened only when its header says this schema, its size matches its page count, its schema is exactly
 `voc-kb/1` (an extra trigger, view or index is refused) and `quick_check` passes; it is opened read-only and
 immutable, with `trusted_schema` off, `query_only` on, extension loading off and an authorizer that allows reads

@@ -4,7 +4,8 @@ import time
 import pytest
 
 from engineering.codekb.index import files as listing
-from engineering.codekb.query import Reader, open_kb
+from engineering.codekb.kbfile import open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo, workers
 from engineering.quality_gate.text import redact
 

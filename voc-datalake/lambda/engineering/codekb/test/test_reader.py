@@ -6,7 +6,8 @@ import struct
 import pytest
 
 from engineering.codekb import schema
-from engineering.codekb.query import KbError, Reader, open_kb
+from engineering.codekb.kbfile import KbError, open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo
 
 
@@ -150,6 +151,20 @@ def test_callers_walk_back_and_say_they_are_approximate(kb):
 def test_callees_include_the_unresolved_by_name(kb):
     answer = Reader(open_kb(kb)).callees('clamp')
     assert [(c['name'], c['resolution']) for c in answer['callees']] == [('max', 'unresolved'), ('min', 'unresolved')]
+
+
+def test_a_search_row_whose_ref_is_no_row_id_is_no_result(kb, tmp_path):
+    """The file is untrusted: a hostile ``search.ref`` is skipped, never a crash (``int('x')``)."""
+    copy = _edited(kb, tmp_path, "UPDATE search SET ref = 'x' WHERE kind = 'symbol' AND name = 'clamp';")
+    results = Reader(open_kb(copy)).search('clamp')['results']
+    assert ('symbol', 'clamp') not in [(item['result'], item['name']) for item in results]
+
+
+def test_a_call_naming_a_symbol_the_kb_does_not_hold_is_listed_by_name(kb, tmp_path):
+    """A hostile ``calls`` row whose far end is no symbol reads as an unresolved edge, never a crash (``None[0]``)."""
+    copy = _edited(kb, tmp_path, "UPDATE calls SET callee_id = 987654 WHERE callee_name = 'max';")
+    answer = Reader(open_kb(copy)).callees('clamp')
+    assert sorted((c['name'], c['qualname']) for c in answer['callees']) == [('max', None), ('min', None)]
 
 
 def test_module_lists_its_files_and_owners(kb):

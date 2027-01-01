@@ -44,3 +44,5 @@ MAX_SEARCH_LIMIT = 25
 MAX_EDGE_LIMIT = 100
 MAX_EDGE_DEPTH = 3
 MAX_CHANGED_PATHS = 500
+#: The packages an impact read takes (codekb/impact.py), at most: past it, or past its edges' cap, it says ``truncated``.
+MAX_IMPACT_PACKAGES = 20_000

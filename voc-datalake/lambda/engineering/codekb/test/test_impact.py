@@ -4,8 +4,10 @@ import json
 import shutil
 import sqlite3
 
+from engineering.codekb import limits
 from engineering.codekb.impact import change_impact, edges
-from engineering.codekb.query import Reader, open_kb
+from engineering.codekb.kbfile import open_kb
+from engineering.codekb.query import Reader
 from engineering.codekb.test import repo
 
 TWO_PACKAGES = {
@@ -59,5 +61,16 @@ def test_a_hostile_package_edges_value_is_no_edge(tmp_path):
         conn.commit()
         conn.execute('VACUUM')
         conn.close()
-        _packages, found = edges(open_kb(copy))
+        _packages, found, _truncated = edges(open_kb(copy))
         assert all(edge.reason == 'imports' for edge in found), value
+
+
+def test_an_impact_read_cut_by_its_package_cap_says_so(tmp_path, monkeypatch):
+    """Past ``limits.MAX_IMPACT_PACKAGES`` the paths of the packages left out may be held by the wrong one: the
+    answer says it was cut (``truncated``), and a read under the caps says it was not."""
+    _out, reader = _opened(tmp_path)
+    assert change_impact(reader.conn, ['core/acme_core/maths.py'], reader.kb)['truncated'] is False
+    monkeypatch.setattr(limits, 'MAX_IMPACT_PACKAGES', 1)
+    packages, _found, truncated = edges(reader.conn)
+    assert (len(packages), truncated) == (1, True)
+    assert change_impact(reader.conn, ['core/acme_core/maths.py'], reader.kb)['truncated'] is True

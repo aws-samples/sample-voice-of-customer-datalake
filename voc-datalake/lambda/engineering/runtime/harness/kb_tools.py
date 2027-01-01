@@ -7,7 +7,7 @@
   for at most ``BUILD_SECONDS``. It writes into a directory of its own under the session's ``/work`` (``code`` may write
   there and nowhere the agent keeps anything); once its process tree has ended (the runner's PID namespace), the
   harness copies the file into the agent's home without following a link, checks its sha256 against the build's
-  summary and opens it with the reader's every check (``codekb/query.open_kb``), and only then keeps it under the
+  summary and opens it with the reader's every check (``codekb/kbfile.open_kb``), and only then keeps it under the
   coordinator's own keys, one per commit (``ws/<ws>/runs/<run>/<agent>/commits/<sha>/_kb/attempt-<n>/kb.sqlite``,
   create-only, with the build's ``summary.json``). A build that is refused, fails, is cut or cannot be kept is said
   on the coordinator's task and leaves the run without a KB (the reads say so); nothing retries it and the run goes on.
@@ -38,7 +38,8 @@ from typing import Any, Final
 
 from engineering.codekb import limits
 from engineering.codekb.impact import change_impact
-from engineering.codekb.query import KbError, Reader, open_kb
+from engineering.codekb.kbfile import KbError, open_kb
+from engineering.codekb.query import Reader
 from engineering.runtime.checkpoints import SHA, artifact_prefix, run_prefix
 from engineering.runtime.harness.coordinator import Built, Tool, folders_under, keys_under, offered
 from engineering.runtime.harness.review_tools import harness_git
