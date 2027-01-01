@@ -1004,8 +1004,12 @@ def delete_app_config(source: str, app_id: str):
 
     try:
         secrets, configs_key, configs = _app_configs_in_store(store, source)
-        configs = [c for c in configs if c.get('id') != app_id]
-        secrets[configs_key] = json.dumps(configs)
+        remaining = [c for c in configs if c.get('id') != app_id]
+        if len(remaining) == len(configs):
+            # Nothing to remove (no such app, or no list saved at all): nothing is written, so a workspace without a
+            # list never gets an empty one, nor the shared secret a new version of the same list.
+            return {'success': True}
+        secrets[configs_key] = json.dumps(remaining)
         store.write(secrets)
     except ApiError:
         raise

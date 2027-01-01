@@ -497,8 +497,10 @@ class TestAppConfigs:
         logger.warning.assert_called_once_with('Failed to save app config for app_reviews_ios',
                                                  extra={'error_type': type(error).__name__})
 
-    @pytest.mark.usefixtures('secrets')
-    def test_a_failed_delete_is_a_500_logged_with_the_cause(self, route, put, logger):
+    def test_a_failed_delete_is_a_500_logged_with_the_cause(self, route, secrets, put, logger):
+        # A stored app to remove: a delete that removes nothing writes nothing, so it cannot fail here.
+        secrets.get_secret_value.return_value = {'SecretString': json.dumps({
+            'app_reviews_ios_configs': json.dumps([{'id': 'a1', 'app_name': 'A'}])})}
         error = aws_error('denied')
         put.side_effect = error
         assert route('DELETE', '/integrations/app_reviews_ios/apps/a1') == (

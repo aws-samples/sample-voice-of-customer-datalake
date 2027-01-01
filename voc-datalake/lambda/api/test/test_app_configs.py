@@ -407,6 +407,8 @@ class TestDeleteAppConfig:
         )
 
         assert response['statusCode'] == 200
+        # Nothing was removed, so the shared secret gets no new version of the same list.
+        mock_secrets.put_secret_value.assert_not_called()
 
 
 class TestRunSourceWithAppId:
