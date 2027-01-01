@@ -188,6 +188,7 @@ class TestTheStoredItemIsExactlyTheDocumentedShape:
             'sk': 'CONV#c1',
             'conversation_id': 'c1',
             'kind': 'assistant',
+            'scope_kind': 'assistant',
             'title': 'Churn deep-dive',
             'messages_json': '[{"role":"user","content":"字 1.5"}]',
             'page_json': '{"kind":"project","name":"é"}',

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 from boto3.dynamodb.conditions import Attr
 from botocore.exceptions import ClientError
 
-from shared.ws_repo import USER_PARTITION_PREFIX, conversants_pk
+from shared.ws_repo import USER_PARTITION_PREFIX, conversants_pk, partition_scope
 
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope, WorkspaceTable
@@ -44,10 +44,39 @@ CONVERSATION_SK_PREFIX: Final = 'CONV#'
 #: The row carries no ``kind`` and no ``updated_at``, so it stays off ``gsi1-by-kind-updated-at``.
 CONVERSANT_FIRST_AT: Final = 'first_at'
 
+#: (8.00.00, decision #4) An assistant conversation's kind in its own scope: ``assistant`` for the deployment's,
+#: ``WS#{ws}#assistant`` in a workspace (``scope_kind``; record.ts ``scopeKind``, LOCKSTEP through
+#: voc-datalake/schemas/conversation-keys-cases.json). Both writers store it on every assistant save; it is the
+#: partition key of ``gsi2-by-scope-kind-updated-at`` (keys only), so the leadership view's daily count reads one
+#: scope's conversations (jobs/adoption_rollup/handler.py), never every scope's. A chat-page record carries none.
+#: The conversations kept before it get it from voc-retention's citation walk (jobs/retention/scope_kinds.py).
+SCOPE_KIND: Final = 'scope_kind'
+
 
 def conversation_partition(sub: str, workspace: WorkspaceScope | None) -> str:
     """The partition of ``sub``'s conversations: their own (``USER#{sub}``), or theirs inside ``workspace``."""
     return f'{USER_PARTITION_PREFIX}{sub}' if workspace is None else workspace.key('USER', sub)
+
+
+def scope_kind(workspace: WorkspaceScope | None) -> str:
+    """The ``scope_kind`` of an assistant conversation of ``workspace`` (None: the deployment's)."""
+    return ASSISTANT_KIND if workspace is None else workspace.key(ASSISTANT_KIND)
+
+
+def stored_scope_kind(partition: object) -> str | None:
+    """The ``scope_kind`` a stored assistant conversation at ``partition`` carries: the deployment's for a person's own
+    partition (``USER#{sub}``), the workspace's for theirs inside one (``WS#{ws}#USER#{sub}``); None for any other
+    partition (no person's conversation, or a ``WS#`` key naming no workspace), which gets none."""
+    if not isinstance(partition, str):
+        return None
+    try:
+        workspace = partition_scope(partition)
+    except ValueError:
+        return None
+    owner = USER_PARTITION_PREFIX if workspace is None else f'{workspace.prefix}{USER_PARTITION_PREFIX}'
+    if not partition.startswith(owner) or len(partition) == len(owner):
+        return None
+    return scope_kind(workspace)
 
 
 def conversant_key(workspace: WorkspaceScope, sub: str) -> dict[str, str]:

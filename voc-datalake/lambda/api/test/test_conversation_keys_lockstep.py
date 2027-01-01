@@ -3,7 +3,7 @@
 Both sides read the same cases, ``voc-datalake/schemas/conversation-keys-cases.json``; the stream's own test
 (lambda/stream/src/assistant/session/conversation-keys.test.ts) checks ``sessionKey``, ``cancelKey``,
 ``enteredCancelKey`` and ``conversantKey`` against them, this one ``conversation_partition``, ``CANCEL_SK_PREFIX``,
-``entered_cancel_key`` and ``conversant_key``.
+``entered_cancel_key`` and ``conversant_key``; both check the assistant conversation's ``scope_kind`` (8.00.00).
 """
 from __future__ import annotations
 
@@ -12,7 +12,13 @@ import json
 import pytest
 
 from chat_handler import CANCEL_SK_PREFIX, entered_cancel_key
-from shared.conversations import CONVERSATION_SK_PREFIX, conversant_key, conversation_partition
+from shared.conversations import (
+    CONVERSATION_SK_PREFIX,
+    conversant_key,
+    conversation_partition,
+    scope_kind,
+    stored_scope_kind,
+)
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
 
@@ -35,6 +41,21 @@ def test_the_owner_row_has_the_streams_key(case):
     scope = _scope(case)
     built = None if scope is None else conversant_key(scope, case['sub'])
     assert built == case['conversant']
+
+
+@pytest.mark.parametrize('case', _CASES, ids=lambda case: f"{case['workspace']}:{case['sub']}")
+def test_the_scope_kind_is_the_streams_and_follows_from_the_partition(case):
+    """8.00.00, decision #4: what both writers store (record.ts ``scopeKind``), and what the backfill gives a
+    conversation from its partition alone (``stored_scope_kind``)."""
+    assert scope_kind(_scope(case)) == case['scope_kind']
+    assert stored_scope_kind(case['conversation']['pk']) == case['scope_kind']
+
+
+@pytest.mark.parametrize('partition', [
+    'USER#', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USER#', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#CONVERSANTS',
+    'WS#not-a-workspace#USER#sub-a', 'RUNCANCEL#x', '', None, 7])
+def test_no_scope_kind_for_a_partition_that_is_no_persons_conversations(partition):
+    assert stored_scope_kind(partition) is None
 
 
 @pytest.mark.parametrize('case', [case for case in _CASES if case['workspace'] is not None],

@@ -6,6 +6,7 @@
  *
  * Item (table `voc-conversations`):
  *   pk USER#{sub} (WS#{ws}#USER#{sub} inside a workspace) · sk CONV#{threadId} · conversation_id · kind 'assistant' ·
+ *   scope_kind (`assistant`, `WS#{ws}#assistant`: `scopeKind`) ·
  *   title · messages_json · page_json · pending_json · message_count ·
  *   created_at · updated_at — the attributes chat_handler writes — plus the
  *   three this Lambda owns: run_id · run_status · revision.
@@ -39,6 +40,8 @@ const MAX_STORED_MESSAGES = 300;
 export const MAX_ITEM_BYTES = 350_000;
 
 const CONVERSATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/** The stored `kind` of an assistant conversation (lambda/shared/conversations.py `ASSISTANT_KIND`). */
+const ASSISTANT_KIND = 'assistant';
 
 export function isStorableThreadId(threadId: string): boolean {
   return CONVERSATION_ID_PATTERN.test(threadId);
@@ -55,6 +58,16 @@ export function callerPartition(owner: SessionOwner): string {
 
 export function sessionKey(owner: SessionOwner, threadId: string): { pk: string; sk: string } {
   return { pk: callerPartition(owner), sk: `CONV#${threadId}` };
+}
+
+/**
+ * (8.00.00, decision #4) The conversation's kind in its own scope, `assistant` outside a workspace and
+ * `WS#{ws}#assistant` inside one: the partition of voc-conversations' `gsi2-by-scope-kind-updated-at`, which the
+ * leadership view's daily count reads per scope. LOCKSTEP with lambda/shared/conversations.py `scope_kind`; both follow
+ * voc-datalake/schemas/conversation-keys-cases.json (`scope_kind`).
+ */
+export function scopeKind(owner: SessionOwner): string {
+  return owner.workspace === undefined ? ASSISTANT_KIND : `WS#${owner.workspace}#${ASSISTANT_KIND}`;
 }
 
 /**
@@ -198,7 +211,8 @@ function itemFor(snapshot: SessionSnapshot, messages: readonly Message[]): Recor
     pk,
     sk,
     conversation_id: snapshot.threadId,
-    kind: 'assistant',
+    kind: ASSISTANT_KIND,
+    scope_kind: scopeKind(snapshot.owner),
     title: snapshot.customTitle ?? (sessionTitle(messages) || 'New conversation'),
     ...(snapshot.customTitle === undefined ? {} : { custom_title: snapshot.customTitle }),
     messages_json: JSON.stringify(messages),

@@ -76,3 +76,6 @@ FEATURE_REQUESTS_LISTING_INDEX = 'gsi1'
 # voc-conversations table (kind + updated_at, both written by every conversation writer;
 # the memory scanner's window read, memory/scanner/handler.py)
 CONVERSATIONS_BY_KIND_INDEX = 'gsi1-by-kind-updated-at'
+# (8.00.00, decision #4) scope_kind (``assistant`` / ``WS#{ws}#assistant``, shared/conversations.py) + updated_at, keys
+# only: one scope's assistant conversations, the leadership view's daily count (jobs/adoption_rollup/handler.py)
+CONVERSATIONS_BY_SCOPE_KIND_INDEX = 'gsi2-by-scope-kind-updated-at'

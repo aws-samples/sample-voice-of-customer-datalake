@@ -1,5 +1,5 @@
 {
-  "description": "The voc-conversations keys both writers build: lambda/shared/conversations.py (and api/chat_handler.py's CANCEL_SK_PREFIX) and lambda/stream/src/assistant/session/record.ts. Each side's test reads these cases. workspace null: the person's own partition outside any workspace, with no owner list (conversant null). entered_cancel: the Stop marker of a platform admin's run in a workspace they entered without being a member (api/chat_handler.py entered_cancel_key, record.ts enteredCancelKey): their own partition outside any workspace, keyed by the workspace; null outside a workspace.",
+  "description": "The voc-conversations keys both writers build: lambda/shared/conversations.py (and api/chat_handler.py's CANCEL_SK_PREFIX) and lambda/stream/src/assistant/session/record.ts. Each side's test reads these cases. workspace null: the person's own partition outside any workspace, with no owner list (conversant null). entered_cancel: the Stop marker of a platform admin's run in a workspace they entered without being a member (api/chat_handler.py entered_cancel_key, record.ts enteredCancelKey): their own partition outside any workspace, keyed by the workspace; null outside a workspace. scope_kind (8.00.00, decision #4): the assistant conversation's kind in its scope, the partition of gsi2-by-scope-kind-updated-at (shared/conversations.py scope_kind and stored_scope_kind, record.ts scopeKind).",
   "cases": [
     {
       "sub": "a1b2c3d4-0000-4000-8000-00000000000a",
@@ -8,7 +8,8 @@
       "conversation": { "pk": "USER#a1b2c3d4-0000-4000-8000-00000000000a", "sk": "CONV#conv_1" },
       "cancel": { "pk": "USER#a1b2c3d4-0000-4000-8000-00000000000a", "sk": "RUNCANCEL#conv_1" },
       "entered_cancel": null,
-      "conversant": null
+      "conversant": null,
+      "scope_kind": "assistant"
     },
     {
       "sub": "a1b2c3d4-0000-4000-8000-00000000000a",
@@ -17,7 +18,8 @@
       "conversation": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USER#a1b2c3d4-0000-4000-8000-00000000000a", "sk": "CONV#conv_1" },
       "cancel": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USER#a1b2c3d4-0000-4000-8000-00000000000a", "sk": "RUNCANCEL#conv_1" },
       "entered_cancel": { "pk": "USER#a1b2c3d4-0000-4000-8000-00000000000a", "sk": "RUNCANCEL#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#conv_1" },
-      "conversant": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#CONVERSANTS", "sk": "a1b2c3d4-0000-4000-8000-00000000000a" }
+      "conversant": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#CONVERSANTS", "sk": "a1b2c3d4-0000-4000-8000-00000000000a" },
+      "scope_kind": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#assistant"
     },
     {
       "sub": "sub-fern",
@@ -26,7 +28,8 @@
       "conversation": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#USER#sub-fern", "sk": "CONV#a-Thread_42" },
       "cancel": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#USER#sub-fern", "sk": "RUNCANCEL#a-Thread_42" },
       "entered_cancel": { "pk": "USER#sub-fern", "sk": "RUNCANCEL#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#a-Thread_42" },
-      "conversant": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#CONVERSANTS", "sk": "sub-fern" }
+      "conversant": { "pk": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#CONVERSANTS", "sk": "sub-fern" },
+      "scope_kind": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#assistant"
     }
   ]
 }

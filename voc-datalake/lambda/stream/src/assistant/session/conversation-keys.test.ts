@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
-import { cancelKey, conversantKey, enteredCancelKey, sessionKey } from './record.js';
+import { cancelKey, conversantKey, enteredCancelKey, scopeKind, sessionKey } from './record.js';
 import { createDynamoSessionStore } from './store.js';
 import type { SessionOwner } from './workspace-member.js';
 import type { WorkspaceStatusCheck } from './workspace-status.js';
@@ -26,6 +26,7 @@ const CasesSchema = z.object({
     cancel: KeySchema,
     entered_cancel: KeySchema.nullable(),
     conversant: KeySchema.nullable(),
+    scope_kind: z.string(),
   })),
 });
 // lambda/stream/src/assistant/session -> voc-datalake/schemas; built from static parts only, so a fixed repo file.
@@ -35,11 +36,12 @@ const { cases } = CasesSchema.parse(JSON.parse(readFileSync(casesPath, 'utf8')))
 const ownerOf = (sub: string, workspace: string | null): SessionOwner => (workspace === null ? { sub } : { sub, workspace });
 
 describe('the keys agree with the chat routes', () => {
-  it.each(cases)('$workspace / $sub', ({ sub, workspace, conversation_id: threadId, conversation, cancel, conversant }) => {
+  it.each(cases)('$workspace / $sub', ({ sub, workspace, conversation_id: threadId, conversation, cancel, conversant, scope_kind: kind }) => {
     const owner = ownerOf(sub, workspace);
     expect(sessionKey(owner, threadId)).toStrictEqual(conversation);
     expect(cancelKey(owner, threadId)).toStrictEqual(cancel);
     expect(conversantKey(owner)).toStrictEqual(conversant);
+    expect(scopeKind(owner)).toBe(kind);
   });
 
   it.each(cases.filter((c) => c.workspace !== null))("an entered platform admin's Stop marker: $workspace / $sub",

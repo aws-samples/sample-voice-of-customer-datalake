@@ -145,6 +145,25 @@ def test_an_assistant_save_inside_a_workspace_keeps_its_revision_rules(lambda_co
         assert status == 409
 
 
+def test_an_assistant_save_carries_its_scopes_kind_and_a_chat_record_none(lambda_context):
+    """8.00.00, decision #4: the leadership view counts one scope's assistant conversations on
+    ``gsi2-by-scope-kind-updated-at``, so each save names its own scope (the workspace's inside one, the deployment's
+    outside), and a chat-page record stays off that index."""
+    with chat_world(lambda_context) as world:
+        for ws in (WS_A, None):
+            assert world.call('POST', '/chat/conversations/conv_a', ws=ws, body=_assistant_body('conv_a', 1))[0] == 200
+        assert world.call('POST', '/chat/conversations/conv_c', ws=WS_A,
+                          body={'title': 'Chat', 'messages': []})[0] == 200
+        table = boto3.resource('dynamodb', region_name='us-east-1').Table('conversations')
+
+        def stored(pk: str, sk: str) -> dict:
+            return table.get_item(Key={'pk': pk, 'sk': sk}).get('Item') or {}
+
+        assert stored(f'WS#{WS_A}#USER#sub-ada', 'CONV#conv_a').get('scope_kind') == f'WS#{WS_A}#assistant'
+        assert stored('USER#sub-ada', 'CONV#conv_a').get('scope_kind') == 'assistant'
+        assert 'scope_kind' not in stored(f'WS#{WS_A}#USER#sub-ada', 'CONV#conv_c')
+
+
 def test_a_credential_has_no_conversations_inside_a_workspace(lambda_context):
     with chat_world(lambda_context) as world:
         caller = {'sub': 'mcp:tok_1', 'voc:acting_subject': 'sub-ada', 'cognito:groups': ''}

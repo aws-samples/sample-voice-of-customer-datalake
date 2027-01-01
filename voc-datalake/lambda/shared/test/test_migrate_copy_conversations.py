@@ -31,7 +31,7 @@ HOLDER = 'migration-m2-conv123'
 TABLE = 'voc-conversations'
 ROWS = [
     {'pk': 'USER#sub-ada', 'sk': 'CONV#c1', 'kind': 'assistant', 'updated_at': '2026-12-01T09:00:00+00:00',
-     'message_count': 3, 'title': 'Pricing questions'},
+     'message_count': 3, 'title': 'Pricing questions', 'scope_kind': 'assistant'},
     {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1', 'cancelled_at': '2026-12-01T09:01:00+00:00'},
     {'pk': 'USER#sub-ed', 'sk': 'CONV#c2', 'kind': 'assistant', 'updated_at': '2026-12-02T09:00:00+00:00',
      'message_count': 1},
@@ -106,6 +106,16 @@ def test_the_kind_index_attributes_stay_as_they_are(script, deployment):
     _run(script, deployment.store)
     ed = _defaults(deployment)[f'WS#{deployment.ws}#USER#sub-ed', 'CONV#c2']
     assert (ed['kind'], ed['updated_at'], ed['message_count']) == ('assistant', '2026-12-02T09:00:00+00:00', 1)
+
+
+def test_the_scope_kind_is_defaults_own_and_a_row_without_one_gets_none(script, deployment):
+    """8.00.00, decision #4: ``gsi2-by-scope-kind-updated-at`` is keyed by the scope's kind, so a copy is counted in
+    default's scope (``WS#{d}#assistant``), never the deployment's; a conversation kept before it carries none and
+    gets it from voc-retention's walk (jobs/retention/scope_kinds.py)."""
+    _run(script, deployment.store)
+    copies = _defaults(deployment)
+    assert copies[f'WS#{deployment.ws}#USER#sub-ada', 'CONV#c1']['scope_kind'] == f'WS#{deployment.ws}#assistant'
+    assert 'scope_kind' not in copies[f'WS#{deployment.ws}#USER#sub-ed', 'CONV#c2']
 
 
 def test_the_listing_row_goes_in_before_the_rows_it_lists(script, deployment):

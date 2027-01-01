@@ -404,6 +404,20 @@ export class VocCoreStack extends VocStack {
       projectionType: dynamodb.ProjectionType.INCLUDE,
       nonKeyAttributes: ['message_count'],
     });
+    // (8.00.00, decision #4) The leadership view's daily count (lambda/jobs/adoption_rollup/handler.py): one scope's
+    // assistant conversations by last update, keyed on `scope_kind` (`assistant` for the deployment's,
+    // `WS#{ws}#assistant` in a workspace: lambda/shared/conversations.py), which both writers store on every assistant
+    // save, so a scope's count reads that scope's conversations alone, not every scope's from one hot `kind` key.
+    // Sparse (a row without `scope_kind` stays off it) and keys only: the count reads no attribute. The conversations
+    // kept before it get the attribute from voc-retention's citation walk (jobs/retention/scope_kinds.py); until that
+    // walk is done the rollup keeps the kind index's read. On-demand like the table: no fixed cost. The table's only
+    // index change in 8.00.00 (CloudFormation adds one GSI per table update).
+    this.conversationsTable.addGlobalSecondaryIndex({
+      indexName: 'gsi2-by-scope-kind-updated-at',
+      partitionKey: { name: 'scope_kind', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'updated_at', type: dynamodb.AttributeType.STRING },
+      projectionType: dynamodb.ProjectionType.KEYS_ONLY,
+    });
 
     // Memory Table — docs/memory.md. Memories are curated company knowledge
     // (forget = tombstone + archive, never a delete while the platform runs);

@@ -73,8 +73,10 @@ from shared.conversations import (
     ASSISTANT_KIND,
     CHAT_KIND,
     CONVERSATION_SK_PREFIX,
+    SCOPE_KIND,
     conversation_partition,
     record_conversant,
+    scope_kind,
 )
 from shared.delete_audit import actor_from_event, record_before_delete
 from shared.dynamo_paging import iter_query
@@ -457,6 +459,8 @@ def _save_assistant_conversation(caller: _Caller, proxy: str, body: dict) -> dic
         **_conversation_key(caller, fields['id']),
         'conversation_id': fields['id'],
         'kind': ASSISTANT_KIND,
+        # (8.00.00, decision #4) its kind in its own scope: the leadership view counts a scope's alone.
+        SCOPE_KIND: scope_kind(caller.workspace),
         'title': custom_title or fields['title'],
         **({CUSTOM_TITLE_FIELD: custom_title} if custom_title else {}),
         'messages_json': json.dumps(fields['messages'], ensure_ascii=False, separators=(',', ':')),

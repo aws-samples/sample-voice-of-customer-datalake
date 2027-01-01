@@ -79,9 +79,11 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and list in default's
     # own index partitions.
     'voc-memory': ('pk', 'gsi1pk'),
-    # voc-conversations (M2 #4): ``pk`` only. Its one index, ``gsi1-by-kind-updated-at``, is keyed by ``kind`` and
-    # ``updated_at``, no scope's partition, so a copy keeps them as they are.
-    'voc-conversations': ('pk',),
+    # voc-conversations (M2 #4): ``pk``, and (8.00.00, decision #4) ``scope_kind``, the partition of its
+    # ``gsi2-by-scope-kind-updated-at`` (``assistant`` to ``WS#{d}#assistant``, shared/conversations.py ``scope_kind``),
+    # so a copied conversation is counted in default's own scope. Its ``gsi1-by-kind-updated-at`` is keyed by ``kind``
+    # and ``updated_at``, no scope's partition, so a copy keeps them as they are.
+    'voc-conversations': ('pk', 'scope_kind'),
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),

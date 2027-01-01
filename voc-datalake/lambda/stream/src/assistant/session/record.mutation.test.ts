@@ -57,7 +57,8 @@ describe('isStorableThreadId accepts only a whole 1–64 char [A-Za-z0-9_-] id',
 describe('the stored item carries every attribute the chat handler serves', () => {
   it('writes the exact item for a one-message conversation', () => {
     expect(itemOf([user('u1', 'hello')])).toStrictEqual({
-      pk: 'USER#sub-1', sk: 'CONV#thread-1', conversation_id: 'thread-1', kind: 'assistant', title: 'hello',
+      pk: 'USER#sub-1', sk: 'CONV#thread-1', conversation_id: 'thread-1', kind: 'assistant', scope_kind: 'assistant',
+      title: 'hello',
       messages_json: '[{"id":"u1","role":"user","content":"hello"}]', page_json: '{"kind":"chat","path":"/chat"}',
       pending_json: '[]', message_count: 1, created_at: 'c', updated_at: 'u', run_id: 'run-1', run_status: 'running', revision: 3,
     });

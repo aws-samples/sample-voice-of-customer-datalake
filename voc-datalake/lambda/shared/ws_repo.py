@@ -236,9 +236,10 @@ RUN_SCOPE_FIELD: Final = 'run_scope'
 #: How every partition key of a workspace starts (``ws_key``): a deployment-wide reader that pages a whole table
 #: (a Scan, a stream) leaves rows whose partition starts with it to the workspace paths.
 WORKSPACE_KEY_PREFIX: Final = 'WS#'
-#: Item attributes that are partition keys of the table or of one of its indexes: each must be in the scope.
+#: Item attributes that are partition keys of the table or of one of its indexes: each must be in the scope
+#: (``scope_kind``, 8.00.00: voc-conversations' ``gsi2-by-scope-kind-updated-at``, shared/conversations.py).
 PARTITION_ATTRIBUTES: Final = ('pk', 'source', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk', 'gsi6pk',
-                               'metric_type', 'ws_counter')
+                               'metric_type', 'ws_counter', 'scope_kind')
 #: voc-watermarks' partition key (its only key), never a ``pk`` table's partition nor an index's.
 WATERMARK_PARTITION: Final = 'source'
 #: The partition keys of the data-path tables: ``pk`` (voc-feedback, voc-aggregates), ``source`` (voc-watermarks).

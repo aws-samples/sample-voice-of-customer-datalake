@@ -64,7 +64,8 @@ describe('the first write is the history alone', () => {
     const { recorder, lastItem } = record();
     expect(recorder.flush()).toBe(10);
     expect(lastItem()).toStrictEqual({
-      pk: 'USER#sub-9', sk: 'CONV#thread-9', conversation_id: 'thread-9', kind: 'assistant', title: 'question',
+      pk: 'USER#sub-9', sk: 'CONV#thread-9', conversation_id: 'thread-9', kind: 'assistant', scope_kind: 'assistant',
+      title: 'question',
       messages_json: '[{"id":"h1","role":"user","content":"question"}]', page_json: '{"kind":"dashboard","path":"/"}',
       pending_json: '[]', message_count: 1, created_at: 'created', updated_at: new Date(START_MS).toISOString(),
       run_id: 'run-9', run_status: 'running', revision: 10,

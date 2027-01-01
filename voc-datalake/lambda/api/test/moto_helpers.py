@@ -19,7 +19,7 @@ import boto3
 from moto import mock_aws
 
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
-from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
+from shared.indexes import CONVERSATIONS_BY_KIND_INDEX, CONVERSATIONS_BY_SCOPE_KIND_INDEX
 from shared.test.moto_tables import create_pk_sk_table, gsi
 from shared.test.silver_fixtures import ensure_raw_bucket
 
@@ -64,10 +64,17 @@ def indexed_table(dynamodb: Any, name: str, indexes: dict[str, tuple[str, str | 
 
 
 def conversations_table(name: str) -> Table:
-    """A (pk, sk) voc-conversations table with the real ``kind`` / ``updated_at`` index (core-stack.ts)."""
-    index = gsi(CONVERSATIONS_BY_KIND_INDEX, 'kind', 'updated_at',
-                projection={'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']})
-    return create_pk_sk_table(name, index=index, index_attributes=('kind', 'updated_at'))
+    """A (pk, sk) voc-conversations table with the real indexes (core-stack.ts): ``kind`` / ``updated_at``, and
+    (8.00.00) the sparse, keys-only ``scope_kind`` / ``updated_at``."""
+    by_kind = gsi(CONVERSATIONS_BY_KIND_INDEX, 'kind', 'updated_at',
+                  projection={'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']})
+    by_scope = gsi(CONVERSATIONS_BY_SCOPE_KIND_INDEX, 'scope_kind', 'updated_at', projection={'ProjectionType': 'KEYS_ONLY'})
+    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
+        TableName=name, BillingMode='PAY_PER_REQUEST',
+        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
+        AttributeDefinitions=[{'AttributeName': attribute, 'AttributeType': 'S'}
+                              for attribute in ('pk', 'sk', 'kind', 'updated_at', 'scope_kind')],
+        GlobalSecondaryIndexes=[by_kind, by_scope])
 
 
 def feedback_by_id_table(name: str = 'feedback') -> Table:
