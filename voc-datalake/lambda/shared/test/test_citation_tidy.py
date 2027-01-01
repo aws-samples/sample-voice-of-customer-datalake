@@ -30,6 +30,26 @@ def test_the_erasures_removal_is_tidied_the_same_way():
     assert without_citations('Slow [fb:x] and late [fb:k].', {'x'}) == 'Slow and late [fb:k].'
 
 
+@pytest.mark.parametrize(('text', 'kept'), [
+    ('Slow ([fb:x]).', 'Slow.'),
+    ('Slow [[fb:x]] and late', 'Slow and late'),
+    ('Slow ([fb:x], [fb:y]; [fb:x]) and late', 'Slow and late'),
+    ('Slow ([fb:x], [fb:k]).', 'Slow ([fb:k]).'),
+    ('Slow ([fb:k], [fb:x]).', 'Slow ([fb:k]).'),
+    ('Slow [fb:k], [fb:x].', 'Slow [fb:k].'),
+    ('Slow ( [fb:x] ) and late', 'Slow and late'),
+    ('A quote ([fb:x])\nnext', 'A quote\nnext'),
+])
+def test_a_bracket_or_separator_a_removed_citation_leaves_empty_goes_too(text, kept):
+    """(8.00.00, Q6) ``Slow ([fb:x]).`` is ``Slow.``, never ``Slow ().``."""
+    assert cited_only(text, ['k']) == kept
+
+
+@pytest.mark.parametrize('text', ['An empty () pair, and [] one [fb:x].', 'See (page 2) [fb:x].'])
+def test_brackets_holding_the_texts_own_words_or_nothing_before_stay(text):
+    assert without_citations(text, {'x'}) == text.replace(' [fb:x]', '')
+
+
 def test_a_text_with_no_citation_to_remove_is_returned_as_it_is():
     text = 'Two  spaces , kept [fb:k] .'
     assert cited_only(text, ['k']) == text

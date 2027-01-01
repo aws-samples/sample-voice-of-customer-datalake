@@ -109,11 +109,26 @@ def _gap_mark(content: str) -> str:
     return next((mark for mark in _GAP_MARKS if mark not in content), '')
 
 
+def _collapsed(text: str, gap: str) -> str:
+    """``text`` with the brackets and list separators a removed citation (``gap``) leaves empty taken with it (8.00.00,
+    Q6): a pair of brackets holding nothing but removed citations (and the commas, semicolons and spaces between them)
+    becomes one removed citation, so ``Slow ([fb:x]).`` is ``Slow.``, never ``Slow ().``; a comma or semicolon between
+    a removed citation and a kept one goes with it, so ``([fb:x], [fb:y])`` keeping y is ``([fb:y])``. A bracket pair
+    the text held empty is left as it is."""
+    mark = re.escape(gap)
+    only_marks = rf'[ \t]*{mark}(?:[ \t]*[,;]?[ \t]*{mark})*[ \t]*'
+    text = re.sub(rf'\({only_marks}\)|\[{only_marks}\]', gap, text)
+    text = re.sub(rf'{mark}[ \t]*[,;][ \t]*(?={CITATION.pattern})', gap, text)
+    return re.sub(rf'(?P<kept>{CITATION.pattern})[ \t]*[,;](?P<gap>[ \t]*{mark})',
+                  lambda match: match.group('kept') + match.group('gap'), text)
+
+
 def _tidied(text: str, gap: str) -> str:
     """``text`` with each run of removed citations (``gap``) and the spaces and tabs around it replaced so no space is
     left before punctuation, none doubled and none at a line's end: nothing at a line's end or before closing
     punctuation; at a line's start its indentation and no space after; between two words one space (none when the
-    citation touched both)."""
+    citation touched both). Brackets and separators left empty go first (``_collapsed``)."""
+    text = _collapsed(text, gap)
     mark = re.escape(gap)
 
     def replaced(match: re.Match[str]) -> str:
