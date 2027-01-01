@@ -98,7 +98,7 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
   // A born deployment's review-date index mark (8.00.00, review-index-seed.ts): on every deployment.
   'voc-review-index-seed': 'deploy-time custom resource, runs once per deploy',
-  // The deployment's Radar Exa key on VocApiStack's delete (8.00.00, radar-exa-key-cleanup.ts): one DeleteParameter.
+  // The deployment's Radar Exa key on VocProcessingStack's delete (8.00.00, radar-exa-key-cleanup.ts): one DeleteParameter.
   'voc-radar-exa-key-cleanup': 'deploy-time custom resource, runs on the stack delete only',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
   // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
