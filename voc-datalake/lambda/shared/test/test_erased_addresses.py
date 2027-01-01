@@ -46,6 +46,17 @@ class TestAddressesIn:
         value = {'args': {'emails': ['Rhea@Example.com', 'note: mail bo@x.org.'], 'n': 3}, 'Ann@Y.io': 'key'}
         assert erased_addresses.addresses_in(value) == {ADDRESS, 'bo@x.org', 'ann@y.io'}
 
+    @pytest.mark.parametrize(('text', 'address'), [
+        pytest.param("mail O'Brien@X.com today", "o'brien@x.com", id='an_apostrophe'),
+        pytest.param('to: a!b#c$d%e&f*g+h/i=j?k^l_m`n{o|p}q~r-s@x.com', 'a!b#c$d%e&f*g+h/i=j?k^l_m`n{o|p}q~r-s@x.com',
+                     id='every_rfc_5322_atext_character'),
+        pytest.param('https://x.com/?a=b&user=bo@x.org', 'bo@x.org', id='inside_a_url_query'),
+        pytest.param("'rhea@example.com'", ADDRESS, id='between_quotes'),
+    ])
+    def test_finds_an_address_whole_whatever_its_local_part_holds(self, text: str, address: str):
+        # (REVIEW-3 retention-01) o'brien@x.com was read as brien@x.com, whose hash is not the erased one's
+        assert address in erased_addresses.addresses_in(text)
+
     def test_text_without_an_address_has_none(self):
         assert erased_addresses.addresses_in({'name': 'Checkout', 'count': 2, 'at': '@home'}) == set()
 

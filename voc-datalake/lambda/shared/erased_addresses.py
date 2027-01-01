@@ -53,8 +53,13 @@ ALIVE: Final = 'alive'
 LIVENESS: Final = timedelta(minutes=15 + 40 + 5)
 #: The attributes a row keeps beside its key (and the ones the check reads).
 FIELDS: Final = ('run_id', 'event', 'at', 'workspace_id')
-#: An email address as free text holds one: a conservative match (a false one only fails a write that names it).
-_ADDRESS: Final = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+')
+#: An email address as free text holds one, matched two ways, both kept (a false match only fails a write that names
+#: it): (REVIEW-3 retention-01) with every character RFC 5322 allows in a local part (its ``atext`` and the dot), so
+#: ``o'brien@x.com`` is found whole; and with the common ones only (letters, digits, ``._%+-``, as
+#: shared/pii_redaction.py's email rule), so an address inside a URL's query (``?user=bo@x.org``) or after a quote is
+#: found too, where the wide match starts earlier.
+_DOMAIN: Final = r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+'
+_ADDRESSES: Final = (re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+" + _DOMAIN), re.compile(r'[A-Za-z0-9._%+-]+' + _DOMAIN))
 
 
 #: The run's latest row's time, and whether a row's time could not be read, beside its events (internal to
@@ -95,7 +100,7 @@ def addresses_in(value: object) -> set[str]:
 
 def _collect(value: object, found: set[str]) -> None:
     if isinstance(value, str):
-        found.update(match.lower() for match in _ADDRESS.findall(value))
+        found.update(match.lower() for pattern in _ADDRESSES for match in pattern.findall(value))
     elif isinstance(value, Mapping):
         for key, item in value.items():
             _collect(key, found)
