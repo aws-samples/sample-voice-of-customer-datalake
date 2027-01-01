@@ -301,7 +301,7 @@ const ITEM_ACTIONS = {
     return item.uploaded ? startReading(item) : bad(409, 'The file has not arrived yet. Upload it again.', 'not_uploaded');
   },
   'POST retry': (item) => (item.status === 'failed' || isStale(item)
-    ? startReading(item) : bad(409, 'Only a failed item can be extracted again.', 'not_failed')),
+    ? startReading(item) : bad(409, 'Only a failed item, or one whose reading stopped, can be read again.', 'not_failed')),
   'GET text': (item, { url }) => textRoute(item, url),
   'GET ': (item, { req }) => detailRoute(req, item),
   'PUT ': (item, { req, body, shared }) => updateRoute(req, item, body, shared),
