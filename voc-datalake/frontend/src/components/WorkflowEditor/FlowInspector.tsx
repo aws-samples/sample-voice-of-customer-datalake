@@ -148,8 +148,9 @@ function closeAndRefocus(onClose: (() => void) | undefined, nodeId: string): (()
   if (onClose === undefined) return undefined
   return () => {
     onClose()
-    // (a step's id is letters, digits, '_', '-' and '.': safe inside the quoted attribute)
-    globalThis.document.querySelector<HTMLElement>(`.react-flow__node[data-id="${nodeId}"]`)?.focus()
+    // Escaped: an imported definition may hold any non-empty id (normalizeDefinition keeps it, validation only flags
+    // it), and a quote in it would make the selector throw.
+    globalThis.document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(nodeId)}"]`)?.focus()
   }
 }
 

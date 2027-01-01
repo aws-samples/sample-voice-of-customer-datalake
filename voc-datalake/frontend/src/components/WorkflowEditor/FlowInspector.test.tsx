@@ -8,7 +8,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { changedStep, inspect, setUpInspector } from './flowInspector-fixtures'
+import { FLOW, changedStep, inspect, setUpInspector } from './flowInspector-fixtures'
 import type { InspectorRun } from './inspector/inspectorParts'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
@@ -89,5 +89,25 @@ describe('a call, a decision, the trigger and an arrow', () => {
   it('reads an arrow out of a step without a verdict as always taken, outside building', () => {
     inspect({ kind: 'edge', id: 'e2' }, 'view')
     expect(screen.getByText('Always: this step reports no verdict')).toBeInTheDocument()
+  })
+})
+
+describe('closing a step', () => {
+  it('gives the focus back to a step whose imported id holds a quote', async () => {
+    const id = 'fix"1'
+    const onClose = vi.fn<() => void>()
+    const canvasNode = document.createElement('div')
+    canvasNode.className = 'react-flow__node'
+    canvasNode.dataset.id = id
+    canvasNode.tabIndex = 0
+    document.body.append(canvasNode)
+    const definition = { ...FLOW, nodes: FLOW.nodes.map((n) => (n.id === 'fix' ? { ...n, id } : n)) }
+    try {
+      inspect({ kind: 'step', id }, 'build', undefined, { definition, onClose })
+      await userEvent.click(screen.getByRole('button', { name: 'Close inspector' }))
+      expect([onClose.mock.calls.length, document.activeElement === canvasNode]).toStrictEqual([1, true])
+    } finally {
+      canvasNode.remove()
+    }
   })
 })
