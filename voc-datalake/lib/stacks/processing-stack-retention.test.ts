@@ -382,8 +382,8 @@ describe('voc-retention worker', () => {
         // (8.00.00, G75) a document's derivation, for its board requests (lambda/jobs/retention/lineage.py)
         'derivation',
         // (8.00.00, Q5) a document's text, for the reviews it cites (lambda/jobs/retention/lineage_text.py), and (Q7)
-        // a persona's quotes, for the reviews they name (lambda/jobs/retention/lineage_personas.py)
-        'content', 'analysis', 'quotes',
+        // a persona's quotes and a persona revision's persona, for the reviews they name (lineage_personas.py)
+        'content', 'analysis', 'quotes', 'persona',
         // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
         'copied_from'] },
       // A Query naming no attribute would pass ForAllValues and read whole rows: SPECIFIC_ATTRIBUTES is required.
@@ -697,12 +697,13 @@ describe('voc-retention worker', () => {
     }));
   });
 
-  it('rewrites a saved revision\'s text and its mark only, on the version partitions only (8.00.00, Q6)', () => {
-    // lambda/jobs/retention/lineage.py `_versions_page`; the grant is retention-review-copies.ts'.
+  it('rewrites a saved revision\'s text or persona and its mark only, on the version partitions only (Q6, Q7)', () => {
+    // lambda/jobs/retention/lineage.py `_versions_page` and (Q7) `_persona_revisions_page`; the grant is
+    // retention-review-copies.ts'.
     expect(templateJson()).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCUMENT_VERSIONS#PROJECT#*',
         `${WS}#DOCUMENT_VERSIONS#PROJECT#*`] },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'content', 'erased_evidence'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'content', 'erased_evidence', 'persona'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
   });

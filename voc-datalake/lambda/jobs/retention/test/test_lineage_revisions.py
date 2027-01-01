@@ -10,7 +10,7 @@ from typing import Any, Final
 
 import pytest
 
-from jobs.retention import lineage, lineage_text, runs
+from jobs.retention import lineage, lineage_personas, lineage_text, runs
 from jobs.retention.test.test_lineage_fields import (
     PROJECT,
     A,
@@ -100,10 +100,12 @@ class TestAWorkspacesPass:
 
 class TestTheGrant:
     def test_the_revision_update_names_what_iam_grants(self):
-        """retention-review-copies.ts' ``REVISION_UPDATE_ATTRIBUTES`` is lineage_text.py's."""
+        """retention-review-copies.ts' ``REVISION_UPDATE_ATTRIBUTES`` is lineage_text.py's and (Q7) a persona
+        revision's, lineage_personas.py's."""
         found = re.search(r'const REVISION_UPDATE_ATTRIBUTES = \[([^\]]*)\]', REVIEW_COPIES.read_text(encoding='utf-8'))
         assert found is not None
-        assert re.findall(r"'([^']+)'", found.group(1)) == list(lineage_text.REVISION_UPDATE_ATTRIBUTES)
+        assert sorted(re.findall(r"'([^']+)'", found.group(1))) == sorted(
+            {*lineage_text.REVISION_UPDATE_ATTRIBUTES, *lineage_personas.PERSONA_REVISION_UPDATE_ATTRIBUTES})
 
     def test_a_mark_naming_more_than_the_revision_grant_is_refused_before_dynamodb(self, aws):
         row = {'pk': 'DOCUMENT_VERSIONS#PROJECT#p', 'sk': 'REVISION#d#000001', 'content': 'x [fb:f1]',

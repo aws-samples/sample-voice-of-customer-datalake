@@ -35,6 +35,9 @@
  *   id's version partitions, asking for no returned values (the Queries are the walks' policy's, retention-worker.ts,
  *   where the version partitions joined the project partitions). IAM cannot hold the update to the `REVISION#` rows
  *   (the partition's counters and allocations hold no `content`): the code's key condition does.
+ * - (8.00.00, Q7) and a persona's saved revisions there (`PERSONA_REVISION#` rows, lineage.py
+ *   `_persona_revisions_page`): the same UpdateItem also names their `persona` map (the persona as it was, held to the
+ *   kept reviews: its lists, evidence refreshes and quotes).
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
@@ -58,9 +61,10 @@ const JOB_RESULT_ATTRIBUTES = ['pk', 'sk', 'result'];
 /** (8.00.00, Q6) A project's document-version partition in voc-projects, the deployment's and one workspace id's
  *  (lambda/shared/project_keys.py `version_partition_key`), whose saved revisions the lineage passes rewrite. */
 const VERSION_PARTITIONS = ['DOCUMENT_VERSIONS#PROJECT#*', `${ONE_WORKSPACE}DOCUMENT_VERSIONS#PROJECT#*`];
-/** What they read and rewrite of a revision (lambda/jobs/retention/lineage_text.py `REVISION_UPDATE_ATTRIBUTES`, which
- *  a test holds equal). */
-const REVISION_UPDATE_ATTRIBUTES = ['pk', 'sk', 'content', 'erased_evidence'];
+/** What they read and rewrite of a revision (lambda/jobs/retention/lineage_text.py `REVISION_UPDATE_ATTRIBUTES` and,
+ *  Q7, a persona's revision's `persona` map, lineage_personas.py `PERSONA_REVISION_UPDATE_ATTRIBUTES`: a test holds
+ *  this to the two). */
+const REVISION_UPDATE_ATTRIBUTES = ['pk', 'sk', 'content', 'erased_evidence', 'persona'];
 export const MEMCITE_PARTITIONS = ['MEMCITE', `${ONE_WORKSPACE}MEMCITE`] as const;
 
 /** lambda/shared/conversations.py `CONVERSATION_KINDS` (the kind index's partitions). */

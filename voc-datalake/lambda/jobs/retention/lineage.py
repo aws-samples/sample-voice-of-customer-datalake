@@ -45,7 +45,8 @@ Two passes (since 7.43.00, projects 3g-b; the deployment's by Query since 7.48.0
   delete sweeps them), then its company persona library (``COMPANY_PERSONAS_CONTAINER``, which no registry lists); in
   each, the project's own partition (shared/project_keys.py ``project_partitions``, kind ``project``: its personas,
   research and documents; its document versions hold none of these lists, but (8.00.00, Q6) their saved revisions'
-  text is read after it, ``_versions_page``), one filtered Query page at a time
+  text is read after it, ``_versions_page``, and (Q7) its personas' saved revisions, ``_persona_revisions_page``,
+  lineage_personas.py), one filtered Query page at a time
   (``workspace_step``). A review id and a cited id are looked up as that workspace's tombstones,
   ``{ws}#{feedback_id}``; a board request id as the deployment's (``feature_requests`` / ``{id}``: the boards'
   tombstones are keyed by the request id alone, a workspace's request's too, whose id is unique). Every mark is
@@ -89,7 +90,12 @@ from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.persona_evidence import listed_ids
 from shared.persona_grounding import EVIDENCE_UPDATES_FIELD, evidence_update_entries
-from shared.project_keys import DOCUMENT_REVISIONS_SK_PREFIX, project_partitions, version_partition_key
+from shared.project_keys import (
+    DOCUMENT_REVISIONS_SK_PREFIX,
+    PERSONA_REVISIONS_SK_PREFIX,
+    project_partitions,
+    version_partition_key,
+)
 from shared.project_walk import checked_ids, checked_key, is_project_id, query_page
 from shared.retention import BOARD_COUNTER
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
@@ -102,6 +108,11 @@ PAGE_SIZE: Final = 100
 _JOBS_PART: Final = 'jobs'
 #: The cursor's mark that its own partition is done and its saved revisions are being read (8.00.00, Q6).
 _VERSIONS_PART: Final = 'versions'
+#: The cursor's mark that its documents' saved revisions are done and its personas' are being read (8.00.00, Q7).
+_PERSONA_VERSIONS_PART: Final = 'persona_versions'
+#: A mark's update of one row: ``(sets, conditions, names, values, removed, quotes)`` (``_list_update``'s shape).
+Updater = Callable[[Mapping[str, Any], Collection[str]],
+                   tuple[list[str], list[str], dict[str, str], dict[str, Any], int, int]]
 #: The attributes a mark's UpdateItem names, with the key: lib/stacks/retention-worker.ts grants them on the
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a
 #: statement of their own (a test holds the two to each other). ``derivation`` (8.00.00, G75): its board requests only
@@ -222,13 +233,15 @@ def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[
 
 def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],
                   scope: WorkspaceScope | None = None,
-                  allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES) -> bool:
+                  allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES, updater: Updater | None = None) -> bool:
     """Drop ``erased`` from the row's lists and text and mark it; False when it changed since it was read. A
     workspace's row (``scope``) is written through the workspace layer (its key checked to be that workspace's first).
     ``erased`` may map each id to the job whose deletion erased it (``erased_makers``): a replay of owed lineage then
     names those jobs on the mark (runs.py ``erased_mark``, ``owed_by``). ``allowed``: the attributes IAM lets the
-    update name on the row's partition (a saved revision's: lineage_text.py ``REVISION_UPDATE_ATTRIBUTES``)."""
-    sets, conditions, names, values, removed, quotes = _list_update(row, erased)
+    update name on the row's partition (a saved revision's: lineage_text.py ``REVISION_UPDATE_ATTRIBUTES``);
+    ``updater`` what the update sets (``_list_update``, or a persona revision's: lineage_personas.py
+    ``revision_update``)."""
+    sets, conditions, names, values, removed, quotes = (updater or _list_update)(row, erased)
     makers = list(erased.values()) if isinstance(erased, Mapping) else []
     mark = lineage_text.with_quotes_removed(erased_mark(row, removed, run, erased_by=makers), row, quotes)
     update = {
@@ -256,9 +269,11 @@ def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collectio
 
 def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
               rows: Sequence[Mapping[str, Any]], scope: WorkspaceScope | None = None, *,
-              allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES) -> None:
+              allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES, updater: Updater | None = None,
+              seen_as: Callable[[Mapping[str, Any]], Mapping[str, Any]] | None = None) -> None:
     """Mark every row of one page whose lists name an erased item (counted in ``run['artifacts_marked']``); a
-    workspace's rows (``scope``) against that workspace's tombstones; ``allowed`` as ``mark_artifact``'s.
+    workspace's rows (``scope``) against that workspace's tombstones; ``allowed`` and ``updater`` as
+    ``mark_artifact``'s; ``seen_as`` the row as the lookup reads it (a persona revision: the persona it keeps).
 
     One tombstone lookup for the whole page: a key for each source and each distinct listed id (``erased_ids``), so
     sources x ids keys, sent as BatchGetItem requests of 100 keys (shared/batch_get.py ``batch_get_all``):
@@ -266,8 +281,9 @@ def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
     those an earlier run owed (``lineage_sources``, at most ``MAX_OWED_SOURCES`` more), so a replay of many owed
     sources costs that many more keys a page, never more requests than its keys need.
     """
-    for row, hits in zip(rows, _hits(aggregates_table, run, rows, scope), strict=True):
-        if hits and mark_artifact(projects_table, row, hits, run, scope, allowed):
+    artifacts = [seen_as(row) for row in rows] if seen_as else rows
+    for row, hits in zip(rows, _hits(aggregates_table, run, artifacts, scope), strict=True):
+        if hits and mark_artifact(projects_table, row, hits, run, scope, allowed, updater):
             run['artifacts_marked'] += 1
 
 
@@ -354,7 +370,8 @@ def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     voc-jobs, whose persona job results each project's jobs part rewrites (lineage_jobs.py)."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', _JOBS_PART, _VERSIONS_PART, *workspaces.projects_keys(None),
+    known = ('ids', 'start', 'library', _JOBS_PART, _VERSIONS_PART, _PERSONA_VERSIONS_PART,
+             *workspaces.projects_keys(None),
              *voice_scratch.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
     return _projects_step(projects_table, aggregates_table, run, None, at, voice, jobs_table)
@@ -461,9 +478,13 @@ def _partition_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
         return {**at, 'start': following} if following else {**at, 'ids': ids[1:], 'start': None, _JOBS_PART: False}
     if at.get(_VERSIONS_PART):
         following = _versions_page(projects_table, aggregates_table, run, scope, ids[0], start)
+        return {**at, 'start': following} if following else {
+            **at, 'start': None, _VERSIONS_PART: False, _PERSONA_VERSIONS_PART: True}
+    if at.get(_PERSONA_VERSIONS_PART):
+        following = _persona_revisions_page(projects_table, aggregates_table, run, scope, ids[0], start)
         if following:
             return {**at, 'start': following}
-        done = {**at, 'start': None, _VERSIONS_PART: False}
+        done = {**at, 'start': None, _PERSONA_VERSIONS_PART: False}
         return {**done, _JOBS_PART: True} if jobs_table is not None else {**done, 'ids': ids[1:]}
     rows, following = query_page(table_view(scope, projects_table), _own_partition(ids[0], scope), start,
                                  Limit=PAGE_SIZE, FilterExpression=_CARRIES_A_LIST,
@@ -492,4 +513,23 @@ def _versions_page(projects_table: Any, aggregates_table: Any, run: dict[str, An
                                  ExpressionAttributeValues={**_FILTER_VALUES,
                                                             ':revision': DOCUMENT_REVISIONS_SK_PREFIX})
     mark_rows(projects_table, aggregates_table, run, rows, scope, allowed=lineage_text.REVISION_UPDATE_ATTRIBUTES)
+    return following
+
+
+def _persona_revisions_page(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
+                            scope: WorkspaceScope | None, project_id: str,
+                            start: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """(8.00.00, Q7) One page of the project's personas' saved revisions (``PERSONA_REVISION#`` rows of its version
+    partition, shared/persona_history.py), each persona as it was looked up (its lists, evidence refreshes and
+    quotes) and, when it names an erased review, rewritten and the revision marked (lineage_personas.py
+    ``revision_update``: its ``persona`` map and the mark only); the key the next page starts from, None at the end."""
+    names = {'#pk': 'pk', '#sk': 'sk', '#persona': lineage_personas.PERSONA_FIELD, '#mark': MARK_FIELD}
+    rows, following = query_page(table_view(scope, projects_table), version_partition_key(project_id, workspace=scope),
+                                 start, sort_condition='begins_with(#sk, :revision)', Limit=PAGE_SIZE,
+                                 FilterExpression='attribute_exists(#persona)',
+                                 ProjectionExpression='#pk, #sk, #persona, #mark', ExpressionAttributeNames=names,
+                                 ExpressionAttributeValues={':revision': PERSONA_REVISIONS_SK_PREFIX})
+    mark_rows(projects_table, aggregates_table, run, rows, scope,
+              allowed=lineage_personas.PERSONA_REVISION_UPDATE_ATTRIBUTES, updater=lineage_personas.revision_update,
+              seen_as=lineage_personas.revision_artifact)
     return following

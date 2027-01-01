@@ -322,8 +322,8 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   // (8.00.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
   'derivation',
   // (8.00.00, Q5) a document's text, whose citations the lineage reads and the filter tests (lineage_text.py), and
-  // (Q7) a persona's quotes, whose sources it looks up (lineage_personas.py).
-  'content', 'analysis', 'quotes',
+  // (Q7) a persona's quotes, whose sources it looks up, and a persona revision's persona (lineage_personas.py).
+  'content', 'analysis', 'quotes', 'persona',
   // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
   'copied_from'];
 /**
