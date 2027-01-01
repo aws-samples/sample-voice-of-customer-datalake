@@ -3806,6 +3806,26 @@ def check_document_text(project_id: str, document_id: str, body: dict, *, worksp
 
 
 @tracer.capture_method
+def check_new_document_text(project_id: str, body: dict, *, saver: Saver) -> dict:
+    """The text ``body['content']`` a new custom document would be created with, checked as a model's text is
+    (REVIEW-3 documents-01; ``POST /projects/{id}/documents/quote-check``): ``check_document_text``'s checks over no
+    stored document (shared/document_save_checks.py ``checked_save`` of a new custom document, ``create_document``'s),
+    its citations kept to the reviews the caller may see and its quotations judged against them (``saver`` the route's
+    autonomous one). Writes nothing. The assistant's ``create_document`` card shows this text, so the person approves
+    exactly what their create then stores (its checks leave it as it is). ``project_id``: the project the route's
+    access middleware gated (edit, as the create), named in the answer so the card's reader knows whose check it
+    holds."""
+    if not projects_table:
+        raise ConfigurationError('Projects table not configured')
+    content = body.get('content')
+    if not isinstance(content, str) or not content or len(content) > MAX_CHECKED_TEXT_CHARS:
+        raise ValidationError(f'content must be a non-empty string of at most {MAX_CHECKED_TEXT_CHARS} characters')
+    saved = checked_save({'document_type': CUSTOM_DOC_TYPE}, content, saver)
+    return {'success': True, 'project_id': project_id, 'content': saved.content,
+            'quotes': saved.counts.as_block() if saved.counts is not None else None}
+
+
+@tracer.capture_method
 def get_document_versions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> dict:
     """The document's versions (in ``workspace``), newest first (content included, for open / compare)."""
     if not projects_table:

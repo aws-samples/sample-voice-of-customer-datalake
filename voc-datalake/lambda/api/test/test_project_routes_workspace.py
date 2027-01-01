@@ -469,6 +469,7 @@ PROJECT_ROUTE_REQUESTS: dict[tuple[str, str], tuple[dict | None, dict | None]] =
     ('POST', '/projects/<project_id>/documents'): ({'title': 'New', 'content': 'x'}, None),
     ('PUT', '/projects/<project_id>/documents/<document_id>'): ({'content': 'edited'}, None),
     ('POST', '/projects/<project_id>/documents/<document_id>/quote-check'): ({'content': 'checked'}, None),
+    ('POST', '/projects/<project_id>/documents/quote-check'): ({'content': 'checked'}, None),
     ('GET', '/projects/<project_id>/documents/<document_id>/versions'): (None, None),
     ('POST', '/projects/<project_id>/documents/<document_id>/versions/<version_id>/restore'): ({}, None),
     ('POST', '/projects/<project_id>/documents/<document_id>/duplicate'): ({'target_project_id': P_A}, None),

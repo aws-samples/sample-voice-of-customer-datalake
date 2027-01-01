@@ -283,6 +283,7 @@ BEHIND_THE_SWITCH: dict[str, frozenset[str]] = {
         'POST /projects/<project_id>/documents',
         'POST /projects/<project_id>/documents/<document_id>/duplicate',
         'POST /projects/<project_id>/documents/<document_id>/quote-check',
+        'POST /projects/<project_id>/documents/quote-check',
         'POST /projects/<project_id>/documents/<document_id>/persona-review',
         'POST /projects/<project_id>/documents/<document_id>/revise-from-comments',
         'POST /projects/<project_id>/documents/<document_id>/versions/<version_id>/restore',

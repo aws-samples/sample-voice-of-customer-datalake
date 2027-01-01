@@ -276,6 +276,8 @@ SWITCHED_CASES: dict[tuple[str, str], RouteCase] = {
         _DOCUMENT, body={'content': 'edited'}, literals={'edited': "the document's new text"}),
     ('projects_handler.py', 'POST /projects/<project_id>/documents/<document_id>/quote-check'): _projects(
         _DOCUMENT, body={'content': 'checked'}, literals={'checked': "the text to check"}),
+    ('projects_handler.py', 'POST /projects/<project_id>/documents/quote-check'): _projects(
+        _P, body={'content': 'checked'}, literals={'checked': "the text to check"}),
     ('projects_handler.py', 'DELETE /projects/<project_id>/documents/<document_id>'): _projects(
         _DOCUMENT, outside_a=_AUDIT),
     ('projects_handler.py', 'GET /projects/<project_id>/documents/<document_id>/versions'): _projects(_PRFAQ),

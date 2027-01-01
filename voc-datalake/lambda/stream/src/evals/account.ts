@@ -127,6 +127,8 @@ export const ACCOUNT: readonly AccountRoute[] = [
     // (8.00.00, Q6) update_document's quote check before its card (the account holds no project: not found, so the
     // card is refused as production refuses it; a case's own project answers it, accountFor).
     'POST /projects/:id/documents/:document_id/quote-check': NONE,
+    // (REVIEW-3 documents-01) create_document's, the same way.
+    'POST /projects/:id/documents/quote-check': NONE,
     'GET /projects/:id': NONE,
     'GET /agents': { items: [], count: 0 },
     'GET /agents/:id/**': NONE,
@@ -210,17 +212,20 @@ function draftOf(call: ApiCall): string | undefined {
  * document, so its card is built from the route's answer as in production: `{success, content, quotes}` with the
  * draft as the text. Its limit: the harness does not run the server's check (the reviews a case's document lists are
  * unknown to the account), so a quotation stays as the model wrote it, as a check that finds nothing to cite or mark
- * leaves it. Another project's is not found, as the account answers it.
+ * leaves it. Another project's is not found, as the account answers it. (REVIEW-3 documents-01) And create_document's
+ * (`check_new_document_text`), whose answer also names the project.
  */
-function quoteCheckOf(projects: ReadonlySet<string>): AccountRoute {
-  return {
-    route: 'POST /projects/:id/documents/:document_id/quote-check',
-    respond: (call: ApiCall): unknown => {
-      const draft = draftOf(call);
-      return projects.has(call.path.split('/')[2] ?? '') && draft !== undefined
-        ? { success: true, content: draft, quotes: null } : notFound();
-    },
+function quoteChecksOf(projects: ReadonlySet<string>): AccountRoute[] {
+  const checked = (call: ApiCall, extra: Record<string, string>): unknown => {
+    const draft = draftOf(call);
+    return projects.has(call.path.split('/')[2] ?? '') && draft !== undefined
+      ? { success: true, ...extra, content: draft, quotes: null } : notFound();
   };
+  return [
+    { route: 'POST /projects/:id/documents/:document_id/quote-check', respond: (call: ApiCall) => checked(call, {}) },
+    { route: 'POST /projects/:id/documents/quote-check',
+      respond: (call: ApiCall) => checked(call, { project_id: call.path.split('/')[2] ?? '' }) },
+  ];
 }
 
 /** The routes a case's reviews answer (accountFor). */
@@ -251,14 +256,14 @@ function reviewRoutes(rows: readonly Record<string, unknown>[]): AccountRoute[] 
  * empty (the reviews carry no date), and the channel, tag, dimension, category, subcategory, sentiment, usefulness,
  * rating and urgent filters are not applied (the reviews carry none of those fields: the handler would count none of
  * them under such a filter, or all of them under `category=other`). (8.00.00, Q6) A case that holds a project
- * (`caseProjects`) also gets its documents' quote check (`quoteCheckOf`).
+ * (`caseProjects`) also gets its documents' quote checks (`quoteChecksOf`).
  */
 export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
   const rows = feedbackRows(evalCase);
   const projects = caseProjects(evalCase);
   if (rows.length === 0 && projects.size === 0) return ACCOUNT;
   return [
-    ...(projects.size === 0 ? [] : [quoteCheckOf(projects)]),
+    ...(projects.size === 0 ? [] : quoteChecksOf(projects)),
     ...(rows.length === 0 ? [] : reviewRoutes(rows)),
     ...ACCOUNT,
   ];

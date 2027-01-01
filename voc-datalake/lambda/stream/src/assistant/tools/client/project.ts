@@ -10,7 +10,7 @@ import { FREE_TEXT_DOC_TYPE, GATED_DOC_TYPES, mayWriteInteractively } from '../.
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
 import { loadChatContext, type ChatContextDocument } from '../server/chat-context.js';
-import { checkedDocumentText } from '../server/quote-check.js';
+import { checkedDocumentText, checkedNewDocumentText } from '../server/quote-check.js';
 import { idProperty, idSchema } from '../spec.js';
 import { personaUpdatesSchema, productContextUpdatesSchema } from './allowlists.js';
 import { SOURCES_PROPERTY, defineClientTool, idListProperty, idListSchema, presentParts, q, stringProperty } from './define.js';
@@ -76,7 +76,7 @@ const updateDocument = (deps: ToolDeps) => defineClientTool({
   summarize: (args) => `Update document ${q(args.title ?? args.document_id)} in project ${args.project_id}: ${args.change_summary}`,
 });
 
-const createDocument = defineClientTool({
+const createDocument = (deps: ToolDeps) => defineClientTool({
   name: 'create_document',
   pack: 'project',
   description: 'Create a new custom markdown document in the project (e.g. a summary of this conversation).',
@@ -92,6 +92,11 @@ const createDocument = defineClientTool({
     title: z.string().trim().min(1).max(200),
     content: z.string().min(1).max(MAX_CONTENT_CHARS),
   }).strict(),
+  // (REVIEW-3 documents-01) The card shows the text as the create stores it, its quotations checked on the server, as
+  // update_document's does.
+  prepare: async (args, ctx) => ({
+    ...args, content: await checkedNewDocumentText(deps.invoke, args.project_id, args.content, ctx.claims),
+  }),
   summarize: (args) => `Create document ${q(args.title)} in project ${args.project_id} (${args.content.length} characters).`,
 });
 
@@ -299,7 +304,7 @@ const mergeDocuments = defineClientTool({
 export function createProjectClientTools(deps: ToolDeps): ClientToolDefinition[] {
   return [
     updateDocument(deps),
-    createDocument,
+    createDocument(deps),
     deleteDocument,
     updatePersona,
     addPersonaNote,

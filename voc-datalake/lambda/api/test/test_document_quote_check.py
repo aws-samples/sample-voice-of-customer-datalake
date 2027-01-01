@@ -96,3 +96,45 @@ def test_the_text_bound_is_the_assistant_tools():
     found = re.search(r'const MAX_CONTENT_CHARS = ([\d_]+);', source)
     assert found is not None
     assert int(found.group(1).replace('_', '')) == MAX_CHECKED_TEXT_CHARS
+
+
+# ── (REVIEW-3 documents-01) A new custom document's text: POST /projects/{id}/documents/quote-check ──────────────
+
+def _check_new(content: object) -> dict:
+    from projects import check_new_document_text
+    return check_new_document_text(PROJECT, {'content': content}, saver=_saver(autonomous=True))
+
+
+def test_a_new_documents_text_is_checked_as_the_create_would_store_it_and_nothing_is_written(tables):
+    before = _rows(tables[0])
+
+    answer = _check_new(f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".')
+
+    assert answer['project_id'] == PROJECT
+    assert f'"{REAL}"[fb:fb_1].' in answer['content']
+    assert f'"{INVENTED}" {MARK}' in answer['content']
+    assert answer['quotes'] == {'checked': 2, 'verbatim': 1, 'illustrative': 1, 'carried': 0}
+    assert _rows(tables[0]) == before
+
+
+def test_a_new_documents_citation_of_a_hidden_review_goes_and_its_quotation_is_marked(tables):
+    answer = _check_new(f'They wrote "{HIDDEN}"[fb:fb_hidden].')
+    assert 'fb_hidden' not in answer['content']
+    assert f'"{HIDDEN}" {MARK}' in answer['content']
+
+
+def test_the_persons_approved_create_stores_exactly_the_text_the_card_showed(tables):
+    from projects import create_document
+    shown = _check_new(f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".')['content']
+
+    created = create_document(PROJECT, {'title': 'Summary', 'content': shown}, workspace=None,
+                              saver=_saver())['document']
+
+    assert created['content'] == shown
+    assert created['input_feedback_ids'] == ['fb_1']
+
+
+@pytest.mark.parametrize('content', ['', 7, 'x' * 200_001])
+def test_a_missing_or_oversized_new_text_is_a_400(tables, content):
+    with pytest.raises(ValidationError):
+        _check_new(content)

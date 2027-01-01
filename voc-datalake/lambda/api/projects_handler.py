@@ -52,6 +52,7 @@ from projects import (
     add_persona_note,
     add_project_member,
     check_document_text,
+    check_new_document_text,
     create_document,
     create_project,
     delete_document,
@@ -522,6 +523,7 @@ THREADED_ROUTES: Final = frozenset({
     ('GET', f'{_P}/members'), ('GET', f'{_P}/members/candidates'), ('POST', f'{_P}/members'),
     ('PUT', f'{_P}/members/<member_sub>'), ('DELETE', f'{_P}/members/<member_sub>'),
     ('POST', f'{_P}/documents'), ('PUT', _DOC), ('POST', f'{_DOC}/quote-check'), ('GET', f'{_DOC}/versions'),
+    ('POST', f'{_P}/documents/quote-check'),
     ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
     ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
 }).union(*THREADED_FAMILIES.values())
@@ -549,8 +551,10 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
 _FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')}).union(
     (method, template) for method, template in VOICE_ROUTES if method == 'GET' and template != '/projects/voice/usage')
 #: The writes by method that are reads: the chat context (a POST for its body) resolves from the warm cache.
-#: (8.00.00, Q5) and a document's text checked for the assistant's card (``api_check_document_text``).
-_POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context'), ('POST', f'{_DOC}/quote-check')})
+#: (8.00.00, Q5) and a document's text checked for the assistant's card (``api_check_document_text``; a new one's,
+#: ``api_check_new_document_text``, REVIEW-3).
+_POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context'), ('POST', f'{_DOC}/quote-check'),
+                                   ('POST', f'{_P}/documents/quote-check')})
 
 
 def _route_template() -> str:
@@ -654,6 +658,8 @@ _UNAUDITED_POSTS = frozenset({
     'POST /projects/<project_id>/personas/evidence-pack', 'POST /projects/library/context',
     # (8.00.00, Q5) a document's text checked, not saved (the assistant's update_document card).
     'POST /projects/<project_id>/documents/<document_id>/quote-check',
+    # (REVIEW-3 documents-01) a new document's text checked (the assistant's create_document card).
+    'POST /projects/<project_id>/documents/quote-check',
 })
 # Every accepted write of this API (projects, documents, the library, review links, the company personas,
 # prioritization) gets its audit row, in the request's workspace or the deployment's voc-projects (D4, G136).
@@ -1771,6 +1777,17 @@ def api_check_document_text(project_id: str, document_id: str):
     workspace = _request_scope().workspace
     saver = document_saver(_caller_category_scope, workspace=workspace, autonomous=True)
     return check_document_text(project_id, document_id, json_object_body(app), workspace=workspace, saver=saver)
+
+
+@app.post("/projects/<project_id>/documents/quote-check")
+@tracer.capture_method
+def api_check_new_document_text(project_id: str):
+    """``{content}`` → ``{content, quotes}``: the text a new custom document would be created with, its quotations
+    checked as a model's are (REVIEW-3 documents-01; ``check_new_document_text``). A read that carries a body: it
+    writes nothing. The assistant's ``create_document`` card shows its answer. ``project_id``: gated by the access
+    middleware (edit, as the create), in the request's workspace."""
+    saver = document_saver(_caller_category_scope, workspace=_request_scope().workspace, autonomous=True)
+    return check_new_document_text(project_id, json_object_body(app), saver=saver)
 
 
 @app.get("/projects/<project_id>/documents/<document_id>/versions")

@@ -492,6 +492,7 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
           'POST /projects', 'PUT /projects/<project_id>', 'DELETE /projects/<project_id>',
           'POST /projects/<project_id>/chat-context', 'PUT /projects/<project_id>/visibility',
           'POST /projects/<project_id>/documents/<document_id>/quote-check',
+          'POST /projects/<project_id>/documents/quote-check',
           'POST /projects/<project_id>/members', 'PUT /projects/<project_id>/members/<member_sub>',
           'DELETE /projects/<project_id>/members/<member_sub>', 'POST /projects/<project_id>/owner',
           'POST /projects/<project_id>/personas/import',

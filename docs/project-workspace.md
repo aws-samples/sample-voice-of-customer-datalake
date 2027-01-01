@@ -786,7 +786,9 @@ one review.
   included, in place of the draft. The approved save is the person's (`shared/ai_writing.py` `writing_kind`): it stores
   that text unchanged, so the person approves exactly the write that happens (tenet 3), and it keeps no counts. A check
   that fails (a read, a prototype, a text past 200,000 characters once marked) refuses the card and tells the model
-  why.
+  why. The assistant's `create_document` card (a new custom document) does the same through
+  `POST /projects/{id}/documents/quote-check` (`check_new_document_text`: the create's checks, the quotations judged
+  against the reviews the draft cites that the caller may see).
 
 **Every citation is in its document's lineage** (8.00.00, Q4; `lambda/shared/citation_lineage.py`; TENETS.md D4,
 D5). Retention's lineage pass finds the artifacts that cite an erased review by the ids they list

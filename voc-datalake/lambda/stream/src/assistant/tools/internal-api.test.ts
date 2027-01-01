@@ -8,6 +8,7 @@ import {
   functionNamesFromEnv,
   invokeDomainRoute,
   MEMORY_RETRIEVE_RESOURCE,
+  NEW_QUOTE_CHECK_RESOURCE,
   QUOTE_CHECK_RESOURCE,
   WORKFLOW_VALIDATE_RESOURCE,
   type ApiCall,
@@ -256,6 +257,15 @@ describe('createInternalApiInvoker', () => {
     expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', path: '/projects/p1/documents/d1/quote-check' });
   });
 
+  it("allows a new document's quote-check POST on the projects function (REVIEW-3 documents-01)", async () => {
+    const { send, invoke } = setup(proxy(200, { content: 'x' }));
+    await invoke({
+      fn: 'projects', method: 'POST', path: '/projects/p1/documents/quote-check', resource: NEW_QUOTE_CHECK_RESOURCE,
+      body: { content: 'x' },
+    }, CLAIMS);
+    expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', path: '/projects/p1/documents/quote-check' });
+  });
+
   it('refuses any other POST before invoking', async () => {
     const { send, invoke } = setup(proxy(200, {}));
     await expect(invoke({ fn: 'projects', method: 'POST', path: '/projects', resource: '/projects' }, CLAIMS))
@@ -299,6 +309,9 @@ describe('createInternalApiInvoker', () => {
     // (Q5) the save itself never rides the check's read resource.
     ['projects', '/projects/p1/documents/d1', QUOTE_CHECK_RESOURCE],
     ['projects', '/projects/p1/documents/d1/versions/v1/restore', QUOTE_CHECK_RESOURCE],
+    // (REVIEW-3) nor the create the new document's check's
+    ['projects', '/projects/p1/documents', NEW_QUOTE_CHECK_RESOURCE],
+    ['projects', '/projects/p1/documents/d1/quote-check', NEW_QUOTE_CHECK_RESOURCE],
   ] as const)('refuses a %s write path smuggled under an allowlisted read resource (%s)', async (fn, path, resource) => {
     const { send, invoke } = setup(proxy(200, {}), { memory: 'm', agents: 'a', projects: 'p' });
     await expect(invoke({ fn, method: 'POST', path, resource }, CLAIMS)).rejects.toMatchObject({ code: 'not_permitted' });

@@ -78,6 +78,10 @@ export const CHAT_CONTEXT_RESOURCE = '/projects/{project_id}/chat-context';
 /** A read despite the verb (8.00.00, Q5): a document's text as a save would store it, its quotations checked
  *  (lambda/api/projects.py `check_document_text`); it writes nothing. The update_document card shows its answer. */
 export const QUOTE_CHECK_RESOURCE = '/projects/{project_id}/documents/{document_id}/quote-check';
+/** A read despite the verb (REVIEW-3 documents-01): a new custom document's text as its create would store it, its
+ *  quotations checked (lambda/api/projects.py `check_new_document_text`); it writes nothing. The create_document card
+ *  shows its answer. */
+export const NEW_QUOTE_CHECK_RESOURCE = '/projects/{project_id}/documents/quote-check';
 /** A read despite the verb: semantic memory recall (top-K for a query; refreshes `last_used_at` only). */
 export const MEMORY_RETRIEVE_RESOURCE = '/memory/retrieve';
 /** A read despite the verb: dry-run validation of a workflow definition (stores nothing). */
@@ -113,6 +117,7 @@ export const EVIDENCE_PACK_RESOURCE = '/projects/{project_id}/personas/evidence-
 const READ_POSTS: ReadonlyMap<string, ApiFunction> = new Map([
   [CHAT_CONTEXT_RESOURCE, 'projects'],
   [QUOTE_CHECK_RESOURCE, 'projects'],
+  [NEW_QUOTE_CHECK_RESOURCE, 'projects'],
   [LIBRARY_CONTEXT_RESOURCE, 'projects'],
   [EVIDENCE_PACK_RESOURCE, 'projects'],
   [MEMORY_RETRIEVE_RESOURCE, 'memory'],

@@ -1,5 +1,5 @@
 /**
- * 8.00.00 (Q6): the eval account answers update_document's quote check (account.ts `quoteCheckOf`), so a case's
+ * 8.00.00 (Q6): the eval account answers update_document's quote check (account.ts `quoteChecksOf`), so a case's
  * card is built from the route's answer as in production (Q5's `prepare`), never a harness error for an unfaked
  * route: a case's own project answers with the draft, any other project is not found, as the account answers it.
  */
