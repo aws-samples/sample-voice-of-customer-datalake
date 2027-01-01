@@ -10,7 +10,8 @@ role session may only call Bedrock and read and write the run's objects: runtime
    templates/orchestration/evals) and the connection's own, materialized under ``/work/bench`` and loaded with every
    rule of a shipped case (``exchange.suite_for``; a connection case that does not load is refused, named);
 3. runs both skills on them on the harness's own Converse loop (benchmark/candidate.py ``SkillCandidate``, the session's
-   Bedrock client): the baseline first, then the candidate, each case's patch read and refused before git sees it
+   Bedrock client, each case and skill within its token budget, every answer's tokens in the running count written as
+   it goes: benchmark/case_budget.py): the baseline first, then the candidate, each case's patch read and refused before git sees it
    (benchmark/runner.py), and **each case's check handed to the session's runner as repository code**
    (``runner_executor``): run as ``code``, in namespaces of its own, without network, with no credential in its
    environment and none it can read (the agent user's are root-owned ``/run/voc``, readable by the agent user only), its
@@ -32,6 +33,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from engineering.benchmark.candidate import SkillCandidate
+from engineering.benchmark.case_budget import CaseBudget, RunningCount, count_key, running_prefix
 from engineering.benchmark.exchange import (
     MAX_REQUEST_BYTES,
     BenchRequest,
@@ -93,7 +95,11 @@ def run_benchmark(request_key: str, env: Mapping[str, str], *, s3: Any, bedrock:
     try:
         request = read_request(_get(s3, bucket, request_key, MAX_REQUEST_BYTES))
         client = bedrock()
-        body = measure(request, model_for=lambda _case: client, runner=runner)
+        prefix = running_prefix(request.result_key)
+        count = RunningCount(write=lambda number, body: s3.put_object(
+            Bucket=bucket, Key=count_key(prefix, number), Body=body, IfNoneMatch='*', ContentType='application/json'))
+        # (each case and skill its own budget, one running count for them all: benchmark/case_budget.py)
+        body = measure(request, model_for=lambda _case: CaseBudget(client, count), runner=runner)
         s3.put_object(Bucket=bucket, Key=request.result_key, Body=body, IfNoneMatch='*',
                       ContentType='application/json')
     except Exception as error:  # noqa: BLE001 - one line on stderr; the runtime reads no result and records nothing

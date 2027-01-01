@@ -390,6 +390,18 @@
     },
     {
       "rule": "raw-bedrock-call",
+      "path": "voc-datalake/lambda/engineering/benchmark/case_budget.py",
+      "scope": "CaseBudget.converse",
+      "reason": "(8.00.00, decision #13) a benchmark case's budget around ConverseAdapter._call's own call inside the benchmark session's MicroVM (the converse_loop.py entry): the loop's request passed through unchanged to the session's client, refused first when its worst case passes the case's token budget and counted after; shared.converse is single-turn, Lambda-side and not shipped in the images"
+    },
+    {
+      "rule": "swallowed-exception",
+      "path": "voc-datalake/lambda/engineering/benchmark/case_budget.py",
+      "scope": "RunningCount.add",
+      "reason": "(8.00.00, decision #13) a running count write that fails is not lost: its totals are written again at the next change under the same number (no gap; test_case_budget.py pins it), and the session has no logger (stdlib only, its stderr tail is the exec's answer); the runtime books the last count it finds, the result's when larger"
+    },
+    {
+      "rule": "raw-bedrock-call",
       "path": "voc-datalake/lambda/shared/product_extract_model.py",
       "scope": "_start",
       "reason": "the product extract's one ConverseStream (7.104.00): shared.converse does not stream, and a max-effort answer can outlive one 840 s read; the request is shaped by build_blocks_request (scoped id, no temperature), the model is the product_extract surface's (model_config), throttles go through bedrock_call_with_retry and capacity through run_with_fallback, and the stream's usage is logged with log_stream_usage"

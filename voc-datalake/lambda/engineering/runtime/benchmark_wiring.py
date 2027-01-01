@@ -6,34 +6,65 @@ adds two lines and this module keeps the stores:
 
 - ``prepare``: the proposed version and its base read from the skills store (a version the coach proposed, still
   proposed, unmeasured, with a base and an expected case, of a role a benchmark case runs: else ``not_measured``), the
-  connection's live cases (benchmark/connection_cases.py), and the request written once under the run's ``_bench/``
-  keys (a request already there is a step that started before: ``not_measured``, never a second session);
-- ``read``: the session's answer at its own key (``None`` when it is not there: 403 read as missing, no listing);
+  connection's live cases (benchmark/connection_cases.py), the request's body and how many cases it may run at most
+  (the role's shipped cases, by the bundle's evals, and the connection's live ones);
+- ``write_request``: the request written once under the run's ``_bench/`` keys (a request already there is a step
+  that started before: ``not_measured``, never a second session);
+- ``read``: the session's answer at its own key (``None`` when it is not there: 403 read as missing, no listing), and
+  ``running``: its running count beside it (benchmark/case_budget.py ``latest``, by key, no listing either);
 - ``record``: ``SkillStore.record_benchmark`` as the platform's benchmark step (``PlatformStep``);
-- ``allowed`` and ``spend``: Learn's share of the run's cost cap (learning/budget.py), the sessions' tokens counted at
-  the skill's model's price.
+- ``allowed``, ``spend`` and ``session_spend``: Learn's share of the run's cost cap (learning/budget.py). A benchmark
+  is admitted on its worst case (8.00.00, the owner's decision #13, ``worst_usd``): its cases x 2 skills x a case's
+  token budget at the skill's model's price, plus its VM's ``MAX_SESSION_SECONDS`` at the sessions' rates
+  (runtime/caps.py ``SessionPricing``); its tokens are booked at that model's price, its VM's seconds under the
+  ledger's ``microvm``.
 """
 from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Final
 
+from engineering.benchmark.case_budget import count_key, latest, running_prefix
 from engineering.benchmark.cases import ROLE_OF
 from engineering.benchmark.connection_cases import CaseStore
 from engineering.benchmark.exchange import MAX_RESULT_BYTES, BenchRequest
+from engineering.benchmark.limits import CASE_TOKENS_IN, CASE_TOKENS_OUT
 from engineering.connectors.identity import current_ws
+from engineering.orchestration import bundle
 from engineering.runtime import egress
-from engineering.runtime.benchmark_run import TASK_ID, Ports, Prepared, State
+from engineering.runtime.benchmark_run import MAX_SESSION_SECONDS, TASK_ID, Ports, Prepared, State
 from engineering.runtime.checkpoints import artifact_prefix, run_prefix
 from engineering.runtime.harness.skills import HARNESS_ENTRY, SKILLS
 from engineering.runtime.interface import AgentRuntime, AgentSpec, RuntimeRefused
 from engineering.skills.model import BenchmarkRun, SkillError
 from engineering.skills.store import PROPOSED, PlatformStep, SkillStore, SkillVersion
+from engineering.spend import MICROVM, Usage
 
 #: The image a benchmark runs in: the python one holds both of a check's tools (python3 and node: its Dockerfile).
 LANGUAGE: Final = 'python'
 ARGV: Final = (*HARNESS_ENTRY[:-1], 'benchmark')
+#: The skills one benchmark runs on each case: the baseline and the candidate.
+SKILLS_MEASURED: Final = 2
+#: A running count object's bound (its body is a few dozen bytes).
+MAX_COUNT_BYTES: Final = 1024
+
+
+def shipped_cases(role: str) -> int:
+    """How many shipped cases ``role`` runs (the bundle's evals of its kinds, ``cases.ROLE_OF``; the images hold the
+    same cases: benchmark_cmd.py ``EVALS``)."""
+    kinds = {kind for kind, runs in ROLE_OF.items() if runs == role}
+    return sum(1 for case in bundle.load()['evals'] if case.get('kind') in kinds)
+
+
+def worst_usd(price: Callable[[str, int, int], Decimal], session: Callable[[str, int], Decimal], model: str,
+              role: str, cases: int) -> Decimal:
+    """The most a benchmark of ``cases`` cases can cost (the module's doc): each case's budget for each skill at
+    ``model``'s price, and its VM's capped seconds."""
+    tokens = price(model, CASE_TOKENS_IN, CASE_TOKENS_OUT) * cases * SKILLS_MEASURED
+    return tokens + session(role, MAX_SESSION_SECONDS)
 
 
 def request_key(state: State) -> str:
@@ -61,8 +92,7 @@ def _measurable(found: SkillVersion) -> str:
     return ''
 
 
-def prepare_with(skills: SkillStore, cases: CaseStore, workspace: Any, commit: Callable[[str], str]) -> Callable[
-        [State], Prepared]:
+def prepare_with(skills: SkillStore, cases: CaseStore, commit: Callable[[str], str]) -> Callable[[State], Prepared]:
     """``Ports.prepare`` on these stores (the module's doc); ``commit``: the run's commit, by its id."""
 
     def prepare(state: State) -> Prepared:
@@ -79,22 +109,75 @@ def prepare_with(skills: SkillStore, cases: CaseStore, workspace: Any, commit: C
         if not sha:
             return Prepared(not_measured='the run names no commit')
         answer_at = result_key(state, sha)
+        live = cases.live_cases(ws, state.connection)
         request = BenchRequest(role=state.role, failure_case=found.expected_case, baseline=base.skill.to_record(),
-                               candidate=found.skill.to_record(),
-                               connection_cases=cases.live_cases(ws, state.connection), result_key=answer_at)
-        key = request_key(state)
-        if not workspace.put_once(key, request.to_body().decode('utf-8'), 'application/json'):
-            return Prepared(not_measured='a benchmark of this version started already')
-        return Prepared(commit=sha, failure_case=found.expected_case, request_key=key, result_key=answer_at)
+                               candidate=found.skill.to_record(), connection_cases=live, result_key=answer_at)
+        return Prepared(commit=sha, failure_case=found.expected_case, request_key=request_key(state),
+                        result_key=answer_at, body=request.to_body().decode('utf-8'),
+                        cases=shipped_cases(state.role) + len(live))
 
     return prepare
+
+
+@dataclass(frozen=True)
+class _LearnSpend:
+    """Learn's share of the run's cost cap as the step reaches it (the module's doc): ``budget`` None counts nothing."""
+
+    budget: Any
+    share: Callable[[str], float]
+    price_model: Callable[[str], str]
+    pricing: Any
+
+    def vm_usd(self, role: str, seconds: int) -> Decimal:
+        return Decimal(self.pricing.cost(role, running=seconds, held=0).usd)
+
+    def allowed(self, state: State, count: int) -> str:
+        if self.budget is None:
+            return ''
+        worst = worst_usd(self.budget.price, self.vm_usd, self.price_model(state.role), state.role, count)
+        return str(self.budget.admits(state.run_id, self.share(state.run_id), worst, f'a benchmark of {count} cases'))
+
+    def spend(self, state: State, tokens_in: int, tokens_out: int) -> None:
+        if self.budget is not None and (tokens_in or tokens_out):
+            self.budget.record(state.run_id, self.price_model(state.role), tokens_in, tokens_out)
+
+    def session_spend(self, state: State, seconds: int) -> None:
+        if self.budget is not None and seconds > 0:
+            self.budget.record_usage(state.run_id, MICROVM,
+                                     Usage(usd=self.vm_usd(state.role, seconds), microvm_seconds=seconds))
+
+
+@dataclass(frozen=True)
+class _BenchObjects:
+    """The benchmark's objects in the workspace bucket: its request (written once), its result and its running count
+    (each read by key, no listing)."""
+
+    workspace: Any
+
+    def write_request(self, key: str, body: str) -> bool:
+        return bool(self.workspace.put_once(key, body, 'application/json'))
+
+    def read(self, state: State) -> bytes | None:
+        if not state.result_key:
+            raise RuntimeRefused('the benchmark names no result key')
+        found: bytes | None = self.workspace.read_bytes(state.result_key, MAX_RESULT_BYTES)
+        return found
+
+    def running(self, state: State) -> tuple[int, int]:
+        if not state.result_key:
+            return 0, 0
+        prefix = running_prefix(state.result_key)
+        return latest(lambda number: self.workspace.read_bytes(count_key(prefix, number), MAX_COUNT_BYTES))
 
 
 def ports_for(*, supervisor: Any, runtime: AgentRuntime, skills: SkillStore, cases: CaseStore, workspace: Any,
               budget: Any, share: Callable[[str], float], price_model: Callable[[str], str],
               commit: Callable[[str], str], hand_on: Callable[[dict[str, Any]], None], clock: Callable[[], float],
               sleep: Callable[[float], None], time_left: Callable[[], float] | None) -> Ports:
-    """The step's ports (the module's doc). ``price_model``: the model a role's tokens are priced at (its skill's)."""
+    """The step's ports (the module's doc). ``price_model``: the model a role's tokens are priced at (its skill's);
+    the VM's seconds at the supervisor's session pricing (``supervisor.sessions.pricing``)."""
+    learn = _LearnSpend(budget, share, price_model, supervisor.sessions.pricing)
+    objects = _BenchObjects(workspace)
 
     def spec(state: State) -> AgentSpec:
         allowlist = egress.egress_allowlist(role=state.role, language=LANGUAGE,
@@ -108,25 +191,13 @@ def ports_for(*, supervisor: Any, runtime: AgentRuntime, skills: SkillStore, cas
         return supervisor.launcher.bench_for(role=state.role, connection=state.connection, run_id=state.run_id,
                                              agent_id=state.agent_id)
 
-    def allowed(state: State) -> str:
-        return '' if budget is None else str(budget.allows(state.run_id, share(state.run_id), price_model(state.role)))
-
-    def spend(state: State, tokens_in: int, tokens_out: int) -> None:
-        if budget is not None and (tokens_in or tokens_out):
-            budget.record(state.run_id, price_model(state.role), tokens_in, tokens_out)
-
-    def read(state: State) -> bytes | None:
-        if not state.result_key:
-            raise RuntimeRefused('the benchmark names no result key')
-        found: bytes | None = workspace.read_bytes(state.result_key, MAX_RESULT_BYTES)
-        return found
-
     def record(state: State, run: BenchmarkRun, comment: str) -> None:
         skills.record_benchmark(current_ws(), state.connection, state.role, state.version, run, PlatformStep(), comment)
 
-    return Ports(runtime=runtime, bench_session=bench_session, spec=spec,
-                 prepare=prepare_with(skills, cases, workspace, commit), allowed=allowed, read=read, record=record,
-                 spend=spend, hand_on=hand_on, argv=ARGV, clock=clock, sleep=sleep, time_left=time_left)
+    return Ports(runtime=runtime, bench_session=bench_session, spec=spec, prepare=prepare_with(skills, cases, commit),
+                 allowed=learn.allowed, write_request=objects.write_request, read=objects.read, record=record,
+                 spend=learn.spend, running=objects.running, session_spend=learn.session_spend, hand_on=hand_on,
+                 argv=ARGV, clock=clock, sleep=sleep, time_left=time_left)
 
 
 def _skill_model(role: str) -> str:

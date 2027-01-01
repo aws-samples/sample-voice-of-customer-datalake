@@ -46,21 +46,32 @@ class LearnBudget:
 
     def allows(self, run_id: str, share: float, model: str) -> str:
         """'' when a coach's call on ``model`` fits Learn's share of the run's cost cap, else why not."""
+        return self.admits(run_id, share, self.price(model, WORST_TOKENS_IN, MAX_ANSWER_TOKENS), 'a call')
+
+    def admits(self, run_id: str, share: float, worst: Decimal, what: str) -> str:
+        """'' when ``what`` (a coach's call, or since 8.00.00 a benchmark: runtime/benchmark_wiring.py), at ``worst``
+        USD, fits Learn's share of the run's cost cap with what Learn spent already, else why not (a run with no cost
+        cap: '')."""
         run = self.runs.get(run_id)
         cap = None if run is None else run.caps.max_cost_usd
         if cap is None:
             return ''
         allowance = Decimal(str(cap)) * Decimal(str(share))
-        worst = self.price(model, WORST_TOKENS_IN, MAX_ANSWER_TOKENS)
         spent = self.spent(run_id)
         if spent + worst <= allowance:
             return ''
-        return (f'learn budget: a call may cost up to ${worst:.4f}, and Learn has ${max(allowance - spent, 0):.4f} '
+        return (f'learn budget: {what} may cost up to ${worst:.4f}, and Learn has ${max(allowance - spent, 0):.4f} '
                 f'left of its {share:.0%} of the run\'s ${cap:.2f} cap')
 
     def record(self, run_id: str, model: str, tokens_in: int, tokens_out: int) -> Decimal:
         """A coach's call's tokens, priced, in the run's spend and the ledger (one transaction); the dollars."""
         usd = self.price(model, tokens_in, tokens_out)
+        self.record_usage(run_id, model, Usage(usd=usd, tokens_in=tokens_in, tokens_out=tokens_out))
+        return usd
+
+    def record_usage(self, run_id: str, model: str, usage: Usage) -> None:
+        """``usage`` under ``model`` (a model's tokens, or since 8.00.00 a benchmark session's seconds under
+        ``spend.MICROVM``) in Learn's spend row and the ledger, in one transaction."""
         at = self.clock()
         run = self.runs.get(run_id)
         where = Where(run_id=run_id, agent_id=LEARN_AGENT, flow=run.flow if run else '', repo=run.repo if run else '')
@@ -68,10 +79,9 @@ class LearnBudget:
             'Key': {'pk': run_pk(run_id), 'sk': LEARN_SPEND_SK},
             'UpdateExpression': 'ADD tokens_in :in, tokens_out :out, cost_usd :usd SET updated_at = :at, '
                                 'updated_by = :by, kind = :kind',
-            'ExpressionAttributeValues': {':in': tokens_in, ':out': tokens_out, ':usd': usd,
+            'ExpressionAttributeValues': {':in': usage.tokens_in, ':out': usage.tokens_out, ':usd': usage.usd,
                                           ':at': at.isoformat(), ':by': WRITER, ':kind': 'learn_spend'}},
-            at, where, {model: Usage(usd=usd, tokens_in=tokens_in, tokens_out=tokens_out)})
-        return usd
+            at, where, {model: usage})
 
 
 def spent_with_ledger(table: Any, spend_update: Mapping[str, Any], at: datetime, where: Where,

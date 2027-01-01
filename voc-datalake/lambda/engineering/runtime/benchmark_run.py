@@ -5,10 +5,14 @@ A case's check runs code a model wrote. In a Lambda a child process could read t
 checks never run here: like a Kiro key's models listing (kiro_models_run.py), ``step``
 
 1. at its first invocation (handed on by the coach's ``_learn_from``, runtime/handler.py, once the coach proposed a
-   version): checks Learn's budget for the run (``Ports.allowed``), then prepares the request (``Ports.prepare``: the
-   proposed version, its base, the connection's own cases, written once under the run's ``_bench/`` keys,
+   version): prepares the request (``Ports.prepare``: the proposed version, its base, the connection's own cases,
    benchmark/exchange.py); a version that cannot be measured (none proposed by the coach, no base, its expected case
-   not among the role's cases) is answered ``not_measured`` and nothing starts;
+   not among the role's cases) is answered ``not_measured`` and nothing starts. Then (8.00.00, review engineering-12;
+   the owner's decision #13) admits it on Learn's budget for the run (``Ports.allowed``): its worst case, its cases x 2
+   skills x a case's token budget (benchmark/limits.py ``CASE_TOKENS_IN`` / ``CASE_TOKENS_OUT``, which the session
+   holds each case to: benchmark/case_budget.py) at the role model's price, plus its session's ``MAX_SESSION_SECONDS``, must fit
+   what is left of Learn's share (else ``held``, nothing written). Only then is the request written, once, under the
+   run's ``_bench/`` keys (``Ports.write_request``: one already there is a step that started before, ``not_measured``);
 2. starts a VM of its own for the version's role, as an agent of the failed run (``<role>-999``, the run's ``ws``,
    ``run`` and ``connection`` tags), hands it a **benchmark session** (launcher.py ``bench_for``: Bedrock and the run's
    objects only) and starts ``harness.py benchmark`` there (runtime/harness/benchmark_cmd.py), which runs every check
@@ -16,12 +20,14 @@ checks never run here: like a Kiro key's models listing (kiro_models_run.py), ``
 3. polls the exec for at most ``STEP_SECONDS`` and hands itself on with its state alone, until the exec ends or
    ``CAP_SECONDS`` pass (``capped``);
 4. once it ended: reads the scorecards the session wrote under its own keys, decides (benchmark/gate.py: no regression,
-   a gain on the expected case), records the verdict on the version (``Ports.record``: skills/store.py
-   ``record_benchmark`` as the platform's step, once) and counts the sessions' tokens in the run's Learn spend
-   (``Ports.spend``). An administrator still accepts or rejects the version;
-5. **always ends the VM**, in a ``finally`` on every way out (recorded, not measured, capped, an exec that failed, a
-   result that does not read, a refused record, an exception); only a hand-on that went through leaves it running, for
-   the next step. The VM's own idle timeout is the backstop only.
+   a gain on the expected case) and records the verdict on the version (``Ports.record``: skills/store.py
+   ``record_benchmark`` as the platform's step, once). An administrator still accepts or rejects the version;
+5. **always ends the VM**, in a ``finally`` on every way out (recorded, capped, an exec that failed, a result that does
+   not read, a refused record, an exception); only a hand-on that went through leaves it running, for the next step.
+   The VM's own idle timeout is the backstop only. Once ended, what it spent is booked in the run's Learn spend, on
+   every way out (8.00.00, the owner's decision #13): the tokens (``Ports.spend``: the larger of the result's and the
+   session's running count, ``Ports.running``, which it writes as each answer comes, so a session cut short is
+   counted too) and the VM's seconds since the benchmark started (``Ports.session_spend``, priced as every session's).
 
 ``step`` never raises once a VM may exist (an asynchronous invoke's retry would start a second one). The runtime, the
 sessions, the stores, the hand-on and the clock are passed in (``Ports``), so each way out has its test
@@ -50,7 +56,7 @@ from engineering.skills.model import BenchmarkRun
 from shared.logging import logger
 from shared.status_words import DONE
 
-__all__ = ['Ports', 'Prepared', 'State', 'step']
+__all__ = ['MAX_SESSION_SECONDS', 'Ports', 'Prepared', 'State', 'step']
 
 ACTION: Final = 'benchmark'
 STEP_SECONDS: Final = 240
@@ -64,6 +70,8 @@ RESERVE_SECONDS: Final = 2 * CALL_WORST_SECONDS + 30
 #: How long a benchmark may take in all (two skills on at most a few dozen cases), and the exec's own limit.
 CAP_SECONDS: Final = 3 * 60 * 60
 EXEC_SECONDS: Final = CAP_SECONDS
+#: (8.00.00) The most seconds a benchmark's VM is booked for and admitted on: its cap, and the step that finds it past.
+MAX_SESSION_SECONDS: Final = CAP_SECONDS + STEP_SECONDS
 #: The benchmark session's agent index (of the failed run: no agent of a run is launched past index 99).
 BENCH_INDEX: Final = 999
 TASK_ID: Final = 'benchmark'
@@ -137,6 +145,10 @@ class Prepared:
     request_key: str = ''
     result_key: str = ''
     not_measured: str = ''
+    #: (8.00.00) The request's body, written only once the benchmark is admitted, and how many cases it may run at most
+    #: (the role's shipped cases and the connection's live ones): what admission sizes its worst case on.
+    body: str = ''
+    cases: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -146,11 +158,17 @@ class Ports(StepPorts[State]):
 
     bench_session: Callable[[State], HandedSession]
     prepare: Callable[[State], Prepared]
-    #: Why Learn's budget holds the run's benchmark ('' when it does not).
-    allowed: Callable[[State], str]
+    #: Why Learn's budget holds the run's benchmark of that many cases at most ('' when it does not).
+    allowed: Callable[[State, int], str]
+    #: The request written once at its key (False: one is there already).
+    write_request: Callable[[str, str], bool]
     read: Callable[[State], bytes | None]
     record: Callable[[State, BenchmarkRun, str], None]
     spend: Callable[[State, int, int], None]
+    #: The session's running count (its tokens so far, both skills'), ``(0, 0)`` before any.
+    running: Callable[[State], tuple[int, int]]
+    #: The VM's seconds, priced and booked.
+    session_spend: Callable[[State, int], None]
 
 
 @dataclass
@@ -158,18 +176,24 @@ class _Held:
     state: State
     vm: RuntimeSession | None
     handed: bool = False
+    #: The tokens the readable result counted (None: none read this step).
+    result_tokens: tuple[int, int] | None = None
 
 
 def _start(held: _Held, ports: Ports) -> str:
     """The benchmark's first step (the module's doc, 1 and 2): '' once its VM runs, else its outcome."""
-    refused = ports.allowed(held.state)
-    if refused:
-        logger.info('engineering benchmark: Learn\'s budget holds it', extra=_extra(held.state, reason=refused))
-        return HELD
     prepared = ports.prepare(held.state)
     if prepared.not_measured:
         logger.info('engineering benchmark: the version is not measured',
                     extra=_extra(held.state, reason=prepared.not_measured))
+        return NOT_MEASURED
+    refused = ports.allowed(held.state, prepared.cases)
+    if refused:
+        logger.info('engineering benchmark: Learn\'s budget holds it', extra=_extra(held.state, reason=refused))
+        return HELD
+    if not ports.write_request(prepared.request_key, prepared.body):
+        logger.info('engineering benchmark: the version is not measured',
+                    extra=_extra(held.state, reason='a benchmark of this version started already'))
         return NOT_MEASURED
     held.state = replace(held.state, commit=prepared.commit, failure_case=prepared.failure_case,
                          request_key=prepared.request_key, result_key=prepared.result_key)
@@ -205,8 +229,10 @@ def _poll(held: _Held, ports: Ports, deadline: float) -> str:
     return ''
 
 
-def _finish(state: State, ports: Ports) -> str:
-    """The scorecards read, the gate decided and recorded, the tokens counted (the module's doc, 4)."""
+def _finish(held: _Held, ports: Ports) -> str:
+    """The scorecards read, the gate decided and recorded (the module's doc, 4); the tokens the result counted kept
+    for the booking (5)."""
+    state = held.state
     body = ports.read(state)
     if body is None:
         logger.warning('engineering benchmark: the session wrote no result', extra=_extra(state))
@@ -217,8 +243,8 @@ def _finish(state: State, ports: Ports) -> str:
         logger.warning('engineering benchmark: the result is not one the gate decides',
                        extra=_extra(state, reason=str(refused)[:300]))
         return FAILED
-    # (8.00.00 review: the tokens a readable result spent are booked whatever the gate makes of it)
-    ports.spend(state, *_tokens(result))
+    # (8.00.00 review: the tokens a readable result spent are booked whatever the gate makes of it: at the VM's end)
+    held.result_tokens = _tokens(result)
     try:
         verdict = decide(result.baseline, result.candidate, state.failure_case)
     except BenchmarkError as refused:
@@ -269,7 +295,7 @@ def _advance(held: _Held, ports: Ports) -> str:
         ports.hand_on(held.state.to_event())
         held.handed = True
         return HANDED_ON
-    return _finish(held.state, ports) if polled == DONE else polled
+    return _finish(held, ports) if polled == DONE else polled
 
 
 def step(state: State, ports: Ports) -> dict[str, str]:
@@ -293,3 +319,30 @@ def _terminate(held: _Held, ports: Ports, vm: RuntimeSession) -> None:
     except Exception as error:  # noqa: BLE001 - the VM's idle timeout is the backstop
         logger.warning('engineering benchmark: its VM could not be ended; its idle timeout ends it',
                        extra=_extra(held.state, error_type=type(error).__name__))
+    _book(held, ports)
+
+
+def _book(held: _Held, ports: Ports) -> None:
+    """What the ended session spent, in the run's Learn spend (the module's doc, 5): its tokens, the larger of the
+    result's and its running count (a case its budget stopped is in the running count only), then its VM's seconds.
+    Never raised: each part that fails is logged, the other still booked."""
+    state = held.state
+    try:
+        running = ports.running(state)
+    except Exception as error:  # noqa: BLE001 - the result's count, or nothing, is booked instead
+        logger.warning('engineering benchmark: its running count could not be read',
+                       extra=_extra(state, error_type=type(error).__name__))
+        running = (0, 0)
+    counted = held.result_tokens or (0, 0)
+    for what, book in (('tokens', lambda: ports.spend(state, max(counted[0], running[0]), max(counted[1], running[1]))),
+                       ('seconds', lambda: ports.session_spend(state, _seconds(state, ports)))):
+        try:
+            book()
+        except Exception as error:  # noqa: BLE001 - logged: the run's spend misses that part
+            logger.warning('engineering benchmark: its spend could not be booked',
+                           extra=_extra(state, part=what, error_type=type(error).__name__))
+
+
+def _seconds(state: State, ports: Ports) -> int:
+    """The benchmark's seconds since it started (its VM's at most: an upper bound), whole, within its cap."""
+    return max(0, min(int(ports.clock() - state.started_at) + 1, MAX_SESSION_SECONDS))

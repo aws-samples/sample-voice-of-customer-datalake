@@ -43,7 +43,8 @@ SHIPPED_SHARED_DATA = ('plugin_capabilities.json',)
 #: (8.00.00, G249) The benchmark's runner the harness's ``benchmark`` command runs (runtime/harness/benchmark_cmd.py):
 #: the standard-library modules of engineering/benchmark (never drive.py, the operator's command).
 BENCHMARK = RUNTIME.parent / 'benchmark'
-SHIPPED_BENCHMARK = ('__init__.py', 'limits.py', 'cases.py', 'runner.py', 'process.py', 'candidate.py', 'exchange.py')
+SHIPPED_BENCHMARK = ('__init__.py', 'limits.py', 'cases.py', 'runner.py', 'process.py', 'candidate.py', 'exchange.py',
+                     'case_budget.py')
 #: What else the images ship, which the harness imports but this file does not check (the code knowledge base's own
 #: tests do, test_engineering_kb_images.py): codekb and the package detector, its graph and the shards' budget.
 KB_MODULES = sorted([*(RUNTIME.parent / 'codekb').glob('*.py'), *(RUNTIME.parent / 'codekb' / 'index').glob('*.py'),

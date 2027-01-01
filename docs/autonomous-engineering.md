@@ -1600,25 +1600,35 @@ which the skills store needs to accept a coach's version.
 **The coach's benchmark step** (8.00.00, `voc-datalake/lambda/engineering/runtime/benchmark_run.py`, the runtime's
 `benchmark` action). A case's check runs code a model wrote, so it never runs in a Lambda. Once the coach proposes a
 version (`_learn_from`, `runtime/handler.py`), the runtime hands the step on to itself, asynchronously:
-1. it checks Learn's budget for the run, then writes the request once under the run's `_bench/` keys
-   (`runtime/benchmark_wiring.py`: the proposed version, its base and the connection's live cases). A version the
-   coach did not propose, or one with no base, already measured, of a role no case runs, or whose `expected_case` is
-   not among its role's cases, is `not_measured`, and nothing starts;
+1. it prepares the request (`runtime/benchmark_wiring.py`: the proposed version, its base and the connection's live
+   cases). A version the coach did not propose, or one with no base, already measured, of a role no case runs, or
+   whose `expected_case` is not among its role's cases, is `not_measured`, and nothing starts. It then admits the
+   benchmark on its worst case (8.00.00, the owner's decision): its cases (the role's shipped ones and the connection's
+   live ones) x 2 skills x a case's token budget (1,500,000 tokens in, 96,000 out, `benchmark/limits.py`) at the
+   role model's price, plus the VM's 3 hours and 4 minutes at the sessions' rates. One that does not fit what is left
+   of Learn's share of the run's cost cap is `held` and writes nothing; a run with no cost cap admits it. Only then is
+   the request written once under the run's `_bench/` keys;
 2. it starts an AgentCore VM of its own for the version's role, as an agent of the failed run (`<role>-999`), with a
    **benchmark session** (`runtime/launcher.py` `bench_for`: Bedrock and the run's objects only; no board, broker,
    bus, queue or parameter) and runs `harness.py benchmark` there (`runtime/harness/benchmark_cmd.py`): both skills
    on the role's shipped cases and the connection's own, each check handed to the session's runner as **`code`,
-   without network**, with no credential in its environment and none it can read, killed at its timeout;
+   without network**, with no credential in its environment and none it can read, killed at its timeout. Each case
+   and skill runs within its token budget (`benchmark/case_budget.py`: a send goes only when its request's bytes as
+   input and its `maxTokens` as output still fit; one that does not fails the case), and the session writes its
+   running token count after each answer, a new create-only object each time beside its result;
 3. it polls the exec for at most 4 minutes a step and hands itself on with its state alone, for at most 3 hours in
    all;
 4. once the session has written its scorecards (under its own agent keys), the runtime decides (`gate.py`), records
    the verdict on the version as the platform's step (`record_benchmark`, once, with a comment that names any of the
-   connection's cases left out because they did not load) and counts the sessions' tokens in the run's Learn spend;
+   connection's cases left out because they did not load);
 5. it ends the VM in a `finally` on every way out but a hand-on that went through; the VM's idle timeout is only the
-   backstop.
+   backstop. Once the VM is ended, on every way out (recorded, capped, failed, an exception), what it spent is booked
+   in the run's Learn spend and the ledger (agent `learn`): its tokens, the larger of the result's count and the last
+   running count (read by key, no listing), at the role model's price, and the VM's seconds since the benchmark
+   started under the model `microvm`, at the sessions' rates.
 The verdict is only a record: an administrator still accepts or rejects the version. The step's grants
 (`lib/stacks/engineering-benchmark-grants.ts`): PutObject of the request (create-only), GetObject of the session's
-scorecards (no listing), GetItem and Query of `WS#<ws>#BENCH#*`; no delete, and no fixed cost (a session runs only for a
+scorecards and running counts (no listing), GetItem and Query of `WS#<ws>#BENCH#*`; no delete, and no fixed cost (a session runs only for a
 coach's proposal and ends with it). A connection adds cases of its own through
 [its benchmark cases' routes](#a-connections-own-benchmark-cases).
 

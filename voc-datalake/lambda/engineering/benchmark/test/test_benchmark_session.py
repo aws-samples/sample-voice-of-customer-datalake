@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from engineering.benchmark.case_budget import CaseBudget, count_key, read_count, running_prefix
 from engineering.benchmark.cases import CommandCheck
 from engineering.benchmark.exchange import BenchRequest, read_result
 from engineering.benchmark.process import TRAVERSE_MODE, WRITABLE_MODE, Executor, Outcome, open_to_group
@@ -212,6 +213,37 @@ def test_the_command_writes_its_scorecards_once_at_the_requests_key(tmp_path: Pa
     [put] = s3.puts
     assert (put['Key'], put['IfNoneMatch'], put['Body']) == (RESULT_KEY, '*', b'{"k": "fixer"}')
     assert json.loads(capsys.readouterr().out) == {'result_key': RESULT_KEY}
+
+
+def test_each_case_runs_within_its_budget_and_the_sessions_running_count_is_written_as_it_goes(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    # (8.00.00, review engineering-12; the owner's decision #13)
+    clients: list[Any] = []
+
+    @dataclass
+    class _Bedrock:
+        def converse(self, **_request: Any) -> dict[str, Any]:
+            return {'usage': {'inputTokens': 30, 'outputTokens': 4}}
+
+    def measured(_request: Any, *, model_for: Any, **_: Any) -> bytes:
+        for case in ('a', 'b'):
+            client = model_for(case)
+            clients.append(client)
+            client.converse(modelId='m', inferenceConfig={'maxTokens': 100})
+        return b'{}'
+
+    monkeypatch.setattr(benchmark_cmd, 'measure', measured)
+    s3 = _S3({'req': _request().to_body()})
+    assert benchmark_cmd.run_benchmark('req', {'VOC_WORKSPACE_BUCKET': 'voc-eng-workspace'}, s3=s3,
+                                       bedrock=_Bedrock, runner=_Runner()) == 0
+    assert all(isinstance(client, CaseBudget) for client in clients)
+    assert clients[0] is not clients[1]   # (a budget per case)
+    counts, result = s3.puts[:-1], s3.puts[-1]
+    prefix = running_prefix(RESULT_KEY)
+    assert [put['Key'] for put in counts] == [count_key(prefix, 1), count_key(prefix, 2)]
+    assert all(put['IfNoneMatch'] == '*' for put in counts)
+    assert read_count(counts[-1]['Body']) == (60, 8)   # (both cases' tokens, the last count holds them all)
+    assert result['Key'] == RESULT_KEY
 
 
 def test_a_request_off_its_shape_writes_nothing_and_says_so(capsys: pytest.CaptureFixture[str]) -> None:
