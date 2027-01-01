@@ -15,7 +15,8 @@ from engineering.agent_memory.test.pending import pending_drafts
 from engineering.board.test.table import TABLE
 from engineering.coach.test.fakes import RecordedModel, answer, replying
 from engineering.flow.settings import LearnSettings
-from engineering.learning.late_reactions import TAKEN_PREFIX, late_pk
+from engineering.learning import late_reactions
+from engineering.learning.late_reactions import TAKEN_PREFIX, LateReactions, late_pk
 from engineering.learning.loop import RULE_LESSONS
 from engineering.learning.reactions import ReactionsStore, Recorded, checked
 from engineering.learning.test.fixtures import CONN, RUN, WS, ended_run, meta, moves
@@ -228,3 +229,37 @@ def test_a_carried_failure_waits_for_a_run_that_has_the_role(pushed: tuple[World
     client.put_item(TableName=TABLE, Item=meta(run_id=NEXT))
     assert LATE_KEY not in found_world.loop.retrospective(WS, NEXT).to_coach
     assert not [row for row in late_rows(client) if row['sk']['S'].startswith(TAKEN_PREFIX)]
+
+
+# --- the read of a role's carried failures ---------------------------------------------------------------------------
+
+
+def _late_row(origin: str) -> dict[str, Any]:
+    return {'pk': {'S': late_pk(WS, CONN, 'fixer')}, 'sk': {'S': f'FAIL#{origin}#pr_rejected'},
+            'kind': {'S': 'late_reaction'}, 'origin_run': {'S': origin}, 'role': {'S': 'fixer'},
+            'failure': {'S': 'pr_rejected'}, 'why': {'S': WHY}, 'task_id': {'S': 't-fix'}, 'attempt': {'N': '1'},
+            'read_at': {'S': AT.isoformat()}, 'by': {'S': 'reactions'}, 'at': {'S': AT.isoformat()}}
+
+
+def _taken_row(origin: str) -> dict[str, Any]:
+    return {'pk': {'S': late_pk(WS, CONN, 'fixer')}, 'sk': {'S': f'{TAKEN_PREFIX}{origin}#pr_rejected'},
+            'kind': {'S': 'late_reaction_taken'}, 'taken_by': {'S': LATER}, 'at': {'S': AT.isoformat()}}
+
+
+@pytest.mark.parametrize(('taken', 'left', 'warned'), [(12, [0, 1], []), (50, [], ['fixer'])],
+                         ids=['past-a-page-of-taken-rows', 'past-the-read-bound'])
+def test_pending_reads_past_taken_rows_and_says_when_it_stops_at_its_bound(
+        taken: int, left: list[int], warned: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """(8.00.00 fix: engineering-10) The newest rows all taken by another run once hid every older carried failure,
+    with no record; now the read goes past them, up to its bound, and one left past the bound is logged."""
+    origins = [f'01JD00000000000000000001{index:02d}' for index in range(taken + 2)]
+    logged: list[str] = []
+    monkeypatch.setattr(late_reactions.logger, 'warning',
+                        lambda _message, extra: logged.append(extra['role']))
+    with ended_run() as (client, _workspace):
+        for index, origin in enumerate(origins):
+            client.put_item(TableName=TABLE, Item=_late_row(origin))
+            if index >= 2:   # (the two oldest are untaken: every newer one a later run took)
+                client.put_item(TableName=TABLE, Item=_taken_row(origin))
+        found = LateReactions(client, TABLE, now=lambda: AT).pending(WS, CONN, 'fixer', NEXT)
+    assert ([failure.origin for failure in found], logged) == ([origins[index] for index in left], warned)

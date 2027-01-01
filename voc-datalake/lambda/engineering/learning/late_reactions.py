@@ -16,12 +16,13 @@ cap of three:
 
 ``carry`` writes the first (create-only: carried twice is one record), when the reactions action records a read
 (``LearningLoop.carry_reactions``) and again at the end of a retrospective, so a read recorded while the retrospective
-was choosing is not lost. ``pending`` answers a role's carried failures no other run took (its newest
-``MAX_PENDING_READ`` rows, oldest first: one Query and one GetItem per row). ``take`` is a run's claim (create-only, or
-already this run's), made only while the run's ``RETRO#coach`` is being chosen, so each carried failure is taken by one
-run. The taking run learns from it on its own last attempt of that role (``carried``: the lesson's provenance is the
-run that learns it), its evidence read from the origin run's record (only read). None of it is customer data, and
-none is ever deleted.
+was choosing is not lost. ``pending`` answers a role's carried failures no other run took (the newest
+``MAX_PENDING_READ`` of them, oldest first, read past taken rows up to ``MAX_PENDING_PAGES`` Query pages: one Query a
+page and one GetItem per row; past that bound a warning says failures were left unweighed). ``take`` is a run's
+claim (create-only, or already this run's), made only while the run's ``RETRO#coach`` is being chosen, so each
+carried failure is taken by one run. The taking run learns from it on its own last attempt of that role
+(``carried``: the lesson's provenance is the run that learns it), its evidence read from the origin run's record
+(only read). None of it is customer data, and none is ever deleted.
 """
 from __future__ import annotations
 
@@ -44,11 +45,15 @@ from engineering.learning.retrospective import (
     run_attempts,
 )
 from engineering.rows import RoleStore, amount_attr, get_row, put_once, string_attr
+from shared.logging import logger
 
 FAIL_PREFIX: Final = 'FAIL#'
 TAKEN_PREFIX: Final = 'TAKEN#'
-#: A role's carried failures one retrospective reads, at most (the newest rows of its partition).
+#: A role's carried failures one retrospective weighs, at most (the newest its own run did not take), and the rows of
+#: each page it reads for them.
 MAX_PENDING_READ: Final = 10
+#: The pages a retrospective reads past taken rows, at most (so 50 rows, each with one GetItem of its claim).
+MAX_PENDING_PAGES: Final = 5
 #: Who writes a carried failure (D4): the learning loop, trusted code.
 WRITER: Final = 'reactions'
 MAX_WHY: Final = 400
@@ -150,14 +155,27 @@ class LateReactions(RoleStore):
 
     def pending(self, ws: str, connection: str, role: str, by_run: str) -> list[LateFailure]:
         """The role's carried failures no other run took (``by_run``'s own claims answered too; never one of its own
-        pull request), of its newest ``MAX_PENDING_READ`` rows, oldest first."""
-        answer = self.client.query(
-            TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=MAX_PENDING_READ,
-            KeyConditionExpression='pk = :pk AND begins_with(sk, :p)',
-            ExpressionAttributeValues={':pk': {'S': late_pk(ws, connection, role)}, ':p': {'S': FAIL_PREFIX}})
-        rows: list[dict[str, Any]] = answer.get('Items', [])
-        found = [failure for failure in map(_failure, rows) if failure is not None and failure.origin != by_run]
-        return [failure for failure in reversed(found) if self._taken_by(ws, connection, failure) in ('', by_run)]
+        pull request), at most ``MAX_PENDING_READ`` of them, the newest first found and answered oldest first. A page
+        of taken rows is read past, up to ``MAX_PENDING_PAGES`` pages; one left unread past that bound is logged, so a
+        failure never weighed is never silent."""
+        found: list[LateFailure] = []
+        start: dict[str, Any] | None = None
+        for _page in range(MAX_PENDING_PAGES):
+            answer = self.client.query(
+                TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=MAX_PENDING_READ,
+                KeyConditionExpression='pk = :pk AND begins_with(sk, :p)',
+                ExpressionAttributeValues={':pk': {'S': late_pk(ws, connection, role)}, ':p': {'S': FAIL_PREFIX}},
+                **({'ExclusiveStartKey': start} if start else {}))
+            rows: list[dict[str, Any]] = answer.get('Items', [])
+            found += [failure for failure in map(_failure, rows) if failure is not None and failure.origin != by_run
+                      and self._taken_by(ws, connection, failure) in ('', by_run)]
+            start = answer.get('LastEvaluatedKey')
+            if len(found) >= MAX_PENDING_READ or not start:
+                return list(reversed(found[:MAX_PENDING_READ]))
+        logger.warning('learning: carried reaction failures past the read bound are not weighed by this run',
+                       extra={'role': role, 'connection': connection,
+                              'rows_read': MAX_PENDING_PAGES * MAX_PENDING_READ})
+        return list(reversed(found))
 
     def take(self, ws: str, connection: str, failure: FailedAttempt, by_run: str) -> bool:
         """``by_run``'s claim of a carried ``failure`` (create-only): True when it is this run's (now or already)."""
