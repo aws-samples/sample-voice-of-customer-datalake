@@ -17,6 +17,7 @@ from engineering.runtime.runs import RunNotActive, RunStore, run_pk
 from engineering.runtime.stop import STOP_GRACE_SECONDS
 from engineering.runtime.test.conftest import COMMIT, SCHEDULE, TABLE
 from engineering.runtime.test.local_runtime import LocalAgentRuntime
+from engineering.test.run_history_rows import note_of
 from shared import aws as shared_aws
 
 #: The stuck run's shape: a start whose coordinator launch was handed on and never got a session.
@@ -274,7 +275,10 @@ def test_a_stop_with_a_note_records_why_on_a_runlog_row_of_its_own(wired: Any, m
     assert handler.start_handler(event, None)['status'] == 'stopped'
     handler.start_handler(event, None)
     (row,) = [row for row in _rows('RUNLOG#') if row.get('kind') == 'signal']
-    assert (row['signal'], row['actor'], row['note']) == (signal, ADMIN, 'The issue was closed')
+    # (8.00.00, stream A5) the note on a row of its own, which an erasure can redact; the log row names it
+    table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
+    assert (row['signal'], row['actor'], 'note' in row, note_of(table, STUCK, row)) == (
+        signal, ADMIN, False, 'The issue was closed')
 
 
 @pytest.mark.parametrize(('event', 'says'), [

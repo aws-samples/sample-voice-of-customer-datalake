@@ -79,6 +79,7 @@ from engineering.flow.record import (
     started_on_pull_request,
     verdict_item,
 )
+from engineering.run_history import plain_rows
 from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
@@ -723,7 +724,8 @@ class RunStore:
         """A person's signal to the run or to one of its agents (7.51.02: voc-engineering-start's ``signal_run``,
         runtime/run_signals.py), on a ``RUNLOG#`` row of its own, ``kind`` ``signal`` (D4: who asked what of whom, when
         and, with their ``note``, why), written before it is handed on, as a person's Stop is recorded with its change.
-        Create-only; its random suffix keeps two in one second apart. Answers the row's sort key."""
+        Create-only; its random suffix keeps two in one second apart. (8.00.00, stream A5) The note is a row of its own,
+        written with it (engineering/run_history.py). Answers the row's sort key."""
         at = _iso(now)
         item: dict[str, Any] = {'pk': run_pk(run_id), 'sk': f'RUNLOG#{at}#signal#{secrets.token_hex(4)}',
                                 'kind': 'signal', 'signal': signal, 'actor': _actor(actor), 'at': at}
@@ -733,7 +735,11 @@ class RunStore:
             item['restart_from'] = restart_from
         if note:
             item['note'] = _text(note)
-        self._table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
+        rows = plain_rows(item, 'note', current_ws(), run_id)
+        # (the resource's client serialises plain values itself, as this module's other transactions on it)
+        self._table.meta.client.transact_write_items(TransactItems=[
+            {'Put': {'TableName': self._table.name, 'Item': row, 'ConditionExpression': 'attribute_not_exists(sk)'}}
+            for row in rows])
         return str(item['sk'])
 
     def needs_human(self, run_id: str, reason: str, *, now: int, actor: str = SUPERVISOR, detail: str = '') -> None:

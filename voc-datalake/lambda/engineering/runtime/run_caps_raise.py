@@ -16,8 +16,9 @@ refused while it is past (supervisor.py ``_may_resume``). Here a person raises t
   (its ``HOLD#<flow>#<run>`` row, and the flow's ``held_usd`` by the difference, conditional on the holds' version
   read: a start or raise racing it refuses this one, nothing written), and a run that held nothing gets a hold of
   its new cap, so every later start sees it;
-- on a live run only (not ended); recorded with who, when, the caps before and after and the person's reason on a
-  create-only ``RUNLOG#…#caps_raised#…`` row in the run's partition, then META's caps changed in one transaction,
+- on a live run only (not ended); recorded with who, when and the caps before and after on a create-only
+  ``RUNLOG#…#caps_raised#…`` row, the person's reason on a note row of its own (8.00.00, stream A5:
+  engineering/run_history.py, which an erasure by email can redact), then META's caps changed in one transaction,
   conditional on the caps it read (a raise racing another is refused, nothing written).
 
 Answers ``{run_id, status: "raised", caps, was}``. The start function's role writes the run's rows and the holds
@@ -35,6 +36,8 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from engineering.budget_holds import RELEASED, flow_month, hold_key, run_month
+from engineering.connectors.identity import current_ws
+from engineering.run_history import plain_rows
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import Run, RunStore, meta_key, run_pk, utc
 from engineering.spend import flow_total_key, keyable
@@ -182,16 +185,17 @@ def raise_caps(runs: RunStore, request: Raise, *, hard_cap_on: Callable[[], bool
         ('max_tokens', tokens, was.max_tokens)) if new != old}
     holds = [] if held is None or cost is None else _hold_items(
         runs.table, run, held, Decimal(str(cost)), actor=request.actor, at=at, epoch=now)
-    _write(runs.table, request.run_id, {k: v for k, v in log.items() if v is not None}, changes, holds)
+    _write(runs.table, request.run_id, plain_rows({k: v for k, v in log.items() if v is not None}, 'note',
+                                                  current_ws(), request.run_id), changes, holds)
     return {'run_id': request.run_id, 'status': 'raised', 'caps': {'max_cost_usd': cost, 'max_tokens': tokens},
             'was': {'max_cost_usd': was.max_cost_usd, 'max_tokens': was.max_tokens}}
 
 
-def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str, tuple[Any, Any]],
+def _write(table: Any, run_id: str, log: Sequence[Mapping[str, Any]], changes: Mapping[str, tuple[Any, Any]],
            holds: Sequence[Mapping[str, Any]] = ()) -> None:
-    """The log row (create-only), META's changed caps, each conditional on the value read, on a run not ended, and
-    the hold's writes (``_hold_items``), in one transaction; a transaction cancelled by a condition is the person's
-    refusal, nothing written."""
+    """The log row and its reason's note row (``log``: engineering/run_history.py, each create-only), META's changed
+    caps, each conditional on the value read, on a run not ended, and the hold's writes (``_hold_items``), in one
+    transaction; a transaction cancelled by a condition is the person's refusal, nothing written."""
     ended = sorted(ENDED)
     values: dict[str, Any] = {f':e{i}': status for i, status in enumerate(ended)}
     sets, conditions = [], ['attribute_exists(pk)', f'NOT (#status IN ({", ".join(values)}))']
@@ -203,11 +207,14 @@ def _write(table: Any, run_id: str, log: Mapping[str, Any], changes: Mapping[str
         # (the resource's client serialises plain values itself, boto3's DynamoDB transformation, as runs.py's own
         # transactions on it: a value in the low-level form would be written as a map)
         table.meta.client.transact_write_items(TransactItems=[
-            {'Put': {'TableName': table.name, 'Item': dict(log), 'ConditionExpression': 'attribute_not_exists(sk)'}},
+            {'Put': {'TableName': table.name, 'Item': dict(log[0]), 'ConditionExpression': 'attribute_not_exists(sk)'}},
             {'Update': {'TableName': table.name, 'Key': meta_key(run_id),
                         'UpdateExpression': 'SET ' + ', '.join(sets), 'ConditionExpression': ' AND '.join(conditions),
                         'ExpressionAttributeNames': {'#status': 'status'}, 'ExpressionAttributeValues': values}},
-            *holds])
+            *holds,
+            # (the note last: the transaction's other items keep their places)
+            *({'Put': {'TableName': table.name, 'Item': dict(note), 'ConditionExpression': 'attribute_not_exists(sk)'}}
+              for note in log[1:])])
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
             raise RuntimeRefused('the run\'s caps or state changed meanwhile: read it again') from error

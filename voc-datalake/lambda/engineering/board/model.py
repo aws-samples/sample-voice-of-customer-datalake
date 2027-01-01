@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from engineering.rows import string_attr as _s
+from engineering.run_history import typed_rows
 from shared.engineering_people import PERSON_PREFIX as PERSON_PREFIX  # (re-exported for the board's readers)
 
 OPEN, CLAIMED, IN_PROGRESS, IN_REVIEW, DONE, FAILED, NEEDS_HUMAN = (
@@ -38,7 +39,8 @@ def task_key(ws: str, run_id: str, task_id: str) -> dict[str, dict[str, str]]:
 class Move:
     """One change of a task, kept as its own row (``TASKLOG#<task>#<at>#<state>``, D1), with who made it and how
     (D4: ``op`` is the board operation, the reason the board knows; ``reason`` why, when its maker gave one: the
-    supervisor's for a re-post)."""
+    supervisor's for a re-post). ``typed``: the reason is what a person typed (a block's), kept on a note row of its
+    own beside the history row (8.00.00, stream A5: engineering/run_history.py ``typed_rows``, ``rows``)."""
 
     task_id: str
     state: str
@@ -48,6 +50,7 @@ class Move:
     op: str
     result_keys: tuple[str, ...] = ()
     reason: str = ''
+    typed: bool = False
 
     @classmethod
     def from_item(cls, item: Mapping[str, Any]) -> Move:
@@ -73,6 +76,10 @@ class Move:
         if self.reason:
             row['reason'] = {'S': self.reason}
         return row
+
+    def rows(self, ws: str, run_id: str) -> list[dict[str, Any]]:
+        """The history row and, for a person's typed reason, its note row after it (engineering/run_history.py)."""
+        return typed_rows(self.item(ws, run_id), 'reason', ws, run_id) if self.typed else [self.item(ws, run_id)]
 
 
 def _n(item: Mapping[str, Any], key: str) -> int:

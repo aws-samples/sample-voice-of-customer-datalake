@@ -919,7 +919,11 @@ layout in `cache_layout.py`, CDK `lib/stacks/engineering-cache.ts`, a hash-pinne
 `WS#<ws>#RUNS` and launches `coordinator-1`. A failed coordinator launch sends the run to a person; a whole-run Resume
 replaces a crashed coordinator, never one a person shut down. Each status change writes a
 `RUNLOG#<at>#<status>#<hex>` row with its actor (`unattributed`, `supervisor`, or `erased:person` after an erasure,
-[source-policies.md](source-policies.md)). `end_run` sets `done`, `failed` or `stopped`, ends every session and hands
+[source-policies.md](source-policies.md)). What a person typed on a history row (a signal's note, a caps raise's
+reason, a block's reason on the board's `TASKLOG#` row) is, since 8.00.00, a row of its own in the run's partition,
+`NOTE#<the history row's sort key>`, which the history row names by `note_sk` (`lambda/engineering/run_history.py`):
+an erasure by email can redact it while the history row stays as written. Rows from before keep their note inline.
+`end_run` sets `done`, `failed` or `stopped`, ends every session and hands
 on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-learning-loop-memory)).
 
 - **Rows.** One `AGENT#<agent>` row per agent: session, runtime ARN, boot step, continuations, checkpoint, inspection
@@ -934,7 +938,8 @@ on the retrospective ([the learning loop](#getting-better-skills-the-coach-the-l
   `-c engineeringRunTokenCap`) and, with the hard cap on, never past what the flow has left this month after its other
   live runs' holds (the run's own hold raised to the new cap in the same transaction, so a start beside it sees it;
   8.00.00 review); recorded with
-  who, when, before, after and why on the run's `RUNLOG#…#caps_raised#…` row and in the engineering audit; then the
+  who, when, before and after on the run's `RUNLOG#…#caps_raised#…` row (why on its note row) and in the engineering
+  audit; then the
   run's Resume goes on. An open wait is outside every
   clock: held (no CPU), woken for a signal or its end, after 45 minutes checkpointed and held without a session.
 - **The supervisor.** voc-engineering-runtime, every minute by an EventBridge rule `start_run` enables and an empty run

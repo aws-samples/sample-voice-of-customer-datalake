@@ -69,6 +69,7 @@ from engineering.board.model import (
 from engineering.connectors.hosts import ACTIVE
 from engineering.quality_gate.text import redact
 from engineering.rows import Refused, get_row, run_pk, run_rows, string_attr
+from engineering.run_history import typed_history_rows
 from engineering.workspace.layout import parse_agent_key
 from shared.aws import is_conditional_check_failure
 from shared.ids import is_key_collision
@@ -352,21 +353,24 @@ class BoardStore:
         raise BoardError('cap', 'the run has reached its task cap') from exc
 
     def history(self, ws: str, run_id: str) -> dict[str, list[Move]]:
-        """Every task's moves, oldest first (D1: the past is kept, never overwritten)."""
+        """Every task's moves, oldest first (D1: the past is kept, never overwritten), a person's typed reason read back
+        from its note row (engineering/run_history.py)."""
         moves: dict[str, list[Move]] = {}
-        for item in run_rows(self.client, self.table, ws, run_id, 'TASKLOG#'):
+        for item in typed_history_rows(self.client, self.table, ws, run_id, 'TASKLOG#', 'reason'):
             move = Move.from_item(item)
             moves.setdefault(move.task_id, []).append(move)
         return moves
 
     def _write(self, ws: str, run_id: str, task_id: str, write: _Write, log: Mapping[str, Any],
-               absent: Sequence[str] = ()) -> Task:
+               absent: Sequence[str] = (), notes: Sequence[Mapping[str, Any]] = ()) -> Task:
         """The task's conditional update and its history row, in one transaction (with ``absent``: the run's rows that
-        must not exist when it lands); the task as it is after."""
-        return self._write_change(ws, run_id, task_id, write, log, absent)[0]
+        must not exist when it lands; ``notes``: the history row's note row, a person's typed reason, create-only); the
+        task as it is after."""
+        return self._write_change(ws, run_id, task_id, write, log, absent, notes)[0]
 
     def _write_change(self, ws: str, run_id: str, task_id: str, write: _Write,
-                      log: Mapping[str, Any], absent: Sequence[str] = ()) -> tuple[Task, bool]:
+                      log: Mapping[str, Any], absent: Sequence[str] = (),
+                      notes: Sequence[Mapping[str, Any]] = ()) -> tuple[Task, bool]:
         """``_write``, and whether this call made the change (False: ``write.already``, a retry answered as it is)."""
         pk = task_key(ws, run_id, task_id)['pk']
         try:
@@ -379,6 +383,9 @@ class BoardStore:
                 {'Put': {'TableName': self.table, 'Item': dict(log), 'ConditionExpression': 'attribute_not_exists(pk)'}},
                 *({'ConditionCheck': {'TableName': self.table, 'Key': {'pk': pk, 'sk': {'S': sk}},
                                       'ConditionExpression': 'attribute_not_exists(pk)'}} for sk in absent),
+                # (last: the indexes above are what a refusal is read by)
+                *({'Put': {'TableName': self.table, 'Item': dict(note), 'ConditionExpression': 'attribute_not_exists(pk)'}}
+                  for note in notes),
             ])
         except ClientError as exc:
             closed = any(is_key_collision(exc, put_index=2 + n) for n in range(len(absent)))
@@ -683,7 +690,7 @@ class BoardStore:
     def _person_write(self, ws: str, run_id: str, current: Task, *, op: str, actor: str, set_expr: str,
                       values: Mapping[str, Any], to_state: str | None, reason: str,
                       done: Callable[[Task], bool], remove: str = '', pin_holder: bool = False,
-                      row_attempt: int | None = None) -> Task:
+                      row_attempt: int | None = None, typed: bool = False) -> Task:
         """A person's change of ``current`` (as read), with its history row naming them (at ``row_attempt``, else
         the task's attempt); ``to_state`` None keeps the state. ``done``: the change is already there (a retry), so it is answered as it is and writes nothing. Else
         the task must not have ended, and the write holds the state and attempt it read (a move in between, an agent's
@@ -697,6 +704,9 @@ class BoardStore:
         holder = {':held_was': {'S': current.lease_agent}} if pin_holder and current.lease_agent else {}
         held = ('' if not pin_holder else
                 ' AND lease_agent = :held_was' if current.lease_agent else ' AND attribute_not_exists(lease_agent)')
+        log, *notes = Move(current.task_id, to_state or current.state, actor, at,
+                           current.attempt if row_attempt is None else row_attempt, op, reason=reason,
+                           typed=typed).rows(ws, run_id)
         return self._write(ws, run_id, current.task_id, _Write(
             set_expr=(f'SET {set_expr}, updated_by = :actor, updated_at = :at, updated_op = :op'
                       + (f' REMOVE {remove}' if remove else '')),
@@ -704,8 +714,7 @@ class BoardStore:
             values={**values, **holder, ':was': {'S': current.state}, ':actor': {'S': actor}, ':at': {'S': at},
                     ':attempt': {'N': str(current.attempt)}, ':op': {'S': op}},
             already=done, refusal='the task has ended or moved on since it was read: read the board again'),
-            Move(current.task_id, to_state or current.state, actor, at,
-                 current.attempt if row_attempt is None else row_attempt, op, reason=reason).item(ws, run_id))
+            log, notes=notes)
 
     def reprioritise(self, ws: str, run_id: str, task_id: str, *, priority: int, actor: str) -> Task:
         """A person changes the priority of a task that has not ended (its state as it is)."""
@@ -740,7 +749,7 @@ class BoardStore:
             set_expr='#state = :blocked', remove='lease_agent, lease_epoch, lease_expires, waiting',
             values={':blocked': {'S': NEEDS_HUMAN}},
             # Their own block, retried: one an agent's move or another person made is the task having ended (409).
-            done=lambda t: t.state == NEEDS_HUMAN and t.updated_by == actor, pin_holder=True)
+            done=lambda t: t.state == NEEDS_HUMAN and t.updated_by == actor, pin_holder=True, typed=True)
 
     def take(self, ws: str, run_id: str, task_id: str, *, actor: str, over: bool = False) -> Task:
         """A person takes a task that has not ended: they hold it from now, with no expiry (``lease_expires`` the

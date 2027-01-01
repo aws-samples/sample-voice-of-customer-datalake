@@ -17,6 +17,7 @@ from engineering.runtime.run_signals import AGENT_SIGNALS, RUN_SIGNALS, SIGNAL_A
 from engineering.runtime.runs import RunNotActive, run_pk
 from engineering.runtime.test.conftest import COMMIT, TABLE
 from engineering.runtime.test.test_engineering_run_stop import _handed_on, _runs
+from engineering.test.run_history_rows import note_of
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0SG'
 ADMIN = 'admin-sub'
@@ -91,7 +92,9 @@ def test_the_persons_note_is_recorded_with_it_and_never_handed_on(wired: Any, mo
     sent = _handed_on(monkeypatch)
     _send(signal='pause', note='Holding for the review', **AGENT)
     (row,) = _signal_rows()
-    assert (row['note'], 'note' in sent[0]) == ('Holding for the review', False)
+    # (8.00.00, stream A5) the note on a row of its own, which an erasure can redact; the log row names it
+    table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
+    assert ('note' in row, note_of(table, RUN, row), 'note' in sent[0]) == (False, 'Holding for the review', False)
 
 
 def test_the_handed_on_signal_is_applied_by_the_supervisor(wired: Any, monkeypatch: pytest.MonkeyPatch):

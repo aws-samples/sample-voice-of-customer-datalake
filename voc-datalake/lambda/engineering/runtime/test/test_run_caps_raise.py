@@ -22,6 +22,7 @@ from engineering.runtime.run_caps_raise import parse, raise_caps
 from engineering.runtime.runs import RunCaps, RunStore, hard_capped, run_pk
 from engineering.runtime.test.conftest import RUN
 from engineering.spend import MICROVM, Usage, Where, ledger_updates
+from engineering.test.run_history_rows import note_of
 
 NOW = 1797066000   # 2026-12-12 09:00 UTC
 FLOW = 'wf_0123456789ab'
@@ -53,8 +54,9 @@ def test_a_raise_moves_the_run_s_caps_up_and_records_who_when_and_why(aws: tuple
     assert run is not None
     assert run.caps == RunCaps(max_tasks=5, max_tokens=5_000, max_cost_usd=25.0)
     (log,) = _logs(table)
-    assert (log['actor'], log['note'], log['was_max_cost_usd'], log['max_cost_usd']) == (
-        'admin-sub', 'More room for the fix.', '10.0', '25.0')
+    # (8.00.00, stream A5) the reason on a note row of its own, which an erasure can redact; the log row names it
+    assert (log['actor'], 'note' in log, note_of(table, RUN, log), log['was_max_cost_usd'], log['max_cost_usd']) == (
+        'admin-sub', False, 'More room for the fix.', '10.0', '25.0')
 
 
 @pytest.mark.parametrize('fields', [{'max_cost_usd': 10.0}, {'max_cost_usd': 5.0}, {'max_tokens': 999}],
