@@ -52,7 +52,7 @@ from shared.quote_exemptions import code_masked, in_code, is_ui_label
 from shared.review_quotes import WORD
 
 __all__ = ['checked_changes', 'checked_document', 'checked_merge', 'checked_revision', 'marker_language',
-           'quote_evidence', 'received_quote_evidence', 'review_evidence', 'with_quote_counts',
+           'quote_evidence', 'quoted_passages', 'received_quote_evidence', 'review_evidence', 'with_quote_counts',
            'without_quote_counts']
 
 MIN_QUOTE_WORDS: Final = 6
@@ -226,6 +226,12 @@ def _quotations(text: str, head: str = '', tail: str = '') -> Iterator[_Quotatio
         if is_ui_label(lead, line_rest):
             continue
         yield _Quotation(match.end(), body, line_rest, lead.startswith('#'))
+
+
+def quoted_passages(text: str) -> Iterator[re.Match[str]]:
+    """Every pair of quotation marks on one line of ``text`` outside code, however short (an erasure's reading,
+    jobs/retention/lineage_text.py: an erased review's quoted words go however few); spans are ``text``'s."""
+    return _QUOTATION.finditer(code_masked(text))
 
 
 def _carried_key(body: str) -> str:

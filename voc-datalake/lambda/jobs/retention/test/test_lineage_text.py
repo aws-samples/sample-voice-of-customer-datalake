@@ -97,6 +97,75 @@ class TestAListedAndCitedReview:
         assert row['erased_evidence']['count'] == 1
 
 
+class TestTheErasedReviewsQuotation:
+    """(Q6) The quotation an erased review's citation attributes goes with the citation: its words are the erased
+    person's."""
+
+    def test_it_is_replaced_and_counted_the_kept_reviews_quote_stays(self, aws):
+        text = ('A customer wrote "It crashes every time I open the app" [fb:f1] and another '
+                '"Checkout takes far too long for me" [fb:f2].')
+        key = _document(aws, None, content=text, input_feedback_ids=['f1', 'f2'])
+        _tombstone(aws, 'web', 'f1')
+
+        _deployment_pass(aws)
+
+        row = aws['projects'].get_item(Key=key)['Item']
+        assert row['content'] == ('A customer wrote [quote removed: the review was erased] and another '
+                                  '"Checkout takes far too long for me" [fb:f2].')
+        assert (row['erased_evidence']['count'], row['erased_evidence']['quotes_removed']) == (1, 1)
+
+    def test_a_short_quote_goes_too_and_the_same_words_uncited_elsewhere(self, aws):
+        key = _document(aws, None, content='They call it "a nightmare" [fb:f1].\n\n> "a nightmare"',
+                        analysis={'problem': 'Users said "a nightmare" [fb:f1].'})
+        _tombstone(aws, 'web', 'f1')
+
+        _deployment_pass(aws)
+
+        row = aws['projects'].get_item(Key=key)['Item']
+        placeholder = lineage_text.ERASED_QUOTE_MARKERS['en']
+        assert row['content'] == f'They call it {placeholder}.\n\n> {placeholder}'
+        assert row['analysis'] == {'problem': f'Users said {placeholder}.'}
+        # One wording, counted once though it stood in three places.
+        assert row['erased_evidence']['quotes_removed'] == 1
+
+    def test_the_same_words_a_kept_review_is_cited_for_stay(self):
+        row = {'content': '"too slow to use" [fb:f1] and "too slow to use" [fb:f2]'}
+
+        update = lineage_text.text_update(row, {'f1'})
+
+        assert update.values[':newtc'] == '[quote removed: the review was erased] and "too slow to use" [fb:f2]'
+
+    def test_a_run_of_citations_with_one_erased_removes_the_quote(self):
+        update = lineage_text.text_update({'content': 'Said "it never loads" [fb:f2] [fb:f1].'}, {'f1'})
+
+        assert update.values[':newtc'] == 'Said [quote removed: the review was erased] [fb:f2].'
+
+    def test_the_placeholder_follows_the_documents_language(self):
+        row = {'content': 'Un cliente: "la app se cierra sola" [fb:f1]. "Otra frase" (cita ilustrativa)'}
+
+        update = lineage_text.text_update(row, {'f1'})
+
+        assert update.values[':newtc'].startswith('Un cliente: [cita eliminada: la reseña fue borrada].')
+
+    def test_a_quote_in_code_is_not_read(self):
+        row = {'content': 'Run `echo "a" [fb:f1]` now.'}
+
+        assert lineage_text.text_update(row, {'f1'}).quotes == 0
+
+    def test_a_later_run_adds_to_the_count_and_keeps_the_earlier(self, aws):
+        key = _document(aws, None, content='"first quote of the review" [fb:f1] "second one here too" [fb:f3]')
+        _tombstone(aws, 'web', 'f1')
+        _deployment_pass(aws)
+        _tombstone(aws, 'web', 'f3')
+
+        _deployment_pass(aws)
+
+        row = aws['projects'].get_item(Key=key)['Item']
+        placeholder = lineage_text.ERASED_QUOTE_MARKERS['en']
+        assert row['content'] == f'{placeholder} {placeholder}'
+        assert (row['erased_evidence']['count'], row['erased_evidence']['quotes_removed']) == (2, 2)
+
+
 class TestTheRewrite:
     def test_a_text_changed_since_it_was_read_is_left_for_the_next_run(self, aws):
         key = _document(aws, None, content=OLD_PRD)

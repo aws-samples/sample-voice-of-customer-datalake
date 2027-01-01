@@ -17,7 +17,8 @@ The artifact's text belongs to its owner and holds no review, only what the
 model wrote from them: it is rewritten only to take out its citations of the
 erased ids (8.00.00, Q5, lineage_text.py: a document stored before 8.00.00 may
 cite a review its lists do not name, so its text is read and cited ids are hits
-too). The update is conditional on the lists and text read, so an artifact
+too) and (Q6) the quotations those citations attribute to an erased review,
+each replaced with a placeholder, the erased person's words being theirs. The update is conditional on the lists and text read, so an artifact
 regenerated meanwhile is left alone (its new lists are checked by the next run
 that deletes anything).
 
@@ -178,8 +179,9 @@ def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str]
 
 
 def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[str], list[str], dict[str, str],
-                                                                        dict[str, Any], int]:
-    """``(sets, conditions, names, values, removed)`` that drop ``erased`` from the row's id lists."""
+                                                                        dict[str, Any], int, int]:
+    """``(sets, conditions, names, values, removed, quotes)`` that drop ``erased`` from the row's id lists and its
+    text (lineage_text.py: ``quotes`` the quotations of an erased review replaced)."""
     sets: list[str] = []
     conditions: list[str] = []
     names: dict[str, str] = {}
@@ -209,30 +211,33 @@ def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[
         values.update({':oldd': requests, ':newd': [value for value in requests if value not in erased]})
         sets.append('#fd.#fr = :newd')
         conditions.append('#fd.#fr = :oldd')
-    text_sets, text_conditions, text_names, text_values, cited = lineage_text.text_update(row, erased)
+    text = lineage_text.text_update(row, erased)
     # A cited id no list named counts once; one a list named is counted there.
     listed = {value for field in ID_FIELDS for value in listed_ids(row.get(field))}
     listed.update(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
-    removed += len(cited - listed)
-    return ([*sets, *text_sets], [*conditions, *text_conditions], {**names, **text_names}, {**values, **text_values},
-            removed)
+    removed += len(text.removed - listed)
+    return ([*sets, *text.sets], [*conditions, *text.conditions], {**names, **text.names}, {**values, **text.values},
+            removed, text.quotes)
 
 
 def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],
-                  scope: WorkspaceScope | None = None) -> bool:
-    """Drop ``erased`` from the row's lists and mark it; False when it changed since it was read. A workspace's row
-    (``scope``) is written through the workspace layer (its key checked to be that workspace's first). ``erased`` may
-    map each id to the job whose deletion erased it (``erased_makers``): a replay of owed lineage then names those
-    jobs on the mark (runs.py ``erased_mark``, ``owed_by``)."""
-    sets, conditions, names, values, removed = _list_update(row, erased)
+                  scope: WorkspaceScope | None = None,
+                  allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES) -> bool:
+    """Drop ``erased`` from the row's lists and text and mark it; False when it changed since it was read. A
+    workspace's row (``scope``) is written through the workspace layer (its key checked to be that workspace's first).
+    ``erased`` may map each id to the job whose deletion erased it (``erased_makers``): a replay of owed lineage then
+    names those jobs on the mark (runs.py ``erased_mark``, ``owed_by``). ``allowed``: the attributes IAM lets the
+    update name on the row's partition (a saved revision's: lineage_text.py ``REVISION_UPDATE_ATTRIBUTES``)."""
+    sets, conditions, names, values, removed, quotes = _list_update(row, erased)
     makers = list(erased.values()) if isinstance(erased, Mapping) else []
+    mark = lineage_text.with_quotes_removed(erased_mark(row, removed, run, erased_by=makers), row, quotes)
     update = {
         'UpdateExpression': f"SET {', '.join(sets)}, #mark = :mark",
         'ConditionExpression': ' AND '.join(conditions),
         'ExpressionAttributeNames': {**names, '#mark': MARK_FIELD},
-        'ExpressionAttributeValues': {**values, ':mark': erased_mark(row, removed, run, erased_by=makers)},
+        'ExpressionAttributeValues': {**values, ':mark': mark},
     }
-    if not set(update['ExpressionAttributeNames'].values()) <= set(LINEAGE_UPDATE_ATTRIBUTES):
+    if not set(update['ExpressionAttributeNames'].values()) <= set(allowed):
         # IAM refuses any other (dynamodb:Attributes): fail here, saying so, rather than as AccessDenied.
         raise RuntimeError('A lineage mark names an attribute the worker may not update')
     key = {'pk': row['pk'], 'sk': row['sk']}
