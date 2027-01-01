@@ -512,7 +512,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "The erased addresses: the run's `started` or `finished`",
+        "meaning": "The erased addresses: the run's `started` or `finished`, or `alive` (a later invocation of the run claimed its job)",
         "name": "event",
         "pii": "none",
         "set_by": [
@@ -523,6 +523,7 @@
         "under_summary_only": "not_applicable",
         "values": [
           "started",
+          "alive",
           "finished"
         ]
       },

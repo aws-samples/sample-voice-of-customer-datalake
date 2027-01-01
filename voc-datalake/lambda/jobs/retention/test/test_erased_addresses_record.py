@@ -6,8 +6,13 @@ In moto, through the handler where the run is the subject.
 """
 from __future__ import annotations
 
+import re
+from datetime import timedelta
+from pathlib import Path
 from typing import Any, Final
+from unittest.mock import patch
 
+import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import erasure_audit, handler
@@ -17,6 +22,7 @@ from shared import erased_addresses
 
 ADDRESS: Final = 'Rhea@Example.com'
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+INVOKE_SETTINGS: Final = Path(__file__).resolve().parents[3].parent / 'lib' / 'stacks' / 'retention-invoke.ts'
 
 
 def _record(aws: dict[str, Any], address: str = ADDRESS) -> list[dict[str, Any]]:
@@ -52,3 +58,33 @@ def test_a_workspace_jobs_rows_name_its_workspace_and_a_repeated_event_is_stored
 
     [row] = _record(aws)
     assert (row['workspace_id'], row['event'], row['run_id']) == (WS, erased_addresses.STARTED, 'run_1')
+
+
+def test_a_handed_over_invocation_records_that_the_run_is_alive_before_its_end(aws, worker_context):
+    # (REVIEW-3 retention-01) each later invocation's claim: a run killed after it stops counting a bounded time later
+    event = {**erasure_job(aws, JOB_ID, 'email', ADDRESS, legal_basis=BASIS),
+             'run': {'run_id': 'run_handed', 'started_at': '2026-12-27T12:00:00+00:00', 'generation': 1}}
+    result = handler.handle_event(event, worker_context)
+
+    assert result['status'] == 'completed'
+    rows = sorted(_record(aws), key=lambda row: row['sk'])
+    assert [row['event'] for row in rows] == [erased_addresses.ALIVE, erased_addresses.FINISHED]
+    assert {row['run_id'] for row in rows} == {'run_handed'}
+
+
+def test_the_end_is_recorded_even_when_the_audit_row_cannot_be_written(aws, worker_context):
+    # (REVIEW-3 retention-01) write_audit may raise (review_lists.ReviewListsNotRecorded): the end was written after it,
+    # so the run counted against every later plan for good
+    event = erasure_job(aws, JOB_ID, 'email', ADDRESS, legal_basis=BASIS)
+    with patch.object(handler, 'write_audit', side_effect=RuntimeError('audit row refused')), \
+            pytest.raises(RuntimeError, match='audit row refused'):
+        handler.handle_event(event, worker_context)
+
+    assert sorted(row['event'] for row in _record(aws)) == [erased_addresses.FINISHED, erased_addresses.STARTED]
+
+
+def test_the_liveness_bound_is_the_workers_timeout_and_event_age_with_a_margin():
+    age = re.search(r'RETENTION_MAX_EVENT_AGE_MINUTES = (\d+);', INVOKE_SETTINGS.read_text(encoding='utf-8'))
+    assert age is not None
+    bound = handler.RUN_DEADLINE + timedelta(minutes=int(age[1]))
+    assert bound + timedelta(minutes=5) == erased_addresses.LIVENESS

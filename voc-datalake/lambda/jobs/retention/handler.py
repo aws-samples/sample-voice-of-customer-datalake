@@ -659,11 +659,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
     _refuse_stalled(job, run)
-    # (8.00.00, G72) the address as the erasure matches it, hashed: an earlier erasure of it typed in another case is the
-    # same person's (erasure_audit.py); kept on the audit rows, never the value
-    address = erasure_audit.address_hash(job.get('field'), value)
-    if address is not None:
-        run[erasure_audit.ADDRESS_HASH] = address
+    _note_address(aggregates_table, job, value, run)
     scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
@@ -690,6 +686,19 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
         _check_whole_source(run['source'], value)
     field, source = str(job.get('field')), run['source']
     return lambda store, copy=None: retention.erase_filter(field, value, source, store, scope, copy)
+
+
+def _note_address(aggregates_table: Any, job: Mapping[str, Any], value: str, run: dict[str, Any]) -> None:
+    """(8.00.00, G72) The address as the erasure matches it, hashed, on the run: an earlier erasure of it typed in
+    another case is the same person's (erasure_audit.py); kept on the audit rows, never the value. (REVIEW-3
+    retention-01) And, for each later invocation that claimed the job, before it deletes anything, its ``alive`` row in
+    the erased addresses' record (its start is generation 0's, ``write_started``), so a run killed later stops counting
+    for plans approved a bounded time after (shared/erased_addresses.py ``LIVENESS``)."""
+    address = erasure_audit.address_hash(job.get('field'), value)
+    if address is not None:
+        run[erasure_audit.ADDRESS_HASH] = address
+    if run['generation'] > 0:
+        erasure_audit.record_address(aggregates_table, run, erased_addresses.ALIVE, now_iso())
 
 
 def _workspace_job(event: dict[str, Any], run: dict[str, Any]) -> None:
@@ -1737,6 +1746,11 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
 # ============================================
 
 def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str | None = None) -> dict:
+    # (8.00.00) an erasure by email's end in the erased addresses' record, first (REVIEW-3 retention-01: before the
+    # job row and the audit row, either of which can raise, and for a duplicate delivery too: put once, by the run's
+    # key): an approved plan write approved after it may run again (shared/erased_addresses.py); completed or failed,
+    # it deletes nothing more, and a rerun records its own start
+    erasure_audit.record_address(aggregates_table, run, erased_addresses.FINISHED, now_iso())
     finished = True
     if run.get('job_id'):
         # A 7.535.00 job row's own secret goes in the same write (runs.finish_erasure_job), completed or failed; the
@@ -1755,9 +1769,6 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
         return {'status': 'already_finished', 'job_id': run['job_id']}
     # A workspace's job puts its review lists in its own audit, voc-workspaces' AUDIT#WS#{ws} (review_lists.py).
     write_audit(aggregates_table, run, status, error, _tables().get(members.STORE_MEMBERS))
-    # (8.00.00) an erasure by email's end in the erased addresses' record: an approved plan write approved after it
-    # may run again (shared/erased_addresses.py); completed or failed, a rerun records its own start
-    erasure_audit.record_address(aggregates_table, run, erased_addresses.FINISHED, now_iso())
     metrics.add_metric(name='RetentionItemsDeleted', unit='Count',
                        value=run['deleted_items'] + run['deleted_radar_items'])
     return {'status': status, 'run_id': run['run_id'], 'deleted_items': run['deleted_items'],

@@ -208,8 +208,9 @@ FIELDS: Final = (
           'gone-copies job `eg_…`) a run, resolution or tombstone belongs to, when it has one'),
     field('workspace_id', 'string', (*_ALL_RUNS, *TOMBSTONE_WRITERS, *_ERASED), "Run rows and the erased addresses: "
           "the one workspace a job named; tombstones: a workspace's row (its id is also in most sort keys)"),
-    field('event', 'string', _ERASED, "The erased addresses: the run's `started` or `finished`",
-          values=(erased_addresses.STARTED, erased_addresses.FINISHED)),
+    field('event', 'string', _ERASED, "The erased addresses: the run's `started` or `finished`, or `alive` (a later "
+          'invocation of the run claimed its job)',
+          values=(erased_addresses.STARTED, erased_addresses.ALIVE, erased_addresses.FINISHED)),
     field('source', 'string', (*_RUNS, *TOMBSTONE_WRITERS), "Run rows: a job's single source; tombstones: the "
           "partition's source (an item's `source_platform`, or the named store)"),
     field('field', 'string', (*_RUNS, 'erasure_resolution', 'asks', 'boards'), 'Run rows and resolutions: what the '

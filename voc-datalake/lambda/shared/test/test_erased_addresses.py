@@ -61,6 +61,26 @@ class TestWhichRunsCount:
         _run(table, started=started, finished=finished)
         assert erased_addresses.erased_since(table, {'Rhea@Example.com '}, APPROVED, None) is counts
 
+    @pytest.mark.parametrize(('last', 'counts'), [
+        pytest.param('2026-12-27T11:01:00+00:00', True, id='alive_within_the_bound_of_the_approval'),
+        pytest.param('2026-12-27T10:59:00+00:00', False, id='last_row_more_than_the_bound_before_the_approval'),
+    ])
+    def test_a_run_that_never_wrote_its_end_counts_only_until_the_bound_after_its_last_row(
+            self, table, last: str, counts: bool):
+        # (REVIEW-3 retention-01) a killed run: it can delete nothing LIVENESS after its last row, so it no longer
+        # refuses, for good, every plan approved later
+        assert erased_addresses.LIVENESS.total_seconds() == 3600
+        hashed = erased_addresses.address_key(ADDRESS)
+        erased_addresses.record(table, hashed, 'run_1', erased_addresses.STARTED, '2026-12-27T09:00:00+00:00', None)
+        erased_addresses.record(table, hashed, 'run_1', erased_addresses.ALIVE, last, None)
+        assert erased_addresses.erased_since(table, {ADDRESS}, APPROVED, None) is counts
+
+    def test_a_run_with_a_row_whose_time_cannot_be_read_counts(self, table):
+        hashed = erased_addresses.address_key(ADDRESS)
+        erased_addresses.record(table, hashed, 'run_1', erased_addresses.STARTED, '2026-12-27T09:00:00+00:00', None)
+        erased_addresses.record(table, hashed, 'run_1', erased_addresses.ALIVE, 'not a time', None)
+        assert erased_addresses.erased_since(table, {ADDRESS}, APPROVED, None) is True
+
     def test_a_workspaces_run_counts_for_its_own_plans_only(self, table):
         _run(table, started=AFTER, workspace=WS)
         assert erased_addresses.erased_since(table, {ADDRESS}, APPROVED, WS) is True

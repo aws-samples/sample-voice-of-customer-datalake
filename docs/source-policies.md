@@ -1172,9 +1172,11 @@ How it works:
   event records it, and its dependents are skipped; the update holds only while the step still waits on that very
   write, so an approval that landed first stands. Each declined step is counted in `plan_steps_declined`. A write
   already approved and about to run (8.00.00, review retention-04 residual) is stopped by the conductor instead, just
-  before it runs: each erasure by email without a source records its start and its end under the address's hash
-  (`AUDIT#erased_address#{sha256 of the address, trimmed and lower-cased}`, `lambda/shared/erased_addresses.py`; put
-  only, never the address), and a write step whose step, approved write or earlier outputs name an address an
+  before it runs: each erasure by email without a source records its start, each later invocation's claim (`alive`)
+  and its end under the address's hash (`AUDIT#erased_address#{sha256 of the address, trimmed and lower-cased}`,
+  `lambda/shared/erased_addresses.py`; put only, never the address; the end is written first, before its audit row),
+  and a run that never wrote its end (a killed invocation) counts until an hour after its last row (the worker's
+  15-minute timeout, its 40-minute maximum event age and a margin: nothing of it deletes after that), and a write step whose step, approved write or earlier outputs name an address an
   erasure ran on since the plan was approved (a workspace's own erasure: in that workspace's plans only) fails with
   "Not run: the write named a person whose data was erased after the plan was approved." (no retry; its dependents
   are skipped); a record that cannot be read pauses the step on its retry (`lambda/agents/conductor/plan_erasure.py`;
