@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
+import { anyGuardAsks } from '../UnsavedChangesGuard/guardRegistry'
 import { openEditorSheet, personRow, primeUserClient } from './userAdmin-sheet-fixtures'
 import type { CognitoUser } from '../../api/types'
 
@@ -117,6 +118,20 @@ describe('delete', () => {
 
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('User deleted'))
     expect(client.api.deleteUser).toHaveBeenCalledWith('grace')
+  })
+
+  it('tells the page only once an unsaved name no longer asks to be saved (frontend-11)', async () => {
+    // The page closes the sheet by navigating: a guard still dirty then would ask to save the deleted person's name.
+    const onDeleted = vi.fn<(said: string) => boolean>(() => anyGuardAsks({}))
+    const { session } = openEditorSheet(UserEditorSheet, grace, onDeleted)
+    await session.type(firstName(), 'y')
+
+    await session.click(within(sheet()).getByRole('button', { name: 'Delete Grace Hopper…' }))
+    await session.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    // The spy returns whether a guard would have asked at that moment: told once, and nothing asked.
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledExactlyOnceWith('User deleted'))
+    expect(onDeleted).toHaveLastReturnedWith(false)
   })
 
   it('sends nothing when the confirmation is cancelled', async () => {

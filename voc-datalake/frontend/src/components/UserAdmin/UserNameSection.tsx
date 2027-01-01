@@ -52,11 +52,12 @@ function useNameDraft(user: CognitoUser) {
   return { givenName, familyName, setGiven: edit(setGivenName), setFamily: edit(setFamilyName), discard, dirty, hasName, save }
 }
 
-export default function UserNameSection({ user }: Readonly<{ user: CognitoUser }>) {
+/** `deleted`: the person was just deleted, so an edited name is nothing to save (the guard stays quiet). */
+export default function UserNameSection({ user, deleted = false }: Readonly<{ user: CognitoUser; deleted?: boolean }>) {
   const { t } = useTranslation('components')
   const draft = useNameDraft(user)
   const { save } = draft
-  const guard = useUnsavedChangesGuard({ dirty: draft.dirty, canSave: draft.hasName, onSave: () => save.mutateAsync(), onDiscard: draft.discard })
+  const guard = useUnsavedChangesGuard({ dirty: draft.dirty && !deleted, canSave: draft.hasName, onSave: () => save.mutateAsync(), onDiscard: draft.discard })
   const failed = save.isError ? errorText(save.error) ?? t('userAdmin.editor.nameFailed') : null
   return (
     <SheetSection title={t('userAdmin.editor.sections.name')} error={failed}>

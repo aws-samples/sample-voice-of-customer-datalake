@@ -12,7 +12,7 @@
  *
  * @module components/UserAdmin/UserEditorSheet
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UserCog } from 'lucide-react'
 import type { CognitoUser } from '../../api/types'
@@ -45,10 +45,25 @@ function useSavedLine(): [{ readonly saved: boolean; readonly label?: string }, 
   return [line, report]
 }
 
+/**
+ * What a delete said, held until the sheet has rendered without the person's unsaved name (frontend-11): the page
+ * closes the sheet by navigating, and the name's unsaved-changes guard reads the last committed render, so telling
+ * the page at once would ask to save a name for an account that no longer exists. A child's effects run before its
+ * parent's, so by this effect the name section's guard reads clean.
+ */
+function useDeletedThenTell(onDeleted: (said: string) => void): [string | null, (said: string) => void] {
+  const [deleted, setDeleted] = useState<string | null>(null)
+  const tell = useRef(onDeleted)
+  useEffect(() => { tell.current = onDeleted })
+  useEffect(() => { if (deleted !== null) tell.current(deleted) }, [deleted])
+  return [deleted, setDeleted]
+}
+
 export default function UserEditorSheet({ user, onClose, onDeleted }: UserEditorSheetProps) {
   const { t } = useTranslation('components')
   const [line, report] = useSavedLine()
-  const account = useAccountAction(user, onDeleted, report)
+  const [deleted, markDeleted] = useDeletedThenTell(onDeleted)
+  const account = useAccountAction(user, markDeleted, report)
   return (
     <SheetSaveContext.Provider value={report}>
       <SideSheet isOpen onClose={onClose} icon={UserCog} title={t('userAdmin.editor.title', { name: displayName(user) })}
@@ -59,7 +74,7 @@ export default function UserEditorSheet({ user, onClose, onDeleted }: UserEditor
         <UserAccessSection user={user} />
         <FlagsSection user={user} />
         <PlatformAdminSection user={user} />
-        <UserNameSection user={user} />
+        <UserNameSection user={user} deleted={deleted !== null} />
         <AccountSection user={user} state={account} />
       </SideSheet>
     </SheetSaveContext.Provider>
