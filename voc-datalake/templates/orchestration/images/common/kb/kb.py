@@ -45,7 +45,8 @@ def main(argv: list[str]) -> int:
         parser.error('--workers: at least 2')
     if args.command == 'index' and args.seconds is not None and args.seconds < 1:
         parser.error('--seconds: at least 1')
-    # Imported only now: sys.path above puts the pinned binding and the engineering package first.
+    # Imported only now: sys.path above appends the pinned binding and the engineering package, after the standard
+    # library and site-packages (so nothing under /opt/voc shadows a module of either).
     if args.command == 'check':
         from engineering.codekb.check import run
         ok, report = run()
