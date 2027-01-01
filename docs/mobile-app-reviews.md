@@ -397,7 +397,8 @@ To read one specific Android locale, set the app entry's `lang` and `country`.
   sources page), one short line per app: `<app>: 3 storefronts failed (HTTP 403 x3)`,
   `<app>: no reviews from any storefront (previous run: 40)`, `<app>: collection failed (<ExceptionType>)`,
   and (since 8.00.00) one line per stored connector the run skipped because its store id fails the run's check
-  (`iOS app connector <app> skipped: app_id is not a numeric App Store id`, once per run, in its first part).
+  (`iOS app connector <app> skipped: app_id is not a numeric App Store id`, once per run, in its first part; a
+  Run now of one app lists only that app's).
   The run still completes. A scheduled run writes the same lines to its own row in the aggregates table, kept a
   day: deployment-wide `SCHEDULED_RUN#<plugin>` / `<started_at>#<run id>` (not shown on the page), in a workspace
   (since 8.00.00) `WS#{ws}#SCHEDULED_RUN#<plugin>`, which `GET /sources/status` answers there as each source's

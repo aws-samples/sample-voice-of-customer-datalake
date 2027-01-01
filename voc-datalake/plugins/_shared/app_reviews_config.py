@@ -14,6 +14,7 @@ identifier is checked again here before it reaches the store's host (``ios_app_i
 import json
 import re
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from _shared.base_ingestor import logger
@@ -115,6 +116,15 @@ def app_entry_fields(cfg: dict) -> dict:
     }
 
 
+@dataclass(frozen=True)
+class SkippedConnector:
+    """A stored app connector the run's checks refused: the store id it names (``""`` when none is a string, so no
+    one app's Run now lists it) and its run row line."""
+
+    identifier: str
+    line: str
+
+
 def load_app_configs(
     secrets: dict,
     *,
@@ -122,7 +132,7 @@ def load_app_configs(
     legacy_id_key: str,
     from_entry: Callable[[dict], object],
     from_legacy: Callable[[str, str, int], object],
-    on_skip: Callable[[str], None] | None = None,
+    on_skip: Callable[[SkippedConnector], None] | None = None,
 ) -> list:
     """Load app configurations from the ``configs`` JSON array, falling back
     to the legacy single-app flat keys (``app_name`` + *legacy_id_key*).
@@ -131,7 +141,8 @@ def load_app_configs(
     the single legacy config from ``(app_name, app_identifier, max_reviews)``.
     Both may raise ``ValueError``/``TypeError`` for an invalid config, which is
     logged and skipped, and handed to *on_skip* as one short line (``skipped_line``)
-    so the run row can say which connector stopped collecting.
+    with the store id it names (``SkippedConnector``), so the run row can say which
+    connector stopped collecting, and a Run now of one app lists only that app's.
     """
     # Try new multi-app format first
     configs_json = secrets.get("configs", "")
@@ -139,7 +150,7 @@ def load_app_configs(
         try:
             configs_list = json.loads(configs_json) if isinstance(configs_json, str) else configs_json
             if isinstance(configs_list, list):
-                result = _entries(configs_list, platform_label, from_entry, on_skip)
+                result = _entries(configs_list, platform_label, legacy_id_key, from_entry, on_skip)
                 if result:
                     return result
         except (json.JSONDecodeError, TypeError) as e:
@@ -158,15 +169,16 @@ def load_app_configs(
     except (ValueError, TypeError) as e:
         logger.warning(f"Invalid {platform_label} app config: {e}")
         if on_skip is not None:
-            on_skip(skipped_line(platform_label, app_name, e))
+            on_skip(SkippedConnector(app_identifier, skipped_line(platform_label, app_name, e)))
         return []
 
 
 def _entries(
     configs_list: list,
     platform_label: str,
+    id_key: str,
     from_entry: Callable[[dict], object],
-    on_skip: Callable[[str], None] | None,
+    on_skip: Callable[[SkippedConnector], None] | None,
 ) -> list:
     """The array's entries ``from_entry`` builds; each one it refuses logged and handed to *on_skip*."""
     result = []
@@ -176,7 +188,14 @@ def _entries(
         except (ValueError, TypeError) as e:
             logger.warning(f"Skipping invalid {platform_label} app config: {e}")
             if on_skip is not None:
-                on_skip(skipped_line(platform_label, cfg.get("app_name") if isinstance(cfg, dict) else None, e))
+                entry = cfg if isinstance(cfg, dict) else {}
+                identifier = entry.get(id_key)
+                on_skip(
+                    SkippedConnector(
+                        identifier.strip() if isinstance(identifier, str) else "",
+                        skipped_line(platform_label, entry.get("app_name"), e),
+                    )
+                )
     return result
 
 
