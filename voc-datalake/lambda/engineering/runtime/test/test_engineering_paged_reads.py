@@ -282,3 +282,22 @@ def test_a_page_never_splits_a_credential_so_each_page_scrubs_it_whole(tmp_path,
             break
     assert len(texts) == 2
     assert not [text for text in texts if _TOKEN[:10] in text or _KEY_LINE in text]
+
+
+def test_a_credential_across_the_output_cap_is_dropped_not_served_cut_short(tmp_path, monkeypatch):
+    """(REVIEW-3 engineering-01) The last page the cap allows was never moved back before a credential: the token's
+    first characters, too short for the masking, were served."""
+    from engineering.runtime import unit_runner
+    from engineering.runtime.unit_runner import CommandJob
+    monkeypatch.setattr(unit_runner, 'MAX_OUTPUT_BYTES', 200)
+    (tmp_path / 'out.txt').write_text('x' * 180 + f' {_TOKEN} tail\n')
+    job = CommandJob([sys.executable, '-c', 'import sys; sys.stdout.write(open("out.txt").read())'], str(tmp_path),
+                     60)
+    while job.result() is None:   # (ends by its 60 s timeout at the latest)
+        time.sleep(0.05)
+    page = job.output('stdout', 0)
+    assert page is not None
+    assert (page['text'], page['end'], page['more']) == ('x' * 180 + ' ', 181, False)
+    again = job.output('stdout', page['end'])   # (asked on from there: the cap's page again, dropped)
+    assert again is not None
+    assert again['text'] == ''

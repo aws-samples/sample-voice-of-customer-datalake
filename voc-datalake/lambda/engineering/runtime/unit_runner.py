@@ -252,15 +252,17 @@ def scrub_text(text: str) -> str:
 _PAGE_LOOKAHEAD: Final = 8 * 1024
 
 
-def _credential_cut(data: bytes, ahead: bytes, cut: int) -> int:
+def _credential_cut(data: bytes, ahead: bytes, cut: int, *, last: bool = False) -> int:
     """Where a page of ``data`` (``ahead``: the bytes after it) ends: ``cut``, or earlier, at the start of a
     credential-shaped match that runs across it, so the next page holds the credential whole and scrubs it. A match
-    from the page's first byte keeps ``cut`` (the page must move on). Matched on a byte-for-byte decoding."""
+    from the page's first byte keeps ``cut`` (the page must move on), but for the ``last`` page the cap allows, which
+    no page follows: there the credential's start is dropped too. Matched on a byte-for-byte decoding."""
     text = (data + ahead).decode('latin-1')
+    first = 0 if last else 1
     moved = True
     while moved:
         crossing = [match.start() for pattern in _CREDENTIAL_RES for match in pattern.finditer(text)
-                    if 0 < match.start() < cut < match.end()]
+                    if first <= match.start() < cut < match.end()]
         moved = bool(crossing)
         cut = min(crossing, default=cut)
     return cut
@@ -509,8 +511,9 @@ class CommandJob:
         """(8.00.00) A page of ``stream``'s whole output from byte ``offset``: ``{text, end, more, bytes}``, its text
         scrubbed as a tail is, cut at its last line end (the whole page when it has none), and before a credential the
         cut would split (``_credential_cut``: a multi-line key, or one long line's token, goes whole to the next
-        page), ``end`` the byte after it, ``more`` whether a page follows within ``MAX_OUTPUT_BYTES``, ``bytes`` the
-        stream's size; None while the command runs."""
+        page; on the page the cap ends, one running past ``MAX_OUTPUT_BYTES`` is dropped), ``end`` the byte after it,
+        ``more`` whether a page follows within ``MAX_OUTPUT_BYTES``, ``bytes`` the stream's size; None while the command
+        runs."""
         if stream not in OUTPUT_STREAMS:
             raise ValueError(f'a stream is one of {", ".join(OUTPUT_STREAMS)}')
         if self.running:
@@ -522,12 +525,18 @@ class CommandJob:
             read = file.read(want + _PAGE_LOOKAHEAD)
         data, ahead = read[:want], read[want:]
         end = offset + len(data)
+        last = end >= MAX_OUTPUT_BYTES and bool(ahead)
         if end < min(size, MAX_OUTPUT_BYTES):
             line_end = data.rfind(b'\n')
             data = data[:_credential_cut(data, ahead, line_end + 1 if line_end >= 0 else len(data))]
             end = offset + len(data)
+        elif last:
+            # (REVIEW-3 engineering-01) The cap's page: a credential running past the cap is dropped, never served cut
+            # short (its first characters alone fall below the masking's minimum length); no page follows it.
+            data = data[:_credential_cut(data, ahead, len(data), last=True)]
+            end = offset + len(data)
         return {'text': scrub_text(data.decode('utf-8', errors='replace')), 'end': end,
-                'more': bool(data) and end < min(size, MAX_OUTPUT_BYTES), 'bytes': size}
+                'more': bool(data) and not last and end < min(size, MAX_OUTPUT_BYTES), 'bytes': size}
 
     def kill(self) -> None:
         """End the command and every process of its group (a boxed command's children included)."""
