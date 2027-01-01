@@ -1,9 +1,10 @@
 """The engineering agents' Kiro API key (7.615.00; the models note's section 6, voc-lead's 21:53 ruling): one per
 scope, 7.53.00's own SSM SecureString (``/[<prefix>-]voc/engineering-kiro/api-key`` for the deployment's own scope;
 since 8.00.00 a workspace's own, ``/[<prefix>-]voc/engineering-kiro/ws/<ws>/api-key``, shared/engineering_parameters.py
-``scoped_name``, its state, listing lock and audit in the workspace's own settings partition,
-shared/engineering_settings_view.py: no workspace reads, replaces or removes another's key or the deployment's, and a
-workspace with none has none), under the stack's key, now stored from the browser through the agents API
+``scoped_name``, its state and listing lock in the workspace's own settings partition and its audit in the workspace's
+own ``WS#{ws}#AUDIT#engineering``, shared/engineering_settings_view.py: no workspace reads, replaces or removes
+another's key or the deployment's, and a workspace with none has none), under the stack's key, now stored from the
+browser through the agents API
 (docs/multi-workspace.md decision 19: a credential is an SSM parameter, no fixed monthly cost).
 
 - **Write-only from the API:** it stores (``PutParameter``, overwriting) and removes (``DeleteParameter``), and never
@@ -12,7 +13,8 @@ workspace with none has none), under the stack's key, now stored from the browse
   settings partition, shared/engineering_settings_rows.py ``setting_partition``, sort key ``KIRO_KEY``), which
   ``GET`` answers.
 - **Audited:** each set, replace and remove writes its ``AUDIT#engineering`` row (create-only) before the change, and a
-  ``failed`` row when the change fails; who, when, what, the last four at most, never the value. A change that went
+  ``failed`` row when the change fails; who (their Cognito sub alone: a guarded audit row no erasure can rewrite,
+  8.00.00 stream R3A), when, what, the last four at most, never the value. A change that went
   through whose state row could not be written (voc-eval's 23:47) writes ``stored_unrecorded`` or
   ``removed_unrecorded`` and raises ``KeyUnrecorded``, so the answer says what is true: done, and to do it again to
   record it (a store again replaces, a removal again finds nothing to delete); never "could not be stored".

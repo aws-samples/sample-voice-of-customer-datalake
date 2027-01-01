@@ -21,7 +21,10 @@ workspace's rows went to its settings partition under ``AUDIT#`` sort keys; thos
 D1) and go with that partition: nothing reads them, and the hard delete's agents sweep takes them with it.
 
 The view answers boto3's ``get_item(Key=…)`` and ``put_item(Item=…, ConditionExpression=…)``, so the key's modules
-(and shared/audit_rows.py ``put_new_audit_row``) call it as they called the table. ``raw`` is the table itself, for the
+call it as they called the table; an audit row goes through ``put_audit_row``, which hands shared/audit_rows.py
+``put_new_audit_row`` the table itself (``raw``, the deployment's) or, in a workspace, ``_ScopedRows`` over its view.
+An audit row names who by their Cognito sub alone (``put_audit``'s ``by``, 8.00.00 stream R3A). ``raw`` is also the
+table for the
 listings' results (``KIRO_LISTING#engineering`` / ``<listing id>``, a workspace's ``KIRO_LISTING#<ws>`` since W7d:
 shared/engineering_kiro_listing.py ``listing_partition``; one row per listing, read only once the scope's own lock
 names it).
