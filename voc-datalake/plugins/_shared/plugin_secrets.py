@@ -223,8 +223,8 @@ def filter_plugin_secrets(plugin_id: object, all_secrets: object) -> dict:
         # so the next invocation retries, and `BaseIngestor` reports this without
         # recording a circuit-breaker failure: counting it would let five transient
         # Secrets Manager errors in one window stop a healthy plugin (in that
-        # workspace; deployment-wide, its schedule disabled, and with it every
-        # workspace's ticks) until a run succeeds or an operator resets it.
+        # workspace, or its deployment-wide runs: since 8.00.00 a trip disables no
+        # schedule, circuit_breaker.py) until a run succeeds or an operator resets it.
         logger.error(
             "Refusing to load plugin secrets: secret payload is empty",
             extra={"plugin_id": plugin_id, "expected_prefix": prefix},

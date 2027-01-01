@@ -568,8 +568,8 @@ class BaseIngestor(ABC):
             the Scrapers UI polls with no timeout — so a manual "Run now" spins
             forever and the diagnosis exists only in CloudWatch;
           * the circuit breaker never counts the failure, so a plugin broken this
-            way does not auto-disable its schedule (a deployment-wide run) or
-            stop in its workspace (a run in one);
+            way does not stop its deployment-wide runs (a deployment-wide run) or
+            its runs in its workspace (a run in one);
           * no ``plugin.failed`` audit event is emitted.
 
         The breaker is the exception, and deliberately so: a
@@ -577,10 +577,10 @@ class BaseIngestor(ABC):
         client error into ``{}``, so an unreadable secret may be an AWS-side
         throttle the plugin did nothing to cause — and at the default threshold
         (5 failures in 15 minutes) counting it lets a handful of blips call
-        ``_trip_breaker``, which disables the plugin's EventBridge schedule on a
-        deployment-wide run (nothing in this tree re-enables a disabled rule) and
-        stops the plugin in its workspace on a run in one; either way ingestion
-        would stop until an operator noticed. Only the trip is withheld; the audit
+        ``_trip_breaker``, which stops the plugin's deployment-wide runs on a
+        deployment-wide run and its runs in its workspace on a run in one (since
+        8.00.00 a trip disables no schedule, circuit_breaker.py); either way that
+        ingestion would stop until an operator noticed. Only the trip is withheld; the audit
         event still fires, and the run record does too on a MANUAL run — on a
         scheduled one there is no ``SOURCE_RUN#`` record to move, which is why the
         audit event is the only remaining signal and why losing it mattered. See

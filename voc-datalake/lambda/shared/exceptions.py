@@ -82,8 +82,8 @@ class SecretUnreadableError(ConfigurationError):
     apart can. The distinction matters where a failure is *counted* against the
     thing that failed: ``shared.aws.get_secret`` logs and swallows every client
     error into ``{}``, so an empty payload means either "genuinely empty" or "the
-    read failed", and a plugin whose ingestion schedule is auto-disabled after N
-    failures must not be disabled by an AWS-side throttle it did nothing to cause
+    read failed", and a plugin whose runs a circuit breaker stops after N
+    failures must not be stopped by an AWS-side throttle it did nothing to cause
     (see ``BaseIngestor._report_construction_failure``).
 
     HTTP Status: 500 Internal Server Error
