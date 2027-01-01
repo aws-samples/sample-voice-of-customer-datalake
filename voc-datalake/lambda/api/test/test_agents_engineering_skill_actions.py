@@ -291,7 +291,10 @@ def test_the_reason_is_redacted_before_it_is_stored(lambda_context: Any, env: En
     assert SECRET not in answer['event']['comment']
     stored = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#AUDIT#engineering#skill##fixer'},
                                                        'sk': {'S': 'LOG#000002#rejected'}})['Item']
-    assert SECRET not in stored['comment']['S']
+    # (R3A) the typed reason is the log row's note row in the scope's partition, never on the guarded log row
+    note = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SKILL##fixer'},
+                                                     'sk': stored['note_sk']})['Item']
+    assert ('comment' in stored, SECRET in note['note']['S'], 'leaked' in note['note']['S']) == (False, False, True)
 
 
 ACTIONS = (('2/accept', ACCEPT), ('2/reject', {'expected_status': 'proposed'}), ('1/rollback', {'expected_current': 1}),
