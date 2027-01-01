@@ -910,8 +910,9 @@ How it works:
   address tries them again, and an admin of the job's scope may resolve the job instead, with a reason
   (Administration → Privacy & access, the job's "Resolve with a reason", or
   `POST /settings/erasure/{job_id}/resolve-participants {reason}`; `lambda/shared/erasure_resolution.py`): the
-  resolution is recorded first (the deployment's `AUDIT#erasure_resolutions` / `{job_id}` in voc-aggregates, a
-  workspace's own `AUDIT#WS#{ws}`, kind `erasure_participants_resolved`: the job, its field, its legal basis as the
+  resolution is recorded first, put once (the deployment's `AUDIT#erasure_resolutions` / `{job_id}` in voc-aggregates,
+  a workspace's own `AUDIT#WS#{ws}` / `{finished_at}#{job_id}`, kind `erasure_participants_resolved`: a retry or a
+  second admin finds the row and goes on with it; the job, its field, its legal basis as the
   job states it, the reason, who, when and the participants' counts, never the address), then the job row gets
   `participants_resolution` `{by, at, reason}`, and the panel asks for no participants rerun. The reason follows the
   legal basis's rules (at most 300 characters, no personal data). `participants_complete` stays false beside it: it

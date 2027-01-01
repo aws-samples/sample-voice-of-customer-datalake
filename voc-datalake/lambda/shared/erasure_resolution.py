@@ -10,9 +10,10 @@ either complete or explicitly resolved, never silently:
 1. the job is read in the request's scope (the deployment's ``JOB#erasure`` or the workspace's own
    ``WS#{ws}#JOB#erasure``, through the workspace layer): 404 for none, 409 ``already_resolved`` for a job resolved
    already and 409 ``not_resolvable`` for one that has not completed or whose participants part is not false;
-2. the resolution is recorded first: in the deployment's ``AUDIT#erasure_resolutions`` / ``{job_id}`` (voc-aggregates,
-   put once: a retry finds its own row and goes on with it), or for a workspace's job in the workspace's own audit
-   ``AUDIT#WS#{ws}`` (voc-workspaces, kind ``erasure_participants_resolved``); the row holds the job id, its field,
+2. the resolution is recorded first, put once (a retry, or a second admin at the same time, finds the row and goes on
+   with what it holds): in the deployment's ``AUDIT#erasure_resolutions`` / ``{job_id}`` (voc-aggregates), or for a
+   workspace's job in the workspace's own audit ``AUDIT#WS#{ws}`` / ``{finished_at}#{job_id}`` (voc-workspaces, kind
+   ``erasure_participants_resolved``); the row holds the job id, its field,
    its legal basis (kept as the job states it), the reason, who and when, and the participants' counts, never the
    erased value or the person;
 3. the job row gets ``participants_resolution`` ``{by, at, reason}``, conditional on the job still completed,
@@ -34,7 +35,7 @@ from shared.erasure_jobs import job_key, job_partition
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError
 from shared.ingest_tables import table_view
 from shared.retention import ERASURE_ID_RE, GUARD_MALFORMED_COUNTER, INDEX_KEPT_COUNTER, NOT_ERASED_COUNTER
-from shared.workspace import put_workspace_audit_row
+from shared.workspace import audit_key
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['AUDIT_PK', 'resolve_participants']
@@ -83,25 +84,36 @@ def _record_fields(job: Mapping[str, Any], resolution: Mapping[str, str]) -> dic
     }
 
 
-def _record(table: Any, workspaces_table: Any, job: Mapping[str, Any], scope: WorkspaceScope | None,
-            resolution: dict[str, str]) -> dict[str, str]:
-    """Write the resolution's audit row before the job changes; the resolution that holds (a retry's own row)."""
-    if scope is not None:
-        if workspaces_table is None:
-            raise ConfigurationError('Workspaces table not configured')
-        put_workspace_audit_row(workspaces_table, scope.ws, AUDIT_KIND, _record_fields(job, resolution))
-        return resolution
-    key = {'pk': AUDIT_PK, 'sk': str(job.get('sk'))}
+def _workspace_record_key(ws: str, job: Mapping[str, Any]) -> dict[str, str]:
+    """The key of a workspace job's resolution record in ``AUDIT#WS#{ws}``: ``{finished_at}#{job_id}``, the job's own
+    finish time (the audit's ``{iso}#…`` sort key form) and its id, the same for every try, so a retry finds the row it
+    wrote instead of writing a second one."""
+    finished = str(job.get('finished_at') or job.get('created_at') or '')
+    return {'pk': audit_key(ws), 'sk': f"{finished}#{job.get('job_id') or job.get('sk')}"}
+
+
+def _put_once(table: Any, key: Mapping[str, str], item: Mapping[str, Any], resolution: dict[str, str]) -> dict[str, str]:
+    """Put the record at ``key`` once (``attribute_not_exists``); a record there already (a retry whose job update was
+    lost, or a second admin at the same time) is read back and its resolution goes on."""
     try:
-        table.put_item(Item={**key, 'kind': AUDIT_KIND, **_record_fields(job, resolution)},
-                       ConditionExpression='attribute_not_exists(pk)')
+        table.put_item(Item={**item, **key}, ConditionExpression='attribute_not_exists(pk)')
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise
-        # A resolution recorded already (a retry whose job update was lost): go on with what that row holds.
-        stored = table.get_item(Key=key, ConsistentRead=True).get('Item') or {}
+        stored = table.get_item(Key=dict(key), ConsistentRead=True).get('Item') or {}
         return {name: str(stored.get(name) or resolution[name]) for name in resolution}
     return resolution
+
+
+def _record(table: Any, workspaces_table: Any, job: Mapping[str, Any], scope: WorkspaceScope | None,
+            resolution: dict[str, str]) -> dict[str, str]:
+    """Write the resolution's audit row before the job changes; the resolution that holds (a retry's own row)."""
+    fields = {'kind': AUDIT_KIND, **_record_fields(job, resolution)}
+    if scope is None:
+        return _put_once(table, {'pk': AUDIT_PK, 'sk': str(job.get('sk'))}, fields, resolution)
+    if workspaces_table is None:
+        raise ConfigurationError('Workspaces table not configured')
+    return _put_once(workspaces_table, _workspace_record_key(scope.ws, job), fields, resolution)
 
 
 def resolve_participants(table: Any, workspaces_table: Any, job_id: str, *, scope: WorkspaceScope | None,

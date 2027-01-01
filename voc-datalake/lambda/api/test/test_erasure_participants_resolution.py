@@ -177,6 +177,21 @@ class TestAWorkspacesJob:
         # The deployment's record partition holds nothing of a workspace's job.
         assert aggregates.get_item(Key={'pk': 'AUDIT#erasure_resolutions', 'sk': JOB}).get('Item') is None
 
+    def test_a_retry_whose_job_update_was_lost_goes_on_with_its_one_record(self, world, route):
+        """The record is keyed on the job, so a retry (its job update lost) or a second admin finds the row already
+        written and goes on with its resolution, never writing a second ``erasure_participants_resolved`` row."""
+        aggregates, workspaces = world
+        _job(aggregates, WS_A, finished_at='2026-12-30T10:00:00+00:00')
+        assert route(claims=ADMIN_A, ws=WS_A)[0] == 200
+        aggregates.update_item(Key={'pk': _partition(WS_A), 'sk': JOB}, UpdateExpression='REMOVE participants_resolution')
+
+        status, answer = route(claims=ADMIN_A, ws=WS_A, body={'reason': 'Another reason'})
+
+        assert status == 200, answer
+        [record] = _workspace_audit(workspaces, WS_A)
+        assert (record['sk'], answer['participants_resolution']['reason']) == (
+            f'2026-12-30T10:00:00+00:00#{JOB}', REASON)
+
     def test_the_deployments_job_of_the_same_id_is_not_the_workspaces(self, world, route):
         aggregates, workspaces = world
         _job(aggregates)
