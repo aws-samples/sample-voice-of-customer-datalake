@@ -129,10 +129,12 @@ _NAMES: Final = {'#pk': 'pk', '#sk': 'sk', '#ids': ID_FIELDS[0], '#cited': ID_FI
                  '#content': lineage_text.CONTENT_FIELD, '#analysis': lineage_text.ANALYSIS_FIELD,
                  '#quotes': QUOTES_FIELD}
 #: Both passes' filter: the rows that carry a list, or (8.00.00, Q5) whose text holds a citation, or (Q7) a persona's
-#: quotes (a hand-made persona's quote may name a review no list does).
+#: quotes (a hand-made persona's quote may name a review no list does), or (REVIEW-3 retention-01) an ``analysis``,
+#: whose steps ``text_cited_ids`` reads too: a map, which ``contains`` cannot search, so every row with one is read
+#: (a filter saves no read capacity: each row is read either way; it only spares the pass a row with nothing to check).
 _CARRIES_A_LIST: Final = ('attribute_exists(#ids) OR attribute_exists(#cited) OR attribute_exists(#requests) '
                           'OR attribute_exists(#updates) OR attribute_exists(#der.#requests) '
-                          'OR contains(#content, :cite) OR attribute_exists(#quotes)')
+                          'OR contains(#content, :cite) OR attribute_exists(#quotes) OR attribute_exists(#analysis)')
 _FILTER_VALUES: Final = {':cite': lineage_text.CITATION_START}
 
 

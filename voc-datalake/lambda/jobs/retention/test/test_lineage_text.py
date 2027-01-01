@@ -61,6 +61,18 @@ class TestAnOlderDocumentCitingInItsTextOnly:
         assert (deployment['content'], 'erased_evidence' in deployment) == (OLD_PRD, False)
         assert run['artifacts_marked'] == 1
 
+    def test_a_row_citing_only_in_an_analysis_step_is_reached(self, aws):
+        """REVIEW-3 retention-01: the filter read ``content`` alone, so a row listing nothing whose only citation is
+        in an ``analysis`` step (which ``text_cited_ids`` reads) never reached the pass."""
+        key = _document(aws, None, content='Checkout is slow.', analysis={'step1': 'Slow checkout [fb:f1] here.'})
+        _tombstone(aws, 'web', 'f1')
+
+        run = _deployment_pass(aws)
+
+        row = aws['projects'].get_item(Key=key)['Item']
+        assert (row['analysis'], row['erased_evidence']['count']) == ({'step1': 'Slow checkout here.'}, 1)
+        assert run['artifacts_marked'] == 1
+
     def test_a_text_citing_no_erased_review_is_left_alone(self, aws):
         key = _document(aws, None, content=OLD_PRD)
         _tombstone(aws, 'web', 'f9')
