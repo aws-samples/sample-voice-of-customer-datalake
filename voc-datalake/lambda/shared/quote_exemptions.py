@@ -23,7 +23,10 @@ from typing import Final
 
 __all__ = ['code_masked', 'in_code', 'is_ui_label']
 
-_FENCE: Final = re.compile(r'^ {0,3}(`{3,}|~{3,})')
+#: A fence's opening line: at any indentation, also after list markers (a fenced block in a nested list item sits 4
+#: or more spaces in, and Markdown still renders it as code; REVIEW-3 shared-misc-01). Its closing line is the same
+#: character, at least as many, at any indentation (``_fences_masked``).
+_FENCE: Final = re.compile(r'^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*(`{3,}|~{3,})')
 _INLINE_CODE: Final = re.compile(r'(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n).)+?)(?<!`)\1(?!`)', re.DOTALL)
 #: How far before a quotation's opening mark the words that make it a label are looked for.
 _LOOK_BEHIND: Final = 60
@@ -57,7 +60,7 @@ def _fences_masked(text: str, fill: str) -> str:
             closing = None if closing.fullmatch(line) else closing
         elif opening := _FENCE.match(line):
             fence = opening.group(1)
-            closing = re.compile(rf' {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}\s*')
+            closing = re.compile(rf'[ \t]*{re.escape(fence[0])}{{{len(fence)},}}\s*')
             lines[index] = _blanked(line, fill)
     return '\n'.join(lines)
 

@@ -24,6 +24,11 @@ def _checked(text):
     '~~~~\nerror = "The payment could not be processed, please try again"\n~~~~',
     '``` \nprint("an unclosed fence runs to the end of the document text")',
     'Inline code may span a line: `log("the payment could not be processed,\nplease try again now")`.',
+    # (REVIEW-3 shared-misc-01) a fence in a nested list item, 4 or more spaces in, and one on a list marker's line,
+    # each with a blank line inside (which ends an inline span: only the fence rule masks them)
+    '- Step one:\n  - Send:\n\n    ```json\n    {}\n\n    {"message": "The payment could not be processed, please '
+    'try again"}\n    ```',
+    '1. ```\n   x = 1\n\n   y = "the payment could not be processed, please try again"\n   ```',
 ])
 def test_a_quotation_in_code_is_not_read(text):
     assert _checked(text) == (text, 0)
@@ -31,6 +36,12 @@ def test_a_quotation_in_code_is_not_read(text):
 
 def test_a_fence_ends_at_its_closing_line_and_a_quotation_after_it_is_read():
     text = f'```\nx = "the payment could not be processed, try again"\n```\n\n{LONG} says a buyer.'
+    assert _checked(text) == (text.replace(LONG, f'{LONG} {ILLUSTRATIVE}'), 1)
+
+
+def test_a_nested_fence_ends_at_its_indented_closing_line_and_a_quotation_after_it_is_read():
+    text = (f'- Step:\n\n      ```\n      x = 1\n\n      y = "the payment could not be processed, try again"\n      ```\n\n'
+            f'{LONG} says a buyer.')
     assert _checked(text) == (text.replace(LONG, f'{LONG} {ILLUSTRATIVE}'), 1)
 
 

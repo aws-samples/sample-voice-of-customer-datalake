@@ -2,9 +2,10 @@
 docs/project-workspace.md → Lineage).
 
 A document cites a review as ``[fb:<id>]`` (shared/focus_group_documents.py ``CITATION``). Retention's lineage pass
-finds the artifacts that cite an erased review by the ids they list (``input_feedback_ids``, jobs/retention/lineage.py):
-it never reads their text. So a citation whose id the row does not list is one an erasure cannot reach, and a
-sentence the lineage route cannot trace to a review its document was written from. The generator keeps its text to
+finds the artifacts that cite an erased review by the ids they list (``input_feedback_ids``, jobs/retention/lineage.py)
+and, since Q5, by the citations in their text too (jobs/retention/lineage_text.py ``text_cited_ids``). A citation
+whose id the row does not list is still reached by an erasure, less directly, but it is a sentence the lineage route
+cannot trace to a review its document was written from. The generator keeps its text to
 its own list (shared/document_citations.py), a focus group to its cited reviews (``citable_ids``); ``lineage_of`` is
 the same rule for every other writer of a document's text, which may also bring a citation in:
 
