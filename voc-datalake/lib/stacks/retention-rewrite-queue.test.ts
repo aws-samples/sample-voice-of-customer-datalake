@@ -40,7 +40,7 @@ describe('the Silver rewrite queue', () => {
     const redrive = recordAt(queue, 'RedrivePolicy');
     expect([queue.VisibilityTimeout, redrive?.maxReceiveCount, refersTo(redrive?.deadLetterTargetArn, dlqId),
       'KmsMasterKeyId' in queue, 'KmsMasterKeyId' in dlq, dlq.MessageRetentionPeriod])
-      .toStrictEqual([5400, 3, true, true, true, 1_209_600]);
+      .toStrictEqual([5400, 5, true, true, true, 1_209_600]);
   });
 
   it('accepts TLS only, both queues', () => {

@@ -12,7 +12,10 @@
  *   names an item, its window and the changed fields, never a text).
  * - Its dead-letter queue takes a message after `MAX_RECEIVES` receives that raised (a try the rewrite cannot finish
  *   re-invokes the worker itself, silver_redaction.py, so only an error it does not catch comes back); alerting
- *   watches it (dlq-alarms.ts, slug `pii-silver-rewrite-dlq`), as it watches the other failure queues.
+ *   watches it (dlq-alarms.ts, slug `pii-silver-rewrite-dlq`), as it watches the other failure queues. Five, not three
+ *   (REVIEW-3 cdk-iam-01): a delivery the worker's concurrency throttles counts as a receive too (the worker's erasures
+ *   and daily window share it), and AWS's guidance for an SQS event source is five or more; a request is idempotent,
+ *   and one that still lands there is sent back by a DLQ redrive (docs/deployment.md → the alarm's row).
  * - Visibility: 6 × the worker's 15-minute timeout (AWS's guidance for an SQS event source, as the briefing and memory
  *   queues): a delivery is never redelivered while its invocation runs.
  * - One message an invocation, at most `MAX_CONCURRENCY` at a time: a rewrite is rare (a pending check that passes and
@@ -39,7 +42,7 @@ export const PII_SILVER_REWRITE_DLQ_BASE_NAME = 'voc-pii-silver-rewrite-dlq';
 export const PII_SILVER_REWRITE_DLQ_SLUG = 'pii-silver-rewrite-dlq';
 /** The worker's timeouts in the queue's visibility (AWS's guidance for an SQS event source). */
 const VISIBILITY_TIMEOUTS = 6;
-const MAX_RECEIVES = 3;
+const MAX_RECEIVES = 5;
 const MAX_CONCURRENCY = 2;
 
 /** A CMK-encrypted, TLS-only queue of the pair, destroyed with the stack. */

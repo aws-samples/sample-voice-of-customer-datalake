@@ -189,8 +189,8 @@ summary, an earlier text, a title edited since). A marked item records when it w
 `voc-retention`, which runs nothing but the rewrite from it: a message naming any other mode, or that is no JSON
 object, is refused, logged by its mode alone, counted on the retention runs' alarm (`RetentionRunFailed`, error type
 `QueuedModeRefused`) and dropped (`lambda/jobs/retention/rewrite_queue.py`). A delivery the worker fails on an error
-it does not catch returns to the queue; after three receives it goes to `voc-pii-silver-rewrite-dlq`, which alerting
-watches (`pii-silver-rewrite-dlq`). The worker's
+it does not catch returns to the queue; after five receives (a throttled delivery counts as one) it goes to
+`voc-pii-silver-rewrite-dlq`, which alerting watches (`pii-silver-rewrite-dlq`; a DLQ redrive sends it back). The worker's
 `pii_silver_rewrite` mode (`lambda/jobs/retention/silver_redaction.py`) then works through the item's folder, one try
 at a time:
 
