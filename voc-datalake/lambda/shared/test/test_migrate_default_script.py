@@ -1936,9 +1936,13 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'moves'),  # 3g3-c Option A: E1's step copies it
     ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
     ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
-    # (8.00.00) the engineering audit and (stream A2) the connections' audit under it, kept as every audit trail
-    ('voc-agents', 'AUDIT#engineering', 'audit', 'kept'),
-    ('voc-agents', 'AUDIT#engineering#connections', 'audit', 'kept'),
+    # (8.00.00) the engineering audit, (stream A2) the connections' audit under it and (stream A3) the engineering
+    # settings' history: M2's engineering-audit step copies them into default, the originals kept for good
+    ('voc-agents', 'AUDIT#engineering', 'engineering_audit', 'moves'),
+    ('voc-agents', 'AUDIT#engineering#connections', 'engineering_audit', 'moves'),
+    ('voc-agents', 'AUDIT#engineering#settings#engineering', 'engineering_audit', 'moves'),
+    ('voc-agents', 'AUDIT#engineering#settings#engineering_setup', 'engineering_audit', 'moves'),
+    ('voc-agents', 'AUDIT#delete', 'audit', 'kept'),   # every other audit row of voc-agents
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
 ])
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
@@ -2152,8 +2156,10 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
     forms move, or named with why it has no deployment row here; and every family that moves is one it registers, but
     the tokens (a token's own row gains its workspace at M3: no WS# form; the MCP tokens and, since 7.482.00, the
     participants', whose index rows are the participants' WS#{ws}#PARTICIPANTS and whose rows the delete's own
-    participant_tokens entry releases), and the engineering agents' (3g3-c Option A: default's delete sweeps them by a
-    Scan of voc-engineering and voc-agents by scope, 7.424.00 and 7.509.00, no registered family)."""
+    participant_tokens entry releases), the engineering agents' (3g3-c Option A: default's delete sweeps them by a
+    Scan of voc-engineering and voc-agents by scope, 7.424.00 and 7.509.00, no registered family), and (8.00.00, stream
+    A3) the deployment's engineering audit trails, whose copies are audit partitions of default that its delete keeps
+    (families.py's KEPT ``engineering_audit_pk`` and ``engineering_settings_history_pk``, the connections' audit)."""
     from jobs.workspace_delete.test import families as registry
 
     sweeps_source = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
@@ -2164,7 +2170,9 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
     # not moved (the feedback boards move since their M2 step, B5); (8.00.00, G177) the deployment's reviews pending
     # on a Bedrock outage block M2 until the hourly pass empties them (a BLOCKER form): a workspace's own are swept
     assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'enrichment_pending'}
-    assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering'}
+    assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering', 'engineering_audit'}
+    assert registry.FAMILIES['engineering_audit_pk'].startswith('KEPT: ')
+    assert registry.FAMILIES['engineering_settings_history_pk'].startswith('KEPT: ')
     # engineering's sweeps, which M1's placing it as moving rests on (3g3-c parts 3 and 4)
     assert "Sweep('engineering'" in sweeps_source
     assert "Sweep('engineering_agents'" in sweeps_source

@@ -16,7 +16,8 @@ morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIE
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
 ``engineering-settings`` (8.00.00: the hard cap, the roles' models and the Fable switch into default's
-``WS#{d}#SETTINGS#engineering``, its registry row first),
+``WS#{d}#SETTINGS#engineering``, its registry row first), ``engineering-audit`` (8.00.00, stream A3: the
+deployment's engineering audit trails in voc-agents into default's ``WS#{d}#AUDIT#engineering…``, the originals kept),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
 ``objects`` step's walk, ``ENGINEERING_PLAN``; the rules are migration_engineering_objects.py), ``projects`` and
 ``project_links`` (the projects' wave, P1: each row's project
@@ -107,7 +108,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
          participant-settings,participant-asks,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-settings,
-         engineering-objects,projects,
+         engineering-audit,engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,
          feature-boards,plugins,design-tools,radar-exa,memory-imports,import-processed} [--apply]
         [--prefix PREFIX]
@@ -1837,6 +1838,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # ``ENGINEERING#engineering`` (migration_copy.py ``_engineering_settings_listing``), which default's hard delete and
     # export read. Their ``LOG#`` history and the Kiro key's rows stay the deployment's.
     'engineering-settings': ('voc-agents', ('engineering_settings',)),
+    # (8.00.00, stream A3) The deployment's engineering audit trails in voc-agents (``AUDIT#engineering``, the
+    # repository connections' ``AUDIT#engineering#connections`` and the engineering settings' history
+    # ``AUDIT#engineering#settings#<which>``) as default's ``WS#{d}#AUDIT#engineering…``, each put only if new, as they
+    # are: default's export reads the connections' audit and the settings' history there (without the copy it would
+    # lack the rows written before the move, where the connections' older audit rows move with ``CONNECTIONS#default``).
+    # Listed nowhere (default's hard delete keeps them, as every audit partition of a workspace); the originals stay
+    # the deployment's for good.
+    'engineering-audit': ('voc-agents', ('engineering_audit',)),
     # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
     # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
@@ -3967,6 +3976,9 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     'model_picks': GONE_STOP,
     # (8.00.00) the engineering settings: put or updated by the Agents API, never deleted, so a gone source too
     'engineering_settings': GONE_STOP,
+    # (stream A3) the engineering audit trails: create-only, no role may remove one (the audit-row guard), so a gone
+    # source is a hand edit
+    'engineering_audit': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
     # lose their source by design (voc-lead, 01:18 (a)): a breaker that closes deletes its CIRCUIT# row

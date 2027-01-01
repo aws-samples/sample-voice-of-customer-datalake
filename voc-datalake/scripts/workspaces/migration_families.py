@@ -367,9 +367,16 @@ FORMS: Final[tuple[Form, ...]] = (
             'ISSUE_RUN#default', 'ISSUE_TRIAGE#default', personal=True),
     # (8.00.00) the deployment's engineering audit (``AUDIT#engineering``, shared/engineering_settings_view.py) and, since
     # stream A2, its repository connections' audit (``AUDIT#engineering#connections``, engineering/connectors/
-    # connections.py ``audit_partition``): create-only, kept where they are for good, as every other table's audit rows
-    # (an audit row names its actor); the connections' audit rows written before it are in ``CONNECTIONS#default`` and
-    # move with them, above
+    # connections.py ``audit_partition``) and, since stream A3, its engineering settings' history
+    # (``AUDIT#engineering#settings#<which>``, shared/engineering_settings_rows.py ``history_partition``): create-only;
+    # M2's ``engineering-audit`` step copies them into default's ``WS#{d}#AUDIT#engineering…`` (create-only), where
+    # default's export reads the connections' audit and the settings' history, as the connections' audit rows written
+    # before it move with ``CONNECTIONS#default``, above, and the engineering writes of default's scope go there after
+    # the move; the originals stay where they are for good, as every audit trail (the cleanup neither verifies nor
+    # deletes them: an audit row is never removed, lib/utils/audit-row-guard.ts)
+    *_forms('voc-agents', MOVES, 'engineering_audit', 'AUDIT#engineering', 'AUDIT#engineering#', personal=True),
+    # every other audit row of voc-agents: kept where it is for good, as every other table's (an audit row names its
+    # actor)
     *_forms('voc-agents', KEPT, 'audit', 'AUDIT#', personal=True),
     # the connect flow's single-use setup states: claimable 30 minutes, expired by their ttl a day after (github_apps.py
     # ``STATE_SECONDS``, ``STATE_TTL_SECONDS``); never copied
@@ -459,6 +466,8 @@ STEPPED: Final = frozenset({
     ('voc-engineering', 'engineering'), ('voc-agents', 'engineering'),
     # (8.00.00) the engineering settings a workspace has of its own (each copy's registry row put in default first)
     ('voc-agents', 'engineering_settings'),
+    # (8.00.00, stream A3) the deployment's engineering audit trails, copied into default's and kept where they are
+    ('voc-agents', 'engineering_audit'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)
     ('voc-projects', 'projects'), ('voc-participants', 'projects'),
