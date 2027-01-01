@@ -163,9 +163,9 @@ class BoardScope:
 
 def _company_domains(workspace: WorkspaceScope | None) -> list[str]:
     """The company domains a ``company`` board admits: the deployment's, or ``workspace``'s own (7.511.00). A
-    workspace's list is empty (the defaults) while it has no settings row of its own (the settings route still saves
-    the deployment's, shared/participants_settings.py), so meanwhile a ``company`` board there admits no board-pool
-    viewer (fail closed; an app-pool member sees every open board anyway)."""
+    workspace's list is empty (the defaults) until its admins save its own settings row (shared/participants_settings.py
+    ``settings_key``), so until then a ``company`` board there admits no board-pool viewer (fail closed; an app-pool
+    member sees every open board anyway)."""
     table = scoped_calls(engagement_config.participants_table(), workspace)
     return list(load_settings(table, workspace=workspace).get('company_domains', []))
 
