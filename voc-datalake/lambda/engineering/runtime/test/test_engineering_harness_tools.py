@@ -76,7 +76,8 @@ def test_a_file_whose_name_is_near_the_limit_is_written_and_nothing_is_left_besi
     """(8.00.00 fix: engineering-18) Its temporary name, ``.<name>.voc-<pid>``, ran past the file system's 255 bytes,
     so write_file and edit_file refused a legal name of about 244 bytes or more."""
     name = 'n' * 250 + '.txt'
-    assert Workspace(str(tmp_path)).write(name, 'long') == 4
+    written = Workspace(str(tmp_path)).write(name, 'long')
+    assert written == 4
     assert [path.name for path in tmp_path.iterdir()] == [name]
     assert (tmp_path / name).read_text() == 'long'
 

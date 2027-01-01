@@ -175,7 +175,8 @@ class TestTheDeploymentsErasure:
         _erase(aws, worker_context)
 
         after = _everything(engineering, 'default')
-        _, settings, connections = engineering_notes.admin_partitions('default')
+        # (the engineering settings' and the connections' partitions, named, not by their place in admin_partitions)
+        settings, connections = engineering_notes.setting_partition('default', 'engineering'), connections_pk('default')
         ci = engineering_notes.attestations_partition('default', LIVE)
         kept = {(settings, 'HARD_CAP'): ('hard_cap',), (settings, 'ROLE_MODELS'): ('model:fixer', 'by:coach'),
                 (settings, 'KIRO_KEY'): ('set', 'last4'), (settings, 'JUDGEMENT_FABLE'): ('on', 'by'),
