@@ -3,7 +3,8 @@
 Rows in the ``voc-engineering`` table, one partition per scope: the workspace, the connection (``''`` for the shared
 skill every connection's agents fall back to) and the agent role::
 
-    WS#<ws>#SKILL#<connection>#<role> / HEAD                       versions (the counter), current_version
+    WS#<ws>#SKILL#<connection>#<role> / HEAD                       versions (the counter), current_version,
+                                                                   seeded_version (a template seed's number)
     WS#<ws>#SKILL#<connection>#<role> / VER#<version:06d>          a version: its record, diff, why, status, who
     WS#<ws>#SKILL#<connection>#<role> / RUN#<run>#<failure>        the coach's one proposal for a run's failure
     WS#<ws>#AUDIT#engineering#skill#<connection>#<role>
@@ -60,7 +61,10 @@ those written before it stay in the scope's partition (no migration, D1), and th
   names how it was made
   (``provenance``: ``template``, ``person``, ``coach``, ``rollback`` or ``promotion``, and a template's
   ``template_version``), additive attributes a version written before reads as ``person`` and 0. The coach proposes only on a
-  version the store holds, so a role's first is a person's: this seed, or one they write.
+  version the store holds, so a role's first is a person's: this seed, or one they write. Since 8.00.00 (REVIEW-3)
+  a seed takes its number in its own transaction (``_seed_number``: the counter only while unchanged since read, no
+  version row below it, ``seeded_version`` set), so a failed seed spends nothing, and a shared version whose number was
+  taken before a seed's, still unwritten, is refused (``_after_any_seed``).
 - **Read**: ``current`` is the connection's own current version, else the shared skill's, else None (the role runs
   on its shipped skill, which the harness still reads from the image, not from this store); ``versions`` pages through a scope's history. A connection's versions are
   read only as the connection is (the routes check that access; this store does not). The administrators' reads
@@ -125,6 +129,9 @@ MAX_ITEM_BYTES: Final = 256 * 1024
 MAX_PAGE: Final = 100
 #: The highest version number a key holds (``VER#<version:06d>``, sorted as text).
 MAX_VERSION: Final = 999_999
+#: The numbers a template seed still seeds over when none has a version row (each checked in its transaction):
+#: spent by failed proposals, or by a failed seed before 8.00.00, which took its number ahead of its transaction.
+MAX_SEED_GAP: Final = 20
 
 
 class SkillNotFound(SkillError):
@@ -681,6 +688,34 @@ class SkillStore(RoleStore):
             ExpressionAttributeValues={':one': {'N': '1'}}, ReturnValues='UPDATED_NEW')
         return int(counted['Attributes']['versions']['N'])
 
+    def _seed_number(self, ws: str, connection: str, role: str) -> tuple[int, list[dict[str, Any]]]:
+        """(REVIEW-3 engineering-02) A template seed's number and the items that take it in the seed's own
+        transaction: the counter, as read, set to the next number (and ``seeded_version``) only while nobody has
+        taken one since, and no version row under any lower number. A seed whose transaction fails spends nothing; a
+        counter some failed write left with no row is seeded over (the first ``ADD`` a failed seed spent blocked
+        every later seed)."""
+        head = self._key(ws, connection, role, HEAD)
+        taken = _number((get_row(self.client, self.table, head) or {}).get('versions'))
+        if taken > MAX_SEED_GAP:
+            raise SkillConflict(f'the {role} skill has {taken} version numbers taken: it is not seeded')
+        version = taken + 1
+        values = {':v': {'N': str(version)}, **({':taken': {'N': str(taken)}} if taken else {})}
+        take = {'Update': {'TableName': self.table, 'Key': head, 'ExpressionAttributeValues': values,
+                           'UpdateExpression': 'SET versions = :v, seeded_version = :v',
+                           'ConditionExpression': 'versions = :taken' if taken else 'attribute_not_exists(versions)'}}
+        unwritten = [{'ConditionCheck': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)',
+                                         'Key': self._key(ws, connection, role, f'VER#{number:06d}')}}
+                     for number in range(1, version)]
+        return version, [take, *unwritten]
+
+    def _after_any_seed(self, ws: str, role: str, version: int) -> dict[str, Any]:
+        """A shared version's check that no template seed took a higher number meanwhile: a seed writes only as the
+        skill's first version, so a proposal whose number was taken before it, still unwritten, is refused."""
+        return {'ConditionCheck': {
+            'TableName': self.table, 'Key': self._key(ws, SHARED, role, HEAD),
+            'ConditionExpression': 'attribute_not_exists(seeded_version) OR seeded_version < :v',
+            'ExpressionAttributeValues': {':v': {'N': str(version)}}}}
+
     def _item(self, ws: str, connection: str, skill: Skill, *, status: str, base: SkillRef | None, reason: Reason,
               benchmark: Benchmark, change: SkillDiff, line: str, by: Actor, restores: int = 0,
               made: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -756,7 +791,7 @@ class SkillStore(RoleStore):
                  promoted_from: SkillRef | None = None, expected_case: str = '',
                  made_with: MadeWith | None = None, template_version: int = 0, first_only: bool = False) -> Proposed:
         """A proposed version under the next number; with ``first_only`` (a template seed) only as the first, so two
-        seeds at once leave one version (the other's number is spent, nothing written: ``SkillConflict``)."""
+        seeds at once leave one version (the other writes nothing: ``SkillConflict``; ``_seed_number``)."""
         _pk(ws, connection, role)
         guard = self._coach_guard(ws, connection, role, proposer, reason) if proposer.kind == 'agent' else None
         if not connection and reason.from_a_run:
@@ -777,9 +812,11 @@ class SkillStore(RoleStore):
         line = summary(role, 'proposed', _label(base, connection) if base else '', 'v?', change, scope=connection)
         self._item(ws, connection, Skill(role, 999_999, content), status=PROPOSED, base=base, reason=reason,
                    benchmark=benchmark, change=change, line=line, by=proposer, made=made)   # the size, before a number
-        version = self._next_version(ws, connection, role)
-        if first_only and version != 1:
-            raise SkillConflict(f'the {role} skill was seeded meanwhile: it has a version already')
+        if first_only:
+            version, taking = self._seed_number(ws, connection, role)
+        else:
+            version = self._next_version(ws, connection, role)
+            taking = [] if connection else [self._after_any_seed(ws, role, version)]
         skill = Skill(role, version, content)
         line = summary(role, 'proposed', _label(base, connection) if base else '',
                        _label(SkillRef(connection, version), connection), change, scope=connection)
@@ -793,9 +830,13 @@ class SkillStore(RoleStore):
                               'event': {'S': PROMOTED_FROM}, 'by': {'S': proposer.id}, 'at': {'S': self.now().isoformat()},
                               'version': {'N': str(version)}, 'source_connection': {'S': promoted_from.connection},
                               'source_version': {'N': str(promoted_from.version)}}, self.table))
+        puts.extend(taking)
         try:
             self.client.transact_write_items(TransactItems=puts)
         except ClientError as exc:
+            seeded = range(0 if first_only else len(puts) - len(taking), len(puts))
+            if any(is_key_collision(exc, put_index=i) for i in seeded):
+                raise SkillConflict(f'the {role} skill was seeded meanwhile: it has a version already') from exc
             if is_key_collision(exc, put_index=0):
                 raise SkillConflict(f'version {version} already has a row: the counter is behind') from exc
             if guard is not None and is_key_collision(exc, put_index=1):

@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from botocore.exceptions import ClientError
 
 from engineering.board.test.table import TABLE
 from engineering.knowledge.store import Actor
 from engineering.runtime.harness.skills import SKILLS
 from engineering.skills.actions import SkillActions
 from engineering.skills.model import Reason
-from engineering.skills.store import SHARED, SkillForbidden, SkillStore
+from engineering.skills.store import HEAD, SHARED, SkillConflict, SkillForbidden, SkillStore
 from engineering.skills.templates import TemplateSkill
 from engineering.skills.test.fixtures import skill_store, stricter
 from engineering.skills.views import SkillViews, template_view
@@ -89,3 +90,56 @@ def test_an_administrators_skills_visit_seeds_a_role_with_no_history(store: Skil
     assert seeded['version'] == 1
     assert actions.seed_template('mapper') is None
     assert actions.seed_template('coach') is None
+
+
+def _throttled(operation: str) -> ClientError:
+    return ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow down'}}, operation)
+
+
+def test_a_seed_whose_transaction_failed_spends_no_number_and_the_next_visit_seeds(
+        store: SkillStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(8.00.00 fix: REVIEW-3 engineering-02) The seed's ``ADD`` spent number 1 before its transaction: a throttled
+    transaction left ``versions = 1`` with no ``VER#000001``, and every later seed got 2, 3, … and was refused."""
+    real = store.client.transact_write_items
+
+    def throttled(**_kwargs: object) -> None:
+        raise _throttled('TransactWriteItems')
+
+    monkeypatch.setattr(store.client, 'transact_write_items', throttled)
+    with pytest.raises(ClientError):
+        store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN)
+    monkeypatch.setattr(store.client, 'transact_write_items', real)
+    seeded = store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN)
+    assert seeded is not None
+    assert (seeded.version.version, seeded.version.status) == (1, 'accepted')
+
+
+def test_a_counter_a_failed_seed_left_with_no_row_is_seeded_over(store: SkillStore) -> None:
+    """(REVIEW-3 engineering-02) A seed of the release before took ``versions = 1`` and wrote no row."""
+    store.client.update_item(TableName=TABLE, Key=store._key(WS, SHARED, 'fixer', HEAD),
+                             UpdateExpression='ADD versions :one', ExpressionAttributeValues={':one': {'N': '1'}})
+    seeded = store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN)
+    assert seeded is not None
+    assert (seeded.version.version, seeded.version.status) == (2, 'accepted')
+    assert [(line.version, line.status) for line in store.lines(WS, SHARED, 'fixer').lines] == [(2, 'accepted')]
+
+
+def test_a_persons_version_whose_number_was_taken_before_a_seed_is_refused_after_it(
+        store: SkillStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """(REVIEW-3 engineering-02) A seed writes only as the shared skill's first version: a person's proposal that took
+    number 1 and had not written it yet when the seed took 2 is refused, so the history holds the seed alone."""
+    take = SkillStore._next_version
+
+    def taken_then_seeded(self: SkillStore, ws: str, connection: str, role: str) -> int:
+        number = take(self, ws, connection, role)
+        assert self.seed_from_template(ws, role, FIXER, by=ADMIN) is not None
+        return number
+
+    monkeypatch.setattr(SkillStore, '_next_version', taken_then_seeded)
+    with pytest.raises(SkillConflict, match='seeded meanwhile'):
+        store.propose_version(WS, SHARED, 'fixer', stricter(), proposer=ADMIN, reason=Reason(comment='x'), base=None)
+    monkeypatch.undo()
+    assert [(line.version, line.status) for line in store.lines(WS, SHARED, 'fixer').lines] == [(2, 'accepted')]
+    later = store.propose_version(WS, SHARED, 'fixer', stricter(), proposer=ADMIN, reason=Reason(comment='y'),
+                                  base=store.resolved(WS, SHARED, 'fixer'))
+    assert later.version.version == 3
