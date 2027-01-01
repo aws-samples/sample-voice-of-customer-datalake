@@ -245,7 +245,7 @@ def _agent_partition(agent_id: str, workspace: WorkspaceScope | None) -> str:
     return f'AGENT#{agent_id}' if workspace is None else agent_pk(workspace, agent_id)
 
 
-def agent_history_partition(agent_id: str, workspace: WorkspaceScope | None) -> str:
+def agent_history_partition(agent_id: str, *, workspace: WorkspaceScope | None) -> str:
     """(8.00.00, stream A4) The agent's pause and resume history's audit partition: ``AUDIT#agent#{id}``, or the
     workspace's (shared/ws_repo.py ``agent_history_pk``)."""
     if workspace is not None:
@@ -999,7 +999,7 @@ PAUSE_MOVED: Final = 'the automation changed since you read it: read it again'
 def agent_log_key(agent_id: str, at: datetime, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A create-only history row of the agent (``LOG#<at, to the microsecond>#<n>``: in the order they were made, and
     two changes at one instant never share a key), in the agent's history partition (``agent_history_partition``)."""
-    return {'pk': agent_history_partition(agent_id, workspace),
+    return {'pk': agent_history_partition(agent_id, workspace=workspace),
             'sk': f'LOG#{at.astimezone(UTC).isoformat(timespec="microseconds")}#{secrets.token_hex(4)}'}
 
 

@@ -20,9 +20,9 @@ FAMILY = 'agent_audit'
 AGENT = 'ag_0123456789ab'
 AT = '2026-12-01T09:00:00.000000+00:00'
 #: Two history rows of one agent, as ``set_paused`` puts them since 8.00.00.
-HISTORY = [{'pk': agent_history_partition(AGENT, None), 'sk': f'LOG#{AT}#a1b2c3d4', 'event': 'paused',
+HISTORY = [{'pk': agent_history_partition(AGENT, workspace=None), 'sk': f'LOG#{AT}#a1b2c3d4', 'event': 'paused',
             'by': 'sub-admin', 'at': AT, 'via': 'route'},
-           {'pk': agent_history_partition(AGENT, None), 'sk': f'LOG#{AT}#e5f6a7b8', 'event': 'resumed',
+           {'pk': agent_history_partition(AGENT, workspace=None), 'sk': f'LOG#{AT}#e5f6a7b8', 'event': 'resumed',
             'by': 'sub-admin', 'at': AT, 'via': 'disabled'}]
 #: Another audit row of voc-agents: kept where it is, never this family's.
 LEFT = [{'pk': 'AUDIT#delete', 'sk': f'{AT}#x', 'what': 'agent'}]

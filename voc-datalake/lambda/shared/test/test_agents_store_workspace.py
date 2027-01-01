@@ -465,7 +465,7 @@ class TestTheRegistryOfWorkspacesWithAnAgentOn:
             with patch.object(agents_on, 'mark_on', side_effect=failing), pytest.raises(ServiceError):
                 store.set_paused(env.agents, agent['agent_id'], False, by='s', username='s', now=NOW, workspace=A)
             assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('paused') is True
-            partition = store.agent_history_partition(agent['agent_id'], A)
+            partition = store.agent_history_partition(agent['agent_id'], workspace=A)
             history = env.agents.query(KeyConditionExpression='pk = :p AND begins_with(sk, :log)',
                                        ExpressionAttributeValues={':p': partition, ':log': 'LOG#'})['Items']
             assert [row['event'] for row in history] == ['paused']
