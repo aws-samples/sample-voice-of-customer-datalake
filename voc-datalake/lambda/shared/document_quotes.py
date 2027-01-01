@@ -24,19 +24,29 @@ The evidence is the reviews as stored, so under the source's policy (shared/sour
 redacted text, and a quotation holding words the redaction removed is not found, so it is never attributed to a
 review. ``check_quotes`` counts what it saw (``QuoteCounts``), which the methodology block stores (``with_quote_counts``).
 
+**A revision** (Revise from comments, shared/document_revision.py; 8.00.00, Q2) writes model text into an existing
+version, so its quotations are checked the same way against the reviews its prompt held (``review_evidence``), with
+one difference: a quotation the version it revised already held (``carried_quotes``, the same words) is the earlier
+version's, not the revision's, and keeps its mark or the citation that followed it (restored when a change dropped
+it), never judged again (``QuoteCounts.carried``). Each change is checked in its line's context
+(``checked_changes``, so the proposal a person reviews carries the marks), and the revised document as a whole for its
+counts (``checked_revision``). The document row stores no language, so a revision's mark is in the language of the
+marks the version already holds (``marker_language``; English when it holds none).
+
 Pure functions, no AWS.
 """
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.feedback import REVIEW_BLOCK_MARKER
 from shared.review_quotes import WORD
 
-__all__ = ['checked_document', 'quote_evidence', 'received_quote_evidence', 'with_quote_counts']
+__all__ = ['checked_changes', 'checked_document', 'checked_revision', 'marker_language', 'quote_evidence',
+           'received_quote_evidence', 'review_evidence', 'with_quote_counts']
 
 MIN_QUOTE_WORDS: Final = 6
 MIN_CJK_CHARS: Final = 12
@@ -59,6 +69,8 @@ _QUOTATION: Final = re.compile(
 _ELISION: Final = re.compile(r'\[\s*(?:\.{3}|…)\s*\]|\(\s*(?:\.{3}|…)\s*\)|\.{3}|…')
 _CJK: Final = re.compile(r'[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]')
 _CITATION: Final = re.compile(r'\[fb:[^\]\s]{1,256}\]')
+#: A citation right after a closing mark (where ``check_quotes`` puts one; a space allowed).
+_FOLLOWING_CITATION: Final = re.compile(r' ?(\[fb:([^\]\s]{1,256})\])')
 _REVIEW_HEAD: Final = re.compile(rf'^{re.escape(REVIEW_BLOCK_MARKER)}(\d+)\s*$', re.MULTILINE)
 #: The lines of a review block that hold the customer's words (shared/feedback.py ``format_feedback_for_llm``), and
 #: the lines that end them (the enrichment's own words).
@@ -103,6 +115,12 @@ def quote_evidence(feedback_context: str, review_ids: Sequence[str], writer_cont
     return evidence
 
 
+def review_evidence(reviews: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
+    """``(feedback_id, text)`` pairs of the reviews a prompt held as the evidence ``check_quotes`` compares with (their
+    words normalised; a review with no words left out)."""
+    return [(feedback_id, words) for feedback_id, text in reviews if (words := normalised(text))]
+
+
 def received_quote_evidence(value: Any) -> list[tuple[str, str]] | None:
     """Stashed evidence read back: its well-formed pairs, or None when there is no list (an execution gathered before
     8.00.00's Q1 stashed none: its quotations are left unchecked rather than all marked)."""
@@ -119,9 +137,21 @@ class QuoteCounts:
     checked: int = 0
     verbatim: int = 0
     illustrative: int = 0
+    #: A revision's: quotations kept from the version it revised (None for a generated document's check).
+    carried: int | None = None
 
     def as_block(self) -> dict[str, int]:
-        return {'checked': self.checked, 'verbatim': self.verbatim, 'illustrative': self.illustrative}
+        block = {'checked': self.checked, 'verbatim': self.verbatim, 'illustrative': self.illustrative}
+        return block if self.carried is None else {**block, 'carried': self.carried}
+
+
+@dataclass(frozen=True)
+class Carried:
+    """How the version a revision revised left one of its quotations: marked illustrative, or followed by a
+    citation (``[fb:<id>]``, '' for none)."""
+
+    illustrative: bool = False
+    citation: str = ''
 
 
 def _is_quotation(body: str) -> bool:
@@ -164,31 +194,91 @@ def _citation_to_add(ids: Sequence[str], allowed: Collection[str], line_rest: st
     return f'[fb:{cited[0]}]'
 
 
-def check_quotes(text: str, evidence: Sequence[tuple[str, str]], allowed: Collection[str],
-                 language: str | None = None, counts: QuoteCounts | None = None) -> str:
-    """``text`` with each quotation checked (the module docstring): a verbatim one attributed, any other marked
-    illustrative; ``counts``, when given, adds what it saw."""
-    tally = counts if counts is not None else QuoteCounts()
-    marker = _marker(language)
-    parts: list[str] = []
-    end = 0
+@dataclass(frozen=True)
+class _Quotation:
+    """One quotation of a text: where its closing mark ends, its words, the rest of its line and whether the line is
+    a heading."""
+
+    end: int
+    body: str
+    line_rest: str
+    heading: bool
+
+
+def _quotations(text: str, head: str = '', tail: str = '') -> Iterator[_Quotation]:
+    """``text``'s quotations in order; ``head`` and ``tail`` are the rest of its first and last lines when ``text``
+    is a piece of a line (a revision's change)."""
     for match in _QUOTATION.finditer(text):
         body = next(group for group in match.groups() if group is not None)
         if not _is_quotation(body):
             continue
-        tally.checked += 1
         line_end = text.find('\n', match.end())
-        line_rest = text[match.end():line_end if line_end >= 0 else len(text)]
-        ids = _sources(body, evidence)
-        if ids is not None:
-            tally.verbatim += 1
-            line_start = text.rfind('\n', 0, match.start()) + 1
-            added = _citation_to_add(ids, allowed, line_rest, text[line_start:].startswith('#'))
+        line_rest = text[match.end():line_end] if line_end >= 0 else text[match.end():] + tail
+        line_start = text.rfind('\n', 0, match.start()) + 1
+        line = text[line_start:] if line_start else head + text
+        yield _Quotation(match.end(), body, line_rest, line.startswith('#'))
+
+
+def _carried_key(body: str) -> str:
+    return normalised(_CITATION.sub('', body))
+
+
+def carried_quotes(previous: str) -> dict[str, Carried]:
+    """The quotations of the version a revision revised, by their words (``_carried_key``): how each was left."""
+    states: dict[str, Carried] = {}
+    for quotation in _quotations(previous):
+        cited = _FOLLOWING_CITATION.match(quotation.line_rest)
+        states.setdefault(_carried_key(quotation.body),
+                          Carried(_already_marked(quotation.line_rest), cited.group(1) if cited else ''))
+    return states
+
+
+def _restored(state: Carried, quotation: _Quotation, allowed: Collection[str], marker: str) -> str:
+    """What a carried quotation gets back: the mark or the citation the earlier version gave it, when a change
+    dropped it (a citation only of a review the document still lists, never in a heading)."""
+    if state.illustrative:
+        return '' if _already_marked(quotation.line_rest) else f' {marker}'
+    cited = _FOLLOWING_CITATION.fullmatch(state.citation)
+    if cited is None or quotation.heading or cited.group(2) not in allowed or state.citation in quotation.line_rest:
+        return ''
+    return state.citation
+
+
+def _judged(quotation: _Quotation, evidence: Sequence[tuple[str, str]], allowed: Collection[str], marker: str,
+            tally: QuoteCounts) -> str:
+    """What a quotation of the text's own gets (counted in ``tally``): its review's citation when verbatim, else the
+    illustrative mark (none when already marked)."""
+    ids = _sources(quotation.body, evidence)
+    if ids is not None:
+        tally.verbatim += 1
+        return _citation_to_add(ids, allowed, quotation.line_rest, quotation.heading)
+    tally.illustrative += 1
+    return '' if _already_marked(quotation.line_rest) else f' {marker}'
+
+
+def check_quotes(text: str, evidence: Sequence[tuple[str, str]], allowed: Collection[str],
+                 language: str | None = None, counts: QuoteCounts | None = None, *,
+                 carried: Mapping[str, Carried] | None = None, context: tuple[str, str] = ('', '')) -> str:
+    """``text`` with each quotation checked (the module docstring): a verbatim one attributed, any other marked
+    illustrative; ``counts``, when given, adds what it saw. A revision's check passes ``carried`` (the quotations of
+    the version it revised, kept as they were) and, for one change, ``context`` (the rest of its first and last
+    lines)."""
+    tally = counts if counts is not None else QuoteCounts()
+    if carried is not None and tally.carried is None:
+        tally.carried = 0
+    marker = _marker(language)
+    parts: list[str] = []
+    end = 0
+    for quotation in _quotations(text, *context):
+        tally.checked += 1
+        state = carried.get(_carried_key(quotation.body)) if carried is not None else None
+        if state is not None:
+            tally.carried = (tally.carried or 0) + 1
+            added = _restored(state, quotation, allowed, marker)
         else:
-            tally.illustrative += 1
-            added = '' if _already_marked(line_rest) else f' {marker}'
-        parts += [text[end:match.end()], added]
-        end = match.end()
+            added = _judged(quotation, evidence, allowed, marker, tally)
+        parts += [text[end:quotation.end], added]
+        end = quotation.end
     parts.append(text[end:])
     return ''.join(parts)
 
@@ -202,6 +292,43 @@ def checked_document(content: str, analysis: Mapping[str, Any], evidence: Sequen
     sections = {key: check_quotes(value, evidence, allowed, language) if isinstance(value, str) else value
                 for key, value in analysis.items()}
     return checked, sections, counts
+
+
+def marker_language(text: str) -> str | None:
+    """The language of the first illustrative mark ``text`` holds (a version's, which a revision's marks follow),
+    None when it holds none."""
+    found = [(at, language) for language, marker in ILLUSTRATIVE_MARKERS.items() if (at := text.find(marker)) >= 0]
+    return min(found)[1] if found else None
+
+
+def _line_context(text: str, start: int, end: int) -> tuple[str, str]:
+    """The rest of the line before ``start`` and after ``end`` in ``text``."""
+    line_end = text.find('\n', end)
+    return text[text.rfind('\n', 0, start) + 1:start], text[end:line_end if line_end >= 0 else len(text)]
+
+
+def checked_changes(previous: str, changes: Sequence[Mapping[str, Any]], evidence: Sequence[tuple[str, str]],
+                    allowed: Collection[str], language: str | None = None) -> list[dict[str, Any]]:
+    """A revision's grounded changes (each ``before`` occurs once in ``previous``) with the quotations of each
+    ``after`` checked in its line's context: a new one attributed or marked illustrative, a carried one as the earlier
+    version left it."""
+    carried = carried_quotes(previous)
+    checked = []
+    for change in changes:
+        start = previous.find(str(change['before']))
+        context = _line_context(previous, start, start + len(str(change['before']))) if start >= 0 else ('', '')
+        checked.append({**change, 'after': check_quotes(str(change['after']), evidence, allowed, language,
+                                                        carried=carried, context=context)})
+    return checked
+
+
+def checked_revision(previous: str, revised: str, evidence: Sequence[tuple[str, str]], allowed: Collection[str],
+                     language: str | None = None) -> tuple[str, QuoteCounts]:
+    """The revised document with every quotation checked as ``checked_changes`` does (it holds no change that did
+    not go through it, so this adds only what a change's context hid), and its counts: ``carried`` the quotations
+    ``previous`` held, ``verbatim`` and ``illustrative`` the revision's own."""
+    counts = QuoteCounts()
+    return check_quotes(revised, evidence, allowed, language, counts, carried=carried_quotes(previous)), counts
 
 
 def with_quote_counts(block: Mapping[str, Any], counts: QuoteCounts | None) -> dict[str, Any]:

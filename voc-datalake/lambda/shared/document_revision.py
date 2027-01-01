@@ -44,6 +44,12 @@ when the document with its open threads alone, or with no thread at all, passes 
 free-text ``heading`` that reads like one (screened here, where it reaches the prompt), so a
 reviewer behind a link cannot steer the rewrite.
 
+**Quotations** (8.00.00, Q2; TENETS.md tenet 2). A PR/FAQ's or PRD's changes are checked like a generated
+document's (shared/document_quotes.py): a quotation a change writes is attributed when it is found word for word in
+the evidence reviews the prompt held (``shown_reviews``), else marked illustrative; one the revised version already
+held keeps its mark or its citation. A proposal's changes carry the marks; an applied version's ``methodology`` block
+records ``quotes: {checked, verbatim, illustrative, carried}``.
+
 **Provenance of the AI** (D4). Every pass's result names the model that answered
 (``ConverseResult.model_id``; the surface's model only when a stand-in reports none) and
 ``REVISE_PROMPT_VERSION`` (``model_id``, ``prompt_version``). The version an applied pass writes
@@ -69,6 +75,13 @@ from shared import document_comments as comments
 from shared.assist_jobs import COMPLETED
 from shared.converse import ConverseResult, answering_model, converse_detailed
 from shared.document_history import require_series_head, revise_document
+from shared.document_quotes import (
+    checked_changes,
+    checked_revision,
+    marker_language,
+    review_evidence,
+    with_quote_counts,
+)
 from shared.document_review import SURFACE, TYPE_LABELS
 from shared.document_series import collapse, plain_text, series_of
 from shared.exceptions import ConflictError, ValidationError
@@ -225,14 +238,18 @@ def read_evidence(feedback_table: Any, document: Mapping[str, Any], scope_config
     return found
 
 
+def _evidence_text(item: Mapping[str, Any]) -> str:
+    """A review's text as the prompt holds it: collapsed, clipped, ``WITHHELD`` when instruction-shaped."""
+    text = collapse(str(item.get('original_text') or item.get('text') or ''))[:MAX_EVIDENCE_TEXT_CHARS]
+    return WITHHELD if text and injection_findings(text) else text
+
+
 def _evidence_block(items: Sequence[Mapping[str, Any]]) -> str:
     lines = []
     for item in items:
-        text = collapse(str(item.get('original_text') or item.get('text') or ''))[:MAX_EVIDENCE_TEXT_CHARS]
+        text = _evidence_text(item)
         if not text:
             continue
-        if injection_findings(text):
-            text = WITHHELD
         date = str(item.get('source_created_at') or '')[:10]
         lines.append(f'- [{item.get("feedback_id")}] ({item.get("source_platform") or "unknown"}, {date or "n/a"}, '
                      f'{item.get("sentiment_label") or "unknown"}): {text}')
@@ -495,12 +512,16 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
     if outcome == OUTCOME_RECOMMENDATIONS:
         return result(outcome, document, recommendations, [], 0, model_id=model_id)
     changes, dropped = ground_changes(answer, markdown, refs, citable=citable_ids(document))
+    quoting = _quoting(document, document_type, shown_reviews(evidence, fitted))
+    if quoting is not None:
+        changes = checked_changes(markdown, changes, *quoting)
     if outcome == OUTCOME_PROPOSAL:
         return result(outcome, document, recommendations, changes, dropped, model_id=model_id)
     if not changes:
         return result(OUTCOME_RECOMMENDATIONS, document, recommendations, [], dropped, model_id=model_id)
     answered = list(dict.fromkeys(tid for change in changes for tid in change['thread_ids']))
-    item = revise_document(table, project_id, dict(document), apply_changes(markdown, changes), revise_id=revise_id,
+    source, revised = _revised(document, markdown, apply_changes(markdown, changes), quoting)
+    item = revise_document(table, project_id, source, revised, revise_id=revise_id,
                            now=now_iso(), actor=dict(actor), llm_metadata=pass_llm_metadata(model_id),
                            workspace=workspace, requester_mode=requester_mode)
     version = int(item['version'])
@@ -511,6 +532,40 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
     return result(outcome, document, recommendations, changes, dropped, model_id=model_id,
                    applied_version={'document_id': str(item['document_id']), 'version': version},
                    addressed=marked)
+
+
+def shown_reviews(evidence: Sequence[Mapping[str, Any]], fitted: FittedPrompt) -> list[Mapping[str, Any]]:
+    """The evidence reviews ``fitted``'s prompt held (``fit_prompt`` leaves them out from the last)."""
+    return list(evidence[:len(evidence) - fitted.reviews_left_out])
+
+
+#: What a revision's quotations are checked with: the reviews' evidence, the ids a citation may name, the language.
+_Quoting = tuple[list[tuple[str, str]], list[str], str | None]
+
+
+def _quoting(document: Mapping[str, Any], document_type: str, shown: Sequence[Mapping[str, Any]]) -> _Quoting | None:
+    """The quotation check of a PR/FAQ's or PRD's revision (None for any other type): the reviews the prompt held
+    as its text showed them (a withheld one is no evidence), the document's own review ids, its marks' language."""
+    if document_type not in TYPE_LABELS:
+        return None
+    evidence = review_evidence((str(item.get('feedback_id') or ''), text) for item in shown
+                               if (text := _evidence_text(item)) != WITHHELD)
+    allowed = received_input_feedback_ids(document.get('input_feedback_ids')) or []
+    return evidence, list(allowed), marker_language(str(document.get('content') or ''))
+
+
+def _revised(document: Mapping[str, Any], markdown: str, revised: str,
+             quoting: _Quoting | None) -> tuple[dict[str, Any], str]:
+    """The version's source row and text: with its quotations checked and counted on its methodology block (one
+    was recorded) when ``quoting``."""
+    source = dict(document)
+    if quoting is None:
+        return source, revised
+    revised, counts = checked_revision(markdown, revised, *quoting)
+    block = document.get('methodology')
+    if isinstance(block, Mapping) and block:
+        source['methodology'] = with_quote_counts(block, counts)
+    return source, revised
 
 
 def _mark_best_effort(table: Any, threads: Sequence[Mapping[str, Any]], entry: Mapping[str, Any], *,
