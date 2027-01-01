@@ -14,6 +14,7 @@ import type { Template } from 'aws-cdk-lib/assertions';
 
 import { actionsWithPrefix, apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { corePolicyStatementsOf } from '../test-support/core-held-policies';
 import {
   DEFAULT_GUARD_READ_CONDITION, IamPolicySchema, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION,
   statementActions,
@@ -106,10 +107,14 @@ describe('voc-settings-api resolves the workspace of a request', () => {
   });
 
   it('writes nothing in voc-workspaces from its own policy, and reads only the workspaces\' listing there', () => {
-    // (8.00.00, review retention-06 #1) PUT /settings/retention-windows asks whether any workspace exists.
+    // (8.00.00, review retention-06 #1) PUT /settings/retention-windows asks whether any workspace exists: one Query
+    // of the listing partition, in the role's VocCoreStack policy (the inline policy is at its 70% size check).
     const own = policyStatementsOf(api(), 'SettingsLambdaRole')
       .filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(own.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:Query'],
-      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } }]]);
+    expect(own).toStrictEqual([]);
+    const listing = corePolicyStatementsOf(api(), 'SettingsLambdaRole', ['SettingsApiCorePolicy'])
+      .filter((statement) => statement.Sid === 'QueryWorkspaceListing');
+    expect(listing.map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([[
+      ['dynamodb:Query'], { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } }]]);
   });
 });

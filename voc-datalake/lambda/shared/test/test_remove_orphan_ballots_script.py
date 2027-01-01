@@ -131,7 +131,7 @@ REFUSED_ARGVS: list[list[str]] = [
     ['--workspace', WS, '--apply', '--operator', 'ops-role']]
 
 
-def refused_before_any_read(script: Any, argv: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+def assert_refused_before_any_read(script: Any, argv: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     """``argv`` stops the script with exit code 2 (no voc-workspaces named by the environment either)."""
     monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
     with pytest.raises(SystemExit) as stopped:
@@ -141,7 +141,7 @@ def refused_before_any_read(script: Any, argv: list[str], monkeypatch: pytest.Mo
 
 @pytest.mark.parametrize('argv', REFUSED_ARGVS)
 def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
-    refused_before_any_read(script, argv, monkeypatch)
+    assert_refused_before_any_read(script, argv, monkeypatch)
 
 
 def test_a_named_voc_workspaces_is_where_a_workspaces_records_are_copied(script, monkeypatch):

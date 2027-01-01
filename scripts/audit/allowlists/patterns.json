@@ -3,6 +3,12 @@
   "entries": [
     {
       "rule": "dynamo-paging-loop",
+      "path": "voc-datalake/lambda/engineering/run_requests.py",
+      "scope": "RunRequests._waiting",
+      "reason": "a low-level client read (typed attribute values, a ConsistentRead) that refuses the room (`cap`) past MAX_WAITING_PAGES pages instead of counting short; iter_query's max_pages stops silently, so it cannot tell a cut read from a whole one (8.00.00)"
+    },
+    {
+      "rule": "dynamo-paging-loop",
       "path": "voc-datalake/lambda/agents/heartbeat/handler.py",
       "scope": "walk_reviews",
       "reason": "early exit: stops reading as soon as `needed` reviews are counted (iter_query's max_items counts items, not in-scope items); count_new_reviews' walk since 7.47.00"

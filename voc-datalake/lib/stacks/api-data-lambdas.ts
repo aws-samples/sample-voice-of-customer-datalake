@@ -590,7 +590,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
   // (8.00.00, review retention-06 #1) PUT /settings/retention-windows asks whether any workspace exists (a live
   // platform admin from then on): the workspaces' listing, that one partition (lambda/shared/retention_windows_routes.py).
-  settingsRole.addToPolicy(workspaceListingQueryStatement(ctx.props.workspacesTable, 'QueryWorkspaceListing'));
+  // voc-workspaces is VocCoreStack's, so the Query sits in the role's VocCoreStack policy, off the inline policy's 70%
+  // size check (memory-agents-stack.test.ts); that policy's description stays as it is (a new one replaces the policy).
+  settingsCore.addStatements(workspaceListingQueryStatement(ctx.props.workspacesTable, 'QueryWorkspaceListing'));
   // (8.00.00) POST /settings/erasure/agent-memory-lift: key reads and the lift's put in voc-engineering only.
   const agentMemoryLiftEnv = grantAgentMemoryLift(settingsRole, ctx.props.engineeringTable);
 

@@ -17,6 +17,7 @@ import { useInvalidateFeedbackData } from '../../../api/invalidateFeedbackData'
 import { useDimensionsConfig } from '../../../hooks/useDimensions'
 import { isSupportedLanguage } from '../../../i18n/languages'
 import { serverReason } from '../../../lib/errors'
+import { sameJson } from '../../../lib/sameJson'
 import { inferredQuestions } from './inferredQuestions'
 import { MAX_SURVEY_BYTES, distinctValues, pickProblem, readWizardFile, sampleOf, tableOf, toCsv } from './wizardFile'
 import type { FilePickProblem, Table, WizardFile } from './wizardFile'
@@ -77,7 +78,7 @@ function keptKey(first: RowsImported | undefined): string | undefined {
 /** The same inferred form by content: Confirm infers it again (a new object) on every Continue, so Back then Continue
  * after a failed call resumes into the form already made rather than a second one (frontend-25). */
 function sameForm(left: InferredForm, right: InferredForm): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
+  return sameJson(left, right)
 }
 
 function failure(error: unknown, fallback: string): string {

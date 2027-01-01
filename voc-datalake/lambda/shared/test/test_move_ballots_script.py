@@ -11,7 +11,7 @@ import pytest
 
 from shared.test.moto_tables import moto_pk_sk_table, partition_items
 from shared.test.repo_paths import repo_root, scoped_script
-from shared.test.test_remove_orphan_ballots_script import REFUSED_ARGVS, refused_before_any_read
+from shared.test.test_remove_orphan_ballots_script import REFUSED_ARGVS, assert_refused_before_any_read
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'move_ballots.py'
@@ -148,4 +148,4 @@ def test_a_workspaces_board_is_moved_alone_and_its_records_name_it(script, table
 
 @pytest.mark.parametrize('argv', [*REFUSED_ARGVS, ['--all'], ['--all', '--workspace', WS, '--workspaces-table', 't']])
 def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
-    refused_before_any_read(script, argv, monkeypatch)
+    assert_refused_before_any_read(script, argv, monkeypatch)
