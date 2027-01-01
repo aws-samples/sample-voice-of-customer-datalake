@@ -100,6 +100,16 @@ describe('voice store: the session row', () => {
       [SESSION_KEY.Key, 'attribute_exists(pk)'], [SESSION_KEY.Key, 'attribute_exists(pk)']]);
   });
 
+  it('marks the end\'s last usage record as the final one', async () => {
+    const run = store();
+    await run.store.recordUsage(SESSION_ID, { seconds: 61, tokens: { speech_in: 1, speech_out: 2, text_in: 3, text_out: 4 },
+      costMicroUsd: 99, streams: 2, citations: [], final: NOW });
+    const [input] = run.update.mock.calls.map(([call]) => call);
+    expect([input?.UpdateExpression, input?.ExpressionAttributeValues?.[':final']]).toStrictEqual([
+      'SET seconds = :seconds, tokens = :tokens, cost_microusd = :cost, streams = :streams, citation_usage = :citations, '
+        + 'usage_final = :final', NOW.toISOString()]);
+  });
+
   it('says the row is gone when its condition fails (a deleted project), and lets any other failure through', async () => {
     const gone = store({ update: () => Promise.reject(named('ConditionalCheckFailedException')) });
     const failing = store({ update: () => Promise.reject(named('ProvisionedThroughputExceededException')) });

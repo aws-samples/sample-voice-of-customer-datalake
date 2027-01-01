@@ -44,7 +44,7 @@ def stores():
             **voice.session_key(SID), 'session_id': SID, 'project_id': 'p1', 'persona_id': 'persona_1',
             'starter_sub': 'sub-ada', 'status': 'finalizing', 'created_at': NOW.isoformat(),
             'connected_at': NOW.isoformat(), 'model_id': 'amazon.nova-2-5-sonic', 'voice_id': 'tiffany',
-            'language': 'en', 'seconds': 95, 'transcript_parts': 2,
+            'language': 'en', 'seconds': 95, 'transcript_parts': 2, transcripts.USAGE_FINAL_FIELD: NOW.isoformat(),
             'tokens': {'speech_in': Decimal(1900), 'speech_out': Decimal(800), 'text_in': Decimal(6000),
                        'text_out': Decimal(120)}})
         _put(s3, voice.evidence_key(voice.scratch_prefix(SID, workspace=None)), {'session_id': SID, 'persona': {'persona_id': 'persona_1', 'name': 'Maria'},
@@ -83,6 +83,47 @@ def _finalize(store: voice.Stores, summary: str = SUMMARY) -> dict[str, Any]:
     with patch.object(transcripts.usage_meter, 'log_stream_usage') as usage:
         result = transcripts.finalize(store, CONFIG, workspace=None, summarize=lambda _prompt, _system: summary)
     return {**result, 'usage': usage}
+
+
+class TestTheRelaysLastWrite:
+    """(8.00.00, D3 residual) End may start the job before the relay's end wrote its last turns and usage: the job
+    waits for the row's ``usage_final`` (bounded), then counts what the relay wrote last."""
+
+    def _not_final_yet(self, store: voice.Stores) -> None:
+        store.projects.update_item(Key=voice.session_key(SID), UpdateExpression='REMOVE #f',
+                                   ExpressionAttributeNames={'#f': transcripts.USAGE_FINAL_FIELD})
+
+    def test_it_counts_the_usage_the_relay_wrote_after_the_job_started(self, stores):
+        self._not_final_yet(stores)
+        naps: list[float] = []
+
+        def relay_finishes(seconds: float) -> None:
+            naps.append(seconds)
+            if len(naps) == 2:   # the relay's end lands during the job's second wait
+                stores.projects.update_item(
+                    Key=voice.session_key(SID), UpdateExpression='SET tokens.text_out = :t, #f = :f',
+                    ExpressionAttributeNames={'#f': transcripts.USAGE_FINAL_FIELD},
+                    ExpressionAttributeValues={':t': Decimal(1120), ':f': NOW.isoformat()})
+
+        with patch.object(transcripts.usage_meter, 'log_stream_usage') as usage:
+            transcripts.finalize(stores, CONFIG, workspace=None, summarize=lambda _p, _s: SUMMARY, sleep=relay_finishes)
+        assert naps == [transcripts.FINAL_USAGE_POLL_SECONDS] * 2
+        assert usage.call_args_list[0].kwargs == {'input_tokens': 7900, 'output_tokens': 800 + 1120}
+
+    def test_a_relay_that_never_says_so_is_waited_for_at_most_the_bound(self, stores):
+        self._not_final_yet(stores)
+        naps: list[float] = []
+        with patch.object(transcripts.usage_meter, 'log_stream_usage'):
+            result = transcripts.finalize(stores, CONFIG, workspace=None, summarize=lambda _p, _s: SUMMARY,
+                                          sleep=naps.append)
+        assert sum(naps) == transcripts.FINAL_USAGE_WAIT_SECONDS
+        assert result['document_id']
+
+    def test_a_row_that_says_so_is_not_waited_for(self, stores):
+        naps: list[float] = []
+        with patch.object(transcripts.usage_meter, 'log_stream_usage'):
+            transcripts.finalize(stores, CONFIG, workspace=None, summarize=lambda _p, _s: SUMMARY, sleep=naps.append)
+        assert naps == []
 
 
 class TestTheDocument:
@@ -161,14 +202,21 @@ class TestTheSession:
                                         'model_id': 'global.anthropic.claude-sonnet-5-5', 'calls': 3,
                                         'input_tokens': 7200, 'output_tokens': 90, 'cache_read_tokens': 0,
                                         'cache_write_tokens': 0}]})
-        with patch.object(transcripts.voice_citation_usage.workspace_token_cap, 'count_stream_tokens') as counted:
+        with patch.object(transcripts.workspace_token_cap, 'count_stream_tokens') as counted:
             result = _finalize(stores)
         assert [call.args for call in result['usage'].call_args_list] == [
             ('amazon.nova-2-5-sonic', 'InvokeModelWithBidirectionalStream'),
             ('global.anthropic.claude-sonnet-5-5', 'Converse')]
         assert result['usage'].call_args_list[1].kwargs == {
             'input_tokens': 7200, 'output_tokens': 90, 'cache_read_tokens': 0, 'cache_write_tokens': 0}
-        counted.assert_called_once_with(7290)
+        # Nova Sonic's own tokens first (8.00.00: they count to the workspace's day too), then the citation calls'
+        assert [call.args for call in counted.call_args_list] == [(8820,), (7290,)]
+
+    def test_counts_nova_sonic_s_tokens_to_the_workspace_s_day(self, stores):
+        """(8.00.00, D3 residual) They were logged but never counted to the daily token cap."""
+        with patch.object(transcripts.workspace_token_cap, 'count_stream_tokens') as counted:
+            _finalize(stores)
+        counted.assert_called_once_with(7900 + 920)
 
     def test_deletes_every_version_of_its_scratch_files(self, stores):
         _finalize(stores)
@@ -306,7 +354,8 @@ class TestTheProductInterview:
             **voice.session_key(PRODUCT_SID), 'session_id': PRODUCT_SID, 'project_id': 'p1', 'kind': 'product_interview',
             'starter_sub': 'sub-ada', 'status': 'finalizing', 'created_at': NOW.isoformat(),
             'connected_at': NOW.isoformat(), 'model_id': 'amazon.nova-2-5-sonic', 'language': 'en', 'seconds': 60,
-            'transcript_parts': 1, 'tokens': {'speech_in': Decimal(100), 'text_out': Decimal(20)}})
+            'transcript_parts': 1, 'tokens': {'speech_in': Decimal(100), 'text_out': Decimal(20)},
+            transcripts.USAGE_FINAL_FIELD: NOW.isoformat()})
         _put(stores.s3, voice.evidence_key(voice.scratch_prefix(PRODUCT_SID, workspace=None)), {'session_id': PRODUCT_SID, 'kind': 'product_interview'})
         _put(stores.s3, voice.transcript_key(voice.scratch_prefix(PRODUCT_SID, workspace=None), 1), {'session_id': PRODUCT_SID, 'part': 1, 'turns': [
             {'role': 'assistant', 'text': 'What is the product called?', 'feedback_ids': ['fb1']},

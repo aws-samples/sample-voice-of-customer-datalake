@@ -342,7 +342,11 @@ describe('VoiceSession end', () => {
     run.session.control('{"type":"end"}');
     await settle();
     expect(run.store.parts.size).toBe(1);
-    expect(run.store.usage.at(-1)).toStrictEqual({ seconds: 30, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1, citations: [] });
+    // (8.00.00) the end's record is the final one, so the transcript job counts after it; no record before it says so
+    const endedAt = new Date(run.clock.now());
+    expect([run.store.usage.at(-1), run.store.usage.slice(0, -1).some((usage) => usage.final !== undefined)]).toStrictEqual([
+      { seconds: 30, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1, citations: [], final: endedAt },
+      false]);
     expect([run.store.ended, run.store.calls.at(-1)]).toStrictEqual(['ended_by_person', `leaveLive:${SESSION_ID}`]);
     expect([run.channel.messages.at(-1), run.channel.closedWith]).toStrictEqual([{ type: 'ended', reason: 'ended_by_person' }, 1000]);
   });

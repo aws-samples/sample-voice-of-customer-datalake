@@ -358,14 +358,15 @@ export class VoiceSession {
   }
 
   /** The meter's next write, after the one before it (a minute's tick and the end never add the same delta twice). */
-  private recordMeter(operation: string): Promise<void> {
-    this.meterWrites = this.meterWrites.then(() => this.attempt(operation, () => this.writeMeter()));
+  private recordMeter(operation: string, final = false): Promise<void> {
+    this.meterWrites = this.meterWrites.then(() => this.attempt(operation, () => this.writeMeter(final)));
     return this.meterWrites;
   }
 
   /** The month's usage (the seconds and the cost since the last record, its new totals back), then the session row's:
-   *  the month first, so a session row that is gone (`SessionGoneError`) still leaves its time and cost counted. */
-  private async writeMeter(): Promise<void> {
+   *  the month first, so a session row that is gone (`SessionGoneError`) still leaves its time and cost counted.
+   *  `final`: the end's record, after the last part, which marks the row (store.ts `usage_final`). */
+  private async writeMeter(final: boolean): Promise<void> {
     const input = this.input;
     if (input === undefined) return;
     const seconds = this.elapsedSeconds();
@@ -377,6 +378,7 @@ export class VoiceSession {
     this.monthCost = total.costMicroUsd;
     await this.deps.store.recordUsage(this.ids.sessionId, {
       seconds, tokens: this.meter.tokens(), costMicroUsd: cost, streams: this.streams, citations: this.meter.citationUsage(),
+      ...(final ? { final: new Date(this.deps.clock.now()) } : {}),
     });
   }
 
@@ -439,7 +441,7 @@ export class VoiceSession {
       await this.transcript?.settled();
       this.writeParts(true);
       await this.writes;
-      await this.recordMeter('usage');
+      await this.recordMeter('usage', true);
       await this.attempt('ended', () => this.deps.store.markEnded(sessionId, reason, new Date(this.endedAt ?? 0)));
       await this.attempt('live', () => this.deps.store.leaveLive(sessionId));
     }

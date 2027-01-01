@@ -82,6 +82,8 @@ const VOICE_SESSION_ATTRIBUTES = [
   // (8.00.00) The citation calls' tokens by model, which the transcript job logs under the session's workspace
   // (shared/voice_citation_usage.py).
   'citation_usage',
+  // (8.00.00) The end's last usage record says so, which the transcript job waits for (shared/voice_transcripts.py).
+  'usage_final',
   // Activate's self-keeping `if_not_exists`, so its UPDATED_NEW answers the row's scratch prefix and its evidence link
   // (store.ts; G27, 8.00.00: the relay's one way to its evidence).
   'evidence_prefix', 'evidence_url',

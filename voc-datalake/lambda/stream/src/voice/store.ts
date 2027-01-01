@@ -7,7 +7,8 @@
  * - activate: `minted` → `live` once, until the row's `connect_by` (single use: a second connection is refused); a
  *   later first connection is refused, and the projects API ends its row;
  * - usage and parts: `seconds`, `tokens`, `cost_microusd`, `streams`, `citation_usage` (8.00.00: the citation calls'
- *   tokens by model, meter.ts), `transcript_parts`, only while the row exists
+ *   tokens by model, meter.ts), `usage_final` (8.00.00: the end's last record, after its last part), `transcript_parts`,
+ *   only while the row exists
  *   (a deleted project's session row is never made again: the write fails with `SessionGoneError`);
  * - ended: `status`, `ended_at`, `end_reason`, only while `live` (the projects API may have ended it first).
  * voc-aggregates, `VOICEUSE#…` rows only, UpdateItem alone: the month's seconds and cost (`ADD`, the new totals back),
@@ -42,6 +43,9 @@ export interface SessionUsage {
   streams: number;
   /** The answered citation calls' tokens by model (meter.ts `citationUsage`): none for a session that made none. */
   citations: CitationUsage[];
+  /** (8.00.00) The session's last record, at its end: the row then says so (`usage_final`, when), so the transcript
+   *  job, which End may start before it, counts the usage after it (shared/voice_transcripts.py). */
+  final?: Date;
 }
 
 export interface MonthTotals {
@@ -224,10 +228,10 @@ export function createVoiceStore(config: StoreConfig, deps: StoreDeps): VoiceSto
     recordUsage: (sessionId, usage) => existing({
       ...session(sessionId),
       UpdateExpression: 'SET seconds = :seconds, tokens = :tokens, cost_microusd = :cost, streams = :streams, '
-        + 'citation_usage = :citations',
+        + `citation_usage = :citations${usage.final === undefined ? '' : ', usage_final = :final'}`,
       ExpressionAttributeValues: {
         ':seconds': usage.seconds, ':tokens': usage.tokens, ':cost': usage.costMicroUsd, ':streams': usage.streams,
-        ':citations': usage.citations,
+        ':citations': usage.citations, ...(usage.final === undefined ? {} : { ':final': usage.final.toISOString() }),
       },
     }),
     async addMonthly(usageKey, seconds, costMicroUsd, now) {

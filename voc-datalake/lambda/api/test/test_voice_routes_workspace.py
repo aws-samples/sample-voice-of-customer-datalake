@@ -169,10 +169,12 @@ def _start(world: VoiceWorld, kind: str = 'persona', claims: dict = ED, *, proje
 
 
 def _ended(world: VoiceWorld, sid: str) -> None:
-    """The relay's end of a session (``live -> ended``), as it writes it."""
-    world.world.projects.update_item(Key=voice_sessions.session_key(sid), UpdateExpression='SET #s = :e',
-                                     ExpressionAttributeNames={'#s': 'status'},
-                                     ExpressionAttributeValues={':e': voice_sessions.STATUS_ENDED})
+    """The relay's end of a session (``live -> ended``), as it writes it: its last usage record first (8.00.00,
+    ``usage_final``, which the transcript job waits for)."""
+    world.world.projects.update_item(Key=voice_sessions.session_key(sid), UpdateExpression='SET #s = :e, #f = :f',
+                                     ExpressionAttributeNames={'#s': 'status', '#f': voice_transcripts.USAGE_FINAL_FIELD},
+                                     ExpressionAttributeValues={':e': voice_sessions.STATUS_ENDED,
+                                                                ':f': '2026-11-21T11:00:00+00:00'})
 
 
 def _member(ws: str, sub: str, role: str) -> None:

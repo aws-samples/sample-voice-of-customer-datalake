@@ -126,10 +126,14 @@ The cost rollup counts each session's tokens: the transcript job writes the sess
 speech + text in, output = speech + text out), so the daily rollup, which reads the `voc-*` Lambda log groups, sees
 Nova Sonic beside every other model. Since 8.00.00 it also writes one `Converse` line per citation model from the
 row's `citation_usage`, under the job's attribution, the session's workspace (`lambda/shared/voice_citation_usage.py`),
-and adds those tokens to the workspace's day when the daily token cap is on
-([multi-workspace.md](multi-workspace.md), "A daily token cap per workspace"): a workspace's voice citations show in
-its cost and count to its cap, once the session's transcript is saved. Both lines are written once per session, at its
-close, whatever the save's retries. Administration → AI models shows this month's minutes, sessions, cost and live
+and adds those tokens, and Nova Sonic's own, to the workspace's day when the daily token cap is on
+([multi-workspace.md](multi-workspace.md), "A daily token cap per workspace"): a workspace's voice sessions show in
+its cost and count to its cap, once the session's transcript is saved (the relay's calls are never refused at the cap:
+the voice cost caps hold them). Both lines are written once per session, at its close, whatever the save's retries.
+The job counts what the relay wrote last: End may start it before the relay's end recorded its last turns and usage,
+so it waits, at most 30 seconds, for the row's `usage_final` (the relay's end's last record, after its last
+transcript part), reading the row again every 2 seconds; a relay that stopped without its end leaves the row as it
+was, which the job then saves. Administration → AI models shows this month's minutes, sessions, cost and live
 streams (`GET /projects/voice/usage`, admins).
 
 ## How it works

@@ -16,7 +16,12 @@ in a workspace) and the evidence the projects API wrote beside them, and files o
 * the session's ``bedrock_usage`` line (shared/usage_meter.py), so the daily cost rollup, which reads only the voc-*
   Lambda log groups, counts Nova Sonic's tokens beside every other model's, and (8.00.00) one ``Converse`` line per
   citation model from the row's ``citation_usage``, whose tokens the workspace's daily token cap counts too
-  (shared/voice_citation_usage.py).
+  (shared/voice_citation_usage.py), as it counts Nova Sonic's own (8.00.00);
+* **after the relay's last write** (8.00.00): End may start this job before the relay's end wrote its last turns and
+  usage, so the job first waits, at most ``FINAL_USAGE_WAIT_SECONDS``, for the row's ``usage_final`` (the relay's
+  end's last record, after its last part: lambda/stream/src/voice/store.ts), reading the row again every
+  ``FINAL_USAGE_POLL_SECONDS``; a row that never says so (a relay that stopped without its end, or one older than
+  8.00.00) is read as it is then.
 
 Then the session's scratch files go, every version (the transcript parts hold the person's words unredacted; the
 evidence holds review text), and the row says ``finalized`` with the document's id. Audio was never stored.
@@ -39,13 +44,21 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import product_sources, usage_meter, voice_citation_usage, voice_sessions, voice_subjects
+from shared import (
+    product_sources,
+    usage_meter,
+    voice_citation_usage,
+    voice_sessions,
+    voice_subjects,
+    workspace_token_cap,
+)
 from shared.aws import is_missing_s3_object
 from shared.converse import converse
 from shared.dynamo_values import as_count
@@ -78,6 +91,12 @@ MAX_SUMMARY_CHARS: Final = 2000
 MAX_SUMMARY_TRANSCRIPT_CHARS: Final = 60_000
 #: The usage line's operation for a voice session (one bidirectional stream, or a few across a rollover).
 VOICE_OPERATION: Final = 'InvokeModelWithBidirectionalStream'
+#: (8.00.00) The relay's end's last record on the session row (lambda/stream/src/voice/store.ts).
+USAGE_FINAL_FIELD: Final = 'usage_final'
+#: How long the job waits for it, and how often it reads the row meanwhile: the relay's end waits at most its citation
+#: calls' 8 seconds (turn-citations.ts ``CITE_TIMEOUT_MS``) before its last writes.
+FINAL_USAGE_WAIT_SECONDS: Final = 30
+FINAL_USAGE_POLL_SECONDS: Final = 2
 _ID: Final = re.compile(r'\A[A-Za-z0-9_-]{1,128}\Z')
 
 SUMMARY_SYSTEM: Final = (
@@ -292,13 +311,34 @@ def _tokens(tokens: Mapping[str, Any], *names: str) -> int:
 
 def _log_usage(row: Mapping[str, Any]) -> None:
     """The session's ``bedrock_usage`` line: speech and text tokens in and out, counted to the job's attribution (its
-    workspace's in one: shared/assist_jobs.py ``run``); and (8.00.00) its citation calls' lines, which the daily token
-    cap counts too (shared/voice_citation_usage.py)."""
+    workspace's in one: shared/assist_jobs.py ``run``), and (8.00.00) added to the workspace's day, so the optional
+    daily token cap counts Nova Sonic's tokens (shared/workspace_token_cap.py ``count_stream_tokens``: the cap off or
+    no workspace named, nothing); and its citation calls' lines, which the cap counts too
+    (shared/voice_citation_usage.py)."""
     tokens = counted if isinstance(counted := row.get('tokens'), Mapping) else {}
+    spoken_in = _tokens(tokens, 'speech_in', 'text_in')
+    spoken_out = _tokens(tokens, 'speech_out', 'text_out')
     usage_meter.log_stream_usage(str(row.get('model_id') or ''), VOICE_OPERATION,
-                                 input_tokens=_tokens(tokens, 'speech_in', 'text_in'),
-                                 output_tokens=_tokens(tokens, 'speech_out', 'text_out'))
+                                 input_tokens=spoken_in, output_tokens=spoken_out)
+    if spoken_in + spoken_out > 0:
+        workspace_token_cap.count_stream_tokens(spoken_in + spoken_out)
     voice_citation_usage.log_citation_usage(row)
+
+
+def _after_the_relay(read: Callable[[], dict[str, Any]], row: dict[str, Any],
+                     sleep: Callable[[float], None]) -> dict[str, Any]:
+    """The session row once the relay's end wrote its last turns and usage (``USAGE_FINAL_FIELD``), read again by
+    ``read`` every ``FINAL_USAGE_POLL_SECONDS`` for at most ``FINAL_USAGE_WAIT_SECONDS``; the last one read otherwise
+    (the module docstring)."""
+    for _ in range(FINAL_USAGE_WAIT_SECONDS // FINAL_USAGE_POLL_SECONDS):
+        if row.get(USAGE_FINAL_FIELD):
+            return row
+        sleep(FINAL_USAGE_POLL_SECONDS)
+        row = read()
+    if not row.get(USAGE_FINAL_FIELD):
+        logger.warning("A voice session's transcript is saved without the relay's final usage",
+                       extra={'session_id': row.get('session_id')})
+    return row
 
 
 def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: Sequence[Turn],
@@ -422,14 +462,20 @@ def _finalize_product(stores: Stores, row: Mapping[str, Any], *, workspace: Work
 
 
 def finalize(stores: Stores, config: Mapping[str, Any], *, workspace: WorkspaceScope | None,
-             summarize: Summarize = _default_summarize) -> dict[str, Any]:
+             summarize: Summarize = _default_summarize, sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """The assist job's work in its job's ``workspace`` (None: the deployment's): ``{document_id, title}`` for a
     persona session (``document_id`` None for a session nobody spoke in), ``{source_doc_id}`` for a product interview
     (None likewise). The session is read through the workspace's own pointer and must name that workspace
     (shared/voice_sessions.py ``session_row``); the document or the source is the workspace's project's."""
     subject = voice_subjects.subject_of(config)
-    row = voice_sessions.session_row(stores, str(config['project_id']), subject, str(config['session_id']),
-                                     workspace=workspace)
+
+    def read() -> dict[str, Any]:
+        return voice_sessions.session_row(stores, str(config['project_id']), subject, str(config['session_id']),
+                                          workspace=workspace)
+
+    row = read()
+    if row.get('status') == voice_sessions.STATUS_FINALIZING:
+        row = _after_the_relay(read, row, sleep)
     if row.get('status') == voice_sessions.STATUS_FINALIZED:
         if subject.is_product:
             return {SAVED_SOURCE: row.get(SAVED_SOURCE)}
