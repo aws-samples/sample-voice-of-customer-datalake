@@ -332,7 +332,8 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     )
 
     writes = {'pk', 'sk', *(path[0] for path in engineering_actors.META_PATHS), *engineering_actors.ROW_FIELDS,
-              engineering_messages.MESSAGE}   # (8.00.00, G70: the conversation's messages)
+              engineering_messages.MESSAGE,   # (8.00.00, G70: the conversation's messages)
+              *engineering_actors.ROW_TEXT}   # (stream A5: a person's typed notes)
     assert _granted('ENGINEERING_ACTOR_READ_ATTRIBUTES') == {*writes, 'status', 'feedback'}   # (7.589.00: cites)
     assert _granted('ENGINEERING_ACTOR_ATTRIBUTES') == writes
     assert (engineering_actors.PERSON_PREFIX, engineering_actors.ENDED) == (PERSON_PREFIX, engineering_runs.ENDED)
@@ -344,6 +345,10 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     assert found == ['GO#', 'CHILD#', 'TASK', 'REACTIONS_ASK', READ_PREFIX, 'MSG#']   # (8.00.00, G70: reads, messages)
     assert 'asked_by' in engineering_actors.ROW_FIELDS
     assert prefixes[-1] == engineering_messages.PREFIX   # (last: a part carried from before keeps its stage)
+    # (stream A5) the run's note rows, where engineering/run_history.py writes them
+    from engineering import run_history
+    assert engineering_actors.NOTE_PREFIX == run_history.NOTE_PREFIX
+    assert run_history.NOTE in engineering_actors.ROW_TEXT
 
 
 def test_both_engineering_scopes_are_walked(aws, engineering, worker_context):

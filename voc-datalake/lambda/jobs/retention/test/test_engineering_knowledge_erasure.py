@@ -27,6 +27,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from engineering.knowledge.store import Actor, PackStore, knowledge_log_pk
+from engineering.knowledge.tenets import TenetsStore
 from engineering.workspace.layout import encode_package
 from engineering.workspace.store import WorkspaceStore
 from jobs.retention import engineering_knowledge, handler
@@ -254,6 +255,38 @@ class TestARejectionsReason:
 
         assert _rows(engineering, 'default', LIVE) == once
         assert _job(aws, SECOND_JOB).get('free_text_redacted', 0) == 0
+
+
+class TestATenetsDecisionsReason:
+    """(8.00.00, stream A5) A tenets decision's reason, typed by the administrator who decided (tenets.py
+    ``_decision``): the address leaves it on the version row and on a log row of before 8.00.00; the decision's audit row
+    since, which holds no reason, is left as written."""
+
+    def test_the_address_leaves_the_reason_on_the_version_and_an_old_log_row(self, aws, engineering, worker_context):
+        dana, oscar = dana_and_oscar(engineering)
+        _packs(engineering, 'default', dana, oscar)
+        tenets = TenetsStore(engineering['client'], ENGINEERING_TABLE)
+        record = {'tenets': [{'id': 'T1', 'title': 'Fail closed', 'statement': 'An unknown state refuses.'}]}
+        draft = tenets.draft('default', LIVE, record, author=Actor('understander-1', 'agent', connection=LIVE),
+                             run_id='01JD3R4NZXQ7Y2W8K4M6P9T0AB')
+        assert draft is not None
+        typed = f'Not ours, ask {ADDRESS}.'
+        tenets.reject('default', LIVE, draft.version, Actor(oscar, 'person', admin=True), typed)
+        version, logged = f'TENETS#{draft.version:06d}', f'TENETSLOG#{draft.version:06d}#rejected'
+        audit = _rows(engineering, 'default', LIVE, audit=True)[logged]
+        assert 'reason' not in audit
+        _old_log(engineering, 'default', LIVE, f'TENETSLOG#{draft.version:06d}#rejected_before', event='rejected',
+                 by=oscar, reason=typed)
+        assert _rows(engineering, 'default', LIVE)[version]['reason'] == typed
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        after = _rows(engineering, 'default', LIVE)
+        cleaned = 'Not ours, ask [removed].'
+        assert (after[version]['reason'], after[f'TENETSLOG#{draft.version:06d}#rejected_before']['reason']) == (
+            cleaned, cleaned)
+        assert (after[version]['decided_by'], _rows(engineering, 'default', LIVE, audit=True)[logged]) == (oscar, audit)
+        assert _job(aws)['free_text_redacted'] == 2
 
 
 class TestAWorkspacesOwnErasure:

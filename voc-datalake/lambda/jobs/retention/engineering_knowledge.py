@@ -15,7 +15,8 @@ Each of those values that is one of the person's subs becomes the erased marker 
 conditioned on it still holding the value read (person_fields.py ``cleared``), so a row written again meanwhile is
 left as it is now and a repeat changes nothing; counted in ``engineering_actors_cleared``. A rejection's reason is
 free text an administrator typed (store.py ``reject``: the version row's ``rejected_reason``, its log row's ``reason``,
-``TEXT_FIELDS``): each that holds the erased address loses it (shared/erasure_redact.py ``LiteralRedactor``: the
+``TEXT_FIELDS``; since stream A5 a tenets decision's ``reason`` too, on its version row and on a log row of before
+8.00.00: tenets.py ``_decision``): each that holds the erased address loses it (shared/erasure_redact.py ``LiteralRedactor``: the
 literal, case-insensitive, becomes ``[removed]``, the words around it stay), conditioned on the text still being the
 one read, counted in ``free_text_redacted`` (the free-text rule of G90). Nothing else moves: no new pack version is
 published, no status, time, digest or sort key changes (a rendering's digest is of its content, never
@@ -77,6 +78,10 @@ REPO_FIELDS: Final = ('author', 'approved_by', 'rejected_by', 'decided_by', 'acc
 TEXT_FIELDS: Final = ('rejected_reason', 'reason')
 _REJECTION_LOG_PREFIX: Final = 'KPACKLOG#'
 _REJECTION_LOG_SUFFIX: Final = '#rejected'
+#: (8.00.00, stream A5; D1's gap A4 left) A tenets decision's ``reason`` is typed too (tenets.py ``_decision``: an
+#: administrator's accept or reject): on its version row (``TENETS#<version>``) and, a decision of before 8.00.00, on its
+#: log row in the connection's partition (``TENETSLOG#…``; since then the log row, an audit row, holds none).
+_TENETS_PREFIXES: Final = ('TENETS#', 'TENETSLOG#')
 #: The rows one step reads of a scope's connections or of a connection's partition.
 PAGE: Final = 100
 _PART: Final = frozenset({'scope', 'from', 'listed', 'connections', 'at'})
@@ -172,13 +177,15 @@ def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Colle
 def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: LiteralRedactor,
             started: Callable[[], None]) -> None:
     """(G90's rule, the K3c note) Each of ``TEXT_FIELDS`` of ``row`` that holds the erased address rewritten without
-    it while it still holds the text read (``started`` called first; each counted in ``free_text_redacted``); a log
-    row's ``reason`` only on a rejection's log row."""
+    it while it still holds the text read (``started`` called first; each counted in ``free_text_redacted``); a row's
+    ``reason`` only where a person typed it: a rejection's log row, a tenets decision's version and (before 8.00.00) log
+    rows."""
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    rejection_log = key['sk'].startswith(_REJECTION_LOG_PREFIX) and key['sk'].endswith(_REJECTION_LOG_SUFFIX)
+    typed_reason = (key['sk'].startswith(_REJECTION_LOG_PREFIX) and key['sk'].endswith(_REJECTION_LOG_SUFFIX)) \
+        or key['sk'].startswith(_TENETS_PREFIXES)
     for field in TEXT_FIELDS:
         value = row.get(field)
-        if (field == 'reason' and not rejection_log) or not isinstance(value, str) or not text.holds(value):
+        if (field == 'reason' and not typed_reason) or not isinstance(value, str) or not text.holds(value):
             continue
         started()
         if person_fields.cleared(view, key, (field,), value, text.text(value)[0]):

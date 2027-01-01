@@ -16,13 +16,14 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
 /** What the walk writes (engineering_actors.py's `META_PATHS` and `ROW_FIELDS`): the key and the attributes that name
  *  who acted (`parent` for its nested `by`; since 8.00.00 a reactions read's `asked_by`) and (8.00.00, G70) a
  *  conversation row's `message` (engineering_messages.py: its sender's id and the erased address in its summary),
- *  never a run's status. */
+ *  and (stream A5, `ROW_TEXT`) a person's typed `note` or `reason` (a note row's, or inline on a row of before 8.00.00:
+ *  the erased address out of it), never a run's status. */
 const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',
-  'updated_by', 'lease_agent', 'by', 'asked_by', 'message'];
+  'updated_by', 'lease_agent', 'by', 'asked_by', 'message', 'note', 'reason'];
 /** What it reads: those, META's `status` (a run under way is only read) and (7.589.00) META's `feedback`, its cited
  *  review ids (a run that cites the person's erased reviews is reached: engineering_citations.py). */
 const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', 'stop_requested_by', 'parent', 'actor',
-  'posted_by', 'updated_by', 'lease_agent', 'by', 'asked_by', 'message', 'feedback'];
+  'posted_by', 'updated_by', 'lease_agent', 'by', 'asked_by', 'message', 'note', 'reason', 'feedback'];
 
 /**
  * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every

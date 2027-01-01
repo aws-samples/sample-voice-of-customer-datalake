@@ -1206,7 +1206,11 @@ How it works:
   `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows), then
   (since 8.00.00, stream A5) its `RUNLOG#` and `TASKLOG#` rows in its audit partition
   (`WS#<scope>#AUDIT#engineering#run#<run>`, where a run's history is written since 8.00.00: audit rows naming a person
-  by their sub alone, read to find the person and never written). Each of those values of the run's own partition that is one of the person's subs becomes the erased marker
+  by their sub alone, read to find the person and never written) and its `NOTE#` rows. What a person typed on a run's
+  history (a signal's note, a caps raise's reason, a block's reason: a `NOTE#` row's `note` since 8.00.00, inline `note`
+  or `reason` on a row of before; a go's `reason`) loses the erased address by the free-text rule (`[removed]`, the
+  words around it kept), counted in `free_text_redacted`; so does a tenets decision's `reason`, on its version row
+  (`TENETS#…`) and on a log row of before 8.00.00. Each of those values of the run's own partition that is one of the person's subs becomes the erased marker
   `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
   child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
   run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,

@@ -13,7 +13,11 @@ as the caller's Cognito ``sub`` (engineering/runtime/runs.py ``_actor``) or, whe
   end) and on every signal a person sent (``kind`` ``signal``), for the rows written before 8.00.00; since then a run's
   ``RUNLOG#`` and ``TASKLOG#`` rows are audit rows in its audit partition (``WS#<scope>#AUDIT#engineering#run#<run>``,
   engineering/run_history.py, 8.00.00 stream A5), naming a person by their sub alone: read to find whether they name
-  the person (``HISTORY_PREFIXES``, the last stages), never written (no role may change an audit row);
+  the person (``HISTORY_PREFIXES``), never written (no role may change an audit row);
+- (stream A5, D1) what a person typed on the run's history: its ``NOTE#`` rows' ``note`` (the last stage) and, on a
+  row of before 8.00.00, its inline ``note`` or ``reason`` (``ROW_TEXT``): the erased address becomes ``[removed]``
+  (shared/erasure_redact.py, the free-text rule), the words around it kept, counted in ``free_text_redacted``; a run
+  whose text holds the address is reached (or, under way, counted) as one naming the person is;
 - the board: ``TASK#…`` ``posted_by``, ``updated_by`` and a person's held lease ``lease_agent``; ``TASKLOG#…`` (a task's
   history) ``actor``; ``GO#person`` ``by``; ``DIRECTION#v…`` ``by``; the flow's step records ``STEP#…`` ``by`` (a
   person's decision on a step); a parent run's ``CHILD#…`` ``by`` (who restarted it); and the reactions' hand trigger
@@ -170,6 +174,12 @@ _PARENT_BY: Final = (PARENT, 'by')
 META_PATHS: Final = (('started_by',), ('stop_requested_by',), _PARENT_BY)
 ROW_FIELDS: Final = ('actor', 'posted_by', 'updated_by', 'lease_agent', 'by', 'asked_by')
 _ROW_PATHS: Final = tuple((field,) for field in ROW_FIELDS)
+#: (8.00.00, stream A5; D1) The free text a person typed on a run's rows, under the free-text rule (the erased address
+#: becomes ``[removed]``, shared/erasure_redact.py): a note row's ``note`` (``NOTE#``, engineering/run_history.py: a
+#: signal's note, a caps raise's reason, a block's reason), and on a row of before 8.00.00 its inline ``note`` (a
+#: ``RUNLOG#`` signal's or caps raise's) or ``reason`` (a ``TASKLOG#`` block's; a go's, ``GO#``). A platform's reason
+#: holds no address, so it never matches.
+ROW_TEXT: Final = ('note', 'reason')
 #: The sort-key prefixes of a run's rows that hold a person's id, in the order walked: the status history and signals,
 #: the board's tasks and their history (``TASK`` holds both), the step records, a person's go, the directions, a
 #: parent's child rows, the reactions' hand trigger (learning/reactions.py ``ASK_SK``), (8.00.00, G70) the reactions
@@ -184,7 +194,10 @@ ROW_PREFIXES: Final = ('RUNLOG#', 'TASK', 'STEP#', 'GO#', 'DIRECTION#v', 'CHILD#
 #: its stage.
 HISTORY_PREFIXES: Final = ('RUNLOG#', 'TASKLOG#')
 #: Every stage past a run's META, in the order walked: each prefix and whether it is read in the audit partition.
-_STAGES: Final = (*((prefix, False) for prefix in ROW_PREFIXES), *((prefix, True) for prefix in HISTORY_PREFIXES))
+#: (Stream A5) The note rows of a run's partition (engineering/run_history.py ``NOTE_PREFIX``), walked last.
+NOTE_PREFIX: Final = 'NOTE#'
+_STAGES: Final = (*((prefix, False) for prefix in ROW_PREFIXES), *((prefix, True) for prefix in HISTORY_PREFIXES),
+                  (NOTE_PREFIX, False))
 #: The rows one step reads of a runs list or of one prefix of a run.
 PAGE: Final = 100
 #: A runs list row's sort key (``RUN#<started_at>#<run>``, runtime/runs.py ``runlist_key``): the cursor carries the
@@ -249,7 +262,7 @@ def _read(paths: tuple[tuple[str, ...], ...]) -> dict[str, Any]:
 #: ``dynamodb:Attributes`` names the top-level attribute): a run that cites the person's erased reviews is reached.
 _FEEDBACK: Final = ('feedback',)
 _META_READ: Final = _read((('status',), *META_PATHS, _FEEDBACK))
-_ROW_READ: Final = _read(_ROW_PATHS)
+_ROW_READ: Final = _read((*_ROW_PATHS, *((field,) for field in ROW_TEXT)))
 _LIST_READ: Final = _read(())
 
 
@@ -378,6 +391,7 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
                 _clear_message(run, view, row, people, text, started)
             else:
                 _clear(run, view, row, _ROW_PATHS, people, started)
+                _redact(run, view, row, text, started)
     if following is not None:
         return {**part, 'at': following}
     # Past the last prefix: a run read to its end naming nobody is done (nothing to clear), as is one cleared; one under
@@ -568,7 +582,22 @@ def _page_names(rows: Sequence[Mapping[str, Any]], conversation: bool, people: C
     (engineering_messages.py ``names``), any other by its people fields."""
     if conversation:
         return any(engineering_messages.names(row, people, text) for row in rows)
-    return any(_names(row, _ROW_PATHS, people) for row in rows)
+    return any(_names(row, _ROW_PATHS, people) or any(text.holds(row.get(field)) for field in ROW_TEXT)
+               for row in rows)
+
+
+def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: LiteralRedactor,
+            started: Callable[[], None]) -> None:
+    """(8.00.00, stream A5) Each of ``ROW_TEXT`` of ``row`` that holds the erased address rewritten without it while it
+    still holds the text read (``started`` called first; each counted in ``free_text_redacted``)."""
+    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+    for field in ROW_TEXT:
+        value = row.get(field)
+        if not isinstance(value, str) or not text.holds(value):
+            continue
+        started()
+        if person_fields.cleared(view, key, (field,), value, text.text(value)[0]):
+            workspaces.count(run, FREE_TEXT_COUNTER)
 
 
 def _clear_message(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
