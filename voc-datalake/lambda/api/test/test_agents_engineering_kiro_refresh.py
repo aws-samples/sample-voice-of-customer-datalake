@@ -93,14 +93,14 @@ def test_a_refresh_takes_the_lock_asks_the_start_function_and_is_audited(lambda_
             lock['by'], lock['key_at'], _audits('kiro_models.refresh')) == (
         202, {'listing': {'status': 'started'}}, 'voc-engineering-start', 'list_kiro_models', 'alice',
         {'id': lock['id'], 'started_at': lock['started_at'], 'started_by': 'admin-sub'}, 'alice', stored['stored_at'],
-        [('kiro_models.refresh', 'started', 'alice')])
+        [('kiro_models.refresh', 'started', 'admin-sub')])
 
 
 def test_a_keys_store_asks_for_its_listing_and_says_so(lambda_context: Any, stack: dict[str, Any]) -> None:
     body = _store_key(lambda_context)
     assert (body['listing'], [request['action'] for _function, request in stack['requests']],
             _audits('kiro_models.store')) == (
-        {'status': 'started'}, ['list_kiro_models'], [('kiro_models.store', 'started', 'alice')])
+        {'status': 'started'}, ['list_kiro_models'], [('kiro_models.store', 'started', 'admin-sub')])
 
 
 def test_a_second_refresh_while_one_is_under_way_is_409_and_starts_nothing(lambda_context: Any,
@@ -109,7 +109,7 @@ def test_a_second_refresh_while_one_is_under_way_is_409_and_starts_nothing(lambd
     status, body = _call(lambda_context, 'POST', REFRESH, body={})
     shown = _call(lambda_context, 'GET', STATE_ROUTE)[1]
     assert (status, 'a listing is under way' in str(body), len(stack['requests']), shown['under_way'],
-            _audits('kiro_models.refresh')) == (409, True, 1, True, [('kiro_models.refresh', 'under_way', 'alice')])
+            _audits('kiro_models.refresh')) == (409, True, 1, True, [('kiro_models.refresh', 'under_way', 'admin-sub')])
 
 
 def test_two_starts_racing_take_one_lock(stack: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,7 +169,7 @@ def test_a_refused_start_gives_the_lock_back_answers_409_with_its_reason_and_is_
     after = _lock()
     assert (status, 'no role runs on Kiro' in str(body), 'listing' in after, after.get('done', {}).get('id'),
             _audits('kiro_models.refresh')) == (
-        409, True, False, before['listing']['id'], [('kiro_models.refresh', 'failed', 'alice')])
+        409, True, False, before['listing']['id'], [('kiro_models.refresh', 'failed', 'admin-sub')])
 
 
 def _unreached(cause: Exception) -> ServiceUnavailableError:

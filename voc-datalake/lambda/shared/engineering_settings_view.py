@@ -70,8 +70,8 @@ class SettingsView:
 
     def put_audit(self, kind: str, status: str, *, by: str, at: datetime, row_id: str,
                   extra: Mapping[str, Any] | None = None) -> None:
-        """One create-only audit row under ``audit_key`` (``<at>#<row_id>#<status>``): what, how it went, who and when,
-        and the writer's own ``extra`` fields."""
+        """One create-only audit row under ``audit_key`` (``<at>#<row_id>#<status>``): what, how it went, who
+        (``by``, the caller's Cognito sub alone: 8.00.00 stream R3A) and when, and the writer's own ``extra`` fields."""
         self.put_audit_row({**self.audit_key(f'{at.isoformat()}#{row_id}#{status}'), 'kind': kind, 'status': status,
                             'actor': by, 'at': at.isoformat(), **(extra or {})})
 

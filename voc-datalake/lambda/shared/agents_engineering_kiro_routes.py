@@ -119,7 +119,7 @@ def _ask(table: Any, kind: str, by: str) -> dict[str, str]:
         return {'status': start_outcome.NOT_STARTED, 'reason': 'this deployment names no engineering start function'}
     sub = get_caller_subject(app.current_event.raw_event)
     try:
-        return kiro_key.ask_listing(table, kind=kind, by=by, at=datetime.now(UTC), start=_start(by, sub),
+        return kiro_key.ask_listing(table, kind=kind, by=by, by_sub=sub, at=datetime.now(UTC), start=_start(by, sub),
                                     listing_id=eng_runs.new_run_id())
     except (ClientError, BotoCoreError) as error:
         logger.warning('engineering: the Kiro models listing could not be asked for', extra=_failed(error))
@@ -143,7 +143,7 @@ def put_engineering_kiro_key():
     table = _agents_table()
     try:
         state = kiro_key.store_key(ssm=ssm, table=table, name=name, kms_key=kms_key, key=key, by=by,
-                                   at=datetime.now(UTC))
+                                   by_sub=get_caller_subject(app.current_event.raw_event), at=datetime.now(UTC))
     except kiro_key.KeyUnrecorded as unrecorded:
         raise _unrecorded(unrecorded, 'store') from None
     except (ClientError, BotoCoreError) as error:
@@ -185,7 +185,8 @@ def delete_engineering_kiro_key():
     by = require_engineering_admin_name(app.current_event.raw_event)
     ssm, name = _store()
     try:
-        state = kiro_key.remove_key(ssm=ssm, table=_agents_table(), name=name, by=by, at=datetime.now(UTC))
+        state = kiro_key.remove_key(ssm=ssm, table=_agents_table(), name=name, by=by,
+                                    by_sub=get_caller_subject(app.current_event.raw_event), at=datetime.now(UTC))
     except kiro_key.KeyUnrecorded as unrecorded:
         raise _unrecorded(unrecorded, 'remove') from None
     except (ClientError, BotoCoreError) as error:

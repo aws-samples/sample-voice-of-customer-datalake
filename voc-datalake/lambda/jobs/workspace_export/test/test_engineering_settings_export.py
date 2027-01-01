@@ -93,7 +93,7 @@ def test_the_workspaces_kiro_key_rows_are_never_exported(world: World) -> None:
     save_hard_cap(world.agents, on=True, by='ours', by_sub='sub-admin', at=AT, workspace=WorkspaceScope(WS))
     with use_scope(WS):
         kiro_key.store_key(ssm=MagicMock(name='ssm'), table=world.agents, name=f'/voc/engineering-kiro/ws/{WS}/api-key',
-                           kms_key='alias/aws/ssm', key='ksk_' + 'q' * 40, by='ours', at=AT)
+                           kms_key='alias/aws/ssm', key='ksk_' + 'q' * 40, by='ours', by_sub='sub-admin', at=AT)
         listing = kiro_key.listing.begin(world.agents, listing_id='01KDK3Q8Z6W9R4T2Y7V5N3M1BC', by='ours', now=1,
                                          key_at=AT.isoformat())
     rows, _manifest = _rows(world)

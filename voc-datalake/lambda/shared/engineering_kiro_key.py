@@ -113,7 +113,7 @@ class StartNotSent(RuntimeError):
     """The start function was never reached (a connection that failed before the ask was sent)."""
 
 
-def ask_listing(table: Any, *, kind: str, by: str, at: datetime, start: Callable[[listing.Begun], None],
+def ask_listing(table: Any, *, kind: str, by: str, by_sub: str, at: datetime, start: Callable[[listing.Begun], None],
                 listing_id: str, audit_id: str | None = None) -> dict[str, str]:
     """Ask for a listing of the stored key's models (``kind``: ``kiro_models.refresh``, a person's Refresh models, or
     ``kiro_models.store``, after a key's store): the lock taken (engineering_kiro_listing.py ``begin``), then
@@ -129,27 +129,27 @@ def ask_listing(table: Any, *, kind: str, by: str, at: datetime, start: Callable
     try:
         begun = listing.begin(table, listing_id=listing_id, by=by, now=int(at.timestamp()), key_at=state.stored_at)
     except listing.ListingUnderWay:
-        _audit(table, kind, UNDER_WAY, by=by, at=at, row_id=row_id, last4=None)
+        _audit(table, kind, UNDER_WAY, by=by_sub, at=at, row_id=row_id, last4=None)
         return {'status': UNDER_WAY, 'reason': 'a listing is under way'}
     try:
         start(begun)
     except (StartRefused, StartNotSent) as error:
         # (known never to have started: the lock given back, so the next refresh may start one)
         listing.release(table, begun)
-        _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, last4=None, error=error)
+        _audit(table, kind, 'failed', by=by_sub, at=at, row_id=row_id, last4=None, error=error)
         if isinstance(error, StartRefused):
             return {'status': NOT_STARTED, 'reason': str(error)[:300]}
         return {'status': UNREACHED, 'reason': 'the engineering runtime could not be reached: refresh the models again'}
     except Exception as error:  # noqa: BLE001 - an outcome not known (a read timeout once the ask went out)
         # (voc-eval2's 10:52: the start may have handed it on, so the lock stays and its cap ends it: never two VMs)
-        _audit(table, kind, UNKNOWN, by=by, at=at, row_id=row_id, last4=None, error=error)
+        _audit(table, kind, UNKNOWN, by=by_sub, at=at, row_id=row_id, last4=None, error=error)
         return {'status': UNKNOWN, 'reason': 'the listing may be under way: look again in a few minutes'}
-    _audit(table, kind, STARTED, by=by, at=at, row_id=row_id, last4=None)
+    _audit(table, kind, STARTED, by=by_sub, at=at, row_id=row_id, last4=None)
     logger.info('engineering: a Kiro models listing asked for', extra={'kind': kind, 'listing': listing_id})
     return {'status': STARTED}
 
 
-def store_key(*, ssm: Any, table: Any, name: str, kms_key: str, key: str, by: str, at: datetime,
+def store_key(*, ssm: Any, table: Any, name: str, kms_key: str, key: str, by: str, by_sub: str, at: datetime,
               audit_id: str | None = None) -> KeyState:
     """Store ``key`` (checked by ``check_key``): its audit row first (``kiro_key.set``, or ``kiro_key.replace`` over a
     stored key), then the parameter (a SecureString under ``kms_key``, overwritten), then its state row; a failed store
@@ -158,36 +158,37 @@ def store_key(*, ssm: Any, table: Any, name: str, kms_key: str, key: str, by: st
     kind = 'kiro_key.replace' if read_state(table).set else 'kiro_key.set'
     last4 = key[-_LAST:]
     row_id = audit_id or _token.token_hex(4)
-    _audit(table, kind, 'requested', by=by, at=at, row_id=row_id, last4=last4)
+    _audit(table, kind, 'requested', by=by_sub, at=at, row_id=row_id, last4=last4)
     try:
         _put_parameter(ssm, name, kms_key, key)
     except (ClientError, BotoCoreError) as error:
-        _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, last4=last4, error=error)
+        _audit(table, kind, 'failed', by=by_sub, at=at, row_id=row_id, last4=last4, error=error)
         raise
     state = KeyState(set=True, last4=last4, stored_at=at.isoformat(), stored_by=by)
     _recorded(table, {'pk': table.partition, 'sk': KEY_SK, 'set': True, 'last4': last4, 'stored_at': state.stored_at,
-                      'stored_by': by}, kind, 'stored_unrecorded', by=by, at=at, row_id=row_id, last4=last4)
+                      'stored_by': by}, kind, 'stored_unrecorded', by_sub=by_sub, at=at, row_id=row_id, last4=last4)
     logger.info('engineering: the Kiro key stored', extra={'kind': kind, 'last4': last4})
     return state
 
 
-def remove_key(*, ssm: Any, table: Any, name: str, by: str, at: datetime, audit_id: str | None = None) -> KeyState:
+def remove_key(*, ssm: Any, table: Any, name: str, by: str, by_sub: str, at: datetime,
+               audit_id: str | None = None) -> KeyState:
     """Remove the key: its audit row first (``kiro_key.remove``), then the parameter (one already gone is no error),
     then its state row; its listing is no longer shown, and one under way keeps its lock (``stored_listing``,
     engineering_kiro_listing.py ``begin``). A failed removal writes its ``failed`` row and raises."""
     table = as_view(table)
     row_id = audit_id or _token.token_hex(4)
     last4 = read_state(table).last4
-    _audit(table, 'kiro_key.remove', 'requested', by=by, at=at, row_id=row_id, last4=last4)
+    _audit(table, 'kiro_key.remove', 'requested', by=by_sub, at=at, row_id=row_id, last4=last4)
     try:
         ssm.delete_parameter(Name=name)
     except (ClientError, BotoCoreError) as error:
         if _code(error) != 'ParameterNotFound':
-            _audit(table, 'kiro_key.remove', 'failed', by=by, at=at, row_id=row_id, last4=last4, error=error)
+            _audit(table, 'kiro_key.remove', 'failed', by=by_sub, at=at, row_id=row_id, last4=last4, error=error)
             raise
     state = KeyState(set=False, removed_at=at.isoformat(), removed_by=by)
     _recorded(table, {'pk': table.partition, 'sk': KEY_SK, 'set': False, 'removed_at': state.removed_at,
-                      'removed_by': by}, 'kiro_key.remove', 'removed_unrecorded', by=by, at=at, row_id=row_id,
+                      'removed_by': by}, 'kiro_key.remove', 'removed_unrecorded', by_sub=by_sub, at=at, row_id=row_id,
               last4=last4)
     # The listing is left as it is, its lock included (7.615.00's commit review): one under way keeps holding the lock
     # until it ends or its cap, so a key stored at once starts no second VM; and none of it is shown, now or for the
@@ -209,7 +210,7 @@ def _put_state(table: SettingsView, item: dict[str, Any]) -> None:
     table.put_item(Item=item)
 
 
-def _recorded(table: SettingsView, item: dict[str, Any], kind: str, unrecorded: str, *, by: str, at: datetime,
+def _recorded(table: SettingsView, item: dict[str, Any], kind: str, unrecorded: str, *, by_sub: str, at: datetime,
               row_id: str, last4: str | None) -> None:
     """The state row after a change that went through; if it fails, its ``unrecorded`` audit row (written when the
     table takes it) and ``KeyUnrecorded``, so nobody is told the change failed."""
@@ -217,7 +218,7 @@ def _recorded(table: SettingsView, item: dict[str, Any], kind: str, unrecorded: 
         _put_state(table, item)
     except (ClientError, BotoCoreError) as error:
         try:
-            _audit(table, kind, unrecorded, by=by, at=at, row_id=row_id, last4=last4, error=error)
+            _audit(table, kind, unrecorded, by=by_sub, at=at, row_id=row_id, last4=last4, error=error)
         except (ClientError, BotoCoreError):
             logger.warning('engineering: the Kiro key\'s unrecorded change could not be audited',
                            extra={'kind': kind, 'error_type': type(error).__name__})
@@ -238,8 +239,9 @@ def _put_parameter(ssm: Any, name: str, kms_key: str, key: str) -> None:
 def _audit(table: SettingsView, kind: str, status: str, *, by: str, at: datetime, row_id: str, last4: str | None,
            error: Exception | None = None) -> None:
     """One create-only audit row (the deployment's ``AUDIT#engineering``, or in a workspace its own
-    ``WS#{ws}#AUDIT#engineering``: ``SettingsView.audit_key``): who, when, what and how it went, the last four at
-    most."""
+    ``WS#{ws}#AUDIT#engineering``: ``SettingsView.audit_key``): who (``by``, the caller's sub: an audit row no erasure
+    can rewrite never holds a username, 8.00.00 stream R3A; the state row keeps the name it shows), when, what and how
+    it went, the last four at most."""
     extra = {'last4': last4} if last4 else {}
     if error is not None:
         extra['error_code'] = _code(error)

@@ -39,7 +39,7 @@ def _store(aws: tuple[Any, Any, str], scope: str, key: str) -> None:
     table, ssm, key_id = aws
     with use_scope(scope):
         kiro_key.store_key(ssm=ssm, table=table, name=scoped_name(NAME), kms_key=key_id, key=key, by=f'{scope} admin',
-                           at=WHEN, audit_id='a1b2c3d4')
+                           by_sub='sub-admin', at=WHEN, audit_id='a1b2c3d4')
 
 
 def _state(table: Any, scope: str) -> kiro_key.KeyState:
@@ -80,7 +80,7 @@ def test_a_workspaces_removal_leaves_the_others_key(aws: Any) -> None:
     _store(aws, WS_B, 'ksk_' + 'b' * 40)
     _store(aws, 'default', 'ksk_' + 'd' * 40)
     with use_scope(WS_A):
-        kiro_key.remove_key(ssm=ssm, table=table, name=scoped_name(NAME), by='A admin', at=WHEN)
+        kiro_key.remove_key(ssm=ssm, table=table, name=scoped_name(NAME), by='A admin', by_sub='sub-admin', at=WHEN)
     with pytest.raises(ClientError, match='ParameterNotFound'):
         ssm.get_parameter(Name=f'/voc/engineering-kiro/ws/{WS_A}/api-key')
     assert ssm.get_parameter(Name=f'/voc/engineering-kiro/ws/{WS_B}/api-key')['Parameter']['Name']

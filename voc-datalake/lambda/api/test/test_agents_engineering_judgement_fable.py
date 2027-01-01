@@ -54,9 +54,10 @@ def test_an_administrator_turns_it_on_and_off_each_audited(lambda_context: Any) 
     on = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
     off = _call(lambda_context, 'PUT', ROUTE, body={'on': False})
     row = store.get_agents_table().get_item(Key={'pk': setting_partition('engineering', None), 'sk': SETTING_SK})['Item']
+    # (R3A) the audit rows, which no erasure can rewrite, name the administrator by their sub; the setting shows the name
     assert (on[0], on[1]['on'], on[1]['by'], off[1]['on'], row['on'], _audits()) == (
         200, True, 'alice', False, False,
-        [('judgement_fable.off', 'requested', 'alice'), ('judgement_fable.on', 'requested', 'alice')])
+        [('judgement_fable.off', 'requested', 'admin-sub'), ('judgement_fable.on', 'requested', 'admin-sub')])
 
 
 def test_a_workspaces_audit_row_lands_in_its_own_audit_partition_never_the_deployments() -> None:
@@ -64,14 +65,14 @@ def test_a_workspaces_audit_row_lands_in_its_own_audit_partition_never_the_deplo
     an audit partition the audit-row guard covers (kept when the workspace is deleted); nothing in its settings
     partition, nothing in ``AUDIT#engineering``."""
     workspace, at = WorkspaceScope(WORKSPACE_ID), datetime(2026, 12, 30, 9, 0, tzinfo=UTC)
-    _audit(store.get_agents_table(), 'judgement_fable.on', 'requested', by='wendy', at=at, row_id='ab12cd34',
+    _audit(store.get_agents_table(), 'judgement_fable.on', 'requested', by='ws-admin-sub', at=at, row_id='ab12cd34',
            workspace=workspace)
     rows = store.get_agents_table().query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
         ':pk': f'WS#{WORKSPACE_ID}#AUDIT#engineering'})['Items']
     settings = store.get_agents_table().query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
         ':pk': setting_partition('engineering', workspace)})['Items']
     assert ([(row['sk'], row['kind'], row['actor'], row['workspace_id']) for row in rows], settings, _audits()) == (
-        [(f'{at.isoformat()}#ab12cd34#requested', 'judgement_fable.on', 'wendy', WORKSPACE_ID)], [], [])
+        [(f'{at.isoformat()}#ab12cd34#requested', 'judgement_fable.on', 'ws-admin-sub', WORKSPACE_ID)], [], [])
 
 
 def test_a_get_after_turning_it_on_reads_the_stored_row(lambda_context: Any) -> None:
@@ -205,8 +206,8 @@ def test_a_failed_change_is_audited_and_answers_503(lambda_context: Any) -> None
 
     with patch('shared.agents_engineering_judgement_routes._agents_table', return_value=_Proxy(table, put_item)):
         status, _body = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
-    assert (status, _audits()) == (503, [('judgement_fable.on', 'failed', 'alice'),
-                                         ('judgement_fable.on', 'requested', 'alice')])
+    assert (status, _audits()) == (503, [('judgement_fable.on', 'failed', 'admin-sub'),
+                                         ('judgement_fable.on', 'requested', 'admin-sub')])
 
 
 def test_a_set_whose_effect_cannot_be_read_is_said_saved(lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -217,7 +218,7 @@ def test_a_set_whose_effect_cannot_be_read_is_said_saved(lambda_context: Any, mo
     with patch.object(kiro_key, 'stored_listing', side_effect=refused):
         status, body = _call(lambda_context, 'PUT', ROUTE, body={'on': True})
     assert (status, body['on'], body.get('seats_unread'), _audits()) == (
-        200, True, True, [('judgement_fable.on', 'requested', 'alice')])
+        200, True, True, [('judgement_fable.on', 'requested', 'admin-sub')])
 
 
 class _Proxy:

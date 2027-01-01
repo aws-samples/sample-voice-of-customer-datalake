@@ -26,6 +26,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engineering_kiro_key as kiro_key
 from shared.agents_store import require_agents_table as _agents_table
+from shared.api import get_caller_subject
 from shared.engineering_gate import require_engineering_admin_name
 from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
 from shared.engineering_settings_view import SettingsView
@@ -93,7 +94,8 @@ def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id:
            workspace: WorkspaceScope | None = None) -> None:
     """The audit row in the request's scope (8.00.00 review): the deployment's ``AUDIT#engineering``, or inside a
     workspace its own ``WS#{ws}#AUDIT#engineering`` through its view (D8; since 8.00.00's decision #14 an audit partition
-    the audit-row guard covers, kept when the workspace is deleted)."""
+    the audit-row guard covers, kept when the workspace is deleted). ``by``: the caller's sub (stream R3A: an audit row
+    no erasure can rewrite never holds a username; the setting's row keeps the name it shows)."""
     extra: dict[str, str] = {'workspace_id': workspace.ws} if workspace is not None else {}
     if error:
         extra['error_code'] = error
@@ -120,6 +122,7 @@ def put_judgement_fable():
     from engineering import judgement_fable
 
     by = require_engineering_admin_name(app.current_event.raw_event)
+    by_sub = get_caller_subject(app.current_event.raw_event)
     body = json_object_body(app)
     if set(body) != {'on'} or not isinstance(body['on'], bool):
         raise ValidationError('the body is {on: true | false}')
@@ -127,12 +130,12 @@ def put_judgement_fable():
     workspace = _workspace(fresh=True)
     kind = 'judgement_fable.on' if body['on'] else 'judgement_fable.off'
     try:
-        _audit(table, kind, 'requested', by=by, at=at, row_id=row_id, workspace=workspace)
+        _audit(table, kind, 'requested', by=by_sub, at=at, row_id=row_id, workspace=workspace)
         try:
             _save(table, {'on': body['on'], 'by': by, 'at': at.isoformat()}, workspace, at.isoformat())
         except (ClientError, BotoCoreError) as error:
             code = error.response.get('Error', {}).get('Code', '') if isinstance(error, ClientError) else ''
-            _audit(table, kind, 'failed', by=by, at=at, row_id=row_id, error=str(code or type(error).__name__),
+            _audit(table, kind, 'failed', by=by_sub, at=at, row_id=row_id, error=str(code or type(error).__name__),
                    workspace=workspace)
             raise
         logger.info('engineering: the judgement seats\' Fable setting set', extra={'kind': kind})
