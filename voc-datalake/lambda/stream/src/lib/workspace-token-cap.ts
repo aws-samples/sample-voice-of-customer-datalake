@@ -43,6 +43,16 @@ export class WorkspaceTokenCapError extends ApiError {
   }
 }
 
+/**
+ * For a catch that turns a failed model call into a "no answer" (a persona's card, a focus group's moderator): the
+ * cap is no failed answer, so it is thrown on and ends the run with its own RUN_ERROR (`workspace_token_cap`,
+ * assistant/runtime/errors.ts) at once, never a run reported as finished whose every retry fails until the cap's day
+ * ends (8.00.00 review, stream-01).
+ */
+export function rethrowWorkspaceTokenCap(err: unknown): void {
+  if (err instanceof WorkspaceTokenCapError) throw err;
+}
+
 /** The two DynamoDB calls the cap makes (the real client by default; a spec passes its fakes). */
 export interface TokenCapStore {
   get(table: string, key: Record<string, string>): Promise<Record<string, unknown> | undefined>;

@@ -31,7 +31,7 @@ import { getLanguageInstruction } from '../../context/language.js';
 import { buildSinglePersonaPrompt } from '../../context/persona-prompt.js';
 import { answerText } from '../../bedrock/answer-text.js';
 import { ValidationError } from '../../lib/errors.js';
-import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
+import { rethrowWorkspaceTokenCap } from '../../lib/workspace-token-cap.js';
 import { loadChatContext, type ChatContext, type ChatContextPersona } from '../tools/server/chat-context.js';
 import { loadEvidencePack, type EvidenceItem, type EvidencePack } from '../tools/server/evidence-pack.js';
 import { citationMarker, librarySources, loadLibraryContext } from '../tools/server/library.js';
@@ -205,15 +205,6 @@ function boundedAnswer(text: string, allowed: ReadonlySet<string>): string {
   return keepCitations(clip(text, MAX_ANSWER_CHARS), allowed).replace(CUT_CITATION, '…');
 }
 
-/**
- * The workspace's daily token cap (lib/workspace-token-cap.ts) is no failed answer: it ends the run with its own
- * RUN_ERROR (`workspace_token_cap`, runtime/errors.ts), never a group of "no answer" cards reported as finished, whose
- * every retry fails until the cap's day ends (8.00.00 review).
- */
-function rethrowTokenCap(err: unknown): void {
-  if (err instanceof WorkspaceTokenCapError) throw err;
-}
-
 async function answerOf(group: Group, participant: Participant, question: string, previous: FocusRound | undefined):
 Promise<string> {
   const { ctx } = group.input;
@@ -224,7 +215,7 @@ Promise<string> {
     group.usage = addUsage(group.usage, output.usage ?? null);
     return boundedAnswer(answerText(output), participant.allowed) || FAILED_ANSWER;
   }).catch((err: unknown) => {
-    rethrowTokenCap(err);
+    rethrowWorkspaceTokenCap(err);
     console.warn(`focus group: persona ${participant.persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
     return FAILED_ANSWER;
   });
@@ -313,7 +304,7 @@ async function quickCall(group: Group, system: string, prompt: string): Promise<
     group.usage = addUsage(group.usage, output.usage ?? null);
     return answerText(output);
   } catch (err) {
-    rethrowTokenCap(err);
+    rethrowWorkspaceTokenCap(err);
     console.warn(`focus group: model call failed (${err instanceof Error ? err.name : 'unknown'})`);
     return undefined;
   }

@@ -14,6 +14,7 @@ import { answerText } from '../../../bedrock/answer-text.js';
 import { invocationModelId, takesThinkingBudget } from '../../../bedrock/model-override.js';
 import { isSupportedLanguage, type SupportedLanguage } from '../../../context/language.js';
 import { buildSinglePersonaPrompt } from '../../../context/persona-prompt.js';
+import { rethrowWorkspaceTokenCap } from '../../../lib/workspace-token-cap.js';
 import { MENTION_LIMITS, PERSONA_READING_CHARS } from '../../contract.js';
 import { documentLabel } from '../../document-label.js';
 import type { AssistantRunContext } from '../../types.js';
@@ -114,6 +115,7 @@ async function consultOne(job: Consultation, persona: ChatContextPersona): Promi
     deps.converse(personaConverseCommand(job.modelId, systemPrompt, `${job.question}${REVIEW_ONLY_NOTE}`))
       .then((output) => clip(answerText(output), MAX_ANSWER_CHARS) || FAILED_ANSWER)
       .catch((err: unknown) => {
+        rethrowWorkspaceTokenCap(err);
         // Persona id and error name only — never the prompt or the question.
         console.warn(`consult_personas: persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
         return FAILED_ANSWER;

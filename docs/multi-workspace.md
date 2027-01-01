@@ -626,7 +626,10 @@ same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are ne
 - **What a person sees.** The API answers 429 with `code: workspace_token_cap` and "This workspace has used today's
   AI tokens. AI features work again after midnight UTC; an administrator of the deployment sets the daily limit."
   (`shared/converse.py` never retries it); the assistant ends its run with `RUN_ERROR` `workspace_token_cap`, which
-  the chat says in the person's language (`errors.workspaceTokenCap`); an extracted product image fails with the same
+  the chat says in the person's language (`errors.workspaceTokenCap`), at the call that meets it, also inside a
+  persona round (@mentions) or a focus group (`consult_personas` returns it as its error, never a persona's "no
+  answer", and the model's next call meets the cap); an extracted
+  product image fails with the same
   words. A refusal logs `workspace_token_cap_reached` (the workspace, its tokens, the cap).
 - **IAM.** Only with the flag: on every Lambda whose role holds the Claude grant, `WORKSPACE_DAILY_TOKENS` and
   `WORKSPACE_TOKENS_TABLE`, and one customer-managed policy in VocCoreStack, which each such role attaches by its ARN

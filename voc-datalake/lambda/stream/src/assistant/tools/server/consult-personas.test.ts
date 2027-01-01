@@ -3,6 +3,7 @@ import { EventType } from '@ag-ui/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ServiceError } from '../../../lib/errors.js';
 import { nth } from '../../../lib/nth-fixtures.js';
+import { WorkspaceTokenCapError } from '../../../lib/workspace-token-cap.js';
 import { buildCatalogue } from '../catalogue.js';
 import type { ToolDeps } from '../deps.js';
 import { converseSystemText as systemText, converseAnswer, fakeContext, fakeDeps } from '../test-fixtures.js';
@@ -122,6 +123,12 @@ describe('consult_personas', () => {
     const result = await tool.execute({ question: 'q' }, fakeContext('project', { projectId: 'proj_1' }));
     const parsed: unknown = JSON.parse(result.content);
     expect(parsed).toMatchObject({ responses: [{ persona_id: 'p1', answer: expect.stringContaining('could not be consulted') }, { answer: 'fine' }] });
+  });
+
+  it('throws the workspace token cap on instead of a card that says the persona could not be consulted', async () => {
+    const { tool } = setup(() => Promise.reject(new WorkspaceTokenCapError()));
+    await expect(tool.execute({ question: 'q' }, fakeContext('project', { projectId: 'proj_1' })))
+      .rejects.toThrow(WorkspaceTokenCapError);
   });
 
   it('rejects unknown persona ids and needs a project', async () => {

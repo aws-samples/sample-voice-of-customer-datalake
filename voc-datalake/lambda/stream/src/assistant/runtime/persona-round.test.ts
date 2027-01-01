@@ -2,6 +2,7 @@ import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bed
 import { EventType } from '@ag-ui/core';
 import { describe, expect, it } from 'vitest';
 import { ServiceError } from '../../lib/errors.js';
+import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
 import { nth } from '../../lib/nth-fixtures.js';
 import { MENTION_TOOL_CALL_PREFIX } from '../contract.js';
 import type { ToolDeps } from '../tools/deps.js';
@@ -136,6 +137,25 @@ describe('persona round', () => {
     const contents = ofType(ctx.events, EventType.TOOL_CALL_RESULT).map((result): unknown => JSON.parse(String(result.content)));
     expect(contents).toHaveLength(5);
     expect(contents.slice(3)).toStrictEqual([
+      { responses: [], note: 'Stopped before this persona answered.' },
+      { responses: [], note: 'Stopped before this persona answered.' },
+    ]);
+  });
+
+  it('throws the workspace token cap on, every call still answered, so the run ends with its RUN_ERROR at once', async () => {
+    // review 8.00.00 stream-01: the cap was caught as "no answer" cards, and the run went on to one more model turn.
+    // (an async converse, as meteredConverse is: the cap is a rejected call, never a synchronous throw)
+    const { round, ctx } = setup(CONTEXT, {
+      converse: async () => {
+        await Promise.resolve();
+        throw new WorkspaceTokenCapError();
+      },
+    });
+    await expect(round({ mentions: { personas: 'all' }, question: 'q', ctx })).rejects.toThrow(WorkspaceTokenCapError);
+    const starts = ofType(ctx.events, EventType.TOOL_CALL_START).map((start) => start.toolCallId);
+    const results = ofType(ctx.events, EventType.TOOL_CALL_RESULT);
+    expect(results.map((result) => result.toolCallId)).toStrictEqual(starts);
+    expect(results.map((result): unknown => JSON.parse(String(result.content)))).toStrictEqual([
       { responses: [], note: 'Stopped before this persona answered.' },
       { responses: [], note: 'Stopped before this persona answered.' },
     ]);

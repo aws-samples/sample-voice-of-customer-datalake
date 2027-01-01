@@ -26,6 +26,7 @@ import { checkedStart } from '../../bedrock/model-fallback.js';
 import type { Verdicts } from '../../bedrock/model-pick.js';
 import { ValidationError } from '../../lib/errors.js';
 import { attributeFrom } from '../../lib/usage-meter.js';
+import { rethrowWorkspaceTokenCap } from '../../lib/workspace-token-cap.js';
 import { ProjectAccessLedger } from '../tools/project-access.js';
 import { readScopeForOwner, type ReadScope } from '../tools/read-scope.js';
 import { withoutDocumentGeneration, withoutProjectWrites } from '../tools/registry.js';
@@ -188,10 +189,12 @@ interface MentionRoundInput {
 async function mentionsForRun({ deps, props, question, ctx, signal }: MentionRoundInput): Promise<string | undefined> {
   const mentions = projectMentions(props.mentions);
   if (mentions === undefined || deps.personaRound === undefined) return undefined;
-  // The round fails open itself; this keeps a rejecting injection from skipping the stop-watch cleanup.
+  // The round fails open itself; this keeps a rejecting injection from skipping the stop-watch cleanup. The
+  // workspace's token cap is thrown on (the caller stops the watch): the run ends with its RUN_ERROR at once.
   try {
     return await deps.personaRound({ mentions, question, ctx, ...(signal === undefined ? {} : { signal }) });
   } catch (err) {
+    rethrowWorkspaceTokenCap(err);
     console.warn(`persona round rejected (${err instanceof Error ? err.name : 'unknown'})`);
     return undefined;
   }
@@ -362,7 +365,8 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
     return;
   }
   // Review-only persona answers, allowed in every way of working (the model's own turn keeps its mode).
-  const mentionsBlock = await mentionsForRun({ deps, props, question: textOfParts(split.user.content), ctx, signal: stopWatch?.signal });
+  const mentionsBlock = await mentionsForRun({ deps, props, question: textOfParts(split.user.content), ctx, signal: stopWatch?.signal })
+    .catch((err: unknown) => { stopWatch?.stop(); throw err; });
   const library = await libraryForRun(deps, props, split.user, modelId, claims);
   const toolset = toolsetForRun(pageToolset, projectPreload, aiWriting);
   const conversation = buildConversation({

@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { EventType, type BaseEvent } from '@ag-ui/core';
 import { nth } from '../../lib/nth-fixtures.js';
+import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
 import { runBody } from './__fixtures__/fakes.js';
 import { finished, harness, run, silenceConsole } from './__fixtures__/harness.js';
 import type { PersonaRoundInput } from './persona-round.js';
@@ -59,6 +60,23 @@ describe('runAssistant — mentions', () => {
     const userTurn = nth(h.calls, 0).messages.at(-1);
     expect({ roundFirst: stepAt > -1 && stepAt < textAt, role: userTurn?.role, block: textOfBlocks(userTurn?.content).includes('<mentions>') })
       .toStrictEqual({ roundFirst: true, role: 'user', block: true });
+    expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
+  });
+
+  it('ends with RUN_ERROR workspace_token_cap when the persona round meets the cap, before any model turn', async () => {
+    // review 8.00.00 stream-01: the round's failure was swallowed and the run called the model once more.
+    const h = harness([{ text: 'never' }]);
+    h.deps.personaRound = () => Promise.reject(new WorkspaceTokenCapError());
+    const events = await run(body(PROJECT_PAGE, { personas: 'all' }), h);
+    expect(h.calls).toHaveLength(0);
+    expect(events.at(-1)).toMatchObject({ type: EventType.RUN_ERROR, code: 'workspace_token_cap' });
+  });
+
+  it('still runs the model when the persona round fails otherwise', async () => {
+    const h = harness([{ text: 'Answer.' }]);
+    h.deps.personaRound = () => Promise.reject(new Error('boom'));
+    const events = await run(body(PROJECT_PAGE, { personas: 'all' }), h);
+    expect(h.calls).toHaveLength(1);
     expect(finished(events)).toMatchObject({ outcome: { type: 'success' } });
   });
 
