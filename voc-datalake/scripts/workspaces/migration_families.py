@@ -375,6 +375,11 @@ FORMS: Final[tuple[Form, ...]] = (
     # the move; the originals stay where they are for good, as every audit trail (the cleanup neither verifies nor
     # deletes them: an audit row is never removed, lib/utils/audit-row-guard.ts)
     *_forms('voc-agents', MOVES, 'engineering_audit', 'AUDIT#engineering', 'AUDIT#engineering#', personal=True),
+    # (8.00.00, stream A4) and the engineering settings' history written before 8.00.00, in the setting's own
+    # partition (``SETTINGS#engineering`` / ``LOG#…``): the same step copies each row into default's history
+    # partition, ``WS#{d}#AUDIT#engineering#settings#engineering`` (migration_copy.py ``REKEYED``), where new history
+    # goes and default's export reads it; the originals stay where they are for good
+    *_forms('voc-agents', MOVES, 'engineering_audit', 'SETTINGS#engineering', personal=True, sk='LOG#'),
     # every other audit row of voc-agents: kept where it is for good, as every other table's (an audit row names its
     # actor)
     *_forms('voc-agents', KEPT, 'audit', 'AUDIT#', personal=True),
@@ -387,7 +392,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # settings.py ``scope_settings``: a run in default reads default's, never the deployment's): the hard cap, the roles'
     # models and the judgement seats' Fable switch, which M2's ``engineering-settings`` step copies into default's
     # partition (its registry row ``ENGINEERING#engineering`` listed first, which default's delete and export read);
-    # every other row of the partition (their ``LOG#`` history, the Kiro key's state) stays the deployment's, above
+    # their ``LOG#`` history is copied by ``engineering-audit`` (above, stream A4), and every other row of the
+    # partition (the Kiro key's state) stays the deployment's, above
     *(form for sk in ENGINEERING_SETTINGS_ROWS
       for form in _forms('voc-agents', MOVES, 'engineering_settings', 'SETTINGS#engineering', personal=True, sk=sk)),
     # (7.615.00) the Kiro key's models listings (engineering_kiro_listing.py ``LISTING_PK``): the deployment's key's,

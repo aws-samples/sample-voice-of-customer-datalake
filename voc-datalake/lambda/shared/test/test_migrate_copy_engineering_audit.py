@@ -6,8 +6,10 @@ The deployment's engineering audit (``AUDIT#engineering``), its repository conne
 audit partitions of voc-agents, kept where they are for good. The connections' audit rows written before they had a
 partition of their own move with ``CONNECTIONS#default`` (the ``engineering-agents`` step), so without this step
 default's export would hold those and lack the rows written since. The step copies each row, put only if new, under
-default's prefix as it is (``WS#{d}#AUDIT#engineering…``, the keys default's export reads); the originals stay.
-Against moto; the script is loaded by path."""
+default's prefix as it is (``WS#{d}#AUDIT#engineering…``, the keys default's export reads); the originals stay. Since
+stream A4 it also copies the settings' history written before 8.00.00 in the setting's own partition
+(``SETTINGS#engineering`` / ``LOG#…``) into default's history partition, where default's export reads it (the
+deployment's other settings rows stay where they are). Against moto; the script is loaded by path."""
 from __future__ import annotations
 
 import pytest
@@ -29,8 +31,15 @@ AUDIT = [{'pk': 'AUDIT#engineering', 'sk': f'{AT}#a1b2#done', 'kind': 'skill.pro
          {'pk': 'AUDIT#engineering#connections', 'sk': f'LOG#{AT}#c3d4', 'action': 'connection_saved', 'by': 'sub-1'},
          {'pk': history_partition('engineering', None), 'sk': f'LOG#{AT}#e5f6', 'hard_cap': True, 'by': 'admin'},
          {'pk': history_partition('engineering_setup', None), 'sk': f'LOG#{AT}#a7b8', 'revision': 1, 'by': 'admin'}]
-#: Audit rows of voc-agents the step leaves alone: no engineering audit trail.
-LEFT = [{'pk': 'AUDIT#delete', 'sk': f'{AT}#x', 'what': 'agent'}]
+#: (Stream A4) The settings' history written before 8.00.00, in the setting's own partition (the sort keys
+#: engineering_settings_rows.py ``history_put`` builds), and where default's copy of each goes.
+OLD_HISTORY = [{'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#0a1b', 'hard_cap': True, 'by': 'admin'},
+               {'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#2c3d', 'role': 'fixer', 'by': 'admin'}]
+OLD_HISTORY_TO = 'engineering'
+#: Rows of voc-agents the step leaves alone: no engineering audit trail (the settings' own rows included, other steps').
+LEFT = [{'pk': 'AUDIT#delete', 'sk': f'{AT}#x', 'what': 'agent'},
+        {'pk': 'SETTINGS#engineering', 'sk': 'HARD_CAP', 'monthly_usd': 50},
+        {'pk': 'SETTINGS#engineering', 'sk': 'KIRO_KEY', 'state': 'set'}]
 
 _run = step_runner(STEP, HOLDER)
 
@@ -44,34 +53,48 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    yield from table_deployment(script, AGENTS, [*AUDIT, *LEFT])
+    yield from table_deployment(script, AGENTS, [*AUDIT, *OLD_HISTORY, *LEFT])
 
 
 def test_the_step_is_registered_and_m1_places_the_engineering_audit_trails_as_moving(script):
     families = script.m1.families
     assert script.COPY_STEPS[STEP] == (AGENTS, (FAMILY,))
-    for row in AUDIT:
+    for row in (*AUDIT, *OLD_HISTORY):
         form = families.classify(AGENTS, row['pk'], row['sk'])
         assert (form.family, form.kind, form.personal) == (FAMILY, families.MOVES, True)
     for row in LEFT:
-        assert families.classify(AGENTS, row['pk'], row['sk']).kind == families.KEPT
+        assert families.classify(AGENTS, row['pk'], row['sk']).family != FAMILY
     assert (AGENTS, FAMILY) in families.STEPPED
     assert script.GONE_POLICY[FAMILY] == script.GONE_STOP
 
 
 def test_the_rows_land_in_defaults_audit_partitions_as_they_are_and_the_deployments_stay(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome'], report['families'][FAMILY]['copied']) == ('ready', 'copied', 4)
+    assert (report['status'], report['outcome'], report['families'][FAMILY]['copied']) == ('ready', 'copied', 6)
     copies = copies_of(deployment, deployment.tables[AGENTS])
-    assert set(copies) == {(f'WS#{deployment.ws}#{row["pk"]}', row['sk']) for row in AUDIT}
-    for row in AUDIT:
-        copied = copies[(f'WS#{deployment.ws}#{row["pk"]}', row['sk'])]
+    moved_to = {row['pk']: f'WS#{deployment.ws}#{row["pk"]}' for row in AUDIT}
+    moved_to['SETTINGS#engineering'] = history_partition(OLD_HISTORY_TO, WorkspaceScope(deployment.ws))
+    assert set(copies) == {(moved_to[row['pk']], row['sk']) for row in (*AUDIT, *OLD_HISTORY)}
+    for row in (*AUDIT, *OLD_HISTORY):
+        copied = copies[(moved_to[row['pk']], row['sk'])]
         assert {name: value for name, value in copied.items() if name in row and name != 'pk'} == {
             name: value for name, value in row.items() if name != 'pk'}
         assert MIGRATED_AT in copied
     rows = rows_by_key(deployment.tables[AGENTS])
-    for row in (*AUDIT, *LEFT):   # (the deployment's rows, every one, unchanged)
+    for row in (*AUDIT, *OLD_HISTORY, *LEFT):   # (the deployment's rows, every one, unchanged)
         assert rows[(row['pk'], row['sk'])] == row
+
+
+def test_the_settings_history_from_before_the_release_lands_where_defaults_export_reads_it(script, deployment):
+    """(Stream A4) The rows a save wrote in ``SETTINGS#engineering`` before the history had a partition of its own are
+    in default's history partition, beside the rows written since, and default's export reads both there (its
+    ``ENGINEERING#engineering`` entry's last kind, ``_AUDIT_HISTORY``)."""
+    _run(script, deployment.store)
+    scope = WorkspaceScope(deployment.ws)
+    history = {sk for pk, sk in copies_of(deployment, deployment.tables[AGENTS])
+               if pk == history_partition(OLD_HISTORY_TO, scope)}
+    assert history == {row['sk'] for row in OLD_HISTORY} | {AUDIT[2]['sk']}
+    assert not any(pk.endswith('#SETTINGS#engineering') for pk, _sk in copies_of(deployment, deployment.tables[AGENTS]))
 
 
 def test_the_copies_are_at_the_keys_defaults_export_reads(script, deployment):
@@ -85,7 +108,7 @@ def test_the_copies_are_at_the_keys_defaults_export_reads(script, deployment):
 
 
 def test_a_dry_run_counts_the_rows_and_a_rerun_writes_nothing_twice(script, deployment):
-    families = counted_then_redone(script, deployment, AGENTS, STEP, HOLDER, FAMILY, 4)
+    families = counted_then_redone(script, deployment, AGENTS, STEP, HOLDER, FAMILY, 6)
     assert families[FAMILY]['copied'] == 0
 
 

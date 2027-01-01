@@ -30,7 +30,8 @@ BY, AT = 'admin-1', '2026-12-01T09:00:00+00:00'
 SETTINGS = [{**SETTINGS_KEY, 'hard_cap': True, 'updated_at': AT, 'updated_by': BY},
             {**ROLE_MODELS_KEY, 'model:fixer': 'opus', 'at:fixer': AT, 'by:fixer': BY},
             {'pk': 'SETTINGS#engineering', 'sk': judgement_fable.SETTING_SK, 'on': True, 'by': BY, 'at': AT}]
-#: Rows of the same partition the step leaves the deployment's: a setting's history row and the Kiro key's state.
+#: Rows of the same partition the step leaves the deployment's: a setting's history row (since stream A4 copied by
+#: the ``engineering-audit`` step instead, into default's history partition) and the Kiro key's state (kept).
 LEFT = [{'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#a1b2c3d4', 'hard_cap': True, 'by': BY, 'at': AT},
         {'pk': 'SETTINGS#engineering', 'sk': 'KIRO_KEY', 'set': True, 'last4': 'ab12'}]
 
@@ -59,8 +60,9 @@ def test_the_step_is_registered_and_m1_places_only_the_three_settings_as_moving(
     for row in SETTINGS:
         form = families.classify(AGENTS, row['pk'], row['sk'])
         assert (form.family, form.kind) == (FAMILY, families.MOVES)
-    for row in LEFT:
-        assert families.classify(AGENTS, row['pk'], row['sk']).kind == families.KEPT
+    placed = [families.classify(AGENTS, row['pk'], row['sk']) for row in LEFT]
+    assert [(form.family, form.kind) for form in placed] == [('engineering_audit', families.MOVES),
+                                                             ('deployment_settings', families.KEPT)]
     assert (AGENTS, FAMILY) in families.STEPPED
     assert script.GONE_POLICY[FAMILY] == script.GONE_STOP
 

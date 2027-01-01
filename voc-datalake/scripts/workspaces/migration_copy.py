@@ -51,7 +51,7 @@ from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, con
 from shared.email_intake_keys import directory_key as intake_directory_key
 from shared.email_intake_settings import EMAIL_INTAKE_SOURCE
 from shared.engineering_settings_rows import REGISTRY_PREFIX as ENGINEERING_REGISTRY_PREFIX
-from shared.engineering_settings_rows import setting_partition
+from shared.engineering_settings_rows import history_partition, setting_partition
 from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
@@ -121,6 +121,15 @@ SCOPED_HEADS: Final[Mapping[tuple[str, str], tuple[str, ...]]] = {
     ('voc-agents', 'engineering'): ('CONNECTIONS#', 'ISSUE_RUN#', 'ISSUE_TRIAGE#')}
 ENGINEERING_SCOPE: Final = 'default'
 INDEX_NOT_PLACED: Final = 'index_not_placed'
+#: (8.00.00, stream A4) A family whose rows of a deployment partition go to another partition of default's, their sort
+#: keys as they are: the engineering settings' history written before 8.00.00 (``SETTINGS#engineering`` / ``LOG#…``,
+#: migration_families.py's ``engineering_audit`` form) into default's history partition
+#: (shared/engineering_settings_rows.py ``history_partition``: ``WS#{d}#AUDIT#engineering#settings#engineering``),
+#: where the history written since goes and default's export reads it. Any other partition of the family is copied
+#: under default's prefix as it is.
+REKEYED: Final[Mapping[tuple[str, str], Mapping[str, str]]] = {
+    ('voc-agents', 'engineering_audit'): {
+        setting_partition(ENGINEERING_SETTINGS, None): history_partition(ENGINEERING_SETTINGS, None)}}
 DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
 
 
@@ -176,10 +185,12 @@ def default_prefix(ws: str) -> str:
 
 
 def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: str) -> dict[str, Any]:
-    """The item as default holds it: each of ``table``'s partition attributes that is text under default's prefix,
-    every other attribute as it is (a copy's own two replaced), then the migration's two attributes."""
+    """The item as default holds it: each of ``table``'s partition attributes that is text under default's prefix (its
+    ``pk`` first moved to the partition ``REKEYED`` names, for a family that has one), every other attribute as it is
+    (a copy's own two replaced), then the migration's two attributes."""
     prefix, rewritten = default_prefix(ws), TABLE_PARTITION_ATTRIBUTES[table]
     scope, heads = SOURCE_SCOPES.get(table), SCOPED_HEADS.get((table, family))
+    rekeyed = REKEYED.get((table, family), {})
     copied: dict[str, Any] = {}
     for name, value in item.items():
         if name in rewritten and isinstance(value, str):
@@ -194,7 +205,7 @@ def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: s
             elif value.startswith('WS#'):
                 raise ItemNamesWorkspace(family)
             else:
-                copied[name] = prefix + value
+                copied[name] = prefix + (rekeyed.get(value, value) if name == 'pk' else value)
         else:
             copied[name] = value
     copied[MIGRATED_FROM] = {name: item.get(name, '') for name in table_keys(table)}
