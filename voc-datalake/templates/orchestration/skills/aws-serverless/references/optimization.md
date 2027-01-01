@@ -152,13 +152,14 @@ aws service-quotas request-service-quota-increase \
 ### Function-Level
 
 ```typescript
-// CDK: Reserved concurrency (hard limit)
+// CDK: provisioned concurrency (pre-warmed environments, on an alias; a standing cost, so opt-in)
 handler.addAlias('live', {
-  provisionedConcurrentExecutions: 10,  // Pre-warmed
+  provisionedConcurrentExecutions: 10,
 });
 
-// Reserved concurrency (max concurrent)
-new CfnFunction(this, 'Config', {
+// Reserved concurrency (the function's hard limit): the L2 Function's own prop, no L1 needed
+new lambda.Function(this, 'Config', {
+  // ...runtime, handler, code
   reservedConcurrentExecutions: 100,
 });
 ```

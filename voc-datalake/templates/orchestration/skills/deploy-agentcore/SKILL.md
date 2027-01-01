@@ -142,7 +142,7 @@ Runtime ARN:   <arn>
 Image:         <repo>:<git-sha>   (ARM64, CodeBuild)
 Construct:     aws_cdk.aws_bedrockagentcore (stable L2)
 Auth:          IAM | Cognito | JWT
-Security gate: PASS (8/8)
+Security gate: PASS (7/7)
 Smoke test:    all_passed=<bool>  (<n> cases)
 Stacks:        <list> - all *_COMPLETE
 Endpoints:     DEFAULT -> v<n>; <named> -> v<n>

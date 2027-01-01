@@ -143,8 +143,10 @@ for stat in snapshot.statistics('lineno')[:10]:
     print(stat)
 "
 
-# Low-overhead memory profiling (sampling mode; benchmark before enabling in prod)
-pip install memray && memray run --follow-fork app.py && memray flamegraph memray-*.bin
+# Low-overhead memory profiling (sampling mode; memray from the repository's dev dependencies, installed in the
+# install step): one command each, as run's argv
+memray run --follow-fork -o memray-app.bin app.py
+memray flamegraph memray-app.bin
 ```
 
 ### Leak Detection Checklist
@@ -163,15 +165,13 @@ pip install memray && memray run --follow-fork app.py && memray flamegraph memra
 ### Setup (OpenTelemetry)
 
 ```python
-# Python: auto-instrumentation
-pip install opentelemetry-distro opentelemetry-exporter-otlp
-opentelemetry-bootstrap -a install
+# Python: auto-instrumentation (opentelemetry-distro and opentelemetry-exporter-otlp from the repository's dev
+# dependencies, installed in the install step; the sandbox installs nothing mid-task)
 opentelemetry-instrument --service_name my-service python3 app.py
 ```
 
 ```typescript
-// Node: auto-instrumentation
-// npm install @opentelemetry/auto-instrumentations-node
+// Node: auto-instrumentation (@opentelemetry/auto-instrumentations-node from the repository's dev dependencies)
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 const sdk = new NodeSDK({ instrumentations: [getNodeAutoInstrumentations()] });
@@ -181,7 +181,7 @@ sdk.start();
 ### AWS X-Ray (alternative)
 
 ```bash
-# Python: pip install aws-xray-sdk
+# Python: aws-xray-sdk from the repository's dev dependencies
 # Instrument: from aws_xray_sdk.core import xray_recorder
 # Patch libraries: from aws_xray_sdk.core import patch_all; patch_all()
 ```
