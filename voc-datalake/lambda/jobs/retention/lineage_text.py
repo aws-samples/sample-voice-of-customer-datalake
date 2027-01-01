@@ -85,7 +85,7 @@ _FOLLOWING_CITATIONS: Final = re.compile(
 #: (Q7) A blockquote line: its marker, then its text.
 _BLOCKQUOTE_LINE: Final = re.compile(r' {0,3}>[ \t]?(?P<text>.*)')
 #: A line's text ending with a run of citations (the run in ``run``).
-_ENDING_CITATIONS: Final = re.compile(rf'(?P<run>(?:[ \t]*{CITATION.pattern})+)[ \t]*$')
+_ENDING_CITATIONS: Final = re.compile(rf'(?P<run>(?:[ \t]*{CITATION.pattern})+)[ \t]*\Z')
 #: A line holding only a run of citations.
 _ONLY_CITATIONS: Final = re.compile(rf'(?P<run>(?:[ \t]*{CITATION.pattern})+)[ \t]*')
 #: The marker of a blockquote's next line, inside a unit's words.

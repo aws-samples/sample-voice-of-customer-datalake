@@ -34,7 +34,7 @@ _EMPHASIS: Final = r'[*_]*'
 _UI_NOUN: Final = r'(?:button|link|tab|toggle|checkbox|dropdown|menu)s?'
 _LABEL_BEFORE: Final = re.compile(
     rf'(?:\b(?:click|clicks|clicked|clicking|tap|taps|tapped|tapping)(?: on)?'
-    rf'|\b{_UI_NOUN},? (?:labell?ed|called|titled|named)){_EMPHASIS} {_EMPHASIS}$', re.IGNORECASE)
+    rf'|\b{_UI_NOUN},? (?:labell?ed|called|titled|named)){_EMPHASIS} {_EMPHASIS}\Z', re.IGNORECASE)
 _LABEL_AFTER: Final = re.compile(rf'{_EMPHASIS} {_EMPHASIS}{_UI_NOUN}(?![^\W_])', re.IGNORECASE)
 
 
