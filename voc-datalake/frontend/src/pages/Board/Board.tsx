@@ -5,7 +5,8 @@
  *
  * - A workspace's public boards are `/board/:workspace/:board[/:requestId]` and `/board/:workspace/requests/:requestId`
  *   (boardHost.ts `boardPlace` tells them from the deployment's by their shape): the same pages over a host whose
- *   calls name the workspace (`X-Board-Workspace`), reads only (filing closed there).
+ *   calls name the workspace (`X-Board-Workspace`); its visitors file, +1 and edit their own there as on the
+ *   deployment's boards (boardHost.ts `boardHostFor`, docs/feature-requests.md).
  * - A visitor signed in to the APP uses that session here too (and is sent to the same board in
  *   the app, `/feature-requests/...`, when the deployment has no board pool). A workspace's public board opens the
  *   app's own page of it, `/workspace/:workspace/feature-requests/...`, whose workspace gate decides.
@@ -112,7 +113,8 @@ function OpenInApp({ to, email }: Readonly<{ to: string; email: string | null }>
 
 /**
  * The boards of the board session at this path: the deployment's at `/board`, or a workspace's at `/board/<workspace>`
- * (its own host: its calls name the workspace, its cache is its own, filing is closed), both with the same pages.
+ * (its own host: its calls name the workspace, its cache is its own, its visitors file there too), both with the
+ * same pages.
  */
 function SessionBoards({ auth, email }: Readonly<{ auth: BoardAuth; email: string | null }>) {
   const workspace = placeWorkspace(boardPlace(useLocation().pathname))

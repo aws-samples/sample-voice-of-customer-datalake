@@ -5,9 +5,10 @@
  * source policy does to it and its allowed values. Collapsed by default; the read starts when it opens and is
  * kept for an hour (the catalogue changes only with a deployment). The meanings are the server's English text.
  *
- * A switch (Feedback · Projects · Documents · Aggregates) picks the dataset (`?dataset=`, 8.00.00): a project's
- * record, a project's documents or the Gold metric rows, in the same table. No source's policy runs on those, so the
- * policy column is left out where every field says `not_applicable`.
+ * A switch over `CATALOGUE_DATASETS` (Feedback · Projects · Documents · Personas · Aggregates · Settings · Jobs ·
+ * Audit) picks the dataset (`?dataset=`, 8.00.00): beside the feedback item, a project's record, its documents, its
+ * personas, the Gold metric rows, the settings rows, the jobs and the audit rows, in the same table. No source's policy
+ * runs on those, so the policy column is left out where every field says `not_applicable`.
  * @module pages/DataExplorer/FeedbackFieldsPanel
  */
 import { useState } from 'react'
