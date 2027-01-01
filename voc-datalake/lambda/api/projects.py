@@ -2,6 +2,7 @@
 Projects API endpoints for VoC Analytics.
 Handles projects, personas, PRDs, PR/FAQs with multi-step LLM orchestration.
 """
+import functools
 import hashlib
 import json
 import os
@@ -76,6 +77,7 @@ from shared.document_history import (
     saves_nothing,
 )
 from shared.document_revision import ProposalSave, verify_saved_proposal
+from shared.document_save_checks import SAVE_EVIDENCE_SECONDS, Saver, checked_save
 from shared.document_sections import row_section
 from shared.document_versions import (
     VERSIONED_DOCUMENT_TYPES,
@@ -117,7 +119,7 @@ from shared.feedback import (
 from shared.feedback import (
     get_feedback_context as _get_feedback_context,
 )
-from shared.feedback_sampling import input_feedback_ids
+from shared.feedback_sampling import input_feedback_fields, input_feedback_ids
 from shared.focus_group_documents import FOCUS_GROUP_TYPE, citable_ids, cited_only, focus_group_fields
 from shared.grounding import Grounding
 from shared.human_documents import HUMAN_DOC_TYPES, create_human_document
@@ -201,6 +203,7 @@ from shared.tables import (
     get_projects_table,
     get_workspaces_table,
 )
+from shared.time_budget import WalkBudget
 from shared.timestamps import now_iso
 from shared.voice_sessions import release_workspace_session, session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
@@ -3582,16 +3585,42 @@ def _visible_feedback(category_scope: dict | None,
                       workspace: WorkspaceScope | None) -> Callable[[Sequence[str]], list[str]]:
     """The review ids of ``category_scope`` (the caller's; None: every review) that exist in ``workspace`` (None: the
     deployment's), for a focus group's save (8.00.00: a workspace's transcript cites its own reviews only)."""
-    reader = persona_grounding.Reader(
+    reader = _feedback_reader(category_scope)
+    return lambda ids: persona_grounding.visible_ids(reader, ids, workspace=workspace)
+
+
+def _feedback_reader(category_scope: dict | None) -> persona_grounding.Reader:
+    """A by-id reader of the reviews ``category_scope`` admits (the caller's, as stored config; None: every review)."""
+    return persona_grounding.Reader(
         projects_table=projects_table, feedback_table=feedback_table,
         scope=category_access.scope_from_config(category_scope) or category_access.UNRESTRICTED,
     )
-    return lambda ids: persona_grounding.visible_ids(reader, ids, workspace=workspace)
+
+
+def document_saver(scope_of: Callable[[], dict | None], *, workspace: WorkspaceScope | None,
+                   autonomous: bool) -> Saver:
+    """Who saves a document's text, as its checks read it (8.00.00, Q4; shared/document_save_checks.py): the review
+    ids of the caller's category scope (``scope_of``, as stored config; None reads unrestricted) in ``workspace``
+    (None: the deployment's), and for an ``autonomous`` caller those reviews as stored, read within the save's
+    budget, for the quotation check. The scope is read only once a check needs it, and one reader serves both, so a
+    review read for both is read once."""
+    @functools.cache
+    def reader() -> persona_grounding.Reader:
+        return _feedback_reader(scope_of())
+
+    def visible(ids: Sequence[str]) -> list[str]:
+        return persona_grounding.visible_ids(reader(), ids, workspace=workspace)
+
+    def evidence(ids: Sequence[str]) -> list[dict]:
+        return persona_grounding.visible_reviews(reader(), ids, workspace=workspace,
+                                                 budget=WalkBudget(seconds=SAVE_EVIDENCE_SECONDS))
+
+    return Saver(visible=visible, evidence=evidence if autonomous else None)
 
 
 @tracer.capture_method
 def create_document(project_id: str, body: dict, *, creator_sub: str = '', category_scope: dict | None = None,
-                    workspace: WorkspaceScope | None) -> dict:
+                    workspace: WorkspaceScope | None, saver: Saver | None = None) -> dict:
     """Create a custom document, or a hand-written PR/FAQ / PRD from a blank template.
 
     ``prfaq`` / ``prd`` join their series as a person's draft (shared/human_documents.py), with the reviews it cites
@@ -3604,9 +3633,14 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
     the saver may see (``category_scope``, the caller's as stored config; None reads unrestricted).
     Written in ``workspace`` (the deployment's when None); a focus group's cited reviews are checked against that
     same scope's feedback (8.00.00), so a workspace's transcript never cites another place's review.
+
+    ``saver`` (8.00.00, Q4; the route's ``document_saver``, None reads nobody): a hand-written PR/FAQ's, PRD's or
+    custom document's citations are kept to the reviews it lists, and an autonomous caller's PR/FAQ or PRD has its
+    quotations checked (shared/document_save_checks.py).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
+    saver = saver or Saver()
 
     title = body.get('title', 'Untitled Document')
     content = body.get('content', '')
@@ -3614,7 +3648,7 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
 
     if document_type in HUMAN_DOC_TYPES:
         item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
-                                     workspace=workspace, visible=_visible_feedback(category_scope, workspace))
+                                     workspace=workspace, visible=saver.visible, evidence=saver.evidence)
         return {'success': True, 'document': item}
     if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(
@@ -3626,6 +3660,10 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
               else {'document_type': document_type, 'title': title, 'content': content})
     if not isinstance(fields['content'], str):
         raise ValidationError('content must be a string')
+    if document_type != FOCUS_GROUP_TYPE:
+        # A custom document's citations, kept to the reviews its writer may see, are its lineage (8.00.00, Q4).
+        saved = checked_save({'document_type': document_type}, fields['content'], saver)
+        fields = {**fields, 'content': saved.content, **input_feedback_fields(saved.lineage or [])}
 
     now_dt = datetime.now(UTC)
     now = now_dt.isoformat()
@@ -3663,7 +3701,8 @@ def _refuse_decision_edit(document: dict) -> None:
 
 @tracer.capture_method
 def update_document(project_id: str, document_id: str, body: dict, *,
-                    proposal: ProposalSave | None = None, workspace: WorkspaceScope | None) -> dict:
+                    proposal: ProposalSave | None = None, workspace: WorkspaceScope | None,
+                    saver: Saver | None = None) -> dict:
     """Save an edit as a NEW version; the previous content stays retrievable.
 
     A PRD / PR/FAQ edit is the next version of its series (a new document, like a
@@ -3674,6 +3713,10 @@ def update_document(project_id: str, document_id: str, body: dict, *,
     400), with the pass's model and prompt version. Answers the
     saved document. Saved in ``workspace`` (the deployment's when None), a proposal's pass read there too (its job
     row, the route's ``_project_job_row`` in the request's scope; since 3h-S8 part 3).
+
+    ``saver`` (8.00.00, Q4; the route's ``document_saver``; None reads nobody, so no citation is added): the saved
+    text's citations are kept to its lineage, and an autonomous caller's PR/FAQ or PRD has its quotations checked and
+    counted (shared/document_save_checks.py). A focus group's keep to its own reviews, as before.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3706,13 +3749,18 @@ def update_document(project_id: str, document_id: str, body: dict, *,
     if citable is not None and isinstance(body.get('content'), str):
         # (a saved focus group's edit cites only the reviews its lineage names, as its save: focus_group_documents)
         body = {**body, 'content': cited_only(body['content'], citable)}
+    saved = None
+    if citable is None and isinstance(body.get('content'), str) and body['content'] != (document.get('content') or ''):
+        saved = checked_save(document, body['content'], saver)
+        body = {**body, 'content': saved.content}
     revise = None
     # An unchanged save is edit_document's no-op, whatever pass it names.
     if proposal is not None and not saves_nothing(document, body, title):
         content = body.get('content') if isinstance(body.get('content'), str) else document.get('content') or ''
         revise = verify_saved_proposal(proposal, project_id=project_id, document=document, content=str(content))
     return edit_document(projects_table, project_id, document, body, now=now_iso(), title=title, revise=revise,
-                         workspace=workspace)
+                         workspace=workspace, lineage=saved.lineage if saved else None,
+                         quote_counts=saved.counts if saved else None)
 
 
 @tracer.capture_method
@@ -3769,13 +3817,15 @@ def signed_prototype_document(item: dict, project_id: str, *, workspace: Workspa
 
 @tracer.capture_method
 def restore_document(project_id: str, document_id: str, version_id: str, body: dict, *,
-                     actor: Mapping[str, str], workspace: WorkspaceScope | None) -> dict:
+                     actor: Mapping[str, str], workspace: WorkspaceScope | None, saver: Saver | None = None) -> dict:
     """Restore = a new version with an earlier version's content (in ``workspace``, the deployment's when None).
 
     A prototype's is Back to vN (docs/prototype-builder.md): vN's HTML as a new version
     with its own pin form (shared/prototype_versions.py; the pin forms live in the
     aggregates table), recorded ``edited_by`` ``actor``, in ``workspace`` (its rows, its object under ``ws/{ws}/``
     and its own pin form, since 3h-S7's part 2c).
+
+    ``saver`` (8.00.00, Q4): whose read keeps the restored text's citations to its lineage (None reads nobody).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3787,7 +3837,7 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
         # The SPA shows the answered row at once: it needs the fresh signed URL the project read would mint.
         return {**answer, 'document': _with_signed_prototype_url(dict(answer['document']), project_id, workspace)}
     return restore_document_version(projects_table, project_id, document, version_id, body,
-                                    now=now_iso(), workspace=workspace)
+                                    now=now_iso(), workspace=workspace, visible=saver.visible if saver else None)
 
 
 @tracer.capture_method

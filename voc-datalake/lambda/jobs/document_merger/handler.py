@@ -13,6 +13,7 @@ from boto3.dynamodb.conditions import Key
 from shared import artifact_ai_mode, category_access, methodology
 from shared.api import validate_days
 from shared.aws import get_dynamodb_resource
+from shared.citation_lineage import Lineage, lineage_of, stored_lineage
 from shared.converse import converse
 from shared.derivation import (
     DERIVATION_FIELD,
@@ -164,16 +165,38 @@ def _review_text(item: Mapping[str, Any]) -> str:
     return _text(item, 'original_text')[:MERGE_REVIEW_CHARS]
 
 
+def _sources_lineage(selected_docs: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The reviews the merged documents list as their own lineage (``input_feedback_ids``), each once: the ones a
+    citation the merge carries from them may name (8.00.00, Q4)."""
+    return list(dict.fromkeys(one for doc in selected_docs
+                              for one in stored_lineage(doc)))
+
+
 def _quotes_checked(content: str, selected_docs: Sequence[Mapping[str, Any]], reviews: Sequence[Mapping[str, Any]],
-                    merge_config: Mapping[str, Any]) -> tuple[str, QuoteCounts]:
+                    merge_config: Mapping[str, Any], carried_ids: Sequence[str]) -> tuple[str, QuoteCounts]:
     """A merged PR/FAQ's or PRD's text with its quotations checked (8.00.00, Q3; shared/document_quotes.py
-    ``checked_merge``): the evidence the reviews the prompt held, the citable ids the document's own
-    (``input_feedback_ids``), the marks in the requested language, else in the merged documents' marks' language."""
+    ``checked_merge``): the evidence the reviews the prompt held, the citable ids the document's lineage (the reviews
+    its prompt held, then ``carried_ids``, those the merged documents list: ``_sources_lineage``), the marks in the requested language,
+    else in the merged documents' marks' language."""
     sources = [_text(doc, 'content') for doc in selected_docs]
     evidence = review_evidence((_text(item, 'feedback_id'), _review_text(item)) for item in reviews)
+    language = _requested_language(merge_config) or marker_language('\n\n'.join(sources))
+    allowed = [*input_feedback_ids(reviews), *carried_ids]
+    return checked_merge(sources, content, evidence, allowed, language)
+
+
+def _merged_lineage(content: str, reviews: Sequence[Mapping[str, Any]], carried_ids: Sequence[str]) -> Lineage:
+    """The merged text kept to its lineage (8.00.00, Q4; shared/citation_lineage.py): the reviews its prompt held,
+    then each review a merged document lists (``carried_ids``) that the text still cites (the sentence it carried rests on it, so an
+    erasure of that review must reach the merge too); a citation of any other review, which no merged document and
+    no prompt held, is removed."""
+    return lineage_of(content, input_feedback_ids(reviews), known=carried_ids)
+
+
+def _requested_language(merge_config: Mapping[str, Any]) -> str | None:
+    """The ``response_language`` the merge was asked in (the SPA sends the reader's), None when none."""
     requested = merge_config.get('response_language')
-    language = requested if isinstance(requested, str) and requested else marker_language('\n\n'.join(sources))
-    return checked_merge(sources, content, evidence, input_feedback_ids(reviews), language)
+    return requested if isinstance(requested, str) and requested else None
 
 
 def _methodology(document_type: str, all_items: Sequence[Mapping[str, Any]], selected_docs: Sequence[Mapping[str, Any]],
@@ -314,10 +337,14 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
 
     ctx.update_progress(90, 'saving_document')
     methodology_field: dict[str, Any] = {}
+    carried_ids = _sources_lineage(selected_docs)
     if document_type in MERGE_VERSIONED_DOCUMENT_TYPES:
-        content, counts = _quotes_checked(content, selected_docs, used_reviews, merge_config)
+        content, counts = _quotes_checked(content, selected_docs, used_reviews, merge_config, carried_ids)
         methodology_field = {'methodology': _methodology(document_type, all_items, selected_docs, used_persona_ids,
                                                used_reviews, counts)}
+    # Every merge's citations stay in its lineage, a custom merge's too (8.00.00, Q4).
+    lineage = _merged_lineage(content, used_reviews, carried_ids)
+    content = lineage.content
     now = now_iso()
     item_fields = {
         **document_listing(project_id, now, workspace=workspace),
@@ -335,8 +362,10 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
             persona_ids=used_persona_ids,
         ) | input_feature_request_fields(feature_requests.ids),
         'created_at': now,
-        # The reviews the merge prompt held (#236); ids only, no review text.
-        **input_feedback_fields(input_feedback_ids(used_reviews)),
+        # The reviews the merge prompt held (#236), then those of the merged documents its text still cites (8.00.00,
+        # Q4: so an erasure of one reaches the merge); ids only, no review text. ``derivation.feedback_count`` and the
+        # methodology's ``evidence`` stay the prompt's reviews.
+        **input_feedback_fields(lineage.ids),
         # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
         **artifact_ai_mode.artifact_fields(merge_config),
         # A PR/FAQ's or PRD's methodology, its quotations counted (8.00.00, Q3).

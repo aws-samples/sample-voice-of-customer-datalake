@@ -73,6 +73,7 @@ from botocore.exceptions import ClientError
 from shared import ai_mode, artifact_ai_mode, category_access
 from shared import document_comments as comments
 from shared.assist_jobs import COMPLETED
+from shared.citation_lineage import cited_ids, lineage_of, stored_lineage
 from shared.converse import ConverseResult, answering_model, converse_detailed
 from shared.document_history import require_series_head, revise_document
 from shared.document_quotes import (
@@ -86,8 +87,8 @@ from shared.document_review import SURFACE, TYPE_LABELS
 from shared.document_series import collapse, plain_text, series_of
 from shared.exceptions import ConflictError, ValidationError
 from shared.feedback_partitions import FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition
-from shared.feedback_sampling import received_input_feedback_ids
-from shared.focus_group_documents import citable_ids, cited_only
+from shared.feedback_sampling import input_feedback_fields, received_input_feedback_ids
+from shared.focus_group_documents import cited_only
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger
@@ -381,9 +382,9 @@ def _thread_ids(raw: object, refs: Mapping[str, str]) -> list[str]:
 
 def ground_changes(answer: Mapping[str, Any], markdown: str, refs: Mapping[str, str], *,
                    citable: Sequence[str] | None = None) -> tuple[list[dict[str, Any]], int]:
-    """``(kept changes, dropped)``: the grounding rules in the module docstring. ``citable``: a focus group
-    document's lineage (``focus_group_documents.citable_ids``), to which each change's ``after`` is ``cited_only``
-    (one left as its ``before`` is dropped)."""
+    """``(kept changes, dropped)``: the grounding rules in the module docstring. ``citable``: the reviews the
+    document's text may cite (``_citable``: its lineage and its own citations), to which each change's ``after`` is
+    ``cited_only`` (one left as its ``before`` is dropped); None leaves the citations as written."""
     listed = answer.get('changes')
     raw_changes = listed if isinstance(listed, list) else []
     kept: list[dict[str, Any]] = []
@@ -511,7 +512,7 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
     recommendations = parse_recommendations(answer, refs)
     if outcome == OUTCOME_RECOMMENDATIONS:
         return result(outcome, document, recommendations, [], 0, model_id=model_id)
-    changes, dropped = ground_changes(answer, markdown, refs, citable=citable_ids(document))
+    changes, dropped = ground_changes(answer, markdown, refs, citable=_citable(document, markdown))
     quoting = _quoting(document, document_type, shown_reviews(evidence, fitted))
     if quoting is not None:
         changes = checked_changes(markdown, changes, *quoting)
@@ -550,22 +551,32 @@ def _quoting(document: Mapping[str, Any], document_type: str, shown: Sequence[Ma
         return None
     evidence = review_evidence((str(item.get('feedback_id') or ''), text) for item in shown
                                if (text := _evidence_text(item)) != WITHHELD)
-    allowed = received_input_feedback_ids(document.get('input_feedback_ids')) or []
-    return evidence, list(allowed), marker_language(str(document.get('content') or ''))
+    return evidence, stored_lineage(document), marker_language(str(document.get('content') or ''))
+
+
+def _citable(document: Mapping[str, Any], markdown: str) -> list[str]:
+    """The reviews a pass's changes may cite (8.00.00, Q4; a focus group's since 7.66.00): the document's lineage
+    (``input_feedback_ids``), then those its text already cites (a citation written before every save kept its text
+    to its lineage, shared/citation_lineage.py). A citation of any other review, which the pass's prompt never held
+    (its evidence is the document's own reviews, ``read_evidence``), is removed from the change."""
+    return [*stored_lineage(document), *cited_ids(markdown)]
 
 
 def _revised(document: Mapping[str, Any], markdown: str, revised: str,
              quoting: _Quoting | None) -> tuple[dict[str, Any], str]:
     """The version's source row and text: with its quotations checked and counted on its methodology block (one
-    was recorded) when ``quoting``."""
+    was recorded) when ``quoting``, then its citations kept to its lineage (8.00.00, Q4: a citation the revised
+    version already held that its row did not list joins the new version's list, so an erasure reaches it)."""
     source = dict(document)
-    if quoting is None:
-        return source, revised
-    revised, counts = checked_revision(markdown, revised, *quoting)
-    block = document.get('methodology')
-    if isinstance(block, Mapping) and block:
-        source['methodology'] = with_quote_counts(block, counts)
-    return source, revised
+    if quoting is not None:
+        revised, counts = checked_revision(markdown, revised, *quoting)
+        block = document.get('methodology')
+        if isinstance(block, Mapping) and block:
+            source['methodology'] = with_quote_counts(block, counts)
+    lineage = lineage_of(revised, stored_lineage(document), known=cited_ids(markdown))
+    if lineage.added:
+        source.update(input_feedback_fields(lineage.ids))
+    return source, lineage.content
 
 
 def _mark_best_effort(table: Any, threads: Sequence[Mapping[str, Any]], entry: Mapping[str, Any], *,

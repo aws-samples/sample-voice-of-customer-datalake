@@ -15,7 +15,10 @@ caller's idempotency key for one click, so a retried request is one document.
 ``cited_feedback_ids`` (8.00.00, optional, at most ``MAX_CITED_FEEDBACK_IDS``) are the reviews the writer cites: the
 ones the caller may see in the request's scope (``visible``, as a saved focus group's) are stored as the document's
 ``input_feedback_ids``, its lineage, which an erasure reaches as a generated document's, and counted as its
-methodology ``evidence``; an id the caller may not see, or that is not there, is dropped, never stored.
+methodology ``evidence``; an id the caller may not see, or that is not there, is dropped, never stored. A
+``[fb:<id>]`` citation in the text joins that list the same way, and one of a review the caller may not see is
+removed from the text (8.00.00, Q4; shared/document_save_checks.py), so an erasure reaches every review it cites. An
+autonomous caller's text (``evidence``, the route's) has its quotations checked against those reviews too.
 """
 from __future__ import annotations
 
@@ -25,9 +28,11 @@ from typing import Any, Final
 
 from shared import methodology
 from shared.ai_writing import GATED_DOC_TYPES
+from shared.document_quotes import with_quote_counts
+from shared.document_save_checks import Saver, checked_save
 from shared.document_versions import persist_versioned_document
 from shared.exceptions import ValidationError
-from shared.feedback_sampling import input_feedback_fields
+from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD, input_feedback_fields
 from shared.project_keys import document_listing
 from shared.request_body import validated_text
 from shared.row_ids import OPAQUE_ID_RE
@@ -110,23 +115,28 @@ def _create_id(body: dict) -> str:
 
 def create_human_document(table: Any, project_id: str, doc_type: str, body: dict, *, creator_sub: str,
                           workspace: WorkspaceScope | None,
-                          visible: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
+                          visible: Callable[[Sequence[str]], list[str]] | None = None,
+                          evidence: Callable[[Sequence[str]], list[dict]] | None = None) -> dict:
     """File a hand-written PR/FAQ / PRD as the next version of its series; answers the item. ``workspace``: the
     project's scope (the document, its listing and its version rows are that scope's). ``visible`` keeps the cited
-    review ids the caller may see there (none is kept without it)."""
+    review ids the caller may see there (none is kept without it); ``evidence`` (an autonomous caller's only) reads
+    those reviews for its quotation check."""
     if doc_type not in HUMAN_DOC_TYPES:
         raise ValidationError('document_type must be prfaq or prd')
     title = _title(body)
     content = _content(body, doc_type)
     named = cited_ids(body)
     cited = visible(named) if named and visible is not None else []
+    saved = checked_save({'document_type': doc_type, INPUT_FEEDBACK_IDS_FIELD: cited}, content,
+                         Saver(visible=visible, evidence=evidence))
+    content, cited = saved.content, saved.lineage if saved.lineage is not None else cited
     now = now_iso()
     fields = {
         **document_listing(project_id, now, workspace=workspace),
         'content': content,
         'origin': ORIGIN_HUMAN,
         # The reviews it cites, or that it cites none, said on the artifact (tenet 2, M4; 8.00.00).
-        'methodology': methodology.human_document(doc_type, len(cited)),
+        'methodology': with_quote_counts(methodology.human_document(doc_type, len(cited)), saved.counts),
         **input_feedback_fields(cited),
         'created_at': now,
         'updated_at': now,

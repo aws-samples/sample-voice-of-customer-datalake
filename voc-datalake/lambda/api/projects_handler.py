@@ -56,6 +56,7 @@ from projects import (
     delete_document,
     delete_persona,
     delete_project,
+    document_saver,
     duplicate_document,
     ensure_document_feedback,
     ensure_persona_feedback,
@@ -157,6 +158,7 @@ from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS, validated_feedback_lists
+from shared.document_save_checks import Saver
 from shared.document_versions import MERGE_OUTPUT_TYPES, MERGE_VERSIONED_DOCUMENT_TYPES, split_versioned_title
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
@@ -699,6 +701,15 @@ def _require_autonomous_edit_allowed(project_id: str, document_id: str, workspac
     if ai_writing.writing_kind(app.current_event.raw_event) != ai_writing.KIND_AUTONOMOUS:
         return
     _require_ai_writing(project_id, stored_document_type(project_id, document_id, workspace=workspace), workspace)
+
+
+def _document_saver(workspace: WorkspaceScope | None) -> Saver:
+    """Who saves a document's text in this request (8.00.00, Q4; shared/document_save_checks.py): the caller's own
+    category and source access in the request's scope, never wider, and whether they are an autonomous writer (an
+    agent, plan step or MCP token), whose PR/FAQ or PRD has its quotations checked. Nothing is read until a save cites
+    a review its document does not list, or an autonomous writer saves one."""
+    autonomous = ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS
+    return document_saver(_caller_category_scope, workspace=workspace, autonomous=autonomous)
 
 
 def _request_access() -> ProjectAccess:
@@ -1674,8 +1685,9 @@ def api_create_document(project_id: str):
     # A saved focus group, and (8.00.00) a hand-written PR/FAQ / PRD, keep only the cited reviews their saver may see
     # (shared/focus_group_documents.py, shared/human_documents.py): in a workspace, its categories and its reviews.
     categories = _caller_category_scope() if body.get('document_type') in CITING_DOC_TYPES else None
+    # Every created text's citations stay in its lineage, an autonomous PR/FAQ's or PRD's quotations checked (Q4).
     return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
-                           workspace=workspace)
+                           workspace=workspace, saver=_document_saver(workspace))
 
 
 @app.post("/projects/<project_id>/documents/merge")
@@ -1742,7 +1754,8 @@ def api_update_document(project_id: str, document_id: str):
     proposal = None if revise_job_id is None else document_revision.ProposalSave(
         job_id=revise_job_id, job=_project_job_row(project_id, revise_job_id, workspace=workspace),
         caller_sub=_request_caller().subject, actor=actor_from_event(app.current_event.raw_event))
-    return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace)
+    return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace,
+                           saver=_document_saver(workspace))
 
 
 @app.get("/projects/<project_id>/documents/<document_id>/versions")
@@ -1759,7 +1772,8 @@ def api_restore_document_version(project_id: str, document_id: str, version_id: 
     workspace = _request_scope().workspace
     _require_autonomous_edit_allowed(project_id, document_id, workspace)
     return restore_document(project_id, document_id, version_id, json_object_body(app),
-                            actor=actor_from_event(app.current_event.raw_event), workspace=workspace)
+                            actor=actor_from_event(app.current_event.raw_event), workspace=workspace,
+                            saver=_document_saver(workspace))
 
 
 @app.delete("/projects/<project_id>/documents/<document_id>")

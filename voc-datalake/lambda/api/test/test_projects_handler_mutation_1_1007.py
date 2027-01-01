@@ -114,6 +114,9 @@ WS = {'workspace': None}
 WSM = {'workspace': None, 'membership': None}
 
 # (method, path, body, query, delegate, expected args, expected kwargs)
+#: The request's saver a document write is handed (8.00.00, Q4).
+SAVER = object()
+
 THIN_ROUTES = [
     ('GET', '/projects', None, None, 'list_projects', (ADMIN,), WSM),
     # (7.99.00: the create names its scope, the deployment's until the switch)
@@ -140,19 +143,20 @@ THIN_ROUTES = [
     ('PUT', '/projects/p1/personas/x1', BODY, None, 'update_persona', ('p1', 'x1', BODY), WS),
     ('DELETE', '/projects/p1/personas/x1', None, None, 'delete_persona', ('p1', 'x1'), {**WS, 'actor': ACTOR}),
     ('POST', '/projects/p1/personas/x1/notes', BODY, None, 'add_persona_note', ('p1', 'x1', BODY), WS),
-    # (7.64.00: a focus group's save takes the caller's category scope; every other type none)
+    # (7.64.00: a focus group's save takes the caller's category scope; every other type none. 8.00.00, Q4: every
+    # document write takes the request's saver, ``SAVER`` here: TestDocumentWritesTakeTheRequestsSaver)
     ('POST', '/projects/p1/documents', BODY, None, 'create_document', ('p1', BODY),
-     {'creator_sub': 'test-user-id', 'category_scope': None, **WS}),
+     {'creator_sub': 'test-user-id', 'category_scope': None, **WS, 'saver': SAVER}),
     ('PUT', '/projects/p1/documents/d1', BODY, None, 'update_document', ('p1', 'd1', BODY),
-     {'proposal': None, **WS}),
+     {'proposal': None, **WS, 'saver': SAVER}),
     # A save naming its pass (revise_job_id) is checked against the job: test_document_review_routes.py.
     # A client's own edit_kind is passed on unread: it never makes the save a proposal's.
     ('PUT', '/projects/p1/documents/d1', {'content': 'x', 'edit_kind': 'revise'}, None, 'update_document',
-     ('p1', 'd1', {'content': 'x', 'edit_kind': 'revise'}), {'proposal': None, **WS}),
+     ('p1', 'd1', {'content': 'x', 'edit_kind': 'revise'}), {'proposal': None, **WS, 'saver': SAVER}),
     ('GET', '/projects/p1/documents/d1/versions', None, None, 'get_document_versions', ('p1', 'd1'), WS),
     # A prototype's restore (Back to vN) records who asked.
     ('POST', '/projects/p1/documents/d1/versions/v1/restore', BODY, None, 'restore_document',
-     ('p1', 'd1', 'v1', BODY), {'actor': ACTOR, **WS}),
+     ('p1', 'd1', 'v1', BODY), {'actor': ACTOR, **WS, 'saver': SAVER}),
     ('DELETE', '/projects/p1/documents/d1', None, None, 'delete_document', ('p1', 'd1'), {**WS, 'actor': ACTOR}),
 ]
 
@@ -164,10 +168,26 @@ class TestEveryThinRouteForwardsExactlyItsArguments:
         self, world, method, path, body, query, delegate, args, kwargs,
     ):
         answer = {'success': True, 'from': delegate}
-        with patch.object(projects_handler, delegate, return_value=answer) as mock:
+        with patch.object(projects_handler, delegate, return_value=answer) as mock, \
+                patch.object(projects_handler, 'document_saver', return_value=SAVER):
             status, response, _ = world.call(method, path, body=body, query=query)
         assert (status, response) == (200, answer)
         mock.assert_called_once_with(*args, **kwargs)
+
+
+class TestDocumentWritesTakeTheRequestsSaver:
+    """8.00.00 (Q4): a document write's saver reads the caller's own category scope, lazily, in the request's
+    workspace, and is autonomous exactly for an agent, plan step or MCP token (shared/ai_writing.py)."""
+
+    @pytest.mark.parametrize(('kind', 'autonomous'), [('interactive', False), ('autonomous', True)])
+    def test_the_saver_is_the_callers(self, world, kind, autonomous):
+        with patch.object(projects_handler, 'update_document', return_value={'success': True}), \
+                patch.object(projects_handler.ai_writing, 'writing_kind', return_value=kind), \
+                patch.object(projects_handler, '_require_autonomous_edit_allowed'), \
+                patch.object(projects_handler, 'document_saver', return_value=SAVER) as saver:
+            world.call('PUT', '/projects/p1/documents/d1', body=BODY)
+        saver.assert_called_once_with(projects_handler._caller_category_scope, workspace=None,
+                                      autonomous=autonomous)
 
 
 class TestEveryRouteIsTraced:

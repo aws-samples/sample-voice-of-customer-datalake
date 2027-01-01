@@ -73,6 +73,7 @@ __all__ = [
     'refresh_evidence',
     'validated_pack_request',
     'visible_ids',
+    'visible_reviews',
 ]
 
 #: The persona fields a refresh writes (nothing else of the persona changes).
@@ -402,7 +403,22 @@ def _persona_pack(reader: Reader, project_id: str, persona: Mapping[str, Any], f
 def visible_ids(reader: Reader, feedback_ids: Sequence[str], *, workspace: WorkspaceScope | None) -> list[str]:
     """The ``feedback_ids`` that name a review the person may see in ``workspace`` (None: the deployment's), in order,
     each once (a saved focus group's lineage: never an id they could not open, nor another scope's review)."""
-    return [one for one in dict.fromkeys(feedback_ids) if _by_id(reader, one, workspace=workspace) is not None]
+    return [str(row['feedback_id']) for row in visible_reviews(reader, feedback_ids, workspace=workspace)]
+
+
+def visible_reviews(reader: Reader, feedback_ids: Sequence[str], *, workspace: WorkspaceScope | None,
+                    budget: WalkBudget | None = None) -> list[dict]:
+    """The reviews ``visible_ids`` admits, as stored (8.00.00, Q4: an autonomous save's quotation evidence), in order,
+    each once; with ``budget``, read until it is spent (what is left unread is simply not returned). Each read is
+    cached on ``reader``, so a request that asks twice reads once."""
+    found: list[dict] = []
+    for one in dict.fromkeys(feedback_ids):
+        if budget is not None and budget.exhausted():
+            break
+        row = _by_id(reader, one, workspace=workspace)
+        if row is not None:
+            found.append({**row, 'feedback_id': one})
+    return found
 
 
 def evidence_pack(reader: Reader, project_id: str, persona_ids: Sequence[str], question: str, limit: int, *,

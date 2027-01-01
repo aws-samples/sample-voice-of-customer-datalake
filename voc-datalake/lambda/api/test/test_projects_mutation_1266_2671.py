@@ -1484,18 +1484,19 @@ class TestCreateDocument:
 
     @pytest.mark.parametrize('document_type', ['prd', 'prfaq'])
     def test_a_hand_written_prfaq_or_prd_joins_its_series_as_the_creators_draft(self, document_type):
+        from shared.document_save_checks import Saver
         table = MagicMock()
-        visible = MagicMock(name='visible')
+        visible, evidence = MagicMock(name='visible'), MagicMock(name='evidence')
         with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, '_visible_feedback', return_value=visible) as visible_of, \
                 patch.object(projects, 'create_human_document', return_value={'document_id': 'd1'}) as create:
             result = projects.create_document('proj-1', {'title': 'T', 'document_type': document_type},
-                                              creator_sub='sub-1', workspace=None)
+                                              creator_sub='sub-1', workspace=None,
+                                              saver=Saver(visible=visible, evidence=evidence))
         assert result == {'success': True, 'document': {'document_id': 'd1'}}
-        # (8.00.00) with the reviews the caller may see in the document's scope, for its cited_feedback_ids
+        # (8.00.00) with the reviews the caller may see in the document's scope, for its cited_feedback_ids and its
+        # text's citations, and (Q4) an autonomous caller's read of them for its quotation check: the route's saver
         create.assert_called_once_with(table, 'proj-1', document_type, {'title': 'T', 'document_type': document_type},
-                                       creator_sub='sub-1', workspace=None, visible=visible)
-        visible_of.assert_called_once_with(None, None)
+                                       creator_sub='sub-1', workspace=None, visible=visible, evidence=evidence)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
@@ -1527,8 +1528,9 @@ class TestUpdateDocument:
         result, edit = self._update({'sk': 'DOC#d1', 'document_type': 'custom', 'title': 'Old'},
                                     {'title': 'New', 'content': '# new'})
         assert result == {'success': True}
+        # (8.00.00, Q4: a text citing nothing grows no lineage, and a person's save counts no quotations)
         assert edit.call_args.kwargs == {'now': '2026-03-04T05:06:07+00:00', 'title': 'New', 'revise': None,
-                                         'workspace': None}
+                                         'workspace': None, 'lineage': None, 'quote_counts': None}
         assert edit.call_args.args[3] == {'title': 'New', 'content': '# new'}
 
     @pytest.mark.parametrize('title', ['', '   ', 7])

@@ -23,7 +23,12 @@ A person's save or restore of a PR/FAQ or PRD copies the methodology block but n
 its quotation counts (``methodology.quotes``, 8.00.00, Q3): they described the text
 the quotation check saw, against reviews no version stores, so they cannot be
 counted again for the person's text, which is never marked (shared/document_quotes.py
-``without_quote_counts``).
+``without_quote_counts``). An autonomous writer's save (an MCP client, a plan step, an agent) is checked and counted
+instead (shared/document_save_checks.py, 8.00.00, Q4): the route passes its ``quote_counts``.
+
+Every save and restore keeps its text's citations to its lineage (8.00.00, Q4; shared/citation_lineage.py): the
+route passes the ``lineage`` its check grew (a citation the writer added of a review they may see), and a restore
+checks the text it brings back the same way, so an erasure of a review the text cites always reaches the new version.
 
 **No clobbering across tabs.** The transaction above only stops two edits racing
 inside one request; a second tab that loaded the document earlier used to save
@@ -42,14 +47,15 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from typing import Any
 
 from botocore.exceptions import ClientError
 
 from shared import artifact_ai_mode
-from shared.document_quotes import without_quote_counts
+from shared.citation_lineage import lineage_of, stored_lineage
+from shared.document_quotes import QuoteCounts, with_quote_counts, without_quote_counts
 from shared.document_versions import (
     STALE_SERIES_MESSAGE,
     managed_document_type,
@@ -60,6 +66,7 @@ from shared.document_versions import (
     split_versioned_title,
 )
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
+from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD, input_feedback_fields
 from shared.model_config import model_label
 from shared.project_keys import document_revision_key, document_revisions_prefix, version_partition_key
 from shared.project_tables import delete_version_rows, iter_project_rows
@@ -120,6 +127,20 @@ def validated_expected_revision(raw: object) -> int | None:
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
         raise ValidationError('expected_revision must be the revision you loaded (a whole number ≥ 1)')
     return raw
+
+
+def _version_source(document: Mapping[str, Any], lineage: Sequence[str] | None,
+                    quote_counts: QuoteCounts | None) -> dict:
+    """The row a save's new version is made from: ``document`` with its quotation counts replaced by ``quote_counts``
+    (an autonomous save's, on a block that holds one) or dropped (a person's, Q3), and its lineage by ``lineage``
+    (the save's grown list; None keeps it)."""
+    source = without_quote_counts(document)
+    block = source.get('methodology')
+    if quote_counts is not None and isinstance(block, Mapping) and block:
+        source['methodology'] = with_quote_counts(block, quote_counts)
+    if lineage is not None:
+        source.update(input_feedback_fields(lineage))
+    return source
 
 
 def _content_of(body: dict, document: dict) -> str:
@@ -209,8 +230,11 @@ def _revision_of(document: dict) -> int:
 
 
 def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: str, title: str,
-                       now: str, provenance: dict[str, Any], workspace: WorkspaceScope | None) -> dict:
-    """Snapshot the current content as its revision, then write the new one (one transaction)."""
+                       now: str, provenance: dict[str, Any], workspace: WorkspaceScope | None,
+                       lineage: Sequence[str] | None = None) -> dict:
+    """Snapshot the current content as its revision, then write the new one (one transaction). ``lineage``: the
+    row's grown ``input_feedback_ids`` (None keeps them; the row keeps one list for every revision, which only
+    grows)."""
     document_id = str(document['document_id'])
     observed = _revision_of(document)
     snapshot = {
@@ -224,6 +248,9 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
             '#revision': ('revision', observed + 1),
             '#kind': ('edit_kind', provenance['edit_kind']),
             '#restored': ('restored_from_version', provenance.get('restored_from_version'))}
+    grown = input_feedback_fields(lineage) if lineage is not None else {}
+    if grown:
+        sets['#lineage'] = (INPUT_FEEDBACK_IDS_FIELD, grown[INPUT_FEEDBACK_IDS_FIELD])
     revision_condition = '#revision = :observed' if 'revision' in document else 'attribute_not_exists(#revision)'
     values = {f':v{n}': value for n, (_, value) in enumerate(sets.values())}
     table_name = projects_table_name(table)
@@ -245,7 +272,7 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
             raise ConflictError(STALE_DOCUMENT_MESSAGE) from error
         raise
     return {**document, 'content': content, 'title': title, 'updated_at': now, 'revision': observed + 1,
-            **provenance}
+            **provenance, **grown}
 
 
 def _revision_rows(table: Any, project_id: str, document_id: str, limit: int, *,
@@ -278,7 +305,8 @@ def saves_nothing(document: Mapping[str, Any], body: dict, title: str | None = N
 
 def edit_document(table: Any, project_id: str, document: dict, body: dict, *, now: str,
                   title: str | None = None, revise: Mapping[str, Any] | None = None,
-                  workspace: WorkspaceScope | None) -> dict:
+                  workspace: WorkspaceScope | None, lineage: Sequence[str] | None = None,
+                  quote_counts: QuoteCounts | None = None) -> dict:
     """Apply an edit as a new version. ``title`` is the new title of an UNMANAGED document.
 
     ``body['expected_revision']`` (optional) is the revision the caller loaded; a
@@ -291,6 +319,10 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
     comments" proposal they accepted: a PR/FAQ / PRD only, recorded like the applied pass
     (``edit_kind`` ``revise``, ``edited_by`` the person's ``{sub, kind}``) plus the pass's job id and,
     when its result names them, the pass's model and prompt version (``llm_metadata``).
+
+    ``lineage`` and ``quote_counts`` (8.00.00, Q4): what the route's check of the saved text found
+    (shared/document_save_checks.py ``checked_save``): the grown ``input_feedback_ids`` (None: unchanged) and, for an
+    autonomous writer's PR/FAQ or PRD, its quotations' counts (None: a person's save, whose counts are dropped).
     """
     expected = validated_expected_revision(body.get('expected_revision'))
     if revise is not None:
@@ -311,8 +343,10 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
     document_type = managed_document_type(document)
     if document_type is not None:
         allocation_id = f"edit:{document['document_id']}:{validated_edit_id(body.get('edit_id'), content)}"
-        # A person's save: no quotation counts carried (8.00.00, Q3; shared/document_quotes.py).
-        item = _new_managed_version(table, project_id, document_type, without_quote_counts(document), content,
+        # A person's save: no quotation counts carried (8.00.00, Q3; shared/document_quotes.py); an autonomous
+        # writer's: its own (Q4).
+        item = _new_managed_version(table, project_id, document_type, _version_source(document, lineage, quote_counts),
+                                    content,
                                     allocation_id=allocation_id, now=now,
                                     provenance={**provenance, 'edited_from_id': document['document_id']},
                                     expected_last_version=expected, workspace=workspace)
@@ -325,7 +359,7 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
     if expected is not None and expected != _revision_of(document):
         raise ConflictError(STALE_DOCUMENT_MESSAGE)
     item = _replace_unmanaged(table, project_id, document, content=content, title=new_title, now=now,
-                              provenance=provenance, workspace=workspace)
+                              provenance=provenance, workspace=workspace, lineage=lineage)
     return {'success': True, 'document': item}
 
 
@@ -349,9 +383,11 @@ def list_document_versions(table: Any, project_id: str, document: dict, *,
 
 
 def restore_document_version(table: Any, project_id: str, document: dict, version_id: str, body: dict, *,
-                             now: str, workspace: WorkspaceScope | None) -> dict:
+                             now: str, workspace: WorkspaceScope | None,
+                             visible: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
     """A NEW version carrying ``version_id``'s content (history is added to, never rewritten), in ``workspace``'s
-    project when given."""
+    project when given. Its citations are kept to its lineage (8.00.00, Q4; ``_restored_lineage``): ``visible``, the
+    restorer's read of the review ids they may see (None: nothing is read, so only a known citation is kept)."""
     document_type = managed_document_type(document)
     if document_type == 'prototype':
         # The restore route sends a prototype to shared/prototype_versions.restore_prototype_version first
@@ -359,8 +395,16 @@ def restore_document_version(table: Any, project_id: str, document: dict, versio
         raise ValidationError('Prototypes are restored through the prototype restore (Back to vN)')
     if document_type is not None:
         return _restore_managed(table, project_id, document_type, document, version_id, body, now=now,
-                                workspace=workspace)
-    return _restore_unmanaged(table, project_id, document, version_id, now=now, workspace=workspace)
+                                workspace=workspace, visible=visible)
+    return _restore_unmanaged(table, project_id, document, version_id, now=now, workspace=workspace, visible=visible)
+
+
+def _restored_lineage(head: Mapping[str, Any], earlier: Mapping[str, Any], content: str,
+                      visible: Callable[[Sequence[str]], list[str]] | None) -> tuple[str, list[str] | None]:
+    """The restored text and the new version's lineage (None: the head's, unchanged): a citation of a review the
+    head or the restored version lists stays and joins the list, any other only when the restorer may see it."""
+    lineage = lineage_of(content, stored_lineage(head), known=stored_lineage(earlier), visible=visible)
+    return lineage.content, lineage.ids if lineage.added else None
 
 
 def restore_rows(table: Any, project_id: str, document: dict, version_id: str, *,
@@ -376,14 +420,16 @@ def restore_rows(table: Any, project_id: str, document: dict, version_id: str, *
 
 
 def _restore_managed(table: Any, project_id: str, document_type: str, document: dict, version_id: str,
-                     body: dict, *, now: str, workspace: WorkspaceScope | None) -> dict:
+                     body: dict, *, now: str, workspace: WorkspaceScope | None,
+                     visible: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
     source, latest = restore_rows(table, project_id, document, version_id, workspace=workspace)
     content = str(source.get('content') or '')
     if content == (latest.get('content') or ''):
         return {'success': True, 'unchanged': True, 'document': latest}
+    content, lineage = _restored_lineage(latest, source, content, visible)
     allocation_id = f"restore:{version_id}:{validated_edit_id(body.get('edit_id'), content)}"
     # A restore drops the head's quotation counts, as a save does (8.00.00, Q3).
-    item = _new_managed_version(table, project_id, document_type, without_quote_counts(latest), content,
+    item = _new_managed_version(table, project_id, document_type, _version_source(latest, lineage, None), content,
                                 allocation_id=allocation_id, now=now,
                                 provenance={'edit_kind': EDIT_KIND_RESTORE, 'edited_from_id': latest['document_id'],
                                             'restored_from_id': version_id,
@@ -436,7 +482,8 @@ def revise_document(table: Any, project_id: str, document: dict, content: str, *
 
 
 def _restore_unmanaged(table: Any, project_id: str, document: dict, version_id: str, *, now: str,
-                       workspace: WorkspaceScope | None) -> dict:
+                       workspace: WorkspaceScope | None,
+                       visible: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
     match = UNMANAGED_VERSION_RE.fullmatch(version_id)
     if match is None:
         raise NotFoundError('Version not found')
@@ -447,10 +494,12 @@ def _restore_unmanaged(table: Any, project_id: str, document: dict, version_id: 
                                                        workspace=workspace), workspace, ConsistentRead=True)
     if not row:
         raise NotFoundError('Version not found')
-    item = _replace_unmanaged(table, project_id, document, content=str(row.get('content') or ''),
+    # (a revision row holds no list: the document's row keeps one for every revision)
+    content, lineage = _restored_lineage(document, {}, str(row.get('content') or ''), visible)
+    item = _replace_unmanaged(table, project_id, document, content=content,
                               title=str(row.get('title') or document.get('title') or ''), now=now,
                               provenance={'edit_kind': EDIT_KIND_RESTORE, 'restored_from_version': revision},
-                              workspace=workspace)
+                              workspace=workspace, lineage=lineage)
     return {'success': True, 'document': item}
 
 
