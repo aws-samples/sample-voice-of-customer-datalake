@@ -483,11 +483,16 @@ How it works:
   (`scripts/retention/rebuild_radar_counters.py`, [radar.md](radar.md#rebuilding-the-counters)).
 - **Workspace artifacts that cited an erased item.** When a run deleted anything, its lineage passes read the
   projects of each scope it deleted from (through the project registry and the persona library, by Query, never a
-  Scan; `lambda/jobs/retention/lineage.py`) for rows with `input_feedback_ids` or `evidence_feedback_ids`, and look
-  each id up among the tombstones of the sources it deleted from. An artifact with an erased id loses that id
+  Scan; `lambda/jobs/retention/lineage.py`) for rows with `input_feedback_ids` or `evidence_feedback_ids`, or (since
+  8.00.00, Q5) whose text cites a review (`[fb:<id>]` in `content`, or in a generated document's `analysis`:
+  `lambda/jobs/retention/lineage_text.py`; a document stored before 8.00.00 may cite a review it does not list), and
+  look each id up among the tombstones of the sources it deleted from. An artifact with an erased id loses that id
   from its lists and gains `erased_evidence: {count, job_id, mode, at}` (`count` adds up across
-  runs; `artifacts_marked` on the job). Its text is never rewritten (it belongs to its owner); the
-  update is conditional, so an artifact regenerated meanwhile is left for the next run.
+  runs, an id both listed and cited counted once; `artifacts_marked` on the job). Its text belongs to its owner and is
+  rewritten only to take out the citations of erased reviews (the words around each kept; a quotation of the review's
+  words stays), so no stored text points at an erased review; the update is conditional on the lists and text read,
+  so an artifact changed meanwhile is left for the next run. Not read: an unmanaged (research, custom) document's
+  earlier revisions in its version partition.
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
   `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;

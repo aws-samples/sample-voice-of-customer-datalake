@@ -759,21 +759,31 @@ one review.
   prompt also asks for the document in `response_language`, as the generator's do). Its `methodology` block
   records `quotes: {checked, verbatim, illustrative, carried}`. A custom merge is not checked.
 - **A person's save** (the document `PUT`, a saved Revise from comments proposal, the assistant's approved document
-  update) and **a restore** make a new version from the earlier one, but not its `quotes` counts: the
+  update, whose text the card already showed checked, below) and **a restore** make a new version from the earlier one, but not its `quotes` counts: the
   person's text is saved as written, never marked, and the reviews the counts were checked against are not stored on
   a version (their text stays in the feedback table, where retention and erasure reach it), so the quotations cannot
   be counted again. The new version's block keeps its other keys and has no `quotes` rather than numbers that may
   describe another text. Only the paths that check a text (generation, Revise from comments applied, a merge, an
   autonomous writer's save) count.
-- **An autonomous writer's save** (8.00.00, Q4; `lambda/shared/document_save_checks.py`): a PR/FAQ or PRD that an
-  MCP client (`documents_update`), a plan step or an agent saves or files by hand through the document routes is model
-  text, so the route checks its quotations (tenet 3: in the API, whatever the client; a custom document is not). The
+- **An autonomous writer's save** (8.00.00, Q4; `lambda/shared/document_save_checks.py`): a PR/FAQ, a PRD or (since
+  Q5) a custom document that an MCP client (`documents_create`, `documents_update`), a plan step or an agent (its
+  `custom_llm` node too) saves or files through the document routes is model text, so the route checks its quotations
+  (tenet 3: in the API, whatever the client; research and focus groups are not). The
   evidence is the document's own reviews (its `input_feedback_ids`, after the citation check below), re-read by id with
   the writer's own category and source access in the request's scope, never wider: at most 200 reviews within 10
   seconds, one keyed Query each. A review left unread, or hidden from the writer, is no evidence, so a quotation of it
-  is marked illustrative: the check never attributes what it did not read. A quotation the earlier version held keeps
-  its mark or citation (as a revision's); the new version's block records `quotes: {checked, verbatim, illustrative,
-  carried}`. The assistant's approved card is the person's own save (shared/ai_writing.py `writing_kind`), as above.
+  is marked illustrative: the check never attributes what it did not read (a document that lists no review reads
+  none, so every new quotation in it is marked). A quotation the earlier version held keeps its mark or citation (as a
+  revision's); the new version's block records `quotes: {checked, verbatim, illustrative, carried}` (a custom document
+  has no block, so its counts are not kept).
+- **The assistant's document update card** (8.00.00, Q5): the model drafts the text, a person approves it. Before the
+  card is raised the stream sends the draft to `POST /projects/{id}/documents/{document_id}/quote-check`
+  (`api/projects.py` `check_document_text`: the save's own checks, its quotations judged as an autonomous writer's
+  above, with the caller's own access; a read, it writes nothing), and the card shows that answer, marks and citations
+  included, in place of the draft. The approved save is the person's (`shared/ai_writing.py` `writing_kind`): it stores
+  that text unchanged, so the person approves exactly the write that happens (tenet 3), and it keeps no counts. A check
+  that fails (a read, a prototype, a text past 200,000 characters once marked) refuses the card and tells the model
+  why.
 
 **Every citation is in its document's lineage** (8.00.00, Q4; `lambda/shared/citation_lineage.py`; TENETS.md D4,
 D5). Retention's lineage pass finds the artifacts that cite an erased review by the ids they list
@@ -792,7 +802,19 @@ D5). Retention's lineage pass finds the artifacts that cite an erased review by 
 - **a restore** lists the reviews the version it brings back lists, and checks any other citation as a save does.
 
 The list only grows (an id a later text no longer cites stays, so the earlier versions are reached too), up to its 500
-ids; a citation past that is removed. A citation is removed alone (`[fb:x]`), the text around it kept.
+ids; a citation past that is removed. A citation is removed alone (`[fb:x]`), the text around it kept and its space
+tidied (8.00.00, Q5: `Slow [fb:x].` becomes `Slow.`, `a [fb:x] b` becomes `a b`: no space before punctuation, none
+doubled, none left at a line's end, a line's indentation kept).
+
+**An erasure also reads the text** (8.00.00, Q5; `lambda/jobs/retention/lineage_text.py`). A document stored before
+8.00.00 may cite a review its row does not list, so retention's lineage passes read, on the same Query pages of each
+project's partition, its text (`content`, and a generated document's chain steps, `analysis`) as well as its lists. An
+erased review the text cites is treated as a listed one: its citation is taken out of the text (every erased one,
+listed or not, tidied as above; the rewrite conditional on the text read), the id is added to no list, and the
+artifact's `erased_evidence.count` counts it once. So no stored text cites an erased review, and a later save cannot
+bring the id back into the list from its earlier text. Only the citation goes: a quotation of the review's words
+stays, the owner's text. An unmanaged (research, custom) document's earlier revisions, in its version partition, are
+not read by any pass.
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,
