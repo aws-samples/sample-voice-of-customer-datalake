@@ -27,7 +27,7 @@ from shared.citation_lineage import cited_ids, lineage_of, stored_lineage
 from shared.document_quotes import QuoteCounts, checked_revision, marker_language, review_evidence
 from shared.document_versions import managed_document_type
 
-__all__ = ['SAVE_EVIDENCE_SECONDS', 'Saver', 'checked_save']
+__all__ = ['SAVE_EVIDENCE_SECONDS', 'SavedText', 'Saver', 'checked_save']
 
 #: The reviews an autonomous save's quotations are checked against (one keyed Query each, cached per request).
 MAX_SAVE_EVIDENCE_REVIEWS: Final = 200

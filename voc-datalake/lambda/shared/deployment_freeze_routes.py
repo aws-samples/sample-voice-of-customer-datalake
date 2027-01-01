@@ -97,6 +97,8 @@ EXEMPT: Final[dict[str, dict[str, Exemption]]] = {
     'projects_handler.py': {
         **_all(POSTED_READ, "the project's chat context, a POST for its body (projects_handler.py _POSTED_READS)",
                'POST /projects/<project_id>/chat-context'),
+        **_all(POSTED_READ, "a document's text checked for the assistant's card, a POST for its body; it stores nothing",
+               'POST /projects/<project_id>/documents/<document_id>/quote-check'),
         **_all(POSTED_READ, 'the persona feedback preview reads the matching reviews and stores nothing',
                'POST /projects/<project_id>/feedback-preview'),
     },

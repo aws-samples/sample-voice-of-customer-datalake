@@ -10,6 +10,7 @@ import { FREE_TEXT_DOC_TYPE, GATED_DOC_TYPES, mayWriteInteractively } from '../.
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
 import { loadChatContext, type ChatContextDocument } from '../server/chat-context.js';
+import { checkedDocumentText } from '../server/quote-check.js';
 import { idProperty, idSchema } from '../spec.js';
 import { personaUpdatesSchema, productContextUpdatesSchema } from './allowlists.js';
 import { SOURCES_PROPERTY, defineClientTool, idListProperty, idListSchema, presentParts, q, stringProperty } from './define.js';
@@ -68,6 +69,10 @@ const updateDocument = (deps: ToolDeps) => defineClientTool({
     change_summary: z.string().trim().min(1).max(500),
   }).strict(),
   precheck: (args, ctx) => updateRefusal(deps, args, ctx),
+  // (8.00.00, Q5) The card shows the text as the save stores it, its quotations checked on the server.
+  prepare: async (args, ctx) => ({
+    ...args, content: await checkedDocumentText(deps.invoke, args.project_id, args.document_id, args.content, ctx.claims),
+  }),
   summarize: (args) => `Update document ${q(args.title ?? args.document_id)} in project ${args.project_id}: ${args.change_summary}`,
 });
 

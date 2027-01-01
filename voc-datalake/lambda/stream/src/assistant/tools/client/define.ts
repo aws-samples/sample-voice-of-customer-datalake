@@ -19,6 +19,7 @@ import {
 } from '../../contract.js';
 import type { AssistantRunContext, ClientToolDefinition, ClientToolValidation } from '../../types.js';
 import { isRecord } from '../../../lib/is-record.js';
+import { AssistantToolError } from '../errors.js';
 import { clip } from '../format.js';
 import { describeIssues, idSchema, toolSpec, type JsonSchemaProperties } from '../spec.js';
 import { MAX_JOB_SOURCES, MAX_SOURCE_ID_CHARS } from './project-job-schemas.js';
@@ -47,6 +48,8 @@ export interface ClientToolConfig<T extends Record<string, unknown>> {
   summarize(args: T): string;
   /** See `ClientToolDefinition.precheck`; receives the parsed args. */
   precheck?: (args: T, ctx: AssistantRunContext) => Promise<string | undefined>;
+  /** See `ClientToolDefinition.prepare`; receives the parsed args, its answer parsed with `schema` again. */
+  prepare?: (args: T, ctx: AssistantRunContext) => Promise<T>;
   /** See `ClientToolDefinition.describe`; receives the parsed args. */
   describe?: (args: T, ctx: AssistantRunContext) => Promise<string>;
   /** A direct call's parsed arguments as its card shows them and it runs (the chat's own call, `validate`); a plan
@@ -80,8 +83,15 @@ export function q(value: string, max = 80): string {
 
 export function defineClientTool<T extends Record<string, unknown>>(config: ClientToolConfig<T>): ClientToolDefinition {
   const adminOnly = ADMIN_ONLY_CLIENT_TOOLS.includes(config.name);
-  const { precheck, describe } = config;
+  const { precheck, describe, prepare } = config;
   return {
+    ...(prepare === undefined ? {} : {
+      prepare: async (args: Record<string, unknown>, ctx: AssistantRunContext) => {
+        const prepared = config.schema.safeParse(await prepare(config.schema.parse(args), ctx));
+        if (!prepared.success) throw new AssistantToolError('too_large', `the checked arguments are not valid (${describeIssues(prepared.error)})`);
+        return prepared.data;
+      },
+    }),
     ...(describe === undefined ? {} : {
       describe: async (args: Record<string, unknown>, ctx: AssistantRunContext) => describe(config.schema.parse(args), ctx),
     }),

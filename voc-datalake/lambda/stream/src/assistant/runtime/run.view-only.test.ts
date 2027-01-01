@@ -44,6 +44,10 @@ function projectPageBody(projectId: string, overrides: Record<string, unknown> =
 }
 
 const UPDATE_DOCUMENT_INPUT = { document_id: 'd1', content: '# New PRD', change_summary: 'Rewrote the summary' };
+/** (8.00.00, Q5) update_document's card text, checked on the server (its prepare). */
+const CHECKED_PROJ_2 = {
+  [`POST /projects/proj_2/documents/${UPDATE_DOCUMENT_INPUT.document_id}/quote-check`]: { content: UPDATE_DOCUMENT_INPUT.content },
+};
 
 
 /** The expected names missing from `offered` (empty when all are present). */
@@ -86,6 +90,7 @@ describe('runAssistant — view-only project page', () => {
   it('keeps the project write tools on a page whose project the caller can edit', async () => {
     const h = catalogueHarness([{ toolUses: [{ id: 'tu_w', name: 'update_document', input: UPDATE_DOCUMENT_INPUT }] }], {
       'GET /projects/proj_2': projectBody('proj_2', OWNER_ACCESS),
+      ...CHECKED_PROJ_2,
     });
     const events = await run(projectPageBody('proj_2'), h);
 
@@ -104,6 +109,7 @@ describe('runAssistant — project write against a project read as view-only', (
   async function runOnProj2AfterReadingProj1(turns: ScriptedTurn[]): Promise<{ h: Harness; events: BaseEvent[] }> {
     const h = catalogueHarness([READ_PROJ_1, ...turns], {
       'GET /projects/proj_2': projectBody('proj_2', OWNER_ACCESS),
+      ...CHECKED_PROJ_2,
       'GET /projects/proj_1': projectBody('proj_1', VIEWER_ACCESS),
     });
     return { h, events: await run(projectPageBody('proj_2'), h) };

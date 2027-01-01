@@ -144,6 +144,12 @@ export interface ClientToolDefinition {
    * Resolves to the refusal text for the model, or undefined to go ahead.
    */
   precheck?(args: Record<string, unknown>, ctx: AssistantRunContext): Promise<string | undefined>;
+  /**
+   * Optional server step after a passing precheck (8.00.00, Q5): the arguments as the server would store them, which
+   * the approval card then shows and the SPA executes instead of the model's (update_document: its text with its
+   * quotations checked). Throws to refuse the card; the result is parsed with the tool's schema again.
+   */
+  prepare?(args: Record<string, unknown>, ctx: AssistantRunContext): Promise<Record<string, unknown>>;
   /** One-line human summary for `Interrupt.message`, in English. */
   summarize(args: Record<string, unknown>): string;
   /**

@@ -32,6 +32,9 @@ const ROUTES = {
     documents: DOCUMENTS,
   },
   'POST /projects/proj_1/chat-context': { project: { name: 'Project proj_1' }, personas: [], documents: DOCUMENTS, access: OWNER_ACCESS },
+  // (8.00.00, Q5) the card's text as the save stores it (update_document's prepare).
+  'POST /projects/proj_1/documents/d_prd/quote-check': { content: '# PRD' },
+  'POST /projects/proj_1/documents/d_custom/quote-check': { content: '# Notes' },
 };
 
 const LOCKED: AiWritingPolicy = { mode: 'human_driven', interactive: new Set(), autonomous: false };

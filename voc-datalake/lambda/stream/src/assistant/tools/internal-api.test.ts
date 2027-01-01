@@ -8,6 +8,7 @@ import {
   functionNamesFromEnv,
   invokeDomainRoute,
   MEMORY_RETRIEVE_RESOURCE,
+  QUOTE_CHECK_RESOURCE,
   WORKFLOW_VALIDATE_RESOURCE,
   type ApiCall,
   type ApiFunction,
@@ -246,6 +247,15 @@ describe('createInternalApiInvoker', () => {
     expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', path: '/projects/p1/personas/evidence-pack' });
   });
 
+  it('allows the quote-check POST, a read of the checked text, on the projects function (8.00.00, Q5)', async () => {
+    const { send, invoke } = setup(proxy(200, { content: 'x' }));
+    await invoke({
+      fn: 'projects', method: 'POST', path: '/projects/p1/documents/d1/quote-check', resource: QUOTE_CHECK_RESOURCE,
+      body: { content: 'x' },
+    }, CLAIMS);
+    expect(sentEvent(send)).toMatchObject({ httpMethod: 'POST', path: '/projects/p1/documents/d1/quote-check' });
+  });
+
   it('refuses any other POST before invoking', async () => {
     const { send, invoke } = setup(proxy(200, {}));
     await expect(invoke({ fn: 'projects', method: 'POST', path: '/projects', resource: '/projects' }, CLAIMS))
@@ -286,6 +296,9 @@ describe('createInternalApiInvoker', () => {
     // The refresh is a write: it never rides the pack's read resource.
     ['projects', '/projects/p1/personas/p2/evidence/refresh', EVIDENCE_PACK_RESOURCE],
     ['projects', '/projects/p1/personas/evidence', EVIDENCE_PACK_RESOURCE],
+    // (Q5) the save itself never rides the check's read resource.
+    ['projects', '/projects/p1/documents/d1', QUOTE_CHECK_RESOURCE],
+    ['projects', '/projects/p1/documents/d1/versions/v1/restore', QUOTE_CHECK_RESOURCE],
   ] as const)('refuses a %s write path smuggled under an allowlisted read resource (%s)', async (fn, path, resource) => {
     const { send, invoke } = setup(proxy(200, {}), { memory: 'm', agents: 'a', projects: 'p' });
     await expect(invoke({ fn, method: 'POST', path, resource }, CLAIMS)).rejects.toMatchObject({ code: 'not_permitted' });

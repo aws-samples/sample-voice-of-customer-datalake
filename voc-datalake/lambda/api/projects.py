@@ -77,7 +77,7 @@ from shared.document_history import (
     saves_nothing,
 )
 from shared.document_revision import ProposalSave, verify_saved_proposal
-from shared.document_save_checks import SAVE_EVIDENCE_SECONDS, Saver, checked_save
+from shared.document_save_checks import SAVE_EVIDENCE_SECONDS, SavedText, Saver, checked_save
 from shared.document_sections import row_section
 from shared.document_versions import (
     VERSIONED_DOCUMENT_TYPES,
@@ -3745,14 +3745,10 @@ def update_document(project_id: str, document_id: str, body: dict, *,
             'Prototype content is stored in S3 and cannot be updated through '
             'generic document CRUD. Use the prototype revision workflow.'
         )
-    citable = citable_ids(document)
-    if citable is not None and isinstance(body.get('content'), str):
-        # (a saved focus group's edit cites only the reviews its lineage names, as its save: focus_group_documents)
-        body = {**body, 'content': cited_only(body['content'], citable)}
     saved = None
-    if citable is None and isinstance(body.get('content'), str) and body['content'] != (document.get('content') or ''):
-        saved = checked_save(document, body['content'], saver)
-        body = {**body, 'content': saved.content}
+    if isinstance(body.get('content'), str):
+        content, saved = _checked_text(document, body['content'], saver)
+        body = {**body, 'content': content}
     revise = None
     # An unchanged save is edit_document's no-op, whatever pass it names.
     if proposal is not None and not saves_nothing(document, body, title):
@@ -3761,6 +3757,47 @@ def update_document(project_id: str, document_id: str, body: dict, *,
     return edit_document(projects_table, project_id, document, body, now=now_iso(), title=title, revise=revise,
                          workspace=workspace, lineage=saved.lineage if saved else None,
                          quote_counts=saved.counts if saved else None)
+
+
+#: The longest text the quotation check reads for a preview: the assistant's ``update_document`` bound
+#: (lambda/stream/src/assistant/tools/client/project.ts ``MAX_CONTENT_CHARS``, a test holds the two equal).
+MAX_CHECKED_TEXT_CHARS: Final = 200_000
+
+
+def _checked_text(document: Mapping[str, Any], content: str, saver: Saver | None) -> tuple[str, SavedText | None]:
+    """``content`` as a save over ``document`` stores it: a saved focus group's cites only the reviews its lineage
+    names (focus_group_documents); any other changed text is checked (shared/document_save_checks.py, with what
+    ``saver`` checks); an unchanged text is stored as it is."""
+    citable = citable_ids(dict(document))
+    if citable is not None:
+        return cited_only(content, citable), None
+    if content == (document.get('content') or ''):
+        return content, None
+    saved = checked_save(document, content, saver)
+    return saved.content, saved
+
+
+@tracer.capture_method
+def check_document_text(project_id: str, document_id: str, body: dict, *, workspace: WorkspaceScope | None,
+                        saver: Saver) -> dict:
+    """The text ``body['content']`` would be stored as over the document, checked as a model's text is (8.00.00,
+    Q5; ``POST /projects/{id}/documents/{document_id}/quote-check``): the same checks as a save (``_checked_text``),
+    with ``saver`` the route's autonomous one, so a PR/FAQ's, PRD's or custom document's quotations are judged
+    against its own reviews as the caller may see them. Writes nothing. The assistant's ``update_document`` card
+    shows this text, so the person approves exactly what their save then stores (its checks leave it as it is).
+    Refuses what the save refuses (a decision, a validation run, a prototype)."""
+    if not projects_table:
+        raise ConfigurationError('Projects table not configured')
+    content = body.get('content')
+    if not isinstance(content, str) or not content or len(content) > MAX_CHECKED_TEXT_CHARS:
+        raise ValidationError(f'content must be a non-empty string of at most {MAX_CHECKED_TEXT_CHARS} characters')
+    document = _source_document_item(project_id, document_id, workspace)
+    _refuse_decision_edit(document)
+    if _is_prototype(document):
+        raise ValidationError('Prototype content is not edited as text. Use the prototype revision workflow.')
+    checked, saved = _checked_text(document, content, saver)
+    counts = saved.counts if saved is not None else None
+    return {'success': True, 'content': checked, 'quotes': counts.as_block() if counts is not None else None}
 
 
 @tracer.capture_method

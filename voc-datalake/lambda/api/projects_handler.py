@@ -51,6 +51,7 @@ from product_context import (
 from projects import (
     add_persona_note,
     add_project_member,
+    check_document_text,
     create_document,
     create_project,
     delete_document,
@@ -520,7 +521,7 @@ THREADED_ROUTES: Final = frozenset({
     ('PUT', f'{_P}/visibility'), ('POST', f'{_P}/owner'),
     ('GET', f'{_P}/members'), ('GET', f'{_P}/members/candidates'), ('POST', f'{_P}/members'),
     ('PUT', f'{_P}/members/<member_sub>'), ('DELETE', f'{_P}/members/<member_sub>'),
-    ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
+    ('POST', f'{_P}/documents'), ('PUT', _DOC), ('POST', f'{_DOC}/quote-check'), ('GET', f'{_DOC}/versions'),
     ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
     ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
 }).union(*THREADED_FAMILIES.values())
@@ -548,7 +549,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
 _FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')}).union(
     (method, template) for method, template in VOICE_ROUTES if method == 'GET' and template != '/projects/voice/usage')
 #: The writes by method that are reads: the chat context (a POST for its body) resolves from the warm cache.
-_POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context')})
+#: (8.00.00, Q5) and a document's text checked for the assistant's card (``api_check_document_text``).
+_POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context'), ('POST', f'{_DOC}/quote-check')})
 
 
 def _route_template() -> str:
@@ -650,6 +652,8 @@ app.use(middlewares=[project_access_middleware])
 _UNAUDITED_POSTS = frozenset({
     'POST /projects/<project_id>/chat-context', 'POST /projects/<project_id>/feedback-preview',
     'POST /projects/<project_id>/personas/evidence-pack', 'POST /projects/library/context',
+    # (8.00.00, Q5) a document's text checked, not saved (the assistant's update_document card).
+    'POST /projects/<project_id>/documents/<document_id>/quote-check',
 })
 # Every accepted write of this API (projects, documents, the library, review links, the company personas,
 # prioritization) gets its audit row, in the request's workspace or the deployment's voc-projects (D4, G136).
@@ -1756,6 +1760,17 @@ def api_update_document(project_id: str, document_id: str):
         caller_sub=_request_caller().subject, actor=actor_from_event(app.current_event.raw_event))
     return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace,
                            saver=_document_saver(workspace))
+
+
+@app.post("/projects/<project_id>/documents/<document_id>/quote-check")
+@tracer.capture_method
+def api_check_document_text(project_id: str, document_id: str):
+    """``{content}`` → ``{content, quotes}``: the text a save over the document would store, its quotations checked
+    as a model's are (8.00.00, Q5; ``check_document_text``). A read that carries a body: it writes nothing. The
+    assistant's ``update_document`` card shows its answer, so the person approves the exact text their save stores."""
+    workspace = _request_scope().workspace
+    saver = document_saver(_caller_category_scope, workspace=workspace, autonomous=True)
+    return check_document_text(project_id, document_id, json_object_body(app), workspace=workspace, saver=saver)
 
 
 @app.get("/projects/<project_id>/documents/<document_id>/versions")
