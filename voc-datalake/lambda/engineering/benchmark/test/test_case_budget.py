@@ -45,17 +45,23 @@ class _Model:
 
 @dataclass
 class _Objects:
-    """Create-only objects by number; ``fail``: the numbers whose next write fails once."""
+    """Create-only objects by number; ``fail``: the numbers whose next write fails once; ``lost``: the numbers whose
+    next write lands but whose answer is lost (it raises all the same)."""
 
     bodies: dict[int, bytes] = field(default_factory=dict)
     fail: set[int] = field(default_factory=set)
+    lost: set[int] = field(default_factory=set)
 
     def write(self, number: int, body: bytes) -> None:
         if number in self.fail:
             self.fail.discard(number)
             raise OSError('the write failed')
-        assert number not in self.bodies   # (create-only: never written twice)
+        if number in self.bodies:   # (create-only: the bucket refuses a second write, as S3's If-None-Match does)
+            raise FileExistsError(number)
         self.bodies[number] = body
+        if number in self.lost:
+            self.lost.discard(number)
+            raise TimeoutError('the answer was lost')
 
 
 def _budget(model: _Model, objects: _Objects, **limits: int) -> CaseBudget:
@@ -109,6 +115,35 @@ def test_a_write_that_fails_is_made_again_under_the_same_number_so_no_gap_opens(
     count.add(0, 0)   # (nothing: nothing written)
     assert sorted(objects.bodies) == [1, 2]
     assert read_count(objects.bodies[2]) == (15, 3)   # (the failed second write's totals went with the third)
+
+
+def test_a_write_that_landed_though_its_answer_was_lost_does_not_freeze_the_count() -> None:
+    """(REVIEW-3 engineering-01) Object 2 landed but its put raised: every later write of 2 was refused, so the count
+    froze at the first totals. With ``landed`` the next totals go under 3; without it, as before, under 2 again."""
+    objects = _Objects(lost={2})
+    count = RunningCount(write=objects.write, landed=lambda number: number in objects.bodies)
+    for _ in range(3):
+        count.add(5, 1)
+    assert sorted(objects.bodies) == [1, 2, 3, 4]
+    assert latest(objects.bodies.get) == (15, 3)
+    frozen = _Objects(lost={2})
+    count = RunningCount(write=frozen.write)
+    for _ in range(3):
+        count.add(5, 1)
+    assert latest(frozen.bodies.get) == (10, 2)
+
+
+def test_a_landed_check_that_cannot_answer_leaves_the_number_to_the_next_change() -> None:
+    objects = _Objects(fail={2})
+
+    def unknown(_number: int) -> bool:
+        raise OSError('S3 could not say')
+
+    count = RunningCount(write=objects.write, landed=unknown)
+    for _ in range(3):
+        count.add(5, 1)
+    assert sorted(objects.bodies) == [1, 2]
+    assert read_count(objects.bodies[2]) == (15, 3)
 
 
 @pytest.mark.parametrize('written', [0, 1, 2, 3, 7, 8, 9, 100, 1_025])

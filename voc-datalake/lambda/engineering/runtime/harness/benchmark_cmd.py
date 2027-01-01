@@ -76,6 +76,17 @@ def _get(s3: Any, bucket: str, key: str, limit: int) -> bytes:
     return bytes(s3.get_object(Bucket=bucket, Key=key)['Body'].read(limit + 1))
 
 
+def _there(s3: Any, bucket: str, key: str) -> bool:
+    """Whether ``key`` is in the bucket (a running count whose write's answer was lost); raises when S3 cannot say."""
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if getattr(error, 'response', {}).get('Error', {}).get('Code') in {'404', 'NoSuchKey', 'NotFound'}:
+            return False
+        raise
+    return True
+
+
 def measure(request: BenchRequest, *, model_for: Callable[[CaseView], Any], runner: Runs,
             evals: Path = Path(EVALS), scratch_base: str = SCRATCH_BASE) -> bytes:
     """Both skills' scorecards on the role's cases (steps 2 and 3), as the result's body."""
@@ -97,7 +108,8 @@ def run_benchmark(request_key: str, env: Mapping[str, str], *, s3: Any, bedrock:
         client = bedrock()
         prefix = running_prefix(request.result_key)
         count = RunningCount(write=lambda number, body: s3.put_object(
-            Bucket=bucket, Key=count_key(prefix, number), Body=body, IfNoneMatch='*', ContentType='application/json'))
+            Bucket=bucket, Key=count_key(prefix, number), Body=body, IfNoneMatch='*', ContentType='application/json'),
+            landed=lambda number: _there(s3, bucket, count_key(prefix, number)))
         # (each case and skill its own budget, one running count for them all: benchmark/case_budget.py)
         body = measure(request, model_for=lambda _case: CaseBudget(client, count), runner=runner)
         s3.put_object(Bucket=bucket, Key=request.result_key, Body=body, IfNoneMatch='*',

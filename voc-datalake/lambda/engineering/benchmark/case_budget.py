@@ -12,7 +12,8 @@ way out.
 - **The running count** (``RunningCount``): every case's tokens, both skills', added as each answer comes, and written
   after each change as a new, create-only object ``<n>.json`` under ``running_prefix(result_key)`` (the session's own
   agent keys; the workspace bucket refuses any overwrite), ``n`` from 1 with no gap (a write that fails is made again
-  at the next change, under the same ``n``). Each holds the totals so far, so the last one holds them all; the runtime
+  at the next change, under the same ``n``; one that landed though its answer was lost, which ``landed`` finds, counts
+  as written and the totals go under ``n + 1``, so the count never freezes on the create-only refusal). Each holds the totals so far, so the last one holds them all; the runtime
   finds it without a listing (``latest``: a doubling probe, then a halving search) and books it whatever way the
   benchmark ended (runtime/benchmark_run.py).
 
@@ -94,9 +95,10 @@ def latest(read: Callable[[int], bytes | None]) -> tuple[int, int]:
 @dataclass
 class RunningCount:
     """Every case's tokens so far, written after each change (the module's doc); ``write(n, body)``: a create-only put
-    that raises when it fails."""
+    that raises when it fails; ``landed(n)`` (optional): whether object ``n`` is there, asked after a failed write."""
 
     write: Callable[[int, bytes], None]
+    landed: Callable[[int], bool] | None = None
     tokens_in: int = 0
     tokens_out: int = 0
     written: int = 0
@@ -106,13 +108,28 @@ class RunningCount:
             return
         self.tokens_in += tokens_in
         self.tokens_out += tokens_out
-        if self.written >= MAX_COUNTS:
+        body = count_body(self.tokens_in, self.tokens_out)
+        while self.written < MAX_COUNTS:
+            number = self.written + 1
+            try:
+                self.write(number, body)
+            except Exception:  # noqa: BLE001 - written again at the next change, under the same number (no gap)
+                if not self._landed(number):
+                    return
+                # (REVIEW-3 engineering-01) It landed, its answer lost: every later write of ``number`` is refused
+                # (create-only), so it counts as written and these totals go under the next number.
+                self.written = number
+                continue
+            self.written = number
             return
+
+    def _landed(self, number: int) -> bool:
+        if self.landed is None:
+            return False
         try:
-            self.write(self.written + 1, count_body(self.tokens_in, self.tokens_out))
-        except Exception:  # noqa: BLE001 - written again at the next change, under the same number (no gap)
-            return
-        self.written += 1
+            return self.landed(number)
+        except Exception:  # noqa: BLE001 - not known to be there: written again at the next change, as before
+            return False
 
 
 def _request_bytes(request: Mapping[str, Any]) -> int:

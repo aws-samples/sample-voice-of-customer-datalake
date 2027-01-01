@@ -252,3 +252,24 @@ def test_a_request_off_its_shape_writes_nothing_and_says_so(capsys: pytest.Captu
                                        bedrock=object, runner=_Runner())
     assert (code, s3.puts) == (benchmark_cmd.EXIT_FAILED, [])
     assert capsys.readouterr().err == 'the benchmark could not run: BenchmarkError\n'
+
+
+def test_a_running_count_is_there_when_its_head_answers_and_not_when_s3_says_404() -> None:
+    """(REVIEW-3 engineering-01) What ``RunningCount.landed`` asks after a failed write: a 404 is not there, any other
+    error is not known (raised, so the count writes the number again), an answer is there."""
+    from botocore.exceptions import ClientError
+
+    class _Head:
+        def __init__(self, code: str | None) -> None:
+            self.code = code
+
+        def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+            assert (Bucket, Key) == ('voc-eng-workspace', 'k')
+            if self.code is not None:
+                raise ClientError({'Error': {'Code': self.code, 'Message': 'x'}}, 'HeadObject')
+            return {}
+
+    assert benchmark_cmd._there(_Head(None), 'voc-eng-workspace', 'k') is True
+    assert benchmark_cmd._there(_Head('404'), 'voc-eng-workspace', 'k') is False
+    with pytest.raises(ClientError):
+        benchmark_cmd._there(_Head('403'), 'voc-eng-workspace', 'k')
