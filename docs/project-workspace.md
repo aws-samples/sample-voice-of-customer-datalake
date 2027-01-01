@@ -94,6 +94,13 @@ gives each such research report, PR/FAQ, PRD and prototype `methodology.legacy_b
 skipped, `evidence: null` and a `legacy_document` warning ("Made before the platform recorded its methodology"). It
 adds that one attribute and nothing else. Until it has run, such a document shows nothing.
 
+A merged PR/FAQ or PRD (`jobs/document_merger`) stores its block since 8.00.00 (Q3), assessed when it is written
+(`methodology.assess`): the customer feedback counts as read when reviews reached its prompt, the personas when it
+read some, a PRD's PR/FAQ when one of the merged documents is a PR/FAQ; `evidence` is the reviews its prompt held (0,
+with `no_evidence`, when "use feedback" is off: the merged documents' own evidence is theirs), plus its quotations'
+counts (Lineage, below). A merged one made before 8.00.00 stored no block, so the legacy backfill marks it
+`legacy_document` even when it was made after 6.04.00.
+
 **Feedback by default.** A PR/FAQ or PRD request reads customer feedback unless its `data_sources.feedback` is
 `false` (an explicit `false` is honoured and reported as `upstream_not_selected` / `no_evidence`).
 
@@ -742,6 +749,19 @@ one review.
   `quotes: {checked, verbatim, illustrative, carried}` ([document-review.md → Revise from comments](document-review.md#revise-from-comments)).
   The document row stores no language, so a revision's mark is in the language of the marks the version already
   holds (English when it holds none).
+- **A merge** (`jobs/document_merger`, a PR/FAQ or PRD output) checks its text the same way, against the reviews
+  its prompt held (the first 250 characters of each: what the prompt shows); only a review the merged document lists
+  (`input_feedback_ids`) is cited, so with "use feedback" off every new quotation is marked. A quotation one of the
+  merged documents marked or cited keeps that mark or citation (a mark wins when two disagree; a citation only of a
+  review the merge lists); one they left bare was never checked and is judged as the merge's own. The marks are in
+  the merge's `response_language`, else in the language of the merged documents' marks. Its `methodology` block
+  records `quotes: {checked, verbatim, illustrative, carried}`. A custom merge is not checked.
+- **A person's save** (the document `PUT`, a saved Revise from comments proposal, the assistant's or MCP's
+  document update) and **a restore** make a new version from the earlier one, but not its `quotes` counts: the
+  person's text is saved as written, never marked, and the reviews the counts were checked against are not stored on
+  a version (their text stays in the feedback table, where retention and erasure reach it), so the quotations cannot
+  be counted again. The new version's block keeps its other keys and has no `quotes` rather than numbers that may
+  describe another text. Only the paths that check a text (generation, Revise from comments applied, a merge) count.
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,

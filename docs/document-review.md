@@ -106,6 +106,8 @@ quotation is marked. A quotation the revised version already held (the same word
 it keeps its mark or the citation that followed it, restored when a change dropped them. A proposal's changes carry
 the marks, so the canvas shows them before the person saves; an applied version's `methodology` block (when the
 revised version has one) records `quotes: {checked, verbatim, illustrative, carried}`.
+A person who saves the proposal (edited or not) saves their own text: it is not marked again, and the new version
+carries no `quotes` counts, since the ones it was made from may describe other words ([project-workspace.md → Lineage](project-workspace.md)).
 
 The job's `result`:
 
