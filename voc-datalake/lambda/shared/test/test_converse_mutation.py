@@ -213,7 +213,8 @@ class TestTheRequestOnTheWire:
 
         assert client.converse.call_args_list[1].kwargs['messages'] == [
             {'role': 'user', 'content': [{'text': 'Hi'}]},
-            {'role': 'assistant', 'content': [{'text': 'Part one'}, {'cachePoint': {'type': 'default'}}]},
+            # (8.00.00) the first continuation caches nothing of its own: a further one is rare (converse._CACHE_POINT)
+            {'role': 'assistant', 'content': [{'text': 'Part one'}]},
             {'role': 'user', 'content': [{'text': (
                 'Continue the document exactly where you left off. Do not repeat any text you '
                 'already wrote and do not add a preamble — resume from the next character.'
@@ -567,8 +568,8 @@ class TestTheChain:
 
         converse_module.converse_chain_detailed([{'user': 'a{previous}b', 'max_tokens': 1000}])
 
-        # (8.00.00) the whole prompt as the cache prefix: the step's retries and continuations repeat it
-        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == ('ab', '')
+        # (8.00.00) a step no other step shares a prefix with is one call: its prompt whole, no cache prefix
+        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == ('', 'ab')
         assert chain_step.call_args.kwargs['max_tokens'] == 1000
 
     def test_a_steps_shared_documents_are_the_prefix_and_its_own_prompt_follows(self, chain_step):

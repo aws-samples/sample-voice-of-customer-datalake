@@ -2506,12 +2506,12 @@ def _run_one_step(project_id: str, job_id: str, index: int, *, workspace: Worksp
     JobContext(project_id, job_id, workspace=workspace).update_progress(progress, step_name)
 
     previous = _get_text(_scratch_key(job_id, f'result_{index - 1}')) if index > 0 else ''
-    cache_prefix, user = chain_step_request(step, previous)
+    cache_prefix, system, user = chain_step_request(step, previous)
 
     logger.info(f"[DOCSTEP] step {index + 1}/{total} '{step_name}': max_tokens={step.get('max_tokens', 4096)}")
     result = converse(
         prompt=user,
-        system_prompt=step.get('system', ''),
+        system_prompt=system,
         max_tokens=step.get('max_tokens', 4096),
         thinking_budget=step.get('thinking_budget', 0),
         surface=step.get('surface', 'documents'),

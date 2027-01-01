@@ -405,7 +405,7 @@ class TestConverseChain:
 
         # Second call should have the first result injected
         second_call = mock_converse.call_args_list[1]
-        # (8.00.00) the step's whole user prompt is its cache prefix (its retries and continuations repeat it)
+        # (8.00.00) the model reads cache_prefix + prompt (a step no other step shares a prefix with has none)
         assert second_call.kwargs['cache_prefix'] + second_call.kwargs['prompt'] == 'Continue from: First output'
 
     @patch('shared.converse.converse_detailed')

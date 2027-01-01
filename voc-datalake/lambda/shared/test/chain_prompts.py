@@ -8,6 +8,8 @@ from shared.converse import chain_step_request
 
 
 def step_prompt(step: Mapping[str, Any]) -> str:
-    """The step's cache prefix (the documents every writing step shares), then its own part, its ``{previous}``
-    placeholder left as written (the step before has not answered yet)."""
-    return ''.join(chain_step_request(step, '{previous}'))
+    """The step's cache prefix (the documents the writing steps share), then its own part, its ``{previous}``
+    placeholder left as written (the step before has not answered yet). (8.00.00) A step whose shared prefix is long
+    enough to cache carries its system prompt at the start of its own part, after the prefix."""
+    request = chain_step_request(step, '{previous}')
+    return f'{request.cache_prefix}{request.prompt}'

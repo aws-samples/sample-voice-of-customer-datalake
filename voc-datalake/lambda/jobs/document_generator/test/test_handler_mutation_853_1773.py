@@ -829,14 +829,14 @@ class TestRunOneStep:
 
     def test_the_first_step_has_no_previous_result(self):
         converse, *_ = self._run(0, [{'user': '[{previous}]'}])
-        # a step without shared documents: its whole prompt is the prefix its retries and continuations read
-        assert (converse.call_args.kwargs['cache_prefix'], converse.call_args.kwargs['prompt']) == ('[]', '')
+        # (8.00.00) a step without shared documents is one call: its whole prompt, no cache prefix
+        assert (converse.call_args.kwargs['cache_prefix'], converse.call_args.kwargs['prompt']) == ('', '[]')
 
     def test_the_second_step_reads_result_zero(self):
         converse, job_context, *_ = self._run(
             1, [{}, {'user': '{previous}'}], {'scratch/document_jobs/job_1/result_0.txt': 'ZERO'},
         )
-        assert converse.call_args.kwargs['cache_prefix'] == 'ZERO'
+        assert (converse.call_args.kwargs['cache_prefix'], converse.call_args.kwargs['prompt']) == ('', 'ZERO')
         assert converse.call_args.kwargs['step_name'] == 'llm_step_2'
         job_context.return_value.update_progress.assert_called_once_with(50, 'llm_step_2')
 

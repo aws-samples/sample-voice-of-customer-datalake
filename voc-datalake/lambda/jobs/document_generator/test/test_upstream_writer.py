@@ -68,7 +68,7 @@ def test_a_prd_that_selects_another_document_does_not_read_an_unselected_prfaq()
 def test_the_step_that_writes_the_prd_reads_the_prfaq_and_the_analysis_steps_do_not_twice():
     upstream = f'### The PR/FAQ\n{PRFAQ_TEXT}'
     users = _prd_steps(upstream)
-    # (8.00.00) before the step's own prompt, as its cache prefix (shared/converse.py chain_step_request)
+    # (8.00.00) before the step's own prompt; the PRD's one writing step reads it uncached (shared_prefixes_only)
     assert users['prd_document'].startswith(f'{UPSTREAM_HEADING}\n{upstream}\n\n')
     assert UPSTREAM_HEADING not in users['problem_analysis']
     assert UPSTREAM_HEADING not in users['solution_design']

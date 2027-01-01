@@ -23,6 +23,7 @@ other DATA tag in ``shared.prompt_safety.DATA_BLOCK_TAGS``), whatever echoed it.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from shared.prompt_safety import DATA_BLOCK_TAGS
@@ -112,10 +113,27 @@ def with_upstream_documents(chain_steps: list[dict], upstream: str) -> list[dict
 
 def _with_prefix(step: dict, block: str) -> dict:
     """``step`` with ``block`` added to its ``cache_prefix`` (8.00.00): the documents every writing step of one document
-    reads, the same bytes, sent before the step's own prompt with a prompt-cache point after them
-    (shared/converse.py ``chain_step_request``, which returns the model's prompt as that prefix and the step's own
-    part), so the steps after the first read them from the cache."""
+    reads, the same bytes, sent before the step's own prompt (shared/converse.py ``chain_step_request``).
+    ``shared_prefixes_only`` keeps it a cache prefix only where another step reads the same bytes."""
     return {**step, 'cache_prefix': f"{step.get('cache_prefix') or ''}{block}\n\n"}
+
+
+def shared_prefixes_only(chain_steps: list[dict]) -> list[dict]:
+    """The steps with a ``cache_prefix`` only where two steps or more carry the same one (8.00.00).
+
+    A prefix no other step reads would be written to the prompt cache (about 1.25x its input) and never read: a PRD's
+    writing step is its only step with the upstream PR/FAQ and the evidence (live, DEMO-3: 22.7k tokens written, none
+    read). It goes back in front of the step's own prompt, the same bytes, with no cache point."""
+    counts = Counter(step.get('cache_prefix') for step in chain_steps)
+
+    def settled(step: dict) -> dict:
+        prefix = step.get('cache_prefix')
+        if not isinstance(prefix, str) or not prefix or counts[prefix] > 1:
+            return step
+        rest = {key: value for key, value in step.items() if key != 'cache_prefix'}
+        return {**rest, 'user': f"{prefix}{step.get('user') or ''}"}
+
+    return [settled(step) for step in chain_steps]
 
 
 def _with_brief(step: dict, instructions: str, budget: int | None, evidence: str = '') -> dict:
@@ -133,13 +151,14 @@ def _with_brief(step: dict, instructions: str, budget: int | None, evidence: str
 
 def with_writer_brief(chain_steps: list[dict], doc_config: dict) -> list[dict]:
     """Every chain step with the requester's instructions and its share of the length budget,
-    and every writing step with the writer context (the evidence)."""
+    and every writing step with the writer context (the evidence); a cache prefix only where steps share it
+    (``shared_prefixes_only``: the last pass, so it also settles ``with_upstream_documents``' prefixes)."""
     instructions = _text(doc_config, 'writer_instructions', MAX_WRITER_INSTRUCTIONS_CHARS)
     budget = length_budget(doc_config)
     evidence = _text(doc_config, 'writer_context', MAX_WRITER_CONTEXT_CHARS)
     if not instructions and budget is None and not evidence:
-        return chain_steps
-    return [_with_brief(step, instructions, budget, evidence) for step in chain_steps]
+        return shared_prefixes_only(chain_steps)
+    return shared_prefixes_only([_with_brief(step, instructions, budget, evidence) for step in chain_steps])
 
 
 def clean_stored_text(text: Any) -> Any:

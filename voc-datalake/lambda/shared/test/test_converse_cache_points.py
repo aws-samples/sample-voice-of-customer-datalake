@@ -65,12 +65,13 @@ class TestTheRequestShape:
         converse('Write it', system_prompt='Sys', model_id='us.amazon.nova-2-lite-v1:0')
         assert client.converse.call_args.kwargs['system'] == [{'text': 'Sys'}]
 
-    def test_each_continuation_sends_the_chunks_as_blocks_with_a_point_after_the_last(self, client):
+    def test_the_chunks_are_blocks_with_a_point_after_the_last_from_the_second_continuation_on(self, client):
         client.converse.side_effect = [_resp('A', 'max_tokens'), _resp('B', 'max_tokens'), _resp('C')]
         assert converse('Write it', system_prompt='Sys', model_id=CLAUDE) == 'ABC'
         first, second, third = (c.kwargs for c in client.converse.call_args_list)
         assert len(first['messages']) == 1
-        assert second['messages'][1] == {'role': 'assistant', 'content': [{'text': 'A'}, POINT]}
+        # (8.00.00) live, a first continuation went on in 1 of 32 steps: it would write for nothing
+        assert second['messages'][1] == {'role': 'assistant', 'content': [{'text': 'A'}]}
         assert third['messages'][1] == {'role': 'assistant', 'content': [{'text': 'A'}, {'text': 'B'}, POINT]}
         assert third['messages'][0] == {'role': 'user', 'content': [{'text': 'Write it'}]}
         assert third['system'] == [{'text': 'Sys'}, POINT]
@@ -133,7 +134,7 @@ class TestACachedPrefix:
         calls = [c.kwargs for c in client.converse.call_args_list]
         assert {json.dumps(c['messages'][0]) for c in calls} == {json.dumps(
             {'role': 'user', 'content': [{'text': LONG}, POINT, {'text': 'Q'}]})}
-        assert [_points(c) for c in calls] == [2, 3, 3]
+        assert [_points(c) for c in calls] == [2, 2, 3]
 
     def test_the_writing_steps_of_one_document_send_the_same_prefix(self, client):
         client.converse.return_value = _resp('done')

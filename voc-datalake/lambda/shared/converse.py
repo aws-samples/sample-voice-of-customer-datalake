@@ -7,7 +7,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Final, Literal, TypedDict, Unpack, overload
+from typing import Any, Final, Literal, NamedTuple, TypedDict, Unpack, overload
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
@@ -64,13 +64,20 @@ _JITTER_RNG = secrets.SystemRandom()
 # thinking counts against maxTokens. See TestStrictJsonTokenHeadroom for the
 # enforced per-site floors.
 DEFAULT_MAX_CONTINUATIONS = 8
-# Prompt caching (8.00.00): a Converse ``cachePoint`` after the system prompt, and in a continuation at the end of the
-# replayed answer, which is sent as one text block per chunk so each continuation's prefix is the previous one's plus
-# its newest chunk: the next continuation reads every earlier chunk from the cache (at about a tenth of the input
-# price) and writes only the newest. The first call carries no message point: a one-shot call would pay the cache
-# write (about 1.25x input) for nothing. Only a built-in Claude model gets a point (another model can refuse the block
-# with a ValidationException); a prefix under the model's minimum (about 1,024 tokens) is silently not cached.
+# Prompt caching (8.00.00): a Converse ``cachePoint`` goes only where a later call is expected to repeat the exact
+# prefix within 5 minutes, since a write costs about 1.25x input and only a read (about 0.1x) pays it back. So: after
+# the system prompt (the same step's or item's next call repeats it); after a ``cache_prefix`` a caller names
+# (content several calls read: the persona panel's artifact, the documents the writing steps of one PR/FAQ share);
+# and from the SECOND continuation on, at the end of the replayed answer, sent as one text block per chunk so the next
+# continuation reads every earlier chunk and writes only the newest. The first call and the first continuation carry
+# no message point of their own: live (the week to 2027-01-01) a chain step's first call continued in about 6 % of
+# steps and a first continuation went on in 1 of 32, far under the break-even (about 28 %: 0.25x written for 0.9x
+# saved), while the one second continuation went on to a third. Only a built-in Claude model gets a point (another model can
+# refuse the block with a ValidationException); a prefix under the model's minimum (about 1,024 tokens) is silently
+# not cached.
 _CACHE_POINT: Final = {'cachePoint': {'type': 'default'}}
+#: (8.00.00) The continuation from which the replayed answer carries a cache point (``continuation_messages``).
+ANSWER_POINT_FROM_CONTINUATION: Final = 2
 # Output tokens an adaptive-thinking model (Sonnet 5 / 5.5, Haiku 5.5, Opus) may spend
 # thinking before its visible answer; they count against maxTokens. A caller that asks
 # for a short answer (a JSON object, a one-line prompt) adds this, or a review that makes
@@ -465,10 +472,12 @@ def _cached_system(kwargs: dict, model_id: str) -> dict:
 
 def continuation_messages(prompt: str, chunks: Sequence[str], model_id: str, cache_prefix: str = '') -> list[dict]:
     """The messages of a continuation: the prompt (its ``cache_prefix`` first, ``user_content``), the answer so far
-    (one text block per chunk, then a cache point for a model that takes one) and the resume nudge. At most four
-    points: the system's, the prefix's, the answer's."""
+    (one text block per chunk) and the resume nudge. From continuation :data:`ANSWER_POINT_FROM_CONTINUATION` on
+    (that many chunks so far), a model that takes one gets a cache point after the answer, for the next continuation
+    to read; the first continuation has none (``_CACHE_POINT``). At most three points: the system's, the prefix's,
+    the answer's."""
     answer: list[dict] = [{'text': chunk} for chunk in chunks]
-    if supports_prompt_cache(model_id):
+    if len(chunks) >= ANSWER_POINT_FROM_CONTINUATION and supports_prompt_cache(model_id):
         answer.append(_CACHE_POINT)
     return [
         {'role': 'user', 'content': user_content(prompt, cache_prefix, model_id)},
@@ -767,8 +776,9 @@ def converse_detailed(
             result says so.
         cache_prefix: (8.00.00) the large part of the user prompt the next calls repeat byte for byte, sent before
             ``prompt`` with a cache point after it (:func:`user_content`); the model reads ``cache_prefix + prompt``.
-            Only for a prefix that IS repeated (a retry, a continuation, the next step or persona within 5 minutes):
-            a cache write costs about 1.25x the input.
+            Only for a prefix that a later call IS expected to repeat within 5 minutes (the next persona of a panel,
+            the next writing step of one document): a cache write costs about 1.25x the input and pays back only
+            when read.
         never_refused: the data path's walk (``run_on_data_path``): the check orders it and never cuts it, the
             models it passes first, then the rest of the capacity chain, so Bedrock is the judge; a refusal (none
             passes) or a fall is counted once, by the ordering walk, and a call a model the check fails serves is
@@ -1298,19 +1308,33 @@ def _calculate_backoff(attempt: int) -> float:
     )
 
 
-def chain_step_request(step: Mapping[str, Any], previous: str) -> tuple[str, str]:
-    """``(cache_prefix, prompt)`` of one chain step (8.00.00), ``{previous}`` filled in.
+class ChainStepRequest(NamedTuple):
+    """What one chain step sends (8.00.00): the cached prefix, the system prompt and the prompt after the prefix."""
+    cache_prefix: str
+    system_prompt: str
+    prompt: str
 
-    A step that names a ``cache_prefix`` (the documents every writing step of one document reads, the same bytes:
-    shared/document_writer_brief.py) sends it first, so the steps after the first read it from the cache. Any other
-    step sends its whole user prompt as the prefix: its own retries (an empty answer re-sent with a raised budget) and
-    continuations repeat it byte for byte (live: one PR/FAQ step made 14 calls, 938k input tokens, none cached). A
-    prompt under ``MIN_CACHE_PREFIX_CHARS`` stays one block, as before (``user_content``)."""
+
+def chain_step_request(step: Mapping[str, Any], previous: str) -> ChainStepRequest:
+    """One chain step's request (8.00.00), ``{previous}`` filled in.
+
+    A step that names a ``cache_prefix`` (the documents several writing steps of one document read, the same bytes;
+    shared/document_writer_brief.py names one only when two steps or more share it) sends it first, with a cache
+    point after it. A cached prefix is read only when everything before it is the same bytes, and the system prompt
+    comes before the messages, so a prefix long enough to cache (``MIN_CACHE_PREFIX_CHARS``) takes the step's own
+    system prompt after it, in the same words, ahead of the step's prompt: the next steps read the shared documents
+    from the cache (live, DEMO-3: each writing step wrote the same ~2,000 tokens behind its own system prompt and none
+    read them). A step that names none sends its prompt whole, with no point of its own: it is one call (live, 12 of
+    12 ``customer_thinking`` calls, one per document, each wrote ~73,000 tokens and none was read); its continuations
+    are cached from the second on (``continuation_messages``)."""
     user = str(step.get('user') or '').replace('{previous}', previous)
+    system = str(step.get('system') or '')
     prefix = step.get('cache_prefix')
-    if isinstance(prefix, str) and prefix:
-        return prefix, user
-    return user, ''
+    if not isinstance(prefix, str) or not prefix:
+        return ChainStepRequest('', system, user)
+    if len(prefix) < MIN_CACHE_PREFIX_CHARS or not system:
+        return ChainStepRequest(prefix, system, user)
+    return ChainStepRequest(prefix, '', f'{system}\n\n{user}')
 
 
 def converse_chain_detailed(
@@ -1366,8 +1390,7 @@ def converse_chain_detailed(
                 # below); the traceback keeps a broken callback diagnosable.
                 logger.exception(f"[CHAIN] Progress callback failed for step '{step_name}' (non-fatal)")
 
-        system = step.get('system', '')
-        cache_prefix, user = chain_step_request(step, context)
+        cache_prefix, system, user = chain_step_request(step, context)
         thinking_budget = step.get('thinking_budget', 0)
         max_tokens = step.get('max_tokens', 4096)
 

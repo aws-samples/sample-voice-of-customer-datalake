@@ -306,7 +306,8 @@ class TestOptionalSectionsDegrade:
 
 class TestDocumentChain:
     def test_steps_run_on_the_documents_surface_with_remapped_progress(self):
-        ctx, build_steps = MagicMock(), MagicMock(return_value=['step'])
+        step = {'step_name': 'step', 'user': 'u'}  # a chain step is a dict (shared_prefixes_only reads its prefix)
+        ctx, build_steps = MagicMock(), MagicMock(return_value=[step])
         with patch.object(handler, 'converse_chain', return_value=['out']) as chain:
             results = handler._run_document_chain(
                 ctx, build_steps, 'idea', 'FB', 'PER', {'response_language': 'ko'}, 'PROD')
@@ -315,7 +316,7 @@ class TestDocumentChain:
             feature_idea='idea', personas_context='PER', feedback_context='FB',
             product_context='PROD', response_language='ko',
         )
-        chain.assert_called_once_with(['step'], progress_callback=ANY, surface='documents')
+        chain.assert_called_once_with([step], progress_callback=ANY, surface='documents')
         report = chain.call_args.kwargs['progress_callback']
         for progress, step in ((15, 'first'), (45, 'middle'), (75, 'last')):
             report(progress, step)
