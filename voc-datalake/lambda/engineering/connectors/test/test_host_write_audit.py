@@ -17,10 +17,18 @@ from engineering.board.test.table import TABLE, create_table
 from engineering.connectors.broker import HOST_WRITE_UNAUDITED_METRIC, Broker, NotPermitted
 from engineering.connectors.hosts import Unavailable
 from engineering.connectors.identity import Caller
-from engineering.connectors.records import HOSTWRITE_ATTRIBUTES, HOSTWRITE_PREFIX, DocsClaims, WriteClaims
+from engineering.connectors.records import (
+    HOSTWRITE_ATTRIBUTES,
+    HOSTWRITE_PREFIX,
+    DocsClaims,
+    WriteClaims,
+    hostwrite_pk,
+)
 from engineering.connectors.test.fakes import RUN, FakeHost, FakeWrites, connector
 
 PK = f'WS#default#WRITES#{RUN}'
+#: (8.00.00, the owner's decision #9) The rows' own audit partition beside the claims'.
+AUDIT_PK = f'WS#default#AUDIT#hostwrite#WRITES#{RUN}'
 #: The audit row's attributes the broker's grant allows on a put (lib/stacks/engineering-broker.ts).
 _GRANT = re.compile(r"const BROKER_HOSTWRITE_ATTRIBUTES = \[([^\]]*)\]")
 
@@ -47,7 +55,7 @@ class TestTheRow:
         found = _GRANT.search(stack)
         assert found is not None
         assert set(re.findall(r"'([^']+)'", found.group(1))) == set(HOSTWRITE_ATTRIBUTES)
-        assert row['pk']['S'] == PK
+        assert row['pk']['S'] == AUDIT_PK
         assert row['sk']['S'].startswith(f'{HOSTWRITE_PREFIX}1700000000250#push_bundle#')
         assert (row['op']['S'], row['at']['N']) == ('push_bundle', '1700000000')
         assert json.loads(row['actor']['S']) == {'role': 'committer', 'agent': 'committer-3'}
@@ -66,7 +74,18 @@ class TestTheRow:
         DocsClaims(client, TABLE, clock=lambda: 1_000.0).audit('conn-1', 'push_bundle', {'role': 'start'},
                                                               {'kind': 'tenets', 'version': 2})
         [row] = _audits(client)
-        assert row['pk']['S'] == 'WS#default#DOCS#conn-1'
+        assert row['pk']['S'] == 'WS#default#AUDIT#hostwrite#DOCS#conn-1'
+
+    def test_the_audit_partition_is_the_claims_own_under_the_scopes_audit_and_never_a_claims_partition(self):
+        # (the broker's claim grant names WS#<scope>#WRITES#* and WS#<scope>#DOCS#*, lib/stacks/engineering-broker.ts:
+        # an audit partition is neither, so a claim's put can never reach an audit row)
+        ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+        assert hostwrite_pk(f'WS#{ws}#WRITES#{RUN}') == f'WS#{ws}#AUDIT#hostwrite#WRITES#{RUN}'
+        assert hostwrite_pk(PK) == AUDIT_PK
+        assert not AUDIT_PK.startswith(('WS#default#WRITES#', 'WS#default#DOCS#'))
+        for bad in ('WRITES#x', 'WS#default', 'WS##WRITES#x', 'XS#default#WRITES#x'):
+            with pytest.raises(ValueError, match='a claims partition is'):
+                hostwrite_pk(bad)
 
 
 def _caller(role: str = 'pr-reviewer') -> Caller:

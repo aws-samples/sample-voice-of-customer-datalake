@@ -192,15 +192,20 @@ Not in this release: sharing a connection with non-admins (it would need their v
 filtered by their own category and source access).
 
 **Each host write is audited** (8.00.00, TENETS.md D4). Every write the host accepted (a comment, a label, a push, a
-pull request, an approved docs push or pull request) gets one create-only row beside its claim, in the run's writes'
-partition (`WS#<ws>#WRITES#<run>`, or the connection's `WS#<ws>#DOCS#<connection>`), `HOSTWRITE#<epoch ms>#<operation>#<nonce>`:
+pull request, an approved docs push or pull request) gets one create-only row in an audit partition of its own beside
+its claim's (8.00.00, the owner's decision: `WS#<ws>#AUDIT#hostwrite#WRITES#<run>` for the run's writes'
+`WS#<ws>#WRITES#<run>`, `WS#<ws>#AUDIT#hostwrite#DOCS#<connection>` for the connection's docs), `HOSTWRITE#<epoch ms>#<operation>#<nonce>`:
 the agent (`role` and `<role>-<index>`; for a docs write the start function's role), the operation, its target (the
 connection, the issue or pull request number, the branch, the tree hash, the labels) and when; never a body, a patch,
 a credential or a person (`connectors/broker.py` `_audit`, `connectors/records.py` `WriteClaims.audit`). The broker's
-grant puts it with those attributes alone and holds no update or delete of them (`HostWriteAudit`,
-`lib/stacks/engineering-broker.ts`); a row is put only if its key is new. A row that cannot be written never fails
-the write: it is logged and counted (`EngineeringHostWriteUnaudited`). The rows are the workspace's engineering rows:
-exported and deleted with it.
+grant puts it with those attributes alone, in those partitions alone, and holds no update or delete of them
+(`HostWriteAudit`, `lib/stacks/engineering-broker.ts`); a row is put only if its key is new. The audit-row guard covers
+the partitions (`lib/utils/audit-row-guard.ts`: every role writing voc-engineering is denied changing or removing a row
+there, and only the broker may put one), so the broker's claim grant, whose partitions they no longer share, cannot
+replace one. A row that cannot be written never fails the write: it is logged and counted
+(`EngineeringHostWriteUnaudited`). The rows are exported with the workspace and kept for good when it is deleted, as
+its audit trail is (the hard delete skips every audit partition). Rows written before this release stay in the claims'
+partitions, where they are exported and deleted with the workspace as before.
 
 ### A GitHub App in two clicks (7.45.00)
 

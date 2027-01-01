@@ -192,6 +192,8 @@ KEPT: Final = {
     'inbox_claim': 'EMAIL_INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
                    'the slug guard: it routes nothing to a workspace that is not active',
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
+    'engineering_audit': ("WS#{ws}#AUDIT#… in voc-engineering (its engineering agents' host writes' audit: the agent, "
+                          'the operation, its target and when, never a body), for good'),
     'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
                  'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',

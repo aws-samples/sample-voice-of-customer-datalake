@@ -25,7 +25,14 @@ const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
 /** A workspace's own audit partitions in the tables it writes rows of (7.106.00: an accept's
  *  `WS#{ws}#AUDIT#product_context`, lambda/shared/product_proposals.py `audit_pk`), one workspace id per pattern. */
 const WORKSPACE_AUDIT_PATTERN = `WS#ws_${'?'.repeat(26)}#AUDIT#*`;
+/** (8.00.00, the owner's decision #9) The deployment's engineering scope's audit partitions (voc-engineering's
+ *  `WS#default#AUDIT#hostwrite#…`, lambda/engineering/connectors/records.py `hostwrite_pk`). */
+const ENGINEERING_SCOPE_AUDIT_PATTERN = 'WS#default#AUDIT#*';
 const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*', WORKSPACE_AUDIT_PATTERN] } };
+/** On voc-engineering (and a statement naming it among others), the engineering scope's audit partitions too: a role
+ *  that writes no such table keeps its policy's size. */
+const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*',
+  WORKSPACE_AUDIT_PATTERN, ENGINEERING_SCOPE_AUDIT_PATTERN] } };
 /** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
 function heldToPatterns(table: string, keys: string[]) {
   return { tables: [table], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': keys } } };
@@ -37,8 +44,17 @@ describe('the workspace audit partition (7.106.00)', () => {
     // (lambda/shared/test/test_product_proposals.py).
     const key = 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context';
     expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
+    // (8.00.00, decision #9) and the engineering scope's host writes' audit, under default's id and a workspace's
+    for (const engineering of ['WS#default#AUDIT#hostwrite#WRITES#01JD3R4NZXQ7Y2W8K4M6P9T0AB',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#hostwrite#DOCS#conn-1']) {
+      expect(ENGINEERING_AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+        .some((p) => globMatches(p, engineering))).toBe(true);
+    }
     for (const other of ['WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'AUDIX#x',
-      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#web#AUDIT#x']) {
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#web#AUDIT#x', 'WS#default#WRITES#01JD3R4NZXQ7Y2W8K4M6P9T0AB',
+      'WS#default#DOCS#conn-1', 'WS#default#RUN#x#AUDIT#y']) {
+      expect(ENGINEERING_AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+        .some((p) => globMatches(p, other))).toBe(false);
       expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, other)))
         .toBe(false);
     }
@@ -562,27 +578,31 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
   it.each(holders)('%s may not change or remove an audit row in voc-engineering', (_role, statements) => {
     const deny = statements.find((s) => s.Effect === 'Deny' && [AUDIT_DENY_CHANGE_SID, AUDIT_DENY_WRITE_SID]
       .includes(s.Sid ?? '') && onEngineering(s)) ?? NO_STATEMENT;
-    expect(deny.Condition).toStrictEqual(AUDIT_CONDITION);
+    expect(deny.Condition).toStrictEqual(ENGINEERING_AUDIT_CONDITION);
     expect(['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:UpdateItem']
       .filter((action) => !actionsOf(deny).includes(action))).toStrictEqual([]);
   });
 
   it('only voc-retention (its role, with its engineering policy) may put an audit row there, only the erasure\'s two, '
-    + 'and the settings API only a lift (8.00.00)', () => {
+    + 'the settings API only a lift and the broker only a host write\'s (8.00.00)', () => {
     // Its engineering policy (which since 8.00.00, G70, holds the knowledge packs' updates too) updates voc-engineering:
     // named a writer of the role's two partitions, never a Deny of the role's own puts (a Deny in any policy of the role
     // would cancel them). The role's alone, it is judged with the role (its Denies are the role's).
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
+    const BROKER = 'VocProcessingStack/EngineeringBrokerRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([RETENTION, SETTINGS].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([BROKER, RETENTION, SETTINGS].sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
     for (const holder of [RETENTION]) {
-      expect(own(holder)?.Condition, holder).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
+      expect(own(holder)?.Condition, holder).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
         'dynamodb:LeadingKeys': ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'] } });
     }
-    expect(own(SETTINGS)?.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
+    expect(own(SETTINGS)?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotEquals': {
       'dynamodb:LeadingKeys': ['AUDIT#tombstone_lift#agent_memory_person'] } });
+    // (8.00.00, the owner's decision #9) the broker: its host writes' audit partitions alone, under each scope
+    expect(own(BROKER)?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ['WS#default#AUDIT#hostwrite#*', `WS#ws_${'?'.repeat(26)}#AUDIT#hostwrite#*`] } });
   });
 }, SYNTH_TIMEOUT_MS);

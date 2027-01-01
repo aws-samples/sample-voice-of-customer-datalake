@@ -177,6 +177,11 @@ const brokerWritePartitions = (scope: IConstruct): string[] => engineeringFamily
  */
 const brokerClaimPartitions = (scope: IConstruct): string[] => [...brokerWritePartitions(scope),
   ...engineeringFamilyPartitions(scope, 'DOCS')];
+/** (8.00.00, the owner's decision #9) The host writes' audit partitions (records.py hostwrite_pk:
+ *  `WS#<scope>#AUDIT#hostwrite#WRITES#<run>`, `…#AUDIT#hostwrite#DOCS#<connection>`), apart from the claims'. */
+const BROKER_HOSTWRITE_AUDIT_FAMILY = 'AUDIT#hostwrite';
+const brokerHostWriteAuditPartitions = (scope: IConstruct): string[] =>
+  engineeringFamilyPartitions(scope, BROKER_HOSTWRITE_AUDIT_FAMILY);
 /**
  * The connections' CI attestations' partitions in voc-agents (`CONNECTIONS#<ws>#CI#<connection>`, attestations.py
  * attestation_pk): beside the connections' own (`CONNECTIONS#<ws>`), which this pattern does not match.
@@ -373,17 +378,17 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
     },
   }));
-  // (8.00.00, D4) Each write the host accepted gets one audit row beside its claim (records.py WriteClaims.audit): a
-  // PutItem of its own attributes alone, in the same partitions. The code puts each only if its key is new; IAM cannot
-  // pin the sort key, and `WriteClaims`' PutItem covers the same partitions, so a row that fits both attribute lists
-  // could be replaced by a bug in this role's code (the PR #606 review, cdk-04: an audit partition of its own is a
-  // follow-up).
+  // (8.00.00, D4) Each write the host accepted gets one audit row (records.py WriteClaims.audit): a PutItem of its own
+  // attributes alone, the code's put only if its key is new. Since the owner's decision #9 (the PR #606 review,
+  // cdk-iam-04) in an audit partition of its own beside the claims' (records.py hostwrite_pk,
+  // `WS#<scope>#AUDIT#hostwrite#…`), which `WriteClaims` does not reach and the audit-row guard covers: the broker is
+  // its one writer (audit-row-guard.ts AUDIT_WRITERS), and no role, this one included, may change or remove a row there.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'HostWriteAudit',
     actions: ['dynamodb:PutItem'],
     resources: [props.engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerClaimPartitions(role) },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': brokerHostWriteAuditPartitions(role) },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': BROKER_HOSTWRITE_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
     },

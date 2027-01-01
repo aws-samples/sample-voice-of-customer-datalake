@@ -200,18 +200,24 @@ describe('the engineering broker', () => {
     expect(writers.map((statement) => statement.Sid)).toStrictEqual(['WriteClaims', 'HostWriteAudit']);
   });
 
-  it('puts a host write\'s audit row, of its own attributes, in the claims\' partitions, and never changes one (8.00.00)', () => {
-    const audit = brokerStatements(template('on')).find((statement) => statement.Sid === 'HostWriteAudit');
+  it('puts a host write\'s audit row, of its own attributes, in its audit partitions alone, never a claim\'s, and never '
+    + 'changes one (8.00.00; the owner\'s decision #9)', () => {
+    const statements = brokerStatements(template('on'));
+    const audit = statements.find((statement) => statement.Sid === 'HostWriteAudit');
     expect(audit).toMatchObject({
       Effect: 'Allow', Action: 'dynamodb:PutItem',
       Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('WRITES#*'),
-          ...engineeringScoped('DOCS#*')] },
+        // (lambda/engineering/connectors/records.py hostwrite_pk: apart from the claims' WRITES#*/DOCS#*, which an
+        // audit partition never matches, so WriteClaims' put cannot replace an audit row)
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringScoped('AUDIT#hostwrite#*') },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'op', 'at', 'actor', 'target'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
       },
     });
     expect(JSON.stringify(audit?.Resource)).toMatch(/^\{"Fn::ImportValue":"[^"]*GetAttEngineering[^"]*Arn[^"]*"\}$/);
+    expect(statements.find((statement) => statement.Sid === 'WriteClaims')).toMatchObject({ Condition: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('WRITES#*'),
+        ...engineeringScoped('DOCS#*')] } } });
   });
 
   it('reads a person\'s way of working from the aggregates table\'s flag partitions only', () => {

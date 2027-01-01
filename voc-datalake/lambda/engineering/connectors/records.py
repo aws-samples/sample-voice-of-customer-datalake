@@ -203,10 +203,27 @@ class RunRecords:
 #: other row of the run: ``WS#<ws>#WRITES#<run>`` / ``WRITE#<agent>#<attempt>#<operation>#<digest>``.
 #: The partition (``run_links.writes_pk``) holds the run's pull request too (``record_pull_request``).
 WRITE_PREFIX: Final = 'WRITE#'
-#: (8.00.00, D4) A write the host accepted, its create-only audit row in the same partition (``WriteClaims.audit``):
+#: (8.00.00, D4) A write the host accepted, its create-only audit row (``WriteClaims.audit``):
 #: ``HOSTWRITE#<epoch ms, 13 digits>#<operation>#<nonce>``, of these attributes alone.
 HOSTWRITE_PREFIX: Final = 'HOSTWRITE#'
 HOSTWRITE_ATTRIBUTES: Final = ('pk', 'sk', 'op', 'at', 'actor', 'target')
+#: (8.00.00, the owner's decision #9; the PR #606 review, cdk-iam-04) Where those rows go: an audit partition of their own
+#: beside the claims' (``hostwrite_pk``: ``WS#<ws>#AUDIT#hostwrite#<the claims' partition without WS#<ws>#>``), which
+#: the broker may only put in (engineering-broker.ts ``HostWriteAudit``) and the audit-row guard covers
+#: (lib/utils/audit-row-guard.ts: no role changes or removes one, only the broker puts one). Before, they sat in the
+#: claims' own partitions, where the broker's claim grant could have replaced one; those rows stay where they are (no
+#: migration, D1), and nothing reads them but a workspace's export, which reads every row of the workspace.
+HOSTWRITE_PARTITION: Final = 'AUDIT#hostwrite#'
+
+
+def hostwrite_pk(claims_pk: str) -> str:
+    """The audit partition of the host writes claimed in ``claims_pk`` (``WS#<ws>#WRITES#<run>`` →
+    ``WS#<ws>#AUDIT#hostwrite#WRITES#<run>``; a connection's docs ``WS#<ws>#DOCS#<connection>`` →
+    ``WS#<ws>#AUDIT#hostwrite#DOCS#<connection>``)."""
+    scope, separator, family = claims_pk.partition('#')[2].partition('#')
+    if not (claims_pk.startswith('WS#') and scope and separator and family):
+        raise ValueError('a claims partition is WS#<ws>#<family>#<id>')
+    return f'WS#{scope}#{HOSTWRITE_PARTITION}{family}'
 
 
 class WritesPartition:
@@ -239,13 +256,13 @@ class WriteClaims(WritesPartition):
         """The audit row of a write the host accepted (TENETS.md D4): who asked (``actor``: the agent, never a person's
         sub or address), what (``operation``) and on what (``target``: ids, a branch, a tree, never a body or a patch),
         when; put only if its key is new (``HOSTWRITE_PREFIX``: the time in milliseconds, the operation and a nonce), so
-        a row is never overwritten. Its attributes are ``HOSTWRITE_ATTRIBUTES`` alone, which the broker's grant allows
-        on a put only (engineering-broker.ts ``BROKER_HOSTWRITE_ATTRIBUTES``). ``Unavailable`` when it cannot be
-        written."""
+        a row is never overwritten, in its audit partition (``hostwrite_pk``, since 8.00.00's decision #9). Its
+        attributes are ``HOSTWRITE_ATTRIBUTES`` alone, which the broker's grant allows on a put only, there alone
+        (engineering-broker.ts ``BROKER_HOSTWRITE_ATTRIBUTES``). ``Unavailable`` when it cannot be written."""
         now = self._clock()
         sk = f'{HOSTWRITE_PREFIX}{int(now * 1000):013d}#{operation}#{secrets.token_hex(4)}'
         # (the row's attributes named by HOSTWRITE_ATTRIBUTES, in its order: the grant's list and the put are one)
-        values = ({'S': self._partition(run_id)}, {'S': sk}, {'S': operation}, {'N': str(int(now))},
+        values = ({'S': hostwrite_pk(self._partition(run_id))}, {'S': sk}, {'S': operation}, {'N': str(int(now))},
                   {'S': json.dumps(dict(actor), sort_keys=True)},
                   {'S': json.dumps(dict(target), sort_keys=True, default=str)})
         try:

@@ -115,6 +115,19 @@ class TestTheEngineeringScopesDelete:
         assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
         assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == []
 
+    def test_keeps_its_host_writes_audit_rows_for_good_and_still_completes(self, world, engineering):
+        # (8.00.00, the owner's decision #9: engineering/connectors/records.py hostwrite_pk; the audit-row guard denies
+        # this role their delete, so a batch holding one would be refused whole: the sweep and its check leave them)
+        audit = {'pk': f'WS#{WS}#AUDIT#hostwrite#WRITES#{RUN}', 'sk': 'HOSTWRITE#1700000000250#push_bundle#00000000',
+                 'op': 'push_bundle', 'at': 1_700_000_000, 'actor': '{"role": "committer"}', 'target': '{}'}
+        engineering.put_item(Item=audit)
+
+        outcomes = _delete(world)
+
+        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
+        assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == [audit]
+        assert 'engineering_audit' in handler.KEPT
+
     @pytest.mark.usefixtures('engineering')
     def test_takes_every_version_and_delete_marker_of_its_engineering_objects(self, world):
         _delete(world)

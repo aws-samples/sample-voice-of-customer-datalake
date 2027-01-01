@@ -57,8 +57,10 @@ audit record. The one operation that is no agent's, ``reactions`` (7.10.00), is 
 (``identity.runtime_caller_from_event``): people's reactions to an ended run's recorded pull request, read only
 (``Broker.reactions``). Each write's claim row keeps its outcome (claimed, done with its answer, refused or unknown), its
 operation and when, under the agent's key; it is not the audit row. The audit row of D4 (8.00.00, ``_audit``): each write
-the host accepted, an agent's or the start function's docs write, gets one create-only row in the write's own partition
-(``WS#<ws>#WRITES#<run>``, or the connection's docs partition), ``HOSTWRITE#<epoch ms>#<operation>#<nonce>``, naming
+the host accepted, an agent's or the start function's docs write, gets one create-only row in the audit partition of
+the write's own (since 8.00.00's decision #9 ``WS#<ws>#AUDIT#hostwrite#WRITES#<run>``, or of the connection's docs
+partition ``WS#<ws>#AUDIT#hostwrite#DOCS#<connection>``: records.py ``hostwrite_pk``), ``HOSTWRITE#<epoch
+ms>#<operation>#<nonce>``, naming
 the agent (its role and ``<role>-<index>``; the start function's role for a docs write), the operation, its target
 (the connection, the issue or pull request number, the branch, the tree hash, the labels) and when: never a body, a
 patch, a credential or a person. A row that cannot be written never fails the write (logged, and counted as

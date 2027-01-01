@@ -1240,6 +1240,8 @@ ENGINEERING_ROWS: Final = 'engineering_rows'
 ENGINEERING_OBJECTS: Final = 'engineering_objects'
 NOT_ITS_SCOPE: Final = 'engineering_not_its_scope'
 NOT_DEPLOYED: Final = 'engineering_not_deployed'
+#: (8.00.00, the owner's decision #9) What follows ``WS#{ws}#`` in the workspace's audit partitions of voc-engineering.
+ENGINEERING_AUDIT_PREFIX: Final = 'AUDIT#'
 
 
 #: The id ``-c discardWorkspace`` names (``DISCARD_ENGINEERING_ENV``), or '' without it.
@@ -1289,14 +1291,23 @@ def _own_engineering_key(ctx: Context, row: Mapping[str, Any]) -> dict[str, Any]
     return key(row, TABLE_KEY)
 
 
+def _audit_partition(ctx: Context, pk: object) -> bool:
+    """(8.00.00, the owner's decision #9) Whether ``pk`` is one of the workspace's audit partitions in voc-engineering
+    (``WS#{ws}#AUDIT#…``: its host writes' audit rows, engineering/connectors/records.py ``hostwrite_pk``): kept for good
+    as the workspace's audit trail is (``handler.KEPT``), and the audit-row guard denies this role their delete."""
+    return isinstance(pk, str) and pk.startswith(f'{ctx.scope.prefix}{ENGINEERING_AUDIT_PREFIX}')
+
+
 def engineering_key_page(ctx: Context, cursor_start: object) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     """One page of the keys of the workspace's rows in voc-engineering, and where the next page starts (None: done): a
     keys-only, strongly consistent Scan (``KEYS_ONLY``: the delete role's Scan requires it) through the workspace's
     view, which filters on ``begins_with(pk, 'WS#{ws}#')`` and refuses any other row it is handed. The cursor is a
-    position in the whole table (often another scope's key: ``Limit`` applies before the filter)."""
+    position in the whole table (often another scope's key: ``Limit`` applies before the filter). Its audit
+    partitions' rows are left out (``_audit_partition``): neither deleted nor counted as left."""
     page = _engineering_table(ctx).scan(Limit=ENGINEERING_SCAN_LIMIT, ConsistentRead=True, **KEYS_ONLY,
                                         **start(cursor_start))
-    return [_own_engineering_key(ctx, row) for row in items(page)], last_key(page)
+    return ([_own_engineering_key(ctx, row) for row in items(page) if not _audit_partition(ctx, row.get('pk'))],
+            last_key(page))
 
 
 _engineering_object_pages = _object_pages_for(_engineering_objects, 'engineering_uploads_aborted')
