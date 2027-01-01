@@ -273,22 +273,25 @@ const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITI
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
  * lambda/jobs/retention/project_people.py and lineage.py): its registry of project ids, each project's own partition
  * (its company persona library's too), its series' comment partitions, its registry of review links and each link's
- * own row. Never its document versions, a reviewer's `DCRATE#` counters, an index or a deployment-wide row.
+ * own row, and (8.00.00, Q6) its document versions, whose saved revisions the lineage passes read
+ * (lineage.py `_versions_page`; their update is retention-review-copies.ts's). Never a reviewer's `DCRATE#` counters,
+ * an index or a deployment-wide row.
  */
 const RETENTION_PROJECT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT_IDS`,
   `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`, `WS#${WORKSPACE_ID_PATTERN}#DCOMMENTS#*`,
   `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE_IDS`, `WS#${WORKSPACE_ID_PATTERN}#DOCSHARE#*`,
-  `WS#${WORKSPACE_ID_PATTERN}#LIBRARY`];
+  `WS#${WORKSPACE_ID_PATTERN}#LIBRARY`, `WS#${WORKSPACE_ID_PATTERN}#DOCUMENT_VERSIONS#PROJECT#*`];
 /**
  * The deployment's own project partitions in voc-projects the worker Queries (7.48.00, projects 3g-d:
  * lambda/jobs/retention/project_people.py and lineage.py): each project's own partition (its persona library's too),
  * each series' comment partition, each link's own row, and the deployment's registries of its projects, of its links
  * and of its commented series (`PROJECT_IDS`, `DOCSHARE_IDS`, which also holds the backfill's marker, and
- * `COMMENT_SERIES_IDS`). Never an index, a document version, a `DCRATE#` counter or a workspace's row (the workspace
+ * `COMMENT_SERIES_IDS`), and (8.00.00, Q6) each project's document versions (their saved revisions, of
+ * `DEPLOYMENT_QUERY_ATTRIBUTES` as every other). Never an index, a `DCRATE#` counter or a workspace's row (the workspace
  * statement above is those).
  */
 const RETENTION_DEPLOYMENT_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', 'PROJECT_IDS', 'DOCSHARE_IDS',
-  'COMMENT_SERIES_IDS', 'LIBRARY'];
+  'COMMENT_SERIES_IDS', 'LIBRARY', 'DOCUMENT_VERSIONS#PROJECT#*'];
 /**
  * What the worker's Queries of those partitions may read (`dynamodb:Attributes`, 7.48.00): the keys, what the erasure
  * by email judges of each kind of row (a thread's authors, replies and resolver; a link's audience, names, revocation

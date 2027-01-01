@@ -44,7 +44,8 @@ Two passes (since 7.43.00, projects 3g-b; the deployment's by Query since 7.48.0
   shared/project_walk.py ``registry_page``; a project its registry marks deleted too, since its rows stay until its
   delete sweeps them), then its company persona library (``COMPANY_PERSONAS_CONTAINER``, which no registry lists); in
   each, the project's own partition (shared/project_keys.py ``project_partitions``, kind ``project``: its personas,
-  research and documents; its document versions hold none of these lists), one filtered Query page at a time
+  research and documents; its document versions hold none of these lists, but (8.00.00, Q6) their saved revisions'
+  text is read after it, ``_versions_page``), one filtered Query page at a time
   (``workspace_step``). A review id and a cited id are looked up as that workspace's tombstones,
   ``{ws}#{feedback_id}``; a board request id as the deployment's (``feature_requests`` / ``{id}``: the boards'
   tombstones are keyed by the request id alone, a workspace's request's too, whose id is unique). Every mark is
@@ -87,7 +88,7 @@ from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.persona_evidence import listed_ids
 from shared.persona_grounding import EVIDENCE_UPDATES_FIELD, evidence_update_entries
-from shared.project_keys import project_partitions
+from shared.project_keys import DOCUMENT_REVISIONS_SK_PREFIX, project_partitions, version_partition_key
 from shared.project_walk import checked_ids, checked_key, is_project_id, query_page
 from shared.retention import BOARD_COUNTER
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
@@ -98,6 +99,8 @@ ID_FIELDS: Final = lineage_jobs.ID_FIELDS
 PAGE_SIZE: Final = 100
 #: The cursor's mark that the first project's own partition is done and its jobs are being read (8.00.00, G75).
 _JOBS_PART: Final = 'jobs'
+#: The cursor's mark that its own partition is done and its saved revisions are being read (8.00.00, Q6).
+_VERSIONS_PART: Final = 'versions'
 #: The attributes a mark's UpdateItem names, with the key: lib/stacks/retention-worker.ts grants them on the
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a
 #: statement of their own (a test holds the two to each other). ``derivation`` (8.00.00, G75): its board requests only
@@ -255,9 +258,10 @@ def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collectio
 
 
 def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
-              rows: Sequence[Mapping[str, Any]], scope: WorkspaceScope | None = None) -> None:
+              rows: Sequence[Mapping[str, Any]], scope: WorkspaceScope | None = None, *,
+              allowed: Collection[str] = LINEAGE_UPDATE_ATTRIBUTES) -> None:
     """Mark every row of one page whose lists name an erased item (counted in ``run['artifacts_marked']``); a
-    workspace's rows (``scope``) against that workspace's tombstones.
+    workspace's rows (``scope``) against that workspace's tombstones; ``allowed`` as ``mark_artifact``'s.
 
     One tombstone lookup for the whole page: a key for each source and each distinct listed id (``erased_ids``), so
     sources x ids keys, sent as BatchGetItem requests of 100 keys (shared/batch_get.py ``batch_get_all``):
@@ -266,7 +270,7 @@ def mark_rows(projects_table: Any, aggregates_table: Any, run: dict[str, Any],
     sources costs that many more keys a page, never more requests than its keys need.
     """
     for row, hits in zip(rows, _hits(aggregates_table, run, rows, scope), strict=True):
-        if hits and mark_artifact(projects_table, row, hits, run, scope):
+        if hits and mark_artifact(projects_table, row, hits, run, scope, allowed):
             run['artifacts_marked'] += 1
 
 
@@ -353,7 +357,8 @@ def deployment_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     voc-jobs, whose persona job results each project's jobs part rewrites (lineage_jobs.py)."""
     if (cursor or {}).get('found') == workspaces.LEGACY_FOUND_SCAN:
         cursor = None
-    known = ('ids', 'start', 'library', _JOBS_PART, *workspaces.projects_keys(None), *voice_scratch.CURSOR_KEYS)
+    known = ('ids', 'start', 'library', _JOBS_PART, _VERSIONS_PART, *workspaces.projects_keys(None),
+             *voice_scratch.CURSOR_KEYS)
     at = {name: value for name, value in (cursor or {}).items() if name in known}
     return _projects_step(projects_table, aggregates_table, run, None, at, voice, jobs_table)
 
@@ -457,6 +462,12 @@ def _partition_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
         following = None if jobs_table is None else lineage_jobs.page(
             jobs_table, run, scope, ids[0], start, partial(_hits, aggregates_table, run, scope=scope))
         return {**at, 'start': following} if following else {**at, 'ids': ids[1:], 'start': None, _JOBS_PART: False}
+    if at.get(_VERSIONS_PART):
+        following = _versions_page(projects_table, aggregates_table, run, scope, ids[0], start)
+        if following:
+            return {**at, 'start': following}
+        done = {**at, 'start': None, _VERSIONS_PART: False}
+        return {**done, _JOBS_PART: True} if jobs_table is not None else {**done, 'ids': ids[1:]}
     rows, following = query_page(table_view(scope, projects_table), _own_partition(ids[0], scope), start,
                                  Limit=PAGE_SIZE, FilterExpression=_CARRIES_A_LIST,
                                  ProjectionExpression=_PROJECTION, ExpressionAttributeNames=dict(_NAMES),
@@ -464,6 +475,24 @@ def _partition_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
     mark_rows(projects_table, aggregates_table, run, rows, scope)
     if following:
         return {**at, 'start': following}
-    if jobs_table is not None:
-        return {**at, 'start': None, _JOBS_PART: True}
-    return {**at, 'ids': ids[1:], 'start': None}
+    return {**at, 'start': None, _VERSIONS_PART: True}
+
+
+def _versions_page(projects_table: Any, aggregates_table: Any, run: dict[str, Any], scope: WorkspaceScope | None,
+                   project_id: str, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """(8.00.00, Q6) One filtered page of the project's saved revisions of unmanaged documents (research, custom:
+    ``REVISION#`` rows of its version partition, shared/project_keys.py ``version_partition_key``; a PR/FAQ's and a
+    PRD's versions are rows of its own partition, read above) whose ``content`` holds a citation, each marked as a
+    document is (lineage_text.py: its erased citations and their quotations taken out, its ``erased_evidence``), by
+    ``content`` alone (``REVISION_UPDATE_ATTRIBUTES``: a revision lists no id, its document keeps the one list); the
+    key the next page starts from, None at the end."""
+    rows, following = query_page(table_view(scope, projects_table), version_partition_key(project_id, workspace=scope),
+                                 start, sort_condition='begins_with(#sk, :revision)', Limit=PAGE_SIZE,
+                                 FilterExpression='contains(#content, :cite)',
+                                 ProjectionExpression='#pk, #sk, #content, #mark',
+                                 ExpressionAttributeNames={name: _NAMES[name] for name in
+                                                           ('#pk', '#sk', '#content', '#mark')},
+                                 ExpressionAttributeValues={**_FILTER_VALUES,
+                                                            ':revision': DOCUMENT_REVISIONS_SK_PREFIX})
+    mark_rows(projects_table, aggregates_table, run, rows, scope, allowed=lineage_text.REVISION_UPDATE_ATTRIBUTES)
+    return following

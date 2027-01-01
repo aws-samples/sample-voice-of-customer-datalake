@@ -27,7 +27,7 @@ one:
 
 The rewrite is conditional on the text read, as the lists' is, so a document changed meanwhile is left for the next
 run. An unmanaged document's earlier revisions (``REVISION#`` rows in its version partition) are read the same way
-since Q6 (lineage.py ``_versions_step``), their ``content`` only (``REVISION_UPDATE_ATTRIBUTES``).
+since Q6 (lineage.py ``_versions_page``), their ``content`` only (``REVISION_UPDATE_ATTRIBUTES``).
 """
 
 from __future__ import annotations

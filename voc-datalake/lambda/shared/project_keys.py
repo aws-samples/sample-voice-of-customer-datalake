@@ -51,7 +51,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 'COMMENT_SERIES_PREFIX', 'DEPLOYMENT_LINK_REGISTRY_PK',
-    'DEPLOYMENT_PROJECT_REGISTRY_PK', 'DEPLOYMENT_SERIES_REGISTRY_PK', 'PRODUCT_CONTEXT_SK', 'PRODUCT_DOC_SK_PREFIX',
+    'DEPLOYMENT_PROJECT_REGISTRY_PK', 'DEPLOYMENT_SERIES_REGISTRY_PK', 'DOCUMENT_REVISIONS_SK_PREFIX',
+    'PRODUCT_CONTEXT_SK', 'PRODUCT_DOC_SK_PREFIX',
     'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX', 'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
     'PROJECT_TYPE_PK', 'PROTOTYPE_SK_PREFIX', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'TTL_ROW_FAMILIES',
     'NotPerWorkspaceError', 'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
@@ -74,6 +75,9 @@ _DOCUMENT_VERSIONS_PREFIX: Final = f'DOCUMENT_VERSIONS#{PROJECT_PREFIX}'
 _ALLOCATION_PREFIX: Final = 'ALLOCATION#'
 _LEGACY_ASSIGNMENT_PREFIX: Final = 'LEGACY_ASSIGNMENT#'
 _REVISION_PREFIX: Final = 'REVISION#'
+#: The sort-key start of every unmanaged document's saved revisions (8.00.00, Q6: the retention worker's lineage pass
+#: reads them, jobs/retention/lineage.py ``_versions_page``).
+DOCUMENT_REVISIONS_SK_PREFIX: Final = _REVISION_PREFIX
 #: The sort-key start of a persona's saved revisions (8.00.00, shared/persona_history.py), in the version partition.
 _PERSONA_REVISION_PREFIX: Final = 'PERSONA_REVISION#'
 #: The start of a project job's status partition in voc-jobs' ``gsi1-by-status`` (``job_status_pk``).

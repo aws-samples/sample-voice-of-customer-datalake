@@ -362,7 +362,8 @@ describe('voc-retention worker', () => {
     const json = templateJson();
     expect(json).toContain(JSON.stringify({ 'ForAllValues:StringLike': {
       'dynamodb:LeadingKeys': [`${WS}#PROJECT_IDS`, `${WS}#PROJECT#*`, `${WS}#DCOMMENTS#*`, `${WS}#DOCSHARE_IDS`,
-        `${WS}#DOCSHARE#*`, `${WS}#LIBRARY`],
+        // (8.00.00, Q6) and its document versions, whose saved revisions the lineage passes read
+        `${WS}#DOCSHARE#*`, `${WS}#LIBRARY`, `${WS}#DOCUMENT_VERSIONS#PROJECT#*`],
     } }));
     // The deployment's: its own partitions and its registries, each read only for the attributes the erasure and
     // the lineage marks read (7.48.00).
@@ -370,7 +371,7 @@ describe('voc-retention worker', () => {
       // And (7.62.00) the Documents Library's items, for the address in their metadata (title, source, tags, and the
       // names of who made and changed it).
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', 'PROJECT_IDS',
-        'DOCSHARE_IDS', 'COMMENT_SERIES_IDS', 'LIBRARY'] },
+        'DOCSHARE_IDS', 'COMMENT_SERIES_IDS', 'LIBRARY', 'DOCUMENT_VERSIONS#PROJECT#*'] },
       // (8.00.00, G90) and a thread's text, for the address in it (lambda/shared/erasure_redact.py)
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
         'created_by_name', 'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes',
@@ -400,13 +401,13 @@ describe('voc-retention worker', () => {
     // (7.498.00: and three more people fields, a journal line, a plan's approver, a persona's copier; W7b item 6: a
     // conversation's and a memory's redaction. 8.00.00: G99's product text, G104's audit id replacement and G75's
     // persona job results; G83's board sign-up addresses ask it beside a Select condition, so not in this spelling;
-    // review retention-04 #2's journal event put, retention-plan-steps.ts.)
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(17);
+    // review retention-04 #2's journal event put, retention-plan-steps.ts; Q6's saved revisions' text.)
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(18);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     // (7.539.00: and default's saved review link rows', whose no-return condition sits beside its Select one; 8.00.00:
-    // G99's product text, G104's audit id replacement and G83's board sign-up addresses.)
-    expect(limited).toHaveLength(10);
+    // G99's product text, G104's audit id replacement and G83's board sign-up addresses; Q6's saved revisions' text.)
+    expect(limited).toHaveLength(11);
   });
 
   it('erases participants with exactly the participant erasure\'s calls, each pinned to its partitions (7.72.00)', () => {
@@ -663,9 +664,9 @@ describe('voc-retention worker', () => {
     const updates = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Projects')
       && s.actions.includes('dynamodb:UpdateItem'));
     // (7.498.00: a third, a persona's copier, pinned by retention-people-fields.test.ts; 8.00.00, G99: a fourth, the
-    // product rows' text, below.)
+    // product rows' text, below; Q6: a fifth, the saved revisions' text, below.)
     expect(updates.map((s) => s.actions)).toStrictEqual([['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'],
-      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
+      ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem'], ['dynamodb:UpdateItem']]);
     const json = templateJson();
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
     expect(json).toContain(JSON.stringify({
@@ -691,6 +692,16 @@ describe('voc-retention worker', () => {
         'fields', 'questions', 'sources', 'skipped_sources', 'product_name', 'one_liner', 'product_summary',
         'target_users', 'problem_solved', 'key_features', 'differentiators', 'known_limitations', 'non_goals',
         'success_metrics', 'free_form_notes'] },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }));
+  });
+
+  it('rewrites a saved revision\'s text and its mark only, on the version partitions only (8.00.00, Q6)', () => {
+    // lambda/jobs/retention/lineage.py `_versions_page`; the grant is retention-review-copies.ts'.
+    expect(templateJson()).toContain(JSON.stringify({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCUMENT_VERSIONS#PROJECT#*',
+        `${WS}#DOCUMENT_VERSIONS#PROJECT#*`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'content', 'erased_evidence'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
   });
