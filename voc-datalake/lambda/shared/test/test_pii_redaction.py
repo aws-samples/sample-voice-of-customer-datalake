@@ -220,3 +220,17 @@ def test_a_number_that_is_not_a_plausible_card_survives(text):
 ])
 def test_card_numbers_of_every_network_length_are_replaced(card):
     assert redact_text(f'card {card} ok').text == 'card [CARD] ok'
+
+
+@pytest.mark.parametrize(('stderr', 'kept'), [
+    ('git@github.com: Permission denied (publickey).', '[USER]@github.com: Permission denied (publickey).'),
+    ("fatal: unable to access 'https://dev.one@gitlab.example.com/org/repo.git/'",
+     "fatal: unable to access 'https://[USER]@gitlab.example.com/org/repo.git/'"),
+    ('ssh://git@gitlab.example.com/org/repo: refused', 'ssh://[USER]@gitlab.example.com/org/repo: refused'),
+    ('remote: access denied for dev.one@example.com on 10.0.0.7',
+     'remote: access denied for [EMAIL] on 10.0.0.7'),
+], ids=['ssh-remote', 'url-userinfo', 'ssh-url', 'an-address'])
+def test_without_emails_keeps_the_host_of_a_user_at_a_host(stderr, kept):
+    """(REVIEW-3 ingestion-plugins-01) A checkout's stderr names the host it failed on as ``user@host``; the email rule
+    hid it as ``[EMAIL]``, though the docstring keeps hosts. The user still goes."""
+    assert pii_redaction.without_emails(stderr) == kept

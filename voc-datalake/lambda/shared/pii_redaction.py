@@ -64,6 +64,8 @@ PLACEHOLDERS: Final = {
     'EMAIL': '[EMAIL]', 'PHONE': '[PHONE]', 'IBAN': '[IBAN]', 'CARD': '[CARD]',
     'IP': '[IP]', 'NAME': '[NAME]', 'ADDRESS': '[ADDRESS]',
 }
+#: The user ``without_emails`` leaves of a user at a host in a URL or an SSH remote (the host kept).
+_USER_AT_HOST: Final = '[USER]'
 
 COMPREHEND_PII_LANGUAGES: Final = frozenset({'en', 'es'})
 # DetectPiiEntities accepts at most 100 KB of UTF-8; feedback text is capped at
@@ -220,8 +222,13 @@ def without_emails(text: str) -> str:
     """``text`` with every email address replaced by ``[EMAIL]`` (the email rule alone, never Comprehend): for platform
     text kept for good that a host may have echoed an address into (8.00.00, Q7: an engineering run's decision point's
     ``detail``, a checkout's stderr, on its create-only audit row, engineering/runtime/runs.py ``needs_human``), where
-    the rest (hosts, addresses of machines, exit codes) is what a person reads to fix it."""
-    return _apply_rule(text, 'EMAIL', _EMAIL_RE, lambda _candidate: True, {})
+    the rest (hosts, addresses of machines, exit codes) is what a person reads to fix it. A user at a host that the
+    rule matches inside a URL (``https://user@host/…``) or an SSH remote (``git@host:org/repo``) keeps its host: only
+    the user goes (``[USER]@host``; REVIEW-3 ingestion-plugins-01)."""
+    def replace(match: re.Match[str]) -> str:
+        at_host = text.startswith('://', max(match.start() - 3, 0)) or text.startswith(':', match.end())
+        return f'{_USER_AT_HOST}@{match.group(0).rpartition("@")[2]}' if at_host else PLACEHOLDERS['EMAIL']
+    return _EMAIL_RE.sub(replace, text)
 
 
 def has_pattern_pii(text: str) -> bool:
