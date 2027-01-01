@@ -74,6 +74,7 @@ from shared.derivation import (
 )
 from shared.document_citations import cite_reviews, cited_analysis, review_numbers
 from shared.document_feedback import document_feedback_query
+from shared.document_quotes import checked_document, quote_evidence, received_quote_evidence, with_quote_counts
 from shared.document_revision import pass_llm_metadata
 from shared.document_versions import (
     get_versioned_document_by_allocation,
@@ -1005,6 +1006,32 @@ def _cited(content: str, analysis: dict, reviews: Sequence[str],
     own reviews (``feedback_fields``' ``input_feedback_ids``), every other citation removed (G138)."""
     allowed = feedback_fields.get(INPUT_FEEDBACK_IDS_FIELD) or ()
     return cite_reviews(content, reviews, allowed), cited_analysis(analysis, reviews, allowed)
+
+
+def _quote_evidence(gathered: GatheredContext, doc_config: Mapping[str, Any]) -> list[list[str]]:
+    """The reviews' words the prompts held, which the document's quotations are checked against (Q1,
+    shared/document_quotes.py): the feedback block's reviews and an agent's ``<reviews>`` quotes."""
+    writer_context = doc_config.get('writer_context')
+    return quote_evidence(gathered.feedback.context, gathered.feedback.review_ids,
+                          writer_context if isinstance(writer_context, str) else '')
+
+
+def _response_language(doc_config: Mapping[str, Any]) -> str | None:
+    language = doc_config.get('response_language')
+    return language if isinstance(language, str) else None
+
+
+def _quotes_checked(content: str, analysis: dict, evidence: list[tuple[str, str]] | None,
+                    feedback_fields: Mapping[str, Any], language: str | None,
+                    methodology_block: dict) -> tuple[str, dict, dict]:
+    """``(content, analysis, methodology block)`` with every quotation checked against ``evidence`` (Q1): a verbatim
+    quote attributed to its review, any other marked illustrative, the counts on the block. ``evidence`` None (a
+    Step Functions execution gathered before it was stashed) leaves all three as they are."""
+    if evidence is None:
+        return content, analysis, methodology_block
+    allowed = feedback_fields.get(INPUT_FEEDBACK_IDS_FIELD) or ()
+    content, analysis, counts = checked_document(content, analysis, evidence, allowed, language)
+    return content, analysis, with_quote_counts(methodology_block, counts)
 
 
 def _date_basis_fields(doc_config: dict) -> dict:
@@ -2278,7 +2305,9 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
     ctx.update_progress(90, 'saving_document')
     feedback_fields = _stashed_feedback_fields(gathered.feedback)
     content, analysis = _cited(content, analysis, gathered.feedback.review_ids, feedback_fields)
-    methodology_block = _final_methodology(doc_config, gathered)
+    content, analysis, methodology_block = _quotes_checked(
+        content, analysis, received_quote_evidence(_quote_evidence(gathered, doc_config)), feedback_fields,
+        _response_language(doc_config), _final_methodology(doc_config, gathered))
     item_fields = _document_item_fields(
         project_id, job_id, feature_idea, content,
         _derivation(gathered, product_context_included, grounding),
@@ -2397,6 +2426,13 @@ def _read_methodology(job_id: str) -> dict:
     return _read_scratch_json(job_id, 'methodology', {}, 'methodology')
 
 
+def _read_quote_evidence(job_id: str) -> tuple[list[tuple[str, str]] | None, str | None]:
+    """The quote evidence and language the gather step stashed; ``(None, None)`` for an execution gathered before Q1
+    (its quotations are left unchecked, never all marked illustrative)."""
+    stashed = _read_scratch_json(job_id, 'quote_evidence', {}, 'quote evidence')
+    return received_quote_evidence(stashed.get('reviews')), _response_language(stashed)
+
+
 def _read_date_basis(job_id: str) -> dict:
     """The date basis the gather step stashed (re-validated), or ``{}`` (unknown — omitted)."""
     stashed = _read_scratch_json(job_id, 'date_basis', {}, 'date basis')
@@ -2468,6 +2504,9 @@ def _build_steps(project_id: str, job_id: str, doc_config: dict, *, workspace: W
     )
     # And for what each review number of the prompts names, which the save step resolves the marks with (G138).
     _put_text(_scratch_key(job_id, 'review_numbers'), _json.dumps({'reviews': list(gathered.feedback.review_ids)}))
+    # And for the reviews' words the document's quotations are checked against, in its language (Q1).
+    _put_text(_scratch_key(job_id, 'quote_evidence'), _json.dumps(
+        {'reviews': _quote_evidence(gathered, doc_config), 'response_language': _response_language(doc_config)}))
     # And for the date basis the feedback was read with (#258).
     _put_text(_scratch_key(job_id, 'date_basis'), _json.dumps(_date_basis_fields(doc_config)))
     # And for the methodology block (shared/methodology.py): what the save step stores on the document.
@@ -2542,7 +2581,9 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
 
     feedback_fields = _read_feedback_usage(job_id)
     content, analysis = _cited(content, analysis, _read_review_numbers(job_id), feedback_fields)
-    methodology_block = _read_methodology(job_id)
+    evidence, language = _read_quote_evidence(job_id)
+    content, analysis, methodology_block = _quotes_checked(content, analysis, evidence, feedback_fields, language,
+                                                           _read_methodology(job_id))
     item_fields = _document_item_fields(
         project_id, job_id, feature_idea, content, _read_derivation(job_id), analysis,
         feedback_fields, _read_date_basis(job_id), methodology_block, workspace=workspace,
@@ -2566,6 +2607,7 @@ def _assemble_and_save(project_id: str, job_id: str, doc_type: str, title: str,
             {'Key': _scratch_key(job_id, 'date_basis')},
             {'Key': _scratch_key(job_id, 'methodology')},
             {'Key': _scratch_key(job_id, 'review_numbers')},
+            {'Key': _scratch_key(job_id, 'quote_evidence')},
             *({'Key': _scratch_key(job_id, f'result_{i}')} for i in range(num_steps)),
         ]
         _s3().delete_objects(Bucket=SCRATCH_BUCKET, Delete={'Objects': keys})

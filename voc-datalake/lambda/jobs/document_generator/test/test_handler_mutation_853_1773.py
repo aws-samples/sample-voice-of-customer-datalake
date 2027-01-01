@@ -593,12 +593,20 @@ class TestHandleJob:
             '_document_item_fields': MagicMock(return_value={'fields': 1}),
             'persist_versioned_document': MagicMock(return_value={'document_id': 'n', 'title': 'Saved'}),
             '_final_methodology': MagicMock(return_value={'m': 1}),
+            '_quote_evidence': MagicMock(return_value=[['f1', 'words']]),
+            '_quotes_checked': MagicMock(return_value=('QUOTED', {'q': 1}, {'m': 1, 'quotes': {'checked': 0}})),
         }
-        config = {'doc_type': 'prfaq', 'title': 'Mine', 'feature_idea': 'idea'}
+        config = {'doc_type': 'prfaq', 'title': 'Mine', 'feature_idea': 'idea', 'response_language': 'de'}
         result, ctx, tables = self._run(config, **mocks)
         # The corpus ids go on the document, never on the job result (#236).
-        assert result == {'document_id': 'n', 'title': 'Saved', 'feedback_items_used': 3, 'methodology': {'m': 1}}
+        assert result == {'document_id': 'n', 'title': 'Saved', 'feedback_items_used': 3,
+                          'methodology': {'m': 1, 'quotes': {'checked': 0}}}
         mocks['_final_methodology'].assert_called_once_with(config, gathered)
+        # Q1: the quotations are checked after the marks are cited, with the evidence the prompts held.
+        mocks['_quote_evidence'].assert_called_once_with(gathered, config)
+        mocks['_quotes_checked'].assert_called_once_with(
+            'CITED', {'c': 1}, [('f1', 'words')], {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, 'de',
+            {'m': 1})
         chain_type.assert_called_once_with('prfaq')
         mocks['_gather_context'].assert_called_once_with(ctx, tables.projects, tables.feedback, PROJECT, config,
                                                          workspace=None)
@@ -618,8 +626,9 @@ class TestHandleJob:
         )
         mocks['_date_basis_fields'].assert_called_once_with(config)
         mocks['_document_item_fields'].assert_called_once_with(
-            PROJECT, JOB, 'idea', 'CITED', {'d': 1}, {'c': 1},
-            {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, {'date_basis': 'b'}, {'m': 1}, workspace=None,
+            PROJECT, JOB, 'idea', 'QUOTED', {'d': 1}, {'q': 1},
+            {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, {'date_basis': 'b'},
+            {'m': 1, 'quotes': {'checked': 0}}, workspace=None,
         )
         mocks['persist_versioned_document'].assert_called_once_with(
             tables.projects, PROJECT, 'prfaq', 'Mine', JOB, {'fields': 1}, workspace=None,
@@ -637,6 +646,7 @@ class TestHandleJob:
             '_with_org_context': MagicMock(return_value=''),
             '_generate_chain_document': MagicMock(return_value=('C', {})),
             '_feedback_usage_fields': MagicMock(return_value={}),
+            '_quote_evidence': MagicMock(return_value=[]),
             'build_derivation': MagicMock(),
             '_document_item_fields': MagicMock(),
             'persist_versioned_document': MagicMock(return_value={'document_id': 'n', 'title': 'Untitled'}),
@@ -731,7 +741,7 @@ class TestBuildSteps:
     def test_gather_stashes_steps_derivation_usage_and_basis(self):
         spec = MagicMock()
         spec.build_steps.return_value = [{'s': 1}, {'s': 2}]
-        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback=MagicMock(review_ids=('f1', '')),
+        gathered = MagicMock(feedback_context='FB', personas_context='PE', feedback=MagicMock(review_ids=('f1', ''), context='FB'),
                              derivation_inputs={'sources': [], 'persona_ids': ['pe1']}, feature_request_ids=())
         allocation = MagicMock(return_value=None)
         gather = MagicMock(return_value=gathered)
@@ -762,6 +772,7 @@ class TestBuildSteps:
             call('scratch/document_jobs/job_1/derivation.txt', '{"d": 2}'),
             call('scratch/document_jobs/job_1/feedback_usage.txt', '{"u": 3, "input_feedback_ids": ["f1"]}'),
             call('scratch/document_jobs/job_1/review_numbers.txt', '{"reviews": ["f1", ""]}'),
+            call('scratch/document_jobs/job_1/quote_evidence.txt', '{"reviews": [], "response_language": "ko"}'),
             call('scratch/document_jobs/job_1/date_basis.txt', '{"date_basis": "b"}'),
             call('scratch/document_jobs/job_1/methodology.txt', '{"m": 1}'),
             # No model profile in force: an empty profile record (run_step then uses the configured models).
@@ -781,6 +792,7 @@ class TestBuildSteps:
             _with_org_context=MagicMock(return_value=''),
             build_derivation=MagicMock(return_value={}), _feedback_usage_fields=MagicMock(return_value={}),
             _date_basis_fields=MagicMock(return_value={}), _final_methodology=MagicMock(return_value={}),
+            _quote_evidence=MagicMock(return_value=[]),
         )
         assert result == {'doc_type': 'prd', 'title': 'Untitled', 'feature_idea': '',
                           'num_steps': 0, 'replayed': False}
@@ -856,6 +868,7 @@ class TestAssembleAndSave:
             '_read_date_basis': MagicMock(return_value={'b': 1}),
             '_read_methodology': MagicMock(return_value={}),
             '_read_review_numbers': MagicMock(return_value=[]),
+            '_read_quote_evidence': MagicMock(return_value=(None, None)),
             '_document_item_fields': MagicMock(return_value={'f': 1}),
             'persist_versioned_document': MagicMock(return_value={'document_id': 'n', 'title': 'T'}),
             '_s3': MagicMock(),
@@ -896,7 +909,7 @@ class TestAssembleAndSave:
         mocks['_s3'].return_value.delete_objects.assert_called_once_with(Bucket=H.SCRATCH_BUCKET, Delete={'Objects': [
             {'Key': f'{prefix}{name}.txt'}
             for name in ('steps', 'derivation', 'feedback_usage', 'date_basis', 'methodology', 'review_numbers',
-                         'result_0', 'result_1')
+                         'quote_evidence', 'result_0', 'result_1')
         ]})
         mocks['update_job_status'].assert_called_once_with(
             PROJECT, JOB, 'completed', 100, 'complete', result={'document_id': 'n', 'title': 'T', 'u': 1},
