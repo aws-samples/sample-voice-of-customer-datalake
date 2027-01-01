@@ -1746,7 +1746,8 @@
           "dynamodb:UpdateItem"
         ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query"
         ],
         "VocCoreStack/JobsTable1970BC16": [
           "dynamodb:GetItem"
