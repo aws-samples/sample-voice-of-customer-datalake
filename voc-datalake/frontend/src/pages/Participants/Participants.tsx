@@ -14,6 +14,7 @@ import { IconTabs } from '../../components/IconTabs/IconTabs'
 import { Contact, List, Lock, Mail, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Notice from '../../components/Notice/Notice'
+import PageLoader from '../../components/PageLoader/PageLoader'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { useConfigStore } from '../../store/configStore'
 import AskComposer from './AskComposer'
@@ -23,7 +24,7 @@ import PeopleTab from './PeopleTab'
 import { useTabPath } from '../../utils/tabPaths'
 import { PARTICIPANTS_PAGE, PARTICIPANT_TABS } from './participantsPaths'
 import type { ParticipantTab } from './participantsPaths'
-import { useManagesParticipants } from './useManagesParticipants'
+import { useManagesParticipantsState } from './useManagesParticipants'
 
 const TAB_ICONS: Readonly<Record<ParticipantTab, LucideIcon>> = { lists: List, people: Contact, asks: Mail }
 
@@ -58,7 +59,9 @@ function AdminOnly() {
 }
 
 export default function Participants() {
-  return useManagesParticipants() ? <ParticipantsPage /> : <AdminOnly />
+  const manages = useManagesParticipantsState()
+  if (manages === null) return <PageLoader />
+  return manages ? <ParticipantsPage /> : <AdminOnly />
 }
 
 function ParticipantsPage() {

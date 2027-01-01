@@ -23,6 +23,9 @@ vi.mock('../../assistant/store/openAssistant', () => ({ openAssistant: (...args:
 
 const { default: Participants } = await import('./Participants')
 
+/** `GET /me/workspaces/current` in ACME, the caller its admin (not a platform admin). */
+const ACME_CURRENT = { workspace: { ...ACME, platform_admin: false, trial: null, playbook: null } }
+
 function SearchProbe() {
   const { pathname, search } = useLocation()
   return <output data-testid="search">{`${pathname}${search}`}</output>
@@ -138,9 +141,24 @@ describe('Participants page', () => {
     setCurrentWorkspace(ACME)
     onTestFinished(() => { setCurrentWorkspace(null) })
     routeFetchApi(participantRoutes({
-      'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: false, trial: null, playbook: null } }),
+      'GET /me/workspaces/current': () => ACME_CURRENT,
     }), { ignoreQuery: true })
     await expectTheListsMenuOffersEditAndDelete()
+  })
+
+  it('shows a workspace\'s admin no admins-only alert while their role is still being read (frontend-22)', async () => {
+    adminFlag.isAdmin = false
+    setCurrentWorkspace(ACME)
+    onTestFinished(() => { setCurrentWorkspace(null) })
+    const gate: { open: (answer: unknown) => void } = { open: () => {} }
+    const role = new Promise<unknown>((resolve) => { gate.open = resolve })
+    routeFetchApi(participantRoutes({ 'GET /me/workspaces/current': () => role }), { ignoreQuery: true })
+    renderPage()
+    expect(await screen.findByText('Loading page…')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    gate.open(ACME_CURRENT)
+    expect(await screen.findByText('Example Air employees')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('deletes a list after the confirmation that says its people stay', async () => {

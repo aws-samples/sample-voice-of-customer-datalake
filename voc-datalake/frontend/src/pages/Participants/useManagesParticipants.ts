@@ -7,8 +7,13 @@
  *
  * @module pages/Participants/useManagesParticipants
  */
-import { useScopeAdmin } from '../../workspace/useScopeAdmin'
+import { useScopeAdmin, useScopeAdminState } from '../../workspace/useScopeAdmin'
 
 export function useManagesParticipants(): boolean {
   return useScopeAdmin()
+}
+
+/** The same, `null` while a workspace's role is still being read (the page waits instead of refusing first). */
+export function useManagesParticipantsState(): boolean | null {
+  return useScopeAdminState()
 }

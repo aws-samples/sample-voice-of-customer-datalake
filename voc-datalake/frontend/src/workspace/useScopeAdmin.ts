@@ -11,9 +11,16 @@ import { useIsAdmin } from '../store/authStore'
 import { useCurrentWorkspace } from './currentWorkspace'
 import { useServerRole } from './useMyWorkspaces'
 
-export function useScopeAdmin(): boolean {
+/** The same decision, `null` while a workspace's role is still being read from the server: a page that refuses a
+ * non-admin waits for it, so a workspace admin is never shown (or announced) the refusal first. */
+export function useScopeAdminState(): boolean | null {
   const deploymentAdmin = useIsAdmin()
   const workspace = useCurrentWorkspace()
   const role = useServerRole(workspace)
-  return workspace === null ? deploymentAdmin : role === 'admin'
+  if (workspace === null) return deploymentAdmin
+  return role === null ? null : role === 'admin'
+}
+
+export function useScopeAdmin(): boolean {
+  return useScopeAdminState() === true
 }
