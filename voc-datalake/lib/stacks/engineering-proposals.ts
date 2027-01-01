@@ -18,7 +18,13 @@
  * partition under each scope an engineering grant names (`<scope>`: `default` and one workspace id, never `*`):
  * - `WS#<scope>#SKILL#*`: GetItem (the base version and the coach's guard), PutItem (the version row and its guard, in
  *   one transaction, each create-only in code), and UpdateItem of `versions` alone (`dynamodb:Attributes`: the counter's
- *   `ADD`, never `current_version` or any other attribute, `ReturnValues` at most `UPDATED_NEW`);
+ *   `ADD`, never `current_version` or any other attribute, `ReturnValues` at most `UPDATED_NEW`); and (stream A4, op
+ *   `benchmark`) the platform's benchmark record on a coach's version row, an UpdateItem of `benchmark_run` and
+ *   `benchmark_gate` with its condition's `status` and `expected_case` alone (`SKILL_BENCHMARK_ATTRIBUTES`: never
+ *   `current_version`, `ReturnValues` `NONE`), set once in code;
+ * - (stream A4) `WS#<scope>#AUDIT#engineering#skill#*`: PutItem alone, the benchmark's create-only `benchmarked`
+ *   history row (engineering/skills/store.py `_log_pk`); the audit-row guard names this role a writer of those
+ *   partitions only (lib/utils/audit-row-guard.ts), so it changes or removes none;
  * - `WS#<scope>#AMEM#ROLE#*`: GetItem and Query (the scope's heads, a confirmation's read-back), PutItem (a draft's
  *   head, version and confirmation rows, create-only in code) and UpdateItem (a confirmation's `ADD confirmations`);
  * - `WS#<scope>#SCORE#*`: PutItem (create-only in code);
@@ -80,6 +86,12 @@ export const KNOWLEDGE_DRAFT_PUTS = [...new Set([...TENETS_DRAFT_ATTRIBUTES, ...
 export const KNOWLEDGE_DRAFT_UPDATES = [...new Set([...PACK_DRAFT_UPDATES, 'versions'])];
 /** The one attribute the writer updates on a skill's partition (its `HEAD`'s counter), with the table's keys. */
 const SKILL_COUNTER_ATTRIBUTES = ['pk', 'sk', 'versions'];
+/** (Stream A4) What the platform's benchmark record names on a version row (skills/store.py `record_benchmark`: the
+ *  two it sets and the two its condition reads), with the table's keys; LOCKSTEP with
+ *  lambda/engineering/proposals/writer.py `BENCHMARK_RECORD_ATTRIBUTES`. */
+export const SKILL_BENCHMARK_ATTRIBUTES = ['pk', 'sk', 'benchmark_run', 'benchmark_gate', 'status', 'expected_case'];
+/** (Stream A4) A skill's history rows' partitions' tail (engineering/skills/store.py `_log_pk`), under each scope. */
+export const SKILL_HISTORY_TAIL = 'AUDIT#engineering#skill#*';
 /** voc-engineering-proposals' name before the stack's naming, and the variable that names it on the runtime
  *  (lambda/engineering/proposals/stores.py FUNCTION_ENV). */
 export const PROPOSALS_FUNCTION = 'voc-engineering-proposals';
@@ -135,6 +147,11 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': SKILL_COUNTER_ATTRIBUTES },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
     }),
+    keyed(table, 'ProposalSkillBenchmark', ['dynamodb:UpdateItem'], under(SKILL_TAIL), {
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': SKILL_BENCHMARK_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+    }),
+    keyed(table, 'ProposalSkillHistory', ['dynamodb:PutItem'], under(SKILL_HISTORY_TAIL)),
     keyed(table, 'ProposalRoleLessons',
       ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], under(ROLE_MEMORY_TAIL)),
     keyed(table, 'ProposalScorecards', ['dynamodb:PutItem'], under(SCORECARD_TAIL)),
@@ -156,7 +173,8 @@ function writerGrants(role: iam.Role, props: ProposalWriterProps): void {
 /**
  * voc-engineering-proposals and the runtime role's invoke of that one function (`LearningWritesThroughTheWriter`): a
  * retrospective's scorecards, a failure's lesson and the coach's proposal, a flow's learning loop step's, the reactions
- * read's human edits, the cross-run pass's lessons and proposals and a flow's `repo` memory write are written there,
+ * read's human edits, the cross-run pass's lessons and proposals, a flow's `repo` memory write and (stream A4) the
+ * platform's benchmark record of a coach's version are written there,
  * waited for. The caller passes the function's name to the runtime (`PROPOSALS_FUNCTION_ENV`).
  */
 export function grantProposalWriter(scope: Construct, runtimeRole: iam.IRole,

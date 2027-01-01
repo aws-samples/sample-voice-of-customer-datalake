@@ -9,7 +9,9 @@
  * - a connection's own benchmark cases read (`GetItem`, `Query` on `WS#<ws>#BENCH#*` alone).
  * The session itself is an agent role's, narrowed by its session policy to Bedrock and the run's objects
  * (runtime/launcher.py `bench_for`: the role's own grants already read the run's keys and write its own); the verdict
- * is the skills store's `record_benchmark`, on the skills' partitions `LearningCoachSkills` already grants. No delete,
+ * is the skills store's `record_benchmark`, written by voc-engineering-proposals (stream A4, op `benchmark`:
+ * engineering-proposals.ts `ProposalSkillBenchmark`, `ProposalSkillHistory`), since this role only reads a skill's rows
+ * (`LearningCoachSkills`) and may put no history row (the audit-row guard); it reads the record back there. No delete,
  * no fixed cost: a session runs only for a coach's proposal, and ends with it.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';

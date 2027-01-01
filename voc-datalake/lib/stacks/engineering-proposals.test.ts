@@ -17,7 +17,8 @@ import { REPO_PARTITIONS } from '../test-support/engineering-supervisor-statemen
 import { engineeringScoped } from '../test-support/iam-conditions';
 import {
   KNOWLEDGE_DRAFT_PUTS, KNOWLEDGE_DRAFT_UPDATES, PROPOSALS_FUNCTION, PROPOSALS_FUNCTION_ENV, PROPOSALS_TIMEOUT_SECONDS,
-  REPOSITORY_MEMORY_TAIL, ROLE_MEMORY_TAIL, RUN_TAIL, SCORECARD_TAIL, SKILL_TAIL,
+  REPOSITORY_MEMORY_TAIL, ROLE_MEMORY_TAIL, RUN_TAIL, SCORECARD_TAIL, SKILL_BENCHMARK_ATTRIBUTES, SKILL_HISTORY_TAIL,
+  SKILL_TAIL,
 } from './engineering-proposals';
 
 /** (8.00.00) Each family's partitions: `default`'s and one workspace id's, never `WS#*#<tail>`. */
@@ -26,6 +27,8 @@ const ROLE_MEMORY_PARTITIONS = engineeringScoped(ROLE_MEMORY_TAIL);
 const SCORECARD_PARTITIONS = engineeringScoped(SCORECARD_TAIL);
 const REPOSITORY_MEMORY_PARTITIONS = engineeringScoped(REPOSITORY_MEMORY_TAIL);
 const RUN_PARTITIONS = engineeringScoped(RUN_TAIL);
+/** (Stream A4) A skill's history rows: the platform's benchmark record's `benchmarked` row. */
+const SKILL_HISTORY_PARTITIONS = engineeringScoped(SKILL_HISTORY_TAIL);
 
 const StatementSchema = z.looseObject({
   Sid: z.string().optional(), Effect: z.string().optional(), Action: z.unknown(), Resource: z.unknown().optional(),
@@ -48,7 +51,7 @@ const partitionsOf = (statement: Statement): string[] =>
 const LEARNING = [...SKILL_PARTITIONS, ...ROLE_MEMORY_PARTITIONS, ...SCORECARD_PARTITIONS,
   ...REPOSITORY_MEMORY_PARTITIONS];
 /** (8.00.00, the PR #606 review, cdk-04) and a run's knowledge drafts, in the repositories' partitions. */
-const WRITTEN = [...LEARNING, ...REPO_PARTITIONS];
+const WRITTEN = [...LEARNING, ...REPO_PARTITIONS, ...SKILL_HISTORY_PARTITIONS];
 const WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'];
 
 describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
@@ -80,6 +83,8 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       ['ProposalRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
         ROLE_MEMORY_PARTITIONS],
       ['ProposalScorecards', 'dynamodb:PutItem', SCORECARD_PARTITIONS],
+      // (stream A4, op `benchmark`: the history row of the platform's benchmark record, put only if new)
+      ['ProposalSkillHistory', 'dynamodb:PutItem', SKILL_HISTORY_PARTITIONS],
       // (8.00.00, the writer's op `repo_memory`: a flow's memory write of scope `repo`, E2c's)
       ['ProposalRepositoryMemory', ['dynamodb:Query', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
         REPOSITORY_MEMORY_PARTITIONS],
@@ -90,15 +95,26 @@ describe('the learning loop\'s writer', { timeout: SYNTH_TIMEOUT_MS }, () => {
       });
     });
 
-    it('updates a skill\'s partition only in its counter: never HEAD.current_version, never any other attribute', () => {
+    it('updates a skill\'s partition only in its counter and (stream A4) a version\'s benchmark record: never '
+      + 'HEAD.current_version, never any other attribute', () => {
       expect(writer().find((statement) => statement.Sid === 'ProposalSkillCounter')?.Condition).toStrictEqual({
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SKILL_PARTITIONS },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'versions'] },
         StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
       });
+      expect(writer().find((statement) => statement.Sid === 'ProposalSkillBenchmark')).toMatchObject({
+        Action: 'dynamodb:UpdateItem',
+        Condition: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SKILL_PARTITIONS },
+          'ForAllValues:StringEquals': {
+            'dynamodb:Attributes': ['pk', 'sk', 'benchmark_run', 'benchmark_gate', 'status', 'expected_case'] },
+          StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+        },
+      });
       const skillUpdates = writer().filter((statement) => actionsOf(statement).includes('dynamodb:UpdateItem')
         && partitionsOf(statement).some((key) => SKILL_PARTITIONS.includes(key)));
-      expect(skillUpdates.map((statement) => statement.Sid)).toStrictEqual(['ProposalSkillCounter']);
+      expect(skillUpdates.map((statement) => statement.Sid)).toStrictEqual(['ProposalSkillCounter', 'ProposalSkillBenchmark']);
+      expect(SKILL_BENCHMARK_ATTRIBUTES).not.toContain('current_version');
     });
 
     it('reads a run\'s META only in its run_id and connection, the repo_memory write\'s ownership check', () => {

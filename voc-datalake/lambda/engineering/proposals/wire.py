@@ -1,6 +1,7 @@
 """The proposal writer's wire (8.00.00, G155): what voc-engineering-runtime sends voc-engineering-proposals, and back.
 
-Ten operations, each one store write the learning loop, a flow's memory step or a run's end makes, and nothing else:
+Eleven operations, each one store write the learning loop, a flow's memory step, a benchmark or a run's end makes, and
+nothing else:
 
 - ``skill``: a coach's proposed version (``SkillStore.propose_version``, an agent's: create-only rows and the
   counter's ``ADD``, never ``HEAD.current_version`` or an existing version);
@@ -14,7 +15,10 @@ Ten operations, each one store write the learning loop, a flow's memory step or 
   (proposals/knowledge_writes.py): ``tenets_draft`` (``TenetsStore.draft``), and a pack refresh's four writes,
   ``pack_count`` (the counter's ``ADD``), ``pack_version`` (the version's row, create-only), ``pack_claim`` (the run's
   ``KPACKRUN#`` row, create-only) and ``pack_outcome`` (its ``drafted`` or ``failed``): an agent's, never an
-  acceptance or an approval, and the counter rows are only ever moved, never replaced.
+  acceptance or an approval, and the counter rows are only ever moved, never replaced;
+- ``benchmark`` (8.00.00, stream A4): the platform's benchmark record of a coach's proposed version
+  (``SkillStore.record_benchmark`` as ``PlatformStep``, never a person: the version row's ``benchmark_run`` and
+  ``benchmark_gate``, set once, and its create-only ``benchmarked`` history row in the skill's audit partition).
 
 A request names its arguments as plain JSON; the writer rebuilds every value through the model's own types, so it
 checks them as a store's caller would. A store's refusal is answered ``{"ok": false, "error": {"type", "message"}}``
@@ -41,7 +45,7 @@ from engineering.agent_memory.store import AgentMemoryConflict, AgentMemoryForbi
 from engineering.knowledge.store import Actor, PackConflict, PackError, PackForbidden, PackNotFound, PackUnavailable
 from engineering.learning.retrospective import ScoreLine
 from engineering.learning.scorecard import SCORE_COUNTS, ScorecardError
-from engineering.skills.model import Benchmark, MadeWith, Reason, Skill, SkillContent, SkillError
+from engineering.skills.model import Benchmark, BenchmarkRun, MadeWith, Reason, Skill, SkillContent, SkillError
 from engineering.skills.store import SkillConflict, SkillForbidden, SkillNotFound, SkillRef
 
 SKILL: Final = 'skill'
@@ -54,9 +58,10 @@ PACK_COUNT: Final = 'pack_count'
 PACK_VERSION: Final = 'pack_version'
 PACK_CLAIM: Final = 'pack_claim'
 PACK_OUTCOME: Final = 'pack_outcome'
+BENCHMARK: Final = 'benchmark'
 #: (8.00.00, review cdk-04) The knowledge drafts' operations (proposals/knowledge_writes.py).
 KNOWLEDGE_OPS: Final = (TENETS_DRAFT, PACK_COUNT, PACK_VERSION, PACK_CLAIM, PACK_OUTCOME)
-OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY, *KNOWLEDGE_OPS)
+OPS: Final = (SKILL, LESSON, SCORECARD, SCORECARD_HUMAN, REPO_MEMORY, *KNOWLEDGE_OPS, BENCHMARK)
 #: The longest text a request field carries (a store bounds each value more tightly itself).
 MAX_FIELD: Final = 64_000
 #: The review texts one lesson may cite, at most.
@@ -172,6 +177,17 @@ def lesson_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def benchmark_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``benchmark`` request's ``record_benchmark`` arguments but its recorder (always the platform's step): the
+    version's scope, its number, the run rebuilt through ``BenchmarkRun`` (its own checks) and the reason."""
+    built = BenchmarkRun.from_json(part(request, 'run'))   # (off its shape: a SkillError, answered by name)
+    version = whole(request, 'version')
+    if not version:
+        raise ProposalRefused('a benchmark names its version')
+    return {'connection': text(request, 'connection', empty=False), 'role': text(request, 'role', empty=False),
+            'version': version, 'run': built, 'comment': text(request, 'comment')}
+
+
 def repo_memory_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     """A ``repo_memory`` request's ``remember_repository`` arguments: the connection, its entries (each a topic's
     subject and a statement within an agent memory's bound), and the run, step and commit each version names."""
@@ -260,6 +276,12 @@ def repo_memory_request(ws: str, connection: str, entries: Sequence[RepositoryEn
     return {'op': REPO_MEMORY, 'ws': ws, 'connection': connection,
             'entries': [{'subject': entry.subject, 'statement': entry.statement} for entry in entries],
             'run_id': run_id, 'step': step, 'commit': commit}
+
+
+def benchmark_request(ws: str, connection: str, role: str, version: int, run: BenchmarkRun,
+                      comment: str) -> dict[str, Any]:
+    return {'op': BENCHMARK, 'ws': ws, 'connection': connection, 'role': role, 'version': version,
+            'run': run.to_json(), 'comment': comment}
 
 
 def saved_of(saved: RepositorySaved) -> dict[str, Any]:

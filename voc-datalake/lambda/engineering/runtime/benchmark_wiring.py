@@ -12,7 +12,9 @@ adds two lines and this module keeps the stores:
   that started before: ``not_measured``, never a second session);
 - ``read``: the session's answer at its own key (``None`` when it is not there: 403 read as missing, no listing), and
   ``running``: its running count beside it (benchmark/case_budget.py ``latest``, by key, no listing either);
-- ``record``: ``SkillStore.record_benchmark`` as the platform's benchmark step (``PlatformStep``);
+- ``record``: ``SkillStore.record_benchmark`` as the platform's benchmark step (``PlatformStep``), written by
+  voc-engineering-proposals (stream A4: proposals/stores.py ``ProposingSkillStore``; this role only reads a skill's
+  rows);
 - ``allowed``, ``spend`` and ``session_spend``: Learn's share of the run's cost cap (learning/budget.py). A benchmark
   is admitted on its worst case (8.00.00, the owner's decision #13, ``worst_usd``): its cases x 2 skills x a case's
   token budget at the skill's model's price, plus its VM's ``MAX_SESSION_SECONDS`` at the sessions' rates
@@ -212,6 +214,7 @@ def ports_from_env(*, supervisor: Any, runtime: AgentRuntime, learning: Any, sha
     """``ports_for`` on this function's table and workspace bucket (``ENGINEERING_TABLE``,
     ``ENGINEERING_WORKSPACE_BUCKET``), Learn's budget (``learning.budget``) and its own hand-on: an asynchronous
     invoke of ``function_name`` (none: the step is refused, never run here)."""
+    from engineering.proposals.stores import ProposingSkillStore, proposal_writer
     from engineering.workspace.store import WorkspaceStore
     from shared.aws import get_dynamodb_client, get_s3_client, invoke_lambda_async
     from shared.engineering_scope import scoped_request
@@ -228,7 +231,9 @@ def ports_from_env(*, supervisor: Any, runtime: AgentRuntime, learning: Any, sha
         run = runs.get(run_id)
         return str(run.commit) if run is not None else ''
 
-    return ports_for(supervisor=supervisor, runtime=runtime, skills=SkillStore(client, table),
+    # (stream A4) the record through voc-engineering-proposals: this role holds no write on a skill's rows
+    skills = ProposingSkillStore(client, table, writer=proposal_writer(client, table))
+    return ports_for(supervisor=supervisor, runtime=runtime, skills=skills,
                      cases=CaseStore(client, table), workspace=workspace, budget=learning.budget, share=share,
                      price_model=_skill_model, commit=commit, hand_on=hand_on, clock=clock, sleep=sleep,
                      time_left=(lambda: remaining_ms() / 1000) if remaining_ms is not None else None)

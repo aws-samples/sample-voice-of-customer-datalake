@@ -19,7 +19,9 @@ the writer adds:
 - (8.00.00) a repository memory is the request's connection's, written as the run's step (the store's
   ``engineering-run-<run>`` author, a run id the runtime's own check takes), never a person's or a role's memory; and
   (the owner's decision of 2026-12-26) the run is the request's workspace's and started on that connection, read from
-  its own ``META`` row (its ``run_id`` and ``connection`` alone) before anything is written.
+  its own ``META`` row (its ``run_id`` and ``connection`` alone) before anything is written;
+- (8.00.00, stream A4) a benchmark record is the platform's benchmark step's (``PlatformStep``), never a person's or
+  an agent's: the store's own checks hold it to a coach's proposed version, measured once, on its expected case.
 
 What the writes are, in the stores' code: a skill proposal's version row and its ``RUN#`` guard, both create-only, and
 the version counter's ``ADD`` (``versions`` on ``HEAD`` alone: IAM holds that update to that attribute too); never an
@@ -27,7 +29,9 @@ accepted version written over, never ``HEAD.current_version`` (an administrator'
 lesson's draft (its head, version and confirmation rows, create-only) or a confirmation (a create-only row and the
 head's ``ADD confirmations``, never its status or statement); a scorecard's or a human edits' row, create-only; a
 repository memory's new memory or next version (create-only rows, and the head's update on the revision it was read
-at). Nothing is ever deleted.
+at); a coach's version's benchmark (``benchmark_run`` and ``benchmark_gate`` set once on its row, and its create-only
+``benchmarked`` row in the skill's history partition, ``WS#<ws>#AUDIT#engineering#skill#…``, of which this function's
+role is the named writer beside the Agents API's). Nothing is ever deleted.
 """
 from __future__ import annotations
 
@@ -42,6 +46,7 @@ from engineering.learning.retrospective import RunRecord
 from engineering.learning.scorecard import ScorecardStore
 from engineering.proposals.knowledge_writes import KNOWLEDGE_WRITES, run_connection
 from engineering.proposals.wire import (
+    BENCHMARK,
     LESSON,
     OPS,
     REFUSALS,
@@ -50,6 +55,7 @@ from engineering.proposals.wire import (
     SCORECARD_HUMAN,
     SKILL,
     ProposalRefused,
+    benchmark_arguments,
     lesson_arguments,
     part,
     refusal,
@@ -61,7 +67,7 @@ from engineering.proposals.wire import (
     whole,
 )
 from engineering.runtime.interface import RuntimeRefused, check_run_id
-from engineering.skills.store import SkillStore
+from engineering.skills.store import PlatformStep, SkillStore
 from engineering.workspace_fence import NOT_ACTIVE_MESSAGE, workspace_open
 
 
@@ -163,10 +169,20 @@ def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
     return {'ok': True, 'saved': [saved_of(item) for item in saved]}
 
 
+def _benchmark(request: Mapping[str, Any], client: Any, table: str, now: Callable[[], datetime]) -> dict[str, Any]:
+    """(8.00.00, stream A4) The platform's benchmark record of a coach's version: always as ``PlatformStep``, so no
+    request records a person's or an agent's verdict; the store refuses a person's version, one not proposed, one
+    measured already, and a run on another case than the version's expected one (its run was checked when the coach
+    proposed it, ``_skill``)."""
+    args = benchmark_arguments(request)
+    recorded = SkillStore(client, table, now=now).record_benchmark(text(request, 'ws'), by=PlatformStep(), **args)
+    return {'ok': True, 'version': recorded.version}
+
+
 #: Each operation's write (test_writer.py holds its keys equal to ``wire.OPS``).
 WRITES: Final[Mapping[str, Callable[[Mapping[str, Any], Any, str, Callable[[], datetime]], dict[str, Any]]]] = {
     SKILL: _skill, LESSON: _lesson, SCORECARD: _scorecard, SCORECARD_HUMAN: _scorecard_human,
-    REPO_MEMORY: _repo_memory, **KNOWLEDGE_WRITES,
+    REPO_MEMORY: _repo_memory, **KNOWLEDGE_WRITES, BENCHMARK: _benchmark,
 }
 
 

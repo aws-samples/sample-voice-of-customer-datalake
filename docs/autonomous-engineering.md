@@ -1317,8 +1317,12 @@ and the proposer or the lesson's agent to be the coach of the run it names (a re
 step, `engineering-run-<run>`, its run id a ULID). Every write names a run of the workspace, read from its own `META`
 row before anything is written (8.00.00 review: a skill proposal, a lesson and a scorecard row as a repository memory
 was), and the connection that run started on in every part of the request (the proposer's, a connection's base, the
-lesson's scope and agent, the scorecard's run). Its rows are create-only, and its one update of a skill's partition
-is the counter (IAM holds it to `versions`). So nothing the runtime runs can write over an accepted version or move a
+lesson's scope and agent, the scorecard's run). Its rows are create-only, and its updates of a skill's partition are
+the counter (IAM holds it to `versions`) and, since stream A4, the platform's benchmark record of a coach's version
+(op `benchmark`: `benchmark_run` and `benchmark_gate` set once, IAM holding it to those and its condition's `status`
+and `expected_case`; its `benchmarked` history row put only if new in the skill's history partition, of which the
+audit-row guard names this role a writer). The runtime's role could not write that record itself (it only reads a
+skill's rows, and may put no history row). So nothing the runtime runs can write over an accepted version or move a
 `HEAD`'s `current_version`. That stays an administrator's accept, through the Agents API. One pay-per-use function, no
 fixed cost (`lib/stacks/engineering-proposals.ts`).
 
@@ -1642,7 +1646,8 @@ version (`_learn_from`, `runtime/handler.py`), the runtime hands the step on to 
    all;
 4. once the session has written its scorecards (under its own agent keys), the runtime decides (`gate.py`), records
    the verdict on the version as the platform's step (`record_benchmark`, once, with a comment that names any of the
-   connection's cases left out because they did not load);
+   connection's cases left out because they did not load), written by the learning loop's writer (its op
+   `benchmark`, [above](#the-learning-loops-writer));
 5. it ends the VM in a `finally` on every way out but a hand-on that went through; the VM's idle timeout is only the
    backstop. Once the VM is ended, on every way out (recorded, capped, failed, an exception), what it spent is booked
    in the run's Learn spend and the ledger (agent `learn`): its tokens, the larger of the result's count and the last

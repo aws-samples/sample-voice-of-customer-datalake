@@ -662,17 +662,18 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
   });
 
   it('only voc-retention (its role, with its engineering policy) may put an audit row there, only the erasure\'s two, '
-    + 'the settings API only a lift, the broker only a host write\'s and the Agents API\'s engineering writes policy '
-    + 'only a skill\'s or card\'s history (8.00.00)', () => {
+    + 'the settings API only a lift, the broker only a host write\'s, the Agents API\'s engineering writes policy '
+    + 'only a skill\'s or card\'s history and the proposal writer only a skill\'s (8.00.00)', () => {
     // Its engineering policy (which since 8.00.00, G70, holds the knowledge packs' updates too) updates voc-engineering:
     // named a writer of the role's two partitions, never a Deny of the role's own puts (a Deny in any policy of the role
     // would cancel them). The role's alone, it is judged with the role (its Denies are the role's).
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const BROKER = 'VocProcessingStack/EngineeringBrokerRole';
     const AGENTS_WRITES = 'VocCoreStack/AgentsApiEngineeringWritesPolicy';
+    const PROPOSALS = 'VocProcessingStack/EngineeringRuntimeEngineeringProposalsRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([AGENTS_WRITES, BROKER, RETENTION, SETTINGS].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([AGENTS_WRITES, BROKER, PROPOSALS, RETENTION, SETTINGS].sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
     for (const holder of [RETENTION]) {
@@ -684,6 +685,9 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
     // (8.00.00, the owner's decision #9) the broker: its host writes' audit partitions alone, under each scope
     expect(own(BROKER)?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
       'dynamodb:LeadingKeys': ['WS#default#AUDIT#hostwrite#*', `WS#ws_${'?'.repeat(26)}#AUDIT#hostwrite#*`] } });
+    // (stream A4) the proposal writer: the platform's benchmark record's history row, the skills' partitions alone
+    expect(own(PROPOSALS)?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ENGINEERING_HISTORY_PUTS.filter((key) => key.includes('#skill#')) } });
   });
 
   it('holds the Agents API\'s engineering writes policy to the skills\' and cards\' history partitions, and its role\'s '

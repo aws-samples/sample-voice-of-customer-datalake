@@ -2,8 +2,9 @@
 direct and their writes asked of voc-engineering-proposals.
 
 ``ProposingSkillStore``, ``ProposingMemoryStore`` and ``ProposingScorecardStore`` are the stores, each with its
-learning writes sent through ``ProposalWriter`` (the memory store's two: a role's lesson, and since 8.00.00 a flow's
-memory write of scope ``repo``) (a synchronous invoke of the writer, or, with no function named, the
+learning writes sent through ``ProposalWriter`` (the skill store's two: a coach's proposal, and since stream A4 the
+platform's benchmark record; the memory store's two: a role's lesson, and since 8.00.00 a flow's memory write of
+scope ``repo``) (a synchronous invoke of the writer, or, with no function named, the
 writer's own ``answer`` on this process's client: a local run, the tests). A refusal comes back as the class the store
 raises, so the loop, the coach and the cross-run pass catch it as before; what the writer wrote is read back with the
 runtime's own reads (``GetItem`` and ``Query`` on those partitions), so each answers the value the store answers.
@@ -27,8 +28,16 @@ from engineering.learning.retrospective import RunRecord, ScoreLine
 from engineering.learning.scorecard import ScorecardStore
 from engineering.proposals import wire
 from engineering.proposals.writer import answer
-from engineering.skills.model import Reason, SkillContent
-from engineering.skills.store import ProposalOptions, Proposed, SkillForbidden, SkillRef, SkillStore
+from engineering.skills.model import BenchmarkRun, Reason, SkillContent
+from engineering.skills.store import (
+    PlatformStep,
+    ProposalOptions,
+    Proposed,
+    SkillForbidden,
+    SkillRef,
+    SkillStore,
+    SkillVersion,
+)
 from shared.aws import invoke_json
 from shared.engineering_scope import scoped_request
 
@@ -94,7 +103,8 @@ def proposal_writer(client: Any, table: str) -> ProposalWriter:
 
 @dataclass(frozen=True, kw_only=True)
 class ProposingSkillStore(SkillStore):
-    """The skills store, an agent's proposal written by the writer (a person's never: the Agents API's)."""
+    """The skills store, an agent's proposal and the platform's benchmark record written by the writer (a person's
+    never: the Agents API's)."""
 
     writer: ProposalWriter = field(compare=False)
 
@@ -112,6 +122,15 @@ class ProposingSkillStore(SkillStore):
             raise wire.ProposalWriterFailed('the proposal writer answered no version')
         row = self.version(ws, connection, role, number)
         return Proposed(row, self._announce(ws, 'proposed', row, base))
+
+    def record_benchmark(self, ws: str, connection: str, role: str, version: int, run: BenchmarkRun,
+                         by: Actor | PlatformStep, comment: str = '') -> SkillVersion:
+        """(8.00.00, stream A4) The platform's benchmark step's record, written by the writer (this role only reads a
+        skill's rows, and may not put in its history partition); a person's record is the Agents API's."""
+        if not isinstance(by, PlatformStep):
+            raise SkillForbidden("the runtime records the platform's benchmark step only: a person's is the Agents API's")
+        self.writer(wire.benchmark_request(ws, connection, role, version, run, comment))
+        return self.version(ws, connection, role, version)
 
 
 @dataclass(frozen=True, kw_only=True)

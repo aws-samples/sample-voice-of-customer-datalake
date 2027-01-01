@@ -97,8 +97,11 @@ const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering*', `WS#${WORKSPACE_ID_P
 /** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
  *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`; api-assistant-lambdas.ts
  *  `SkillAndCardHistory`). */
-const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card'].flatMap((kind) => [
-  `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#engineering#${kind}#*`, `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#${kind}#*`]);
+const historyPartitions = (kind: string): string[] => [
+  `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#engineering#${kind}#*`, `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#${kind}#*`];
+const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card'].flatMap(historyPartitions);
+/** (Stream A4) The skills' history partitions alone: the proposal writer's (engineering-proposals.ts). */
+const SKILL_HISTORY_PARTITIONS = historyPartitions('skill');
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
 const HOSTWRITE_AUDIT_PARTITIONS = [`WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#hostwrite#*`,
   `WS#${WORKSPACE_ID_PATTERN}#AUDIT#hostwrite#*`];
@@ -319,6 +322,11 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // the agents API's ENGINEERING_AUDIT_PARTITIONS above.
   { table: 'engineeringTable', rolePathSuffix: '/AgentsApiEngineeringWritesPolicy',
     partitionKey: ENGINEERING_HISTORY_PARTITIONS },
+  // (8.00.00, stream A4) voc-engineering-proposals: the platform's benchmark record of a coach's version, its
+  // `benchmarked` row put only if new in the record's transaction (engineering/skills/store.py `record_benchmark`,
+  // through proposals/writer.py op `benchmark`; lib/stacks/engineering-proposals.ts `ProposalSkillHistory`), in the
+  // skills' history partitions only (never the cards').
+  { table: 'engineeringTable', rolePathSuffix: '/EngineeringProposalsRole', partitionKey: SKILL_HISTORY_PARTITIONS },
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',
