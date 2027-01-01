@@ -125,6 +125,6 @@ def test_erasing_a_not_counted_copy_keeps_the_counted_originals_content_marker()
         assert key is not None
 
         retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', copy)
-        assert radar.get_item(Key=key)['Item']['feedback_id'] == 'o1'
+        assert radar.get_item(Key=key).get('Item', {}).get('feedback_id') == 'o1'
         retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', original)
         assert radar.get_item(Key=key).get('Item') is None

@@ -69,12 +69,12 @@ def conversations_table(name: str) -> Table:
     by_kind = gsi(CONVERSATIONS_BY_KIND_INDEX, 'kind', 'updated_at',
                   projection={'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']})
     by_scope = gsi(CONVERSATIONS_BY_SCOPE_KIND_INDEX, 'scope_kind', 'updated_at', projection={'ProjectionType': 'KEYS_ONLY'})
+    indexes: dict[str, Any] = {'GlobalSecondaryIndexes': [by_kind, by_scope]}   # (gsi's plain dicts, as pk_sk_table)
     return boto3.resource('dynamodb', region_name='us-east-1').create_table(
         TableName=name, BillingMode='PAY_PER_REQUEST',
         KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
         AttributeDefinitions=[{'AttributeName': attribute, 'AttributeType': 'S'}
-                              for attribute in ('pk', 'sk', 'kind', 'updated_at', 'scope_kind')],
-        GlobalSecondaryIndexes=[by_kind, by_scope])
+                              for attribute in ('pk', 'sk', 'kind', 'updated_at', 'scope_kind')], **indexes)
 
 
 def feedback_by_id_table(name: str = 'feedback') -> Table:
