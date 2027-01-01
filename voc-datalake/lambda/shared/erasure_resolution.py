@@ -87,7 +87,9 @@ def _record_fields(job: Mapping[str, Any], resolution: Mapping[str, str]) -> dic
 def _workspace_record_key(ws: str, job: Mapping[str, Any]) -> dict[str, str]:
     """The key of a workspace job's resolution record in ``AUDIT#WS#{ws}``: ``{finished_at}#{job_id}``, the job's own
     finish time (the audit's ``{iso}#…`` sort key form) and its id, the same for every try, so a retry finds the row it
-    wrote instead of writing a second one."""
+    wrote instead of writing a second one. So a reader ordering the workspace's audit by its sort key finds the
+    resolution at the job's finish, not when it was resolved: the row's ``at`` says that (REVIEW-3 retention-01, kept:
+    a key taken from the resolution's own time would differ between a retry and a second admin, two rows for one job)."""
     finished = str(job.get('finished_at') or job.get('created_at') or '')
     return {'pk': audit_key(ws), 'sk': f"{finished}#{job.get('job_id') or job.get('sk')}"}
 
