@@ -58,11 +58,9 @@ describe('canEditExisting', () => {
 
   it('offers an edit in the deployment outside raw/ and its read-only prefixes only', () => {
     expect(canEditExisting('exports/a.json', 'deployment')).toBe(true)
-    expect(canEditExisting('silver/a.json', 'deployment')).toBe(false)
-    expect(canEditExisting('prototypes/a.json', 'deployment')).toBe(false)
-    expect(canEditExisting('engineering/a.json', 'deployment')).toBe(false)
     // (frontend-19: the handler refuses quarantined messages too)
-    expect(canEditExisting('quarantine/2026/12/m.json', 'deployment')).toBe(false)
+    const readOnly = ['silver/a.json', 'prototypes/a.json', 'engineering/a.json', 'quarantine/2026/12/m.json']
+    expect(readOnly.filter((key) => canEditExisting(key, 'deployment'))).toStrictEqual([])
   })
 
   it('offers no edit at all in a workspace (only raw/ is written there, and raw/ is write-once)', () => {

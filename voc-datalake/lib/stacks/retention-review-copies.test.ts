@@ -78,8 +78,8 @@ describe('the citation index of the conversations and memories', () => {
         && statementActions(statement).includes('dynamodb:GetItem')
         && JSON.stringify(statement.Condition ?? {}).includes('"ForAllValues:StringEquals":{"dynamodb:Attributes"'));
     expect(statements.length).toBeGreaterThan(0);
-    expect(statements.filter((statement) => JSON.stringify(statement.Condition)
-      .includes('"Null":{"dynamodb:Attributes":"false"}') === false).map((statement) => statement.Sid ?? '(no sid)'))
+    expect(statements.filter((statement) => !JSON.stringify(statement.Condition)
+      .includes('"Null":{"dynamodb:Attributes":"false"}')).map((statement) => statement.Sid ?? '(no sid)'))
       .toStrictEqual([]);
   });
 });
