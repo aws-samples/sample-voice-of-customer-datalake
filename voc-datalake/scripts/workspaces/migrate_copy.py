@@ -142,6 +142,7 @@ import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean che
 import migrate_default as m1  # this folder, on the path just above (it puts S0's folder there too)
 import migration_agent_runs as run_rules  # this folder too: the agents' runs' checks (3g3-r1)
 import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
+import migration_audit_people as audit_people  # this folder too: the audit copies' people (R3A)
 import migration_board as board_rules  # this folder too: the prioritization board's checks
 import migration_briefs as brief_rules  # this folder too: the morning brief's keys (8.00.00)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
@@ -411,6 +412,10 @@ class Store:
     #: was lost, and the pass stops there (``migration_lock``).
     renew_lock: Callable[[str], bool] = lambda _holder: True
     put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
+    #: (8.00.00, stream R3A) The ``engineering-audit`` step's people: the sub of the account whose sub or username a
+    #: recorded name is, None for none (migration_audit_people.py ``cognito_person_sub``). Unwired, nobody's: a copy
+    #: then names no one, never a username in a guarded audit partition.
+    person_sub: Callable[[str], str | None] = lambda _name: None
     #: M2 #4: whether a sub is default's member (its ``MEMBER#`` row, strongly consistent). Unwired, no one is: a store
     #: without the check copies no conversation.
     is_member: Callable[[str, str], bool] = lambda _ws, _sub: False
@@ -2843,7 +2848,8 @@ def _transforms(store: Store, ws: str, *, apply: bool = False, renew: Callable[[
     def reviews(item: dict[str, Any]) -> dict[str, Any]:
         return radar_review_rules.review_row(item, copied_uri=copied_review_uri)
 
-    return {**COPY_TRANSFORMS, 'feedback': feedback, RADAR_REVIEWS: reviews}
+    people = partial(audit_people.audit_item, person_sub=audit_people.cached_lookup(store.person_sub))
+    return {**COPY_TRANSFORMS, 'feedback': feedback, RADAR_REVIEWS: reviews, audit_people.FAMILY: people}
 
 
 def _feedback_copy(store: Store, ws: str, ready: Callable[[str, str], None]) -> FeedbackCopy:
@@ -5212,6 +5218,17 @@ def neither_group_count(aws: Any, pool: str | None, max_pages: int) -> int:
     return len(m1.people.outside(m1.people.pool_people(aws.client('cognito-idp'), pool, max_pages)))
 
 
+def pool_person_sub(aws: Any, pool: str | None) -> Callable[[str], str | None]:
+    """The ``engineering-audit`` step's people (stream R3A): the sub of the pool's account whose sub or username a
+    recorded name is (migration_audit_people.py ``cognito_person_sub``); SetupError, when asked, with no user pool in
+    the core stack (never a copy that drops a person it could have named)."""
+    def person_sub(name: str) -> str | None:
+        if pool is None:
+            raise m1.SetupError(f'no {m1.people.USER_POOL_LOGICAL_ID} in the core stack')
+        return audit_people.cognito_person_sub(aws.client('cognito-idp'), pool)(name)
+    return person_sub
+
+
 def shared_client(aws: Any, name: str) -> Callable[[], Any]:
     """One ``name`` client of ``aws``, made on its first use and then shared: a client is safe to share between
     threads, a Session making clients from several threads at once is not."""
@@ -5283,7 +5300,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         operator=lambda: m1.s0.applied_by(str(aws.client('sts').get_caller_identity()['Arn'])),
         take_lock=lock.take, release_lock=lock.release, renew_lock=lock.renew,
         create=lambda created_at: create_default(workspaces, created_at),
-        members=members,
+        members=members, person_sub=pool_person_sub(aws, pool),
         add_member=lambda ws, account, role: add_migration_member(
             workspaces, ws, DEFAULT_WORKSPACE_NAME, DEFAULT_WORKSPACE_SLUG, account, role, MIGRATION_ACTOR),
         remove_member=lambda ws, sub, role: remove_migration_member(

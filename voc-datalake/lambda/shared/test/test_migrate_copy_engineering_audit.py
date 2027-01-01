@@ -18,7 +18,14 @@ from jobs.workspace_export.engineering_agents import own_partitions
 from shared.engineering_agents_partitions import connections_audit_pk
 from shared.engineering_settings_rows import history_partition
 from shared.migration_writes import MIGRATED_AT
-from shared.test.migrate_scripts import copies_of, counted_then_redone, rows_by_key, step_runner, table_deployment
+from shared.test.migrate_scripts import (
+    copies_of,
+    counted_then_redone,
+    rows_by_key,
+    step_runner,
+    table_deployment,
+    with_people,
+)
 from shared.ws_repo import WorkspaceScope
 
 HOLDER = 'migration-m2-ea1234'
@@ -36,6 +43,10 @@ AUDIT = [{'pk': 'AUDIT#engineering', 'sk': f'{AT}#a1b2#done', 'kind': 'skill.pro
 OLD_HISTORY = [{'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#0a1b', 'hard_cap': True, 'by': 'admin'},
                {'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#2c3d', 'role': 'fixer', 'by': 'admin'}]
 OLD_HISTORY_TO = 'engineering'
+#: (R3A) The pool's accounts as the step resolves a recorded name: ``admin``'s username to its sub, a sub to itself.
+PEOPLE = {'admin': 'sub-admin', 'sub-1': 'sub-1'}
+#: Where each copied row names who: the rows' person attribute (migration_audit_people.py ``PERSON_FIELD``).
+WHO = {'AUDIT#engineering': 'actor'}
 #: Rows of voc-agents the step leaves alone: no engineering audit trail (the settings' own rows included, other steps').
 LEFT = [{'pk': 'AUDIT#delete', 'sk': f'{AT}#x', 'what': 'agent'},
         {'pk': 'SETTINGS#engineering', 'sk': 'HARD_CAP', 'monthly_usd': 50},
@@ -53,7 +64,8 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    yield from table_deployment(script, AGENTS, [*AUDIT, *OLD_HISTORY, *LEFT])
+    for found in table_deployment(script, AGENTS, [*AUDIT, *OLD_HISTORY, *LEFT]):
+        yield with_people(found, PEOPLE)
 
 
 def test_the_step_is_registered_and_m1_places_the_engineering_audit_trails_as_moving(script):
@@ -77,8 +89,10 @@ def test_the_rows_land_in_defaults_audit_partitions_as_they_are_and_the_deployme
     assert set(copies) == {(moved_to[row['pk']], row['sk']) for row in (*AUDIT, *OLD_HISTORY)}
     for row in (*AUDIT, *OLD_HISTORY):
         copied = copies[(moved_to[row['pk']], row['sk'])]
+        # (R3A) who, by their sub alone: a guarded audit partition never holds a username
+        who = WHO.get(row['pk'], 'by')
         assert {name: value for name, value in copied.items() if name in row and name != 'pk'} == {
-            name: value for name, value in row.items() if name != 'pk'}
+            **{name: value for name, value in row.items() if name != 'pk'}, who: PEOPLE[row[who]]}
         assert MIGRATED_AT in copied
     rows = rows_by_key(deployment.tables[AGENTS])
     for row in (*AUDIT, *OLD_HISTORY, *LEFT):   # (the deployment's rows, every one, unchanged)
@@ -117,3 +131,52 @@ def test_a_deployment_with_no_engineering_audit_copies_nothing(script):
         report = _run(script, empty.store)
         assert (report['status'], report['outcome']) == ('ready', 'copied')
         assert copies_of(empty, empty.tables[AGENTS]) == {}
+
+
+def test_a_copy_names_nobody_it_cannot_resolve_and_never_a_name(script):
+    """(8.00.00, stream R3A) A recorded username no account has (deleted since) or a label is left off the copy, and
+    a row's ``by_name`` or ``username`` is never copied: default's audit partitions are guarded, so no erasure could
+    take them out there; the deployment's originals stay as they are."""
+    rows = [{'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#9f9f', 'hard_cap': False, 'by': 'gone@example.com'},
+            {'pk': 'AUDIT#engineering', 'sk': f'{AT}#b2c3#done', 'kind': 'kiro_key.store', 'actor': 'admin',
+             'username': 'admin'},
+            {'pk': 'AUDIT#engineering#connections', 'sk': f'LOG#{AT}#d4e5', 'action': 'connection_saved',
+             'by': 'sub-1', 'by_name': 'Ada Admin'}]
+    for found in table_deployment(script, AGENTS, rows):
+        empty = with_people(found, PEOPLE)
+        assert _run(script, empty.store)['families'][FAMILY]['copied'] == 3
+        copies = copies_of(empty, empty.tables[AGENTS])
+        by_sk = {sk: row for (_pk, sk), row in copies.items()}
+        assert ('by' in by_sk[rows[0]['sk']], by_sk[rows[1]['sk']]['actor'], by_sk[rows[2]['sk']]['by']) == (
+            False, 'sub-admin', 'sub-1')
+        assert not {'username', 'by_name'} & {name for row in copies.values() for name in row}
+        kept = rows_by_key(empty.tables[AGENTS])
+        assert [kept[(row['pk'], row['sk'])] for row in rows] == rows
+
+
+def test_an_unwired_store_copies_no_person(script) -> None:
+    people = script.audit_people
+
+    copied = people.audit_item({'pk': 'WS#d#AUDIT#engineering', 'sk': 'x', 'actor': 'admin',
+                                'migrated_from': {'pk': 'AUDIT#engineering', 'sk': 'x'}}, person_sub=lambda _name: None)
+    assert 'actor' not in copied
+    other = {'pk': 'WS#d#AUDIT#agent#a', 'sk': 'y', 'by': 'sub-1', 'migrated_from': {'pk': 'AUDIT#agent#a', 'sk': 'y'}}
+    assert people.audit_item(dict(other), person_sub=lambda _name: None) == other   # (not this rule's partition)
+
+
+def test_the_pool_is_asked_by_sub_then_by_username_and_never_with_a_quote(script) -> None:
+    people = script.audit_people
+
+    asked: list[str] = []
+
+    class Pool:
+        def list_users(self, **kwargs):
+            asked.append(kwargs['Filter'])
+            if kwargs['Filter'] == 'username = "admin"':
+                return {'Users': [{'Attributes': [{'Name': 'sub', 'Value': 'sub-admin'}]}]}
+            return {'Users': []}
+
+    lookup = people.cached_lookup(people.cognito_person_sub(Pool(), 'pool'))
+    assert (lookup('admin'), lookup('admin'), lookup('x" or "1'), lookup('nobody')) == ('sub-admin', 'sub-admin', None,
+                                                                                         None)
+    assert asked == ['sub = "admin"', 'username = "admin"', 'sub = "nobody"', 'username = "nobody"']

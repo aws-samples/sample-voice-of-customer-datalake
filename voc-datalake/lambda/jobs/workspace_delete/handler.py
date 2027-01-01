@@ -196,13 +196,14 @@ KEPT: Final = {
                           "the operation, its target and when, never a body; since 8.00.00 its skills' and Registry "
                           "cards' history, WS#{ws}#AUDIT#engineering#skill#… and #card#…, and its connections' knowledge "
                           "decisions' log, WS#{ws}#AUDIT#engineering#knowledge#…, and its people's decisions on its agents' "
-                          "repository and role memories, WS#{ws}#AUDIT#engineering#memory#…, and its runs' history, "
-                          "WS#{ws}#AUDIT#engineering#run#…: who changed what and when, by their id alone), for good"),
+                          "repository and role memories, WS#{ws}#AUDIT#engineering#memory#…: who changed what and "
+                          "when, by their id alone, and its runs' history, WS#{ws}#AUDIT#engineering#run#…: what "
+                          "changed and when, naming nobody, who being on the run's own rows, deleted with it), for good"),
     'agents_audit': ("WS#{ws}#AUDIT#engineering in voc-agents (its engineering writes' audit) and, since 8.00.00, "
                      "WS#{ws}#AUDIT#engineering#connections (its repository connections' audit: who changed what and "
                      'when, never a credential) and WS#{ws}#AUDIT#engineering#settings#… (its engineering settings\' '
-                     'history) and WS#{ws}#AUDIT#agent#… (its agents\' pause and resume history: who by their id, '
-                     'when, what), for good'),
+                     'history) and WS#{ws}#AUDIT#agent#… (its agents\' pause and resume history), each naming who by '
+                     'their id alone, never a name or an address, with when and what, for good'),
     'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
                  'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',

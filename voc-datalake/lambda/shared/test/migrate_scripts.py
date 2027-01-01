@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -234,6 +234,12 @@ def delta_gone_applied(script: ModuleType, store: Any, freeze: str, holder: str)
 
     return script.STEP_RUNS['delta-gone'](replace(store, delta=freeze), lambda: READY_DRY_RUN, apply=True,
                                           holder=holder, now=script.m1.utc_now)
+
+
+def with_people(deployment: SimpleNamespace, people: Mapping[str, str]) -> SimpleNamespace:
+    """``deployment`` whose store resolves a recorded name to a sub by ``people`` (a name it lacks: no account), as
+    the user pool does for the ``engineering-audit`` step (stream R3A: migration_audit_people.py)."""
+    return SimpleNamespace(**{**vars(deployment), 'store': replace(deployment.store, person_sub=people.get)})
 
 
 def table_deployment(script: ModuleType, table: str, rows: Iterable[Mapping[str, Any]]) -> Iterator[SimpleNamespace]:

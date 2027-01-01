@@ -13,7 +13,7 @@ import pytest
 
 from shared.agents_engineering_setup_routes import SETUP_KEY, read_setup
 from shared.engineering_settings_rows import history_partition
-from shared.test.migrate_scripts import copies_of, rows_by_key, step_runner, table_deployment
+from shared.test.migrate_scripts import copies_of, rows_by_key, step_runner, table_deployment, with_people
 from shared.ws_repo import WorkspaceScope
 
 AGENTS = 'voc-agents'
@@ -37,7 +37,8 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    yield from table_deployment(script, AGENTS, [GUIDE, OLD_HISTORY])
+    for found in table_deployment(script, AGENTS, [GUIDE, OLD_HISTORY]):
+        yield with_people(found, {'admin': 'sub-admin'})
 
 
 def _checks(script, *rows) -> dict[str, bool]:
@@ -71,4 +72,6 @@ def test_the_guides_history_from_before_the_release_lands_in_defaults_history_pa
     assert report['families']['engineering_audit']['copied'] == 1
     copies = copies_of(deployment, deployment.tables[AGENTS])
     assert set(copies) == {(history_partition('engineering_setup', WorkspaceScope(deployment.ws)), OLD_HISTORY['sk'])}
+    # (R3A) the copy names who by their sub, the original keeps the username it was written with
+    assert next(iter(copies.values()))['by'] == 'sub-admin'
     assert rows_by_key(deployment.tables[AGENTS])[(OLD_HISTORY['pk'], OLD_HISTORY['sk'])] == OLD_HISTORY
