@@ -41,8 +41,8 @@
       "reason": "GitHub's author associations of a repository's maintainers: the reactions read's trust filter (engineering/) and the github_issue trigger's trusted authors (the heartbeat, which ships without engineering/, 7.47.00); GitHub's own fixed list"
     },
     {
-      "key": "_CROCKFORD::lambda/engineering/bus/publish.py,lambda/shared/engineering_agent_runs.py,lambda/shared/platform_workspaces.py",
-      "reason": "Crockford base32, the ULID alphabet, in the bus's message ids, the platform's workspace ids and an engineering run's id the agents' heartbeat mints (7.47.00): a fixed standard each module spells privately; the bus ships in the engineering functions without the platform module (7.35.00 merge), and the heartbeat ships without engineering/ (its bundle is agents/ and shared/)"
+      "key": "_CROCKFORD::lambda/engineering/bus/publish.py,lambda/engineering/run_requests.py,lambda/shared/engineering_agent_runs.py,lambda/shared/platform_workspaces.py",
+      "reason": "Crockford base32, the ULID alphabet, in the bus's message ids, the platform's workspace ids and an engineering run's id the agents' heartbeat mints (7.47.00): a fixed standard each module spells privately; the bus ships in the engineering functions without the platform module (7.35.00 merge), and the heartbeat ships without engineering/ (its bundle is agents/ and shared/); an MCP client's run requests (engineering/run_requests.py, 8.00.00 review) spell it to compute a millisecond's lowest ULID, a bound, never an id"
     },
     {
       "key": "STEP_PREFIX|STEP_SK_PREFIX::*",
@@ -169,8 +169,8 @@
       "reason": "the stop reasons that are a model declining (7.607.00): shared/product_extract_model.py keeps the one home for the product extract; the harness's Converse loop runs in the engineering images, which ship without shared/product_extract_model.py (test_engineering_images.py SHIPPED_SHARED), so it keeps its own copy; test_engineering_model_fallback.py test_the_harnesss_refusals_are_the_product_extracts holds the two equal"
     },
     {
-      "key": "FORM_LOOKUP_PREFIX|_FORM_PREFIX::lambda/api/feedback_form_handler.py,lambda/shared/trial_pause.py,lambda/shared/ws_repo.py",
-      "reason": "the same text in two key spaces: a form's own row in its forms partition (FORM#{id}, which the handler's list and a trial's pause, shared/trial_pause.py 7.71.00, read with begins_with) and a workspace form's public-id lookup row in voc-workspaces (ws_repo.py); a change to one must not move the other"
+      "key": "FORM_LOOKUP_PREFIX|FORM_SORT_PREFIX|_FORM_PREFIX::lambda/api/feedback_form_handler.py,lambda/shared/onboarding.py,lambda/shared/trial_pause.py,lambda/shared/ws_repo.py",
+      "reason": "the same text in two key spaces: a form's own row in its forms partition (FORM#{id}, which the handler's list and a trial's pause, shared/trial_pause.py 7.71.00, read with begins_with, as Home's onboarding signal does, shared/onboarding.py, 8.00.00 review) and a workspace form's public-id lookup row in voc-workspaces (ws_repo.py); a change to one must not move the other"
     },
     {
       "key": "FORM_LOCALES|LANGUAGES::lambda/shared/briefing_prefs.py,lambda/shared/forms_v2.py",
