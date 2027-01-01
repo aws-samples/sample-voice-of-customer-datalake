@@ -57,6 +57,7 @@ __all__ = [
     'is_payment_card',
     'prepare_comprehend',
     'redact_text',
+    'without_emails',
 ]
 
 PLACEHOLDERS: Final = {
@@ -213,6 +214,14 @@ def _redact_patterns(text: str, counts: dict[str, int]) -> str:
     for kind, pattern, valid in _RULES:
         text = _apply_rule(text, kind, pattern, valid, counts)
     return text
+
+
+def without_emails(text: str) -> str:
+    """``text`` with every email address replaced by ``[EMAIL]`` (the email rule alone, never Comprehend): for platform
+    text kept for good that a host may have echoed an address into (8.00.00, Q7: an engineering run's decision point's
+    ``detail``, a checkout's stderr, on its create-only audit row, engineering/runtime/runs.py ``needs_human``), where
+    the rest (hosts, addresses of machines, exit codes) is what a person reads to fix it."""
+    return _apply_rule(text, 'EMAIL', _EMAIL_RE, lambda _candidate: True, {})
 
 
 def has_pattern_pii(text: str) -> bool:

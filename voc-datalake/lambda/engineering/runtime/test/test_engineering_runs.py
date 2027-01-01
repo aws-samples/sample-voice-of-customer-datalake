@@ -223,6 +223,20 @@ def test_a_decision_point_keeps_what_sent_the_run_there_until_the_run_is_resumed
     assert {'needs_human', 'needs_human_detail'} & set(aws[1].get_item(Key=META)['Item']) == set()
 
 
+def test_a_decision_points_detail_is_kept_without_an_email_address(aws: Any):
+    """8.00.00, Q7: a host may echo an address into a checkout's stderr; the history row is create-only, so the
+    address is replaced before it is written (shared/pii_redaction.py ``without_emails``), the rest kept."""
+    runs = RunStore(aws[1])
+    runs.start(RUN, caps=RunCaps(max_tasks=5), now=0)
+    why = 'The repository checkout failed (git clone, exit 128): remote: access denied for dev.one@example.com on 10.0.0.7'
+    TableRunControl(runs, clock=lambda: 60.0).needs_human(RUN, 'checkout_failed', why)
+    rows = aws[1].query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
+                        ExpressionAttributeValues={':pk': META['pk'], ':log': 'RUNLOG#'})['Items']
+    kept = why.replace('dev.one@example.com', '[EMAIL]')
+    assert [row['detail'] for row in rows if row['status'] == 'needs_human'] == [kept]
+    assert aws[1].get_item(Key=META)['Item']['needs_human_detail'] == kept
+
+
 def test_a_status_change_that_lost_a_race_with_another_write_of_meta_is_tried_again(
         aws: Any, monkeypatch: pytest.MonkeyPatch):
     runs = RunStore(aws[1])

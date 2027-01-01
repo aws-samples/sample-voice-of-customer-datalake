@@ -105,6 +105,7 @@ from shared.engineering_run_scopes import active_item, active_key, route_item
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ids import is_key_collision
 from shared.logging import logger
+from shared.pii_redaction import without_emails
 from shared.review_sentences import MAX_HASHED_SENTENCES, REVIEW_HASHES_FIELD, SENTENCE_HASH_RE
 from shared.workflow_engineering import BUDGET_RULE, budget_of, flow_settings
 from shared.write_audit import UNATTRIBUTED_SCOPE
@@ -749,8 +750,11 @@ class RunStore:
         already waits at for the same reason changes nothing; the 30-day one is never replaced by another. ``actor``
         is the history's: the supervisor's own, or the start's or Resume's whose coordinator did not launch.
         ``detail`` (7.51.03): what sent it there, in plain words (a checkout that failed: its step, exit code and
-        stderr), on its ``RUNLOG#`` row and on META (``needs_human_detail``, until the run is resumed)."""
-        reason, detail = _text(reason), _text(detail)
+        stderr), on its ``RUNLOG#`` row and on META (``needs_human_detail``, until the run is resumed). (8.00.00, Q7)
+        Its email addresses are replaced before it is written (shared/pii_redaction.py ``without_emails``): the
+        history row is create-only in the run's audit partition, so no erasure could take out an address a host
+        echoed into it."""
+        reason, detail = _text(reason), _text(without_emails(detail))
         values: dict[str, Any] = {':reason': reason, ':active': 'active', ':thirty': 'thirty_days', ':at': now}
         expression = 'SET #status = :human, needs_human = :reason, needs_human_at = :at'
         if detail:
