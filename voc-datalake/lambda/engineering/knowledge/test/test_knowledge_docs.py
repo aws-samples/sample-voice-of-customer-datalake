@@ -46,9 +46,11 @@ def _publish(world: World, package: str, claim: str) -> int:
     return world.packs.publish('default', CONN, pack, author=AGENT, reason='refresh', built_from=SHA_A).version
 
 
-def _row(world: World, sk: str) -> dict[str, Any]:
-    return world.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#default#REPO#{CONN}'},
-                                                       'sk': {'S': sk}})['Item']
+def _row(world: World, sk: str, *, audit: bool = False) -> dict[str, Any]:
+    """A row of the connection's partition (``audit``, stream A4: of its knowledge audit partition, the log rows'
+    since 8.00.00)."""
+    pk = f'WS#default#AUDIT#engineering#knowledge#{CONN}' if audit else f'WS#default#REPO#{CONN}'
+    return world.client.get_item(TableName=TABLE, Key={'pk': {'S': pk}, 'sk': {'S': sk}})['Item']
 
 
 def test_an_approval_records_the_docs_it_renders(world: World) -> None:
@@ -58,10 +60,10 @@ def test_an_approval_records_the_docs_it_renders(world: World) -> None:
     assert approved.status == APPROVED
     assert approved.rendering_digest == rendering.digest
     assert (rendering.version, rendering.packages, rendering.source) == (1, {WEB: 1}, f'{WEB}@v1')
-    log = _row(world, 'KPACKLOG#packages=2Fweb#000001#approved')
+    log = _row(world, 'KPACKLOG#packages=2Fweb#000001#approved', audit=True)
     assert log['rendering_digest']['S'] == rendering.digest
     assert _row(world, 'KDOCS')['digest']['S'] == rendering.digest
-    assert _row(world, 'KDOCSLOG#000001')['approved_by']['S'] == 'admin-sub-1'
+    assert _row(world, 'KDOCSLOG#000001', audit=True)['approved_by']['S'] == 'admin-sub-1'
     again = world.docs.approved('default', CONN)
     assert again is not None
     assert again.matches
@@ -79,7 +81,7 @@ def test_the_overview_brings_its_packages_and_each_approval_is_the_next_renderin
     assert found is not None
     assert found.matches
     assert found.rendering.paths() == (INDEX_PATH, REPOSITORY_PATH, 'docs/agents/packages/web.md')
-    assert _row(world, 'KDOCSLOG#000001')['version']['N'] == '1'   # (the first rendering's log stays: D1)
+    assert _row(world, 'KDOCSLOG#000001', audit=True)['version']['N'] == '1'   # (the first rendering's log stays: D1)
     assert world.docs.approve('default', CONN, ROOT, 1, ADMIN)[1] == found.recorded   # (again: as it is)
 
 

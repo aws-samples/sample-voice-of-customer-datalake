@@ -9,6 +9,14 @@ layout encodes it, so it holds no ``#``)::
     WS#<ws>#REPO#<connection> / KPACKLOG#<package>#<version:06d>#rejected   who rejected it, when and why (create-only)
     WS#<ws>#REPO#<connection> / KPACKRUN#<run>                         the run that drafted its packs (once a run)
 
+Since 8.00.00 (stream A4) the log rows a person's decision writes (a pack's ``KPACKLOG#…``, the tenets' decisions'
+``TENETSLOG#…#accepted`` / ``#rejected``, the docs' ``KDOCSLOG#…``) go to the connection's knowledge audit partition,
+``WS#<ws>#AUDIT#engineering#knowledge#<connection>`` (``knowledge_log_key``), their sort keys as before: create-only,
+covered by the audit-row guard (lib/utils/audit-row-guard.ts), each naming the person by their sub alone and holding
+no free text (a rejection's reason stays on the version row, which an erasure redacts), so an erasure has nothing in
+them to rewrite. The rows written before stay in the connection's partition, where the erasure still rewrites them
+(jobs/retention/engineering_knowledge.py).
+
 The content is in the workspace bucket, written once (``If-None-Match``) before its row:
 ``ws/<ws>/knowledge/<connection>/<package>/v<version:06d>/pack.json`` and one ``<document>.md`` per document.
 
@@ -193,6 +201,18 @@ def repo_key(ws: str, connection: str, sk: str) -> dict[str, Any]:
     return {'pk': {'S': repo_pk(ws, connection)}, 'sk': {'S': sk}}
 
 
+def knowledge_log_pk(ws: str, connection: str) -> str:
+    """(8.00.00, stream A4) The connection's knowledge audit partition (the module's doc):
+    ``WS#<ws>#AUDIT#engineering#knowledge#<connection>``."""
+    repo_pk(ws, connection)   # (the ids checked as the connection's partition checks them)
+    return f'WS#{ws}#AUDIT#engineering#knowledge#{connection}'
+
+
+def knowledge_log_key(ws: str, connection: str, sk: str) -> dict[str, Any]:
+    """The low-level key of the connection's knowledge log row ``sk`` in its audit partition."""
+    return {'pk': {'S': knowledge_log_pk(ws, connection)}, 'sk': {'S': sk}}
+
+
 def _segment(package: str) -> str:
     try:
         return encode_package(package)
@@ -348,7 +368,8 @@ class PackStore:
 
     def reject(self, ws: str, connection: str, package: str, version: int, by: Actor, reason: str) -> PackVersion:
         """An administrator's rejection of a draft, with its reason (the owner's 08:48): the version stays (D1),
-        marked ``rejected`` with who, when and why, and its ``KPACKLOG#…#rejected`` row (never content), in one
+        marked ``rejected`` with who, when and why, and its ``KPACKLOG#…#rejected`` row (never content; since 8.00.00
+        in the knowledge audit partition, with who and when but not why), in one
         transaction; it can no longer be approved, and the agents never read it (they read the approved version)."""
         if not (by.kind == 'person' and by.admin):
             raise PackForbidden('only an administrator rejects a knowledge pack')
@@ -367,8 +388,8 @@ class PackStore:
                         'ExpressionAttributeValues': {':rejected': {'S': REJECTED}, ':draft': {'S': DRAFT},
                                                       ':by': {'S': by.id}, ':at': {'S': at}, ':reason': {'S': text}}}},
             {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': {
-                **repo_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#rejected'),
-                'by': {'S': by.id}, 'at': {'S': at}, 'version': {'N': str(version)}, 'reason': {'S': text}}}},
+                **knowledge_log_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#rejected'),
+                'by': {'S': by.id}, 'at': {'S': at}, 'version': {'N': str(version)}}}},
         ]
         transact_or_refuse(self.client, items, PackConflict('the version changed meanwhile: read it again'))
         return self.version(ws, connection, package, version)
@@ -416,7 +437,7 @@ class PackStore:
                         'ExpressionAttributeValues': {':v': {'N': str(version)},
                                                       ':base': {'N': str(current.base_version)}}}},
             {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': {
-                **repo_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#approved'),
+                **knowledge_log_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#approved'),
                 'by': {'S': approver.id}, 'at': {'S': at}, 'version': {'N': str(version)}, **digest}}},
             *also,
         ]

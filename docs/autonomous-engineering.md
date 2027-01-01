@@ -365,7 +365,11 @@ Every refresh or edit is a new **draft** version (author, reason, source sha); a
 a contradicting one instead of applying it. Only an administrator approves, never an agent; an older version, or one
 built on an older base, is refused. Agents read only approved versions, through `for_agent`, fenced as data. Storage:
 files under `ws/{ws}/knowledge/{connection_id}/{package}/v{version:06d}/`, written once; rows in `voc-engineering` under
-`WS#{ws}#REPO#{connection_id}` (`KPACK#{package}#{version:06d}`, `KPACK#{package}`, `KPACKLOG#…#approved`).
+`WS#{ws}#REPO#{connection_id}` (`KPACK#{package}#{version:06d}`, `KPACK#{package}`); since 8.00.00 a decision's log
+row (`KPACKLOG#…#approved` or `#rejected`, a tenets decision's `TENETSLOG#…`, a docs rendering's `KDOCSLOG#…`) in the
+connection's knowledge audit partition, `WS#{ws}#AUDIT#engineering#knowledge#{connection_id}`, create-only and under
+the audit-row guard, naming the person by their sub alone and holding no typed reason (the version row keeps it); the
+log rows written before stay in the connection's partition.
 
 ### An Understand run's drafts
 
@@ -1411,7 +1415,9 @@ rejected a version as their Cognito sub (`author`, `approved_by`, `rejected_by`,
 agent docs' rows beside them who decided, accepted or approved theirs. An erasure by email writes `erased:person` in
 place of each that is the person's sub (`lambda/jobs/retention/engineering_knowledge.py`, every connection the scope
 lists, a removed one too), counted in `engineering_actors_cleared`, and takes the erased address out of a rejection's
-typed reason (`rejected_reason`, the log row's `reason`; `[removed]`, counted in `free_text_redacted`). By the owner's
+typed reason (`rejected_reason`, the log row's `reason`; `[removed]`, counted in `free_text_redacted`). The log rows
+written since 8.00.00 are in the connection's knowledge audit partition with the sub alone and no reason, so the
+erasure leaves them, as every audit trail. By the owner's
 decision it publishes no new version
 and writes no object: the pack's JSON keeps the sub of a claim a person edited, and the person's account is removed
 by the erasure of the accounts. Two gaps are named in [source-policies.md](source-policies.md): the learn records built

@@ -86,8 +86,10 @@ export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
  *  puts its Denies in it, so the role's inline policy, at its 70% size check, holds no voc-engineering write. */
 export const AGENTS_ENGINEERING_WRITES_POLICY_ID = 'AgentsApiEngineeringWritesPolicy';
 /** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
- *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`). */
-export const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card'] as const;
+ *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`), and (stream A4) the connections'
+ *  knowledge audit partitions (engineering/knowledge/store.py `knowledge_log_pk`). */
+export const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card',
+  'AUDIT#engineering#knowledge'] as const;
 /** (8.00.00, G139) The Agents API role's VocCoreStack policy holding its write audit put (lib/utils/write-audit-grants.ts),
  *  on every build. */
 export const AGENTS_WRITE_AUDIT_POLICY_ID = 'AgentsApiWriteAuditPolicy';
@@ -129,7 +131,9 @@ export interface AssistantLambdas {
   webSearch: { gatewayUrl: string; gatewayArn: string; toolName: string } | undefined;
 }
 
-/** (8.00.00, stream A3) The skills' and cards' history partitions under each scope an engineering grant names. */
+/** (8.00.00, stream A3) The skills' and cards' history partitions under each scope an engineering grant names, and
+ *  (stream A4) each connection's knowledge audit partition (a pack's, the tenets' decisions' and the docs' log rows:
+ *  lambda/engineering/knowledge/store.py `knowledge_log_pk`). */
 export function engineeringHistoryPartitions(scope: IConstruct): string[] {
   return ENGINEERING_HISTORY_FAMILIES.flatMap((family) => engineeringFamilyPartitions(scope, family));
 }
@@ -185,7 +189,8 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     },
   }));
   // (8.00.00, stream A3) Their history rows (accepted, rejected, rolled back, benchmarked, promoted from; a card's
-  // created), create-only in their own audit partitions, in the decision's transaction: PutItem alone.
+  // created; since stream A4 a knowledge pack's approval or rejection, a tenets decision and a docs rendering, the
+  // person by their sub alone), create-only in their own audit partitions, in the decision's transaction: PutItem alone.
   writes.addStatements(new iam.PolicyStatement({
     sid: 'SkillAndCardHistory', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
     conditions: {

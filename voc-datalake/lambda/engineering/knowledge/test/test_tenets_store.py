@@ -33,9 +33,11 @@ def world() -> Iterator[tuple[Any, TenetsStore]]:
         yield client, TenetsStore(client, TABLE, now=lambda: AT)
 
 
-def _rows(client: Any) -> dict[str, dict[str, Any]]:
+def _rows(client: Any, *, audit: bool = False) -> dict[str, dict[str, Any]]:
+    """The connection's partition's rows (``audit``, stream A4: its knowledge audit partition's), by sort key."""
+    pk = f'WS#default#AUDIT#engineering#knowledge#{CONN}' if audit else f'WS#default#REPO#{CONN}'
     items = client.query(TableName=TABLE, KeyConditionExpression='pk = :pk',
-                         ExpressionAttributeValues={':pk': {'S': f'WS#default#REPO#{CONN}'}})['Items']
+                         ExpressionAttributeValues={':pk': {'S': pk}})['Items']
     return {item['sk']['S']: item for item in items}
 
 
@@ -91,7 +93,12 @@ def test_an_acceptance_leaves_its_rows_and_records_the_digest_and_ids(world: tup
     assert found is not None
     assert (found.version.version, found.digest) == (1, digest)
     assert store.accept('default', CONN, 1, ADMIN) == accepted   # (again: as it is)
-    assert 'TENETSLOG#000001#accepted' in _rows(client)
+    # (stream A4) the decision's log row in the knowledge audit partition, with no reason; the draft's where it was
+    logged = _rows(client, audit=True)
+    assert set(logged) == {'TENETSLOG#000001#accepted'}
+    assert set(logged['TENETSLOG#000001#accepted']) == {'pk', 'sk', 'version', 'event', 'by', 'at'}
+    assert 'TENETSLOG#000001#drafted' in _rows(client)
+    assert 'TENETSLOG#000001#accepted' not in _rows(client)
 
 
 def test_a_rejection_stays_and_only_a_draft_is_decided(world: tuple[Any, TenetsStore]) -> None:
@@ -99,7 +106,7 @@ def test_a_rejection_stays_and_only_a_draft_is_decided(world: tuple[Any, TenetsS
     store.draft('default', CONN, RECORD, author=AGENT, run_id=RUN)
     rejected = store.reject('default', CONN, 1, ADMIN, 'Too vague.')
     assert (rejected.status, rejected.reason) == (REJECTED, 'Too vague.')
-    assert 'TENETSLOG#000001#rejected' in _rows(client)
+    assert 'TENETSLOG#000001#rejected' in _rows(client, audit=True)
     with pytest.raises(PackConflict):
         store.accept('default', CONN, 1, ADMIN)
     with pytest.raises(PackConflict):
@@ -163,3 +170,20 @@ def test_a_decision_on_a_draft_read_against_another_accepted_version_is_refused(
     assert store.accept('default', CONN, 2, ADMIN, expected_accepted=1).status == ACCEPTED
     assert store.reject('default', CONN, 3, ADMIN, expected_accepted=2).status == REJECTED
     assert store.head('default', CONN).accepted_version == 2
+
+
+def test_the_log_reads_a_decision_written_before_the_audit_partition_with_its_own_reason(
+        world: tuple[Any, TenetsStore]) -> None:
+    """(8.00.00, stream A4) A decision's log row written before 8.00.00 stays in the connection's partition with its
+    reason: the log reads it there, beside the rows since, merged by sort key."""
+    client, store = world
+    store.draft('default', CONN, RECORD, author=AGENT, run_id=RUN)
+    store.reject('default', CONN, 1, ADMIN, 'Too vague.')
+    client.put_item(TableName=TABLE, Item={'pk': {'S': f'WS#default#REPO#{CONN}'},
+                                           'sk': {'S': 'TENETSLOG#000001#accepted'}, 'event': {'S': 'accepted'},
+                                           'by': {'S': 'admin-sub-0'}, 'at': {'S': AT.isoformat()},
+                                           'reason': {'S': 'Logged before.'}})
+    assert store.log('default', CONN, 1) == [
+        {'event': 'accepted', 'by': 'admin-sub-0', 'at': AT.isoformat(), 'reason': 'Logged before.'},
+        {'event': 'drafted', 'by': 'understander-1', 'at': AT.isoformat(), 'reason': None},
+        {'event': 'rejected', 'by': 'admin-sub-1', 'at': AT.isoformat(), 'reason': 'Too vague.'}]

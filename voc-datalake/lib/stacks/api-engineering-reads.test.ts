@@ -187,7 +187,9 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
     expect(writes[1]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#AUDIT#engineering#skill#*',
         `WS#${ONE_WORKSPACE}#AUDIT#engineering#skill#*`, 'WS#default#AUDIT#engineering#card#*',
-        `WS#${ONE_WORKSPACE}#AUDIT#engineering#card#*`] },
+        `WS#${ONE_WORKSPACE}#AUDIT#engineering#card#*`,
+        // (stream A4) the connections' knowledge decisions' log rows
+        'WS#default#AUDIT#engineering#knowledge#*', `WS#${ONE_WORKSPACE}#AUDIT#engineering#knowledge#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes[0]?.condition).toStrictEqual({

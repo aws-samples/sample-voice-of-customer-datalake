@@ -15,14 +15,18 @@ a rejection through ``PackStore`` itself):
   are kept;
 - a workspace's own erasure reaches its own packs and never the deployment's (D8);
 - every call it makes falls under its grants (lib/stacks/retention-engineering-knowledge.ts), whose lists are the
-  module's.
+  module's;
+- (stream A4) the log rows a decision writes since 8.00.00 are in the connection's knowledge audit partition
+  (``WS#<scope>#AUDIT#engineering#knowledge#<connection>``), the person by their sub alone and no typed reason: the
+  erasure reads and writes nothing there (the audit-row guard lets no role change them); the log rows written before,
+  in the connection's partition (written here as the stores wrote them then), are still rewritten.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Final
 
-from engineering.knowledge.store import Actor, PackStore
+from engineering.knowledge.store import Actor, PackStore, knowledge_log_pk
 from engineering.workspace.layout import encode_package
 from engineering.workspace.store import WorkspaceStore
 from jobs.retention import engineering_knowledge, handler
@@ -78,10 +82,18 @@ def _version(eng: Mapping[str, Any], scope: str, connection: str, version: int, 
         'built_from': SHA, 'base_version': base_version, 'created_at': CREATED, 'flagged': 0})
 
 
+def _old_log(eng: Mapping[str, Any], scope: str, connection: str, sk: str, **fields: Any) -> None:
+    """A pack's log row as the store wrote it before 8.00.00 (stream A4): in the connection's own partition, where a
+    decision since writes it in the knowledge audit partition."""
+    eng['engineering'].put_item(Item={'pk': engineering_knowledge.repo_partition(scope, connection), 'sk': sk,
+                                      'at': CREATED, **fields})
+
+
 def _packs(eng: Mapping[str, Any], scope: str, dana: str, oscar: str) -> None:
     """In ``scope``: the live connection's version 1 (an agent's refresh) approved by Dana, version 2 (Dana's edit)
     rejected by Oscar; the removed connection's version 1 (Dana's edit) rejected by Dana; and the live connection's
-    tenets and agent docs decided, accepted and approved by Dana."""
+    tenets and agent docs decided, accepted and approved by Dana. Each decision's log row both as the store writes it
+    now (the audit partition) and as it wrote it before 8.00.00 (the connection's partition)."""
     store = PackStore(eng['client'], ENGINEERING_TABLE, workspace=NO_OBJECTS)   # (no object read or written here)
     _connection(eng, scope, LIVE)
     _connection(eng, scope, REMOVED, removed=True)
@@ -91,6 +103,9 @@ def _packs(eng: Mapping[str, Any], scope: str, dana: str, oscar: str) -> None:
     store.reject(scope, LIVE, PACKAGE, 2, Actor(oscar, 'person', admin=True), 'Too broad')
     _version(eng, scope, REMOVED, 1, dana, 'person')
     store.reject(scope, REMOVED, PACKAGE, 1, Actor(dana, 'person', admin=True), 'Wrong package')
+    _old_log(eng, scope, LIVE, APPROVED_V1, by=dana, version=1)
+    _old_log(eng, scope, LIVE, REJECTED_V2, by=oscar, version=2, reason='Too broad')
+    _old_log(eng, scope, REMOVED, REJECTED_V1, by=dana, version=1, reason='Wrong package')
     pk = engineering_knowledge.repo_partition(scope, LIVE)
     for row in ({'sk': 'TENETS', 'versions': 1, 'accepted_version': 1, 'accepted_by': dana},
                 {'sk': 'TENETS#000001', 'status': 'accepted', 'author': 'agent-01JE0000000000000000000002',
@@ -100,11 +115,15 @@ def _packs(eng: Mapping[str, Any], scope: str, dana: str, oscar: str) -> None:
         eng['engineering'].put_item(Item={'pk': pk, **row})
 
 
-def _rows(eng: Mapping[str, Any], scope: str, connection: str) -> dict[str, dict[str, Any]]:
-    """Every row of the connection's partition, by its sort key."""
-    found = eng['engineering'].query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
-        ':pk': engineering_knowledge.repo_partition(scope, connection)})['Items']
+def _rows(eng: Mapping[str, Any], scope: str, connection: str, *, audit: bool = False) -> dict[str, dict[str, Any]]:
+    """Every row of the connection's partition (``audit``: of its knowledge audit partition), by its sort key."""
+    pk = knowledge_log_pk(scope, connection) if audit else engineering_knowledge.repo_partition(scope, connection)
+    found = eng['engineering'].query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={':pk': pk})['Items']
     return {str(row['sk']): row for row in found}
+
+
+def _audit(eng: Mapping[str, Any], scope: str) -> dict[str, dict[str, dict[str, Any]]]:
+    return {connection: _rows(eng, scope, connection, audit=True) for connection in (LIVE, REMOVED)}
 
 
 #: Where Dana is on the rows ``_packs`` writes: (connection, sort key, attribute).
@@ -133,11 +152,16 @@ class TestTheDeploymentsErasure:
         _packs(engineering, 'default', dana, oscar)
         before = {connection: _rows(engineering, 'default', connection) for connection in (LIVE, REMOVED)}
         assert before[LIVE][V2]['rejected_by'] == oscar
+        logged = _audit(engineering, 'default')
+        # (stream A4) the decisions' log rows since: the person by their sub alone, no reason
+        assert (logged[LIVE][APPROVED_V1]['by'], logged[REMOVED][REJECTED_V1]['by']) == (dana, dana)
+        assert 'reason' not in logged[REMOVED][REJECTED_V1]
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
         after = {connection: _rows(engineering, 'default', connection) for connection in (LIVE, REMOVED)}
         _assert_erased(before, after)
+        assert _audit(engineering, 'default') == logged   # (nothing there moves)
         assert after[LIVE][COUNTER]['versions'] == 2   # (no version published)
         assert after[LIVE][REJECTED_V2]['by'] == oscar
         assert _job(aws)[CLEARED] == len(DANA_ON)
@@ -203,6 +227,9 @@ class TestARejectionsReason:
         typed = f'Asked by {ADDRESS.upper()}: too broad, see {ADDRESS}.'
         store.reject('default', LIVE, PACKAGE, 3, Actor(oscar, 'person', admin=True), typed)
         v3, logged = f'{COUNTER}#000003', f'KPACKLOG#{encode_package(PACKAGE)}#000003#rejected'
+        # (the rejection's audit row since stream A4 keeps no reason; its log row as written before 8.00.00 did)
+        assert 'reason' not in _rows(engineering, 'default', LIVE, audit=True)[logged]
+        _old_log(engineering, 'default', LIVE, logged, by=oscar, version=3, reason=typed)
         before = _rows(engineering, 'default', LIVE)
         assert before[v3]['rejected_reason'] == before[logged]['reason'] == typed
 

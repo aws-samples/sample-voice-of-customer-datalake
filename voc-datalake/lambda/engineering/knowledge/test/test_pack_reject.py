@@ -34,10 +34,14 @@ def test_an_administrator_rejects_a_draft_with_its_reason_and_who_and_when(world
 def test_the_rejection_is_logged_without_content(world: World) -> None:
     number = _draft(world)
     world.store.reject('default', CONN, WEB, number, ADMIN, REASON)
+    sk = {'S': f'KPACKLOG#packages=2Fweb#{number:06d}#rejected'}
+    # (8.00.00, stream A4) in the connection's knowledge audit partition: who (their sub) and when, never the typed
+    # reason (the version row keeps it, where an erasure can redact it)
     row = world.client.get_item(TableName=TABLE, Key={
-        'pk': {'S': 'WS#default#REPO#conn-harbor'}, 'sk': {'S': f'KPACKLOG#packages=2Fweb#{number:06d}#rejected'}})['Item']
+        'pk': {'S': 'WS#default#AUDIT#engineering#knowledge#conn-harbor'}, 'sk': sk})['Item']
     assert {key: value for key, value in row.items() if key not in ('pk', 'sk')} == {
-        'by': {'S': ADMIN.id}, 'at': row['at'], 'version': {'N': str(number)}, 'reason': {'S': REASON}}
+        'by': {'S': ADMIN.id}, 'at': row['at'], 'version': {'N': str(number)}}
+    assert 'Item' not in world.client.get_item(TableName=TABLE, Key={'pk': {'S': 'WS#default#REPO#conn-harbor'}, 'sk': sk})
 
 
 def test_a_rejected_version_can_no_longer_be_approved(world: World) -> None:

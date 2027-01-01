@@ -81,6 +81,8 @@ ELSEWHERE: Final[dict[str, str]] = {
     'AUDIT#hostwrite#{family}#{id}': 'voc-engineering',
     'AUDIT#engineering#skill#{connection}#{role}': 'voc-engineering',
     'AUDIT#engineering#card#{card}': 'voc-engineering',
+    # (stream A4) a connection's knowledge decisions' log (engineering/knowledge/store.py knowledge_log_pk)
+    'AUDIT#engineering#knowledge#{connection}': 'voc-engineering',
 }
 
 #: The writers (the served catalogue's ``steps``): voc-retention's runs, the API routes', then the tombstones'.

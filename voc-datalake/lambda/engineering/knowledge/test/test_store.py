@@ -94,7 +94,8 @@ def test_approval_records_who_and_when_and_moves_the_approved_version_up_only(wo
     refresh(world, 'B.')
     approved = world.store.approve('default', CONN, WEB, 2, ADMIN)
     assert (approved.status, approved.approved_by, approved.approved_at) == (APPROVED, 'admin-sub-1', AT.isoformat())
-    log = world.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#default#REPO#{CONN}'},
+    # (8.00.00, stream A4) the approval's log row: the connection's knowledge audit partition
+    log = world.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#default#AUDIT#engineering#knowledge#{CONN}'},
                                                       'sk': {'S': 'KPACKLOG#packages=2Fweb#000002#approved'}})['Item']
     assert (log['by']['S'], log['at']['S']) == ('admin-sub-1', AT.isoformat())
     with pytest.raises(PackError, match='a later version is approved') as refused:

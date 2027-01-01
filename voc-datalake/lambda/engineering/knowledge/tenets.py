@@ -9,6 +9,9 @@ Rows in ``voc-engineering``, in the connection's partition beside its knowledge 
                                                             run's agent), the run, the version accepted when it was
                                                             drafted; once decided, who, when and why
     WS#<ws>#REPO#<connection> / TENETSLOG#<version:06d>#<event>   drafted, accepted or rejected: who, when, why
+    WS#<ws>#AUDIT#engineering#knowledge#<connection> / TENETSLOG#<version:06d>#<event>
+                                                            (8.00.00, stream A4) an administrator's decision since:
+                                                            who (their sub) and when, the why on the version row
     WS#<ws>#REPO#<connection> / TENETSRUN#<run>             the run that drafted a version (one draft per run)
 
 - **Draft** (``draft``: a Tenets run's end, ``runtime/tenets_end.py``): one transaction moves the counter from ``n``
@@ -43,6 +46,8 @@ from engineering.knowledge.store import (
     PackForbidden,
     PackNotFound,
     PackUnavailable,
+    knowledge_log_key,
+    knowledge_log_pk,
     repo_key,
     repo_pk,
 )
@@ -222,10 +227,23 @@ class TenetsStore:
         return [TenetsVersion.from_item(item) for item in items]
 
     def log(self, ws: str, connection: str, version: int) -> list[dict[str, Any]]:
-        """A version's events, in order: ``{event, by, at, reason}``."""
-        items = partition_rows(self.client, self.table, repo_pk(ws, connection), f'{LOG_PREFIX}{version:06d}#')
-        return [{'event': _text(item.get('event')), 'by': _text(item.get('by')), 'at': _text(item.get('at')),
-                 'reason': _text(item.get('reason')) or None} for item in items]
+        """A version's events, in order: ``{event, by, at, reason}``: its rows in the connection's partition (a draft's,
+        and a decision's written before 8.00.00) and in its knowledge audit partition (a decision's since, stream A4),
+        merged by sort key. A decision's row since holds no reason: it is the version row's (``_decision``)."""
+        prefix = f'{LOG_PREFIX}{version:06d}#'
+        items = sorted((*partition_rows(self.client, self.table, repo_pk(ws, connection), prefix),
+                        *partition_rows(self.client, self.table, knowledge_log_pk(ws, connection), prefix)),
+                       key=lambda item: _text(item.get('sk')))
+        decided: str | None = None
+        events = []
+        for item in items:
+            reason = _text(item.get('reason'))
+            if 'reason' not in item and _text(item.get('event')) in (ACCEPTED, REJECTED):
+                decided = self.version(ws, connection, version).reason if decided is None else decided
+                reason = decided
+            events.append({'event': _text(item.get('event')), 'by': _text(item.get('by')), 'at': _text(item.get('at')),
+                           'reason': reason or None})
+        return events
 
     def accepted(self, ws: str, connection: str) -> AcceptedTenets | None:
         """The accepted version (None: none accepted), checked against its acceptance: it is marked accepted and its
@@ -293,7 +311,9 @@ class TenetsStore:
     def _decision(self, ws: str, connection: str, version: int, by: Actor, event: str, reason: str,
                   more: Sequence[Mapping[str, Any]] = (), digest: str = '') -> None:
         """The draft marked ``event`` (accepted, rejected) with who, when and why (and, accepted, its rendering's
-        ``digest``), ``more`` (the counter's move) and the event's log row, in one transaction."""
+        ``digest``), ``more`` (the counter's move) and the event's log row, in one transaction: since 8.00.00 (stream
+        A4) in the connection's knowledge audit partition, with who (their sub) and when, never the why (free text
+        stays on the version row, which the audit-row guard leaves changeable)."""
         at = self.now().isoformat()
         update = 'SET #s = :to, decided_by = :by, decided_at = :at, reason = :reason'
         values: dict[str, Any] = {':to': {'S': event}, ':draft': {'S': DRAFT}, ':by': {'S': by.id}, ':at': {'S': at},
@@ -306,9 +326,9 @@ class TenetsStore:
                         'UpdateExpression': update, 'ConditionExpression': '#s = :draft',
                         'ExpressionAttributeNames': {'#s': 'status'}, 'ExpressionAttributeValues': values}},
             *more,
-            create_only({**repo_key(ws, connection, f'{LOG_PREFIX}{version:06d}#{event}'),
+            create_only({**knowledge_log_key(ws, connection, f'{LOG_PREFIX}{version:06d}#{event}'),
                          'version': {'N': str(version)}, 'event': {'S': event}, 'by': {'S': by.id},
-                         'at': {'S': at}, 'reason': {'S': reason}}, self.table),
+                         'at': {'S': at}}, self.table),
         ]
         try:
             self.client.transact_write_items(TransactItems=items)

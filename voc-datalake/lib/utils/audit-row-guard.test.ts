@@ -39,8 +39,9 @@ const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:Lead
 const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`, 'AUDIT#agent#*',
   `WS#ws_${'?'.repeat(26)}#AUDIT#agent#*`];
 /** (8.00.00, stream A3) What the Agents API's engineering writes policy may put in voc-engineering: the skills' and the
- *  Registry cards' history, under the deployment's engineering scope and one workspace id's. */
-const ENGINEERING_HISTORY_PUTS = ['skill', 'card'].flatMap((kind) => [`WS#default#AUDIT#engineering#${kind}#*`,
+ *  Registry cards' history, and (stream A4) the connections' knowledge log, under the deployment's engineering scope
+ *  and one workspace id's. */
+const ENGINEERING_HISTORY_PUTS = ['skill', 'card', 'knowledge'].flatMap((kind) => [`WS#default#AUDIT#engineering#${kind}#*`,
   `WS#ws_${'?'.repeat(26)}#AUDIT#engineering#${kind}#*`]);
 /** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
 function heldToPatterns(table: string, keys: string[]) {
@@ -137,7 +138,11 @@ describe('the engineering settings\', skills\' and cards\' history partitions (8
         .some((p) => globMatches(p, key))).toBe(true);
       expect(ENGINEERING_HISTORY_PUTS.some((p) => globMatches(p, key))).toBe(true);
     }
-    for (const other of ['WS#default#SKILL##fixer', `WS#${ws}#AGENTCARD#fixer-python`,
+    // (stream A4) a connection's knowledge log (engineering/knowledge/store.py knowledge_log_pk), never its own partition
+    for (const key of ['WS#default#AUDIT#engineering#knowledge#conn-1', `WS#${ws}#AUDIT#engineering#knowledge#conn-1`]) {
+      expect(ENGINEERING_HISTORY_PUTS.some((p) => globMatches(p, key))).toBe(true);
+    }
+    for (const other of ['WS#default#SKILL##fixer', `WS#${ws}#AGENTCARD#fixer-python`, `WS#${ws}#REPO#conn-1`,
       'WS#default#AUDIT#hostwrite#WRITES#x', `WS#${ws}#AUDIT#engineering`]) {
       expect(ENGINEERING_HISTORY_PUTS.some((p) => globMatches(p, other))).toBe(false);
     }

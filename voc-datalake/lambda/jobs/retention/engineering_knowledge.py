@@ -21,6 +21,13 @@ one read, counted in ``free_text_redacted`` (the free-text rule of G90). Nothing
 published, no status, time, digest or sort key changes (a rendering's digest is of its content, never
 of who approved it), and no object in voc-eng-workspace is written. Matched by the subs alone.
 
+(8.00.00, stream A4) The log rows a decision writes since (``KPACKLOG#…``, a tenets decision's ``TENETSLOG#…``,
+``KDOCSLOG#…``) are in the connection's knowledge audit partition, ``WS#<scope>#AUDIT#engineering#knowledge#<connection>``
+(engineering/knowledge/store.py ``knowledge_log_pk``), under the audit-row guard: each names the person by their sub
+alone, as every audit trail, and holds no typed text (a rejection's reason stays on the version row, redacted here),
+so this walk neither reads nor writes them. It still rewrites the log rows written before, in the connection's
+partition.
+
 Two gaps are left, by the owner's decision (docs/source-policies.md): the pack's JSON in voc-eng-workspace
 (``…/pack.json``) keeps the sub of a person's edited claim (``Note.author``), as written once (D1): the person's account
 is removed by G120's erasure of the accounts, so the sub names no one the deployment can reach; and the learn records
