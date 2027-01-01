@@ -247,6 +247,25 @@ def scrub_text(text: str) -> str:
     return text
 
 
+#: (8.00.00) The bytes after a page read to see whether its cut splits a credential: a private key's PEM block of a
+#: 4096-bit key fits.
+_PAGE_LOOKAHEAD: Final = 8 * 1024
+
+
+def _credential_cut(data: bytes, ahead: bytes, cut: int) -> int:
+    """Where a page of ``data`` (``ahead``: the bytes after it) ends: ``cut``, or earlier, at the start of a
+    credential-shaped match that runs across it, so the next page holds the credential whole and scrubs it. A match
+    from the page's first byte keeps ``cut`` (the page must move on). Matched on a byte-for-byte decoding."""
+    text = (data + ahead).decode('latin-1')
+    moved = True
+    while moved:
+        crossing = [match.start() for pattern in _CREDENTIAL_RES for match in pattern.finditer(text)
+                    if 0 < match.start() < cut < match.end()]
+        moved = bool(crossing)
+        cut = min(crossing, default=cut)
+    return cut
+
+
 def _tail(path: str) -> str:
     with open(path, 'rb') as stream:
         stream.seek(0, os.SEEK_END)
@@ -488,9 +507,10 @@ class CommandJob:
 
     def output(self, stream: str, offset: int) -> dict[str, Any] | None:
         """(8.00.00) A page of ``stream``'s whole output from byte ``offset``: ``{text, end, more, bytes}``, its text
-        scrubbed as a tail is, cut at its last line end (the whole page when it has none: a credential sits on one
-        line, so a page never splits one), ``end`` the byte after it, ``more`` whether a page follows within
-        ``MAX_OUTPUT_BYTES``, ``bytes`` the stream's size; None while the command runs."""
+        scrubbed as a tail is, cut at its last line end (the whole page when it has none), and before a credential the
+        cut would split (``_credential_cut``: a multi-line key, or one long line's token, goes whole to the next
+        page), ``end`` the byte after it, ``more`` whether a page follows within ``MAX_OUTPUT_BYTES``, ``bytes`` the
+        stream's size; None while the command runs."""
         if stream not in OUTPUT_STREAMS:
             raise ValueError(f'a stream is one of {", ".join(OUTPUT_STREAMS)}')
         if self.running:
@@ -498,11 +518,13 @@ class CommandJob:
         with open(self._out_path if stream == 'stdout' else self._err_path, 'rb') as file:
             size = os.fstat(file.fileno()).st_size
             file.seek(offset)
-            data = file.read(max(min(OUTPUT_PAGE_BYTES, MAX_OUTPUT_BYTES - offset), 0))
+            want = max(min(OUTPUT_PAGE_BYTES, MAX_OUTPUT_BYTES - offset), 0)
+            read = file.read(want + _PAGE_LOOKAHEAD)
+        data, ahead = read[:want], read[want:]
         end = offset + len(data)
-        line_end = data.rfind(b'\n')
-        if end < min(size, MAX_OUTPUT_BYTES) and line_end >= 0:
-            data = data[:line_end + 1]
+        if end < min(size, MAX_OUTPUT_BYTES):
+            line_end = data.rfind(b'\n')
+            data = data[:_credential_cut(data, ahead, line_end + 1 if line_end >= 0 else len(data))]
             end = offset + len(data)
         return {'text': scrub_text(data.decode('utf-8', errors='replace')), 'end': end,
                 'more': bool(data) and end < min(size, MAX_OUTPUT_BYTES), 'bytes': size}

@@ -201,3 +201,15 @@ def test_a_long_reason_is_shortened_so_the_sentence_stays_whole() -> None:
     assert detail.endswith('Approve what was drafted, or run Understand again.')
     assert f'Not drafted: {API}:' in detail
     assert '…' in detail
+
+
+@pytest.mark.parametrize('spare', [1, 2])
+def test_a_sentence_that_leaves_no_room_for_the_reason_is_said_alone(spare: int) -> None:
+    """(8.00.00 fix: engineering-15) A sentence one character short of the bound left ``room`` at 0, and
+    ``before[:room - 1]`` kept all of ``before`` but its last character: the detail ran past ``MAX_DETAIL``."""
+    from engineering.runtime.understand_end import MAX_DETAIL, undrafted_detail
+    base = len(undrafted_detail('', ['p'])) - 1
+    name = 'p' * (MAX_DETAIL - spare - base)
+    said = undrafted_detail('', [name])
+    assert len(said) == MAX_DETAIL - spare
+    assert undrafted_detail('x' * 100, [name]) == said

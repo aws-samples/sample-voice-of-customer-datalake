@@ -702,3 +702,25 @@ def test_the_client_sends_only_its_methods_and_drops_frames_over_the_cap_or_to_n
     assert client.wait(ident, 5) == {'ok': True}
     assert seen == []
     assert client.dropped == 4
+
+
+class _Recorded(io.StringIO):
+    """A stdout that records the longest piece it handed the reader."""
+
+    longest = 0
+
+    def readline(self, size: int = -1, /) -> str:
+        line = super().readline(size)
+        self.longest = max(self.longest, len(line))
+        return line
+
+
+def test_a_line_over_the_cap_is_dropped_in_pieces_never_held_whole(monkeypatch):
+    """(8.00.00 fix: engineering-15) ``for line in stdout`` read a runaway line whole before its length was checked."""
+    from engineering.runtime.harness import acp
+    monkeypatch.setattr(acp, 'MAX_FRAME_BYTES', 200)
+    answer = json.dumps({'jsonrpc': '2.0', 'id': 1, 'result': {'ok': True}})
+    stdout = _Recorded(f'{"y" * 5000}\n{"z" * 201}\n{answer}\n')
+    client = AcpClient(_Pipe(), stdout, on_request=lambda _method, _params: None, on_notification=lambda _n: None)
+    assert client.wait(client.request('initialize', {}), 5) == {'ok': True}
+    assert (client.dropped, stdout.longest) == (2, 201)

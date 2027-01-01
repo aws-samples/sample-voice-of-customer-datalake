@@ -478,6 +478,8 @@ def undrafted_detail(before: str, unmapped: Sequence[str]) -> str:
     if len(said) >= MAX_DETAIL:
         return f'{said[:MAX_DETAIL - 1]}…'
     room = MAX_DETAIL - len(said) - 1
+    if room <= 1:   # (no room for a word of ``before`` beside its ellipsis: the sentence alone)
+        return said
     if len(before) > room:
         before = f'{before[:room - 1]}…'
     return f'{before} {said}' if before else said

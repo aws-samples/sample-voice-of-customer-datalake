@@ -253,3 +253,32 @@ def test_the_real_runner_pages_a_finished_commands_whole_stream_at_line_ends(tmp
         assert text.count('\n') == 20_000
         assert _MASKED_VALUE not in text   # (masked as a tail is)
         assert text.splitlines()[-1].startswith('row 19999 ')
+
+
+#: A token-shaped value (fictional) and a private key's body line (fictional), for the pages' cut.
+_TOKEN = 'ghp_' + 'Q' * 36
+_KEY_LINE = 'M' * 64
+
+
+@pytest.mark.parametrize('output', [
+    ' ' * (OUTPUT_PAGE_BYTES - 10) + f'{_TOKEN} tail',
+    'filler line\n' * ((OUTPUT_PAGE_BYTES - 600) // 12) + '-----BEGIN RSA PRIVATE KEY-----\n'
+    + f'{_KEY_LINE}\n' * 40 + '-----END RSA PRIVATE KEY-----\ndone\n'],
+    ids=['a-token-across-an-unbroken-page', 'a-key-across-a-line-end-cut'])
+def test_a_page_never_splits_a_credential_so_each_page_scrubs_it_whole(tmp_path, output):
+    """(8.00.00 fix: engineering-15) A page cut inside a credential left each part unscrubbed: a token across an
+    unbroken 64 KB page, or a private key's lines after the line end a page stopped at."""
+    from engineering.runtime.unit_runner import CommandJob
+    (tmp_path / 'out.txt').write_text(output)
+    job = CommandJob([sys.executable, '-c', 'import sys; sys.stdout.write(open("out.txt").read())'], str(tmp_path),
+                     60)
+    while job.result() is None:   # (ends by its 60 s timeout at the latest)
+        time.sleep(0.05)
+    texts, offset = [], 0
+    while (page := job.output('stdout', offset)) is not None:
+        texts.append(page['text'])
+        offset = page['end']
+        if not page['more']:
+            break
+    assert len(texts) == 2
+    assert not [text for text in texts if _TOKEN[:10] in text or _KEY_LINE in text]

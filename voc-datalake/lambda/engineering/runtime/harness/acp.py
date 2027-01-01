@@ -12,7 +12,8 @@ what it takes from the agent is bounded:
 - **Agent → client requests** go to the caller's ``on_request`` (the harness's permission policy), which answers each
   one at once; a method the harness offers none of (``fs/*``, ``terminal/*``, any other) is answered with JSON-RPC's
   method-not-found, never with an allow.
-- **Frames**: a line over ``MAX_FRAME_BYTES`` is dropped unread (counted); a frame that is not a JSON object is
+- **Frames**: a line over ``MAX_FRAME_BYTES`` characters is dropped, read in pieces of that size and never held
+  whole (counted); a frame that is not a JSON object is
   dropped; a response is taken only for an id this client sent and is still waiting on (anything else is dropped), so
   the agent cannot answer for a request it was never sent.
 - **Timeouts**: every request has a deadline (``wait``), and an agent that goes quiet past it is ``AcpTimeout``,
@@ -27,7 +28,7 @@ import json
 import queue
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import IO, Any, Final
 
@@ -39,10 +40,23 @@ CLIENT_METHODS: Final = frozenset({'initialize', 'session/new', 'session/load', 
 CLIENT_NOTIFICATIONS: Final = frozenset({'session/cancel'})
 #: The capabilities ``initialize`` advertises: no file system and no terminal, so no ``fs/*`` or ``terminal/*`` call.
 CLIENT_CAPABILITIES: Final = {'fs': {'readTextFile': False, 'writeTextFile': False}, 'terminal': False}
-#: The longest frame read (a tool call's whole output may come in one ``session/update``); a longer line is dropped.
+#: The longest frame read, in characters of the decoded stream (a tool call's whole output may come in one
+#: ``session/update``); a longer line is dropped, never held whole.
 MAX_FRAME_BYTES: Final = 4 * 1024 * 1024
 #: JSON-RPC's error codes this client answers with.
 METHOD_NOT_FOUND: Final = -32601
+
+
+def _lines(stdout: IO[str]) -> Iterator[str | None]:
+    """Each line of ``stdout``, read at most ``MAX_FRAME_BYTES`` + 1 characters at a time, so a runaway line costs
+    no more memory than a frame: None for a line over the cap, whose rest is read and dropped."""
+    while line := stdout.readline(MAX_FRAME_BYTES + 1):
+        if len(line) <= MAX_FRAME_BYTES:
+            yield line
+            continue
+        while line and not line.endswith('\n'):
+            line = stdout.readline(MAX_FRAME_BYTES + 1)
+        yield None
 
 
 class AcpError(RuntimeError):
@@ -96,8 +110,8 @@ class AcpClient:
 
     def _read(self, stdout: IO[str]) -> None:
         try:
-            for line in stdout:
-                if len(line) > MAX_FRAME_BYTES:
+            for line in _lines(stdout):
+                if line is None:
                     self.dropped += 1
                     continue
                 try:
