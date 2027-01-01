@@ -94,11 +94,13 @@ export function RunRequests() {
     },
   })
   const waiting = (data ?? []).filter((request) => request.status === 'pending')
-  if (isError) return <p role="alert" className="text-[12px] text-danger">{t('runWorkspace.requests.loadFailed')}</p>
-  if (waiting.length === 0 && decide.data === undefined && decide.error === null) return null
+  // A failed re-read says so above the last list read, which stays: one missed poll never hides a waiting request.
+  const loadFailed = isError && <p role="alert" className="text-[12px] text-danger">{t('runWorkspace.requests.loadFailed')}</p>
+  if (waiting.length === 0 && decide.data === undefined && decide.error === null) return loadFailed || null
   return (
     <section aria-labelledby={headingId} className="card space-y-2 p-3">
       <h2 id={headingId} className="text-sm font-semibold text-text-strong">{t('runWorkspace.requests.title')}</h2>
+      {loadFailed}
       <p className="max-w-prose text-[12px] text-muted">{t('runWorkspace.requests.hint')}</p>
       {waiting.length > 0 && (
         <ul className="space-y-2">

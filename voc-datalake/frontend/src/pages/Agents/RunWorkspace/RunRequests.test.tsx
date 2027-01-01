@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { renderWithQueryClient } from '@test/query-client'
+import { createTestQueryClient, renderWithQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import { RunRequests } from './RunRequests'
@@ -94,5 +94,16 @@ describe('the run requests', () => {
     routeFetchApi({}, { missStatus: 503 })
     renderRequests()
     expect(await screen.findByRole('alert')).toHaveTextContent('The run requests could not be read.')
+  })
+
+  it('keeps the waiting requests listed when a later re-read fails, saying it failed above them', async () => {
+    routeFetchApi({ [LIST]: () => ({ requests: [PENDING] }) })
+    const client = createTestQueryClient()
+    renderWithQueryClient(<MemoryRouter><RunRequests /></MemoryRouter>, client)
+    expect(await screen.findAllByRole('listitem')).toHaveLength(1)
+    routeFetchApi({}, { missStatus: 503 })
+    await client.refetchQueries()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The run requests could not be read.')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 })
