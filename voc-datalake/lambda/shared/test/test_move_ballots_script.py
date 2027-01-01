@@ -11,6 +11,7 @@ import pytest
 
 from shared.test.moto_tables import moto_pk_sk_table, partition_items
 from shared.test.repo_paths import repo_root, scoped_script
+from shared.test.test_remove_orphan_ballots_script import REFUSED_ARGVS, refused_before_any_read
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'projects' / 'move_ballots.py'
@@ -145,12 +146,6 @@ def test_a_workspaces_board_is_moved_alone_and_its_records_name_it(script, table
     assert all(row['sk'].startswith(f'prioritization_ballot#{WS}#moved#') for row in _audit(table))
 
 
-@pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x'],
-                                  ['--all'], ['--all', '--workspace', WS, '--workspaces-table', 't'],
-                                  # (tooling-03) a workspace's deletes need voc-workspaces, for their records' copy
-                                  ['--workspace', WS, '--apply', '--operator', 'ops-role']])
+@pytest.mark.parametrize('argv', [*REFUSED_ARGVS, ['--all'], ['--all', '--workspace', WS, '--workspaces-table', 't']])
 def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
-    monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
-    with pytest.raises(SystemExit) as stopped:
-        script.main(argv)
-    assert stopped.value.code == 2
+    refused_before_any_read(script, argv, monkeypatch)

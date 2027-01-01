@@ -217,15 +217,21 @@ def _erase_from_the_copy(world: dict[str, Any], *, recorded: str | None, share: 
                                                'action': action})
 
 
+def _undone_without_the_address(unroute: Any, world: Any, share: str) -> dict[str, Any]:
+    """The undo kept the erased address out of the review link ``share``: its restored routing row."""
+    answer = _undo(unroute, world)
+    assert answer['status'] == 'ready', answer
+    assert answer['routes']['review-links']['erased_kept_out'] == 1
+    restored = rows_by_key(world['projects'])[f'DOCSHARE#{share}', 'META']
+    assert 'reviewer@example.com' not in str(restored)
+    return restored
+
+
 @pytest.mark.parametrize('recorded', ['done', 'attempt'])
 def test_an_address_erased_from_defaults_copy_is_never_written_back(routes, unroute, world, recorded):
     _routed(routes, world)
     _erase_from_the_copy(world, recorded=recorded)
-    answer = _undo(unroute, world)
-    assert answer['status'] == 'ready', answer
-    assert answer['routes']['review-links']['erased_kept_out'] == 1
-    restored = rows_by_key(world['projects'])[f'DOCSHARE#{SHARE}', 'META']
-    assert 'reviewer@example.com' not in str(restored)
+    restored = _undone_without_the_address(unroute, world, SHARE)
     assert (restored['audience'], restored['revoked'], restored['secret_hash']) == (
         {'mode': 'list', 'emails': []}, True, 'h-link')
     assert 'workspace_id' not in restored   # the deployment's own row again, not a routing row
@@ -240,11 +246,7 @@ def test_an_address_erased_from_defaults_copy_of_a_hashed_link_is_never_written_
         world['projects'].put_item(Item=row)
     _routed(routes, world)
     _erase_from_the_copy(world, recorded='done', share=hashed)
-    answer = _undo(unroute, world)
-    assert answer['status'] == 'ready', answer
-    assert answer['routes']['review-links']['erased_kept_out'] == 1
-    restored = rows_by_key(world['projects'])[f'DOCSHARE#{hashed}', 'META']
-    assert 'reviewer@example.com' not in str(restored)
+    restored = _undone_without_the_address(unroute, world, hashed)
     assert 'workspace_id' not in restored
 
 

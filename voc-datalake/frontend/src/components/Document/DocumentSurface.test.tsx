@@ -174,53 +174,49 @@ describe('DocumentSurface: edit', () => {
       expect.objectContaining({ rev: 3 }), { checked: true, mark: null })
   })
 
-  it('meets a 409 as the conflict, merges the latest version\'s change, and saves on top of the latest', async () => {
+  /** Edit ``stored`` to ``typed``, save into a 409, then open Compare and merge against ``latest``. */
+  async function comparedAfterAConflict(latest: Doc, stored: string, typed: string) {
     const user = userEvent.setup()
-    const latest: Doc = { title: 'Notes', content: 'Intro.\n\nShip on Tuesday.\n\nOwner: Sam.', rev: 2 }
     const save = vi.fn<NonNullable<DocumentAdapter<Doc>['save']>>()
       .mockRejectedValueOnce(new ApiError(409, 'stale'))
       .mockImplementation((draft, on) => Promise.resolve({ ...on, ...draft, rev: on.rev + 1 }))
     renderSurface({
       adapter: adapterOf({ save, load: () => Promise.resolve(latest) }, true, 'plain'), mode: 'edit',
-      stored: { title: 'Notes', content: 'Intro.\n\nShip on Monday.\n\nOwner: Sam.', rev: 1 },
+      stored: { title: 'Notes', content: stored, rev: 1 },
     })
     const field = screen.getByRole('textbox', { name: 'Launch plan' })
     await user.clear(field)
-    await user.type(field, 'Intro.\n\nShip on Monday.\n\nOwner: Alex.')
+    await user.type(field, typed)
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await user.click(await within(await screen.findByRole('alert')).findByRole('button', { name: 'Compare and merge' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Merge into my draft' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    return { user, save }
+  }
 
+  /** Save again: the second save sends ``content`` on top of ``latest``. */
+  async function expectSavedOnTheLatest(user: ReturnType<typeof userEvent.setup>,
+    save: ReturnType<typeof vi.fn<NonNullable<DocumentAdapter<Doc>['save']>>>, latest: Doc, content: string) {
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => { expect(save).toHaveBeenCalledTimes(2) })
-    expect(save).toHaveBeenLastCalledWith({ title: 'Notes', content: 'Intro.\n\nShip on Tuesday.\n\nOwner: Alex.' },
-      latest, { checked: true, mark: null })
+    expect(save).toHaveBeenLastCalledWith({ title: 'Notes', content }, latest, { checked: true, mark: null })
+  }
+
+  it('meets a 409 as the conflict, merges the latest version\'s change, and saves on top of the latest', async () => {
+    const latest: Doc = { title: 'Notes', content: 'Intro.\n\nShip on Tuesday.\n\nOwner: Sam.', rev: 2 }
+    const { user, save } = await comparedAfterAConflict(latest, 'Intro.\n\nShip on Monday.\n\nOwner: Sam.',
+      'Intro.\n\nShip on Monday.\n\nOwner: Alex.')
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Merge into my draft' }))
+    await expectSavedOnTheLatest(user, save, latest, 'Intro.\n\nShip on Tuesday.\n\nOwner: Alex.')
   })
 
   it('keeps Compare and merge open when a ticked change no longer fits, marking it, and takes the rest next', async () => {
-    const user = userEvent.setup()
     const latest: Doc = { title: 'Notes', content: 'Ship on Monday. Really.\n\nKeep.\n\nShip on Tuesday.', rev: 2 }
-    const save = vi.fn<NonNullable<DocumentAdapter<Doc>['save']>>()
-      .mockRejectedValueOnce(new ApiError(409, 'stale'))
-      .mockImplementation((draft, on) => Promise.resolve({ ...on, ...draft, rev: on.rev + 1 }))
-    renderSurface({
-      adapter: adapterOf({ save, load: () => Promise.resolve(latest) }, true, 'plain'), mode: 'edit',
-      stored: { title: 'Notes', content: 'Intro.\n\nKeep.\n\nShip on Monday.', rev: 1 },
-    })
-    const field = screen.getByRole('textbox', { name: 'Launch plan' })
-    await user.clear(field)
-    await user.type(field, 'Intro.\n\nKeep!\n\nShip on Monday.')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(await within(await screen.findByRole('alert')).findByRole('button', { name: 'Compare and merge' }))
+    const { user, save } = await comparedAfterAConflict(latest, 'Intro.\n\nKeep.\n\nShip on Monday.',
+      'Intro.\n\nKeep!\n\nShip on Monday.')
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Merge into my draft' }))
 
     expect(within(screen.getByRole('dialog')).getByRole('group', { name: 'Conflicts with your draft: yours is kept' })).toBeInTheDocument()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Merge into my draft' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-
-    await waitFor(() => { expect(save).toHaveBeenCalledTimes(2) })
-    expect(save).toHaveBeenLastCalledWith({ title: 'Notes', content: 'Ship on Monday. Really.\n\nKeep!\n\nShip on Monday.' },
-      latest, { checked: true, mark: null })
+    await expectSavedOnTheLatest(user, save, latest, 'Ship on Monday. Really.\n\nKeep!\n\nShip on Monday.')
   })
 })

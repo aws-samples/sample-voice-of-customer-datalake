@@ -89,16 +89,21 @@ def test_a_kind_it_does_not_read_is_listed_as_before(aws, worker_context):
     assert original in job['files_needing_review']['keys']
 
 
+def _rewriting_record(aws, run_id: str) -> None:
+    """The run's own record of step 1 (``rewriting``, one row removed), as file_rewrite.py keys it (built here from
+    the run id and the key)."""
+    record = copies.tombstone_key('csv_reviews', f'rewrite#{run_id}#{sha256_hex(UPLOAD)[:32]}')
+    aws['aggregates'].put_item(Item={**record, 'state': file_rewrite.REWRITING, 'rows_removed': 1, 'key': UPLOAD,
+                                     'run_id': run_id})
+
+
 def test_a_repeat_after_the_old_versions_went_finishes_from_the_work_copy(aws):
     """A crash between steps 2 and 3: the file gone, the work copy and the ``rewriting`` record there."""
     _item(aws)
     run_id = 'abcdef012345'
     aws['s3'].put_object(Bucket=BUCKET, Key=file_rewrite.work_key(UPLOAD, run_id),
                          Body=b'id,author,text\n2,Ann,Fine\n', ContentType='text/csv')
-    # the run's own record of step 1, as file_rewrite.py keys it (built here from the run id and the key)
-    record = copies.tombstone_key('csv_reviews', f'rewrite#{run_id}#{sha256_hex(UPLOAD)[:32]}')
-    aws['aggregates'].put_item(Item={**record, 'state': file_rewrite.REWRITING, 'rows_removed': 1, 'key': UPLOAD,
-                                     'run_id': run_id})
+    _rewriting_record(aws, run_id)
     rewriter = file_rewrite.FileRewriter({'mode': 'erase', 'field': 'author', 'run_id': run_id, 'job_id': JOB_ID,
                                           'legal_basis': BASIS}, aws['s3'], BUCKET, aws['aggregates'], 'Pat')
 
@@ -119,9 +124,7 @@ def test_a_repeat_after_the_new_version_was_put_finishes_its_last_step(aws):
     meta = {file_rewrite.REWRITE_RUN_META: run_id}
     for key in (file_rewrite.work_key(UPLOAD, run_id), UPLOAD):
         aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=rewritten, ContentType='text/csv', Metadata=meta)
-    record = copies.tombstone_key('csv_reviews', f'rewrite#{run_id}#{sha256_hex(UPLOAD)[:32]}')
-    aws['aggregates'].put_item(Item={**record, 'state': file_rewrite.REWRITING, 'rows_removed': 1, 'key': UPLOAD,
-                                     'run_id': run_id})
+    _rewriting_record(aws, run_id)
     run = {'mode': 'erase', 'field': 'author', 'run_id': run_id, 'job_id': JOB_ID, 'legal_basis': BASIS}
     rewriter = file_rewrite.FileRewriter(run, aws['s3'], BUCKET, aws['aggregates'], 'Pat')
 

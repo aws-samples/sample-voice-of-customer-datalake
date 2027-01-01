@@ -124,6 +124,15 @@ describe('Participants page', () => {
     expect(screen.queryByRole('button', { name: /new ask/i })).not.toBeInTheDocument()
   })
 
+  /** The page rendered and the list card's ⋯ menu opened: it offers Edit and Delete. */
+  async function expectTheListsMenuOffersEditAndDelete() {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
+    return user
+  }
+
   it('offers a workspace\'s admin outside the deployment\'s admins the list\'s Delete, as the API lets them (frontend-22)', async () => {
     adminFlag.isAdmin = false
     setCurrentWorkspace(ACME)
@@ -131,19 +140,13 @@ describe('Participants page', () => {
     routeFetchApi(participantRoutes({
       'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: false, trial: null, playbook: null } }),
     }), { ignoreQuery: true })
-    const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
+    await expectTheListsMenuOffersEditAndDelete()
   })
 
   it('deletes a list after the confirmation that says its people stay', async () => {
-    const user = userEvent.setup()
     routeFetchApi(participantRoutes({ 'DELETE /participants/lists/lst_staff': () => ({ success: true }) }), { ignoreQuery: true })
-    renderPage()
     // Edit and Delete are in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10).
-    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
+    const user = await expectTheListsMenuOffersEditAndDelete()
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     expect(screen.getByText(/the people on it are kept/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^delete$/i }))

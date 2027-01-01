@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -44,7 +43,7 @@ from typing import Any
 # (so the keys and the writer are the ones the chat routes use).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from operator_common import stack_output
+from operator_common import stack_output, stack_workspaces_table
 from shared.conversations import CONVERSATION_SK_PREFIX, conversant_key, conversation_partition, record_conversant
 from shared.dynamo_paging import iter_query
 from shared.workspace_ids import ACTIVE
@@ -187,21 +186,14 @@ def table_name(args: argparse.Namespace, cloudformation: Any) -> str:
     return stack_output(cloudformation, args.stack, TABLE_OUTPUT, 'pass --conversations-table')
 
 
-#: The core stack's voc-workspaces (lib/stacks/core-stack.ts `createEncryptedTable('WorkspacesTable', …)`): its
-#: logical id is the construct's id and CloudFormation's eight-character hash (as scripts/project_bundle/deployment.py).
-_WORKSPACES_TABLE_ID = re.compile(r'WorkspacesTable[0-9A-F]{8}')
-
-
 def workspaces_table_name(args: argparse.Namespace, cloudformation: Any) -> str:
     """The flag or the environment, else the core stack's WorkspacesTable resource; exits when none names it."""
     if args.workspaces_table:
         return str(args.workspaces_table)
-    for page in cloudformation.get_paginator('list_stack_resources').paginate(StackName=args.stack):
-        for resource in page.get('StackResourceSummaries', []):
-            if (resource.get('ResourceType') == 'AWS::DynamoDB::Table'
-                    and _WORKSPACES_TABLE_ID.fullmatch(str(resource.get('LogicalResourceId', '')))):
-                return str(resource['PhysicalResourceId'])
-    raise SystemExit(f'{args.stack} has no WorkspacesTable: pass --workspaces-table')
+    found = stack_workspaces_table(cloudformation, args.stack)
+    if found is None:
+        raise SystemExit(f'{args.stack} has no WorkspacesTable: pass --workspaces-table')
+    return found
 
 
 def summary(report: Report, apply: bool) -> str:

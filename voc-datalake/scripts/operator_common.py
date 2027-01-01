@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
@@ -115,6 +116,22 @@ def stack_output(cloudformation: Any, stack: str, key: str, hint: str) -> str:
         if output.get('OutputKey') == key and output.get('OutputValue'):
             return str(output['OutputValue'])
     raise SystemExit(f'{stack} has no {key} output; {hint}')
+
+
+#: The core stack's voc-workspaces (lib/stacks/core-stack.ts `createEncryptedTable('WorkspacesTable', …)`): its
+#: logical id is the construct's id and CloudFormation's eight-character hash. It has no stack output.
+_WORKSPACES_TABLE_ID = re.compile(r'WorkspacesTable[0-9A-F]{8}')
+
+
+def stack_workspaces_table(cloudformation: Any, stack: str) -> str | None:
+    """The physical name of *stack*'s voc-workspaces table (read with ``list_stack_resources`` on the
+    *cloudformation* client); None when the stack has none."""
+    for page in cloudformation.get_paginator('list_stack_resources').paginate(StackName=stack):
+        for resource in page.get('StackResourceSummaries', []):
+            if (resource.get('ResourceType') == 'AWS::DynamoDB::Table'
+                    and _WORKSPACES_TABLE_ID.fullmatch(str(resource.get('LogicalResourceId', '')))):
+                return str(resource['PhysicalResourceId'])
+    return None
 
 
 def function_configs(lambda_client: Any, names: Iterable[str]) -> Iterator[tuple[str, dict[str, Any], dict[str, Any]]]:

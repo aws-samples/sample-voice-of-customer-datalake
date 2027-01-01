@@ -65,20 +65,23 @@ describe('the approved docs\' preview', () => {
 })
 
 describe('the publish', () => {
-  it('sends the preview\'s digest, and says the pull request is ready for review and only a person merges it', async () => {
-    const sheet = await renderSheet({ [`POST ${PUBLISH}`]: () => ({ pr: { url: 'https://github.com/o/r/pull/41', number: 41,
+  /** Publish, the host answering pull request #41 at ``url``: the sheet, once it says the pull request opened. */
+  async function publishedAt(url: string) {
+    const sheet = await renderSheet({ [`POST ${PUBLISH}`]: () => ({ pr: { url, number: 41,
       branch: 'voc-agent/docs-knowledge-v3' }, kind: 'knowledge', version: 3, digest: DIGEST, draft: false }) })
     await publish(sheet)
     expect(await within(sheet).findByRole('status')).toHaveTextContent('Pull request #41 opened, ready for review.')
+    return sheet
+  }
+
+  it('sends the preview\'s digest, and says the pull request is ready for review and only a person merges it', async () => {
+    const sheet = await publishedAt('https://github.com/o/r/pull/41')
     expect(within(sheet).getByText('Only a person merges it, on the host.')).toBeInTheDocument()
     expect(sentFetchApiBody(PUBLISH, 'POST')).toStrictEqual({ kind: 'knowledge', digest: DIGEST })
   })
 
   it('names no link for a pull request whose address is no https URL (frontend-14)', async () => {
-    const sheet = await renderSheet({ [`POST ${PUBLISH}`]: () => ({ pr: { url: 'javascript:alert(1)', number: 41,
-      branch: 'voc-agent/docs-knowledge-v3' }, kind: 'knowledge', version: 3, digest: DIGEST, draft: false }) })
-    await publish(sheet)
-    expect(await within(sheet).findByRole('status')).toHaveTextContent('Pull request #41 opened, ready for review.')
+    const sheet = await publishedAt('javascript:alert(1)')
     expect(within(sheet).queryByRole('link')).toBeNull()
   })
 

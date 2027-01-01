@@ -8,9 +8,10 @@ own credential chain (`AWS_PROFILE`, env vars, SSO) decides who runs it.
 from __future__ import annotations
 
 import argparse
-import re
 from dataclasses import dataclass
 from typing import Any
+
+from operator_common import stack_workspaces_table
 
 CORE_STACK = 'VocCoreStack'
 API_STACK = 'VocApiStack'
@@ -75,21 +76,13 @@ def resolve(session: Any, prefix: str) -> Deployment:
     )
 
 
-#: The core stack's voc-workspaces (lib/stacks/core-stack.ts `createEncryptedTable('WorkspacesTable', …)`): its logical id
-#: is the construct's id and CloudFormation's eight-character hash, exactly.
-_WORKSPACES_TABLE_ID = re.compile(r'WorkspacesTable[0-9A-F]{8}')
-
-
 def workspaces_table_name(session: Any, prefix: str) -> str:
     """The physical name of the core stack's voc-workspaces table (CloudFormation `ListStackResources`)."""
     core = stack_name(prefix, CORE_STACK)
-    pages = session.client('cloudformation').get_paginator('list_stack_resources').paginate(StackName=core)
-    for page in pages:
-        for resource in page.get('StackResourceSummaries', []):
-            if (resource.get('ResourceType') == 'AWS::DynamoDB::Table'
-                    and _WORKSPACES_TABLE_ID.fullmatch(str(resource.get('LogicalResourceId', '')))):
-                return str(resource['PhysicalResourceId'])
-    raise SystemExit(f'{core} has no WorkspacesTable; is this the right --prefix / --region?')
+    found = stack_workspaces_table(session.client('cloudformation'), core)
+    if found is None:
+        raise SystemExit(f'{core} has no WorkspacesTable; is this the right --prefix / --region?')
+    return found
 
 
 def session_for(region: str) -> Any:

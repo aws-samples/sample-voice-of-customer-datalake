@@ -23,7 +23,7 @@ from shared.subcategory_scope import (
 from shared.timestamps import now_iso
 
 if TYPE_CHECKING:
-    from mypy_boto3_dynamodb.type_defs import ProjectionTypeDef
+    from mypy_boto3_dynamodb.type_defs import GlobalSecondaryIndexTypeDef, ProjectionTypeDef
 
 LATE = {'category': 'delivery', 'name': 'late'}
 LOST = {'category': 'delivery', 'name': 'lost'}
@@ -105,18 +105,19 @@ class TestAJobReadOnAProjectingTable:
         with moto.mock_aws():
             full: ProjectionTypeDef = {'ProjectionType': 'ALL'}
             names = ('pk', 'sk', 'gsi1pk', 'gsi1sk', 'gsi2pk', 'gsi2sk', 'gsi4pk')
+            ranged: list[GlobalSecondaryIndexTypeDef] = [
+                {'IndexName': f'gsi{n}-{label}', 'Projection': full, 'KeySchema': [
+                    {'AttributeName': f'gsi{n}pk', 'KeyType': 'HASH'},
+                    {'AttributeName': f'gsi{n}sk', 'KeyType': 'RANGE'}]}
+                for n, label in ((1, 'by-date'), (2, 'by-category'))
+            ]
+            by_id: GlobalSecondaryIndexTypeDef = {'IndexName': 'gsi4-by-feedback-id', 'Projection': full,
+                                                  'KeySchema': [{'AttributeName': 'gsi4pk', 'KeyType': 'HASH'}]}
             created = boto3.resource('dynamodb', region_name='us-east-1').create_table(
                 TableName='feedback', BillingMode='PAY_PER_REQUEST',
                 KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
                 AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'} for name in names],
-                GlobalSecondaryIndexes=[
-                    {'IndexName': 'gsi1-by-date', 'Projection': full, 'KeySchema': [
-                        {'AttributeName': 'gsi1pk', 'KeyType': 'HASH'}, {'AttributeName': 'gsi1sk', 'KeyType': 'RANGE'}]},
-                    {'IndexName': 'gsi2-by-category', 'Projection': full, 'KeySchema': [
-                        {'AttributeName': 'gsi2pk', 'KeyType': 'HASH'}, {'AttributeName': 'gsi2sk', 'KeyType': 'RANGE'}]},
-                    {'IndexName': 'gsi4-by-feedback-id', 'Projection': full,
-                     'KeySchema': [{'AttributeName': 'gsi4pk', 'KeyType': 'HASH'}]},
-                ])
+                GlobalSecondaryIndexes=[*ranged, by_id])
             at = now_iso()
             day = at[:10]
             for word, subcategory in (('late-one', 'late'), ('lost-one', 'lost')):

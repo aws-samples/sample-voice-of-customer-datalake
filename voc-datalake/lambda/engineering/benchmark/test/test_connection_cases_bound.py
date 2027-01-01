@@ -12,6 +12,7 @@ from moto import mock_aws
 from engineering.benchmark import connection_cases
 from engineering.benchmark.connection_cases import CaseRefused, CaseStore
 from engineering.benchmark.test.test_benchmark_exchange import own_case
+from shared.test.moto_tables import create_pk_sk_table
 
 TABLE = 'voc-engineering-test'
 WS = 'default'
@@ -23,11 +24,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[CaseStore]:
     monkeypatch.setattr(connection_cases, 'MAX_CASE_IDS', 3)
     with mock_aws():
         client = boto3.client('dynamodb', region_name='us-east-1')
-        client.create_table(TableName=TABLE, BillingMode='PAY_PER_REQUEST',
-                            AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                                                  {'AttributeName': 'sk', 'AttributeType': 'S'}],
-                            KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'},
-                                       {'AttributeName': 'sk', 'KeyType': 'RANGE'}])
+        create_pk_sk_table(TABLE)
         yield CaseStore(client, TABLE, now=lambda: '2026-12-01T09:00:00Z')
 
 

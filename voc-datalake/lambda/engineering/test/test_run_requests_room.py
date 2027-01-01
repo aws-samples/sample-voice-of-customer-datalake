@@ -24,6 +24,7 @@ from engineering.run_requests import (
     RunRequests,
 )
 from shared.status_words import PENDING
+from shared.test.moto_tables import create_pk_sk_table
 
 TABLE = 'voc-engineering-test'
 NOW = datetime(2026, 12, 1, 9, tzinfo=UTC)
@@ -35,11 +36,7 @@ CLOCK: list[datetime] = [NOW]
 def requests() -> Iterator[RunRequests]:
     with mock_aws():
         client = boto3.client('dynamodb', region_name='us-east-1')
-        client.create_table(TableName=TABLE, BillingMode='PAY_PER_REQUEST',
-                            AttributeDefinitions=[{'AttributeName': 'pk', 'AttributeType': 'S'},
-                                                  {'AttributeName': 'sk', 'AttributeType': 'S'}],
-                            KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'},
-                                       {'AttributeName': 'sk', 'KeyType': 'RANGE'}])
+        create_pk_sk_table(TABLE)
         CLOCK[:] = [NOW]
         yield RunRequests(client, TABLE, now=lambda: CLOCK[0])
 

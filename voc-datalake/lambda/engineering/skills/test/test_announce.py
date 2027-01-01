@@ -15,7 +15,7 @@ from engineering.bus.senders import judge
 from engineering.knowledge.store import Actor
 from engineering.skills.announce import NO_BUS, NO_RUN, NOT_A_PARTY, NOT_REACHED, UNREAD_RUN, say_decision
 from engineering.skills.model import Reason, SkillContent, SkillError
-from engineering.skills.store import Change, SkillStore, SkillVersion
+from engineering.skills.store import Announcement, Change, SkillStore, SkillVersion
 from engineering.skills.test.fixtures import RUN, content, stricter
 
 WS = 'default'
@@ -70,13 +70,19 @@ def test_an_acceptance_of_a_version_a_run_made_is_said_to_that_run_as_the_person
     assert again.sent[0].event_id == message.event_id   # (made from the change: a second publish is a redelivery)
 
 
-def test_a_rollback_is_said_to_the_run_of_the_version_it_replaced(store: SkillStore) -> None:
+def _rolled_back(store: SkillStore) -> tuple[Change, Announcement]:
+    """Two accepted versions, then a rollback to the first: the rollback and its announcement."""
     _accepted(store, WHY)
     _accepted(store, NO_GO, stricter())
     rolled = store.roll_back_to(WS, CONN, 'fixer', 1, ADMIN, 'The stricter rule doubled the run time.')
     assert rolled.announcement is not None
+    return rolled, rolled.announcement
+
+
+def test_a_rollback_is_said_to_the_run_of_the_version_it_replaced(store: SkillStore) -> None:
+    rolled, announcement = _rolled_back(store)
     bus = Bus()
-    said = say_decision(bus, rolled.announcement, rolled.version, by='admin-sub-1', version_of=_version_of(store))
+    said = say_decision(bus, announcement, rolled.version, by='admin-sub-1', version_of=_version_of(store))
     assert (said.published, said.run_id, bus.sent[0].type) == (True, RUN, 'skill.rolled_back')
 
 
@@ -87,16 +93,13 @@ def test_a_rollback_whose_replaced_version_cannot_be_read_is_a_reason_never_an_e
         store: SkillStore, error: Exception) -> None:
     """(8.00.00 review, engineering-18) The rollback is committed before it is said: a throttled or unparsable read
     of the version it replaced is a reason on the answer, never a 5xx that a retry would meet as a 409."""
-    _accepted(store, WHY)
-    _accepted(store, NO_GO, stricter())
-    rolled = store.roll_back_to(WS, CONN, 'fixer', 1, ADMIN, 'The stricter rule doubled the run time.')
-    assert rolled.announcement is not None
+    rolled, announcement = _rolled_back(store)
 
     def unread(_connection: str, _number: int) -> SkillVersion:
         raise error
 
     bus = Bus()
-    said = say_decision(bus, rolled.announcement, rolled.version, by='admin-sub-1', version_of=unread)
+    said = say_decision(bus, announcement, rolled.version, by='admin-sub-1', version_of=unread)
     assert (said.published, said.reason, bus.sent) == (False, UNREAD_RUN, [])
 
 

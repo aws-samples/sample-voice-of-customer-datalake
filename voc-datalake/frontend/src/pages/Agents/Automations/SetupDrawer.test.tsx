@@ -127,11 +127,16 @@ describe('SetupDrawer', () => {
       .toStrictEqual({ engineering: { connection: 'storefront', language: 'python', feedback_type: 'bug' } })
   })
 
+  /** The automation's save and its enable, both answered. */
+  const SAVED_AND_ENABLED = {
+    [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }),
+    [`POST /agents/${AGENT}/enable`]: () => ({ agent: agentOf({ enabled: true }) }),
+  }
+
   it('saves a changed budget as this automation\'s own edit of its flow (agent_id), so its own use needs no confirmation', async () => {
     routes({
       'PUT /workflows/wf_1': () => flowAt(4, 80),
-      [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }),
-      [`POST /agents/${AGENT}/enable`]: () => ({ agent: agentOf({ enabled: true }) }),
+      ...SAVED_AND_ENABLED,
     })
     const { onSaved } = renderDrawer()
     await setBudgetAndSave('80')
@@ -149,8 +154,7 @@ describe('SetupDrawer', () => {
   it('saves and enables once nothing holds it: the budget it sets itself never does', async () => {
     routes({
       [previewOf('storefront')]: () => ({ checks: [...PASSING, check('budget', 'fail')] }),
-      [`PUT /agents/${AGENT}`]: () => ({ agent: agentOf() }),
-      [`POST /agents/${AGENT}/enable`]: () => ({ agent: agentOf({ enabled: true }) }),
+      ...SAVED_AND_ENABLED,
     })
     const { onSaved } = renderDrawer()
     await userEvent.click(await screen.findByRole('button', { name: 'Save and enable' }))

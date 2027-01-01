@@ -124,14 +124,24 @@ def test_once_the_move_is_done_the_board_s_partition_holds_no_ballot_it_reads(sc
     assert (sweep.rows, sweep.ballots, sweep.orphans) == (1, 0, [])
 
 
-@pytest.mark.parametrize('argv', [['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x'],
-                                  # (tooling-03) a workspace's deletes need voc-workspaces, for their records' copy
-                                  ['--workspace', WS, '--apply', '--operator', 'ops-role']])
-def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
+#: The command lines both ballot scripts refuse before any read (test_move_ballots_script.py adds its own).
+REFUSED_ARGVS: list[list[str]] = [
+    ['--apply'], ['--apply', '--operator', 'a@example.com'], ['--workspace', 'ws/x'],
+    # (tooling-03) a workspace's deletes need voc-workspaces, for their records' copy
+    ['--workspace', WS, '--apply', '--operator', 'ops-role']]
+
+
+def refused_before_any_read(script: Any, argv: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """``argv`` stops the script with exit code 2 (no voc-workspaces named by the environment either)."""
     monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
     with pytest.raises(SystemExit) as stopped:
         script.main(argv)
     assert stopped.value.code == 2
+
+
+@pytest.mark.parametrize('argv', REFUSED_ARGVS)
+def test_the_command_line_refuses_before_any_read(script, argv, monkeypatch):
+    refused_before_any_read(script, argv, monkeypatch)
 
 
 def test_a_named_voc_workspaces_is_where_a_workspaces_records_are_copied(script, monkeypatch):

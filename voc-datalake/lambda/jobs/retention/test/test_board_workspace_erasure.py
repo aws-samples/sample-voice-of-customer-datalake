@@ -154,18 +154,27 @@ def test_a_completed_jobs_secret_is_gone_and_was_never_anywhere_else(aws, worker
         assert 'rekey_key' not in json.dumps(written, default=str)
 
 
+def _seeded_erasure(aws: Any, secret: bytes) -> tuple[Any, str, dict[str, Any]]:
+    """The deployment's request with the address's +1 on it, and an email erasure run keyed by ``secret``: the board
+    table, the +1's old id and the run."""
+    from jobs.retention import runs
+
+    table = aws['feature_requests']
+    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
+    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
+           'rekey_key': secret.hex()}
+    return table, old_id, run
+
+
 def _crash_then_again(aws: Any, secret: bytes, clock: Any = None) -> str:
     """One +1 of the erased address, erased by a job whose first ``rekey`` raises (a crash before its transaction),
     then the same page read again with the SAME run (a resumed invocation); ``clock`` stands in for ``now_iso`` when
     given. The +1's old id."""
     from unittest.mock import patch
 
-    from jobs.retention import boards, boards_rekey, runs
+    from jobs.retention import boards, boards_rekey
 
-    table = aws['feature_requests']
-    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
-    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
-           'rekey_key': secret.hex()}
+    table, old_id, run = _seeded_erasure(aws, secret)
     eraser = boards.BoardEraser(run, {'feature_requests': table, 'aggregates': aws['aggregates']}, None, '', ADDRESS)
     row = table.get_item(Key=support_key(REQUEST, old_id))['Item']
     real, calls = boards_rekey.rekey, []
@@ -358,13 +367,10 @@ def test_a_rerun_meeting_its_first_rekey_after_the_person_gave_the_plus_one_agai
     """8.00.00 review (retention-01): the job's first run re-keyed the +1 to its id; the person then +1s again (the same
     address-derived old id comes back); the rerun (the same secret) finds its first re-key at that id: it re-keys the
     new +1 to an id of its own instead of failing ``SupportKeptChanging``, and no row keeps the address."""
-    from jobs.retention import boards, runs
+    from jobs.retention import boards
 
     secret = bytes.fromhex('6e' * 32)
-    table = aws['feature_requests']
-    old_id = _seed(table, None, reporter=OTHER, supporter=ADDRESS)
-    run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
-           'rekey_key': secret.hex()}
+    table, old_id, run = _seeded_erasure(aws, secret)
     tables = {'feature_requests': table, 'aggregates': aws['aggregates']}
     boards.BoardEraser(run, tables, None, '', ADDRESS).erase(table.get_item(Key=support_key(REQUEST, old_id))['Item'])
     again = {**support_key(REQUEST, old_id), 'support_id': old_id, 'request_id': REQUEST, 'email': ADDRESS,

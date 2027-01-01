@@ -301,22 +301,24 @@ describe('a rail the page hid (View → Comments)', () => {
     await waitFor(() => expect(registry.get('voc-comment')?.ranges.map(String)).toStrictEqual(['two weeks']))
   })
 
-  it('asks the page to show it again when a comment is started, or a thread asked for', () => {
+  /** The rail hidden, a quote selected and a comment started on it. */
+  function commentingWithTheRailHidden() {
     const onReveal = vi.fn()
     const handle: { current: CommentedDocumentHandle | null } = { current: null }
     render(<Harness onRevealRail={onReveal} onHandle={(value) => { handle.current = value }} />)
     selectQuote()
     act(() => { handle.current?.commentOnSelection() })
+    return { onReveal, handle }
+  }
+
+  it('asks the page to show it again when a comment is started, or a thread asked for', () => {
+    const { onReveal, handle } = commentingWithTheRailHidden()
     act(() => { handle.current?.showThread('c1') })
     expect(onReveal).toHaveBeenCalledTimes(2)
   })
 
   it('asks for it back when a second comment is refused for the draft held in it, so the reason shows (frontend-08)', () => {
-    const onReveal = vi.fn()
-    const handle: { current: CommentedDocumentHandle | null } = { current: null }
-    render(<Harness onRevealRail={onReveal} onHandle={(value) => { handle.current = value }} />)
-    selectQuote()
-    act(() => { handle.current?.commentOnSelection() })
+    const { onReveal, handle } = commentingWithTheRailHidden()
     fireEvent.change(screen.getByLabelText('Add a comment'), { target: { value: 'How long?' } })
     onReveal.mockClear()
     selectRange(0, 9)

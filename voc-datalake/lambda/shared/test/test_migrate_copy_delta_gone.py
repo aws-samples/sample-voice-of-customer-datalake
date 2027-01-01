@@ -882,11 +882,18 @@ def _throttled_delete(_table: str, _copy: Any) -> bool:
     raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'DeleteItem')
 
 
-def test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_and_confirms(script, deployment):
+def _stopped_before_the_delete(script: Any, deployment: Any) -> Any:
+    """A gone conversation whose delete is throttled: the run stops with its tombstone pending. The store, to run
+    again."""
     _gone(deployment, 'voc-conversations', CONVERSATION)
     store = deployment.store
     assert _run(script, dataclasses.replace(store, delete_copy=_throttled_delete))['status'] == 'error'
     assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
+    return store
+
+
+def test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_and_confirms(script, deployment):
+    store = _stopped_before_the_delete(script, deployment)
     report = _run(script, store)
     assert report['deleted'] == {'conversations': 1}
     assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') not in rows_by_key(deployment.tables['voc-conversations'])
@@ -896,10 +903,7 @@ def test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_a
 def test_a_pending_tombstone_whose_source_came_back_is_removed_never_confirmed(script, deployment):
     """8.00.00 review (workspace-07): a stop before the delete leaves a pending tombstone; an operator restores the
     source before the rerun. The copy is kept, so its tombstone is removed, never confirmed as a delete (D5)."""
-    _gone(deployment, 'voc-conversations', CONVERSATION)
-    store = deployment.store
-    assert _run(script, dataclasses.replace(store, delete_copy=_throttled_delete))['status'] == 'error'
-    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
+    store = _stopped_before_the_delete(script, deployment)
     deployment.tables['voc-conversations'].put_item(Item={**CONVERSATION, 'text': 'source'})
 
     report = _run(script, store)
