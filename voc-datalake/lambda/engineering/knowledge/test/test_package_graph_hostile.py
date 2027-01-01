@@ -14,6 +14,7 @@ from engineering.knowledge.package_graph import _go, _maven
 from engineering.knowledge.workspaces import MAX_MANIFEST_BYTES
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize(('read', 'text'), [
     (_go, 'a.' * (MAX_MANIFEST_BYTES // 2)),
     (_go, ('require ' + 'a.' * 400 + '\n') * (MAX_MANIFEST_BYTES // 810)),

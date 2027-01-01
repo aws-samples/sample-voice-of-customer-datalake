@@ -10,6 +10,7 @@ import pytest
 from engineering.knowledge.globs import Glob
 
 
+@pytest.mark.timing
 @pytest.mark.parametrize('pattern', ['*a*a*a*a*a*a*a*a*a*a*a*b', '/'.join(['**'] * 40) + '/b', '**a**a**a**a**b'])
 def test_a_hostile_pattern_is_matched_in_time(pattern: str) -> None:
     started = time.monotonic()
