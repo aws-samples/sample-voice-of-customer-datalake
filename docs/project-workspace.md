@@ -730,6 +730,18 @@ one review.
   invented words never read as a real customer's. A mark already there is not added again.
 - The counts go on the document's `methodology` block, `quotes: {checked, verbatim, illustrative}`; the chain's
   stored step texts (`analysis`) are checked the same way but not counted (a PR/FAQ's sections repeat its text).
+- Not read as quotations: a passage in code (a fenced block, an inline `code` span: a JSON example or an error
+  string), and a UI label named as one by the English words right beside its marks (`tap "…"`, `clicked on "…"`,
+  `a button labelled "…"`, `the "…" button`, `tab`, `link`, `menu`, `toggle`, `checkbox`, `dropdown`;
+  `lambda/shared/quote_exemptions.py`). Those words make the passage the name of something on a screen, so a quote
+  reported as someone's words (`said`, `wrote`, `reads`, `told the press`, `a review titled`) is never exempted. Any
+  other label of six words or more in quotation marks (`select "…"`, the `"…" screen`, a label in another language)
+  is still read, and marked illustrative when no review holds it.
+- **Revise from comments** checks the quotations its changes write the same way, against the reviews its prompt
+  held; a quotation the revised version already held keeps its mark or citation, and an applied version counts
+  `quotes: {checked, verbatim, illustrative, carried}` ([document-review.md → Revise from comments](document-review.md#revise-from-comments)).
+  The document row stores no language, so a revision's mark is in the language of the marks the version already
+  holds (English when it holds none).
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,

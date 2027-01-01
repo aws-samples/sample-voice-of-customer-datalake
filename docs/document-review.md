@@ -98,6 +98,15 @@ with AI. Please retry.", as on every AI-writing route), never a quiet `recommend
 (assist jobs are claimed once and never retried); its version is written under the pass's own
 allocation id (`revise_id`), so the write itself is idempotent.
 
+**Its quotations are checked** (8.00.00) as a generated document's are ([project-workspace.md → Lineage](project-workspace.md),
+`lambda/shared/document_quotes.py`). A quotation a change writes is compared with the reviews the pass's prompt held
+(a review left out for the budget, or withheld as instruction-shaped, is no evidence): found word for word, it gets
+that review's `[fb:<id>]`; otherwise it is marked `(illustrative quote)`, so with no reviews in the prompt every new
+quotation is marked. A quotation the revised version already held (the same words) is that version's, not the pass's:
+it keeps its mark or the citation that followed it, restored when a change dropped them. A proposal's changes carry
+the marks, so the canvas shows them before the person saves; an applied version's `methodology` block (when the
+revised version has one) records `quotes: {checked, verbatim, illustrative, carried}`.
+
 The job's `result`:
 
 ```
