@@ -19,12 +19,17 @@ const APP_VERSION_ENV = 'APP_VERSION';
 const AGGREGATES_TABLE_ENV = 'AGGREGATES_TABLE';
 
 /** The names of the variables a function was built with: ``lambda.Function`` keeps them in a private map (``keys()``)
- *  until synth, and offers no public reader. */
+ *  until synth, and offers no public reader. Throws at synth when that member is not there as read (an aws-cdk-lib
+ *  that changed it): an empty answer would set ``APP_VERSION`` nowhere, and the upgrade step would wait for good. */
 function variableNames(fn: lambda.Function): readonly string[] {
   const env: unknown = Reflect.get(fn, 'environment');
   const keys: unknown = typeof env === 'object' && env !== null ? Reflect.get(env, 'keys') : undefined;
   const names: unknown = typeof keys === 'function' ? Reflect.apply(keys, env, []) : undefined;
-  return isIterable(names) ? Array.from(names).filter((name): name is string => typeof name === 'string') : [];
+  if (!isIterable(names)) {
+    throw new Error(`app-version-env: cannot read the environment of ${fn.node.path} (aws-cdk-lib's lambda.Function `
+      + 'no longer keeps a private `environment` map): APP_VERSION would be set on no function');
+  }
+  return Array.from(names).filter((name): name is string => typeof name === 'string');
 }
 
 function isIterable(value: unknown): value is Iterable<unknown> {

@@ -15,7 +15,7 @@ import {
   CLAUDE_INVOKE_ACTIONS, claudeModelStatementsFor, type ClaudeInvokeVariant, grantClaudeModels,
   MODELS_PER_POLICY,
 } from './claude-model-grant';
-import { ALLOWED_MODEL_IDS, toFoundationModelId } from './model-allowlist';
+import { ALLOWED_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS, toFoundationModelId } from './model-allowlist';
 
 const ACCOUNT = '111111111111';
 const MANAGED_POLICY_LIMIT = 6_144;
@@ -206,5 +206,28 @@ describe('claudeModelStatementsFor (8.00.00: a caller that pins its models, voc-
   it('builds the eu. shape under -c inferenceScope=eu, and refuses a model off the allowlist', () => {
     expect(statementsIn('eu-central-1', { inferenceScope: 'eu' })).toContain('inference-profile/eu.anthropic.claude-haiku-5-5"');
     expect(() => statementsIn('us-east-1', {}, ['global.anthropic.claude-fable-5-2'])).toThrow(/not an allowlisted Claude model/);
+  });
+});
+
+describe('the shared agent-model policy', () => {
+  const lambdaRole = (stack: cdk.Stack, id: string): iam.Role =>
+    new iam.Role(stack, id, { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+  const agentModels = DEFAULT_PRICED_AGENT_MODEL_IDS;
+
+  it('is made once per stack and variant, and shared by every role granted the same models', () => {
+    const stack = new cdk.Stack(new cdk.App(), 'Agents', { env: { account: ACCOUNT, region: 'us-east-1' } });
+    const first = grantClaudeModels(lambdaRole(stack, 'RoleA'), 'stream', { agentModels }).at(-1)
+    const second = grantClaudeModels(lambdaRole(stack, 'RoleB'), 'stream', { agentModels: [...agentModels, ...agentModels] })
+      .at(-1)
+    expect([first?.node.id, second]).toStrictEqual(['ClaudeAgentModelsInvokeStreamPolicy', first]);
+  });
+
+  it('refuses at synth a policy of its id not made for these models, never granting another list silently', () => {
+    const stack = new cdk.Stack(new cdk.App(), 'Agents', { env: { account: ACCOUNT, region: 'us-east-1' } });
+    new iam.ManagedPolicy(stack, 'ClaudeAgentModelsInvokePolicy', {
+      statements: [new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['*'] })],
+    });
+    expect(() => grantClaudeModels(lambdaRole(stack, 'RoleA'), 'invoke', { agentModels }))
+      .toThrow(/was not made for the agent models/);
   });
 });

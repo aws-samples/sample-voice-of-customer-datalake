@@ -148,6 +148,9 @@ const AGENT_POLICY_ID: Readonly<Record<ClaudeInvokeVariant, string>> = {
   invoke: 'ClaudeAgentModelsInvokePolicy',
   stream: 'ClaudeAgentModelsInvokeStreamPolicy',
 };
+/** The model ids each stack's shared agent-model policy was made for: a later grant in the stack reuses it by id, so
+ *  one naming other models would silently get the first caller's (a superset left ungranted, denied at run time). */
+const AGENT_POLICY_MODELS = new WeakMap<iam.ManagedPolicy, string>();
 
 /** The stack's shared policy for the agents-only models `ids`, made on first use; none when the app's inference scope
  *  has no profile for them (eu) or `ids` is empty. (8.00.00) `stream` too: the native harness's calls stream. */
@@ -157,13 +160,23 @@ function stackAgentModelPolicies(scope: IConstruct, variant: ClaudeInvokeVariant
   const models = stackAgentModelArns(stack, ids);
   if (models.length === 0) return [];
   const id = AGENT_POLICY_ID[variant];
+  // (the models the ids name, in the allowlist's order: an id naming no agent model grants nothing either way)
+  const wanted = JSON.stringify(models.map((model) => model.profile));
   const existing = stack.node.tryFindChild(id);
-  if (existing instanceof iam.ManagedPolicy) return [existing];
+  if (existing instanceof iam.ManagedPolicy) {
+    if (AGENT_POLICY_MODELS.get(existing) !== wanted) {
+      throw new Error(`${stack.node.path}/${id} was not made for the agent models ${wanted}: every engineering role `
+        + 'of a stack takes the same list (agentModelsOf)');
+    }
+    return [existing];
+  }
   const actions = CLAUDE_INVOKE_ACTIONS[variant];
-  return [new iam.ManagedPolicy(stack, id, {
+  const policy = new iam.ManagedPolicy(stack, id, {
     description: `bedrock ${actions.join(', ')} on the engineering agents' own Claude models`,
     statements: claudeModelStatements(models, actions, 'AgentClaude'),
-  })];
+  });
+  AGENT_POLICY_MODELS.set(policy, wanted);
+  return [policy];
 }
 
 /**
