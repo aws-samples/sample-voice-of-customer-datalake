@@ -108,6 +108,7 @@ from shared.problem_aggregation import PROBLEM_READ, SlimRead, aggregate_problem
 from shared.response_cache import memoized_route, request_versions
 from shared.review_date_index import index_ready, read_review_window
 from shared.scoped_query import SortRange, query_partition
+from shared.source_erasure import counted_sources
 from shared.time_budget import ROW_CAP_PARTIAL_REASON, WalkBudget, budgeted_days
 from shared.urgent_pages import URGENCY_KEY_FIELDS, UrgentPage, read_urgent_page
 from shared.usefulness import USEFULNESS_FIELD
@@ -349,7 +350,7 @@ def _query_partition(
     last_key = None
     has_more = False
     row_filter = scope_query.combine(
-        any_of('source_platform', sources), scope_query.scope_filter(scope), row_condition)
+        any_of('source_platform', sources), _scope_filter(scope), row_condition)
     max_scanned = read.max_scanned_per_partition if read else MAX_SCANNED_PER_PARTITION
     while True:
         kwargs: dict[str, Any] = {
@@ -499,7 +500,7 @@ def _review_index_rows(
     """
     if date_basis != DATE_BASIS_REVIEW or not index_ready(_ws_scope()):
         return None
-    if scope_query.combine(extra.source_condition(), extra.row_condition(), scope_query.scope_filter(scope)):
+    if scope_query.combine(extra.source_condition(), extra.row_condition(), _scope_filter(scope)):
         return None
     projected = _read_with_filters(read, extra)
     return read_review_window(
@@ -522,6 +523,35 @@ def _caller_scope() -> CategoryScope:
     return scope
 
 
+def _scope_filter(scope: CategoryScope | None) -> ConditionBase | None:
+    """``scope`` as the item walks' DynamoDB filter (shared/category_scope_query.py), an explicit source grant included.
+
+    A grant admits a stored name by its key too, so it is pushed down with the request's workspace's counted sources
+    (``METRIC#daily_source#<name>`` keys, one keys-only read per scope per ``KNOWN_SOURCES_TTL_SECONDS`` per warm
+    container, ``shared.source_erasure.counted_sources``): the walk's cap then counts only rows the caller may see.
+    Without that read (it failed) the grant is not pushed down and ``filter_items`` alone applies it, as before.
+    """
+    if scope is None or not scope.source_allow:
+        return scope_query.scope_filter(scope)
+    return scope_query.scope_filter(scope, _request_source_names())
+
+
+def _request_source_names() -> frozenset[str] | None:
+    """The request's workspace's counted sources, read once per request (a day walk asks per day); None when unread."""
+    # (kept on the resolver context, which Powertools clears after every `resolve`, like `_caller_scope`'s)
+    if 'counted_source_names' in app.context:
+        cached = app.context['counted_source_names']
+        return cached if isinstance(cached, frozenset) else None
+    names: frozenset[str] | None
+    try:
+        names = counted_sources(_aggregates_table(), _ws_scope())
+    except (BotoCoreError, ClientError, ConfigurationError) as error:
+        logger.warning('Counted sources unread; the source grant is applied after the read', extra={'error': str(error)})
+        names = None
+    app.append_context(counted_source_names=names)
+    return names
+
+
 def _channel_rows(
     days: int, extra: ItemFilters, scope: CategoryScope | None,
 ) -> tuple[list[dict[str, Any]], bool] | None:
@@ -536,7 +566,7 @@ def _channel_rows(
         return None
     if scope is not None and scope_query.admits_nothing(scope):
         return [], False
-    row_filter = scope_query.combine(extra.source_condition(), scope_query.scope_filter(scope))
+    row_filter = scope_query.combine(extra.source_condition(), _scope_filter(scope))
     try:
         return walk_channel(
             _feedback_table(), extra.channel, _window_cutoff(days), _walk_budget(), row_filter=row_filter,

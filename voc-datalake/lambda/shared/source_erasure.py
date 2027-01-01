@@ -57,6 +57,7 @@ __all__ = [
     'SourceLocked',
     'acquire_source_lock',
     'blocking_job',
+    'counted_sources',
     'known_sources',
     'put_free_lock',
     'refresh_source_lock',
@@ -82,7 +83,7 @@ class SourceLocked(Exception):
     """Another erasure of the source holds its lock (the API answers 409)."""
 
 
-def _counted_sources(table: Any, scope: WorkspaceScope | None = None) -> frozenset[str]:
+def counted_sources(table: Any, scope: WorkspaceScope | None = None) -> frozenset[str]:
     """Every source with a ``METRIC#daily_source#<id>`` row (``scope``'s own, ``WS#{ws}#METRIC#…`` under its
     ``WS#{ws}#source`` metric type, when given): keys only, deduped while paging, memoised."""
     name = f"{getattr(table, 'name', '') or id(table)}#{scope.ws if scope else ''}"
@@ -126,7 +127,7 @@ def known_sources(table: Any, profile_ids: Iterable[str], scope: WorkspaceScope 
     ``KNOWN_SOURCES_TTL_SECONDS`` warm-container memo (one source per day row,
     so the index holds many rows per source).
     """
-    return sorted(set(profile_ids) | _counted_sources(table, scope))
+    return sorted(set(profile_ids) | counted_sources(table, scope))
 
 
 def source_lock_key(source: str) -> dict[str, str]:
