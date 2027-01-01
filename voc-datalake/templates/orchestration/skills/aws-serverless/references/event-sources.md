@@ -41,9 +41,11 @@ Events:
     "dynamodb:GetShardIterator",
     "dynamodb:ListStreams"
   ],
-  "Resource": "arn:aws:dynamodb:*:*:table/MyTable/stream/*"
+  "Resource": "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/MyTable/stream/*"
 }
 ```
+Scope it to the table's own stream (in CDK, `table.grantStreamRead(fn)`, or the stream's ARN reference): never a
+wildcard Region or account.
 
 ### SQS
 

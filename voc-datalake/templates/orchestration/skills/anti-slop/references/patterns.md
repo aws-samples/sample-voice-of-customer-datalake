@@ -2,7 +2,7 @@
 
 Detailed patterns with code examples. Referenced from SKILL.md when explaining findings to users.
 
-## Code Slop (12 patterns)
+## Code Slop (19 patterns)
 
 ### 1. Defensive Multi-Format Parsing
 Multiple try/catch JSON parse attempts, `ast.literal_eval`, regex munging on API responses.
@@ -156,7 +156,7 @@ _MAX_FILE_SIZE = 1_000_000
 _MAX_CONFIG_BYTES = 1_000_000
 
 # loader.py
-from mimecast.adapters.registry import _MAX_CONFIG_BYTES
+from myapp.adapters.registry import _MAX_CONFIG_BYTES
 ```
 Detection: grep for the same numeric or string literal appearing in 2+ files. Check if they represent the same concept.
 
