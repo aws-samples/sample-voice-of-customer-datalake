@@ -156,9 +156,9 @@ describe('voc-retention worker', () => {
       .filter((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionWalksPolicy')));
     expect(waits.map((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionMigrationPolicy'))))
       .toStrictEqual([true]);
-    // (7.582.00) and for its S3 listings' policy (the raw archive's versions moved there from its own policy).
-    expect(waits.map((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionListingsPolicy'))))
-      .toStrictEqual([true]);
+    // (7.582.00) and for its S3 listings' policy (the raw archive's versions moved there), and (8.00.00) its review copies'.
+    expect(waits.map((dependsOn) => ['Listings', 'ReviewCopies'].map((name) => dependsOn.some((id) => id.startsWith(
+      `RetentionWorkerRetention${name}Policy`))))).toStrictEqual([[true, true]]);
   });
 
   it('holds exactly GetItem/Query/Scan/DeleteItem on feedback — never Put, Update or BatchWrite', () => {

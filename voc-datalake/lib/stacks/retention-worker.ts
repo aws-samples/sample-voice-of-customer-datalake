@@ -899,7 +899,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (8.00.00, W7b) voc-radar's Scan (the inline policy keeps its delete); the walk of every workspace by id, the
   // briefs' citation backfill's keys-only Scan, the person's own rows and the conversations and memories citing an
   // erased review (retention-person-data.ts `grantErasureCopies`).
-  grantErasureCopies(worker, role, listings, props);
+  const reviewCopies = grantErasureCopies(worker, role, listings, props);
   // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
   // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
   // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py). And a job that names a workspace
@@ -955,7 +955,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   fn.addEnvironment(REWRITE_ROLE_ENV, importRewriteRole.roleArn);
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
-  fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy);
+  fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy, reviewCopies);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
   writeObjectWritesAfterDefault(role);   // (2026-12-29: a deploy that moves statements between them fits at each step)
 

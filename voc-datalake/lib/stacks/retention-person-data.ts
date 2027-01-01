@@ -77,9 +77,12 @@ function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
 export function grantErasureCopies(worker: Construct, role: iam.Role, listings: iam.ManagedPolicy, tables: {
   radarTable: dynamodb.ITable; workspacesTable: dynamodb.ITable; aggregatesTable: dynamodb.ITable;
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable; jobsTable: dynamodb.ITable;
-}): void {
+}): iam.ManagedPolicy {
   listings.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [tables.radarTable.tableArn] }),
     workspaceListingByIdQueryStatement(tables.workspacesTable),
     briefKeysScanStatement(tables.aggregatesTable));
-  grantPersonOwnData(role, grantReviewCopiesAccess(worker, role, tables), tables);
+  const reviewCopies = grantReviewCopiesAccess(worker, role, tables);
+  grantPersonOwnData(role, reviewCopies, tables);
+  // (the caller's function waits for it, as for its other managed policies: it is made under `worker`, not the role)
+  return reviewCopies;
 }
