@@ -6,9 +6,13 @@ processor refreshes a stored item in place and never stores a new one (processor
 repository's first listing stored nothing yet, so it sends no refresh and fetches no comments for such an issue.
 """
 import json
+from unittest.mock import patch
 
 from github_fixtures import ISSUES_PATH, REPO, FakeGitHub, comment, issue, ok
 from github_ingestor_fixtures import WATERMARK_KEY, WatermarkTable, ingestor_with, sent_items
+
+from _shared.test.workspace_fixtures import WS
+from shared.test.source_profile_fixtures import seeded_source_profiles
 
 COMMENTS_PATH = f"/repos/{REPO}/issues/1/comments"
 LISTED_BEFORE = {"since": "2026-01-01T00:00:00Z", "boundary": []}
@@ -49,3 +53,22 @@ def test_a_first_listing_sends_no_refresh_and_fetches_no_comments():
 def test_the_watermark_moves_past_the_refreshed_issue():
     _, _, watermarks = run_with_labels_feedback(LISTED_BEFORE)
     assert (watermarks.state()["since"], watermarks.state()["boundary"]) == ("2026-01-05T00:00:00Z", [1])
+
+
+def test_a_refresh_is_sent_inline_and_never_archived_by_the_ingestor():
+    # ingestion-plugins-04: an issue outside the filter, and its comments, are archived only by the processor once a
+    # stored copy takes them (processor/test/test_refresh_only.py); before, each was written to the raw lake for good.
+    github = FakeGitHub({
+        ISSUES_PATH: [ok([RELABELLED])],
+        COMMENTS_PATH: [ok([comment(10, 1)])],
+    })
+    watermarks = WatermarkTable({WATERMARK_KEY: json.dumps(LISTED_BEFORE)})
+    with patch("_shared.base_ingestor.RAW_DATA_BUCKET", "raw-bucket"), \
+            seeded_source_profiles(workspaces={WS: [{"id": "test_source", "pii": "allow"}]}), \
+            ingestor_with(github, watermarks, labels="feedback") as ingestor:
+        ingestor.run()
+    ingestor.s3.put_object.assert_not_called()
+    sent = sent_items(ingestor)
+    assert [(item["s3_raw_uri"], item["raw_data"]["raw_item"]["id"]) for item in sent] == [
+        (None, "acme/Kiro#1"), (None, "acme/Kiro#1/comment-10")]
+    assert json.loads(sent[0]["raw_data"]["raw_content"])["number"] == 1

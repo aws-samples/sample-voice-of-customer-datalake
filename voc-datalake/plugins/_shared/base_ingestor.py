@@ -82,7 +82,7 @@ from shared.ws_repo import (
 
 from .audit import emit_audit_event
 from .circuit_breaker import CircuitBreaker
-from .normalized_item import normalized_item_fields
+from .normalized_item import inline_raw, is_refresh_only, normalized_item_fields
 from .plugin_secrets import filter_plugin_secrets, load_plugin_secrets, plugin_secret_prefix
 from .raw_archive import archive_raw_item, plugin_connector
 from .raw_source import pop_raw_source
@@ -1083,7 +1083,12 @@ class BaseIngestor(ABC):
             item.get("source_platform_override") or self.source_platform
         )
 
-        s3_raw_uri = self.store_raw_to_s3(item, raw_content)
+        if is_refresh_only(item):
+            # (ingestion-plugins-04) archived by the processor only once a stored copy takes it (normalized_item.py)
+            s3_raw_uri, raw_data = None, inline_raw(item, raw_content)
+        else:
+            s3_raw_uri = self.store_raw_to_s3(item, raw_content)
+            raw_data = item if not s3_raw_uri else None
 
         return {
             **normalized_item_fields(
@@ -1093,7 +1098,7 @@ class BaseIngestor(ABC):
                 brand_name=self.brand_name,
             ),
             "s3_raw_uri": s3_raw_uri,
-            "raw_data": item if not s3_raw_uri else None,
+            "raw_data": raw_data,
         }
 
     def send_to_queue(self, items: list[dict]) -> int:

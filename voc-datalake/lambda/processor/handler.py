@@ -985,6 +985,15 @@ def _refresh(stored: dict, raw_record: dict, scope: WorkspaceScope | None = None
     return decision
 
 
+def _with_inline_archived(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """``raw_record`` naming the archive of its inline ``raw_data``, written now (shared/raw_fallback.py): a
+    ``refresh_only`` issue travels inline (ingestion-plugins-04/-05, 8.00.00), so it is archived only here, once a
+    stored item takes it; a refresh whose producer's archive write failed is kept the same way. Unchanged when the
+    record names its archive already, or nothing was written (no inline copy, the policy, a failed write)."""
+    uri = archive_inline_raw(raw_record, datetime.now(UTC), scope)
+    return {**raw_record, 's3_raw_uri': uri} if uri else raw_record
+
+
 def _refresh_only_skipped(source_platform: str, raw_record: dict) -> bool:
     """A ``refresh_only`` record with no item to refresh (it never matched its source's filter, or its source is not
     update-capable): skipped, counted (``RefreshOnlyNotStored``), never stored."""
@@ -1009,7 +1018,7 @@ def _handled_as_existing(raw_record: dict, source_platform: str, feedback_id: st
         _refresh(stored, raw_record, scope)
         if not is_csv_replace(raw_record):
             # (8.00.00, G94) a refreshed copy's own archive folder of the day, named on the item
-            _link_other_archive(raw_record, key, scope)
+            _link_other_archive(_with_inline_archived(raw_record, scope), key, scope)
         return True
     if refresh_only:
         return _refresh_only_skipped(source_platform, raw_record)

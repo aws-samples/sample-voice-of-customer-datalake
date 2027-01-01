@@ -186,6 +186,18 @@ def test_the_payload_is_archived_to_s3_and_not_sent_inline():
     assert "raw_data" not in item or item["raw_data"] is None
 
 
+def test_a_refresh_is_sent_inline_and_never_archived_by_the_webhook():
+    # ingestion-plugins-05: an issue event outside the Labels filter is archived only by the processor, once a stored
+    # copy takes it (processor/test/test_refresh_only.py); before, the webhook wrote it to the raw lake for good.
+    with patch("_shared.base_webhook.RAW_DATA_BUCKET", "raw-bucket"), \
+            github_webhook(labels="feedback") as (handler, sqs, s3, _audit):
+        call(handler, delivery(issues_payload()))
+    s3.put_object.assert_not_called()
+    [item] = enqueued(sqs)
+    assert (item["refresh_only"], "s3_raw_uri" in item, item["raw_data"]["raw_item"]["id"]) == (True, False, f"{REPO}#7")
+    assert json.loads(item["raw_data"]["raw_content"])["number"] == 7
+
+
 class TestVolumeFilters:
     """A delivery is filtered exactly like a poll of the same item."""
 

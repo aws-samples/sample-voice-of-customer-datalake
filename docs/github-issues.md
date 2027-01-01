@@ -332,9 +332,14 @@ processor applies to a stored item in place (its labels, state and the rest of `
 as a new item (counted `RefreshOnlyNotStored` when nothing was stored). A webhook `issues` event for such an issue
 sends the issue's copy at once; its comments follow on the next poll. A repository's first listing stored nothing,
 so it sends no refresh and fetches no comments for an issue outside the filter. Each such issue with comments costs
-one comments request on a later poll, and its copies count toward the run's item cap.
+one comments request on a later poll, and its copies count toward the run's item cap. A `refresh_only` copy is not
+archived by the ingestor or the webhook: it travels inline (the GitHub payload and the mapped item), and the
+processor writes it to the raw bucket only when a stored item takes the refresh, under the processing day
+(`raw/github_issues/{y}/{m}/{d}/<item stem>/<sha16>.json`, named on the item's `also_archived_on`, so an erasure
+deletes it with the item). An issue that never matched the filter, or a comment on one, is never kept in the raw
+lake.
 
-Every copy's untouched GitHub payload is archived to the raw bucket by both the ingestor and the webhook, like every
+Every other copy's untouched GitHub payload is archived to the raw bucket by both the ingestor and the webhook, like every
 source: `raw/github_issues/{y}/{m}/{d}/<item stem>/<sha16>.json`, dated by the item's `created_at`, one write-once
 object per content version (an identical copy writes nothing; nothing is overwritten). The item's folder holds every
 version; the stored `s3_raw_uri` stays the first copy's. A run or a delivery in a workspace

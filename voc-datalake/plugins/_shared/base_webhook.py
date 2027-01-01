@@ -53,7 +53,7 @@ from shared.workspace_plugin_settings import require_plugin_enabled
 from shared.workspace_routing import RoutedWorkspace, Unroutable, route_marked, route_workspace_id, workspace_payload
 
 from .audit import emit_audit_event
-from .normalized_item import normalized_item_fields
+from .normalized_item import inline_raw, is_refresh_only, normalized_item_fields
 from .plugin_secrets import load_plugin_secrets
 from .raw_archive import WEBHOOK, archive_raw_item
 from .raw_source import pop_raw_source
@@ -275,7 +275,8 @@ class BaseWebhook(ABC):
 
         Same archive as every ingestor (``archive_raw_item``, connector ``webhook_<plugin>``):
         write-once, skipped for a redact / summary-only source. The item travels inline
-        (``raw_data``) only when the archive write failed or was not allowed, and the
+        (``raw_data``) only when the archive write failed or was not allowed, or when it is ``refresh_only``
+        (its copy is archived by the processor once a stored item takes it, ``normalized_item.inline_raw``), and the
         source policy drops that copy for a non-allow source (``shared/source_policy.py``). The
         provider payload a plugin left on the item (``_shared/raw_source.py``) is popped here and
         archived as ``raw_content`` unless one was passed.
@@ -285,9 +286,14 @@ class BaseWebhook(ABC):
             raw_content = source_payload
         # A routed delivery's copy under its workspace's ws/{ws}/raw/ (the deployment's call is unchanged).
         workspace = {"scope": self.routed.scope} if self.routed is not None else {}
-        uri = archive_raw_item(
-            self._s3, RAW_DATA_BUCKET, self.source_platform, item, raw_content, transport=WEBHOOK, **workspace,
-        )
+        if is_refresh_only(item):
+            # (ingestion-plugins-05) archived by the processor only once a stored copy takes it (normalized_item.py)
+            uri, raw_data = None, inline_raw(item, raw_content)
+        else:
+            uri = archive_raw_item(
+                self._s3, RAW_DATA_BUCKET, self.source_platform, item, raw_content, transport=WEBHOOK, **workspace,
+            )
+            raw_data = None if uri else item
         normalized = {
             **normalized_item_fields(
                 item,
@@ -296,7 +302,7 @@ class BaseWebhook(ABC):
                 brand_name=self.brand_name,
             ),
             "is_webhook": True,
-            "raw_data": None if uri else item,
+            "raw_data": raw_data,
         }
         if uri:
             normalized["s3_raw_uri"] = uri
