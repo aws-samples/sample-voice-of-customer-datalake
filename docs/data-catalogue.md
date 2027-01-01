@@ -323,11 +323,11 @@ channels and customers connecting records across sources, TENETS.md D7) stays de
 | `avatar_failed` | boolean | True when its avatar could not be made (not when avatars are off), so Regenerate is offered; removed once one is made | generation, copy, avatar | none |  |  |
 | `created_at` | string | When it was created (a copy: when it was copied; ISO 8601) | generation, import, copy | none |  | always |
 | `updated_at` | string | When a person last changed it (ISO 8601): not moved by an evidence refresh, retention or lineage | generation, import, copy, edit, notes, protection, avatar | none |  | always |
-| `revision` | number | Its edit counter (absent: 1): each edit saves the persona it replaces as that revision; a copy carries its source's | edit, copy | none |  |  |
+| `revision` | number | Its edit counter (absent: 1): each edit saves the persona it replaces as that revision; a copy starts again at 1 | edit | none |  |  |
 | `protected` | boolean | True: a replace-mode regeneration keeps it | protection, copy | none |  |  |
 | `voice_id` | string | The voice it speaks with in a voice session; null or absent: the default (by its `gender`, else by its id) | edit, copy | none | `tiffany`, `matthew`, `amy`, `olivia`, `kiara`, `arjun`, `ambre`, `florian`, `beatrice`, `lorenzo`, `tina`, `lennart`, `lupe`, `carlos`, `carolina`, `leo` |  |
 | `evidence_updates` | list | `[{at, by: {sub, kind}, reason: manual_refresh, feedback_ids}]`: each refresh's newest matching reviews (at most 8 a refresh, the latest 20 refreshes); `by.sub` is who asked; an erased review's id is taken out | evidence_refresh, copy, lineage | personal |  |  |
-| `evidence_refreshed_at` | string | When a refresh last added reviews (ISO 8601) | evidence_refresh, copy | none |  |  |
+| `evidence_refreshed_at` | string | When a refresh last added reviews (ISO 8601; a copy has none until its own first refresh) | evidence_refresh | none |  |  |
 | `erased_evidence` | map | Set when an erasure took reviews out of its lists: `{count, job_id, mode, at, owed_by?}`, `count` adding up over runs | lineage, copy | none |  |  |
 <!-- catalogue:personas:end -->
 

@@ -39,6 +39,9 @@ PERSONA_NOT_FOUND: Final = 'Persona not found'
 NOT_COPIED: Final = frozenset({
     'pk', 'sk', 'gsi1pk', 'gsi1sk', 'persona_id', 'created_at', 'updated_at',
     'research_notes', 'copied_from', 'avatar_url', *persona_evidence_marker.MARKER_FIELDS,
+    # The row's own bookkeeping: its edit counter (its revisions are the source's, in the source's project) and when a
+    # refresh last added reviews to it (the copy's evidence window starts at its own ``created_at``).
+    'revision', 'evidence_refreshed_at',
 })
 #: The content type a copied avatar gets when the source HEAD reports none.
 DEFAULT_AVATAR_CONTENT_TYPE: Final = 'image/jpeg'

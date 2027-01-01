@@ -6545,12 +6545,11 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "Its edit counter (absent: 1): each edit saves the persona it replaces as that revision; a copy carries its source's",
+        "meaning": "Its edit counter (absent: 1): each edit saves the persona it replaces as that revision; a copy starts again at 1",
         "name": "revision",
         "pii": "none",
         "set_by": [
-          "edit",
-          "copy"
+          "edit"
         ],
         "type": "number",
         "under_redact": "not_applicable",
@@ -6620,12 +6619,11 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "When a refresh last added reviews (ISO 8601)",
+        "meaning": "When a refresh last added reviews (ISO 8601; a copy has none until its own first refresh)",
         "name": "evidence_refreshed_at",
         "pii": "none",
         "set_by": [
-          "evidence_refresh",
-          "copy"
+          "evidence_refresh"
         ],
         "type": "string",
         "under_redact": "not_applicable",

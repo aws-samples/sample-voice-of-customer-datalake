@@ -79,6 +79,16 @@ class TestCopyPersonas:
             assert copy[field] == SOURCE[field]
         assert _personas(table, 'p2') == [copy]
 
+    def test_the_copy_starts_its_own_edit_counter_and_refresh_time(self, world):
+        """A copy has no revisions of its own yet (the source's are in the source's project) and no refresh yet: its
+        evidence window starts at its own ``created_at``. The reviews a refresh added are evidence, and copied."""
+        table, s3 = world
+        updates = [{'at': '2026-01-03T00:00:00+00:00', 'feedback_ids': ['r1']}]
+        table.put_item(Item={**SOURCE, 'revision': 5, 'evidence_refreshed_at': '2026-01-03T00:00:00+00:00',
+                             'evidence_updates': updates})
+        [copy] = _copy(table, s3)
+        assert ('revision' in copy, 'evidence_refreshed_at' in copy, copy['evidence_updates']) == (False, False, updates)
+
     def test_the_copy_is_made_from_the_sources_as_the_copier_may_see_them(self, world):
         """G29: ``as_seen`` gets every source read, before anything is written, and the copy is made from its answer."""
         table, s3 = world

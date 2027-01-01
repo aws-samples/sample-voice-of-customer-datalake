@@ -137,8 +137,8 @@ FIELDS: Final = (
     field('updated_at', 'string', ('generation', 'import', 'copy', 'edit', 'notes', 'protection', 'avatar'),
           'When a person last changed it (ISO 8601): not moved by an evidence refresh, retention or lineage',
           always=True),
-    field('revision', 'number', ('edit', 'copy'), 'Its edit counter (absent: 1): each edit saves the persona it '
-          "replaces as that revision; a copy carries its source's"),
+    field('revision', 'number', ('edit',), 'Its edit counter (absent: 1): each edit saves the persona it '
+          'replaces as that revision; a copy starts again at 1'),
     field('protected', 'boolean', ('protection', 'copy'), 'True: a replace-mode regeneration keeps it'),
     field('voice_id', 'string', ('edit', 'copy'), 'The voice it speaks with in a voice session; null or absent: '
           'the default (by its `gender`, else by its id)', values=VOICE_IDS),
@@ -146,8 +146,8 @@ FIELDS: Final = (
     field('evidence_updates', 'list', ('evidence_refresh', 'copy', 'lineage'), '`[{at, by: {sub, kind}, reason: '
           "manual_refresh, feedback_ids}]`: each refresh's newest matching reviews (at most 8 a refresh, the latest "
           "20 refreshes); `by.sub` is who asked; an erased review's id is taken out", pii='personal'),
-    field('evidence_refreshed_at', 'string', ('evidence_refresh', 'copy'), 'When a refresh last added reviews '
-          '(ISO 8601)'),
+    field('evidence_refreshed_at', 'string', ('evidence_refresh',), 'When a refresh last added reviews '
+          '(ISO 8601; a copy has none until its own first refresh)'),
     # lineage
     field(MARK_FIELD, 'map', ('lineage', 'copy'), 'Set when an erasure took reviews out of its lists: `{count, '
           'job_id, mode, at, owed_by?}`, `count` adding up over runs'),
