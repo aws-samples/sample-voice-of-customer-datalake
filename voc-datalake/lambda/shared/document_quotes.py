@@ -34,6 +34,10 @@ it), never judged again (``QuoteCounts.carried``). Each change is checked in its
 counts (``checked_revision``). The document row stores no language, so a revision's mark is in the language of the
 marks the version already holds (``marker_language``; English when it holds none).
 
+**A merge** (jobs/document_merger; 8.00.00, Q3) writes one PR/FAQ or PRD from several documents: a quotation one of
+them marked or cited is carried (``merged_carried``), any other is judged against the reviews the merge prompt held
+(``checked_merge``), so a bare quotation of a document that was never checked is not passed on unchecked.
+
 Pure functions, no AWS.
 """
 from __future__ import annotations
@@ -47,7 +51,8 @@ from shared.feedback import REVIEW_BLOCK_MARKER
 from shared.quote_exemptions import code_masked, in_code, is_ui_label
 from shared.review_quotes import WORD
 
-__all__ = ['checked_changes', 'checked_document', 'checked_revision', 'marker_language', 'quote_evidence',
+__all__ = ['checked_changes', 'checked_document', 'checked_merge', 'checked_revision', 'marker_language',
+           'quote_evidence',
            'received_quote_evidence', 'review_evidence', 'with_quote_counts']
 
 MIN_QUOTE_WORDS: Final = 6
@@ -337,6 +342,32 @@ def checked_revision(previous: str, revised: str, evidence: Sequence[tuple[str, 
     ``previous`` held, ``verbatim`` and ``illustrative`` the revision's own."""
     counts = QuoteCounts()
     return check_quotes(revised, evidence, allowed, language, counts, carried=carried_quotes(previous)), counts
+
+
+def _rank(state: Carried) -> int:
+    """Which of two documents' states of one quotation a merge keeps: the higher (marked 2, cited 1, bare 0)."""
+    return 2 if state.illustrative else 1 if state.citation else 0
+
+
+def merged_carried(sources: Iterable[str]) -> dict[str, Carried]:
+    """The quotations of the documents a merge merged that they marked or cited, by their words: an illustrative mark
+    wins over a citation when two documents disagree (the conservative reading), else the first citation. One they
+    left bare is not carried: its words were never checked, so the merge judges it as its own."""
+    states: dict[str, Carried] = {}
+    for text in sources:
+        for key, state in carried_quotes(text).items():
+            if _rank(state) > _rank(states.get(key, Carried())):
+                states[key] = state
+    return states
+
+
+def checked_merge(sources: Sequence[str], merged: str, evidence: Sequence[tuple[str, str]], allowed: Collection[str],
+                  language: str | None = None) -> tuple[str, QuoteCounts]:
+    """A merged PR/FAQ or PRD (jobs/document_merger; 8.00.00, Q3) with every quotation checked: one the merged
+    documents marked or cited (``merged_carried``) keeps its mark or citation (a citation only of a review ``allowed``
+    lists), any other is judged against the reviews the merge prompt held; ``carried`` counts the first."""
+    counts = QuoteCounts()
+    return check_quotes(merged, evidence, allowed, language, counts, carried=merged_carried(sources)), counts
 
 
 def with_quote_counts(block: Mapping[str, Any], counts: QuoteCounts | None) -> dict[str, Any]:

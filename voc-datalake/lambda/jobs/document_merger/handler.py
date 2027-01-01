@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from boto3.dynamodb.conditions import Key
 
-from shared import artifact_ai_mode, category_access
+from shared import artifact_ai_mode, category_access, methodology
 from shared.api import validate_days
 from shared.aws import get_dynamodb_resource
 from shared.converse import converse
@@ -21,6 +21,7 @@ from shared.derivation import (
     derivation_source,
 )
 from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS, validated_feedback_lists
+from shared.document_quotes import QuoteCounts, checked_merge, marker_language, review_evidence, with_quote_counts
 from shared.document_versions import (
     MERGE_OUTPUT_TYPES,
     MERGE_VERSIONED_DOCUMENT_TYPES,
@@ -54,6 +55,8 @@ FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 
 # Reviews a merge prompt quotes (the first of a newest-first fetch of 100).
 MERGE_FEEDBACK_REVIEWS = 20
+#: The characters of a review's text the merge prompt holds.
+MERGE_REVIEW_CHARS: Final = 250
 SYSTEM_PROMPTS = {
     'prd': "You are a senior product manager creating a revised PRD. Merge and revise the provided source documents according to the user's instructions.",
     'prfaq': "You are creating a revised Amazon-style PR-FAQ. Merge and revise the provided source documents. Include PRESS RELEASE, CUSTOMER FAQ (10 questions), and INTERNAL FAQ (10 questions).",
@@ -152,8 +155,38 @@ def _feedback_context(feedback_table: Any, merge_config: dict, *,
     reviews = feedback_items[:MERGE_FEEDBACK_REVIEWS]
     feedback_text = "## ADDITIONAL CUSTOMER FEEDBACK\n\n"
     for i, item in enumerate(reviews, 1):
-        feedback_text += f"**Review {i}** ({item.get('source_platform', 'unknown')}, {item.get('sentiment_label', 'unknown')}): {item.get('original_text', '')[:250]}\n\n"
+        feedback_text += f"**Review {i}** ({item.get('source_platform', 'unknown')}, {item.get('sentiment_label', 'unknown')}): {_review_text(item)}\n\n"
     return feedback_text, reviews
+
+
+def _review_text(item: Mapping[str, Any]) -> str:
+    """A review's words as the merge prompt holds them (the quotation check's evidence is the same text)."""
+    return _text(item, 'original_text')[:MERGE_REVIEW_CHARS]
+
+
+def _quotes_checked(content: str, selected_docs: Sequence[Mapping[str, Any]], reviews: Sequence[Mapping[str, Any]],
+                    merge_config: Mapping[str, Any]) -> tuple[str, QuoteCounts]:
+    """A merged PR/FAQ's or PRD's text with its quotations checked (8.00.00, Q3; shared/document_quotes.py
+    ``checked_merge``): the evidence the reviews the prompt held, the citable ids the document's own
+    (``input_feedback_ids``), the marks in the requested language, else in the merged documents' marks' language."""
+    sources = [_text(doc, 'content') for doc in selected_docs]
+    evidence = review_evidence((_text(item, 'feedback_id'), _review_text(item)) for item in reviews)
+    requested = merge_config.get('response_language')
+    language = requested if isinstance(requested, str) and requested else marker_language('\n\n'.join(sources))
+    return checked_merge(sources, content, evidence, input_feedback_ids(reviews), language)
+
+
+def _methodology(document_type: str, all_items: Sequence[Mapping[str, Any]], selected_docs: Sequence[Mapping[str, Any]],
+                 used_persona_ids: Sequence[str], reviews: Sequence[Mapping[str, Any]],
+                 counts: QuoteCounts) -> dict[str, Any]:
+    """A merged PR/FAQ's or PRD's methodology block (8.00.00, Q3; shared/methodology.py ``assess``): the upstream
+    steps it read (the feedback when reviews reached its prompt, the personas it read, a PR/FAQ it merged), the
+    reviews it read as its evidence, and its quotations' counts."""
+    used = {'feedback': bool(reviews), 'personas': bool(used_persona_ids),
+            'prfaq': any(_text(doc, 'sk').startswith('PRFAQ#') for doc in selected_docs)}
+    block = methodology.assess(document_type, all_items, used=used, evidence=len(reviews),
+                               read_persona_ids=set(used_persona_ids) or None)
+    return with_quote_counts(block, counts)
 
 
 def _save_merged_document(
@@ -280,6 +313,11 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
                        step_name='document_merge')
 
     ctx.update_progress(90, 'saving_document')
+    methodology_field: dict[str, Any] = {}
+    if document_type in MERGE_VERSIONED_DOCUMENT_TYPES:
+        content, counts = _quotes_checked(content, selected_docs, used_reviews, merge_config)
+        methodology_field = {'methodology': _methodology(document_type, all_items, selected_docs, used_persona_ids,
+                                               used_reviews, counts)}
     now = now_iso()
     item_fields = {
         **document_listing(project_id, now, workspace=workspace),
@@ -301,6 +339,8 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         **input_feedback_fields(input_feedback_ids(used_reviews)),
         # The way of working its requester asked in (8.00.00, the leadership view's With AI split).
         **artifact_ai_mode.artifact_fields(merge_config),
+        # A PR/FAQ's or PRD's methodology, its quotations counted (8.00.00, Q3).
+        **methodology_field,
     }
     item = _save_merged_document(projects_table, project_id, document_type, title, job_id, item_fields,
                                  workspace=workspace)
