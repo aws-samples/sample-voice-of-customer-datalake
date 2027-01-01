@@ -621,6 +621,13 @@ before deploying over 7.09.05 or earlier.
   refuses only hand-written inline policy documents; the agents' serverless guidance prices SnapStart and keep-warm
   pings as standing costs (opt-in behind a flag, tenet 7), and the CI templates they compare against grant only
   `contents: read` and check a pull request's commits against its base on a full checkout.
+- A user granted some sources gets complete dashboard totals again: the grant is pushed into the item walk's DynamoDB
+  filter (the granted ids plus every stored source name keying to one, read once a minute from the source counters),
+  so the row cap counts only reviews the user may see. Over 100 names, or when that read fails, the grant is applied
+  after the read as before, and a source first stored within the minute appears after the next read
+  ([categories.md](docs/categories.md)).
+- AI assistant: web search stays on by default for new browsers, and the upgrade keeps the choice a person stored:
+  someone who switched web search off finds it off.
 
 ### Deprecated
 
@@ -930,6 +937,22 @@ before deploying over 7.09.05 or earlier.
   ("Update", "Login") ([data-quality.md](docs/data-quality.md)).
 - The AI model settings, the `#` list with the Library off (it shows the limit) and the playbook's brief subscription
   step (seen at once) read their data safely.
+- The category reprocess panel's source picker works for a platform admin who entered a workspace:
+  `GET /settings/categories/reprocess` also answers `sources`, the scope's known source ids, under the reprocess
+  route's own gate (`null` when they cannot be read), and the panel reads them there instead of the erasure list
+  ([categories.md](docs/categories.md)).
+- Voice personas: the citation calls after each persona turn are counted to the session's workspace. The transcript
+  job logs their tokens as `Converse` usage lines, so they show in the workspace's cost, and, with
+  `-c workspaceDailyTokens`, they count toward its daily token cap once the transcript is saved
+  ([voice-personas.md](docs/voice-personas.md) → Cost).
+- GitHub Issues no longer archives an issue that left the Labels filter, or its comments, in the raw bucket when
+  nothing of it was stored: the ingestor and the webhook send such a copy inline, and the processor archives it only
+  when it refreshes a stored item (named on the item, so an erasure deletes it) ([github-issues.md](docs/github-issues.md)).
+- Web Reviews: an `auto` target that switches between the browser and web search no longer stores a recent or undated
+  review twice (each queued review names its other ids, `alias_ids`, which the processor's duplicate check reads), and
+  two short reviews by one author on one day relayed by a model are no longer stored as one. Stored reviews keep their
+  ids. The raw copy of a review skipped this way is recorded on the stored review (`also_archived_as`), so an erasure
+  of that review deletes the copy too, every version ([web-reviews.md](docs/web-reviews.md)).
 
 ### Security
 
@@ -1064,6 +1087,14 @@ before deploying over 7.09.05 or earlier.
   (`templates/orchestration/images/common/harness-requirements.txt`: wheels only, each checked against its sha256,
   nothing resolved at build time); a `BOTO3_VERSION` that is not the lock's boto3 fails the build
   ([deployment.md](docs/deployment.md)).
+- An erasure by email declines a plan step that is waiting for its approver on a write naming the erased address, as
+  the approver's Decline does: the step fails with an "erased" reason, a `step_declined` journal event records it, and
+  its dependents are skipped. The waiting write itself is never rewritten. Each such step is counted in the erasure
+  job's `plan_steps_declined` ([source-policies.md](docs/source-policies.md),
+  [assistant-plan-mode.md](docs/assistant-plan-mode.md)).
+- Once the deployment has any workspace, `PUT /settings/retention-windows` needs a platform admin, checked live
+  against the user pool; a deployment admin who is not one gets 403. Before the first workspace the deployment's
+  admins save the windows as before, and the read stays theirs ([multi-workspace.md](docs/multi-workspace.md)).
 
 ### Upgrade notes
 
@@ -1306,6 +1337,13 @@ before deploying over 7.09.05 or earlier.
 - **Operator scripts take `--workspaces-table`:** `remove_orphan_ballots.py` and `move_ballots.py` with `--workspace …
   --apply`, and `delete_retired_tokens.py` when it finds a workspace's row, refuse to run without it (or
   `WORKSPACES_TABLE`); pass the core stack's voc-workspaces table.
+- **Three roles gain narrow permissions, no new resource, no fixed cost:** voc-retention an UpdateItem and a PutItem on
+  voc-agents' plan partitions (a declined plan step and its journal event, attribute-limited); the settings API a
+  Query of voc-workspaces' `WORKSPACES` listing partition; the voice relay one more attribute of its own session row,
+  `citation_usage` (a session that ran before the upgrade has none, and its citation tokens stay uncounted).
+- **An owner who never chose a way of working counts as AI-driven** (the documented default, `GET /users/me/ai-mode`),
+  so the AI judge decides at their workflows' gates when the workflow says `ai`. To keep a person deciding, set the
+  owner's way of working to Human-driven or AI-assisted, or the workflow's gate decider to `human`.
 
 
 ## [7.09.05] - 2026-12-24
