@@ -34,11 +34,12 @@ from urllib.parse import quote
 from engineering.board.model import Task, task_key
 from engineering.connectors.identity import PUSH_BUNDLE, current_ws
 from engineering.quality_gate.record import GateRecord
-from engineering.rows import get_row, partition_rows, run_pk, run_rows, string_attr
+from engineering.rows import get_row, run_pk, run_rows, string_attr
 from engineering.run_links import link_domain, run_pull_request, writes_pk
 from engineering.run_objects import Listed, RunObjects
 from engineering.runtime.harness.transcript import tool_kind
 from engineering.views_thread import DATA_FENCE, Subject, ThreadView, cleaned, display
+from shared.dynamo_paging import query_all
 
 #: The patch bytes read at most (the broker's own bound on a submitted patch is 6 MB).
 MAX_PATCH_READ: Final = 8 * 1024 * 1024
@@ -53,6 +54,8 @@ CHECKPOINT_PATCH: Final = 'checkpoint-'
 _PATCH_NAME: Final = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,122}\.diff\Z')
 #: The committer's write claims (connectors/records.py ``WRITE#<agent>#<attempt>#<op>#<digest>``).
 _COMMITTER_CLAIMS: Final = 'WRITE#committer-'
+#: The pages of a run's committer claims read for its latest push, at most (1 MB each: far past any run's claims).
+_MAX_CLAIM_PAGES: Final = 20
 _BRANCH: Final = re.compile(r'[\x21-\x7e]{1,255}\Z')
 _COMPARE: Final = {'github': 'compare', 'gitlab': '-/compare'}
 
@@ -325,9 +328,18 @@ class AgentTabs:
                 'commit_url': _compare_url(kind, repository, base, branch, instance)}
 
     def _pushed_branch(self, run_id: str) -> str:
-        """The branch of the committer's latest done push ('' for none)."""
-        rows = partition_rows(self.client, self.table, writes_pk(current_ws(), run_id), _COMMITTER_CLAIMS, max_items=200)
-        pushed = [row for row in rows if string_attr(row, 'op') == PUSH_BUNDLE and string_attr(row, 'state') == 'done']
+        """The branch of the committer's latest done push ('' for none): every committer claim of the run is read (its
+        done pushes alone come back, filtered by DynamoDB), since the claims' key order is not the order they closed
+        in (a first read cut at a count could miss the latest push)."""
+        pushed = query_all(self.client, {
+            'TableName': self.table, 'ConsistentRead': True,
+            'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :p)',
+            'FilterExpression': '#op = :push AND #state = :done',
+            'ProjectionExpression': '#closed, #result',
+            'ExpressionAttributeNames': {'#op': 'op', '#state': 'state', '#closed': 'closed_at', '#result': 'result'},
+            'ExpressionAttributeValues': {':pk': {'S': writes_pk(current_ws(), run_id)}, ':p': {'S': _COMMITTER_CLAIMS},
+                                          ':push': {'S': PUSH_BUNDLE}, ':done': {'S': 'done'}}},
+            max_pages=_MAX_CLAIM_PAGES)
         for row in sorted(pushed, key=lambda row: int(row.get('closed_at', {}).get('N', '0')), reverse=True):
             try:
                 result = json.loads(string_attr(row, 'result') or '{}')

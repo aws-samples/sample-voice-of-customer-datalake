@@ -91,6 +91,19 @@ def test_a_pushed_change_without_a_pull_request_links_through_its_connections_ho
         None, f'https://gitlab.com/{world.REPO}/-/compare/main...{world.BRANCH}', ['conn-storefront'])
 
 
+def test_the_latest_push_is_found_past_many_claims_that_sort_before_it(tabs: AgentTabs) -> None:
+    """The claims' key order is not the order they closed in: 250 older claims whose keys sort first (another
+    committer's) never hide the latest push."""
+    writes = f'WS#default#WRITES#{world.RUN}'
+    for n in range(250):
+        tabs.client.put_item(TableName=world.TABLE, Item={
+            'pk': {'S': writes}, 'sk': {'S': f'WRITE#committer-1#{n}#push_bundle#{n:08x}'}, 'op': {'S': 'push_bundle'},
+            'state': {'S': 'done' if n % 2 else 'failed'}, 'closed_at': {'N': str(n)},
+            'result': {'S': '{"branch": "voc-agent/old"}'}})
+    changes = tabs.changes(_agent(tabs), source=None, attempt=None, key=None)
+    assert changes['commit_url'] == f'https://github.com/{world.REPO}/compare/main...{world.BRANCH}'
+
+
 def test_one_file_of_a_patch_is_its_part_of_the_patch(tabs: AgentTabs) -> None:
     found = tabs.file_patch(_agent(tabs), world.SUBMITTED_KEY, 'docs/old-paging.md')   # (a rename, by its old path)
     assert found is not None
