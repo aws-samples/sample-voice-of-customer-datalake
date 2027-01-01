@@ -182,7 +182,9 @@ FIELDS: Final = (
     # keys
     field('pk', 'string', _EVERY, 'The audit partition: one of those listed (`AUDIT#source_default` of a workspace: '
           '`WS#{ws}#` before it; voc-engineering\'s `AUDIT#hostwrite#…` and `AUDIT#engineering#…`: their engineering '
-          'scope\'s `WS#{scope}#` before them)' + elsewhere(ELSEWHERE), always=True, key=True, values=PARTITIONS),
+          'scope\'s `WS#{scope}#` before them; voc-agents\' `AUDIT#engineering`, `AUDIT#engineering#connections`, '
+          '`AUDIT#engineering#settings#…` and `AUDIT#agent#{agent}`: the deployment\'s as named, a workspace\'s with '
+          '`WS#{ws}#` before them)' + elsewhere(ELSEWHERE), always=True, key=True, values=PARTITIONS),
     field('sk', 'string', _EVERY, '`AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: '
           '`{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and '
           '`AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or '

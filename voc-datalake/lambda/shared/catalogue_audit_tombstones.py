@@ -81,7 +81,8 @@ TOMBSTONE_SORT_KEYS: Final[str] = (
     '`{job}`; `prioritization`: `[{ws}#]ballots#{job}` or `room#{job}`, and `…#done`; `agent_plan_caps`: '
     '`{sub sha256}#META`; `feedback_form`: `[{ws}#]test#{response_id}`; `asks`: `[{ws}#]{ask_id}`; '
     '`feature_requests`: `{request_id}`, `[{ws}#]{new support id}`, `{request_id}#{contact|reporter|free}#{token}`, '
-    '`[{ws}#]{board_id}#audience#{job}`, `[{ws}#]audit#{new reference}`; `email_intake`: `[{ws}#]original#{item_id}` and '
+    '`[{ws}#]{board_id}#audience#{job}` (before 8.00.00\'s fix wave `{board_id}#audience#{random token}`, kept as '
+    'written), `[{ws}#]audit#{new reference}`; `email_intake`: `[{ws}#]original#{item_id}` and '
     '`rawcopy#{item_id}`'
 )
 
