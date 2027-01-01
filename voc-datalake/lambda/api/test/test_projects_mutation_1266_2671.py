@@ -1497,7 +1497,8 @@ class TestCreateDocument:
         # (8.00.00) with the reviews the caller may see in the document's scope, for its cited_feedback_ids and its
         # text's citations, and (Q4) an autonomous caller's read of them for its quotation check: the route's saver
         create.assert_called_once_with(table, 'proj-1', document_type, {'title': 'T', 'document_type': document_type},
-                                       creator_sub='sub-1', workspace=None, visible=visible, evidence=evidence)
+                                       creator_sub='sub-1', workspace=None, visible=visible, evidence=evidence,
+                                       reread=None)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:

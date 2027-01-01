@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextvars import copy_context
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from dataclasses import replace as dataclass_replace
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -3603,7 +3604,8 @@ def document_saver(scope_of: Callable[[], dict | None], *, workspace: WorkspaceS
     """Who saves a document's text, as its checks read it (8.00.00, Q4; shared/document_save_checks.py): the review
     ids of the caller's category scope (``scope_of``, as stored config; None reads unrestricted) in ``workspace``
     (None: the deployment's), and for an ``autonomous`` caller those reviews as stored, read within the save's
-    budget, for the quotation check. The scope is read only once a check needs it, and one reader serves both, so a
+    budget, for the quotation check, and the reviews it added read again after that (``reread``, a reader of its own:
+    REVIEW-3, stream R3D). The scope is read only once a check needs it, and one reader serves the first two, so a
     review read for both is read once."""
     @functools.cache
     def reader() -> persona_grounding.Reader:
@@ -3616,7 +3618,13 @@ def document_saver(scope_of: Callable[[], dict | None], *, workspace: WorkspaceS
         return persona_grounding.visible_reviews(reader(), ids, workspace=workspace,
                                                  budget=WalkBudget(seconds=SAVE_EVIDENCE_SECONDS))
 
-    return Saver(visible=visible, evidence=evidence if autonomous else None)
+    def reread(ids: Sequence[str]) -> list[str]:
+        # (REVIEW-3, stream R3D) the same scope, a reader of its own: nothing from the request's cache
+        return persona_grounding.visible_ids(dataclass_replace(reader(), rows={}), ids, workspace=workspace)
+
+    if not autonomous:
+        return Saver(visible=visible)
+    return Saver(visible=visible, evidence=evidence, reread=reread)
 
 
 @tracer.capture_method
@@ -3649,7 +3657,8 @@ def create_document(project_id: str, body: dict, *, creator_sub: str = '', categ
 
     if document_type in HUMAN_DOC_TYPES:
         item = create_human_document(projects_table, project_id, document_type, body, creator_sub=creator_sub,
-                                     workspace=workspace, visible=saver.visible, evidence=saver.evidence)
+                                     workspace=workspace, visible=saver.visible, evidence=saver.evidence,
+                                     reread=saver.reread)
         return {'success': True, 'document': item}
     if document_type not in ('custom', FOCUS_GROUP_TYPE):
         raise ValidationError(

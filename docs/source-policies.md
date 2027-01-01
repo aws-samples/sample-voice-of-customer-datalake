@@ -512,7 +512,15 @@ How it works:
   and no cited copy in the same row (a reworded sentence, a citation placed after a longer sentence, a citation
   removed by an earlier release), the words of an erased persona quote repeated in the persona's other fields, and a
   persona's `source_feedback_ids` (a display list of the first 20 reviews fetched: an erased id stays there, no
-  words).
+  words). A save that races the pass (8.00.00, REVIEW-3 documents-01): a save of a document the pass changed after
+  the save read it is refused (409: its transaction is conditioned on the row's `erased_evidence` as read). A save by
+  an autonomous writer (an MCP client, a plan step, an agent) reads the reviews it adds, then their words for its
+  quotation check (up to 10 seconds), so it reads those reviews again once that is over
+  (`lambda/shared/document_save_checks.py` `recheck_cited`; a hand-written PR/FAQ's or PRD's cited reviews too): one
+  erased meanwhile refuses the save (409 `review_erased`; saved again, its citation is left out, as any review the
+  writer cannot see). What is left: a review deleted between that read, or a person's read of the reviews they add,
+  and the save's transaction (milliseconds), in a project the pass walks in that same interval: this run's pass does
+  not reach that row (named, not reached).
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
   `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;

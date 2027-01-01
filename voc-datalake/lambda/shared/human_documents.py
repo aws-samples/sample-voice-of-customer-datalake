@@ -29,7 +29,7 @@ from typing import Any, Final
 from shared import methodology
 from shared.ai_writing import GATED_DOC_TYPES
 from shared.document_quotes import with_quote_counts
-from shared.document_save_checks import Saver, checked_save
+from shared.document_save_checks import Saver, checked_save, recheck_cited
 from shared.document_versions import persist_versioned_document
 from shared.exceptions import ValidationError
 from shared.feedback_sampling import INPUT_FEEDBACK_IDS_FIELD, input_feedback_fields
@@ -116,11 +116,13 @@ def _create_id(body: dict) -> str:
 def create_human_document(table: Any, project_id: str, doc_type: str, body: dict, *, creator_sub: str,
                           workspace: WorkspaceScope | None,
                           visible: Callable[[Sequence[str]], list[str]] | None = None,
-                          evidence: Callable[[Sequence[str]], list[dict]] | None = None) -> dict:
+                          evidence: Callable[[Sequence[str]], list[dict]] | None = None,
+                          reread: Callable[[Sequence[str]], list[str]] | None = None) -> dict:
     """File a hand-written PR/FAQ / PRD as the next version of its series; answers the item. ``workspace``: the
     project's scope (the document, its listing and its version rows are that scope's). ``visible`` keeps the cited
     review ids the caller may see there (none is kept without it); ``evidence`` (an autonomous caller's only) reads
-    those reviews for its quotation check."""
+    those reviews for its quotation check, and ``reread`` (with it) reads the cited ones again after that: one erased
+    meanwhile refuses the create (shared/document_save_checks.py ``recheck_cited``, REVIEW-3, stream R3D)."""
     if doc_type not in HUMAN_DOC_TYPES:
         raise ValidationError('document_type must be prfaq or prd')
     title = _title(body)
@@ -129,6 +131,7 @@ def create_human_document(table: Any, project_id: str, doc_type: str, body: dict
     cited = visible(named) if named and visible is not None else []
     saved = checked_save({'document_type': doc_type, INPUT_FEEDBACK_IDS_FIELD: cited}, content,
                          Saver(visible=visible, evidence=evidence))
+    recheck_cited(cited, reread)
     content, cited = saved.content, saved.lineage if saved.lineage is not None else cited
     now = now_iso()
     fields = {

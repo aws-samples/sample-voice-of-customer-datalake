@@ -16,7 +16,8 @@ keeps its mark or citation; a new one found word for word in one of those review
 marked illustrative. A review left unread (past the cap or the time) is simply no evidence, so a quotation of it is
 marked illustrative: the check never attributes what it did not read. The counts go on the new version's methodology
 block (a custom document has none, so its counts are not stored). A person's save is never marked and carries no
-counts (Q3: shared/document_quotes.py ``without_quote_counts``).
+counts (Q3: shared/document_quotes.py ``without_quote_counts``). (REVIEW-3, stream R3D) After that read, the reviews the
+writer added are read again (``recheck_cited``): one erased meanwhile refuses the save (409 ``review_erased``).
 """
 from __future__ import annotations
 
@@ -28,23 +29,30 @@ from shared.ai_writing import CUSTOM_DOC_TYPE, GATED_DOC_TYPES
 from shared.citation_lineage import cited_ids, lineage_of, stored_lineage
 from shared.document_quotes import QuoteCounts, checked_revision, marker_language, review_evidence
 from shared.document_versions import managed_document_type
+from shared.exceptions import ConflictError
 
-__all__ = ['SAVE_EVIDENCE_SECONDS', 'SavedText', 'Saver', 'checked_save']
+__all__ = ['SAVE_EVIDENCE_SECONDS', 'SavedText', 'Saver', 'checked_save', 'recheck_cited']
 
 #: The reviews an autonomous save's quotations are checked against (one keyed Query each, cached per request).
 MAX_SAVE_EVIDENCE_REVIEWS: Final = 200
 #: The time the evidence read may take inside the route's 29 s (the lineage's own reads come first).
 SAVE_EVIDENCE_SECONDS: Final = 10.0
+#: The 409's code when a review the writer added was erased during the save's checks (``recheck_cited``).
+REVIEW_ERASED: Final = 'review_erased'
 
 
 @dataclass(frozen=True)
 class Saver:
     """Who saves, as the checks read it. ``visible``: the review ids of a list the writer may see (None: nobody is
     read, so no citation is added). ``evidence``: the stored reviews of a list the writer may see, read within the
-    budget, set only for an autonomous writer (None: a person, whose text is never marked)."""
+    budget, set only for an autonomous writer (None: a person, whose text is never marked). ``reread``: ``visible`` read
+    afresh, for the check after that read."""
 
     visible: Callable[[Sequence[str]], list[str]] | None = None
     evidence: Callable[[Sequence[str]], list[dict]] | None = None
+    #: (REVIEW-3, stream R3D) ``visible`` read again, never from the request's cache (``recheck_cited``): set with
+    #: ``evidence`` (None: not read again).
+    reread: Callable[[Sequence[str]], list[str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +81,22 @@ def checked_save(document: Mapping[str, Any], content: str, saver: Saver | None,
     evidence = review_evidence((str(row.get('feedback_id') or ''), _words(row)) for row in reviews)
     language = marker_language(previous) or marker_language(lineage.content)
     checked, counts = checked_revision(previous, lineage.content, evidence, lineage.ids, language)
+    recheck_cited([one for one in lineage.added if one not in set(known)], saver.reread)
     return SavedText(checked, lineage.ids if lineage.added else None, counts)
+
+
+def recheck_cited(admitted: Sequence[str], reread: Callable[[Sequence[str]], list[str]] | None) -> None:
+    """(REVIEW-3 documents-01, stream R3D; TENETS.md D1, D5) The reviews the writer added, read again once the
+    evidence read (up to ``SAVE_EVIDENCE_SECONDS``) is over: one an erasure deleted meanwhile is a 409 (``review_erased``),
+    so the save never lists an erased review the erasure's lineage pass may already have walked past (a save again
+    leaves its citation out, as any review the writer cannot see). The window left is the time between this read and
+    the save's transaction (docs/source-policies.md). ``known`` ids, which no read admitted, are not read."""
+    if not admitted or reread is None:
+        return
+    kept = set(reread(admitted))
+    if any(one not in kept for one in admitted):
+        raise ConflictError('A review the text cites was erased while the save was checked: save again',
+                            code=REVIEW_ERASED)
 
 
 def _quotations_judged(document: Mapping[str, Any]) -> bool:
