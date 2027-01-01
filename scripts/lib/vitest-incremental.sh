@@ -74,7 +74,7 @@ RELATED=()
 while IFS= read -r path; do
   if [[ "$path" =~ \.(c|m)?(j|t)sx?$ && -f "$ROOT/$path" ]]; then RELATED+=("$ROOT/$path"); fi
 done < "$WORK/changed.txt"
-while IFS= read -r f; do RELATED+=("$f"); done < <(node "$INCR_MJS" mentions "$CDK" "$WORK/changed.txt" "$ROOT")
+while IFS= read -r f; do RELATED+=("$f"); done < <(node "$INCR_MJS" mentions "$DIR" "$WORK/changed.txt" "$ROOT")
 CHANGED="$(wc -l < "$WORK/changed.txt" | tr -d ' ')"
 if [[ "${#RELATED[@]}" -eq 0 ]]; then
   incr_note "incremental — 0${TOTAL} tests ($CHANGED file(s) changed since ${INCR_GREEN_RUN:-the last green run}, no code or file a test reads), coverage gate not judged"
