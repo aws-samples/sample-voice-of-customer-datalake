@@ -598,9 +598,16 @@ before deploying over 7.09.05 or earlier.
   stops. `ai_then_human` waits with the recommendation, which the person can keep; `human` and Human-driven owners are
   unchanged ([autonomous-agents.md](docs/autonomous-agents.md#when-a-run-needs-a-human)).
 - **Bedrock prompt caching where a large prompt repeats** ([caching.md](docs/caching.md#bedrock-prompt-cache-80000)):
-  a document step's whole prompt (its retries and continuations read it from the cache), the documents the writing
-  steps of one PR/FAQ or PRD share, the artifact every persona of an agent's review panel reads, and the assistant's
-  tool results from its second tool round on. Claude 4+ models only, at most four cache points per request.
+  the documents the writing steps of one PR/FAQ share, a long answer from its second continuation on, the artifact
+  every persona of an agent's review panel reads, and the assistant's tool results from its second tool round on.
+  Claude 4+ models only, at most four cache points per request.
+- **A cache point only where a later call reads it** (measured live: the first version made the document chain about
+  16 % dearer, 1.62M input-token equivalents against 1.40M uncached): a document step no other step shares a prefix
+  with is one call and sends its prompt with no cache point of its own (each PR/FAQ's first step had written about
+  73,000 tokens that nothing read); the shared documents go first, before each writing step's own instructions, which
+  follow them in the same words (each writing step had re-written the same evidence behind its own system prompt); a
+  PRD's documents, read by its one writing step, are not cached; a continuation caches the answer from the second
+  continuation on, not the first. Expected: about 17 % fewer input-token equivalents on the same chain.
 - The cut-over report of the migration into `default` names the members the delta settled by sub; it is personal data,
   the operator's to delete once read ([multi-workspace.md](docs/multi-workspace.md)).
 - The import wizard takes a reviews or tickets file up to 4 MB (was 10 MB, which one import request could not carry),
