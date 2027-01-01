@@ -117,13 +117,15 @@ def test_a_new_documents_text_is_checked_as_the_create_would_store_it_and_nothin
     assert _rows(tables[0]) == before
 
 
-def test_a_new_documents_citation_of_a_hidden_review_goes_and_its_quotation_is_marked(tables):
+@pytest.mark.usefixtures('tables')
+def test_a_new_documents_citation_of_a_hidden_review_goes_and_its_quotation_is_marked():
     answer = _check_new(f'They wrote "{HIDDEN}"[fb:fb_hidden].')
     assert 'fb_hidden' not in answer['content']
     assert f'"{HIDDEN}" {MARK}' in answer['content']
 
 
-def test_the_persons_approved_create_stores_exactly_the_text_the_card_showed(tables):
+@pytest.mark.usefixtures('tables')
+def test_the_persons_approved_create_stores_exactly_the_text_the_card_showed():
     from projects import create_document
     shown = _check_new(f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".')['content']
 
@@ -134,7 +136,8 @@ def test_the_persons_approved_create_stores_exactly_the_text_the_card_showed(tab
     assert created['input_feedback_ids'] == ['fb_1']
 
 
+@pytest.mark.usefixtures('tables')
 @pytest.mark.parametrize('content', ['', 7, 'x' * 200_001])
-def test_a_missing_or_oversized_new_text_is_a_400(tables, content):
+def test_a_missing_or_oversized_new_text_is_a_400(content):
     with pytest.raises(ValidationError):
         _check_new(content)

@@ -26,8 +26,8 @@ def _checked(text):
     'Inline code may span a line: `log("the payment could not be processed,\nplease try again now")`.',
     # (REVIEW-3 shared-misc-01) a fence in a nested list item, 4 or more spaces in, and one on a list marker's line,
     # each with a blank line inside (which ends an inline span: only the fence rule masks them)
-    '- Step one:\n  - Send:\n\n    ```json\n    {}\n\n    {"message": "The payment could not be processed, please '
-    'try again"}\n    ```',
+    ('- Step one:\n  - Send:\n\n    ```json\n    {}\n\n    {"message": "The payment could not be processed, please '
+     'try again"}\n    ```'),
     '1. ```\n   x = 1\n\n   y = "the payment could not be processed, please try again"\n   ```',
 ])
 def test_a_quotation_in_code_is_not_read(text):
