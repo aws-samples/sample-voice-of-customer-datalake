@@ -36,8 +36,8 @@ const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:Lead
 /** (8.00.00, decision #14 and stream A2) What the Agents API may put in voc-agents: the engineering audit and the
  *  repository connections' audit under it, the deployment's and one workspace id's; and (stream A4) an agent's pause
  *  and resume history. */
-const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`, 'AUDIT#agent#*',
-  `WS#ws_${'?'.repeat(26)}#AUDIT#agent#*`];
+const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering', 'AUDIT#engineering#*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering`,
+  `WS#ws_${'?'.repeat(26)}#AUDIT#engineering#*`, 'AUDIT#agent#*', `WS#ws_${'?'.repeat(26)}#AUDIT#agent#*`];
 /** (8.00.00, stream A3) What the Agents API's engineering writes policy may put in voc-engineering: the skills' and the
  *  Registry cards' history, and (stream A4) the connections' knowledge log, under the deployment's engineering scope
  *  and one workspace id's. */
@@ -91,8 +91,10 @@ describe('the repository connections\' audit partition (8.00.00, stream A2)', ()
   });
 
   it('is not the connections\' own partition, whose rows change (and the old audit rows with them)', () => {
+    // (REVIEW-3 cdk-iam-02) nor a partition that only starts with the engineering audit's name
     for (const other of ['CONNECTIONS#default', 'CONNECTIONS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8',
-      'AUDIT#WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'AUDIT#delete']) {
+      'AUDIT#WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'AUDIT#delete', 'AUDIT#engineeringX',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#engineering_other']) {
       expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, other))).toBe(false);
     }
     expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']

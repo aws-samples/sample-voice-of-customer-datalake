@@ -89,13 +89,15 @@ const ENGINEERING_SCOPE_AUDIT_PARTITION_PATTERN = `WS#${DEFAULT_ENGINEERING_SCOP
 /** (8.00.00, decision #14) The engineering audit's partitions in voc-agents (engineering_settings_view.py
  *  `engineering_audit_pk`): the deployment's and one workspace id's; and (stream A2) under them the repository
  *  connections' audit, `AUDIT#engineering#connections` and `WS#{ws}#AUDIT#engineering#connections`
- *  (lambda/engineering/connectors/connections.py `audit_partition`). A trailing `*` holds both in one pattern per scope
- *  (it also matches the bare partition): the Agents API's inline policy is at its 70% size check
- *  (api-stack-mcp.test.ts), where two more exact keys would not fit. Since stream A3 the engineering settings' history
+ *  (lambda/engineering/connectors/connections.py `audit_partition`): the bare partition and `#*` under it, per scope
+ *  (REVIEW-3 cdk-iam-02: a trailing `*` right after `engineering` also matched `AUDIT#engineeringX`; the two more keys
+ *  take the Agents API's inline policy from 4,894 to 4,969 characters, under its 70% check of 10,240,
+ *  api-stack-mcp.test.ts). Since stream A3 the engineering settings' history
  *  is under them too (`…#AUDIT#engineering#settings#<which>`, lambda/shared/engineering_settings_rows.py
  *  `history_partition`): the agents API writes it, with no change here. No other audit partition of voc-agents starts
  *  so. */
-const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering*`];
+const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering', 'AUDIT#engineering#*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering`,
+  `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#*`];
 /** (8.00.00, stream A4) An agent's pause and resume history in voc-agents (lambda/shared/agents_store.py
  *  `agent_history_partition`, ws_repo.py `agent_history_pk`): `AUDIT#agent#<id>` and `WS#{ws}#AUDIT#agent#<id>`, each
  *  row naming the person by their sub alone. */
