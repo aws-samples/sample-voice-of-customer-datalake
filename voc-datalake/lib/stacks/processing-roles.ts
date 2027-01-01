@@ -11,7 +11,6 @@
  * operational, not customer data: Powertools' persistence layer deletes the processor's IN_PROGRESS record when a
  * record fails, so the processor keeps DeleteItem there.
  */
-import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
@@ -23,7 +22,7 @@ import { piiDetectionStatement } from '../utils/pii-redaction';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX, WORKSPACE_SILVER_HISTORY_PREFIX } from './core-buckets';
 import { grantSilverHistoryPut } from '../utils/silver-history-grants';
 import { grantExactReads, grantKeyScopedWrites, grantWrites } from '../utils/table-write-grants';
-import { grantInvokeByName } from '../utils/worker-lambda';
+import { silverRewriteSendStatement } from './retention-rewrite-queue';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** Comprehend `comprehendActions` and Translate's TranslateText (neither takes a resource ARN, so `*`). Shared by
@@ -101,9 +100,9 @@ export interface ProcessorRoleProps {
   readonly processingQueue: sqs.IQueue;
   readonly kmsKey: kms.IKey;
   readonly rawDataBucket: s3.IBucket;
-  /** (8.00.00) voc-retention's deterministic name (it is created later in the same stack: by name, never a GetAtt):
-   *  a recheck that redacts more asks it to redact the pending window's Silver versions. */
-  readonly retentionFunctionName: string;
+  /** (8.00.00) The Silver rewrite queue: a recheck that redacts more asks voc-retention, through it, to redact the
+   *  pending window's Silver versions (retention-rewrite-queue.ts; the review's cdk-iam-06: never an invoke). */
+  readonly silverRewriteQueue: sqs.IQueue;
 }
 
 /**
@@ -126,9 +125,10 @@ export interface ProcessorRoleProps {
  *   DetectPiiEntities: that check), Translate, KMS;
  * - voc-workspaces: GetItem of `WS#*` held to `pk`, `sk` and `status`, a workspace message's status check (a message
  *   of a workspace that is not active is dropped; lambda/shared/ws_repo.py `workspace_is_active`);
- * - (8.00.00) lambda:InvokeFunction of voc-retention alone, by name (`RequestPiiSilverRewrite`): a passing `pii_check`
- *   recheck that redacts more asks it to redact the Silver versions kept while the item was marked
- *   (lambda/shared/pii_silver_rewrite.py); the processor itself never changes a kept version.
+ * - (8.00.00) sqs:SendMessage on the Silver rewrite queue alone (`RequestPiiSilverRewrite`): a passing `pii_check`
+ *   recheck that redacts more asks voc-retention, through it, to redact the Silver versions kept while the item was
+ *   marked (lambda/shared/pii_silver_rewrite.py); the processor itself never changes a kept version, and (the review's
+ *   cdk-iam-06) may not invoke voc-retention, which takes nothing but that mode from the queue.
  */
 /** voc-feedback's index by feedback id (lib/stacks/core-stack.ts), the re-key lookup's one Query. */
 const FEEDBACK_ID_INDEX = 'gsi4-by-feedback-id';
@@ -175,7 +175,7 @@ export function createProcessorRole(scope: Construct, props: ProcessorRoleProps)
     actions: ['s3:PutObject'],
     resources: [props.rawDataBucket.arnForObjects(`${WORKSPACE_SILVER_HISTORY_PREFIX}*`)],
   }));
-  grantInvokeByName(cdk.Stack.of(scope), role, [props.retentionFunctionName], 'RequestPiiSilverRewrite');
+  role.addToPolicy(silverRewriteSendStatement(props.silverRewriteQueue));
   return role;
 }
 

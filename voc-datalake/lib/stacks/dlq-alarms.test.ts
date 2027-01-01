@@ -279,6 +279,8 @@ describe('the logs API is wired to run alerting', () => {
       'api-async-failures': rendered(queueNameOf(synthCoreTemplate(), 'ApiAsyncInvokeFailures')),
       // (8.00.00, G119) voc-retention's failure record, in every build
       'retention-failures': rendered(queueNameOf(processing, 'RetentionWorkerFailures')),
+      // (8.00.00, the review's cdk-iam-06) the Silver rewrite queue's dead letters, in every build
+      'pii-silver-rewrite-dlq': rendered(queueNameOf(processing, 'SilverRewriteDLQ')),
       // the engineering agents' bus (on by default)
       'engineering-dlq': rendered(queueNameOf(processing, 'EngineeringBusDLQ')),
     });

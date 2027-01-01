@@ -23,10 +23,13 @@ describe('the processor can run a record\'s owed name and address check', () => 
     expect(statements().flatMap((s) => s.actions)).toContain('comprehend:DetectPiiEntities');
   });
 
-  it('may send to the queue it consumes, and to no other queue', () => {
+  it('may send to the queue it consumes and to the Silver rewrite queue, and to no other queue', () => {
     const resourcesOf = (action: string) => statements().filter((s) => s.actions.includes(action)).map((s) => s.resource);
-    expect(resourcesOf('sqs:SendMessage')).toHaveLength(1);
-    expect(resourcesOf('sqs:SendMessage')).toStrictEqual(resourcesOf('sqs:ReceiveMessage'));
+    // (8.00.00, the review's cdk-iam-06) the Silver rewrite requests' queue beside it (retention-rewrite-queue.test.ts)
+    const [rewrite, others] = [resourcesOf('sqs:SendMessage').filter((r) => r.includes('SilverRewriteQueue')),
+      resourcesOf('sqs:SendMessage').filter((r) => !r.includes('SilverRewriteQueue'))];
+    expect([rewrite.length, others.length]).toStrictEqual([1, 1]);
+    expect(others).toStrictEqual(resourcesOf('sqs:ReceiveMessage'));
   });
 
   it('is told the queue and turns the entity pass on', () => {

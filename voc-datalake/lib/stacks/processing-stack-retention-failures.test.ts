@@ -81,7 +81,10 @@ describe('voc-retention\'s invoke settings', () => {
       .filter(({ statement }) => statementActions(statement).some((action) => action.startsWith('sqs:')));
     // (8.00.00, G101) and a redacted memory's re-embedding on the memory-extract queue, the role's own policy
     // (processing-stack-retention.test.ts holds it).
-    expect(statements.filter(({ statement }) => !JSON.stringify(statement.Resource).includes('MemoryExtractQueue'))
+    // (8.00.00, the review's cdk-iam-06) and the Silver rewrite queue's consume grant, in that policy too
+    // (retention-rewrite-queue.test.ts holds it).
+    expect(statements.filter(({ statement }) => !['MemoryExtractQueue', 'SilverRewriteQueue']
+      .some((queue) => JSON.stringify(statement.Resource).includes(queue)))
       .map(({ logicalId, statement }) => [logicalId.startsWith('RetentionWorkerRetentionMigrationPolicy'),
         statementActions(statement), statement.Resource])).toStrictEqual([
       [true, ['sqs:SendMessage'], { 'Fn::GetAtt': [queueId, 'Arn'] }]]);

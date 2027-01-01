@@ -501,8 +501,10 @@ describe('voc-retention worker', () => {
       'comprehend:DetectPiiEntities', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
       'lambda:InvokeFunction', 's3:GetObject', 's3:GetObjectVersion', 's3:ListBucketMultipartUploads',
-      's3:ListBucketVersions', 'sqs:SendMessage']);
-    // (8.00.00, G119: the failure record's send, in the migration policy; G113: the plans' Scan, there too.)
+      's3:ListBucketVersions', 'sqs:DeleteMessage', 'sqs:GetQueueAttributes', 'sqs:ReceiveMessage', 'sqs:SendMessage']);
+    // (8.00.00, G119: the failure record's send, in the migration policy; G113: the plans' Scan, there too; the
+    // review's cdk-iam-06: the Silver rewrite queue's consume, there too: its DeleteMessage acknowledges a delivery,
+    // no customer data, and is held to that queue by the test below.)
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
@@ -732,17 +734,23 @@ describe('voc-retention worker', () => {
     // holds them to their partitions and attribute).
     const jobResult = (s: NormalizedStatement) => reachesTable(s, ['Jobs'])
       && ['dynamodb:Query', 'dynamodb:UpdateItem'].includes(s.actions.join());
-    const offenders = statements().filter((s) => !failureRecord(s) && !silverPass(s) && !jobResult(s) && (s.actions.some((a) =>
+    // (8.00.00, the review's cdk-iam-06) the Silver rewrite queue it consumes (retention-rewrite-queue.test.ts).
+    const rewriteIntake = (s: NormalizedStatement) => s.resource.includes('SilverRewriteQueue')
+      && s.actions.join() === 'sqs:ReceiveMessage,sqs:DeleteMessage,sqs:GetQueueAttributes';
+    const offenders = statements().filter((s) => !failureRecord(s) && !silverPass(s) && !jobResult(s)
+      && !rewriteIntake(s) && (s.actions.some((a) =>
       a.startsWith('bedrock:') || (a.startsWith('sqs:') && !s.resource.includes('MemoryExtractQueue')) || a.endsWith(':*'))
       || reachesTable(s, ['Jobs'])));
     expect(offenders).toStrictEqual([]);
   });
 
-  it('sends to the memory-extract queue and its own failure queue only, SendMessage alone (8.00.00, G101, G119)', () => {
+  it('sends to the memory-extract queue and its own failure queue only, SendMessage alone, and consumes the Silver rewrite queue alone (8.00.00, G101, G119, cdk-iam-06)', () => {
     const onQueues = statements().filter((s) => s.actions.some((a) => a.startsWith('sqs:')));
-    expect(onQueues.map((s) => [s.effect, s.actions, ['MemoryExtractQueue', 'RetentionWorkerFailures']
+    expect(onQueues.map((s) => [s.effect, s.actions, ['MemoryExtractQueue', 'RetentionWorkerFailures', 'SilverRewriteQueue']
       .filter((queue) => s.resource.includes(queue))]).sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b))))
-      .toStrictEqual([['Allow', ['sqs:SendMessage'], ['MemoryExtractQueue']],
+      .toStrictEqual([
+        ['Allow', ['sqs:ReceiveMessage', 'sqs:DeleteMessage', 'sqs:GetQueueAttributes'], ['SilverRewriteQueue']],
+        ['Allow', ['sqs:SendMessage'], ['MemoryExtractQueue']],
         ['Allow', ['sqs:SendMessage'], ['RetentionWorkerFailures']]]);
     expect(worker().Environment.Variables).toHaveProperty('MEMORY_EXTRACT_QUEUE_URL');
   });
@@ -920,8 +928,10 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
       'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
       'RetentionWorkerRetentionReviewCopiesPolicy', 'RetentionWorkerRetentionRoleDeniesPolicy',
       'RetentionWorkerRetentionSilverPassPolicy', 'RetentionWorkerRetentionWalksPolicy']);
-    expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
-      .toStrictEqual([]);
+    // (8.00.00, the review's cdk-iam-06: but the Silver rewrite queue's DeleteMessage, a delivery's acknowledgement
+    // in the migration policy, held to that queue by 'consumes the Silver rewrite queue alone' above.)
+    expect(managed.flatMap(([, resource]) => allowedIn(resource))
+      .filter((a) => /Delete|Put|BatchWrite/.test(a) && a !== 'sqs:DeleteMessage')).toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);
     // (The directory's AdminGetUser is the reads policy's since 7.170.00, in every build. 8.00.00: and the person's
     // tombstones and their lifts read by key, `GetAgentMemoryRefusals`.)

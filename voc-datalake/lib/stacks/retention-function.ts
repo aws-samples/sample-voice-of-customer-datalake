@@ -18,6 +18,10 @@ import { createRetentionFailureRecord, retentionInvokeSettings } from './retenti
 import { voiceScratchErasureEnvironment } from './retention-voice-scratch';
 import type { RetentionWorkerProps } from './retention-worker';
 
+/** The worker's timeout, Lambda's 15-minute cap (its hand-over runs before it; the rewrite queue's visibility derives
+ *  from it, retention-rewrite-queue.ts). */
+export const RETENTION_TIMEOUT = cdk.Duration.minutes(15);
+
 /** What `createRetentionWorker` made before the function: its names, role, code and the policies it reads. */
 export interface RetentionFunctionParts {
   functionName: string;
@@ -45,7 +49,7 @@ export function createRetentionFunction(worker: Construct, props: RetentionWorke
     handler: RETENTION_HANDLER,
     code,
     role,
-    timeout: cdk.Duration.minutes(15),
+    timeout: RETENTION_TIMEOUT,
     memorySize: 512,
     // No hidden re-drive, no event older than 40 minutes, a failure record of an invocation that died or an event
     // dropped late, its send in the migration policy (8.00.00, G80, G119: retention-invoke.ts).

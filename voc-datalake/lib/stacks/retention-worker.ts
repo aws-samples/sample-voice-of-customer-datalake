@@ -175,6 +175,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { AUDIT_ID_REPLACEMENT_ATTRIBUTES, guardDeniesIn, ownPoliciesDenyIn } from '../utils/audit-row-guard';
 import { createHoldAlarmSchedules } from './retention-hold-alarm';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
 import {
@@ -212,6 +213,7 @@ import { grantArchiveWrites, writeObjectWritesAfterDefault } from './retention-o
 import { grantWholeFileRewrites } from './retention-whole-files';
 import { createImportRewriteRole, REWRITE_ROLE_ENV } from './retention-import-rewrite';
 import { grantSilverPiiPass } from './retention-silver-pii';
+import { consumeSilverRewrites } from './retention-rewrite-queue';
 import { grantVoiceScratchErasure } from './retention-voice-scratch';
 import {
   MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationHoldReadStatement, savedReviewLinksStatement,
@@ -522,6 +524,9 @@ export interface RetentionWorkerProps {
   jobsTable: dynamodb.ITable;
   /** (8.00.00, M3b) The deployment's primary language: the Silver pass's enrichment texts' (retention-silver-pii.ts). */
   primaryLanguage: string;
+  /** (8.00.00, the review's cdk-iam-06) The Silver rewrite queue the worker consumes, the processor's requests
+   *  (retention-rewrite-queue.ts). */
+  silverRewriteQueue: sqs.IQueue;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
@@ -958,6 +963,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   fn.node.addDependency(walks, reads, migration, peopleFields, listings, denies, silverPass.policy, reviewCopies);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
   writeObjectWritesAfterDefault(role);   // (2026-12-29: a deploy that moves statements between them fits at each step)
+  // (8.00.00, the review's cdk-iam-06) the processor's Silver rewrite requests, its consume grant in the migration
+  // policy, which has room (retention-rewrite-queue.ts)
+  consumeSilverRewrites(worker, fn, props.silverRewriteQueue, migration);
 
   // (8.00.00) Every other managed policy of the worker is this role's alone: their guards' Denies go to `denies` too,
   // joined where they repeat (lib/utils/role-denies.ts), so each keeps its quota for its grants.

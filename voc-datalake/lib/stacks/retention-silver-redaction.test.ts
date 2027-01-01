@@ -1,7 +1,8 @@
 /**
  * (8.00.00, the owner's decision of 2026-12-27) The grants of a passed `pii_check` recheck's Silver rewrite
- * (lambda/shared/pii_silver_rewrite.py, lambda/jobs/retention/silver_redaction.py): the processor may invoke
- * voc-retention alone, by name, and is told its name; voc-retention may put only under the Silver prefixes (a new,
+ * (lambda/shared/pii_silver_rewrite.py, lambda/jobs/retention/silver_redaction.py): the processor may send to the
+ * Silver rewrite queue alone, never invoke voc-retention (the review's cdk-iam-06: retention-rewrite-queue.test.ts),
+ * and is told the queue's URL; voc-retention may put only under the Silver prefixes (a new,
  * redacted version, If-None-Match), from its object-writes inline policy with its other object writes
  * (retention-object-writes.ts), and its other puts stay the whole files' alone.
  */
@@ -33,17 +34,16 @@ const keysOf = (statement: IamStatement) => [statement.Resource].flat()
   .map((resource) => /"(\/[^"]*)"\]\]\}$/.exec(JSON.stringify(resource))?.[1] ?? JSON.stringify(resource));
 
 describe('the pending window\'s Silver rewrite', () => {
-  it('lets the processor invoke voc-retention alone, by name, and tells it the name', () => {
-    const invokes = roleStatements(template, 'ProcessingLambdaRole', { byIdPrefix: true })
-      .filter((s) => s.actions.includes('lambda:InvokeFunction'));
-    expect(invokes.map((s) => s.actions)).toStrictEqual([['lambda:InvokeFunction']]);
-    expect(invokes[0]?.resource).toContain('voc-retention');
-    expect(invokes[0]?.resource).not.toContain('*');
+  it('lets the processor send to the Silver rewrite queue alone, invoke nothing, and tells it the queue', () => {
+    const statements = roleStatements(template, 'ProcessingLambdaRole', { byIdPrefix: true });
+    expect(statements.filter((s) => s.actions.some((action) => action.startsWith('lambda:')))).toStrictEqual([]);
+    const sends = statements.filter((s) => s.actions.includes('sqs:SendMessage') && s.resource.includes('SilverRewrite'));
+    expect(sends.map((s) => s.actions)).toStrictEqual([['sqs:SendMessage']]);
     const environment = Object.values(template.findResources('AWS::Lambda::Function'))
       .map((fn) => recordAt(fn, 'Properties', 'Environment', 'Variables'))
       .find((vars) => vars?.POWERTOOLS_SERVICE_NAME === 'voc-processor');
-    // (the name with the stack's account and region, a Fn::Join)
-    expect(JSON.stringify(environment?.RETENTION_FUNCTION)).toContain('voc-retention');
+    expect([JSON.stringify(environment?.PII_SILVER_REWRITE_QUEUE_URL).includes('SilverRewriteQueue'),
+      environment?.RETENTION_FUNCTION]).toStrictEqual([true, undefined]);
   });
 
   it('lets voc-retention put only under the Silver prefixes, from its object-writes inline policy', () => {

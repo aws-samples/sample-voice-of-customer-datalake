@@ -26,6 +26,7 @@ import type { PluginManifest } from '../plugin-loader';
 import { MEMORY_EXTRACT_DLQ_BASE_NAME } from './memory-workers';
 import { BRIEFING_DLQ_BASE_NAME } from './briefing-worker';
 import { RETENTION_FAILURES_QUEUE_BASE_NAME, RETENTION_FAILURES_SLUG } from './retention-invoke';
+import { PII_SILVER_REWRITE_DLQ_BASE_NAME, PII_SILVER_REWRITE_DLQ_SLUG } from './retention-rewrite-queue';
 import {
   AGGREGATES_CHECK_FUNCTION_BASE_NAME, GLOBAL_MCP_SERVICE_NAME, INGESTOR_SERVICE_NAME, REST_API_BASE_NAME,
   RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME,
@@ -246,6 +247,9 @@ function watchedQueues(inputs: OpsAlertsInputs): string {
     ['api-async-failures', API_ASYNC_FAILURES_QUEUE_BASE_NAME],
     // (8.00.00, G119) voc-retention's failure record (VocProcessingStack, every build; retention-invoke.ts).
     [RETENTION_FAILURES_SLUG, RETENTION_FAILURES_QUEUE_BASE_NAME],
+    // (8.00.00, the review's cdk-iam-06) the Silver rewrite requests voc-retention could not run (VocProcessingStack,
+    // every build; retention-rewrite-queue.ts): a message names an item and its window, never a text.
+    [PII_SILVER_REWRITE_DLQ_SLUG, PII_SILVER_REWRITE_DLQ_BASE_NAME],
     // Created by VocProcessingStack only with the engineering agents.
     ...(engineeringAgentsEnabled(inputs.stack) ? [['engineering-dlq', ENGINEERING_DLQ_BASE_NAME] satisfies [string, string]] : []),
   ];

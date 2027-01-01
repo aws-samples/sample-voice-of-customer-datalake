@@ -53,7 +53,7 @@ function retentionInvokers(result: SynthResult): string[] {
 }
 
 describe('voc-retention\'s invokers', () => {
-  it.each(Object.entries(SHAPES))('are exactly the five named roles (%s synth)', (_, result) => {
+  it.each(Object.entries(SHAPES))('are exactly the four named roles (%s synth)', (_, result) => {
     expect(retentionInvokers(result)).toStrictEqual(EXPECTED);
   });
 });
@@ -68,8 +68,8 @@ const EXPECTED: string[] = [
   // participant's erasure by id included, review cdk-02): the settings API and its assist twin, through their
   // VocCoreStack policy (an AWS::IAM::ManagedPolicy the role attaches by ARN, so no `Roles` here).
   'VocCoreStack/SettingsApiCorePolicy (unattached)',
-  // (8.00.00) the processor: a source's PII silver rewrite (`RequestPiiSilverRewrite`, lib/stacks/processing-roles.ts).
-  'VocProcessingStack/ProcessingLambdaRole',
+  // (Not the processor since the 8.00.00 review's cdk-iam-06: its Silver rewrite requests go on their own queue, from
+  // which voc-retention runs that mode alone, lib/stacks/retention-rewrite-queue.ts.)
   // The migration hold's schedule (EventBridge Scheduler's role: the worker on its own timer).
   'VocProcessingStack/RetentionWorkerMigrationHoldSchedulerRole',
   // The worker itself: it re-invokes itself before its timeout (a hand-over).
