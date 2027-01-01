@@ -81,6 +81,8 @@ _AGGREGATES: Final = 'voc-aggregates (its own grants: api-projects-lambda.ts, ap
 _OTHER_API: Final = 'built by a module the projects API imports, written by another role'
 #: Every other head the walk finds: the table it is a partition of, or why the role needs no write grant for it.
 ELSEWHERE: Final = {
+    'AUDIT': 'voc-agents / voc-engineering audit partitions (8.00.00, streams A3/A4: an agent\'s pause history, the '
+             'engineering settings\' history) whose keys shared/ws_repo.py builds; never a voc-projects partition',
     'TYPE#PROJECT': 'voc-projects gsi1-by-type: an index partition, written with the META that names it',
     'STATUS#': 'voc-jobs gsi1-by-status: an index partition, written with the job row that names it',
     'ASSIST#': 'voc-jobs: another API\'s owned assists (assist_jobs.start_owned); the projects API starts every '
