@@ -638,7 +638,8 @@ export const forwardedPropsSchema = z.object({
   dateBasis: z.enum(['imported', 'review']).optional(),
   /** UI language (i18n.language); unsupported values degrade to English. */
   responseLanguage: z.string().max(16).optional(),
-  /** Opt-in public web search; ignored when the gateway is not deployed. */
+  /** Public web search for this message: the person's choice (the composer's globe; on by default since 7.41.00, a
+   *  stored choice kept); ignored when the gateway is not deployed. */
   useWebSearch: z.boolean().optional(),
   /** The /chat filter panel's scope (chatScopeSchema); the page filters are a floor too. */
   scope: chatScopeSchema.optional(),

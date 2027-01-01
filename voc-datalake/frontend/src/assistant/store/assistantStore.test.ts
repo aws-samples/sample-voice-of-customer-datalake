@@ -98,10 +98,15 @@ describe('useAssistantUiStore persistence', () => {
       .toStrictEqual([false, true])
   })
 
-  it('turns web search on once in a record from before version 1, which stored the old default', () => {
+  it('keeps a stored web-search value from before version 1, on or off, and defaults only a missing one to on', () => {
     const migrate = useAssistantUiStore.persist.getOptions().migrate
-    expect([migrate?.({ useWebSearch: false, mode: 'panel' }, 0), migrate?.({ useWebSearch: false }, 1)])
-      .toStrictEqual([{ useWebSearch: true, mode: 'panel' }, { useWebSearch: false }])
+    expect([
+      migrate?.({ useWebSearch: false, mode: 'panel' }, 0), migrate?.({ useWebSearch: true }, 0),
+      migrate?.({ mode: 'panel' }, 0), migrate?.(null, 0), migrate?.({ useWebSearch: false }, 1),
+    ]).toStrictEqual([
+      { useWebSearch: false, mode: 'panel' }, { useWebSearch: true },
+      { mode: 'panel', useWebSearch: true }, null, { useWebSearch: false },
+    ])
   })
 
   it('keeps the current state when the stored record is null', () => {

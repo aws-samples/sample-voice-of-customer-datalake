@@ -99,6 +99,13 @@ function rememberedSessionId(value: unknown): string | null {
   return typeof value === 'string' && isValidSessionId(value) ? value : null
 }
 
+/** A stored record from before version 1: its own web-search value kept, the default (on) only when it has none. */
+function withWebSearchDefault(persisted: unknown): unknown {
+  if (typeof persisted !== 'object' || persisted === null) return persisted
+  const record: Record<string, unknown> = { ...persisted }
+  return typeof record.useWebSearch === 'boolean' ? record : { ...record, useWebSearch: UI_DEFAULTS.useWebSearch }
+}
+
 export const useAssistantUiStore = create<AssistantUiState>()(
   persist(
     (set) => ({
@@ -120,11 +127,10 @@ export const useAssistantUiStore = create<AssistantUiState>()(
       name: workspaceStorageName('voc-assistant-ui'),
       // `open` is per tab (sessionStorage); the preferences stay shared (localStorage).
       storage: createJSONStorage(() => tabScopedStorage(['open'])),
-      // 1 (7.41.00): web search on by default. A record from before stored the old default (off) for everyone who
-      // never touched the globe, so it is turned on once; a later choice is kept.
+      // 1 (7.41.00): web search on by default. A record from before keeps the value it stored (8.00.00: a person who
+      // switched web search off finds it off); only a record without one takes the new default, on.
       version: 1,
-      migrate: (persisted, version) =>
-        version < 1 && typeof persisted === 'object' && persisted !== null ? { ...persisted, useWebSearch: true } : persisted,
+      migrate: (persisted, version) => (version < 1 ? withWebSearchDefault(persisted) : persisted),
       partialize: (s): PersistedUi => ({
         open: s.open, mode: s.mode, useWebSearch: s.useWebSearch, notify: s.notify, activeThreadId: s.activeThreadId,
         sessionsCollapsed: s.sessionsCollapsed,
