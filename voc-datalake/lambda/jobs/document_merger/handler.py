@@ -44,6 +44,7 @@ from shared.persona_context import personas_prompt_context
 from shared.project_keys import REFERENCE_DOCUMENT_PREFIXES, document_listing, project_pk
 from shared.project_writes import create_counted_project_child
 from shared.prompt_budget import clipped_text, document_shares, note_room, surface_prompt_budget
+from shared.prompts import get_response_language_instruction
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -199,6 +200,13 @@ def _requested_language(merge_config: Mapping[str, Any]) -> str | None:
     return requested if isinstance(requested, str) and requested else None
 
 
+def _system_prompt(output_type: str, merge_config: Mapping[str, Any]) -> str:
+    """The merge's system prompt, asking for the document in its ``response_language`` the way the generator's prompts
+    do (8.00.00, Q4; shared/prompts.py ``get_response_language_instruction``: nothing added for English or none)."""
+    instruction = get_response_language_instruction(_requested_language(merge_config))
+    return f'{SYSTEM_PROMPTS[output_type]} {instruction}' if instruction else SYSTEM_PROMPTS[output_type]
+
+
 def _methodology(document_type: str, all_items: Sequence[Mapping[str, Any]], selected_docs: Sequence[Mapping[str, Any]],
                  used_persona_ids: Sequence[str], reviews: Sequence[Mapping[str, Any]],
                  counts: QuoteCounts) -> dict[str, Any]:
@@ -326,7 +334,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
 
     ctx.update_progress(50, 'generating_merged_document')
     context = '\n\n'.join(context_parts)
-    system_prompt = SYSTEM_PROMPTS[output_type]
+    system_prompt = _system_prompt(output_type, merge_config)
     user_prompt = f"## MERGE INSTRUCTIONS\n{instructions}\n\n## OUTPUT DOCUMENT TITLE\n{title}\n\n{context}\n\nCreate a new {output_type.upper() if output_type != 'custom' else 'document'} incorporating all relevant feedback."
 
     ctx.update_progress(60, 'calling_ai')
