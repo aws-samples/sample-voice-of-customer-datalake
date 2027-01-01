@@ -92,7 +92,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from engineering.board.store import COORDINATOR
-from engineering.flow.dial_steps import LEGACY, STOP, hold
+from engineering.flow.dial_steps import LEGACY, STOP, gate_commit_refusal, hold
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
 from engineering.runtime.outputs import (
@@ -454,6 +454,10 @@ class Plan:
     plan_rounds: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: The run's task cap is reached (a board ``until: caps`` closes only then).
     cap_reached: bool = False
+    #: (8.00.00, the owner's decision #12) The run's way of working and its steps' gos (``BoardState.dial``,
+    #: ``BoardState.gos``): a quality gate's committing task is refused while the dial would hold it.
+    dial: str = LEGACY
+    gos: frozenset[str] = frozenset()
 
     def live(self) -> list[StepState]:
         return [state for state in self.steps.values() if state.status in LIVE]
@@ -501,7 +505,9 @@ class Plan:
             (flow_step.type == 'agent' and not per_shard and state.status == RUNNING,
              ('conflict', f'step {step} has its task under way')),
         )
-        return next((refusal for holds, refusal in checks if holds), None)
+        refusal = next((refusal for holds, refusal in checks if holds), None)
+        held = gate_commit_refusal(role, step, self.dial, self.gos) if flow_step.type == 'quality_gate' else None
+        return refusal if refusal is not None or held is None else ('forbidden', held)
 
     def launch_refusal(self, step: str) -> str | None:
         state = self.steps.get(step)
@@ -850,4 +856,4 @@ def conduct(flow: Flow, board: BoardState) -> Plan:
     else:   # (nothing live and no end reached: never for a flow the server validated)
         outcome, at, reason = AT_A_PERSON, '', 'the flow cannot go on: no step is ready'
     return Plan(flow=flow, steps=ordered, outcome=outcome, at=at, reason=reason, cap_reached=board.cap_reached,
-                verdicts=dict(board.verdicts), plan_rounds=dict(board.plan_rounds))
+                verdicts=dict(board.verdicts), plan_rounds=dict(board.plan_rounds), dial=board.dial, gos=board.gos)

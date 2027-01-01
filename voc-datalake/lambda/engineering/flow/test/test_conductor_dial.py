@@ -22,9 +22,20 @@ from engineering.flow.conductor import (
     StepTask,
     conduct,
 )
-from engineering.flow.dial_steps import AI_ASSISTED_GO, GO, HUMAN_DRIVEN_STOP, LEGACY, STOP, commits, hold, run_dial
+from engineering.flow.dial_steps import (
+    AI_ASSISTED_GO,
+    GATE_COMMIT_REFUSED,
+    GO,
+    HUMAN_DRIVEN_STOP,
+    LEGACY,
+    STOP,
+    commits,
+    gate_commit_refusal,
+    hold,
+    run_dial,
+)
 from engineering.flow.test.fixtures import TEMPLATES
-from engineering.flow.test.test_conductor import BOARD_DONE_TO_PR, Run, _definition
+from engineering.flow.test.test_conductor import BOARD_DONE_TO_PR, GATE, GATED, Run, _definition
 from engineering.run_overview import awaiting_go
 from engineering.runtime.restart import inherited_steps
 from shared.ai_mode import MODE_AI_ASSISTED, MODE_AI_DRIVEN, MODE_HUMAN_DRIVEN
@@ -209,3 +220,31 @@ def test_a_restart_never_takes_a_committing_step_a_person_went_past_as_done():
     plan = run.plan()
     assert (plan.steps['hunt'].status, plan.steps['commit'].status) == ('done', PASSED)
     assert inherited_steps(plan) == ['hunt']
+
+
+@pytest.mark.parametrize(('dial', 'mode'), [(MODE_HUMAN_DRIVEN, 'Human-driven'), ('ai_mostly', 'Human-driven'),
+                                            (MODE_AI_ASSISTED, 'AI-assisted')])
+def test_a_gates_committer_is_refused_while_the_dial_holds_a_commit_and_its_fixer_is_not(dial: str, mode: str):
+    # (8.00.00, the owner's decision #12; review engineering-09) a gate is no committing step, so its reviser's commit
+    # would run with no go: the committer's post is refused there, and the fixer's patch is what the coordinator posts
+    plan = conduct(Run(GATE).flow, BoardState(tasks=(GATED,), dial=dial))
+    refusal = plan.post_refusal('gate', 'committer', poster='coordinator')
+    assert refusal is not None
+    assert refusal[0] == 'forbidden'
+    assert refusal[1].startswith(f'this run works {mode}: a committer\'s task at quality gate gate')
+    assert "Post the fix as a fixer's patch instead (role fixer)" in refusal[1]
+    assert plan.post_refusal('gate', 'fixer', poster='coordinator') is None
+    assert plan.post_refusal('gate', 'gate-runner', poster='coordinator') is None
+
+
+@pytest.mark.parametrize('dial', [MODE_AI_DRIVEN, LEGACY])
+def test_a_gates_committer_is_posted_as_before_where_the_dial_holds_nothing(dial: str):
+    plan = conduct(Run(GATE).flow, BoardState(tasks=(GATED,), dial=dial))
+    assert plan.post_refusal('gate', 'committer', poster='coordinator') is None
+
+
+def test_the_gate_refusal_reads_the_dial_as_the_step_hold_does():
+    assert gate_commit_refusal('fixer', 'gate', MODE_HUMAN_DRIVEN, frozenset()) is None
+    assert gate_commit_refusal('committer', 'gate', MODE_AI_ASSISTED, frozenset({'gate'})) is None
+    assert gate_commit_refusal('committer', 'gate', MODE_AI_ASSISTED, frozenset({'commit'})) == GATE_COMMIT_REFUSED.format(
+        mode='AI-assisted', step='gate', when='a person gives their go on that step')

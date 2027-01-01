@@ -692,6 +692,12 @@ then holds every step that commits (an agent step of the committer or the PR aut
   alone never passes the step. The run workspace's **Give the go** gives it (the overview's `awaiting_go`).
 - **AI-driven**: unchanged.
 
+A quality gate is no committing step, but its revisers include the committer. So while the dial would hold a commit
+(Human-driven, and AI-assisted, whose go is given on a committing step, never on a gate), a committer's task posted at
+a gate is refused (`forbidden`, `dial_steps.gate_commit_refusal`): the coordinator posts the fix as a fixer's patch
+instead, which the flow's committing step commits under its own hold. The gate runner's and fixers' tasks are posted
+as before.
+
 A run started before 8.00.00 has no `dial` and runs as it did. The broker still reads the starter's mode again, live,
 before every push and pull request (defence in depth): a mode lowered during a run holds at once, and a mode raised
 during a run applies to its next run (a Restart's child run reads the restarter's mode). A Restart never takes a

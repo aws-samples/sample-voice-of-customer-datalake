@@ -59,6 +59,28 @@ def hold(kind: str, params: Mapping[str, Any], step: str, dial: str, gos: Collec
     return STOP, HUMAN_DRIVEN_STOP.format(step=step)
 
 
+GATE_COMMIT_REFUSED: Final = ("this run works {mode}: a committer's task at quality gate {step} would commit to the "
+                               "run's branch with no person's go on it, which the dial holds every committing step "
+                               'for. Post the fix as a fixer\'s patch instead (role fixer): the flow\'s committing '
+                               'step commits it once {when}')
+_GATE_COMMIT_WHEN: Final = {STOP: 'a person makes the change (this run pushes nothing)',
+                            GO: 'a person gives their go on that step'}
+
+
+def gate_commit_refusal(role: str, step: str, dial: str, gos: Collection[str]) -> str | None:
+    """(8.00.00, review engineering-09; the owner's decision #12) Why a task for ``role`` may not be posted at the
+    quality gate ``step``, or None. A gate's revisers include the committer (``conductor.GATE_ROLES``), and a gate is
+    never a committing step the dial holds, so a committing role's task there is refused while the dial would hold a
+    committing step of its role that has no go yet: always Human-driven (or a dial it does not know), AI-assisted
+    until a go on ``step`` (never given at a gate, ``board/step_go.py``: so, in effect, always). The broker still
+    reads the starter's mode before every push (defence in depth)."""
+    held = hold('agent', {'role': role}, step, dial, gos)
+    if held is None:
+        return None
+    mode = 'Human-driven' if held[0] == STOP else 'AI-assisted'
+    return GATE_COMMIT_REFUSED.format(mode=mode, step=step, when=_GATE_COMMIT_WHEN[held[0]])
+
+
 def run_dial(meta: Mapping[str, Any] | None) -> str:
     """The way of working a run started with, from its ``META`` as a low-level item (``{'dial': {'S': ...}}``):
     ``LEGACY`` for a run started before 8.00.00 (no ``dial``), and Human-driven for a value it does not know (fail
