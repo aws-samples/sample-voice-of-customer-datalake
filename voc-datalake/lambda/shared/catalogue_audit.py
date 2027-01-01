@@ -72,6 +72,13 @@ ELSEWHERE: Final[dict[str, str]] = {
     'AUDIT#migration_unsubscribe': 'voc-participants',
     'AUDIT#tombstone#agent_memory_person': 'voc-engineering',
     'AUDIT#tombstone_lift#agent_memory_person': 'voc-engineering',
+    # (8.00.00) under an engineering scope's WS#<scope># (the deployment's engineering scope, default, or a workspace's):
+    # the broker's host writes' audit (decision #9, engineering/connectors/records.py hostwrite_pk: the claims'
+    # partition's family and id after it) and (stream A3) the skills' and Registry cards' history
+    # (engineering/skills/store.py, engineering/registry/cards.py _log_pk)
+    'AUDIT#hostwrite#{family}#{id}': 'voc-engineering',
+    'AUDIT#engineering#skill#{connection}#{role}': 'voc-engineering',
+    'AUDIT#engineering#card#{card}': 'voc-engineering',
 }
 
 #: The writers (the served catalogue's ``steps``): voc-retention's runs, the API routes', then the tombstones'.
@@ -164,7 +171,8 @@ def _optional_counter(name: str) -> DatasetField:
 FIELDS: Final = (
     # keys
     field('pk', 'string', _EVERY, 'The audit partition: one of those listed (`AUDIT#source_default` of a workspace: '
-          '`WS#{ws}#` before it)' + elsewhere(ELSEWHERE), always=True, key=True, values=PARTITIONS),
+          '`WS#{ws}#` before it; voc-engineering\'s `AUDIT#hostwrite#…` and `AUDIT#engineering#…`: their engineering '
+          'scope\'s `WS#{scope}#` before them)' + elsewhere(ELSEWHERE), always=True, key=True, values=PARTITIONS),
     field('sk', 'string', _EVERY, '`AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: '
           '`{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and '
           '`AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or '
