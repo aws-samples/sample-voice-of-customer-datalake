@@ -581,7 +581,7 @@ shows an estimate from list prices, never a bill. No `-c` flag.
   `lambda/shared/platform_costs.py`; default this month), `?limit=` (1–25), `?cursor=`. The first page also carries
   `deployment` and `unattributed`. The answer says `estimate: true` and "Estimate from list prices, not a bill", with
   `price_as_of` and per entity `days` and `total`; a dollar figure is a decimal string, `null` while unpriced. Each read
-  logs `platform_costs_read`. The console page is Administration → Workspaces → Costs (`/admin/workspaces/costs`,
+  logs `platform_costs_read` with its range (never the caller's sub: who asked is in the API access log). The console page is Administration → Workspaces → Costs (`/admin/workspaces/costs`,
   `PlatformCostsSection.tsx`, mock `frontend/mock-costs.js`); a row reads "Incomplete" or "Unpriced", never $0.
 - **Counted since 8.00.00:** each image (`shared/avatar.py`'s avatars, `shared/image_model_status.py`'s test: one call
   of the image model, no token), the product-document extractor's calls (its log group, which CloudFormation names

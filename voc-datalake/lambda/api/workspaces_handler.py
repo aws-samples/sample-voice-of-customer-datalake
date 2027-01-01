@@ -57,7 +57,8 @@ Routes:
                                 the rows of lambda/jobs/cost_rollup/), ?from= and ?to= (UTC days, at most 92, `to`
                                 not after today; 400 otherwise), ?limit= (1-25, default 20) and ?cursor= (the
                                 listing's); one Query per workspace, the deployment's and unattributed rows on the
-                                first page. Each read logs `platform_costs_read` with the caller's sub and the range.
+                                first page. Each read logs `platform_costs_read` with the range (never the caller's
+                                sub: who asked is in the API access log).
 
 The members of the workspace X-Workspace-Id names (shared/workspace_members.py), each resolved like /current (400
 without the header, the one 404 for a non-member; a platform admin enters as admin, live-checked and audited):
@@ -740,8 +741,9 @@ def platform_costs() -> dict:
     params = app.current_event.query_string_parameters or {}
     chosen = parse_range(params, _utc_today())
     limit = parse_cost_limit(params.get('limit'))
-    logger.info('platform_costs_read', extra={'caller_sub': get_caller_subject(event),
-                                              'from': chosen.start.isoformat(), 'to': chosen.end.isoformat()})
+    # The range only: who asked is in the API access log (its `sub`, lib/stacks/api-access-log.ts); a sub identifies a
+    # person, so the handler's own lines never carry one (shared/workspace_members.py's rule).
+    logger.info('platform_costs_read', extra={'from': chosen.start.isoformat(), 'to': chosen.end.isoformat()})
     try:
         return cost_page(get_workspaces_table(), get_cost_table(), chosen, limit=limit,
                          cursor=params.get('cursor') or None)

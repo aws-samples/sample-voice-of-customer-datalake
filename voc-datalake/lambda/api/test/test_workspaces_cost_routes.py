@@ -130,11 +130,14 @@ def test_the_workspaces_are_paged_and_only_the_first_page_carries_the_deployment
     assert ('deployment' in first, 'deployment' in second, 'unattributed' in second) == (True, False, False)
 
 
-def test_each_read_is_logged_with_the_caller_and_the_range(world, lambda_context):
+def test_each_read_is_logged_with_the_range_and_never_the_callers_sub(world, lambda_context):
+    """Who asked is in the API access log (its ``sub``); a sub identifies a person, so the handler's line never
+    carries one."""
     with patch.object(workspaces_handler.logger, 'info') as info:
         assert _call(world, lambda_context, 'GET', '/platform/costs', query=_range(3))[0] == 200
     info.assert_any_call('platform_costs_read', extra={
-        'caller_sub': 'sub-pat', 'from': (TODAY - timedelta(days=3)).isoformat(), 'to': TODAY.isoformat()})
+        'from': (TODAY - timedelta(days=3)).isoformat(), 'to': TODAY.isoformat()})
+    assert all('sub-pat' not in str(call) for call in info.call_args_list)
 
 
 @pytest.mark.parametrize('query', [
