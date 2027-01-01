@@ -489,10 +489,19 @@ How it works:
   look each id up among the tombstones of the sources it deleted from. An artifact with an erased id loses that id
   from its lists and gains `erased_evidence: {count, job_id, mode, at}` (`count` adds up across
   runs, an id both listed and cited counted once; `artifacts_marked` on the job). Its text belongs to its owner and is
-  rewritten only to take out the citations of erased reviews (the words around each kept; a quotation of the review's
-  words stays), so no stored text points at an erased review; the update is conditional on the lists and text read,
-  so an artifact changed meanwhile is left for the next run. Not read: an unmanaged (research, custom) document's
-  earlier revisions in its version partition.
+  rewritten only to take out what the erased review put there: its citations (the words around each kept) and
+  (8.00.00, Q6) the quotation each citation attributes to it, the erased person's words, replaced with
+  `[quote removed: the review was erased]` in the document's language (the quoted passage right before the
+  citation, however short, outside code; the same words quoted elsewhere in the row with no citation after them too;
+  never a quotation a kept review's citation follows), counted in `erased_evidence.quotes_removed`. Only what the
+  citation identifies is used: the erased review's own text is deleted and never read. So no stored text points at
+  an erased review or quotes it where a citation said so; the update is conditional on the lists and text read,
+  so an artifact changed meanwhile is left for the next run. Since Q6 an unmanaged (research, custom) document's
+  earlier revisions (`REVISION#` rows of the project's version partition) are read and rewritten the same way, after
+  the project's own partition (their `content` and the mark only). Not reached: a quotation with no citation after
+  it and no cited copy in the same row (a reworded sentence, a blockquote without quotation marks, a citation removed
+  by an earlier release), a persona's representative quotes (`quotes[].source_feedback_id`) and a persona's saved
+  revisions (`PERSONA_REVISION#`).
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
   `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;

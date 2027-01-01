@@ -392,7 +392,8 @@ aggregates Get/Put/Update/Query + BatchGet (jobs, `AUDIT#retention`, tombstones 
 radar Scan/DeleteItem + the `SETTINGS#radar` version bump, projects: no Scan, Query of `gsi1-by-type`'s `TYPE#PROJECT` for `pk`, `sk`, `gsi1pk` and `gsi1sk` only
 (`SPECIFIC_ATTRIBUTES` required) and BatchGetItem of `PROJECT_IDS` for `pk` and `sk` only (the registries check), and UpdateItem in two statements
 (`dynamodb:Attributes`): the lineage marks' id lists and `erased_evidence` on the deployment's and one workspace id's
-`PROJECT#*` only, and the de-identification's attributes on the deployment's
+`PROJECT#*` only (8.00.00, Q6: and a saved revision's `content` and `erased_evidence` on the deployment's and one
+workspace id's `DOCUMENT_VERSIONS#PROJECT#*`, whose Query the walks join), and the de-identification's attributes on the deployment's
 and one workspace id's `PROJECT#*`, `DCOMMENTS#*` and `DOCSHARE#*` only; and
 Query of one workspace id's `PROJECT_IDS`, `PROJECT#*`, `DCOMMENTS#*`, `DOCSHARE_IDS` and `DOCSHARE#*` partitions,
 of the deployment's `PROJECT#*`, `DCOMMENTS#*`, `DOCSHARE#*`, `PROJECT_IDS`, `DOCSHARE_IDS` and

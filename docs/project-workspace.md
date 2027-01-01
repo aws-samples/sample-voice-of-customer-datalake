@@ -804,7 +804,9 @@ D5). Retention's lineage pass finds the artifacts that cite an erased review by 
 The list only grows (an id a later text no longer cites stays, so the earlier versions are reached too), up to its 500
 ids; a citation past that is removed. A citation is removed alone (`[fb:x]`), the text around it kept and its space
 tidied (8.00.00, Q5: `Slow [fb:x].` becomes `Slow.`, `a [fb:x] b` becomes `a b`: no space before punctuation, none
-doubled, none left at a line's end, a line's indentation kept).
+doubled, none left at a line's end, a line's indentation kept; Q6: and the brackets or list separators it leaves
+empty, `Slow ([fb:x]).` becomes `Slow.`, `([fb:x], [fb:k])` keeping k becomes `([fb:k])`; a bracket pair holding the
+text's own words stays).
 
 **An erasure also reads the text** (8.00.00, Q5; `lambda/jobs/retention/lineage_text.py`). A document stored before
 8.00.00 may cite a review its row does not list, so retention's lineage passes read, on the same Query pages of each
@@ -812,9 +814,16 @@ project's partition, its text (`content`, and a generated document's chain steps
 erased review the text cites is treated as a listed one: its citation is taken out of the text (every erased one,
 listed or not, tidied as above; the rewrite conditional on the text read), the id is added to no list, and the
 artifact's `erased_evidence.count` counts it once. So no stored text cites an erased review, and a later save cannot
-bring the id back into the list from its earlier text. Only the citation goes: a quotation of the review's words
-stays, the owner's text. An unmanaged (research, custom) document's earlier revisions, in its version partition, are
-not read by any pass.
+bring the id back into the list from its earlier text. The erased person's words go too (8.00.00, Q6, under D5: the
+erasure is a legal obligation): the quotation the citation attributes to the review (the quoted passage right before
+it, however short, outside code, as the quotation check puts a verbatim quote's citation; a run of citations when any
+of them is erased) is replaced with `[quote removed: the review was erased]` in the document's language (the language
+of its earlier placeholders or illustrative marks, English otherwise), and the same words quoted elsewhere in the row
+with no citation after them go too; a quotation a kept review's citation follows stays. The pass uses only what the
+citation identifies, never the erased review's text (deleted). The quotations replaced are counted in
+`erased_evidence.quotes_removed`, each wording once. An unmanaged (research, custom) document's earlier revisions
+(`REVISION#` rows in the project's version partition) are read and rewritten the same way since Q6, after the
+project's own partition; PR/FAQ and PRD versions are rows of the project's partition and were already read.
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,

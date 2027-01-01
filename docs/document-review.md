@@ -113,8 +113,9 @@ carries no `quotes` counts, since the ones it was made from may describe other w
 (`input_feedback_ids`, the reviews the pass's prompt is read from) and those its text already cites; a `[fb:<id>]` of
 any other review is removed from the change, so a proposal never shows a citation of a review the pass never read. An
 applied version lists every review its text cites, so an erasure of one reaches it, and an erasure takes the
-citation out of the text too ([project-workspace.md → Lineage](project-workspace.md)). A removed citation takes its
-space with it (`Slow [fb:x].` becomes `Slow.`). A saved proposal is a save like any other: a citation the person adds
+citation out of the text too, and the quotation it attributes to the erased review, replaced with a placeholder
+([project-workspace.md → Lineage](project-workspace.md)). A removed citation takes its
+space with it (`Slow [fb:x].` becomes `Slow.`), and the brackets it leaves empty (`Slow ([fb:x]).` becomes `Slow.`). A saved proposal is a save like any other: a citation the person adds
 joins the list only when they may see that review.
 
 The job's `result`:
