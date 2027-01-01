@@ -235,6 +235,14 @@
     {
       "key": "ERASED_AT::lambda/shared/feature_requests_raw_gone.py,lambda/shared/review_citations.py",
       "reason": "(8.00.00) two rows' own attributes: the stamp an erasure writes on a board request or +1 (compared with its archived version, jobs/retention/boards.py) and the time a citation index row was erased (shared/review_citations.py); different tables whose rules move apart"
+    },
+    {
+      "key": "QUOTES_FIELD::lambda/shared/company_personas.py,lambda/shared/document_quotes.py",
+      "reason": "(8.00.00) a persona's own list of quotations (shared/company_personas.py, filtered to the reviews a reader may open) and the key of a document's methodology block that holds its quotations' counts (shared/document_quotes.py): two schemas, a persona row and a document's methodology, whose fields move apart; an equal word is not one contract"
+    },
+    {
+      "key": "STARTED::lambda/shared/erased_addresses.py,lambda/shared/start_outcome.py",
+      "reason": "(8.00.00) an erasure run's event row kind in the erased-address audit partition (started, alive, finished: shared/erased_addresses.py) and what an ask to start a background job answers (started, under way, not started: shared/start_outcome.py); separate status vocabularies of separate things, equal words are not one contract"
     }
   ]
 }

@@ -32,7 +32,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
-from engineering.rows import partition_rows, run_pk
+from engineering.rows import ACTOR_PREFIX, NOTE_PREFIX, partition_rows, run_pk
 
 __all__ = ['history_pk', 'plain_rows', 'typed_history_rows', 'typed_rows']
 
@@ -40,13 +40,9 @@ __all__ = ['history_pk', 'plain_rows', 'typed_history_rows', 'typed_rows']
 #: name it too).
 RUN_HISTORY_FAMILY: Final = 'AUDIT#engineering#run'
 
-#: A note row's sort-key prefix, in the run's partition.
-NOTE_PREFIX: Final = 'NOTE#'
 #: The note row's text, and the log row's attribute that names its note row.
 NOTE: Final = 'note'
 NOTE_SK: Final = 'note_sk'
-#: (R3A) An actor row's sort-key prefix, in the run's partition (jobs/retention/engineering_actors.py walks it).
-ACTOR_PREFIX: Final = 'ACTOR#'
 #: The actor row's value (the log row's ``actor`` as it was given), and the log row's reference to its actor row.
 ACTOR: Final = 'actor'
 ACTOR_SK: Final = 'actor_sk'

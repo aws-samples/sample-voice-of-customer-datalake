@@ -96,6 +96,7 @@ from engineering.connectors.gitlab_instance import DEFAULT_HOST as GITLAB_DEFAUL
 from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host, require_public, stored_host
 from engineering.connectors.hosts import FINE_GRAINED as KIND_FINE_GRAINED
 from engineering.connectors.identity import DEFAULT_WORKSPACE, current_ws
+from engineering.rows import LOG_PREFIX, NOTE_PREFIX
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
@@ -126,7 +127,6 @@ def partition() -> str:
 
 
 ROW_PREFIX: Final = 'CONNECTION#'
-LOG_PREFIX: Final = 'LOG#'
 #: (8.00.00) The connections' audit partition in the deployment's engineering scope: an engineering audit partition
 #: (``AUDIT#engineering…``, whose rows only the Agents API puts: lib/utils/audit-row-guard.ts).
 AUDIT_PARTITION: Final = 'AUDIT#engineering#connections'
@@ -1140,11 +1140,6 @@ def delete_parameter(ssm: Any, name: str, *, logged: str, about: Mapping[str, st
     except (ClientError, BotoCoreError) as error:
         logger.warning(logged, extra={**about, 'error_code': error_code(error)})
         raise ConnectionRefused('unavailable', refusal) from None
-
-
-#: (8.00.00, stream R3A) A note row's sort-key prefix, in the connections' partition: what a person typed (a change's
-#: reason), beside the audit row that names it by ``note_sk``.
-NOTE_PREFIX: Final = 'NOTE#'
 
 
 def audit_row(about: Mapping[str, str], action: str, changes: Mapping[str, Any], actor: Actor, at: str, version: int,

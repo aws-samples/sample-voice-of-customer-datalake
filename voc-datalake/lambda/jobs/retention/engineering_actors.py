@@ -128,6 +128,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final, TypedDict
 
+from engineering.rows import ACTOR_PREFIX, NOTE_PREFIX
 from jobs.retention import (
     engineering_citations,
     engineering_late,
@@ -190,14 +191,12 @@ ROW_TEXT: Final = ('note', 'reason')
 #: conversation (``MSG#``, engineering_messages.py: last, so a part carried from before keeps its stage).
 ROW_PREFIXES: Final = ('RUNLOG#', 'TASK', 'STEP#', 'GO#', 'DIRECTION#v', 'CHILD#', 'REACTIONS_ASK', 'REACTIONS#',
                        engineering_messages.PREFIX)
-#: (8.00.00, stream R3A) The actor rows of a run's partition (engineering/run_history.py ``ACTOR_PREFIX``): who made
-#: each change of the history written since 8.00.00 in the run's audit partition, whose rows name nobody. Read and
-#: rewritten as the run's other rows (``actor``, one of ``ROW_FIELDS``). Walked after ``ROW_PREFIXES``, so a part
-#: carried from before keeps its stage.
-ACTOR_PREFIX: Final = 'ACTOR#'
-#: (Stream A5) The note rows of a run's partition (engineering/run_history.py ``NOTE_PREFIX``), walked last.
-NOTE_PREFIX: Final = 'NOTE#'
-#: Every stage past a run's META, in the order walked, each a sort-key prefix of the run's partition.
+#: Every stage past a run's META, in the order walked, each a sort-key prefix of the run's partition: ``ROW_PREFIXES``,
+#: then (8.00.00, stream R3A) the actor rows (engineering/rows.py ``ACTOR_PREFIX``, written by
+#: engineering/run_history.py): who made each change of the history written since 8.00.00 in the run's audit partition,
+#: whose rows name nobody, read and rewritten as the run's other rows (``actor``, one of ``ROW_FIELDS``) after
+#: ``ROW_PREFIXES``, so a part carried from before keeps its stage; then (Stream A5) the note rows
+#: (engineering/rows.py ``NOTE_PREFIX``), last.
 _STAGES: Final = (*ROW_PREFIXES, ACTOR_PREFIX, NOTE_PREFIX)
 #: The rows one step reads of a runs list or of one prefix of a run.
 PAGE: Final = 100

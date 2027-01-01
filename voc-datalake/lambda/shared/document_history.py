@@ -49,11 +49,12 @@ import hashlib
 import re
 from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
 from shared import artifact_ai_mode
+from shared.briefing_store import ERASED_FIELD
 from shared.citation_lineage import lineage_of, stored_lineage
 from shared.document_quotes import QuoteCounts, with_quote_counts, without_quote_counts
 from shared.document_versions import (
@@ -166,10 +167,11 @@ def series_base(document: dict) -> str:
     return base
 
 
-#: The mark every erasure's lineage pass sets on a row it changes (jobs/retention/lineage.py ``MARK_FIELD``; not
-#: imported: that module's import graph would pull other tables' writes into the projects API's. LOCKSTEP:
+#: The mark every erasure's lineage pass sets on a row it changes (jobs/retention/lineage.py ``MARK_FIELD``, itself
+#: shared/briefing_store.py's ``ERASED_FIELD``, the one spelling, imported from there; lineage.py is not imported: its
+#: import graph would pull other tables' writes into the projects API's. LOCKSTEP:
 #: api/test/test_document_save_erasure_race.py).
-ERASED_MARK_FIELD = 'erased_evidence'
+ERASED_MARK_FIELD: Final = ERASED_FIELD
 
 
 def _unmarked_since(read: Mapping[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:

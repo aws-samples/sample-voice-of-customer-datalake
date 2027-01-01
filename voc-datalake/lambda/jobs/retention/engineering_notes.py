@@ -61,11 +61,13 @@ current partition's Query resumes. One of the wrong shape fails the job
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Final, TypeGuard
+from typing import Any, Final
 
+from engineering.rows import LOG_PREFIX, NOTE_PREFIX
 from jobs.retention import engineering_actors, engineering_knowledge, person_fields, workspaces
 from jobs.retention.engineering_lineage import STORE_AGENTS, STORE_ENGINEERING
 from shared import engineering_settings_rows as settings_rows
+from shared.carried_values import is_count_up_to
 from shared.engineering_agents_partitions import connections_pk
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_redact import LiteralRedactor
@@ -97,8 +99,6 @@ ADMIN_FIELDS: Final = (*ADMIN_NAME_FIELDS, *ADMIN_TEXT_FIELDS, *ROLE_MODEL_NAMES
 #: The sort keys a skill partition's Query reads: its old log rows (``LOG#…``) and its note rows (``NOTE#LOG#…``),
 #: which sort between ``HEAD`` and the versions (``VER#…``) and the coach's guards (``RUN#…``).
 _SKILL_RANGE: Final = sort_key('#sk BETWEEN :low AND :high', {':low': 'LOG#', ':high': 'NOTE$'})
-_NOTE_PREFIX: Final = 'NOTE#'
-_LOG_PREFIX: Final = 'LOG#'
 #: The settings whose partitions hold administrators' rows (shared/engineering_settings_rows.py ``setting_partition``):
 #: the setup guide's and the engineering settings'.
 _SETTINGS: Final = ('engineering_setup', 'engineering')
@@ -220,9 +220,9 @@ class _Changes:
     def skill_row(self, view: Any, row: Mapping[str, Any]) -> None:
         """A note row's ``note``; an old log row's ``comment`` and ``by`` (a person's sub)."""
         sort_key_read = str(row.get('sk') or '')
-        if sort_key_read.startswith(_NOTE_PREFIX):
+        if sort_key_read.startswith(NOTE_PREFIX):
             self._redact(view, row, 'note')
-        elif sort_key_read.startswith(_LOG_PREFIX):
+        elif sort_key_read.startswith(LOG_PREFIX):
             self._redact(view, row, 'comment')
             self._mark(view, row, 'by', self._people)
 
@@ -241,13 +241,8 @@ def _checked(carried: object, scopes: int) -> dict[str, Any]:
                                                  extra=lambda found: found == SHARED_SKILL)
     role = carried['role'] if isinstance(carried, Mapping) else None   # (checked_listing refused any other)
     admin = carried['admin'] if isinstance(carried, Mapping) else None
-    if not _index(role, CI_ROLE) or not _index(admin, len(_SETTINGS) + 1):
+    if not is_count_up_to(role, CI_ROLE) or not is_count_up_to(admin, len(_SETTINGS) + 1):
         raise ValueError(_BAD_PART)
     if role == CI_ROLE and part['connections'][:1] == [SHARED_SKILL]:
         raise ValueError(_BAD_PART)   # (the shared skill has no attestations)
     return {**part, 'admin': admin, 'role': role}
-
-
-def _index(value: object, last: int) -> TypeGuard[int]:
-    """Whether ``value`` is an int from 0 to ``last``."""
-    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= last

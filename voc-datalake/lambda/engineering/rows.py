@@ -21,6 +21,14 @@ from shared.timestamps import utc_now
 #: a run in flight at once, since two writers may commit their numbers out of order.
 TAIL_WINDOW = 20
 
+#: (8.00.00, stream R3A) The sort-key prefixes of an engineering store's log rows, of the note rows beside them (what
+#: a person typed, ``NOTE#<the log row's sort key>``, named by the log row's ``note_sk``) and of a run's actor rows: one
+#: spelling for their writers (connectors/connections.py, run_history.py, skills/store.py) and for voc-retention's walks
+#: of them (jobs/retention/engineering_actors.py, engineering_notes.py), which ship this module.
+LOG_PREFIX = 'LOG#'
+NOTE_PREFIX = 'NOTE#'
+ACTOR_PREFIX = 'ACTOR#'
+
 #: The attribute a launch holds an agent's ``AGENT#`` row by until its session is written (runtime/sessions.py
 #: ``SessionStore.hold_launch``): a row with it and no ``seq`` is a launch under way or lost, not an agent yet, so
 #: every reader of agents skips it (reports/facts.py too).

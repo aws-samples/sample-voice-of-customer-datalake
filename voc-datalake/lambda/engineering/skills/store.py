@@ -93,7 +93,7 @@ from botocore.exceptions import ClientError
 from engineering.bus.schema import WS
 from engineering.connectors.identity import AGENT_ROLES
 from engineering.knowledge.store import Actor
-from engineering.rows import RoleStore, get_row, transact_or_refuse
+from engineering.rows import NOTE_PREFIX, RoleStore, get_row, transact_or_refuse
 from engineering.rows import create_only as _put
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
@@ -444,8 +444,6 @@ class ProposalOptions(TypedDict, total=False):
 #: The skills' partitions and (8.00.00, stream A3) their log rows' audit partitions, after ``WS#<ws>#``.
 SKILL_FAMILY: Final = 'SKILL#'
 SKILL_AUDIT_FAMILY: Final = 'AUDIT#engineering#skill#'
-#: (8.00.00, stream R3A) A note row's sort-key prefix, in the scope's partition: a person's comment on a log row.
-NOTE_PREFIX: Final = 'NOTE#'
 
 
 def _scoped(ws: str, connection: str, role: str, family: str) -> str:
