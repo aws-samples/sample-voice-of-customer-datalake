@@ -53,4 +53,10 @@ describe('workspaceExportApi', () => {
     await expect(workspaceExportApi.link()).resolves.toStrictEqual({ id: COMPLETED.id, url: 'https://example.com/x.zip', expires_in: 900 })
     expect(fetchApi).toHaveBeenCalledWith(`${EXPORT}/link`, { method: 'POST', body: '{}' })
   })
+
+  it.each(['javascript:alert(1)', 'http://example.com/x.zip', 'data:text/html,hi'])(
+    'refuses a link the page would go to that is not https: %s', async (url) => {
+      routeFetchApi({ [`POST ${EXPORT}/link`]: () => ({ link: { id: COMPLETED.id, url, expires_in: 900 } }) })
+      await expect(workspaceExportApi.link()).rejects.toThrow('Invalid URL')
+    })
 })

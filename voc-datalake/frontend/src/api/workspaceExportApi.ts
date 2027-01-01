@@ -30,7 +30,9 @@ export type WorkspaceExport = z.infer<typeof ExportSchema>
 
 const StatusSchema = z.object({ export: z.unknown() })
 const StartedSchema = z.object({ export: ExportSchema })
-const LinkSchema = z.object({ link: z.object({ id: z.string(), url: z.url(), expires_in: z.number() }) })
+// The page goes to the link (`window.location.assign`): only an https address (a presigned S3 GET always is), never
+// `javascript:`, `data:` or plain http, whatever the answer holds.
+const LinkSchema = z.object({ link: z.object({ id: z.string(), url: z.url({ protocol: /^https$/ }), expires_in: z.number() }) })
 export type ExportLink = z.infer<typeof LinkSchema>['link']
 
 /** The newest export of a `GET /me/workspaces/current/export` answer, or null (none yet, or unreadable). */
