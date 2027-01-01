@@ -29,6 +29,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from shared.engineering_settings_rows import setting_partition
 from shared.migration_writes import MIGRATED_FROM
 
 #: The family this rule is for (migration_families.py ``engineering_audit``).
@@ -36,7 +37,8 @@ FAMILY: Final = 'engineering_audit'
 #: Each source partition's attribute that names who made the change, by the source's ``pk`` (exact, or a prefix
 #: ending in ``#``): the settings' history before and since 8.00.00, and the engineering writes' audit.
 PERSON_FIELD: Final[tuple[tuple[str, str], ...]] = (
-    ('SETTINGS#engineering', 'by'), ('SETTINGS#engineering_setup', 'by'), ('AUDIT#engineering#settings#', 'by'),
+    (setting_partition('engineering', None), 'by'), (setting_partition('engineering_setup', None), 'by'),
+    ('AUDIT#engineering#settings#', 'by'),
     ('AUDIT#engineering#connections', 'by'), ('AUDIT#engineering', 'actor'))
 #: Never copied, on any row of the family: a person's name as a row held it.
 NAME_FIELDS: Final = frozenset({'by_name', 'username'})

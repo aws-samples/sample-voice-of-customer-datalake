@@ -889,6 +889,7 @@ def _ts_partitions(key: str) -> list[str]:
 #: lib/utils/migration-default.ts spells them.
 SETUP_GUIDE_PARTITION: Final = 'SETTINGS#engineering_setup'
 ENGINEERING_SETTINGS_PARTITION: Final = 'SETTINGS#engineering'
+HARD_CAP_GRANTS: Final = RETENTION_WORKER.with_name('engineering-runtime-grants.ts')
 
 
 def admin_row_partitions() -> list[str]:
@@ -897,7 +898,9 @@ def admin_row_partitions() -> list[str]:
     ternary, held here), the connections' and each connection's CI attestations'."""
     source = MIGRATION_DEFAULT_TS.read_text(encoding='utf-8')
     assert f"const SETUP_GUIDE_PARTITION = '{SETUP_GUIDE_PARTITION}';" in source
-    assert f"const ENGINEERING_SETTINGS_PARTITION = '{ENGINEERING_SETTINGS_PARTITION}';" in source
+    assert 'const ENGINEERING_SETTINGS_PARTITION = HARD_CAP_PARTITION;' in source
+    assert f"export const HARD_CAP_PARTITION = '{ENGINEERING_SETTINGS_PARTITION}';" in HARD_CAP_GRANTS.read_text(
+        encoding='utf-8')
     assert '...[SETUP_GUIDE_PARTITION, ENGINEERING_SETTINGS_PARTITION].map((partition) =>' in source
     assert "(workspace === DEFAULT_ENGINEERING_SCOPE ? partition : `WS#${workspace}#${partition}`))," in source
     assert '`CONNECTIONS#${workspace}`, `CONNECTIONS#${workspace}#CI#*`,' in source

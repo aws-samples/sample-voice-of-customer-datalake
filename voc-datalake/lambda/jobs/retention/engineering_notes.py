@@ -65,6 +65,7 @@ from typing import Any, Final, TypeGuard
 
 from jobs.retention import engineering_actors, engineering_knowledge, person_fields, workspaces
 from jobs.retention.engineering_lineage import STORE_AGENTS, STORE_ENGINEERING
+from shared import engineering_settings_rows as settings_rows
 from shared.engineering_agents_partitions import connections_pk
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE
 from shared.erasure_redact import LiteralRedactor
@@ -119,8 +120,10 @@ def skill_partition(scope: str, connection: str, role: str) -> str:
 
 def setting_partition(scope: str, which: str) -> str:
     """Setting ``which``'s partition in voc-agents of engineering scope ``scope``: the deployment's for ``default``, the
-    workspace's own for a workspace id."""
-    return f'SETTINGS#{which}' if scope == DEFAULT_ENGINEERING_SCOPE else settings_key(scope, which)['pk']
+    workspace's own for a workspace id (shared/engineering_settings_rows.py and shared/workspace_settings.py build them)."""
+    if scope == DEFAULT_ENGINEERING_SCOPE:
+        return settings_rows.setting_partition(which, None)
+    return settings_key(scope, which)['pk']
 
 
 def attestations_partition(scope: str, connection: str) -> str:

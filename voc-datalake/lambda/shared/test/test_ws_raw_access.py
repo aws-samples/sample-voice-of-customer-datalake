@@ -439,6 +439,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # deployment's whichever job walks them, as engineering_actors.py: each partition names its walked scope itself
     # (engineering_actors.actor_scopes), so no workspace's view can hold them.
     'lambda/jobs/retention/engineering_knowledge.py': (3, {'ingest_table(None)': 2}),
+    # 8.00.00 (stream R3D): the notes walk reads and rewrites the skills' partitions (voc-engineering) and the
+    # administrators' partitions (voc-agents) the same way, each partition naming its walked scope itself.
+    'lambda/jobs/retention/engineering_notes.py': (3, {'ingest_table(None)': 2}),
     # 8.00.00 (G124): the transcripts' expiry reads voc-engineering's runs as engineering_actors.py does (its
     # partitions name their scope) and deletes transcript versions in voc-eng-workspace, the engineering agents' own
     # bucket, which no workspace layer reaches (as engineering_objects.py), each page's AUDIT#delete row first.

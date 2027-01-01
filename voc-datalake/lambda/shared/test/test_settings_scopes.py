@@ -121,8 +121,10 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     'engineering': frozenset({'lambda/engineering/settings.py', 'lambda/shared/engineering_settings_rows.py',
                               'lib/stacks/engineering-runtime-grants.ts'}),
     # The engineering setup guide's progress (7.50.00, voc-agents), per workspace since 3g3-c (c1).
+    # (8.00.00, stream R3D) and voc-retention's grant on the deployment's partition (lib/utils/migration-default.ts,
+    # an IAM pattern, which no Python module can give it), beside the hard cap's, which the Deny's constant names.
     'engineering_setup': frozenset({'lambda/shared/agents_engineering_setup_routes.py',
-                                    'lambda/shared/engineering_settings_rows.py'}),
+                                    'lambda/shared/engineering_settings_rows.py', 'lib/utils/migration-default.ts'}),
 }
 
 #: Kept deployment-wide.

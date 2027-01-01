@@ -21,6 +21,7 @@
 import type { IConstruct } from 'constructs';
 
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
+import { HARD_CAP_PARTITION } from '../stacks/engineering-runtime-grants';
 import {
   DEFAULT_ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_CONTEXT_KEY, engineeringWorkspaceOf, workspaceIdContextOf,
 } from './engineering-workspace';
@@ -63,10 +64,10 @@ export function migrationDefaultEnvironment(scope: IConstruct, engineering: bool
 }
 
 /** The deployment's setup guide's and engineering settings' partitions in voc-agents
- *  (lambda/shared/engineering_settings_rows.py `setting_partition`); a workspace's are `WS#<ws>#` and each (8.00.00,
- *  stream R3D: the notes walk). */
+ *  (lambda/shared/engineering_settings_rows.py `setting_partition`; the second the hard cap's Deny's own constant); a
+ *  workspace's are `WS#<ws>#` and each (8.00.00, stream R3D: the notes walk). */
 const SETUP_GUIDE_PARTITION = 'SETTINGS#engineering_setup';
-const ENGINEERING_SETTINGS_PARTITION = 'SETTINGS#engineering';
+const ENGINEERING_SETTINGS_PARTITION = HARD_CAP_PARTITION;
 /** The partitions an erasure walks, under one engineering scope `workspace` (`default`, or any one workspace id:
  *  `erasureScopesOf`). */
 const engineeringErasurePartitions = (workspace: string) => ({
