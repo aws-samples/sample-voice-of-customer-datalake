@@ -1067,7 +1067,8 @@
         ],
         "VocCoreStack/WorkspacesTable4AC35086": [
           "dynamodb:GetItem",
-          "dynamodb:PutItem"
+          "dynamodb:PutItem",
+          "dynamodb:Query"
         ]
       },
       "any_table": []

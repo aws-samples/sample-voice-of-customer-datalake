@@ -27,7 +27,8 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 **The retention windows.** A source's `retention_days` and `retention_legal_basis` are the platform's
 retention defaults: one row in `voc-aggregates` (`pk=PLATFORM#retention, sk=config`, `lambda/shared/retention_defaults.py`),
 set through `GET`/`PUT /settings/retention-windows` (the deployment's admins; a request with `X-Workspace-Id` is
-refused, 400). Every scope's items take them, the deployment's and every workspace's. The Sources page shows each
+refused, 400; since 8.00.00 a change, once the deployment has any workspace, needs a platform admin too, checked live
+against the user pool: 403 for an admin who is not one). Every scope's items take them, the deployment's and every workspace's. The Sources page shows each
 window on its source's profile and saves it there; `PUT /settings/sources` refuses a profile that sets one (400), and
 `GET /settings/sources` answers none. A new deployment (`workspacesNative`, on by default for a new deployment) writes
 the row, with no window, at its first deploy

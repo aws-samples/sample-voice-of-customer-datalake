@@ -1244,7 +1244,11 @@ A source's window and its legal basis are the platform's setting, not any worksp
 `PLATFORM#retention` / `config` (`shared/retention_defaults.py`), with `windows` (`{id, retention_days,
 retention_legal_basis}`) and `state` (`written`, then `stripped`). Every workspace's items take it, default's included.
 - **Route:** `GET`/`PUT /settings/retention-windows` (`shared/retention_windows_routes.py`): the deployment's admins
-  acting as themselves, no `X-Workspace-Id`, never a delegated caller. A workspace profile refuses both window fields.
+  acting as themselves, no `X-Workspace-Id`, never a delegated caller. Since 8.00.00 (review retention-06 #1) the PUT,
+  once the deployment has any workspace (one keys-only Query of the `WORKSPACES` listing, a row of any status), also
+  needs a platform admin: the token's `platform-admins` group, then the live check (`shared/platform_admin_gate.py`);
+  the windows decide what voc-retention deletes in every workspace. Before the first workspace the deployment's admins
+  save them, as before; the read stays theirs. A workspace profile refuses both window fields.
 - **Absent is not empty.** Absent means not moved yet and every reader refuses (a retention run fails by name;
   `cached_source_profile_strict` answers a redact or summary-only source with no window and refuses one allowing
   personal data with a retried 503). Empty means no window.

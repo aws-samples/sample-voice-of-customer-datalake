@@ -215,7 +215,8 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
     # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting
     # as themselves (a delegated caller is refused), never with a workspace header; they set what voc-retention
-    # deletes in every workspace.
+    # deletes in every workspace, so (8.00.00) once any workspace exists a live platform admin too
+    # (ONCE_WORKSPACES_PLATFORM_ADMIN below).
     'retention_windows_routes.py': frozenset({'PUT /settings/retention-windows'}),
     # In-app micro-feedback's form and actions (7.66.00): the workspace's admins (require_settings_admin), acting as
     # themselves (a delegated caller is refused); without a workspace the deployment's `admins`.
@@ -839,6 +840,28 @@ def test_every_workspaces_platform_route_runs_the_live_check(route):
     functions = _module_functions(ast.parse((API_DIR / 'workspaces_handler.py').read_text(encoding='utf-8')))
     [fn] = [fn for fn in functions.values() if route in _route_keys(fn, PLATFORM_GATED_METHODS)]
     assert LIVE_PLATFORM_GATE in _top_level_calls(fn)
+
+
+# (8.00.00, review retention-06 #1) A deployment-wide write that becomes a platform admin's once the deployment has
+# any workspace: its route calls the module's writer gate unconditionally, and that gate, under the listing's answer,
+# calls the token gate and then the live check (before any workspace the deployment's `admins`, as before).
+ONCE_WORKSPACES_PLATFORM_ADMIN = {
+    'retention_windows_routes.py': ('PUT /settings/retention-windows', 'require_window_writer', 'any_workspace'),
+}
+
+
+@pytest.mark.parametrize(('handler', 'route', 'gate', 'condition'), sorted(
+    (handler, *entry) for handler, entry in ONCE_WORKSPACES_PLATFORM_ADMIN.items()))
+def test_a_once_workspaces_platform_write_calls_both_platform_checks_under_the_listing(handler, route, gate,
+                                                                                       condition):
+    functions = _module_functions(ast.parse(_route_file(handler).read_text(encoding='utf-8')))
+    [fn] = [fn for fn in functions.values() if route in _route_keys(fn, PLATFORM_GATED_METHODS)]
+    assert gate in _top_level_calls(fn)
+    assert route in ADMIN_ONLY[handler]
+    [guarded] = [stmt for stmt in functions[gate].body if isinstance(stmt, ast.If)]
+    assert _called_name(guarded.test) == condition
+    assert [_called_name(getattr(stmt, 'value', None)) for stmt in guarded.body] == [
+        PLATFORM_GATE, LIVE_PLATFORM_GATE]
 
 
 # The deployment-wide writes run the shared live check (shared/platform_admin_gate.py) after the token gate.

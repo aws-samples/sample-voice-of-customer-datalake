@@ -39,6 +39,7 @@ import { grantBrandGuardCheck } from '../utils/radar-brand-guard-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
+import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import {
   grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
 } from '../utils/workspace-resolution-grants';
@@ -587,6 +588,9 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
   ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
+  // (8.00.00, review retention-06 #1) PUT /settings/retention-windows asks whether any workspace exists (a live
+  // platform admin from then on): the workspaces' listing, that one partition (lambda/shared/retention_windows_routes.py).
+  settingsRole.addToPolicy(workspaceListingQueryStatement(ctx.props.workspacesTable, 'QueryWorkspaceListing'));
   // (8.00.00) POST /settings/erasure/agent-memory-lift: key reads and the lift's put in voc-engineering only.
   const agentMemoryLiftEnv = grantAgentMemoryLift(settingsRole, ctx.props.engineeringTable);
 

@@ -105,9 +105,11 @@ describe('voc-settings-api resolves the workspace of a request', () => {
     ]);
   });
 
-  it('writes nothing in voc-workspaces from its own policy', () => {
+  it('writes nothing in voc-workspaces from its own policy, and reads only the workspaces\' listing there', () => {
+    // (8.00.00, review retention-06 #1) PUT /settings/retention-windows asks whether any workspace exists.
     const own = policyStatementsOf(api(), 'SettingsLambdaRole')
       .filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:')));
-    expect(own).toStrictEqual([]);
+    expect(own.map((s) => [s.actions, s.condition])).toStrictEqual([[['dynamodb:Query'],
+      { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } }]]);
   });
 });
