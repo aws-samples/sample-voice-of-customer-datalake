@@ -20,6 +20,12 @@ def sha256_hex(text: str) -> str:
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
+def address_sha256(address: str) -> str:
+    """An email address's digest as the platform keys it: ``sha256_hex`` of the address trimmed and lower-cased (a
+    briefing endpoint's hash, an erased address's key: the same address, however it was typed, the same digest)."""
+    return sha256_hex(address.strip().lower())
+
+
 def checksum_header(sha256: str) -> str:
     """A SHA-256 as hex (what an upload declares) as S3 takes it in ``x-amz-checksum-sha256``: its 32 bytes, base64."""
     return base64.b64encode(bytes.fromhex(sha256)).decode('ascii')

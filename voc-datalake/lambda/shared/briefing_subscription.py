@@ -31,7 +31,7 @@ from shared import briefing_mail as mail
 from shared import briefing_prefs as prefs
 from shared import briefing_store as store
 from shared import deployment_freeze
-from shared.digests import sha256_hex
+from shared.digests import address_sha256
 from shared.exceptions import ConfigurationError, ServiceError, ValidationError
 from shared.ingest_tables import scoped_calls
 from shared.logging import logger
@@ -71,7 +71,7 @@ def site_url() -> str:
 
 
 def endpoint_hash(email: str) -> str:
-    return sha256_hex(email.strip().lower())
+    return address_sha256(email)
 
 
 def verified_email(username: str, sub: str) -> str:

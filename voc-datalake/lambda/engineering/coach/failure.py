@@ -18,6 +18,7 @@ from engineering.connectors.identity import AGENT_ROLES, current_ws
 from engineering.quality_gate.text import redact
 from engineering.skills.model import FAILURE_KINDS
 from engineering.workspace.layout import CONNECTION
+from shared.carried_values import is_count_up_to
 from shared.dynamo_values import matches_text as _matches
 
 MAX_TASK: Final = 4_000
@@ -98,7 +99,7 @@ class Failure:
             raise CoachError('the role is an agent role')
         if self.role == 'coach':
             raise CoachError("the coach never proposes its own skill: a person writes it")
-        if not _whole(self.attempt, MAX_ATTEMPT):
+        if not is_count_up_to(self.attempt, MAX_ATTEMPT):
             raise CoachError(f"the attempt is a whole number from 0 to {MAX_ATTEMPT}")
         if self.kind not in FAILURE_KINDS:
             raise CoachError(f'a failure is one of {sorted(FAILURE_KINDS)}')
@@ -116,9 +117,5 @@ class Failure:
 
 # A record is built from rows and model-adjacent text, so its fields are checked as they are at run time, whatever
 # their annotations say (these take ``object`` for that).
-def _whole(value: object, most: int) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= most
-
-
 def _is(value: object, kind: type) -> bool:
     return isinstance(value, kind)

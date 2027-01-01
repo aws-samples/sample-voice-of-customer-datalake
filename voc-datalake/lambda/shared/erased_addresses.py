@@ -35,7 +35,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
-from shared.digests import sha256_hex
+from shared.digests import address_sha256
 from shared.dynamo_paging import query_all
 from shared.migration_freeze import aware_time
 from shared.pii_redaction import email_addresses
@@ -74,7 +74,7 @@ def _partition(address_hash: str) -> str:
 
 def address_key(address: str) -> str:
     """The address as an erasure matches it, hashed (jobs/retention/erasure_audit.py ``address_hash``)."""
-    return sha256_hex(address.strip().lower())
+    return address_sha256(address)
 
 
 def record(table: Any, address_hash: str, run_id: str, event: str, at: str, workspace_id: str | None) -> None:

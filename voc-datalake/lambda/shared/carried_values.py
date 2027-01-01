@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, TypeGuard
 
-__all__ = ['count_of', 'flag_or', 'is_count', 'key_or_none', 'mapping_or_empty']
+__all__ = ['count_of', 'flag_or', 'is_count', 'is_count_up_to', 'key_or_none', 'mapping_or_empty']
 
 
 def flag_or(value: object, name: str, default: bool) -> bool:
@@ -24,6 +24,12 @@ def flag_or(value: object, name: str, default: bool) -> bool:
 def is_count(value: object) -> TypeGuard[int]:
     """Whether ``value`` is a non-negative int (never a bool, which Python counts as an int)."""
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def is_count_up_to(value: object, most: int) -> TypeGuard[int]:
+    """Whether ``value`` is a count (``is_count``) no larger than ``most``: an index from 0 to ``most``, or a bounded
+    attempt number (retention/engineering_notes.py, coach/failure.py)."""
+    return is_count(value) and value <= most
 
 
 def count_of(value: object, name: str) -> int:
