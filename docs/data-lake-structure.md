@@ -180,9 +180,17 @@ The versions OTHER changes kept while the item was marked are redacted too (the 
 6 over D1). Each is checked strictly on its own text: a version may hold a text the recheck never read (an older
 summary, an earlier text, a title edited since). A marked item records when it was first marked, `pii_pending_since`
 (set with the mark, kept while it stands, removed by the recheck with it). A recheck that redacts more asks
-`voc-retention`, the one role allowed to change `silver/`, with one asynchronous invoke after its own version and
-before its update. The request carries the item, the window (`pii_pending_since` to the moment of the request), the
-fields the recheck changed and its stamp, and no text (`lambda/shared/pii_silver_rewrite.py`). The worker's
+`voc-retention`, the one role allowed to change `silver/`, with one message on the Silver rewrite queue,
+`voc-pii-silver-rewrite`, after its own version and before its update. The request carries the item, the window
+(`pii_pending_since` to the moment of the request), the fields the recheck changed and its stamp, and no text
+(`lambda/shared/pii_silver_rewrite.py`). The processor may send to that queue alone and may not invoke `voc-retention`
+(the 8.00.00 review: an invoke's payload can name any mode, an erasure or the daily window too). The queue
+(CMK-encrypted, TLS only, pay per use; `lib/stacks/retention-rewrite-queue.ts`) delivers one message at a time to
+`voc-retention`, which runs nothing but the rewrite from it: a message naming any other mode, or that is no JSON
+object, is refused, logged by its mode alone, counted on the retention runs' alarm (`RetentionRunFailed`, error type
+`QueuedModeRefused`) and dropped (`lambda/jobs/retention/rewrite_queue.py`). A delivery the worker fails on an error
+it does not catch returns to the queue; after three receives it goes to `voc-pii-silver-rewrite-dlq`, which alerting
+watches (`pii-silver-rewrite-dlq`). The worker's
 `pii_silver_rewrite` mode (`lambda/jobs/retention/silver_redaction.py`) then works through the item's folder, one try
 at a time:
 

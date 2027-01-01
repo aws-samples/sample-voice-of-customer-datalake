@@ -198,7 +198,9 @@ explorer. This is `shared/source_policy.apply_source_policy`.
       the change (`reason` `pii_check`, `changed_fields`, and `redacted`: those fields and the recheck's stamp); a
       recheck that finds nothing new keeps a true copy. The versions other changes (a category edit, a reprocess, a
       source update) kept while the item was marked are redacted too (the owner's decision of 2026-12-27): the item
-      records when it was marked (`pii_pending_since`), and a recheck that redacts more asks `voc-retention` to check
+      records when it was marked (`pii_pending_since`), and a recheck that redacts more asks `voc-retention`, by a
+      message on its own queue (`voc-pii-silver-rewrite`: the processor may send there and may not invoke the worker,
+      which runs nothing but this rewrite from that queue), to check
       each version kept since then strictly on its own text (every text field this policy redacts, through Comprehend
       and, with `pii_llm`, the enrichment surface's built-in model; never the recheck's texts), to rewrite those the
       check changes with their own redacted texts and `redacted`, and to delete their old versions, the record first

@@ -282,7 +282,9 @@ DynamoDB delete, no SSM or Secrets Manager (credentials are never exported). The
 Not behind API Gateway (Processing stack): `voc-retention` —
 `lambda/jobs/retention/handler.py`, daily schedule at 04:15 UTC (mode `retention`) + async
 invoke from `POST /settings/erasure` (mode `erase`, env `RETENTION_FUNCTION` on
-the settings Lambda). The ONLY role with a customer-data delete; does nothing
+the settings Lambda) + (8.00.00, the review's cdk-iam-06) the Silver rewrite queue `voc-pii-silver-rewrite` (+DLQ,
+KMS), the processor's only way to ask it (`sqs:SendMessage` there, no invoke), from which it runs mode
+`pii_silver_rewrite` alone (`lambda/jobs/retention/rewrite_queue.py`, `lib/stacks/retention-rewrite-queue.ts`). The ONLY role with a customer-data delete; does nothing
 unless a source profile sets `retention_days` or an erasure is requested, each
 with a legal basis (`shared/legal_basis.py`; `legal_basis` required on the
 route, `retention_legal_basis` on a profile with a period). Every deleted item
