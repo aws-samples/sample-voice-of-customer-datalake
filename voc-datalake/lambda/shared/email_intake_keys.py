@@ -83,7 +83,8 @@ TTL_SWEEP_ALLOWANCE: Final = timedelta(days=3)
 #: plus ``SENDER_TTL``; it can still be there up to ``TTL_SWEEP_ALLOWANCE`` past that. On day T a row of day D can
 #: exist only while T is before that bound, so the window holds ``1 day + SENDER_TTL + TTL_SWEEP_ALLOWANCE`` days.
 SENDER_ERASURE_DAYS: Final = (timedelta(days=1) + SENDER_TTL + TTL_SWEEP_ALLOWANCE).days
-#: The UTC days whose directory rows (a workspace's ``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#sender#…``) an
+#: The UTC days whose directory rows (a workspace's ``WS#{ws}#EMAIL_SENDER_KEYS`` / ``email_intake#sender#…``,
+#: ``sender_directory_key``; before 8.00.00 ``WS#{ws}#WATERMARK_KEYS``, ``legacy_sender_directory_key``) an
 #: erasure by email deletes: today and the 8 days before. A directory row is put again at every count of the day, its
 #: ``ttl`` that count's ``SENDER_TTL`` plus ``DIRECTORY_MARGIN`` (email_intake/state.py ``_listed``), so the last count
 #: of day D sets it before the end of D plus ``SENDER_TTL + DIRECTORY_MARGIN``; then the same ``TTL_SWEEP_ALLOWANCE``,
