@@ -198,7 +198,6 @@ import { retentionCode } from './retention-bundle';
 import { grantKeyScopedWrites, keyScopedWriteStatement, projectedQuery } from '../utils/table-write-grants';
 import { IDENTITY_PARTITIONS } from '../utils/identity-rows';
 import { invokeByNameStatement, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { workspaceListingQueryStatement } from '../utils/workspace-listing-grant';
 import { BRIEFCITE_PARTITIONS } from './briefing-worker';
 import { ENRICH_PENDING_PARTITIONS } from './processing-roles';
 import { grantErasureCopies } from './retention-person-data';
@@ -871,8 +870,19 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // being the Agents API and the engineering runtime (lib/stacks/hard-cap-guard.test.ts). Once for the role, here,
   // where there is room (each of its policies is its alone; a Deny binds wherever it is attached).
   migration.addStatements(...otherWritersDenyStatements(props.agentsTable));
+  // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
+  // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
+  const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
+    description: 'The retention worker\'s S3 listings: the raw archive\'s versions, a workspace export\'s open uploads '
+      + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
+    roles: [role],
+  });
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
-  grantParticipantsAccess(role, walks, reads, participantsTable);
+  grantParticipantsAccess(role, { walks, reads, keyReads: listings }, participantsTable);
+  // (Q7) The participants' key reads moved from the walks' policy to the listings one: CloudFormation updates the
+  // listings policy first, so no deploy step holds the role without them (retention-role-permissions.test.ts pins
+  // that the move changed nothing the role may do).
+  walks.node.addDependency(listings);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
   // person, board_ballots.py; with the engineering agents, their memory's too, agent_memory.py): AdminGetUser by the
   // address as its username (the pool resolves an email alias there), at most two calls (as typed, then lower-cased),
@@ -902,24 +912,18 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     resources: [...WORKSPACE_PRODUCT_DOC_READS, ...DEPLOYMENT_PRODUCT_DOC_READS, ...LIBRARY_TEXT_READS]
       .map((key) => rawDataBucket.arnForObjects(key)),
   }));
-  // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
-  // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
-  const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
-    description: 'The retention worker\'s S3 listings: the raw archive\'s versions, a workspace export\'s open uploads '
-      + 'and, with the engineering agents, a reached engineering run\'s objects\' versions',
-    roles: [role],
-  });
   // (8.00.00, W7b) voc-radar's Scan (the inline policy keeps its delete); the walk of every workspace by id, the
   // briefs' citation backfill's keys-only Scan, the person's own rows and the conversations and memories citing an
   // erased review (retention-person-data.ts `grantErasureCopies`).
-  const reviewCopies = grantErasureCopies(worker, role, listings, props);
+  const reviewCopies = grantErasureCopies(worker, role, { listings, personMemoryReads: migration }, props);
   // 7.43.00: an erasure by email walks every listed workspace's projects, read from the platform's listing (one paged
   // Query of `WORKSPACES`, and at its end a filtered one of the rows renamed or created meanwhile: the same partition,
-  // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py). And a job that names a workspace
-  // reads that workspace's Radar reviews by its owner list, never a Scan (lambda/jobs/retention/radar_walk.py): a
-  // Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions. (8.00.00) Both here, keys-only reads
-  // beside the walk by id and the Radar Scan, rather than in the reads policy, which is at its size quota.
-  listings.addStatements(workspaceListingQueryStatement(workspacesTable, 'QueryWorkspaceListing'),
+  // no attribute condition, so no other grant; lambda/jobs/retention/workspaces.py; Q7: the table's and the by-id
+  // index's in one statement, grantErasureCopies'). And a job that names a workspace reads that workspace's Radar
+  // reviews by its owner list, never a Scan (lambda/jobs/retention/radar_walk.py): a Query of one workspace id's
+  // `RADAR_OWNED` list and `RADAR#*` partitions. (8.00.00) Here, a keys-only read beside the walk by id and the Radar
+  // Scan, rather than in the reads policy, which is at its size quota.
+  listings.addStatements(
     new iam.PolicyStatement({
       sid: 'QueryWorkspaceRadarReviews', actions: ['dynamodb:Query'], resources: [radarTable.tableArn],
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': WORKSPACE_RADAR_REVIEW_PARTITIONS } },

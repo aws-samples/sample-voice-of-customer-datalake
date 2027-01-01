@@ -73,14 +73,18 @@ const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'cr
  * voc-participants for the worker (7.72.00): one statement per entry of `PARTICIPANT_ACCESS`, each on the table only
  * and pinned to its partitions; the UpdateItem also to `PARTICIPANT_UPDATE_ATTRIBUTES`, asking for no returned values;
  * the reads in the walks' policy, every write in the role's own; and the people index's Query, of the deployment's
- * and one workspace id's `PEOPLE` partitions only (`PARTICIPANT_PEOPLE_INDEX_PARTITIONS`), in the walks' policy, and
- * of the asks' listing (`PARTICIPANT_ASKS_LISTING_PARTITIONS`), in the reads policy (the walks' has no room: each
- * pinned by processing-stack-retention.test.ts and lib/customer-data-deletes.test.ts).
+ * and one workspace id's `PEOPLE` partitions only (`PARTICIPANT_PEOPLE_INDEX_PARTITIONS`), and the participant's
+ * tombstone's read, in `keyReads` (the listings policy since Q7, 8.00.00: the walks' policy needed the room), and of
+ * the asks' listing (`PARTICIPANT_ASKS_LISTING_PARTITIONS`), in the reads policy: each pinned by
+ * processing-stack-retention.test.ts and lib/customer-data-deletes.test.ts, and what the role may do whatever the
+ * policy by retention-role-permissions.test.ts.
  */
-export function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy, reads: iam.ManagedPolicy,
-  participantsTable: dynamodb.ITable): void {
+export function grantParticipantsAccess(role: iam.Role, policies: {
+  walks: iam.ManagedPolicy; reads: iam.ManagedPolicy; keyReads: iam.ManagedPolicy;
+}, participantsTable: dynamodb.ITable): void {
+  const { walks, reads, keyReads } = policies;
   const writes = new Set<string>(['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem']);
-  walks.addStatements(new iam.PolicyStatement({
+  keyReads.addStatements(new iam.PolicyStatement({
     sid: 'QueryParticipantPeopleIndex',
     actions: ['dynamodb:Query'],
     resources: [`${participantsTable.tableArn}/index/${PARTICIPANT_PEOPLE_INDEX}`],
@@ -109,7 +113,7 @@ export function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy
   // A workspace person's tombstone is put by the workspace layer (shared/ws_repo.py `put_new_tombstone`), which asks
   // for the row already there when the key is taken (`ReturnValuesOnConditionCheckFailure` `ALL_OLD`): that read of
   // the participant's own tombstone is granted, GetItem of `AUDIT#tombstone#participant` only.
-  walks.addStatements(new iam.PolicyStatement({
+  keyReads.addStatements(new iam.PolicyStatement({
     sid: 'GetParticipantTombstones',
     actions: ['dynamodb:GetItem'],
     resources: [participantsTable.tableArn],

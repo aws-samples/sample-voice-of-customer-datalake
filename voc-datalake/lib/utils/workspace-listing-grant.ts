@@ -22,14 +22,14 @@ export function workspaceListingQueryStatement(workspacesTable: dynamodb.ITable,
   });
 }
 
-/** (8.00.00, W7b) A Query of the listing's partition on its by-id index only (the retention worker's walk of every
- *  workspace, lambda/jobs/retention/workspaces.py: a rename keeps the id, so it never moves a workspace across the
- *  walk's cursor). */
-export function workspaceListingByIdQueryStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+/** (8.00.00, W7b) A Query of the listing's partition on the table and on its by-id index (the retention worker's walk
+ *  of every workspace, lambda/jobs/retention/workspaces.py: a rename keeps the id, so it never moves a workspace across
+ *  the walk's cursor), one statement (Q7: the two differed only by resource, so one allows exactly what both did). */
+export function workspaceListingAndByIdQueryStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
-    sid: 'QueryWorkspaceListingById',
+    sid: 'QueryWorkspaceListing',
     actions: ['dynamodb:Query'],
-    resources: [`${workspacesTable.tableArn}/index/${WORKSPACES_LISTING_BY_ID_INDEX}`],
+    resources: [workspacesTable.tableArn, `${workspacesTable.tableArn}/index/${WORKSPACES_LISTING_BY_ID_INDEX}`],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
   });
 }

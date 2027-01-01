@@ -10,7 +10,7 @@ import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 
 import type { Construct } from 'constructs';
 
-import { workspaceListingByIdQueryStatement } from '../utils/workspace-listing-grant';
+import { workspaceListingAndByIdQueryStatement } from '../utils/workspace-listing-grant';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 import { grantReviewCopiesAccess, partitionQuery } from './retention-review-copies';
 
@@ -48,12 +48,12 @@ function briefKeysScanStatement(aggregatesTable: dynamodb.ITable): iam.PolicySta
  * The person's own rows: every row a tombstone first (the aggregates' PutItem, retention-worker.ts), then its
  * DeleteItem, pinned to their partitions (and a workspace's list of conversation owners), one statement on both tables
  * in the role's inline policy (its size: each table holds only its own of these partition forms; the tables' key is
- * the role's already); and a Query of each partition naming what it reads, in the review copies' policy (the
- * conversations' and memories' own reads; the listings policy is at IAM's managed-policy size, the PR #606 review).
+ * the role's already); and a Query of each partition naming what it reads: the conversations' in the review copies'
+ * policy (the conversations' own reads; the listings policy is at IAM's managed-policy size, the PR #606 review), the
+ * personal memories' in `memoryReads` (the migration policy since Q7, 8.00.00: the review copies' needed the room).
  */
-function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
-  conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable;
-}): void {
+function grantPersonOwnData(role: iam.Role, reads: { reviewCopies: iam.ManagedPolicy; memoryReads: iam.ManagedPolicy },
+  tables: { conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable }): void {
   const { conversationsTable, memoryTable } = tables;
   role.addToPolicy(new iam.PolicyStatement({
     actions: ['dynamodb:DeleteItem'],
@@ -61,9 +61,9 @@ function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...PERSON_CONVERSATION_PARTITIONS,
       `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`, ...PERSON_MEMORY_PARTITIONS] } },
   }));
-  reads.addStatements(
-    partitionQuery(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ),
-    partitionQuery(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
+  reads.reviewCopies.addStatements(
+    partitionQuery(conversationsTable, PERSON_CONVERSATION_PARTITIONS, PERSON_CONVERSATION_READ));
+  reads.memoryReads.addStatements(partitionQuery(memoryTable, PERSON_MEMORY_PARTITIONS, PERSON_MEMORY_READ));
 }
 
 /**
@@ -74,16 +74,22 @@ function grantPersonOwnData(role: iam.Role, reads: iam.ManagedPolicy, tables: {
  * policy of their own (reads and updates; their citation index's marks, Queries and unlinking puts are the aggregates'
  * table grants of retention-worker.ts: no delete there).
  */
-export function grantErasureCopies(worker: Construct, role: iam.Role, listings: iam.ManagedPolicy, tables: {
+export function grantErasureCopies(worker: Construct, role: iam.Role, hosts: {
+  listings: iam.ManagedPolicy; personMemoryReads: iam.ManagedPolicy;
+}, tables: {
   radarTable: dynamodb.ITable; workspacesTable: dynamodb.ITable; aggregatesTable: dynamodb.ITable;
   conversationsTable: dynamodb.ITable; memoryTable: dynamodb.ITable; jobsTable: dynamodb.ITable;
   projectsTable: dynamodb.ITable;
 }): iam.ManagedPolicy {
-  listings.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [tables.radarTable.tableArn] }),
-    workspaceListingByIdQueryStatement(tables.workspacesTable),
+  hosts.listings.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Scan'],
+    resources: [tables.radarTable.tableArn] }),
+    workspaceListingAndByIdQueryStatement(tables.workspacesTable),
     briefKeysScanStatement(tables.aggregatesTable));
   const reviewCopies = grantReviewCopiesAccess(worker, role, tables);
-  grantPersonOwnData(role, reviewCopies, tables);
+  grantPersonOwnData(role, { reviewCopies, memoryReads: hosts.personMemoryReads }, tables);
+  // (Q7) A statement moved between two of the role's policies is added to its new policy before it leaves the old one:
+  // CloudFormation updates the policy this one depends on first, so no deploy step holds the role without it.
+  reviewCopies.node.addDependency(hosts.personMemoryReads);
   // (the caller's function waits for it, as for its other managed policies: it is made under `worker`, not the role)
   return reviewCopies;
 }

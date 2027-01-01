@@ -46,10 +46,12 @@ describe('the citation index of the conversations and memories', () => {
     // (8.00.00) G98's Query of a workspace's list of conversation owners, keys alone; G75's Query and update of a
     // persona job's result in voc-jobs; and (the PR #606 review) the erased person's own partitions' two Queries, moved
     // here from the listings policy, which reached IAM's managed-policy size; and (8.00.00 post-deploy) G98's Query of
-    // each workspace owner's conversations for keys and `updated_at` (live: AccessDenied without it).
+    // each workspace owner's conversations for keys and `updated_at` (live: AccessDenied without it). (Q7: the person's
+    // own memories' Query moved to the migration policy, this one needing the room; retention-role-permissions.test.ts.
+    // Q6: and a saved document revision's update, its fourth UpdateItem, which this list had not caught up with.)
     expect(actions).toStrictEqual(['dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan',
-      'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
   });
 
   it('holds every one of them to its partitions, or (the chat records\' Scan) to the keys alone', () => {

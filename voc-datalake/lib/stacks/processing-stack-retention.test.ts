@@ -604,12 +604,11 @@ describe('voc-retention worker', () => {
     // The listing's partition, on the table and (8.00.00, W7b) on its by-id index, which the walk pages by id.
     const query = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Workspaces')
       && s.actions.includes('dynamodb:Query'));
-    // (8.00.00: both in the listings policy, the by-id one first: in either order)
-    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id')])
-      .sort((a, b) => byCodeUnit(JSON.stringify(a), JSON.stringify(b)))).toStrictEqual([
-      [['dynamodb:Query'], false], [['dynamodb:Query'], true]]);
+    // (8.00.00: in the listings policy; Q7: one statement on the table and the index, which differed only by resource)
+    expect(query.map((s) => [s.actions, s.resource.includes('/index/gsi1-listing-by-id'),
+      s.resource.includes('"Fn::ImportValue"')])).toStrictEqual([[['dynamodb:Query'], true, true]]);
     const listing = '{"ForAllValues:StringEquals":{"dynamodb:LeadingKeys":["WORKSPACES"]}}';
-    expect(JSON.stringify(template.toJSON()).split(listing).length - 1).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(template.toJSON())).toContain(listing);
   });
 
   it('deletes objects and versions under raw/*, silver/* and each workspace\'s raw, silver and exports only, and lists versions of those prefixes only', () => {

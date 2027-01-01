@@ -699,11 +699,13 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
       .toStrictEqual([['AUDIT#delete', 'AUDIT#tombstone#participant']]);
   });
 
-  it('voc-retention\'s walks policy reads voc-participants only, its one index read the people index\'s Query', () => {
-    const walks = 'VocProcessingStack/RetentionWorkerRetentionWalksPolicy';
-    const onParticipants = grants.filter((g) => g.role === walks).filter(onTable('ParticipantsTable'));
-    expect(onParticipants.filter((g) => g.resource.includes('/index/')).map((g) => g.actions))
-      .toStrictEqual([['dynamodb:Query']]);
+  it('voc-retention\'s walks and listings policies read voc-participants only, their one index read the people index\'s Query', () => {
+    // (Q7, 8.00.00: the people index's Query and the participant tombstone's read moved to the listings policy)
+    const policies = ['VocProcessingStack/RetentionWorkerRetentionWalksPolicy',
+      'VocProcessingStack/RetentionWorkerRetentionListingsPolicy'];
+    const onParticipants = grants.filter((g) => policies.includes(g.role)).filter(onTable('ParticipantsTable'));
+    expect(onParticipants.filter((g) => g.resource.includes('/index/')).map((g) => [g.role, g.actions]))
+      .toStrictEqual([[policies[1], ['dynamodb:Query']]]);
     expect(onParticipants.flatMap((g) => g.actions).filter((a) => DYNAMO_WRITE.test(a))).toStrictEqual([]);
   });
 
