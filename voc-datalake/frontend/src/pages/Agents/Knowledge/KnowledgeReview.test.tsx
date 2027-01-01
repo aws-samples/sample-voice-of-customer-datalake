@@ -20,6 +20,7 @@ const { KnowledgeReview } = await import('./KnowledgeReview')
 
 const OVERVIEW = { connection: 'storefront', rendering: { kind: 'knowledge', version: 1, digest: 'r' },
   packages: [{ package: '.', segment: '=2E', approved_version: 1, versions: [version('.', 1, 'approved'), version('.', 2, 'draft')] }] }
+const TRUNCATED_NOTICE = /stopped at its 5,000-row limit/
 const documents = (number: number) => ({ connection: 'storefront', version: version('.', number, number === 1 ? 'approved' : 'draft'),
   documents: { architecture: `# Architecture\n\nThe API lives in src/api.\n\n${number === 2 ? 'Jobs live in src/jobs.\n' : ''}`,
     glossary: '# Glossary\n\nA *pack* is what the agents know.\n' } })
@@ -75,6 +76,17 @@ describe('Knowledge review: none yet, and the pull request', () => {
   it('says there is no pack yet', async () => {
     renderReview({ [`GET ${BASE}`]: () => ({ connection: 'storefront', packages: [], rendering: null }) })
     expect(await screen.findByText(/No knowledge pack yet\./)).toBeInTheDocument()
+  })
+
+  it('says when the server stopped reading the pack at its row bound', async () => {
+    renderReview({ [`GET ${BASE}`]: () => ({ ...OVERVIEW, truncated: true }) })
+    expect(await screen.findByText(TRUNCATED_NOTICE)).toBeInTheDocument()
+  })
+
+  it('shows no such notice for a whole read', async () => {
+    renderReview()
+    await screen.findByText('Jobs live in src/jobs.')
+    expect(screen.queryByText(TRUNCATED_NOTICE)).not.toBeInTheDocument()
   })
 
   it('opens the approved docs as a pull request', async () => {

@@ -3104,6 +3104,7 @@
     "failed": "Das Wissenspaket konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
     "none": "Noch kein Wissenspaket. Führen Sie „Repository verstehen“ für diese Verbindung aus: Ihr Paket kommt hierher zur Freigabe.",
     "noConnection": "Verbinden Sie zuerst ein Repository (Voraussetzungen): Sein Wissen und seine Grundsätze kommen hierher.",
+    "truncated": "Diese Liste endet an ihrer Grenze von 5.000 Zeilen: Spätere Versionen einiger Pakete können fehlen.",
     "repository": "Repository",
     "for": "Für {{repository}}",
     "rendering": "Freigegebene Dokumente gerendert: Rendering {{version}}.",

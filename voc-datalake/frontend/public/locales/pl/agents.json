@@ -3203,6 +3203,7 @@
     "failed": "Nie udało się wczytać pakietu wiedzy. Spróbuj ponownie za chwilę.",
     "none": "Nie ma jeszcze pakietu wiedzy. Uruchom Zrozumienie repozytorium na tym połączeniu: jego pakiet trafi tu do zatwierdzenia.",
     "noConnection": "Najpierw połącz repozytorium (Wymagania wstępne): jego wiedza i zasady trafią tutaj.",
+    "truncated": "Ta lista zatrzymała się na limicie 5000 wierszy: może brakować późniejszych wersji niektórych pakietów.",
     "repository": "Repozytorium",
     "for": "Dla {{repository}}",
     "rendering": "Wygenerowano zatwierdzone dokumenty: generacja {{version}}.",

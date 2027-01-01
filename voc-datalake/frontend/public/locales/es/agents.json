@@ -3124,6 +3124,7 @@
     "failed": "No se pudo cargar el paquete de conocimiento. Vuelve a intentarlo en un momento.",
     "none": "Aún no hay paquete de conocimiento. Ejecuta Entender el repositorio en esta conexión: su paquete llega aquí para aprobarlo.",
     "noConnection": "Conecta primero un repositorio (Requisitos previos): su conocimiento y sus principios llegan aquí.",
+    "truncated": "Esta lista se detuvo en su límite de 5.000 filas: pueden faltar versiones posteriores de algunos paquetes.",
     "repository": "Repositorio",
     "for": "Para {{repository}}",
     "rendering": "Documentos aprobados generados: generación {{version}}.",

@@ -3124,6 +3124,7 @@
     "failed": "Não foi possível carregar o pacote de conhecimento. Tente novamente daqui a pouco.",
     "none": "Ainda não há pacote de conhecimento. Execute Entender o repositório nesta ligação: o seu pacote chega aqui para ser aprovado.",
     "noConnection": "Ligue primeiro um repositório (Pré-requisitos): o seu conhecimento e os seus princípios chegam aqui.",
+    "truncated": "Esta lista parou no seu limite de 5.000 linhas: podem faltar versões posteriores de alguns pacotes.",
     "repository": "Repositório",
     "for": "Para {{repository}}",
     "rendering": "Documentos aprovados gerados: geração {{version}}.",

@@ -2,7 +2,7 @@
  * @fileoverview A repository's knowledge pack, its tenets and the pull request of the docs an administrator approved
  * (7.52.00, administrators only, while the engineering agents are on; `lambda/shared/agents_engineering_knowledge_routes.py`):
  * - `GET /agents/engineering/knowledge/<connection>` → each package's versions (oldest first) and its approved one,
- *   and the docs' recorded rendering;
+ *   `truncated` when the read stopped at its 5,000-row bound, and the docs' recorded rendering;
  * - `GET …/knowledge/<connection>/<package>/versions/<v>` → one version and its seven documents as Markdown;
  * - `POST …/approve` `{}` → the version approved, with the rendering its docs make; 409 when the version or the
  *   approved one moved since the screen read them ("read it again"), or the version is rejected;
@@ -85,6 +85,8 @@ type DocsRendering = z.output<typeof RenderingSchema>
 
 export interface KnowledgeOverview {
   packages: KnowledgePackage[]
+  /** The server read its bound of the connection's pack rows (5,000) and stopped: later versions may be missing. */
+  truncated: boolean
   rendering: DocsRendering
 }
 
@@ -180,7 +182,8 @@ export const isPublishRefusal = (code: string | null): code is PublishRefusal =>
 
 export function parseKnowledge(raw: unknown): KnowledgeOverview {
   if (!isRecord(raw) || !Array.isArray(raw.packages)) throw new Error('The knowledge answer was unreadable')
-  return { packages: parseEach(PackageSchema, raw.packages), rendering: RenderingSchema.parse(raw.rendering) }
+  return { packages: parseEach(PackageSchema, raw.packages), truncated: raw.truncated === true,
+    rendering: RenderingSchema.parse(raw.rendering) }
 }
 
 export function parseKnowledgeVersion(raw: unknown): KnowledgeVersion {

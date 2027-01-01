@@ -3124,6 +3124,7 @@
     "failed": "Le paquet de connaissances n’a pas pu être chargé. Réessayez dans un instant.",
     "none": "Aucun paquet de connaissances pour l’instant. Lancez Comprendre le dépôt sur cette connexion : son paquet arrive ici pour être approuvé.",
     "noConnection": "Connectez d’abord un dépôt (Prérequis) : ses connaissances et ses principes arrivent ici.",
+    "truncated": "Cette liste s’est arrêtée à sa limite de 5 000 lignes : des versions plus récentes de certains paquets peuvent manquer.",
     "repository": "Dépôt",
     "for": "Pour {{repository}}",
     "rendering": "Documents approuvés générés : génération {{version}}.",

@@ -3050,6 +3050,7 @@
     "failed": "The knowledge pack could not be loaded. Try again in a moment.",
     "none": "No knowledge pack yet. Run Understand the repository on this connection: its pack comes here to approve.",
     "noConnection": "Connect a repository first (Prerequisites): its knowledge and tenets come here.",
+    "truncated": "This list stopped at its 5,000-row limit: later versions of some packages may be missing.",
     "repository": "Repository",
     "for": "For {{repository}}",
     "rendering": "Approved docs rendered: rendering {{version}}.",

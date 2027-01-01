@@ -268,10 +268,11 @@ export function KnowledgeReview({ connection }: Readonly<{ connection: string }>
   if (read.isLoading || read.isError || read.data === undefined) {
     return <ReadPending read={read} loading={t('knowledge.loading')} failed={t('knowledge.failed')} skeleton="h-24" />
   }
-  const { packages, rendering } = read.data
+  const { packages, truncated, rendering } = read.data
   if (packages.length === 0) return <p className="rounded-md border border-border p-3 text-sm text-muted">{t('knowledge.none')}</p>
   return (
     <section aria-label={t('knowledge.label')} className="space-y-3">
+      {truncated && <p role="note" className="rounded-lg border border-warn/30 bg-warn-subtle p-3 text-sm text-text">{t('knowledge.truncated')}</p>}
       {rendering !== null && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto text-[12px] text-muted">{t('knowledge.rendering', { version: rendering.version })}</p>
