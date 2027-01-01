@@ -397,8 +397,8 @@
     {
       "rule": "swallowed-exception",
       "path": "voc-datalake/lambda/engineering/benchmark/case_budget.py",
-      "scope": "RunningCount.add",
-      "reason": "(8.00.00, decision #13) a running count write that fails is not lost: its totals are written again at the next change under the same number (no gap; test_case_budget.py pins it), and the session has no logger (stdlib only, its stderr tail is the exec's answer); the runtime books the last count it finds, the result's when larger"
+      "scope": "RunningCount._landed",
+      "reason": "(8.00.00, decision #13; REVIEW-3 engineering-01) after a running count write fails, a landed check that cannot answer is 'not known to be there': the totals are written again at the next change under the same number (no gap; test_case_budget.py pins both), and the session has no logger (stdlib only, its stderr tail is the exec's answer); the runtime books the last count it finds, the result's when larger"
     },
     {
       "rule": "raw-bedrock-call",
