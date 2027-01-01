@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 from boto3.dynamodb.conditions import Key
 
-from jobs.retention import boards, handler
+from jobs.retention import board_audiences, boards, handler
 from jobs.retention.test.conftest import erasure_job
 from jobs.retention.test.test_named_workspace_erasure import _job
 from jobs.retention.test.test_participant_erasure import people
@@ -119,3 +119,20 @@ def test_a_board_listing_the_address_by_its_domain_only_is_left(aws, worker_cont
     assert _field(table, key, 'audience', 'emails') == [OTHER]
     assert BOARD_COUNTER not in result
     assert _records(aws) == []
+
+
+def test_a_board_met_again_by_the_same_job_gets_one_record_and_a_default_copy_its_own(aws):
+    """The record is keyed on the board's place, the board and the job, put only if new: a page read again (a
+    hand-over, a retry, the workspace job's final listing page) writes no second record, and the migrating default's
+    copy of a board (the same id) keeps its own beside the deployment board's."""
+    table = aws['feature_requests']
+    run = {'mode': 'erase', 'run_id': 'r1', 'job_id': JOB_ID, 'legal_basis': BASIS}
+    eraser = board_audiences.AudienceEraser(run, {'aggregates': aws['aggregates']}, table, ADDRESS)
+    deployment = table.get_item(Key=_board(table, None, 'brd_partners', [ADDRESS]))['Item']
+    copy = table.get_item(Key=_board(table, WorkspaceScope(WS), 'brd_partners', [ADDRESS]))['Item']
+
+    for row in (deployment, copy, deployment, copy):
+        eraser.record(row, '2026-12-30T10:00:00+00:00')
+
+    assert sorted(row['sk'] for row in _records(aws)) == [
+        f'brd_partners#audience#{JOB_ID}', f'{WS}#brd_partners#audience#{JOB_ID}']

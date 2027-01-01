@@ -13,9 +13,9 @@ each workspace's, and the migrating default's copies, M2's ``feature-boards`` st
 own boards from their listing (gsi1 ``WS#{ws}#BOARDS``, keys only) once its request listing ends (``workspace_boards``).
 For each board, in order:
 
-1. this job's record, before anything of the page changes: ``AUDIT#tombstone#feature_requests`` /
-   ``{board id}#audience#{token}`` (the job, its legal basis, ``field: audience.emails``, the board's id and a workspace
-   board's ``workspace_id``; never the address), and the board's workspace's exports closed (exports.py);
+1. this job's record, before anything of the page changes, put only if new: ``AUDIT#tombstone#feature_requests`` /
+   ``[{ws}#]{board id}#audience#{job}`` (the job, its legal basis, ``field: audience.emails``, the board's id and a
+   workspace board's ``workspace_id``; never the address), and the board's workspace's exports closed (exports.py);
 2. the address taken out of the board's ``audience.emails`` (the other addresses, their order and every other field
    kept; ``updated_at`` too: the board was not edited), in one UpdateItem conditioned on the list as read, read again
    and tried again at most ``MAX_TRIES`` times (then the job fails: ``AudienceKeptChanging``);
@@ -28,7 +28,6 @@ a workspace's job reads one listing page per 100 of its boards and one GetItem e
 """
 from __future__ import annotations
 
-import secrets
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
@@ -152,16 +151,25 @@ class AudienceEraser:
         self._address = address
 
     def record(self, row: Mapping[str, Any], now: str) -> None:
-        """This job's record of the address taken off the board: keyed by the board and a random token (a later
-        erasure meeting the board again keeps its own), naming no address."""
+        """This job's record of the address taken off the board, naming no address: keyed by the board's place, the
+        board and the job (``[{ws}#]{board id}#audience#{job}``), put only if new, so a page read again (a hand-over, a
+        retry, the workspace job's final listing page) writes no second record, and a later erasure meeting the board
+        again keeps its own. A migrating default's copy of a board (the same id) keeps its own record beside the
+        deployment board's."""
         board_id = str(row['pk']).rsplit(_BOARD_PREFIX, 1)[-1]
         place = retention.item_scope(row)
-        key = f'{board_id}#audience#{secrets.token_hex(8)}'
-        self._aggregates.put_item(Item={
-            **tombstone_record(self._run, FEATURE_REQUESTS_SOURCE, key, FEATURE_REQUESTS_SOURCE, now,
-                               action='deidentified'),
-            'board_id': board_id, 'field': f'{AUDIENCE}.{_EMAILS}',
-            **({} if place is None else {'workspace_id': place.ws})})
+        job = self._run.get('job_id') or self._run['run_id']
+        key = f'{board_id}#audience#{job}' if place is None else f'{place.ws}#{board_id}#audience#{job}'
+        try:
+            self._aggregates.put_item(Item={
+                **tombstone_record(self._run, FEATURE_REQUESTS_SOURCE, key, FEATURE_REQUESTS_SOURCE, now,
+                                   action='deidentified'),
+                'board_id': board_id, 'field': f'{AUDIENCE}.{_EMAILS}',
+                **({} if place is None else {'workspace_id': place.ws})},
+                ConditionExpression='attribute_not_exists(pk)')
+        except ClientError as exc:
+            if not is_conditional_check_failure(exc):
+                raise
 
     def erase(self, row: Mapping[str, Any]) -> bool:
         """The address off the board's audience, then off its scope's sign-up row; whether the board changed."""
