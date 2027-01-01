@@ -26,12 +26,13 @@ enough to run once per mutant.
 """
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from shared import aggregates_rebuild_jobs
 from shared import reprocess_jobs as jobs
 from shared.test.moto_tables import moto_pk_sk_table
 from shared.test.reprocess_jobs_fixtures import NOW
@@ -295,6 +296,16 @@ class TestReclaimDecisions:
         assert failed['finished_at'] == later.isoformat()
         assert failed['updated_at'] == later.isoformat()
         assert 'active_job_id' not in _lock_row(table)
+
+    def test_a_stale_aggregates_rebuild_is_failed_with_its_own_notice_type(self, table):
+        """The rebuild's panel listens for ``aggregates_rebuild``: a reprocess start that reclaims its lock says so."""
+        rebuild = aggregates_rebuild_jobs.start_job(table, date_from='2026-02-01', date_to='2026-02-02',
+                                                    started_by='alice', started_by_sub='sub-alice', now=NOW)
+        assert rebuild is not None
+        later = NOW + timedelta(seconds=1200, milliseconds=1)
+        with patch.object(jobs.job_notices, 'notify') as notify:
+            assert jobs._reclaim_lock_if_dead(table, later) is True
+        notify.assert_called_once_with('sub-alice', rebuild['sk'], 'failed', job_type='aggregates_rebuild')
 
     def test_terminal_holder_is_released(self, table):
         job = _present(_start(table))

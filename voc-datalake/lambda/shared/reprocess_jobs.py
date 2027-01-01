@@ -45,6 +45,7 @@ never recounts the counters a reprocess is still moving, and a reprocess waits f
 """
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -281,9 +282,17 @@ def _reclaim_lock_if_dead(table: Any, now: datetime, scope: WorkspaceScope | Non
     if job and job.get('status') in ACTIVE_STATUSES:
         if not is_stale(job, now):
             return False
-        finish_job(table, holder, STATUS_FAILED, error='Job stopped making progress', now=now, scope=scope)
+        finish_job(table, holder, STATUS_FAILED, error='Job stopped making progress', now=now, scope=scope,
+                   job_type=_job_type_of(job))
     release_lock(table, holder, scope)
     return True
+
+
+def _job_type_of(job: Mapping[str, Any]) -> str:
+    """The notice type of a lock holder's job: its row's ``kind`` (an aggregates rebuild's ``aggregates_rebuild``,
+    shared/aggregates_rebuild_jobs.py, whose panel listens for it), else a reprocess job's (its rows name none)."""
+    kind = job.get('kind')
+    return kind if isinstance(kind, str) and kind else JOB_TYPE
 
 
 def claim_lock_for(table: Any, job_id: str, now: datetime, scope: WorkspaceScope | None = None) -> bool:
