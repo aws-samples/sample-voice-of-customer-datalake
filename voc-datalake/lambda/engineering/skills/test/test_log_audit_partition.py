@@ -81,10 +81,12 @@ def test_the_log_rows_written_before_are_still_read(skills: SkillStore) -> None:
 def test_a_cards_creation_is_logged_in_its_audit_partition_and_read_with_those_before(skills: SkillStore) -> None:
     skill = accepted(skills)
     cards = AgentCardStore(skills.client, TABLE)
-    cards.save(make(check_request(BODY, ROLES), skill), expected_version=0, by='admin-sub', username='alice')
+    cards.save(make(check_request(BODY, ROLES), skill), expected_version=0, by='admin-sub')
     assert _sort_keys(skills, CARD_LOG_PK) == ['LOG#000001#created']
     assert _sort_keys(skills, CARD_PK) == []
     skills.client.put_item(TableName=TABLE, Item={'pk': {'S': CARD_PK}, 'sk': {'S': 'LOG#000000#created'},
                                                   'version': {'N': '0'}, 'event': {'S': 'created'},
                                                   'username': {'S': 'earlier'}, 'at': {'S': '2026-11-01'}})
-    assert [(event['version'], event['by']) for event in cards.events('fixer-python')] == [(1, 'alice'), (0, 'earlier')]
+    # (R3A: a row since names its maker by their sub alone, named at answer time; one of before keeps its username)
+    assert [(event['version'], event['by'], event['by_sub']) for event in cards.events('fixer-python')] == [
+        (1, '', 'admin-sub'), (0, 'earlier', '')]

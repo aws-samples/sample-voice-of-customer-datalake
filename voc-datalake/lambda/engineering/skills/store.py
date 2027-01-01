@@ -7,13 +7,18 @@ skill every connection's agents fall back to) and the agent role::
                                                                    seeded_version (a template seed's number)
     WS#<ws>#SKILL#<connection>#<role> / VER#<version:06d>          a version: its record, diff, why, status, who
     WS#<ws>#SKILL#<connection>#<role> / RUN#<run>#<failure>        the coach's one proposal for a run's failure
+    WS#<ws>#SKILL#<connection>#<role> / NOTE#LOG#<version:06d>#<event>
+                                                                   a person's comment on that log row (create-only)
     WS#<ws>#AUDIT#engineering#skill#<connection>#<role>
                                       / LOG#<version:06d>#<event>  accepted, rejected, rolled_back, benchmarked or
                                                                    promoted_from: who and when (create-only)
 
 The log rows' partition is an audit partition of their own since 8.00.00 (stream A3; ``_log_pk``), which the audit-row
-guard covers (lib/utils/audit-row-guard.ts: only the Agents API may put a row there, no role may change or remove one);
-those written before it stay in the scope's partition (no migration, D1), and the readers read both.
+guard covers (lib/utils/audit-row-guard.ts: the Agents API, and for a coach's version's ``benchmarked`` row the
+proposals function's role, ``EngineeringProposalsRole``, may put a row there; no role may change or remove one), so a
+log row names who by their id alone and a person's comment is its note row in the scope's partition (stream R3A:
+``_log``), which an erasure can reach; those written before it stay in the scope's partition (no migration, D1), their
+comment inline, and the readers read both.
 
 - **Propose** (the coach after a failure, or a person): an atomic ``ADD`` on the counter gives the version, then
   its row (``attribute_not_exists``): status ``proposed``, the ``voc-skill/1`` record, its base (the version it was
@@ -439,6 +444,8 @@ class ProposalOptions(TypedDict, total=False):
 #: The skills' partitions and (8.00.00, stream A3) their log rows' audit partitions, after ``WS#<ws>#``.
 SKILL_FAMILY: Final = 'SKILL#'
 SKILL_AUDIT_FAMILY: Final = 'AUDIT#engineering#skill#'
+#: (8.00.00, stream R3A) A note row's sort-key prefix, in the scope's partition: a person's comment on a log row.
+NOTE_PREFIX: Final = 'NOTE#'
 
 
 def _scoped(ws: str, connection: str, role: str, family: str) -> str:
@@ -636,9 +643,22 @@ class SkillStore(RoleStore):
         rows = sorted((*self._log_rows(_log_pk(ws, connection, role), low, high),
                        *self._log_rows(_pk(ws, connection, role), low, high)),
                       key=lambda item: _text(item.get('sk')))
+        notes = self._notes(ws, connection, role, low, high) if any('note_sk' in item for item in rows) else {}
         return [LogEvent(_number(item.get('version')), _text(item.get('event')), _text(item.get('by')),
-                         _text(item.get('at')), _text(item.get('comment')))
+                         _text(item.get('at')), notes.get(_text(item.get('note_sk')), _text(item.get('comment'))))
                 for item in rows if _text(item.get('event')) in READABLE_EVENTS]
+
+    def _notes(self, ws: str, connection: str, role: str, low: int, high: int) -> dict[str, str]:
+        """(Stream R3A) The note rows of versions ``low`` to ``high``'s log rows (a person's comments), by sort key:
+        one Query of the scope's partition."""
+        request: dict[str, Any] = {
+            'TableName': self.table, 'ConsistentRead': True,
+            'KeyConditionExpression': 'pk = :pk AND sk BETWEEN :first AND :last',
+            'ExpressionAttributeValues': {':pk': {'S': _pk(ws, connection, role)},
+                                          ':first': {'S': f'{NOTE_PREFIX}LOG#{low:06d}#'},
+                                          ':last': {'S': f'{NOTE_PREFIX}LOG#{high:06d}#~'}}}
+        return {_text(item.get('sk')): _text(item.get('note'))
+                for item in query_all(self.client, request, max_items=len(READABLE_EVENTS) * (high - low + 1))}
 
     def _log_rows(self, partition: str, low: int, high: int) -> list[dict[str, Any]]:
         """One partition's readable log rows of versions ``low`` to ``high`` (``events``)."""
@@ -646,9 +666,9 @@ class SkillStore(RoleStore):
             'TableName': self.table, 'ConsistentRead': True,
             'KeyConditionExpression': 'pk = :pk AND sk BETWEEN :first AND :last',
             'FilterExpression': '#e IN (' + ', '.join(f':e{index}' for index in range(len(READABLE_EVENTS))) + ')',
-            'ProjectionExpression': '#s, #v, #e, #b, #t, #c',
+            'ProjectionExpression': '#s, #v, #e, #b, #t, #c, #n',
             'ExpressionAttributeNames': {'#s': 'sk', '#v': 'version', '#e': 'event', '#b': 'by', '#t': 'at',
-                                         '#c': 'comment'},
+                                         '#c': 'comment', '#n': 'note_sk'},
             'ExpressionAttributeValues': {
                 ':pk': {'S': partition}, ':first': {'S': f'LOG#{low:06d}#'}, ':last': {'S': f'LOG#{high:06d}#~'},
                 **{f':e{index}': {'S': event} for index, event in enumerate(READABLE_EVENTS)}}}
@@ -891,19 +911,28 @@ class SkillStore(RoleStore):
         transact_or_refuse(self.client, items, SkillConflict(conflict))
 
     def _log(self, ws: str, connection: str, role: str, version: int, event: str, by: Actor | PlatformStep, at: str,
-             comment: str = '', announcement: Announcement | None = None) -> dict[str, Any]:
+             comment: str = '', announcement: Announcement | None = None) -> list[dict[str, Any]]:
         """The create-only log row of ``event``, in the scope's log rows' audit partition (``_log_pk``);
         ``announcement``, the change's bus event, is kept on it (its id, type
         and line: its record, D4; since 8.00.00 also said on the bus after the transaction, by the coach for a
-        proposal, runtime/coach_voice.py, and by the Agents API for a decision, skills/announce.py)."""
-        item = {**_log_key(ws, connection, role, f'LOG#{version:06d}#{event}'), 'by': {'S': by.id},
+        proposal, runtime/coach_voice.py, and by the Agents API for a decision, skills/announce.py). (8.00.00, stream
+        R3A) The audit-row guard lets no role change a row there, so no erasure could take an address out of one: a
+        person's ``comment`` (what they typed) is a note row of the scope's partition, ``NOTE#<the log row's sort
+        key>`` (``{note}``, create-only, after it in the transaction), which the log row names by ``note_sk``; the
+        platform's benchmark step's comment (its own text) stays on the row. Both rows' puts, in that order."""
+        sort_key = f'LOG#{version:06d}#{event}'
+        item = {**_log_key(ws, connection, role, sort_key), 'by': {'S': by.id},
                 'at': {'S': at}, 'version': {'N': str(version)}, 'event': {'S': event}}
-        if comment:
+        note: dict[str, Any] | None = None
+        if comment and isinstance(by, PlatformStep):
             item['comment'] = {'S': comment}
+        elif comment:
+            item['note_sk'] = {'S': f'{NOTE_PREFIX}{sort_key}'}
+            note = {**self._key(ws, connection, role, f'{NOTE_PREFIX}{sort_key}'), 'note': {'S': comment}}
         if announcement is not None:
             item.update({'announcement_id': {'S': announcement.id}, 'announcement_type': {'S': announcement.type},
                          'announcement_summary': {'S': announcement.summary}})
-        return _put(item, self.table)
+        return [_put(item, self.table), *([] if note is None else [_put(note, self.table)])]
 
     def record_benchmark(self, ws: str, connection: str, role: str, version: int, run: BenchmarkRun,
                          by: Actor | PlatformStep, comment: str = '') -> SkillVersion:
@@ -949,7 +978,7 @@ class SkillStore(RoleStore):
                 update['ExpressionAttributeValues'][':case'] = {'S': found.expected_case}
         self._transact([
             {'Update': update},
-            self._log(ws, connection, role, version, BENCHMARKED, by, at, comment),
+            *self._log(ws, connection, role, version, BENCHMARKED, by, at, comment),
         ], f"{CHANGED}: version {version}'s benchmark was recorded, or the version changed, meanwhile; read it again")
         return self.version(ws, connection, role, version)
 
@@ -1001,7 +1030,7 @@ class SkillStore(RoleStore):
         items: list[dict[str, Any]] = [
             {'Update': accept},
             {'Update': head},
-            self._log(ws, connection, role, version, ACCEPTED, by, at, comment, announcement),
+            *self._log(ws, connection, role, version, ACCEPTED, by, at, comment, announcement),
         ]
         if connection and not own:
             # Written on the shared skill (or on nothing): the shared skill must not have moved either.
@@ -1033,7 +1062,7 @@ class SkillStore(RoleStore):
                         'ConditionExpression': '#s = :proposed', 'ExpressionAttributeNames': {'#s': 'status'},
                         'ExpressionAttributeValues': {':rejected': {'S': REJECTED}, ':proposed': {'S': PROPOSED},
                                                       ':by': {'S': by.id}, ':at': {'S': at}}}},
-            self._log(ws, connection, role, version, REJECTED, by, at, comment),
+            *self._log(ws, connection, role, version, REJECTED, by, at, comment),
         ], f'{CHANGED}: the version changed meanwhile; read it again')
         return self.version(ws, connection, role, version)
 
@@ -1074,6 +1103,6 @@ class SkillStore(RoleStore):
             {'Update': {'TableName': self.table, 'Key': self._key(ws, connection, role, HEAD),
                         'UpdateExpression': 'SET current_version = :v', 'ConditionExpression': 'current_version = :cur',
                         'ExpressionAttributeValues': {':v': {'N': str(version)}, ':cur': {'N': str(current)}}}},
-            self._log(ws, connection, role, version, ROLLED_BACK, by, at, reason.comment, announcement),
+            *self._log(ws, connection, role, version, ROLLED_BACK, by, at, reason.comment, announcement),
         ], f'{CHANGED}: the current version changed meanwhile; read it again')
         return Change(row, announcement)

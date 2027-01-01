@@ -96,7 +96,8 @@ def test_a_pages_events_are_followed_past_a_short_answer(store: SkillStore) -> N
     assert [(e.version, e.event, e.comment) for e in events] == [
         (1, 'accepted', ''), (2, 'rejected', 'Not rule 0.'), (3, 'rejected', 'Not rule 1.')]
     # (one row a page, each next page asked from where the last one stopped, until DynamoDB has no more: the log
-    # rows' audit partition, then the scope's own, the log rows written before 8.00.00: none here)
+    # rows' audit partition, then the scope's own, the log rows written before 8.00.00: none here; then, R3A, the
+    # scope's note rows of the comments, a page each)
     partitions = [query['ExpressionAttributeValues'][':pk']['S'] for query in paging.queries]
-    assert partitions == [f'WS#{WS}#AUDIT#engineering#skill##fixer'] * 3 + [f'WS#{WS}#SKILL##fixer']
+    assert partitions == [f'WS#{WS}#AUDIT#engineering#skill##fixer'] * 3 + [f'WS#{WS}#SKILL##fixer'] * 4
     assert 'ExclusiveStartKey' in paging.queries[1]

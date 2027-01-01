@@ -330,7 +330,11 @@ def test_a_rejected_version_stays_and_is_never_accepted(store: SkillStore) -> No
     v1 = _with_a_stricter_proposal(store)
     rejected = store.reject_version(WS, SHARED, 'fixer', 2, ADMIN, 'Too broad.')
     assert (rejected.status, rejected.rejected_by, rejected.rejected_at) == (REJECTED, 'admin-sub-1', AT.isoformat())
-    assert row(store, '', 'LOG#000002#rejected')['comment']['S'] == 'Too broad.'
+    # (R3A) the administrator's comment is a note row of the scope's partition, never on the guarded log row
+    log = row(store, '', 'LOG#000002#rejected')
+    assert ('comment' in log, log['note_sk']['S']) == (False, 'NOTE#LOG#000002#rejected')
+    assert row(store, '', 'NOTE#LOG#000002#rejected')['note']['S'] == 'Too broad.'
+    assert [e.comment for e in store.events(WS, SHARED, 'fixer', 2, 2)] == ['Too broad.']
     assert store.reject_version(WS, SHARED, 'fixer', 2, ADMIN) == rejected
     with pytest.raises(SkillConflict, match='version 2 is rejected'):
         store.accept_version(WS, SHARED, 'fixer', 2, ADMIN)
