@@ -16,6 +16,8 @@ PERSONA = {
     'pain_points': {'current_challenges': ['crashes']}, 'behaviors': {'usage': 'daily'},
     'context_environment': {'device': 'phone'}, 'quotes': [{'text': 'It crashed'}],
     'scenario': {'title': 'Booking'}, 'supporting_evidence': ['Review #2'],
+    # 7.627.00: the gender the generator states with the name (its avatar and default voice follow it).
+    'gender': 'female',
 }
 
 
@@ -25,5 +27,5 @@ def test_every_field_a_generated_persona_gets_is_exported_or_excluded():
         now_dt=datetime(2026, 12, 20, tzinfo=UTC), model_id='model', date_basis='imported',
         input_ids=[f['feedback_id'] for f in FEEDBACK], items_seen=3, workspace=None,
     )
-    assert {'supporting_evidence', 'evidence_feedback_ids'} <= set(item)
+    assert {'supporting_evidence', 'evidence_feedback_ids', 'gender'} <= set(item)
     assert sorted(set(item) - EXPORTED - EXCLUDED) == []

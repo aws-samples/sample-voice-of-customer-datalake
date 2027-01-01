@@ -225,10 +225,12 @@ def without_emails(text: str) -> str:
     the rest (hosts, addresses of machines, exit codes) is what a person reads to fix it. A user at a host that the
     rule matches inside a URL (``https://user@host/…``) or an SSH remote (``git@host:org/repo``) keeps its host: only
     the user goes (``[USER]@host``; REVIEW-3 ingestion-plugins-01)."""
-    def replace(match: re.Match[str]) -> str:
+    # (not named ``replace``: scripts/audit/py_stored_attrs.py follows write helpers by name, and this one calls
+    # ``match.start``/``end``, names the run store's writers share, so every ``str.replace`` would read as a write)
+    def masked(match: re.Match[str]) -> str:
         at_host = text.startswith('://', max(match.start() - 3, 0)) or text.startswith(':', match.end())
         return f'{_USER_AT_HOST}@{match.group(0).rpartition("@")[2]}' if at_host else PLACEHOLDERS['EMAIL']
-    return _EMAIL_RE.sub(replace, text)
+    return _EMAIL_RE.sub(masked, text)
 
 
 def has_pattern_pii(text: str) -> bool:

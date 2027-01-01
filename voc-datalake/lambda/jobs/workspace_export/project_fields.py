@@ -70,6 +70,8 @@ test/test_project_fields.py ``RUN_TIME_TESTED_WRITERS`` names each such writer w
   ``at``; the export reads no deleted project's rows;
 * ``check`` (8.00.00, G121): the placeholder (``#check``) of a voice session row's owed name-and-address check
   (shared/voice_transcripts.py), which the static view reads as a name; no project row stores it;
+* ``edit_id`` (8.00.00): a document save's idempotency key in the request body the save is handed (api/projects.py
+  ``update_document``), which the static view reads as stored; the row keeps it only inside ``allocation_id``;
 * the verification fixtures' plumbing (``verification_*``, ``fixture_id``, ``baseline_row``, ``capability``,
   ``operation``, ``row_ids``, ``schema``, ``scorable_prd``, ``slot``, ``tested_sha``: lambda/api/
   verification_fixture_provider.py, the deployment's own test fixtures, never in a workspace).
@@ -115,6 +117,10 @@ EXCLUDED: Final = frozenset({
     # (8.00.00, G121) A voice session row's owed name-and-address check: its placeholder (``#check``, the
     # shared/pii_check.py ``PII_CHECK_FIELD`` of the session's own row, no project row).
     'check',
+    # (8.00.00, REVIEW-3) A document save's idempotency key in the body the save is handed (api/projects.py
+    # ``update_document``; shared/document_history.py ``validated_edit_id``): part of the stored ``allocation_id``,
+    # never an attribute of its own.
+    'edit_id',
 })
 
 EXPORTED: Final = frozenset({
@@ -163,6 +169,9 @@ EXPORTED: Final = frozenset({
     'persona_id', 'tagline', 'avatar_url', 'avatar_prompt', 'confidence', 'feedback_count', 'identity',
     'goals_motivations', 'pain_points', 'behaviors', 'context_environment', 'quotes', 'scenario', 'source_breakdown',
     'source_feedback_ids', 'input_feedback_ids', 'imported_from', 'copied_from', 'protected',
+    # 7.627.00: the gender the generator stated with a persona's name (api/projects.py ``_build_persona_items``,
+    # shared/catalogue_personas.py), which its avatar and its default voice follow: the persona's own content.
+    'gender',
     # 7.619.00: the reviews a generated persona cites, as the model wrote them and resolved to their ids
     # (shared/persona_evidence.py).
     'supporting_evidence', 'evidence_feedback_ids',

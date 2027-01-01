@@ -803,8 +803,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/restart.py': (3, {'put_object': 1}),
     # 8.00.00 (W3a): +1 transaction, a workspace's run's start writes its routing rows (RUN_SCOPE#, RUN_SCOPES;
     # shared/engineering_run_scopes.py) in the one transaction with its META: routing data keyed by run, outside every
-    # workspace's partitions by design.
-    'lambda/engineering/runtime/runs.py': (3, {'meta.client': 3, 'transact': 3}),
+    # workspace's partitions by design. 8.00.00 (A5, R3A): +1 transaction, a person's signal: its history row with
+    # its ACTOR# and NOTE# rows, create-only, keyed by the current scope's run (engineering/run_history.py
+    # plain_rows, the history and run partitions of current_ws), as the start's and the status change's.
+    'lambda/engineering/runtime/runs.py': (3, {'meta.client': 4, 'transact': 4}),
     'lambda/engineering/runtime/sessions.py': (3, {'meta.client': 2, 'transact': 2}),
     'lambda/engineering/skills/store.py': (3, {'transact': 1}),
     'lambda/engineering/workspace/store.py': (3, {'put_object': 1}),
