@@ -90,10 +90,11 @@ describe('voice store: the session row', () => {
 
   it('records usage and parts with SET only, only on a row that exists', async () => {
     const run = store();
-    await run.store.recordUsage(SESSION_ID, { seconds: 61, tokens: { speech_in: 1, speech_out: 2, text_in: 3, text_out: 4 }, costMicroUsd: 99, streams: 2 });
+    await run.store.recordUsage(SESSION_ID, { seconds: 61, tokens: { speech_in: 1, speech_out: 2, text_in: 3, text_out: 4 }, costMicroUsd: 99, streams: 2, citations: [] });
     await run.store.recordParts(SESSION_ID, 3);
     expect(run.update.mock.calls.map(([input]) => input.UpdateExpression)).toStrictEqual([
-      'SET seconds = :seconds, tokens = :tokens, cost_microusd = :cost, streams = :streams', 'SET transcript_parts = :parts',
+      'SET seconds = :seconds, tokens = :tokens, cost_microusd = :cost, streams = :streams, citation_usage = :citations',
+      'SET transcript_parts = :parts',
     ]);
     expect(run.update.mock.calls.map(([input]) => [input.Key, input.ConditionExpression])).toStrictEqual([
       [SESSION_KEY.Key, 'attribute_exists(pk)'], [SESSION_KEY.Key, 'attribute_exists(pk)']]);
@@ -103,7 +104,7 @@ describe('voice store: the session row', () => {
     const gone = store({ update: () => Promise.reject(named('ConditionalCheckFailedException')) });
     const failing = store({ update: () => Promise.reject(named('ProvisionedThroughputExceededException')) });
     await expect(gone.store.recordParts(SESSION_ID, 1)).rejects.toThrow(new SessionGoneError());
-    await expect(failing.store.recordUsage(SESSION_ID, { seconds: 1, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1 }))
+    await expect(failing.store.recordUsage(SESSION_ID, { seconds: 1, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1, citations: [] }))
       .rejects.toThrow('ProvisionedThroughputExceededException');
   });
 

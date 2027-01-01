@@ -142,7 +142,9 @@ describe('turnCiter\'s cost (8.00.00: the citation calls count in the voice cost
     model.replies = ['["fb-tr"]'];
     model.tokens = { inputTokens: 2400, outputTokens: 30, cacheReadTokens: 0, cacheWriteTokens: 0 };
     const ids = await turnCiter(model, SONNET, PACK, { budget })(TURN);
-    expect([ids, meter.costMicroUsd()]).toStrictEqual([['fb-tr'], 2400 * 2 + 30 * 10]);
+    expect([ids, meter.costMicroUsd(), meter.citationUsage()]).toStrictEqual([['fb-tr'], 2400 * 2 + 30 * 10, [{
+      model_id: SONNET, calls: 1, input_tokens: 2400, output_tokens: 30, cache_read_tokens: 0, cache_write_tokens: 0,
+    }]]);
   });
 
   it('makes no call whose worst case would pass the session\'s cost cap, and says so', async () => {
@@ -191,7 +193,7 @@ describe('turnCiter\'s cost (8.00.00: the citation calls count in the voice cost
     const waiting = turnCiter(hung, SONNET, PACK, { budget, deadline: () => deadline.signal })(TURN);
     deadline.abort();
     await waiting;
-    expect(meter.costMicroUsd()).toBe(worst() * 2);
+    expect([meter.costMicroUsd(), meter.citationUsage()]).toStrictEqual([worst() * 2, []]);
   });
 
   it('counts an answer that came before its deadline at its real tokens, not again when the deadline fires', async () => {

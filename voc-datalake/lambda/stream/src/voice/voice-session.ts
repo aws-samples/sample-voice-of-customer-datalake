@@ -375,7 +375,9 @@ export class VoiceSession {
     this.reported = { seconds, cost };
     this.minutesLeft = Math.max(0, (input.monthlySeconds - total.seconds) / 60);
     this.monthCost = total.costMicroUsd;
-    await this.deps.store.recordUsage(this.ids.sessionId, { seconds, tokens: this.meter.tokens(), costMicroUsd: cost, streams: this.streams });
+    await this.deps.store.recordUsage(this.ids.sessionId, {
+      seconds, tokens: this.meter.tokens(), costMicroUsd: cost, streams: this.streams, citations: this.meter.citationUsage(),
+    });
   }
 
   private wrapUp(reason: VoiceEndReason): void {

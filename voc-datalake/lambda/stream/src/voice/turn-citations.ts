@@ -145,6 +145,7 @@ export function turnCiter(model: CitationModel, modelId: string, evidence: reado
       }, { once: true });
     });
     const asked = model.ask(modelId, CITE_SYSTEM, request, signal).then((answer) => {
+      budget?.answered(modelId, answer.tokens);
       charge(callMicroUsd(modelId, answer.tokens));
       call.over = true;
       return idsOf(answer.text, packIds);

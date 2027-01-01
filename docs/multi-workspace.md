@@ -641,7 +641,9 @@ same cap. The deployment's own calls (`DEPLOYMENT`) and unattributed ones are ne
   it is no access control. Not held by it: the engineering agents' sessions (their harness runs in its own image,
   with no access to the cap's rows, and is bounded by each flow's monthly budget and its hard cap,
   docs/autonomous-engineering.md), the voice relay's Nova Sonic stream and citation calls (each session's and the
-  month's own minutes and cost caps, docs/voice-personas.md) and the image calls (counted per image, which
+  month's own minutes and cost caps, docs/voice-personas.md; since 8.00.00 the citation calls' tokens are added to the
+  session's workspace's day when its transcript is saved, so they count toward the cap for the workspace's later
+  calls, but the relay is never refused at it) and the image calls (counted per image, which
   carry no token, above).
 
 ## Export and delete

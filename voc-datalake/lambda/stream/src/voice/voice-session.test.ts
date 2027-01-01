@@ -259,6 +259,21 @@ describe('VoiceSession conversation', () => {
     expect([run.store.usage.at(-1)?.costMicroUsd, month]).toStrictEqual([2400 * 2 + 30 * 10, 2400 * 2 + 30 * 10]);
   });
 
+  it('keeps an answered citation call\'s tokens on the session row, by model, for the transcript job (8.00.00, stream-04)', async () => {
+    const run = harness(sessionInput({ cite_model_id: 'global.anthropic.claude-sonnet-5-5' }));
+    run.citations.replies = ['["fb2"]', '["fb1"]'];
+    run.citations.tokens = { inputTokens: 2400, outputTokens: 30, cacheReadTokens: 5, cacheWriteTokens: 0 };
+    void run.session.start();
+    await settle();
+    await personaSays(run, 'Support was kind.');
+    await personaSays(run, 'Prices went up.');
+    await run.session.end('ended_by_person');
+    expect(run.store.usage.at(-1)?.citations).toStrictEqual([{
+      model_id: 'global.anthropic.claude-sonnet-5-5', calls: 2, input_tokens: 4800, output_tokens: 60,
+      cache_read_tokens: 10, cache_write_tokens: 0,
+    }]);
+  });
+
   it('makes no citation call that would pass the session\'s cost cap, and its stored turn says so (8.00.00)', async () => {
     const run = harness(sessionInput({ cite_model_id: CITE_MODEL, session_cost_cap_microusd: 1000 }));
     void run.session.start();
@@ -327,7 +342,7 @@ describe('VoiceSession end', () => {
     run.session.control('{"type":"end"}');
     await settle();
     expect(run.store.parts.size).toBe(1);
-    expect(run.store.usage.at(-1)).toStrictEqual({ seconds: 30, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1 });
+    expect(run.store.usage.at(-1)).toStrictEqual({ seconds: 30, tokens: { speech_in: 0, speech_out: 0, text_in: 0, text_out: 0 }, costMicroUsd: 0, streams: 1, citations: [] });
     expect([run.store.ended, run.store.calls.at(-1)]).toStrictEqual(['ended_by_person', `leaveLive:${SESSION_ID}`]);
     expect([run.channel.messages.at(-1), run.channel.closedWith]).toStrictEqual([{ type: 'ended', reason: 'ended_by_person' }, 1000]);
   });

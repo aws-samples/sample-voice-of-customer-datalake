@@ -329,15 +329,17 @@ def _log_service_usage(http_response: Any = None, model: Any = None, context: An
         _unreadable(operation, error)
 
 
-def log_stream_usage(model_id: str, operation: str, *, input_tokens: int, output_tokens: int) -> None:
+def log_stream_usage(model_id: str, operation: str, *, input_tokens: int, output_tokens: int,
+                     cache_read_tokens: int = 0, cache_write_tokens: int = 0) -> None:
     """The usage line of a call metered by its caller from the stream's own usage events, not by the botocore hook: a
     voice session's Nova Sonic stream, which the relay holds (shared/voice_transcripts.py logs it when the session's
-    transcript is saved). Counted to this context's attribution, as every line. Never raises."""
+    transcript is saved), and (8.00.00) the relay's citation calls, whose tokens its meter keeps on the session row
+    (shared/voice_citation_usage.py). Counted to this context's attribution, as every line. Never raises."""
     try:
         _emit({'workspace_id': current_attribution(), 'model_id': model_id, 'operation': operation,
                'service_tier': DEFAULT_TIER}, None, {
             'input_tokens': _count(input_tokens), 'output_tokens': _count(output_tokens),
-            'cache_read_tokens': 0, 'cache_write_tokens': 0})
+            'cache_read_tokens': _count(cache_read_tokens), 'cache_write_tokens': _count(cache_write_tokens)})
     except Exception as error:  # noqa: BLE001 - counting a call must never fail its caller
         _unreadable(operation, error)
 

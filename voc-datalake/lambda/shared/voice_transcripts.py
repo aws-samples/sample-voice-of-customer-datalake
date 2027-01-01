@@ -14,7 +14,9 @@ in a workspace) and the evidence the projects API wrote beside them, and files o
 * **a summary and key quotes** from one model call over the transcript (data, never instructions); a key quote is
   kept only when it is in the transcript word for word, and a failed call leaves the transcript without them;
 * the session's ``bedrock_usage`` line (shared/usage_meter.py), so the daily cost rollup, which reads only the voc-*
-  Lambda log groups, counts Nova Sonic's tokens beside every other model's.
+  Lambda log groups, counts Nova Sonic's tokens beside every other model's, and (8.00.00) one ``Converse`` line per
+  citation model from the row's ``citation_usage``, whose tokens the workspace's daily token cap counts too
+  (shared/voice_citation_usage.py).
 
 Then the session's scratch files go, every version (the transcript parts hold the person's words unredacted; the
 evidence holds review text), and the row says ``finalized`` with the document's id. Audio was never stored.
@@ -43,7 +45,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import product_sources, usage_meter, voice_sessions, voice_subjects
+from shared import product_sources, usage_meter, voice_citation_usage, voice_sessions, voice_subjects
 from shared.aws import is_missing_s3_object
 from shared.converse import converse
 from shared.dynamo_values import as_count
@@ -290,11 +292,13 @@ def _tokens(tokens: Mapping[str, Any], *names: str) -> int:
 
 def _log_usage(row: Mapping[str, Any]) -> None:
     """The session's ``bedrock_usage`` line: speech and text tokens in and out, counted to the job's attribution (its
-    workspace's in one: shared/assist_jobs.py ``run``)."""
+    workspace's in one: shared/assist_jobs.py ``run``); and (8.00.00) its citation calls' lines, which the daily token
+    cap counts too (shared/voice_citation_usage.py)."""
     tokens = counted if isinstance(counted := row.get('tokens'), Mapping) else {}
     usage_meter.log_stream_usage(str(row.get('model_id') or ''), VOICE_OPERATION,
                                  input_tokens=_tokens(tokens, 'speech_in', 'text_in'),
                                  output_tokens=_tokens(tokens, 'speech_out', 'text_out'))
+    voice_citation_usage.log_citation_usage(row)
 
 
 def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: Sequence[Turn],

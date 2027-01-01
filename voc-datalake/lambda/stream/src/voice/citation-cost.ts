@@ -88,4 +88,11 @@ export class CitationBudget {
     this.reserved = Math.max(0, this.reserved - worstMicroUsd);
     this.meter.addCall(microUsd);
   }
+
+  /** A call to `modelId` answered with `tokens`: kept on the meter, under the id as sent (after the inference scope, as
+   *  every usage line names it), for the transcript job's usage line (meter.ts `citationUsage`), whether or not its
+   *  deadline charged its worst case first. */
+  answered(modelId: string, tokens: CallTokens): void {
+    this.meter.addCallTokens(invocationModelId(modelId), tokens);
+  }
 }

@@ -205,7 +205,7 @@ describe('voice personas on: the relay', () => {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['VOICE#*'] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', 'connected_at', 'ended_at',
         'end_reason', 'seconds', 'tokens', 'cost_microusd', 'transcript_parts', 'streams', 'connect_by',
-        'evidence_prefix', 'evidence_url'] },
+        'citation_usage', 'evidence_prefix', 'evidence_url'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE', 'UPDATED_NEW'] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });

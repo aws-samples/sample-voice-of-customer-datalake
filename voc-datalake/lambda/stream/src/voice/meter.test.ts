@@ -45,4 +45,15 @@ describe('Meter\'s calls beside Nova Sonic (8.00.00: the citation calls)', () =>
     meter.addCall(-40);
     expect(meter.costMicroUsd()).toBe(0);
   });
+
+  it('sums the answered calls\' tokens by model, in first-call order, never in the cost or the Nova Sonic tokens (stream-04)', () => {
+    const meter = new Meter(pricesFor('amazon.nova-2-5-sonic', 'us-west-2'));
+    meter.addCallTokens('model-a', { inputTokens: 100, outputTokens: 20, cacheReadTokens: 3, cacheWriteTokens: 4 });
+    meter.addCallTokens('model-b', { inputTokens: 7, outputTokens: Number.NaN, cacheReadTokens: -2, cacheWriteTokens: 1.9 });
+    meter.addCallTokens('model-a', { inputTokens: 50, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 });
+    expect([meter.citationUsage(), meter.costMicroUsd(), meter.tokens().text_in]).toStrictEqual([[
+      { model_id: 'model-a', calls: 2, input_tokens: 150, output_tokens: 25, cache_read_tokens: 3, cache_write_tokens: 4 },
+      { model_id: 'model-b', calls: 1, input_tokens: 7, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 1 },
+    ], 0, 0]);
+  });
 });

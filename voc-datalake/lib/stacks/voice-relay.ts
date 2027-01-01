@@ -79,6 +79,9 @@ const VOICE_SCOPE_HEADER = 'X-Amzn-Bedrock-AgentCore-Runtime-Custom-Voc-Scope';
 const VOICE_SESSION_ATTRIBUTES = [
   'pk', 'sk', 'status', 'connected_at', 'ended_at', 'end_reason', 'seconds', 'tokens', 'cost_microusd',
   'transcript_parts', 'streams', 'connect_by',
+  // (8.00.00) The citation calls' tokens by model, which the transcript job logs under the session's workspace
+  // (shared/voice_citation_usage.py).
+  'citation_usage',
   // Activate's self-keeping `if_not_exists`, so its UPDATED_NEW answers the row's scratch prefix and its evidence link
   // (store.ts; G27, 8.00.00: the relay's one way to its evidence).
   'evidence_prefix', 'evidence_url',

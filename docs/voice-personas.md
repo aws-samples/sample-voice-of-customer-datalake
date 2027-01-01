@@ -110,8 +110,12 @@ With the voice personas:
   its long-context figures) is held
   against the session's cost cap and the month's (the month's as the relay last wrote it, with what the session spent
   since): a call that would pass either is not made, and the transcript says so on that turn ("citations not checked:
-  the voice cost limit would have been passed"). A call that fails or times out counts its worst case. Its tokens are
-  also logged as the deployment's text calls are (its own `bedrock_usage` line), apart from Nova Sonic's.
+  the voice cost limit would have been passed"). A call that fails or times out counts its worst case. The relay
+  logs each call's own `bedrock_usage` line too, but no workspace is named on it and its log group is the runtime's,
+  which the cost rollup does not read; so since 8.00.00 the relay's meter also keeps the answered calls' tokens on the
+  session row (`citation_usage`, one entry per model: calls and input, output, cache read and cache write tokens), and
+  the transcript job counts them to the session's workspace (below). A call that failed or timed out answered no
+  tokens and is not on the row: an undercount there, never a guess.
 - AgentCore Runtime bills each session per second while it lives (CPU is not billed while it waits on I/O): at most
   about $0.001 a minute, so at most about $3 for 3,000 minutes. Nothing runs between sessions.
 - The summary is one model call over the transcript: under a cent.
@@ -120,7 +124,12 @@ With the voice personas:
 
 The cost rollup counts each session's tokens: the transcript job writes the session's `bedrock_usage` line (input =
 speech + text in, output = speech + text out), so the daily rollup, which reads the `voc-*` Lambda log groups, sees
-Nova Sonic beside every other model. Administration → AI models shows this month's minutes, sessions, cost and live
+Nova Sonic beside every other model. Since 8.00.00 it also writes one `Converse` line per citation model from the
+row's `citation_usage`, under the job's attribution, the session's workspace (`lambda/shared/voice_citation_usage.py`),
+and adds those tokens to the workspace's day when the daily token cap is on
+([multi-workspace.md](multi-workspace.md), "A daily token cap per workspace"): a workspace's voice citations show in
+its cost and count to its cap, once the session's transcript is saved. Both lines are written once per session, at its
+close, whatever the save's retries. Administration → AI models shows this month's minutes, sessions, cost and live
 streams (`GET /projects/voice/usage`, admins).
 
 ## How it works

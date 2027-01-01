@@ -153,6 +153,23 @@ class TestTheSession:
         session = _session(stores)
         assert (session['status'], session['transcript_document_id']) == ('finalized', result['document_id'])
 
+    def test_logs_the_citation_calls_tokens_as_a_converse_line_beside_nova_sonic_s(self, stores):
+        """(8.00.00, review finding stream-04) The relay's citation calls, kept on the row by its meter, are logged
+        here under the job's workspace, so the cost rollup and the daily token cap count them."""
+        stores.projects.update_item(Key=voice.session_key(SID), UpdateExpression='SET citation_usage = :c',
+                                    ExpressionAttributeValues={':c': [{
+                                        'model_id': 'global.anthropic.claude-sonnet-5-5', 'calls': 3,
+                                        'input_tokens': 7200, 'output_tokens': 90, 'cache_read_tokens': 0,
+                                        'cache_write_tokens': 0}]})
+        with patch.object(transcripts.voice_citation_usage.workspace_token_cap, 'count_stream_tokens') as counted:
+            result = _finalize(stores)
+        assert [call.args for call in result['usage'].call_args_list] == [
+            ('amazon.nova-2-5-sonic', 'InvokeModelWithBidirectionalStream'),
+            ('global.anthropic.claude-sonnet-5-5', 'Converse')]
+        assert result['usage'].call_args_list[1].kwargs == {
+            'input_tokens': 7200, 'output_tokens': 90, 'cache_read_tokens': 0, 'cache_write_tokens': 0}
+        counted.assert_called_once_with(7290)
+
     def test_deletes_every_version_of_its_scratch_files(self, stores):
         _finalize(stores)
         listed = stores.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(SID, workspace=None))
