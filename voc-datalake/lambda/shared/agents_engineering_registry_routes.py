@@ -330,10 +330,26 @@ def get_engineering_registry_card(card: str):
         found, bundle = RegistryViews(*_engineering_client()).card(card), engineering_templates.bundle()
         # (its Kiro pick too, as the list answers it: 7.615.00)
         shown = _with_kiro([_with_model(with_skills(found['card'], bundle), _role_models())], bundle)[0]
-        return {**found, 'card': shown,
+        return {**found, 'card': shown, 'events': _named_events(found['events']),
                 'versions': [with_skills(version, bundle) for version in found['versions']],
                 **_models(_request_env()), 'kiro_credit_price_usd': _credit_price()}
     return _answered(read, 'the Registry could not be read: retry')
+
+
+def _named_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A card's events with ``by`` the name of who made each (8.00.00, stream R3A): a row since 8.00.00 names them by
+    their sub alone (its log row is an audit row no erasure can rewrite), so the name the user pool holds now is read
+    for the answer (shared/person_names.py), the sub when it has none (an erased or deleted account, a failed look-up);
+    a row of before keeps the username it holds."""
+    from shared.person_names import resolver
+    wanted = [event.get('by_sub') for event in events if not event.get('by')]
+    try:
+        names = resolver().names(wanted)
+    except Exception:  # noqa: BLE001 - a name is never worth the answer: the card is read already
+        logger.warning('Left card makers\' names out: the names could not be read')
+        names = {}
+    return [event if event.get('by') else {**event, 'by': names.get(event.get('by_sub') or '', event.get('by_sub'))}
+            for event in events]
 
 
 @app.put('/agents/engineering/registry/<role>/model')
@@ -415,7 +431,7 @@ def create_engineering_registry_card():
         record = compose(request, skill, templates[request.role], allowed_models=frozenset(ALLOWED_MODEL_IDS),
                          role_tools=frozenset(templates[request.role]['allowed_tools']),
                          version=current + 1, by=name, at=datetime.now(UTC).isoformat(timespec='seconds'))
-        cards.save(record, expected_version=current, by=caller.subject, username=name)
+        cards.save(record, expected_version=current, by=caller.subject)
         return record
 
     record = _answered(make, 'the card could not be made: retry')

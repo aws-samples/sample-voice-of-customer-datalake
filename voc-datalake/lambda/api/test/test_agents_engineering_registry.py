@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from agents_handler_fixtures import USER
@@ -34,6 +35,7 @@ from engineering.skills.test.fixtures import SONNET, content, stricter
 from engineering.spend import MICROVM, Usage, Where, ledger_updates
 from shared import agents_store as store
 from shared import engineering_templates
+from shared.person_names import PersonNames
 from shared.workflow_engineering import ENGINEERING_ROLES
 
 REGISTRY = '/agents/engineering/registry'
@@ -141,7 +143,12 @@ def test_a_card_made_from_an_accepted_skill_version_is_listed_and_read(lambda_co
     assert listed == [card]
     status, read = _call(lambda_context, 'GET', f'{REGISTRY}/fixer-python')
     assert (status, read['card'], [item['version'] for item in read['versions']]) == (200, card, [1])
-    assert [(event['event'], event['by']) for event in read['events']] == [('created', 'alice')]
+    # (R3A) who, named at answer time from the sub the log row holds (no user pool here: the sub)
+    assert [(event['event'], event['by'], event['by_sub']) for event in read['events']] == [
+        ('created', 'admin-sub', 'admin-sub')]
+    with patch('shared.person_names.resolver', return_value=PersonNames({'admin-sub': 'Alice A'}.get)):
+        named = _call(lambda_context, 'GET', f'{REGISTRY}/fixer-python')[1]
+    assert [event['by'] for event in named['events']] == ['Alice A']
     # (the same slug again is refused; its next version names the one it follows)
     assert _call(lambda_context, 'POST', CARDS, body=BODY)[0] == 409
     status, second = _call(lambda_context, 'POST', CARDS, body={**BODY, 'purpose': 'Smaller fixes.',

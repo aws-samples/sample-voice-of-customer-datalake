@@ -143,19 +143,23 @@ def test_a_card_is_written_once_and_its_next_version_names_the_one_it_follows(sk
     skill = accepted(skills)
     cards = AgentCardStore(skills.client, TABLE)
     first = make(check_request(BODY, ROLES), skill)
-    cards.save(first, expected_version=0, by='admin-sub', username='alice')
+    cards.save(first, expected_version=0, by='admin-sub')
     assert (cards.current_version('fixer-python'), cards.version('fixer-python', 1)) == (1, first)
     with pytest.raises(CardError, match='a card with that id exists') as exists:
-        cards.save(first, expected_version=0, by='admin-sub', username='alice')
+        cards.save(first, expected_version=0, by='admin-sub')
     assert str(exists.value) == EXISTS
     second = make(check_request({**BODY, 'purpose': 'Fixes Python bugs.', 'expected_version': 1}, ROLES), skill, 2)
-    cards.save(second, expected_version=1, by='admin-sub', username='bob')
+    cards.save(second, expected_version=1, by='bob-sub')
     with pytest.raises(CardError) as stale:   # (made from v1 again, after v2: refused, never over it)
-        cards.save({**second, 'version': 2}, expected_version=1, by='admin-sub', username='carol')
+        cards.save({**second, 'version': 2}, expected_version=1, by='admin-sub')
     assert str(stale.value) == CHANGED
     assert [record['version'] for record in cards.versions('fixer-python')] == [2, 1]
-    assert [(event['version'], event['event'], event['by']) for event in cards.events('fixer-python')] == [
-        (2, 'created', 'bob'), (1, 'created', 'alice')]
+    # (R3A) a log row is an audit row no erasure can rewrite: who by their sub alone, the name read at answer time
+    assert [(event['version'], event['event'], event['by'], event['by_sub']) for event in cards.events('fixer-python')] == [
+        (2, 'created', '', 'bob-sub'), (1, 'created', '', 'admin-sub')]
+    logs = skills.client.query(TableName=TABLE, KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
+        ':pk': {'S': 'WS#default#AUDIT#engineering#card#fixer-python'}})['Items']
+    assert sorted(sorted(row) for row in logs) == [['at', 'by', 'event', 'pk', 'sk', 'version']] * 2
     assert cards.listing() == [second]
     with pytest.raises(CardError) as missing:
         cards.version('fixer-python', 3)
