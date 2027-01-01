@@ -33,8 +33,13 @@ def _minutes(path: str, pattern: str) -> int:
 
 
 def _live_window() -> timedelta:
-    """The longest a live run goes between two takes: the worker's timeout plus its hand-over's ``maxEventAge``."""
-    timeout = _minutes('lib/stacks/retention-function.ts', r'timeout: cdk\.Duration\.minutes\((\d+)\)')
+    """The longest a live run goes between two takes: the worker's timeout plus its hand-over's ``maxEventAge``. The
+    timeout is ``RETENTION_TIMEOUT`` (a constant since 9a80bfd41, cdk-iam-06: the rewrite queue's visibility derives
+    from it too), which the function's ``timeout`` must name."""
+    path = 'lib/stacks/retention-function.ts'
+    assert re.search(r'^\s*timeout: RETENTION_TIMEOUT,$', (repo_root() / path).read_text(encoding='utf-8'),
+                     re.MULTILINE), f'the worker does not take its timeout from RETENTION_TIMEOUT in {path}'
+    timeout = _minutes(path, r'RETENTION_TIMEOUT = cdk\.Duration\.minutes\((\d+)\);')
     event_age = _minutes('lib/stacks/retention-invoke.ts', r'RETENTION_MAX_EVENT_AGE_MINUTES = (\d+);')
     return timedelta(minutes=timeout + event_age)
 
