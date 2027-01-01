@@ -41,6 +41,7 @@ from shared.aws import is_conditional_check_failure
 from shared.brief_cards import CODE_TITLE_FIELD
 from shared.category_access import CategoryScope
 from shared.dynamo_values import as_count, plain, text_field
+from shared.erasure_mark import ERASED_MARK_FIELD
 from shared.exceptions import NotFoundError, ValidationError
 from shared.ingest_tables import scoped_calls
 from shared.memory_policy import parse_datetime
@@ -79,8 +80,9 @@ DEBOUNCE: Final = timedelta(minutes=15)
 #: A pending build older than this is dead (the worker failed without saying so).
 PENDING_TIMEOUT: Final = timedelta(minutes=15)
 
-#: The mark an erasure leaves on a row whose words it cleared (shared/brief_redaction.py ``MARK_FIELD``).
-ERASED_FIELD: Final = 'erased_evidence'
+#: The mark an erasure leaves on a row whose words it cleared (shared/brief_redaction.py ``MARK_FIELD``; its one
+#: spelling: shared/erasure_mark.py).
+ERASED_FIELD: Final = ERASED_MARK_FIELD
 
 _CARD_ID_RE: Final = re.compile(r'^[a-z][a-z0-9_]{0,40}_[0-9a-f]{16}\Z')
 
