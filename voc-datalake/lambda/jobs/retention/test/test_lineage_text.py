@@ -166,6 +166,65 @@ class TestTheErasedReviewsQuotation:
         assert (row['erased_evidence']['count'], row['erased_evidence']['quotes_removed']) == (2, 2)
 
 
+
+def _scrubbed(content: str, erased: frozenset[str] = frozenset({'f1'})) -> str:
+    """The content a mark would write (the content as read when nothing changes)."""
+    return lineage_text.text_update({'content': content}, erased).values.get(':newtc', content)
+
+
+PLACEHOLDER: Final = lineage_text.ERASED_QUOTE_MARKERS['en']
+
+
+class TestAnAttributedQuotation:
+    """(Q7) A short attribution between the quotation and its citation still attributes it."""
+
+    def test_the_erased_reviews_quote_goes_past_a_short_attribution(self):
+        assert _scrubbed('Said "it crashes at checkout", a customer wrote [fb:f1].') == (
+            f'Said {PLACEHOLDER}, a customer wrote.')
+
+    def test_a_kept_reviews_attributed_quote_stays(self):
+        text = 'Said "it crashes at checkout" said a customer [fb:f2] and slow pages [fb:f1].'
+
+        assert _scrubbed(text) == 'Said "it crashes at checkout" said a customer [fb:f2] and slow pages.'
+
+    def test_a_run_behind_the_attribution_with_one_erased_removes_the_quote(self):
+        assert _scrubbed('"it crashes" said a customer [fb:f2] [fb:f1].') == f'{PLACEHOLDER} said a customer [fb:f2].'
+
+    def test_a_gap_longer_than_the_bound_or_past_a_sentence_end_attributes_nothing(self):
+        seven = ' '.join(['word'] * (lineage_text.MAX_ATTRIBUTION_WORDS + 1))
+
+        assert _scrubbed(f'"it crashes" {seven} [fb:f1]') == f'"it crashes" {seven}'
+        assert _scrubbed('"it crashes". A customer [fb:f1]') == '"it crashes". A customer'
+
+
+class TestACitedBlockquote:
+    """(Q7) A Markdown blockquote its citation ends is that review's words."""
+
+    def test_a_line_ending_with_the_erased_citation_is_replaced(self):
+        assert _scrubbed('Intro.\n\n> It crashes every time I pay [fb:f1]\n\nMore.') == (
+            f'Intro.\n\n> {PLACEHOLDER}\n\nMore.')
+
+    def test_a_block_the_next_lines_citation_follows_is_replaced_whole(self):
+        replaced = _scrubbed('> It crashes every time\n> I try to pay\n[fb:f1]\n\nMore.')
+
+        assert (replaced.startswith(f'> {PLACEHOLDER}\n'), 'crashes' in replaced) == (True, False)
+
+    def test_each_line_is_its_own_quote_and_a_kept_reviews_stays(self):
+        assert _scrubbed('> Checkout is slow [fb:f2]\n> It crashes when I pay [fb:f1]') == (
+            f'> Checkout is slow [fb:f2]\n> {PLACEHOLDER}')
+
+    def test_a_blockquote_citing_mid_text_or_in_code_is_not_a_quote(self):
+        assert _scrubbed('> Slow [fb:f2] and it crashes [fb:f1]') == '> Slow [fb:f2] and it crashes'
+        assert _scrubbed('```\n> it crashes [fb:f1]\n```') == '```\n> it crashes\n```'
+
+    def test_its_words_quoted_again_uncited_go_too_and_count_once(self):
+        update = lineage_text.text_update(
+            {'content': '> It crashes when I pay [fb:f1]\n\nAs they said, "It crashes when I pay".'}, {'f1'})
+
+        assert (update.values[':newtc'], update.quotes) == (
+            f'> {PLACEHOLDER}\n\nAs they said, {PLACEHOLDER}.', 1)
+
+
 class TestTheRewrite:
     def test_a_text_changed_since_it_was_read_is_left_for_the_next_run(self, aws):
         key = _document(aws, None, content=OLD_PRD)

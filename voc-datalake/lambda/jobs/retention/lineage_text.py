@@ -13,8 +13,13 @@ one:
   the document's language (Q6, the erasure being the legal obligation D5 names, its words are the person's): a pair of
   quotation marks on one line, outside code, however short, right before the erased citation (spaces between them
   allowed, and a run of citations when any of them is erased; shared/document_quotes.py ``quoted_passages``, where
-  ``check_quotes`` puts the citation of a verbatim quote). The same words quoted elsewhere in the row with no citation
-  after them go too; a quotation a kept review's citation follows stays. Only what the citation identifies is used:
+  ``check_quotes`` puts the citation of a verbatim quote). Since Q7 also (``_spans``) when a short attribution stands
+  between the quotation and its citation (``"…" said a customer [fb:x]``: at most ``MAX_ATTRIBUTION_WORDS`` words on
+  the same line, none a sentence's end, a quotation mark, a bracket or code), and a Markdown blockquote a citation
+  ends (its lines up to one ending with the citation run, or a block the next line's citation run alone follows;
+  one holding quotation marks is left to the rule above, one citing a review mid-text left as it is: its words are
+  not one review's). The same words quoted elsewhere in the row with no citation after them go too; a quotation a
+  kept review's citation follows stays. Only what the citation identifies is used:
   the erased review's own text is never read (it is deleted);
 - the citation is removed from the text (every erased one, listed or not; the words around it kept, the space it
   leaves tidied by shared/focus_group_documents.py ``without_citations``), so no stored
@@ -41,6 +46,7 @@ from shared.brief_redaction import MARK_FIELD
 from shared.citation_lineage import cited_ids
 from shared.document_quotes import marker_language, normalised, quoted_passages
 from shared.focus_group_documents import CITATION, without_citations
+from shared.quote_exemptions import code_masked
 
 CONTENT_FIELD: Final = 'content'
 ANALYSIS_FIELD: Final = 'analysis'
@@ -68,8 +74,22 @@ ERASED_QUOTE_MARKERS: Final[Mapping[str, str]] = {
     'zh': '[引文已删除: 该评论已被清除]',
 }
 
-#: The citations right after a quotation's closing mark (spaces between allowed).
-_FOLLOWING_CITATIONS: Final = re.compile(rf'(?:[ \t]*{CITATION.pattern})+')
+#: (Q7) The most words an attribution may put between a quotation and its citation (``"…" said a customer [fb:x]``).
+MAX_ATTRIBUTION_WORDS: Final = 6
+#: One word of an attribution: no space, bracket, quotation mark, sentence end or code in it.
+_ATTRIBUTION_WORD: Final = r'[^\s\[\]()"“”„«»「」『』.!?。\uff01\uff1f…`]+'
+#: The citations right after a quotation's closing mark (spaces between allowed), or (Q7) after its attribution: each
+#: word led by a space (a comma before it allowed), so a word is never split to stretch the bound.
+_FOLLOWING_CITATIONS: Final = re.compile(
+    rf'(?:,?[ \t]+{_ATTRIBUTION_WORD}){{0,{MAX_ATTRIBUTION_WORDS}}}((?:[ \t]*{CITATION.pattern})+)')
+#: (Q7) A blockquote line: its marker, then its text.
+_BLOCKQUOTE_LINE: Final = re.compile(r' {0,3}>[ \t]?(?P<text>.*)')
+#: A line's text ending with a run of citations (the run in ``run``).
+_ENDING_CITATIONS: Final = re.compile(rf'(?P<run>(?:[ \t]*{CITATION.pattern})+)[ \t]*$')
+#: A line holding only a run of citations.
+_ONLY_CITATIONS: Final = re.compile(rf'(?P<run>(?:[ \t]*{CITATION.pattern})+)[ \t]*')
+#: The marker of a blockquote's next line, inside a unit's words.
+_NEXT_BLOCKQUOTE_LINE: Final = re.compile(r'\n {0,3}>[ \t]?')
 
 
 def _texts(row: Mapping[str, Any]) -> list[str]:
@@ -97,36 +117,86 @@ def _language(texts: Sequence[str]) -> str | None:
     return min(found)[1] if found else marker_language(joined)
 
 
-def _key(text: str, match: re.Match[str]) -> str:
-    """A quotation's words, its citations and its marks aside (shared/document_quotes.py ``normalised``)."""
-    return normalised(CITATION.sub('', text[match.start() + 1:match.end() - 1]))
+@dataclass(frozen=True)
+class _Span:
+    """One attributable passage of a text: where its words stand, the words (citations and marks aside,
+    shared/document_quotes.py ``normalised``) and the ids of the citations that attribute it."""
+
+    start: int
+    end: int
+    key: str
+    following: frozenset[str]
 
 
-def _following(text: str, match: re.Match[str]) -> list[str]:
-    """The ids of the citations right after the quotation's closing mark."""
-    run = _FOLLOWING_CITATIONS.match(text, match.end())
-    return CITATION.findall(run.group(0)) if run else []
+def _quotation_spans(text: str) -> list[_Span]:
+    """The text's quotations (shared/document_quotes.py ``quoted_passages``), each with the citations right after it
+    or after its attribution (``_FOLLOWING_CITATIONS``)."""
+    spans: list[_Span] = []
+    for match in quoted_passages(text):
+        run = _FOLLOWING_CITATIONS.match(text, match.end())
+        key = normalised(CITATION.sub('', text[match.start() + 1:match.end() - 1]))
+        spans.append(_Span(match.start(), match.end(), key,
+                           frozenset(CITATION.findall(run.group(1)) if run else ())))
+    return spans
+
+
+def _blockquote_span(text: str, start: int, end: int, run: str) -> list[_Span]:
+    """The blockquote unit whose words stand at ``text[start:end]``, attributed by the citation ``run``; none when its
+    words hold quotation marks (the quotation rule's), a citation (not one review's words) or nothing."""
+    words = text[start:end]
+    if CITATION.search(words) or any(True for _ in quoted_passages(words)):
+        return []
+    key = normalised(_NEXT_BLOCKQUOTE_LINE.sub(' ', words))
+    return [_Span(start, end, key, frozenset(CITATION.findall(run)))] if key else []
+
+
+def _blockquote_spans(text: str) -> list[_Span]:
+    """(Q7) The text's blockquote units a citation run ends (the module docstring), outside code: consecutive ``>``
+    lines up to one ending with the run, or a block the next line's run alone follows."""
+    masked = code_masked(text)
+    spans: list[_Span] = []
+    unit_start: int | None = None
+    unit_end = offset = 0
+    for line in masked.split('\n'):
+        quoted = _BLOCKQUOTE_LINE.fullmatch(line)
+        if quoted:
+            words_at = offset + quoted.start('text')
+            unit_start = words_at if unit_start is None else unit_start
+            ending = _ENDING_CITATIONS.search(quoted.group('text'))
+            if ending:
+                spans += _blockquote_span(text, unit_start, words_at + ending.start('run'), ending.group('run'))
+                unit_start = None
+            else:
+                unit_end = offset + len(line)
+        elif unit_start is not None:
+            only = _ONLY_CITATIONS.fullmatch(line)
+            spans += _blockquote_span(text, unit_start, unit_end, only.group('run')) if only else []
+            unit_start = None
+        offset += len(line) + 1
+    return spans
+
+
+def _spans(text: str) -> list[_Span]:
+    """The text's attributable passages, in order: its quotations and (Q7) its cited blockquotes."""
+    return sorted([*_quotation_spans(text), *_blockquote_spans(text)], key=lambda span: span.start)
 
 
 def _erased_keys(texts: Sequence[str], erased: Collection[str]) -> set[str]:
-    """The words of the quotations a citation of ``erased`` follows, in any of ``texts``."""
-    return {key for text in texts for match in quoted_passages(text)
-            if set(_following(text, match)).intersection(erased) and (key := _key(text, match))}
+    """The words of the passages a citation of ``erased`` attributes, in any of ``texts``."""
+    return {span.key for text in texts for span in _spans(text) if span.following.intersection(erased) and span.key}
 
 
 def _replaced(text: str, erased: Collection[str], keys: Collection[str], marker: str) -> tuple[str, set[str]]:
-    """``text`` with each quotation of ``keys``' words that an erased citation follows, or none does, replaced with
+    """``text`` with each passage of ``keys``' words that an erased citation attributes, or none does, replaced with
     ``marker``; and the words replaced."""
     parts: list[str] = []
     gone: set[str] = set()
     end = 0
-    for match in quoted_passages(text):
-        key = _key(text, match)
-        following = set(_following(text, match))
-        if key in keys and (not following or following.intersection(erased)):
-            parts += [text[end:match.start()], marker]
-            end = match.end()
-            gone.add(key)
+    for span in _spans(text):
+        if span.start >= end and span.key in keys and (not span.following or span.following.intersection(erased)):
+            parts += [text[end:span.start], marker]
+            end = span.end
+            gone.add(span.key)
     parts.append(text[end:])
     return ''.join(parts), gone
 
