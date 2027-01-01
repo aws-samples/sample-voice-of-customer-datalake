@@ -149,7 +149,7 @@ class TestFocusGroupDocument:
         assert sorted(set(document) - EXPORTED - EXCLUDED) == []
 
     def test_a_citation_it_does_not_keep_is_removed(self):
-        assert self._create(self._body())['content'] == 'Ada: late again [fb:fb1]. Bea: invented . Cy: hidden .'
+        assert self._create(self._body())['content'] == 'Ada: late again [fb:fb1]. Bea: invented. Cy: hidden.'
 
     def test_removing_one_citation_never_leaves_another(self):
         content = self._create(self._body(content='Nested [fb:[fb:nope]fb2] and [fb:[fb:[fb:x]y]z].'))['content']
@@ -168,7 +168,7 @@ class TestFocusGroupDocument:
                 patch.object(projects, 'edit_document', return_value={'success': True}) as edit:
             projects.update_document('p1', 'doc_1', {'content': 'Ada: late [fb:fb1]. Bea: new [fb:fb7].'},
                                      workspace=None)
-        assert edit.call_args.args[3]['content'] == 'Ada: late [fb:fb1]. Bea: new .'
+        assert edit.call_args.args[3]['content'] == 'Ada: late [fb:fb1]. Bea: new.'
 
     def test_the_saver_s_scope_decides_what_is_kept(self):
         scope = {'all': False, 'categories': ['billing']}

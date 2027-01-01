@@ -42,7 +42,7 @@ class TestAnOlderDocumentCitingInItsTextOnly:
         run = _deployment_pass(aws)
 
         row = aws['projects'].get_item(Key=key)['Item']
-        assert row['content'] == 'Checkout is slow  and the app crashes [fb:f2].'
+        assert row['content'] == 'Checkout is slow and the app crashes [fb:f2].'
         assert 'input_feedback_ids' not in row
         assert row['erased_evidence']['count'] == 1
         assert run['artifacts_marked'] == 1
@@ -56,7 +56,7 @@ class TestAnOlderDocumentCitingInItsTextOnly:
         run = _to_the_end(aws, _workspace_step, run, None)
 
         row = aws['projects'].get_item(Key=key)['Item']
-        assert (row['content'], row['erased_evidence']['count']) == ('Checkout is slow [fb:f1] and the app crashes .', 1)
+        assert (row['content'], row['erased_evidence']['count']) == ('Checkout is slow [fb:f1] and the app crashes.', 1)
         deployment = aws['projects'].get_item(Key={**key, 'pk': project_pk(PROJECT, workspace=None)})['Item']
         assert (deployment['content'], 'erased_evidence' in deployment) == (OLD_PRD, False)
         assert run['artifacts_marked'] == 1
@@ -92,8 +92,8 @@ class TestAListedAndCitedReview:
 
         row = aws['projects'].get_item(Key=key)['Item']
         assert row['input_feedback_ids'] == ['f3']
-        assert row['content'] == 'Checkout is slow  and the app crashes [fb:f2].'
-        assert row['analysis'] == {'problem': 'Slow .', 'steps': 2}
+        assert row['content'] == 'Checkout is slow and the app crashes [fb:f2].'
+        assert row['analysis'] == {'problem': 'Slow.', 'steps': 2}
         assert row['erased_evidence']['count'] == 1
 
 

@@ -268,8 +268,9 @@ def test_a_focus_group_s_changes_cite_only_its_lineage():
         revision_change('# Press release', '# Press release[fb:x]'),   # (only a citation the row does not name)
     ]}
     kept, dropped = rev.ground_changes(answer, CONTENT, REFS, citable=citable_ids(focus_group))
-    assert [c['after'] for c in kept] == ['keeps every file in step [fb:fb1] ', 'Today we launch ']
-    assert dropped == 1
+    # (8.00.00, Q5: a removed citation takes its space, so the second change, which only added one, is dropped too)
+    assert [c['after'] for c in kept] == ['keeps every file in step [fb:fb1]']
+    assert dropped == 2
     # (another document's changes keep their citations: its own)
     assert citable_ids(DOCUMENT) is None
     assert rev.ground_changes(answer, CONTENT, REFS)[0][0]['after'].endswith('[fb:nope]')

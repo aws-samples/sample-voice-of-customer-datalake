@@ -8,7 +8,8 @@ chain steps, ``analysis``: its string values) of the rows they already Query (th
 filter also keeps a row whose ``content`` holds a citation), and an erased id the text cites is a hit like a listed
 one:
 
-- the citation is removed from the text (every erased one, listed or not; the words around it kept), so no stored
+- the citation is removed from the text (every erased one, listed or not; the words around it kept, the space it
+  leaves tidied by shared/focus_group_documents.py ``without_citations``), so no stored
   text cites an erased review, and a later save cannot bring the id back into the list from its earlier text
   (citation_lineage.py ``known``);
 - the id is added to no list;

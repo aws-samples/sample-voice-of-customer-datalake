@@ -63,7 +63,7 @@ def test_a_citation_of_a_review_no_merged_document_lists_is_removed(
     item = _merge(mock_dynamodb, lambda_context, sample_job_event, mock_converse,
                   'Checkout is slow [fb:fb_nowhere]. Payments fail [fb:fb_prompt].')
     # (the citation alone is removed, as a focus group's: shared/focus_group_documents.py ``cited_only``)
-    assert item['content'] == 'Checkout is slow . Payments fail [fb:fb_prompt].'
+    assert item['content'] == 'Checkout is slow. Payments fail [fb:fb_prompt].'
     assert item['input_feedback_ids'] == ['fb_prompt']
 
 
@@ -92,5 +92,5 @@ def test_a_custom_merge_keeps_its_citations_to_its_lineage_too(
     with patch('jobs.document_merger.handler.query_feedback_by_date', return_value=list(REVIEWS)), \
             patch('jobs.document_merger.handler.create_counted_project_child', side_effect=create):
         lambda_handler(_event(sample_job_event, 'custom', DOCUMENTS), lambda_context)
-    assert built[0]['content'] == 'Slow [fb:fb_carried]. Invented .'
+    assert built[0]['content'] == 'Slow [fb:fb_carried]. Invented.'
     assert built[0]['input_feedback_ids'] == ['fb_prompt', 'fb_carried']

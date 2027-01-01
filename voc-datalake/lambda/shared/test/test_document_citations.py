@@ -60,11 +60,11 @@ def test_only_the_documents_own_reviews_are_cited():
     """A number past the stored lineage (its list was capped) and a citation the model invented both go, so every
     cited review is one the document's ``input_feedback_ids`` lists."""
     text = 'Slow. [Review 1, 2] Own. [fb:fb_a] Invented. [fb:zzz]'
-    assert cite_reviews(text, REVIEWS, {'fb_a'}) == 'Slow. [fb:fb_a] Own. [fb:fb_a] Invented. '
+    assert cite_reviews(text, REVIEWS, {'fb_a'}) == 'Slow. [fb:fb_a] Own. [fb:fb_a] Invented.'
 
 
 def test_no_reviews_means_no_citation_at_all():
-    assert cite_reviews('Slow. [Review 1] Said. [fb:fb_a]', (), ()) == 'Slow. Said. '
+    assert cite_reviews('Slow. [Review 1] Said. [fb:fb_a]', (), ()) == 'Slow. Said.'
 
 
 def test_text_without_marks_is_left_as_it_is():

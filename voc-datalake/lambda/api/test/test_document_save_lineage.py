@@ -79,7 +79,7 @@ def test_a_citation_the_writer_adds_of_a_review_they_may_see_joins_the_lineage(t
 def test_a_citation_of_a_review_the_writer_may_not_see_or_that_is_not_there_is_removed(tables, cited):
     v1 = _prd(tables[0], 'Slow [fb:fb_1].', ['fb_1'])
     v2 = _edit(v1['document_id'], f'Slow [fb:fb_1]. Refunds [fb:{cited}].')
-    assert v2['content'] == 'Slow [fb:fb_1]. Refunds .'
+    assert v2['content'] == 'Slow [fb:fb_1]. Refunds.'
     assert v2['input_feedback_ids'] == ['fb_1']
 
 
@@ -95,7 +95,7 @@ def test_a_custom_documents_row_keeps_the_grown_lineage(tables):
     from projects import create_document
     created = create_document(PROJECT, {'title': 'Notes', 'content': 'Late [fb:fb_seen]. Refunds [fb:fb_hidden].'},
                               workspace=None, saver=_saver())['document']
-    assert created['content'] == 'Late [fb:fb_seen]. Refunds .'
+    assert created['content'] == 'Late [fb:fb_seen]. Refunds.'
     assert created['input_feedback_ids'] == ['fb_seen']
     saved = _edit(created['document_id'], 'Late [fb:fb_seen]. Slow [fb:fb_1].')
     assert saved['input_feedback_ids'] == ['fb_seen', 'fb_1']
@@ -119,7 +119,7 @@ def test_a_hand_written_prd_lists_the_reviews_its_text_cites():
     body = {'document_type': 'prd', 'title': 'Launch', 'content': 'Late [fb:fb_seen]. Refunds [fb:fb_hidden].',
             'cited_feedback_ids': ['fb_1']}
     created = create_document(PROJECT, body, workspace=None, saver=_saver())['document']
-    assert created['content'] == 'Late [fb:fb_seen]. Refunds .'
+    assert created['content'] == 'Late [fb:fb_seen]. Refunds.'
     assert created['input_feedback_ids'] == ['fb_1', 'fb_seen']
     assert created['methodology']['evidence'] == 2
     assert 'quotes' not in created['methodology']

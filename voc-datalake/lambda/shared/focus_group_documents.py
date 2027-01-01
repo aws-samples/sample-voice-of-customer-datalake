@@ -87,12 +87,45 @@ def without_citations(content: str, feedback_ids: Collection[str]) -> str:
 
 
 def _dropped(content: str, drop: Callable[[str], bool]) -> str:
-    """``content`` without the citations whose id ``drop`` names, repeated until none is left."""
+    """``content`` without the citations whose id ``drop`` names, repeated until none is left, the space each leaves
+    tidied (``_tidied``)."""
+    gap = _gap_mark(content)
     while True:
-        cleaned = CITATION.sub(lambda match: '' if drop(match.group(1)) else match.group(0), content)
-        if cleaned == content:
-            return cleaned
-        content = cleaned
+        marked = CITATION.sub(lambda match: gap if drop(match.group(1)) else match.group(0), content)
+        if marked == content:
+            return content
+        content = _tidied(marked, gap) if gap else marked
+
+
+#: What may follow a removed citation with no space before it (8.00.00, Q5: ``Slow [fb:x].`` is ``Slow.``).
+_CLOSING: Final = frozenset('.,;:!?)]}…')
+#: Characters no text holds, one of which marks where a citation was removed until the space around it is tidied.
+_GAP_MARKS: Final = tuple(chr(code) for code in range(0xE000, 0xE100))
+
+
+def _gap_mark(content: str) -> str:
+    """A private-use character ``content`` does not hold; '' when it holds every one (its citations are then removed
+    with their spaces left as they are, never a character of the text taken for a mark)."""
+    return next((mark for mark in _GAP_MARKS if mark not in content), '')
+
+
+def _tidied(text: str, gap: str) -> str:
+    """``text`` with each run of removed citations (``gap``) and the spaces and tabs around it replaced so no space is
+    left before punctuation, none doubled and none at a line's end: nothing at a line's end or before closing
+    punctuation; at a line's start its indentation and no space after; between two words one space (none when the
+    citation touched both)."""
+    mark = re.escape(gap)
+
+    def replaced(match: re.Match[str]) -> str:
+        before = text[match.start() - 1] if match.start() else '\n'
+        after = text[match.end()] if match.end() < len(text) else '\n'
+        if after in '\r\n' or after in _CLOSING:
+            return ''
+        if before == '\n':
+            return match.group(1)
+        return ' ' if match.group(1) or match.group(2) else ''
+
+    return re.sub(rf'([ \t]*){mark}(?:[ \t]*{mark})*([ \t]*)', replaced, text)
 
 
 def citable_ids(document: Mapping[str, Any]) -> list[str] | None:

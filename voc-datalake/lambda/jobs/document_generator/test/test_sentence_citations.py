@@ -41,7 +41,7 @@ def test_a_prd_generated_in_one_invocation_is_stored_with_its_sentence_citations
         result = H.lambda_handler(prd_generation_event, lambda_context)
     assert result['success'] is True
     item = mock_dynamodb['table'].put_item.call_args.kwargs['Item']
-    assert item['content'] == 'Checkout stalls for many. [fb:fb_a][fb:fb_c] Made up. Invented. '
+    assert item['content'] == 'Checkout stalls for many. [fb:fb_a][fb:fb_c] Made up. Invented.'
     assert item['analysis'] == {'problem': 'Checkout stalls. [fb:fb_a]', 'solution': 'Fix the queue. [fb:fb_b]'}
     assert item['input_feedback_ids'] == ['fb_a', 'fb_b', 'fb_c']
     sentences, _ = cited_sentences(item['content'])

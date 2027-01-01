@@ -1135,7 +1135,7 @@ class TestTheDeploymentsLineageByQuery:
         assert persona['evidence_updates'] == [{**entry, 'feedback_ids': ['f9']}]
         assert persona['erased_evidence']['count'] == 1
         document = _row(aws, {'pk': 'PROJECT#p1', 'sk': 'DOC#fg'})
-        assert (document['input_feedback_ids'], document['content']) == ([], 'Ada: late .')
+        assert (document['input_feedback_ids'], document['content']) == ([], 'Ada: late.')
 
     def test_its_steps_hand_over_and_resume_with_one_row_pages(self, aws):
         aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'f1'})

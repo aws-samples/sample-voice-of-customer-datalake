@@ -44,7 +44,7 @@ def _run(table, before: str, after: str, *, outcome: str = rev.OUTCOME_PROPOSAL)
 def test_a_change_citing_a_review_the_document_never_read_loses_that_citation(table):
     result = _run(table, 'It costs ten dollars.', 'It costs ten dollars [fb:fb2], and invented [fb:fb_other].')
     assert [change['after'] for change in result['changes']] == [
-        'It costs ten dollars [fb:fb2], and invented .']
+        'It costs ten dollars [fb:fb2], and invented.']
 
 
 def test_an_applied_version_lists_a_review_its_text_already_cited(table):
