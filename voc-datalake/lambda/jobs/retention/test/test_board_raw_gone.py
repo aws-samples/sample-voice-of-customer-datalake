@@ -98,6 +98,23 @@ def test_a_row_standing_at_its_key_again_keeps_its_own_copies(aws, worker_contex
     assert (_left(aws, folder), _sweeps(aws)[0]['status']) == (2, gone.STATUS_SWEPT)
 
 
+def test_a_row_standing_at_its_key_with_no_readable_created_at_leaves_the_sweep_row_pending(aws, worker_context,
+                                                                                           invoked):
+    """No bound keeps that row's own copies, so its folder is left, and the sweep row stays pending (a later sweep
+    tries it again) instead of closing as if the folder had been swept."""
+    table = aws['feature_requests']
+    row = _support(table)
+    folder = _copies(aws, row)
+    standing = {key: value for key, value in row.items() if key != 'created_at'}
+    gone.delete_with_copies(None, [row], lambda: table.put_item(Item=standing))
+
+    result = handler.handle_event(invoked[0], worker_context)
+
+    [sweep] = _sweeps(aws)
+    assert (_left(aws, folder), result['deleted_objects'], sweep['status'], 'entries' in sweep) == (
+        2, 0, gone.STATUS_PENDING, True)
+
+
 def test_a_pending_row_whose_invoke_failed_is_swept_by_the_next_erasure_of_its_scope(aws, worker_context, monkeypatch):
     monkeypatch.setenv(gone.RETENTION_FUNCTION_ENV, 'voc-retention')
     monkeypatch.setattr(engagement_config, 'get_aggregates_table', lambda: aws['aggregates'])

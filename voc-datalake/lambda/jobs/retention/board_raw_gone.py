@@ -6,7 +6,8 @@ of the row each holds. Each folder loses its versions (and delete markers) last 
 
 - ``deleted`` (a route deleted the row): up to now, but when a row stands at the key again (a +1 given again under its
   id, ``support_id_for``; or a delete that failed after its sweep row was put) only up to that row's ``created_at``,
-  so its own copies stay (a failed delete loses nothing);
+  so its own copies stay (a failed delete loses nothing); a standing row with no readable ``created_at`` leaves the
+  folder unswept and the sweep row pending (logged), for a later sweep;
 - ``late`` (a route archived the row after an erasure changed it): up to the row's ``cutoff``, the route's read;
 - ``erasure`` (boards.py's crash guard, closed by its own job after its second sweep): up to its ``cutoff`` (the guard
   put plus ``ERASURE_GRACE``), or now when sooner; a guard whose cutoff is still ahead stays pending once swept.
@@ -122,6 +123,13 @@ def close(aggregates: Any, row: Mapping[str, Any], deleted: int = 0) -> None:
         # closed meanwhile (another sweep of it, or its own job)
 
 
+class _Undecided:
+    """``Sweeper._until``'s answer for an entry whose folder it cannot bound: the row stays pending."""
+
+
+_UNDECIDED: Final = _Undecided()
+
+
 class Sweeper:
     """Sweeps the rows of one scope (the module docstring)."""
 
@@ -134,20 +142,27 @@ class Sweeper:
 
     def run(self, row: Mapping[str, Any]) -> int:
         """One row's folders swept, then the row closed (a guard whose cutoff is still ahead stays pending, and every row
-        while ``keep``)."""
+        while ``keep``). A ``deleted`` entry whose folder the sweep cannot bound (a row stands at its key with no
+        readable ``created_at``) is left, logged, and keeps the row pending, so a later sweep tries it again instead of
+        closing a row that no longer says its folder was never swept."""
         now = datetime.now(UTC)
         kind, cutoff = row.get('kind'), parse_iso(row.get('cutoff'))
-        deleted = 0
+        deleted, undecided = 0, False
         for entry in row.get('entries') or []:
             if not self._ours(entry):
                 logger.warning('A board sweep entry outside its scope is left', extra={'kind': str(kind)})
                 continue
             until = self._until(kind, cutoff, entry, now)
+            if isinstance(until, _Undecided):
+                logger.warning('A board sweep entry whose standing row has no readable created_at is left pending',
+                               extra={'kind': str(kind)})
+                undecided = True
+                continue
             if until is None:
                 continue
             for folder in self._folders(str(entry['folder'])):
                 deleted += sweep_folder(self._s3, self._bucket, folder, until)
-        if not self._keep and not (kind == KIND_ERASURE and cutoff is not None and cutoff > now):
+        if not (self._keep or undecided or (kind == KIND_ERASURE and cutoff is not None and cutoff > now)):
             close(self._aggregates, row, deleted)
         return deleted
 
@@ -164,15 +179,17 @@ class Sweeper:
         except ValueError:
             return False
 
-    def _until(self, kind: object, cutoff: datetime | None, entry: Mapping[str, Any], now: datetime) -> datetime | None:
-        """The last modification time the entry's folder loses (None: nothing)."""
+    def _until(self, kind: object, cutoff: datetime | None, entry: Mapping[str, Any],
+               now: datetime) -> datetime | _Undecided | None:
+        """The last modification time the entry's folder loses (None: nothing; ``_Undecided``: a ``deleted`` entry
+        whose standing row has no readable ``created_at``, so no bound keeps that row's own copies)."""
         if kind == KIND_DELETED:
             standing = self._boards.get_item(Key={'pk': entry['pk'], 'sk': entry['sk']}, ConsistentRead=True,
                                              ProjectionExpression='created_at').get('Item')
             if standing is None:
                 return now
             created = parse_iso(standing.get('created_at'))
-            return None if created is None else min(now, created - timedelta(microseconds=1))
+            return _UNDECIDED if created is None else min(now, created - timedelta(microseconds=1))
         if kind in (KIND_LATE, KIND_ERASURE) and cutoff is not None:
             return min(now, cutoff)
         return None

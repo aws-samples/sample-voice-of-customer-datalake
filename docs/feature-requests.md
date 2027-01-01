@@ -415,7 +415,8 @@ many and however late it landed, is swept), then invokes the worker
 (mode `board_raw_gone`, `lambda/shared/feature_requests_raw_gone.py`, `lambda/jobs/retention/board_raw_gone.py`). The
 worker deletes every version in each folder up to the sweep; a row standing at its key again (a +1 given again under
 its id, or a delete that failed after its sweep row) keeps the versions from its own `created_at` on, so a failed
-delete loses nothing. It then marks the sweep row `swept` and removes its folders (a +1's id may derive from its
+delete loses nothing (one with no readable `created_at` leaves its folder unswept and the sweep row `pending`, logged,
+for a later sweep). It then marks the sweep row `swept` and removes its folders (a +1's id may derive from its
 supporter's address). An invoke that never runs is kept in the worker's failure record, and the row stays `pending`
 until the next erasure by email or name of the scope, which sweeps its scopes' pending rows first (the deployment's
 erasure every listed workspace's too). The `AUDIT#delete` row records the delete as before. An erasure by email
