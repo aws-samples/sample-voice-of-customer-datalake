@@ -5,7 +5,9 @@ refuses these keys by design.
 
 The keys are the engineering module's own (engineering/connectors/connections.py ``partition``, attestations.py
 ``attestation_pk``; held to them by lambda/jobs/workspace_delete/test/test_engineering_agents_sweep.py): the
-connections' ``CONNECTIONS#{ws}`` and each connection's attestations ``CONNECTIONS#{ws}#CI#<connection id>``.
+connections' ``CONNECTIONS#{ws}`` and each connection's attestations ``CONNECTIONS#{ws}#CI#<connection id>``. Beside
+them (8.00.00) the connections' audit partition, ``WS#{ws}#AUDIT#engineering#connections`` (connections.py
+``audit_partition``), which only the export reads: the hard delete keeps it, as every audit partition of a workspace.
 Standard library and shared/agents_store.py's id pattern only (both jobs' bundles ship ``shared/``).
 """
 from __future__ import annotations
@@ -16,7 +18,7 @@ from typing import Final
 from shared.agents_store import CONNECTION_ID_RE
 from shared.ws_repo import OutOfScopeError
 
-__all__ = ['ENGINEERING_AGENTS', 'attestations_pk', 'checked_partition', 'connections_pk']
+__all__ = ['ENGINEERING_AGENTS', 'attestations_pk', 'checked_partition', 'connections_audit_pk', 'connections_pk']
 
 #: What both jobs call these families: the delete's inventory kind and the export's entity (the zip's folder).
 ENGINEERING_AGENTS: Final = 'engineering_agents'
@@ -25,9 +27,15 @@ _ATTESTATIONS: Final = '#CI#'
 
 
 def connections_pk(ws: str) -> str:
-    """The connections' partition: each connection (``CONNECTION#``), its audit (``LOG#``), the GitHub Apps
-    (``GITHUB_APP#``) and the issues' rows (``ISSUES#``)."""
+    """The connections' partition: each connection (``CONNECTION#``), the GitHub Apps (``GITHUB_APP#``), the issues'
+    rows (``ISSUES#``) and, written before 8.00.00, their audit (``LOG#``)."""
     return f'CONNECTIONS#{ws}'
+
+
+def connections_audit_pk(ws: str) -> str:
+    """(8.00.00) A workspace's connections' audit rows (``LOG#``): an audit partition of its own, create-only, which the
+    audit-row guard covers (lib/utils/audit-row-guard.ts)."""
+    return f'WS#{ws}#AUDIT#engineering#connections'
 
 
 def attestations_pk(ws: str, connection_id: str) -> str:

@@ -33,6 +33,9 @@ const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['
  *  that writes no such table keeps its policy's size. */
 const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*',
   WORKSPACE_AUDIT_PATTERN, ENGINEERING_SCOPE_AUDIT_PATTERN] } };
+/** (8.00.00, decision #14 and stream A2) What the Agents API may put in voc-agents: the engineering audit and the
+ *  repository connections' audit under it, the deployment's and one workspace id's. */
+const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`];
 /** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
 function heldToPatterns(table: string, keys: string[]) {
   return { tables: [table], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': keys } } };
@@ -58,6 +61,31 @@ describe('the workspace audit partition (7.106.00)', () => {
       expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, other)))
         .toBe(false);
     }
+  });
+});
+
+describe('the repository connections\' audit partition (8.00.00, stream A2)', () => {
+  // lambda/engineering/connectors/connections.py audit_partition, under the deployment's scope and a workspace's
+  // (pinned on the Python side by lambda/engineering/connectors/test/test_connections_audit_partition.py).
+  const keys = ['AUDIT#engineering#connections', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#engineering#connections'];
+
+  it('is an audit key the guard names, the Agents API\'s to put, beside the engineering audit', () => {
+    for (const key of keys) {
+      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+    }
+    for (const engineering of ['AUDIT#engineering', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#engineering']) {
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, engineering))).toBe(true);
+    }
+  });
+
+  it('is not the connections\' own partition, whose rows change (and the old audit rows with them)', () => {
+    for (const other of ['CONNECTIONS#default', 'CONNECTIONS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8',
+      'AUDIT#WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'AUDIT#delete']) {
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, other))).toBe(false);
+    }
+    expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+      .some((p) => globMatches(p, 'CONNECTIONS#default'))).toBe(false);
   });
 });
 
@@ -115,7 +143,8 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
     // A workspace's hard delete: the platform's completed row (AUDIT#workspace-deletes only).
     'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
   // (8.00.00, the owner's decision #14) voc-agents: the agents API alone, its engineering audit (AUDIT#engineering and a
-  // workspace's WS#{ws}#AUDIT#engineering, below); every other writer of voc-agents gets the forge Deny.
+  // workspace's WS#{ws}#AUDIT#engineering, below) and (stream A2) the repository connections' audit under them; every
+  // other writer of voc-agents gets the forge Deny.
   AgentsTable: ['VocApiStack/AgentsLambdaRole'],
 };
 
@@ -316,10 +345,10 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   it('VocApiStack/AgentsLambdaRole puts no audit row in voc-workspaces but a workspace delete record in AUDIT#WS#* '
-    + '(G118), and in voc-agents only the engineering audit (8.00.00, decision #14)', () => {
+    + '(G118), and in voc-agents only the engineering audit (8.00.00, decision #14) and the connections\' under it (A2)', () => {
     expect(partitionLimits('VocApiStack/AgentsLambdaRole')).toStrictEqual([
       { tables: ['AgentsTable'], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
-        'dynamodb:LeadingKeys': ['AUDIT#engineering', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering`] } } },
+        'dynamodb:LeadingKeys': AGENTS_API_AUDIT_PUTS } } },
       { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
     ]);

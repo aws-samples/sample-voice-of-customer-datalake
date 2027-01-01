@@ -24,10 +24,15 @@ A connection is a row in voc-agents and, while it holds a credential, one SSM Pa
   only, never changed by a later save: 409). It is written here and read only by the broker and the
   checkout cache's writer: this code never reads it back (its role has no ``ssm:GetParameter``), and the private key
   or the token is never answered, logged, put in an error, or stored anywhere but the parameter;
-* every change, a create-only audit row in the same partition, ``LOG#<at>#<hex>`` (D4: who, when, what changed:
-  the fields' old and new values, and for the credential only ``replaced`` / ``kept`` / ``removed``; and why, when
-  the administrator says: an optional ``reason``, one line of at most ``MAX_REASON`` characters, credential-shaped
-  text redacted), written in the same transaction as the row.
+* every change, a create-only audit row ``LOG#<at>#<hex>`` (D4: who, when, what changed: the fields' old and new
+  values, and for the credential only ``replaced`` / ``kept`` / ``removed``; and why, when the administrator says: an
+  optional ``reason``, one line of at most ``MAX_REASON`` characters, credential-shaped text redacted), written in the
+  same transaction as the row. Since 8.00.00 (stream A2, after the owner's decision #14) in an audit partition of its
+  own, ``audit_partition``: the deployment's ``AUDIT#engineering#connections``, a workspace's
+  ``WS#<ws>#AUDIT#engineering#connections``, which the audit-row guard covers in voc-agents
+  (lib/utils/audit-row-guard.ts: no role changes or removes a row there, only the Agents API puts one). Rows written
+  before then stay in the connections' partition (no migration, D1) and are read, exported and deleted with it as
+  before.
 
 Since 7.57.00 a connection is of a kind (the row's ``connection_kind``; none: ``repository``, as before): a public
 repository read only (``public_read``: ``public_repos.py``; its parameter names the deployment's App installation whose
@@ -87,7 +92,7 @@ from engineering.connectors.gitlab_api import TokenFacts as GitLabTokenFacts
 from engineering.connectors.gitlab_instance import DEFAULT_HOST as GITLAB_DEFAULT
 from engineering.connectors.gitlab_instance import HostRefused, is_default, parse_host, require_public, stored_host
 from engineering.connectors.hosts import FINE_GRAINED as KIND_FINE_GRAINED
-from engineering.connectors.identity import current_ws
+from engineering.connectors.identity import DEFAULT_WORKSPACE, current_ws
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX
 from engineering.settings import UNNAMED
 from shared.digests import sha256_hex
@@ -119,6 +124,18 @@ def partition() -> str:
 
 ROW_PREFIX: Final = 'CONNECTION#'
 LOG_PREFIX: Final = 'LOG#'
+#: (8.00.00) The connections' audit partition in the deployment's engineering scope: an engineering audit partition
+#: (``AUDIT#engineering…``, whose rows only the Agents API puts: lib/utils/audit-row-guard.ts).
+AUDIT_PARTITION: Final = 'AUDIT#engineering#connections'
+
+
+def audit_partition() -> str:
+    """The connections' audit rows' partition in the current engineering scope: ``AUDIT_PARTITION``, or a workspace's
+    ``WS#<ws>#AUDIT#engineering#connections`` (shared/engineering_agents_partitions.py ``connections_audit_pk``, the
+    same key, which the workspace's export reads)."""
+    ws = current_ws()
+    return AUDIT_PARTITION if ws == DEFAULT_WORKSPACE else f'WS#{ws}#{AUDIT_PARTITION}'
+
 #: The most connections a deployment keeps (removed ones do not count).
 MAX_CONNECTIONS: Final = 20
 #: The label each repository connected through the deployment's App gets (7.50.02: issues_sync.py, the token function's
@@ -1118,9 +1135,10 @@ def delete_parameter(ssm: Any, name: str, *, logged: str, about: Mapping[str, st
 
 def audit_row(about: Mapping[str, str], action: str, changes: Mapping[str, Any], actor: Actor, at: str, version: int,
               reason: str = '') -> dict[str, Any]:
-    """A create-only audit row of the connections' partition (D4): what it is about (``{connection_id}``, or a GitHub
-    App's ``{app_id}``: ``github_apps.py``), the action, the changes, who, when and, when given, why; never a secret."""
-    row = {'pk': partition(), 'sk': f'{LOG_PREFIX}{at}#{secrets.token_hex(4)}', **about, 'action': action,
+    """A create-only audit row of the connections' audit partition (``audit_partition``, D4): what it is about
+    (``{connection_id}``, or a GitHub App's ``{app_id}``: ``github_apps.py``), the action, the changes, who, when and,
+    when given, why; never a secret."""
+    row = {'pk': audit_partition(), 'sk': f'{LOG_PREFIX}{at}#{secrets.token_hex(4)}', **about, 'action': action,
            'changes': dict(changes), 'by': _name(actor.subject), 'by_name': _name(actor.name), 'at': at,
            'version': version}
     return {**row, 'reason': reason} if reason else row

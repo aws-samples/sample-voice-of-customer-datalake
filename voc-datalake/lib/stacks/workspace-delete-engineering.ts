@@ -46,12 +46,20 @@ export function engineeringAgentPartitionsOf(workspace: string): string[] {
     `ISSUE_RUN#${workspace}`, `ISSUE_TRIAGE#${workspace}`, `KIRO_LISTING#${workspace}`];
 }
 
+/** (8.00.00, stream A2) voc-agents: `workspace`'s connections' audit partition (lambda/shared/
+ * engineering_agents_partitions.py `connections_audit_pk`), an audit partition the hard delete keeps and the export
+ * reads. */
+export function engineeringConnectionsAuditPartitionOf(workspace: string): string {
+  return `WS#${workspace}#AUDIT#engineering#connections`;
+}
+
 /** (8.00.00, W7d) voc-agents: the engineering families of `workspace` its export reads (lambda/jobs/workspace_export/
  * engineering_agents.py `own_partitions` and the attestations): the delete's but the App setup's one-time states and the
- * Kiro listings, which no export holds. */
+ * Kiro listings, which no export holds, and (stream A2) the connections' audit partition, which no delete touches. */
 export function engineeringExportedAgentPartitionsOf(workspace: string): string[] {
-  return engineeringAgentPartitionsOf(workspace)
-    .filter((partition) => !partition.endsWith('#SETUP') && !partition.startsWith('KIRO_LISTING#'));
+  return [...engineeringAgentPartitionsOf(workspace)
+    .filter((partition) => !partition.endsWith('#SETUP') && !partition.startsWith('KIRO_LISTING#')),
+  engineeringConnectionsAuditPartitionOf(workspace)];
 }
 
 /** voc-agents: the deployment's own connections (`CONNECTIONS#default`), which the `engineering_agents` sweep reads,

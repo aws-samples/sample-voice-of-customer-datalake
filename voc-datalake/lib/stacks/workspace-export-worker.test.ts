@@ -283,9 +283,11 @@ describe.each([
   it('Queries one workspace id\'s engineering agents\' rows in voc-agents, never the setup states or listings (W7d)', () => {
     const onAgents = allowedWithConditions(engineering, exportRole().Role['Fn::GetAtt'][0])
       .filter((s) => s.resource.includes('Agents') && JSON.stringify(s.condition ?? {}).includes('CONNECTIONS#'));
+    // (8.00.00, stream A2) and the connections' audit partition of that workspace, the new audit rows' own
     expect(onAgents.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
       actions: ['dynamodb:Query'], condition: leadingKeysLike([`CONNECTIONS#${ONE_WORKSPACE}`,
-        `CONNECTIONS#${ONE_WORKSPACE}#CI#*`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`]) }]);
+        `CONNECTIONS#${ONE_WORKSPACE}#CI#*`, `ISSUE_RUN#${ONE_WORKSPACE}`, `ISSUE_TRIAGE#${ONE_WORKSPACE}`,
+        `WS#${ONE_WORKSPACE}#AUDIT#engineering#connections`]) }]);
   });
 });
 

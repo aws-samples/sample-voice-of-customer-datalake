@@ -15,6 +15,7 @@ from jobs.workspace_export import engineering_agents
 from jobs.workspace_export.test import test_engineering as base
 from jobs.workspace_export.test.conftest import OTHER, WS, World
 from jobs.workspace_export.test.test_handler import _jsonl
+from shared.engineering_agents_partitions import connections_audit_pk
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
 engineering = base.engineering
@@ -35,7 +36,15 @@ def _rows_of(ws: str) -> list[dict[str, Any]]:
         {'pk': f'{connections}#CI#harbor', 'sk': 'V#000001', 'state': 'attested'},
         {'pk': f'ISSUE_RUN#{ws}', 'sk': f'{ws}/harbor#12', 'engineering_run_id': RUN},
         {'pk': f'ISSUE_TRIAGE#{ws}', 'sk': f'{ws}/harbor#12', 'verdict': 'act'},
+        # (8.00.00, stream A2) an audit row written since then, in the connections' audit partition of its own
+        {'pk': _audit_partition(ws), 'sk': 'LOG#2027-01-02T09:00:00Z#e5f6a7b8', 'action': 'removed',
+         'by': f'admin of {ws}'},
     ]
+
+
+def _audit_partition(ws: str) -> str:
+    """The connections' audit partition of ``ws`` (engineering/connectors/connections.py ``audit_partition``)."""
+    return 'AUDIT#engineering#connections' if ws == 'default' else connections_audit_pk(ws)
 
 
 #: What the export leaves out of a workspace's voc-agents engineering rows, whatever the scope.
@@ -73,6 +82,15 @@ class TestTheEngineeringAgentsRows:
         assert rows['CONNECTION#harbor'] == {'pk': f'CONNECTIONS#{WS}', 'sk': 'CONNECTION#harbor',
                                              'connection_id': 'harbor', 'repository': f'{WS}/harbor'}
         assert rows['LOG#2026-12-01T09:00:00Z#a1b2c3d4']['reason'] == 'pasted <redacted> by mistake'
+
+    def test_carries_its_connections_audit_rows_old_and_new(self, world):
+        """(8.00.00, stream A2) The audit rows written before the release, in the connections' partition, and those
+        written since, in the audit partition of their own: both, once each."""
+        files, _payloads = base._export(world)
+
+        audit = sorted((row['pk'], row['action']) for row in _jsonl(files, 'engineering_agents')
+                       if str(row['sk']).startswith('LOG#'))
+        assert audit == sorted([(f'CONNECTIONS#{WS}', 'created'), (connections_audit_pk(WS), 'removed')])
 
     def test_a_hand_over_inside_them_exports_each_once(self, world):
         with patch.object(engineering_agents, 'PAGE_LIMIT', 1):

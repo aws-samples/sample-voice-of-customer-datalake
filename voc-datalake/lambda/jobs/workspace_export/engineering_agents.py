@@ -2,7 +2,9 @@
 
 The engineering module keys these families by the workspace's id outside ``WS#{ws}#`` (so the workspace's view of
 voc-agents refuses them by design): its repository connections, their audit and its GitHub Apps
-(``CONNECTIONS#{ws}``: ``CONNECTION#``, ``LOG#``, ``GITHUB_APP#``, ``ISSUES#`` rows), each connection's CI
+(``CONNECTIONS#{ws}``: ``CONNECTION#``, ``GITHUB_APP#``, ``ISSUES#`` rows, and the ``LOG#`` audit rows written before
+8.00.00; since then the audit's own partition, ``WS#{ws}#AUDIT#engineering#connections``, read after it), each
+connection's CI
 attestations (``CONNECTIONS#{ws}#CI#<connection id>``), its issue claims (``ISSUE_RUN#{ws}``) and its trusted triage
 rows (``ISSUE_TRIAGE#{ws}``). Until 8.00.00 an export left them out ("a connection names credentials"); a row holds
 no credential, only whether one is set (the secrets are SSM parameters, never read by the export), so they are
@@ -27,7 +29,13 @@ from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_k
 from jobs.workspace_export.secret_scan import scanned_row
 from shared.agents_store import CONNECTION_ID_RE
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
-from shared.engineering_agents_partitions import ENGINEERING_AGENTS, attestations_pk, checked_partition, connections_pk
+from shared.engineering_agents_partitions import (
+    ENGINEERING_AGENTS,
+    attestations_pk,
+    checked_partition,
+    connections_audit_pk,
+    connections_pk,
+)
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['ENTITY', 'agents_rows_page']
@@ -35,7 +43,7 @@ __all__ = ['ENTITY', 'agents_rows_page']
 ENTITY: Final = ENGINEERING_AGENTS
 #: The rows one Query page reads at most.
 PAGE_LIMIT: Final = 100
-#: The partitions one cursor carries at most: the three fixed ones and one per connection (a deployment keeps at most
+#: The partitions one cursor carries at most: the four fixed ones and one per connection (a deployment keeps at most
 #: 20 live ones, engineering/connectors/connections.py ``MAX_CONNECTIONS``; removed ones keep their attestations).
 MAX_TODO: Final = 1000
 #: What a row keeps out of the export: its index keys and its expiry.
@@ -44,8 +52,9 @@ _LEFT_OUT: Final = frozenset({'ttl'})
 
 
 def own_partitions(ws: str) -> tuple[str, ...]:
-    """The workspace's fixed engineering partitions in voc-agents, in the order they are read."""
-    return connections_pk(ws), f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}'
+    """The workspace's fixed engineering partitions in voc-agents, in the order they are read (the connections' audit
+    rows: the old ones in ``connections_pk``, the new ones in ``connections_audit_pk``)."""
+    return connections_pk(ws), connections_audit_pk(ws), f'ISSUE_RUN#{ws}', f'ISSUE_TRIAGE#{ws}'
 
 
 def _todo(scope: WorkspaceScope, cursor: Mapping[str, Any]) -> list[str]:

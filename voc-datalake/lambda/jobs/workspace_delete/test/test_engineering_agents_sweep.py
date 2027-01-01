@@ -28,6 +28,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_deployment,
     seed_workspace,
 )
+from shared.engineering_agents_partitions import connections_audit_pk
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, use_scope
 from shared.test.off_the_role import as_the_test
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
@@ -167,6 +168,19 @@ class TestTheEngineeringScopesDelete:
 
         assert {scope: _rows(world, scope) for scope in ('default', OTHER)} == before
         assert all(before.values())
+
+    def test_keeps_the_workspaces_connections_audit_partition_for_good(self, world):
+        """(8.00.00, stream A2; TENETS.md D4) The connections' audit rows written since the release are in an audit
+        partition of their own, ``WS#{ws}#AUDIT#engineering#connections``, which the audit-row guard denies every role
+        to change or remove: the delete keeps it, as the workspace's other audit trails, and completes."""
+        audit = {'pk': connections_audit_pk(WS), 'sk': 'LOG#2027-01-02T09:00:00Z#e5f6a7b8', 'action': 'removed'}
+        world.agents.put_item(Item=audit)
+
+        outcomes = _delete(world)
+
+        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
+        assert world.agents.get_item(Key={'pk': audit['pk'], 'sk': audit['sk']}).get('Item') == audit
+        assert 'agents_audit' in handler.KEPT   # (and the completed audit row says so)
 
     def test_deletes_the_parameters_its_rows_name_but_those_a_default_original_names_too(self, world):
         _delete(world)

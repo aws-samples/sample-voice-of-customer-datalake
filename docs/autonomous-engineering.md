@@ -108,7 +108,13 @@ API (`voc-datalake/lambda/engineering/connectors/connections.py`; a delegated MC
   `DELETE /agents/engineering/connections/<id>/ci-attestation` `{reason?}` → `{withdrawn: true}`.
 
 **Storage.** `voc-agents`: `CONNECTIONS#<ws>` / `CONNECTION#<id>`, with a create-only `LOG#<at>#<hex>` audit row
-per change; attestations as create-only versions, `CONNECTIONS#<ws>#CI#<id>` / `V#<version>`
+per change (a connection's, a GitHub App's and the Issues source's). Since 8.00.00 the audit rows go to an audit
+partition of their own, `AUDIT#engineering#connections` for the deployment's engineering scope and
+`WS#<ws>#AUDIT#engineering#connections` for a workspace's, which the audit-row guard covers: only the Agents API puts
+a row there, and no role changes or removes one (TENETS.md D4). Rows written before then stay in `CONNECTIONS#<ws>`
+(no migration). A workspace's export carries both; its hard delete keeps the audit partition, as the workspace's
+other audit trails, and the deployment's move to a workspace keeps `AUDIT#engineering#connections` where it is.
+Attestations as create-only versions, `CONNECTIONS#<ws>#CI#<id>` / `V#<version>`
 (`connectors/attestations.py`), voided by a repository change or a removal. Only the Agents API writes these rows. A
 run copies the connection's `repo` and `default_branch` onto META; the broker serves a run only while the connection's
 credential names the run's repository, else 409, failing closed.

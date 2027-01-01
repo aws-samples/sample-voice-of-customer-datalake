@@ -1936,6 +1936,9 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'moves'),  # 3g3-c Option A: E1's step copies it
     ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
     ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
+    # (8.00.00) the engineering audit and (stream A2) the connections' audit under it, kept as every audit trail
+    ('voc-agents', 'AUDIT#engineering', 'audit', 'kept'),
+    ('voc-agents', 'AUDIT#engineering#connections', 'audit', 'kept'),
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
 ])
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):

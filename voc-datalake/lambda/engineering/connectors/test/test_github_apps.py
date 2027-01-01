@@ -18,6 +18,7 @@ from moto import mock_aws
 
 from engineering.connectors import github_apps
 from engineering.connectors.connections import (
+    AUDIT_PARTITION,
     KIND_FINE_GRAINED,
     LOG_PREFIX,
     MAX_CONNECTIONS,
@@ -27,7 +28,6 @@ from engineering.connectors.connections import (
     ConnectionStore,
     FineGrainedToken,
     parse_request,
-    partition,
 )
 from engineering.connectors.credentials import ParameterStoreCredentials
 from engineering.connectors.fine_grained import TokenFacts
@@ -273,7 +273,7 @@ def test_the_code_is_exchanged_once_and_the_key_and_webhook_secret_go_to_ssm_bef
 def test_its_creation_is_an_audit_row_of_the_connections_shape(env: Env) -> None:
     created(env)
     [audit] = [row for row in env.rows() if row['sk'].startswith(LOG_PREFIX)]
-    assert audit['pk'] == partition()
+    assert audit['pk'] == AUDIT_PARTITION   # (8.00.00, stream A2) the connections' audit partition
     assert audit['app_id'] == APP_ID
     assert {name: audit[name] for name in ('action', 'by', 'by_name', 'at', 'version')} == {
         'action': 'github_app_created', 'by': 'admin-sub', 'by_name': 'alice', 'at': WHEN.isoformat(), 'version': 1}

@@ -20,6 +20,7 @@ from moto import mock_aws
 from engineering.connectors import attestations
 from engineering.connectors.attestations import POINTS
 from engineering.connectors.connections import (
+    AUDIT_PARTITION,
     KIND_FINE_GRAINED,
     LOG_PREFIX,
     MAX_CONNECTIONS,
@@ -140,8 +141,9 @@ def test_every_change_writes_a_create_only_audit_row_with_who_when_and_what(env:
     env.store().save('refunds', parse_request(body(default_branch='trunk', credential=None)), ADMIN)
     env.store().remove('refunds', Actor(subject='admin-2', name='dana'))
     created, updated, removed = env.audits()
+    # (8.00.00, stream A2) in the connections' own audit partition, never the connections' partition
     assert {key: created[key] for key in ('pk', 'connection_id', 'action', 'by', 'by_name', 'at', 'version')} == {
-        'pk': partition(), 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub', 'by_name': 'alice',
+        'pk': AUDIT_PARTITION, 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub', 'by_name': 'alice',
         'at': WHEN.isoformat(), 'version': 1}
     assert created['changes'] == {
         'host': {'from': None, 'to': 'github'},

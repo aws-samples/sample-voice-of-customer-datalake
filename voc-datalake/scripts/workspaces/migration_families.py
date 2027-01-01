@@ -365,6 +365,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # them and its SSM credentials and the erasure reaches the copies (3g3-c part 3, 7.424.00; part 4, 7.509.00)
     *_forms('voc-agents', MOVES, 'engineering', 'CONNECTIONS#default', 'CONNECTIONS#default#CI#',
             'ISSUE_RUN#default', 'ISSUE_TRIAGE#default', personal=True),
+    # (8.00.00) the deployment's engineering audit (``AUDIT#engineering``, shared/engineering_settings_view.py) and, since
+    # stream A2, its repository connections' audit (``AUDIT#engineering#connections``, engineering/connectors/
+    # connections.py ``audit_partition``): create-only, kept where they are for good, as every other table's audit rows
+    # (an audit row names its actor); the connections' audit rows written before it are in ``CONNECTIONS#default`` and
+    # move with them, above
+    *_forms('voc-agents', KEPT, 'audit', 'AUDIT#', personal=True),
     # the connect flow's single-use setup states: claimable 30 minutes, expired by their ttl a day after (github_apps.py
     # ``STATE_SECONDS``, ``STATE_TTL_SECONDS``); never copied
     *_forms('voc-agents', TTL, 'engineering_setup_states', 'CONNECTIONS#default#SETUP', personal=True),

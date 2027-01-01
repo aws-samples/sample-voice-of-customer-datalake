@@ -62,6 +62,8 @@ ELSEWHERE: Final[dict[str, str]] = {
     'AUDIT#workspace-deletes': 'voc-workspaces',
     'AUDIT#product_context': 'voc-projects',
     'AUDIT#engineering': 'voc-agents',
+    # (8.00.00, stream A2) the repository connections' audit (engineering/connectors/connections.py audit_partition)
+    'AUDIT#engineering#connections': 'voc-agents',
     'AUDIT#tombstone#participant': 'voc-participants',
     'AUDIT#migration_unsubscribe': 'voc-participants',
     'AUDIT#tombstone#agent_memory_person': 'voc-engineering',

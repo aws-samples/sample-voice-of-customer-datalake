@@ -18,8 +18,8 @@
  * `AUDIT#tombstone#*` only, in voc-aggregates, and `AUDIT#workspace-deletes` only in voc-workspaces, where the
  * workspaces API writes that partition's request and cancel rows). Since 7.106.00 a workspace's own audit partitions
  * too, `WS#{ws}#AUDIT#…` (voc-projects' `WS#{ws}#AUDIT#product_context`, a product proposal accept's, written by the
- * projects API inside the accept's transaction). Since 8.00.00 voc-agents too (the engineering audit, written by the
- * agents API: decision #14), and voc-engineering's `WS#default#AUDIT#…` (the broker's host writes' audit under the
+ * projects API inside the accept's transaction). Since 8.00.00 voc-agents too (the engineering audit and the
+ * repository connections' audit, written by the agents API: decision #14, stream A2), and voc-engineering's `WS#default#AUDIT#…` (the broker's host writes' audit under the
  * deployment's engineering scope: decision #9). Every role that can write in one of those tables gets, on it, an
  * explicit Deny pinned by `dynamodb:LeadingKeys` to `AUDIT#*` and `WS#{one id}#AUDIT#*`:
  *
@@ -83,8 +83,12 @@ const WORKSPACE_AUDIT_PARTITION_PATTERN = `WS#${WORKSPACE_ID_PATTERN}#AUDIT#*`;
  */
 const ENGINEERING_SCOPE_AUDIT_PARTITION_PATTERN = `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#*`;
 /** (8.00.00, decision #14) The engineering audit's partitions in voc-agents (engineering_settings_view.py
- *  `engineering_audit_pk`): the deployment's and one workspace id's. */
-const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering`];
+ *  `engineering_audit_pk`): the deployment's and one workspace id's; and (stream A2) under them the repository
+ *  connections' audit, `AUDIT#engineering#connections` and `WS#{ws}#AUDIT#engineering#connections`
+ *  (lambda/engineering/connectors/connections.py `audit_partition`). A trailing `*` holds both in one pattern per scope
+ *  (it also matches the bare partition): the Agents API's inline policy is at its 70% size check
+ *  (api-stack-mcp.test.ts), where two more exact keys would not fit. No other audit partition of voc-agents starts so. */
+const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering*`];
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
 const HOSTWRITE_AUDIT_PARTITIONS = [`WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#hostwrite#*`,
   `WS#${WORKSPACE_ID_PATTERN}#AUDIT#hostwrite#*`];
@@ -114,7 +118,8 @@ export interface AuditRowTables {
   readonly engineeringTable?: dynamodb.ITable;
   /** voc-agents (8.00.00, the owner's decision #14; the PR #606 review, engineering-19): the engineering audit, the
    *  deployment's `AUDIT#engineering` and a workspace's `WS#{ws}#AUDIT#engineering`
-   *  (lambda/shared/engineering_settings_view.py `engineering_audit_pk`). */
+   *  (lambda/shared/engineering_settings_view.py `engineering_audit_pk`), and the repository connections' audit
+   *  under them (`…#AUDIT#engineering#connections`, lambda/engineering/connectors/connections.py `audit_partition`). */
   readonly agentsTable?: dynamodb.ITable;
 }
 
@@ -290,7 +295,11 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // create-only row per engineering write of a person (a memory's curation, a skill's promotion, a knowledge pack's
   // edit, a run's raised caps, a hand-started Learn pass, the Kiro key, the judgement seats' Fable switch:
   // lambda/shared/engineering_audit.py, engineering_kiro_key.py, agents_engineering_judgement_routes.py), the
-  // deployment's AUDIT#engineering and a workspace's WS#{ws}#AUDIT#engineering (one workspace id per pattern), those only.
+  // deployment's AUDIT#engineering and a workspace's WS#{ws}#AUDIT#engineering (one workspace id per pattern), and
+  // (stream A2) the repository connections' audit under each, AUDIT#engineering#connections and
+  // WS#{ws}#AUDIT#engineering#connections (a connection's, a GitHub App's and the Issues source's changes, put in the
+  // change's transaction: lambda/engineering/connectors/connections.py `audit_row`, github_apps.py, issues_sync.py);
+  // those only.
   { table: 'agentsTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: ENGINEERING_AUDIT_PARTITIONS },
 ];
 
