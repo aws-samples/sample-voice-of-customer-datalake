@@ -18,7 +18,7 @@ name; an edit's text (``PUT``) and a Revise from comments pass's changes are kep
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, Final
 
 from shared.exceptions import ValidationError
@@ -76,8 +76,20 @@ def cited_only(content: str, feedback_ids: Sequence[str]) -> str:
     """``content`` without the ``[fb:<id>]`` citations whose id ``feedback_ids`` does not list, repeated until none
     is left (removing ``[fb:x]`` from ``[fb:[fb:x]y]`` would otherwise leave a new ``[fb:y]``)."""
     allowed = set(feedback_ids)
+    return _dropped(content, lambda feedback_id: feedback_id not in allowed)
+
+
+def without_citations(content: str, feedback_ids: Collection[str]) -> str:
+    """``content`` without the ``[fb:<id>]`` citations of ``feedback_ids`` (an erasure's, jobs/retention/
+    lineage_text.py), every other citation kept."""
+    erased = set(feedback_ids)
+    return _dropped(content, lambda feedback_id: feedback_id in erased)
+
+
+def _dropped(content: str, drop: Callable[[str], bool]) -> str:
+    """``content`` without the citations whose id ``drop`` names, repeated until none is left."""
     while True:
-        cleaned = CITATION.sub(lambda match: match.group(0) if match.group(1) in allowed else '', content)
+        cleaned = CITATION.sub(lambda match: '' if drop(match.group(1)) else match.group(0), content)
         if cleaned == content:
             return cleaned
         content = cleaned

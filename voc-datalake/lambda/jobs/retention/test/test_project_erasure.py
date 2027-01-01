@@ -1116,7 +1116,8 @@ class TestTheDeploymentsLineageByQuery:
 
     def test_a_persona_s_evidence_refreshes_and_a_saved_focus_group_are_marked(self, aws, worker_context):
         """7.64.00: an erased review leaves a refresh entry's ids (the entry, its actor and time, stays) and a focus group
-        document's lineage; the transcript's text is the owner's and never rewritten."""
+        document's lineage; the transcript's text is the owner's, only its erased citation taken out (8.00.00, Q5:
+        lineage_text.py)."""
         put_feedback(aws, 'f1', author='Reviewer One')
         deployment_project(aws, 'p1')
         with_marker(aws)
@@ -1134,7 +1135,7 @@ class TestTheDeploymentsLineageByQuery:
         assert persona['evidence_updates'] == [{**entry, 'feedback_ids': ['f9']}]
         assert persona['erased_evidence']['count'] == 1
         document = _row(aws, {'pk': 'PROJECT#p1', 'sk': 'DOC#fg'})
-        assert (document['input_feedback_ids'], document['content']) == ([], 'Ada: late [fb:f1].')
+        assert (document['input_feedback_ids'], document['content']) == ([], 'Ada: late .')
 
     def test_its_steps_hand_over_and_resume_with_one_row_pages(self, aws):
         aws['aggregates'].put_item(Item={'pk': 'AUDIT#tombstone#web', 'sk': 'f1'})

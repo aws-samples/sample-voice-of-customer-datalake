@@ -13,10 +13,13 @@ from (``AUDIT#tombstone#{source}``). An artifact with an erased id:
 - gains ``erased_evidence: {count, job_id, mode, at}`` (``count`` adds up over
   runs), so its owner sees that evidence was erased.
 
-The artifact's text is never rewritten: it belongs to its owner and holds no
-review, only what the model wrote from them. The update is conditional on the
-lists read, so an artifact regenerated meanwhile is left alone (its new lists
-are checked by the next run that deletes anything).
+The artifact's text belongs to its owner and holds no review, only what the
+model wrote from them: it is rewritten only to take out its citations of the
+erased ids (8.00.00, Q5, lineage_text.py: a document stored before 8.00.00 may
+cite a review its lists do not name, so its text is read and cited ids are hits
+too). The update is conditional on the lists and text read, so an artifact
+regenerated meanwhile is left alone (its new lists are checked by the next run
+that deletes anything).
 
 Two passes (since 7.43.00, projects 3g-b; the deployment's by Query since 7.48.00, 3g-d):
 
@@ -69,7 +72,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import lineage_jobs, voice_scratch, workspaces
+from jobs.retention import lineage_jobs, lineage_text, voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES, erased_mark
@@ -98,14 +101,19 @@ _JOBS_PART: Final = 'jobs'
 #: deployment's and one workspace id's ``PROJECT#*`` partitions only (since 7.48.00: no pass Scans any more), in a
 #: statement of their own (a test holds the two to each other). ``derivation`` (8.00.00, G75): its board requests only
 #: (``derivation.input_feature_request_ids``; IAM names the top-level attribute).
-LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD, DERIVATION_FIELD)
+#: (8.00.00, Q5) and the text whose citations of an erased id it takes out (lineage_text.py ``TEXT_FIELDS``).
+LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD, DERIVATION_FIELD,
+                                    *lineage_text.TEXT_FIELDS)
 #: What both passes read of a row, and the names they read it by.
-_PROJECTION: Final = '#pk, #sk, #ids, #cited, #requests, #updates, #mark, #der.#requests'
+_PROJECTION: Final = '#pk, #sk, #ids, #cited, #requests, #updates, #mark, #der.#requests, #content, #analysis'
 _NAMES: Final = {'#pk': 'pk', '#sk': 'sk', '#ids': ID_FIELDS[0], '#cited': ID_FIELDS[1], '#requests': ID_FIELDS[2],
-                 '#updates': EVIDENCE_UPDATES_FIELD, '#mark': MARK_FIELD, '#der': DERIVATION_FIELD}
-#: Both passes' filter: the rows that carry a list.
+                 '#updates': EVIDENCE_UPDATES_FIELD, '#mark': MARK_FIELD, '#der': DERIVATION_FIELD,
+                 '#content': lineage_text.CONTENT_FIELD, '#analysis': lineage_text.ANALYSIS_FIELD}
+#: Both passes' filter: the rows that carry a list, or (8.00.00, Q5) whose text holds a citation.
 _CARRIES_A_LIST: Final = ('attribute_exists(#ids) OR attribute_exists(#cited) OR attribute_exists(#requests) '
-                          'OR attribute_exists(#updates) OR attribute_exists(#der.#requests)')
+                          'OR attribute_exists(#updates) OR attribute_exists(#der.#requests) '
+                          'OR contains(#content, :cite)')
+_FILTER_VALUES: Final = {':cite': lineage_text.CITATION_START}
 
 
 class TombstonesUnreadable(RuntimeError):
@@ -128,6 +136,8 @@ def _listed_ids(row: Mapping[str, Any], fields: Sequence[str] = ID_FIELDS, *, re
         ids.extend(listed_ids(_derivation_requests(row)))
     if refreshed:
         ids.extend(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
+        # (8.00.00, Q5) and the reviews its text cites, listed or not (lineage_text.py).
+        ids.extend(lineage_text.text_cited_ids(row))
     return list(dict.fromkeys(ids))
 
 
@@ -199,7 +209,13 @@ def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[
         values.update({':oldd': requests, ':newd': [value for value in requests if value not in erased]})
         sets.append('#fd.#fr = :newd')
         conditions.append('#fd.#fr = :oldd')
-    return sets, conditions, names, values, removed
+    text_sets, text_conditions, text_names, text_values, cited = lineage_text.text_update(row, erased)
+    # A cited id no list named counts once; one a list named is counted there.
+    listed = {value for field in ID_FIELDS for value in listed_ids(row.get(field))}
+    listed.update(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
+    removed += len(cited - listed)
+    return ([*sets, *text_sets], [*conditions, *text_conditions], {**names, **text_names}, {**values, **text_values},
+            removed)
 
 
 def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],
@@ -438,7 +454,8 @@ def _partition_step(projects_table: Any, aggregates_table: Any, run: dict[str, A
         return {**at, 'start': following} if following else {**at, 'ids': ids[1:], 'start': None, _JOBS_PART: False}
     rows, following = query_page(table_view(scope, projects_table), _own_partition(ids[0], scope), start,
                                  Limit=PAGE_SIZE, FilterExpression=_CARRIES_A_LIST,
-                                 ProjectionExpression=_PROJECTION, ExpressionAttributeNames=dict(_NAMES))
+                                 ProjectionExpression=_PROJECTION, ExpressionAttributeNames=dict(_NAMES),
+                                 ExpressionAttributeValues=dict(_FILTER_VALUES))
     mark_rows(projects_table, aggregates_table, run, rows, scope)
     if following:
         return {**at, 'start': following}
