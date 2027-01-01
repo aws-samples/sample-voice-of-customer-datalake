@@ -15,6 +15,12 @@ person are read, and counted, apart from another's::
                                                                       (create-only)
                                             / CONF#<id>#<source hash> one confirmation per run or person (the first:
                                                                       its own source), at most MAX_CONFIRMATIONS
+    WS#<ws>#AUDIT#engineering#memory#REPO#<connection>          / LOG#<id>#<revision:06d>   (8.00.00, stream A4) a
+    WS#<ws>#AUDIT#engineering#memory#ROLE#<connection>#<role>   / LOG#<id>#<revision:06d>   person's decision on a
+                                                                      repository or role memory since: who (their
+                                                                      sub) and when, create-only, under the audit-row
+                                                                      guard (``_log_pk``); every other log row
+                                                                      stays in the memory's partition
     WS#<ws>#AMEM#PERSON#<user>              / REF#<partition>         a partition whose rows name the person (as an
                                                                       author, approver or confirmer), for erasure
     AUDIT#tombstone#agent_memory_person     / <sha256 of the user id> an erased person: legal basis, who, when (a later
@@ -265,6 +271,15 @@ def _writer(scope: Scope, actor: Actor) -> None:
         raise AgentMemoryForbidden("a person's memory is written and edited only by that person")
 
 
+def _log_pk(ws: str, scope: Scope) -> str:
+    """(8.00.00, stream A4) A repository or role scope's audit partition for its people's decisions' log rows:
+    ``WS#<ws>#AUDIT#engineering#memory#REPO#<connection>`` or ``…#memory#ROLE#<connection>#<role>``."""
+    if scope.kind == 'person':
+        raise AgentMemoryError("a person's own memory keeps its log in its own partition")
+    _check_ws(ws)
+    return scope.partition(ws).replace(f'WS#{ws}#AMEM#', f'WS#{ws}#AUDIT#engineering#memory#', 1)
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -380,11 +395,21 @@ class AgentMemoryStore:
         return [{'Put': {'TableName': self.table, 'Item': {
             **self._key(ws, own, f'REF#{scope.partition(ws)}'), 'partition': {'S': scope.partition(ws)}}}}]
 
+    def _log_key(self, ws: str, scope: Scope, by: Actor, sk: str) -> dict[str, Any]:
+        """Where a log row goes: (8.00.00, stream A4) a person's decision on a repository or role memory in the
+        scope's audit partition (``_log_pk``), as every audit trail, the person by their sub alone, so an erasure has
+        nothing in it to rewrite; an agent's or the platform's (no person named) and any decision on a person's own
+        memory in the memory's partition, as before (a person's own partition is deleted whole by their erasure, which
+        keeps the person only as a hash: an audit row there would outlive it)."""
+        if by.kind != 'person' or scope.kind == 'person':
+            return self._key(ws, scope, sk)
+        return {'pk': {'S': _log_pk(ws, scope)}, 'sk': {'S': sk}}
+
     def _log(self, ws: str, scope: Scope, memory_id: str, revision: int, event: str, by: Actor, at: str,
              version: int, reason: str = '') -> list[dict[str, Any]]:
         """The create-only log row (``reason``: why a memory was forgotten, a code such as the retention pass's
-        ``past_review``), and the actor's reference when a person writes it."""
-        log = {**self._key(ws, scope, f'LOG#{memory_id}#{revision:06d}'), 'event': {'S': event},
+        ``past_review``; where it goes: ``_log_key``), and the actor's reference when a person writes it."""
+        log = {**self._log_key(ws, scope, by, f'LOG#{memory_id}#{revision:06d}'), 'event': {'S': event},
                'by': {'S': by.id}, 'by_kind': {'S': by.kind}, 'at': {'S': at}, 'version': {'N': str(version)}}
         if reason:
             log['reason'] = {'S': reason}

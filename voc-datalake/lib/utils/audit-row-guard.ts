@@ -103,7 +103,7 @@ const AGENT_HISTORY_PARTITIONS = ['AUDIT#agent#*', `WS#${WORKSPACE_ID_PATTERN}#A
  *  `SkillAndCardHistory`). */
 const historyPartitions = (kind: string): string[] => [
   `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#engineering#${kind}#*`, `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#${kind}#*`];
-const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card', 'knowledge'].flatMap(historyPartitions);
+const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card', 'knowledge', 'memory'].flatMap(historyPartitions);
 /** (Stream A4) The skills' history partitions alone: the proposal writer's (engineering-proposals.ts). */
 const SKILL_HISTORY_PARTITIONS = historyPartitions('skill');
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
@@ -325,7 +325,9 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // Registry card's history rows, each put only if new in the decision's transaction, in their own audit partitions
   // (WS#<scope>#AUDIT#engineering#skill#<connection>#<role>, …#card#<id>), and (stream A4) a connection's knowledge
   // log rows (a pack's approval or rejection, the tenets' decisions, the docs' renderings:
-  // WS#<scope>#AUDIT#engineering#knowledge#<connection>, lambda/engineering/knowledge/store.py), those only; and (the same stream) the
+  // WS#<scope>#AUDIT#engineering#knowledge#<connection>, lambda/engineering/knowledge/store.py) and a person's decision on
+  // a repository or role memory (WS#<scope>#AUDIT#engineering#memory#…, lambda/engineering/agent_memory/store.py
+  // `_log_pk`), those only; and (the same stream) the
   // engineering settings' history in voc-agents, AUDIT#engineering#settings#<which> and its workspace form, are under
   // the agents API's ENGINEERING_AUDIT_PARTITIONS above.
   { table: 'engineeringTable', rolePathSuffix: '/AgentsApiEngineeringWritesPolicy',

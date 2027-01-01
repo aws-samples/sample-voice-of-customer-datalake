@@ -87,9 +87,10 @@ export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
 export const AGENTS_ENGINEERING_WRITES_POLICY_ID = 'AgentsApiEngineeringWritesPolicy';
 /** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
  *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`), and (stream A4) the connections'
- *  knowledge audit partitions (engineering/knowledge/store.py `knowledge_log_pk`). */
+ *  knowledge audit partitions (engineering/knowledge/store.py `knowledge_log_pk`) and the agents' memory's repository
+ *  and role scopes' people's decisions (engineering/agent_memory/store.py `_log_pk`). */
 export const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card',
-  'AUDIT#engineering#knowledge'] as const;
+  'AUDIT#engineering#knowledge', 'AUDIT#engineering#memory'] as const;
 /** (8.00.00, G139) The Agents API role's VocCoreStack policy holding its write audit put (lib/utils/write-audit-grants.ts),
  *  on every build. */
 export const AGENTS_WRITE_AUDIT_POLICY_ID = 'AgentsApiWriteAuditPolicy';

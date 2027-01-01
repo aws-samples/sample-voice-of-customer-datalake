@@ -21,6 +21,11 @@ row naming the person in another partition names one random ``erased-…`` id of
 re-keyed: its key hashes its source), then every row of the person's own partition is deleted. Nothing else is ever
 deleted.
 
+(8.00.00, stream A4) A person's decision on a repository or role memory since (approved, forgotten, restored) is an
+audit row of the scope's own (store.py ``_log_pk``: ``WS#<ws>#AUDIT#engineering#memory#…``), the person by their sub
+alone, under the audit-row guard, as every audit trail: this module never reaches it. The log rows written before, in
+the memory's partition, are still de-identified through the ``REF#`` rows.
+
 (8.00.00, G74) One page a step: ``erase_person_page`` does one bounded piece (the tombstone; a page of the count, at
 most ``COUNT_PAGE`` keys; one ``REF#`` row's partition's page of at most ``ROW_PAGE`` rows de-identified; or a page of
 at most ``ROW_PAGE`` of the person's rows deleted) and answers where the next resumes (``Page.position``, None once the

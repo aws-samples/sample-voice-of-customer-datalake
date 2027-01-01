@@ -189,7 +189,9 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
         `WS#${ONE_WORKSPACE}#AUDIT#engineering#skill#*`, 'WS#default#AUDIT#engineering#card#*',
         `WS#${ONE_WORKSPACE}#AUDIT#engineering#card#*`,
         // (stream A4) the connections' knowledge decisions' log rows
-        'WS#default#AUDIT#engineering#knowledge#*', `WS#${ONE_WORKSPACE}#AUDIT#engineering#knowledge#*`] },
+        'WS#default#AUDIT#engineering#knowledge#*', `WS#${ONE_WORKSPACE}#AUDIT#engineering#knowledge#*`,
+        // and the agents' memory's people's decisions on a repository or role memory
+        'WS#default#AUDIT#engineering#memory#*', `WS#${ONE_WORKSPACE}#AUDIT#engineering#memory#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes[0]?.condition).toStrictEqual({

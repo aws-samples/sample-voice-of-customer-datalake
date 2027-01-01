@@ -1402,7 +1402,11 @@ memory layer's decay archives its own: the memories hold the agents' lessons dra
 versions keep the feedback ids and provenance), so they are kept (TENETS.md D1) and only hidden, restorable; a
 superseded version and a forgotten memory stay as they are, and only voc-retention deletes, a person's own memories on
 their erasure. At most 50 a pass. Each write has its engineering audit row (who, what, the ids; never the statement).
-Grant `AgentMemoryDecisions`: PutItem and UpdateItem on `WS#<ws>#AMEM#*` only, no delete.
+Grant `AgentMemoryDecisions`: PutItem and UpdateItem on `WS#<ws>#AMEM#*` only, no delete. Since 8.00.00 a person's
+decision on a repository or role memory (approved, forgotten, restored) is logged in the scope's own audit partition,
+`WS#<ws>#AUDIT#engineering#memory#REPO#<connection>` or `…#ROLE#<connection>#<role>`, create-only and under the
+audit-row guard, naming the person by their sub alone, so an erasure leaves it; an agent's log row, a decision on a
+person's own memory and the rows written before stay in the memory's partition.
 
 **Erasure in every workspace (8.00.00).** voc-retention's erasure by email walks the engineering data of the
 deployment's scope and then of every workspace the platform lists, each once (`lambda/jobs/retention/engineering_scopes.py`):

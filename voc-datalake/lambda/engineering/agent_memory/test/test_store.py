@@ -138,6 +138,11 @@ def scope_rows(world: World, scope: Scope, prefix: str) -> list[dict[str, Any]]:
     return rows(world, scope.partition(WS), prefix)
 
 
+def decision_rows(world: World, scope: Scope) -> list[dict[str, Any]]:
+    """(8.00.00, stream A4) A repository or role scope's people's decisions' log rows: in its audit partition."""
+    return rows(world, memory_store._log_pk(WS, scope), 'LOG#')
+
+
 def edit(world: World, scope: Scope, memory_id: str, base: int, by: Actor, statement: str | None = None,
          review_by: date | None = None) -> Any:
     return world.store.edit_agent_memory(WS, scope, memory_id, base_version=base, by=by, review_texts=(),
@@ -161,7 +166,7 @@ def test_a_learned_memory_is_a_draft_and_is_not_recalled_until_an_administrator_
     assert (version.status, version.author, version.author_kind, version.approved_by, version.approved_at,
             version.provenance.run_id, version.feedback_ids) == (
         APPROVED, FIXER.id, 'agent', ADMIN.id, START.isoformat(), RUN_A, ('fb_0012',))
-    assert [r['event']['S'] for r in scope_rows(world, REPO, 'LOG#')] == [APPROVED]
+    assert [r['event']['S'] for r in decision_rows(world, REPO)] == [APPROVED]
     again = world.store.approve_agent_memory(WS, REPO, made.memory.memory_id, 1, by=ADMIN)
     assert again.revision == approved.revision
 
@@ -412,7 +417,7 @@ def test_forget_archives_and_restore_brings_it_back_nothing_is_deleted(world: Wo
     restored = world.store.restore_agent_memory(WS, REPO, memory_id, by=ADMIN)
     assert (restored.status, restored.statement) == (ACTIVE, lesson().statement)
     assert recalled(world) == [lesson().statement]
-    assert [r['event']['S'] for r in scope_rows(world, REPO, 'LOG#')] == [APPROVED, 'forgotten', 'restored']
+    assert [r['event']['S'] for r in decision_rows(world, REPO)] == [APPROVED, 'forgotten', 'restored']
 
 
 def test_a_restored_draft_is_a_draft_again_and_a_person_may_write_a_forgotten_one_anew(world: World) -> None:
@@ -598,7 +603,7 @@ def test_a_change_racing_another_is_refused_by_the_revision(world: World) -> Non
         store.forget_agent_memory(WS, REPO, memory_id, by=ADMIN)
     assert store.agent_memory_history(WS, REPO, memory_id, by=ADMIN)[0].status == APPROVED
     assert recalled(world) == [lesson().statement]
-    assert [r['event']['S'] for r in scope_rows(world, REPO, 'LOG#')] == [APPROVED]
+    assert [r['event']['S'] for r in decision_rows(world, REPO)] == [APPROVED]
     assert store.forget_agent_memory(WS, REPO, memory_id, by=ADMIN).status == ARCHIVED   # read again, it lands
 
 
