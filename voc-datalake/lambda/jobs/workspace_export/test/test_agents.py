@@ -24,8 +24,10 @@ NOW = datetime(2026, 11, 26, 9, 0, tzinfo=UTC)
 
 
 def _seed_agents(world: World) -> dict[str, dict[str, str]]:
-    """In each workspace, through the store: an agent (turned on and paused, so it has a history row) with its
-    workflow saved twice; plus attributes no list names, a run row and a registry row of another shape."""
+    """In each workspace, through the store: an agent (turned on and paused, so it has a history row, since 8.00.00
+    in its audit partition) with its workflow saved twice; plus a history row written before 8.00.00 (in the agent's
+    partition, with the person's username), attributes no list names, a run row and a registry row of another
+    shape."""
     made: dict[str, dict[str, str]] = {}
     for ws, name in ((WS, 'Ours'), (OTHER, 'Theirs')):
         scope = WorkspaceScope(ws)
@@ -39,6 +41,10 @@ def _seed_agents(world: World) -> dict[str, dict[str, str]]:
         agent = store.create_agent(world.agents, fields, created_by='sub-owner', now=NOW, workspace=scope)
         store.set_paused(world.agents, agent['agent_id'], True, by='sub-owner', username='owner', now=NOW,
                          workspace=scope)
+        world.agents.put_item(Item={'pk': store.agent_key(agent['agent_id'], workspace=scope)['pk'],
+                                    'sk': 'LOG#2026-11-20T09:00:00.000000+00:00#0ld0', 'event': 'resumed',
+                                    'by': 'sub-owner', 'username': 'owner', 'at': '2026-11-20T09:00:00+00:00',
+                                    'via': 'route'})
         store.update_agent(world.agents, agent['agent_id'], {'later_field': 'x', 'month_calls': 7, 'month_key': '2026-11',
                                                             'active_run_id': 'ar_019a2b3c4d5e0123'},
                            updated_by='sub-owner', now=NOW, workspace=scope)
@@ -73,8 +79,15 @@ def test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fiel
     for left_out in ('gsi1pk', 'gsi1sk', 'later_field', 'month_calls', 'month_key', 'active_run_id', 'runs_total',
                      'last_run_cursor'):
         assert left_out not in agent
-    [log] = by_sk['LOG']
-    assert (log['event'], log['by'], log['username']) == ('paused', 'sub-owner', 'owner')
+    # (stream A4) the history written before 8.00.00 in the agent's partition, and since in its audit partition, the
+    # person by their sub alone
+    old, new = sorted(by_sk['LOG'], key=lambda row: row['at'])
+    assert (old['pk'], old['event'], old['by'], old['username']) == (
+        f'WS#{WS}#AGENT#{made["agent_id"]}', 'resumed', 'sub-owner', 'owner')
+    assert (new['pk'], new['event'], new['by']) == (f'WS#{WS}#AUDIT#agent#{made["agent_id"]}', 'paused', 'sub-owner')
+    assert 'username' not in new
+    assert set(old) <= set(agents.LOG_FIELDS)
+    assert set(new) <= set(agents.LOG_FIELDS)
     [current] = by_sk['CURRENT']
     assert (current['workflow_id'], current['name'], current['revision']) == (made['workflow_id'], 'Ours flow 2', 2)
     assert 'saved_by' not in current
@@ -90,7 +103,7 @@ def test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fiel
     text = json.dumps(rows)
     assert 'Theirs' not in text
     assert 'Ours run' not in text
-    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 6
+    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 7
     assert 'agents_workflows' not in manifest['not_per_workspace']
     assert manifest['agents']['registry_rows_skipped'] == 1
     assert manifest['agents']['runs_not_exported'] == 0  # (W6c: the runs are exported; the field kept for readers)
@@ -125,7 +138,7 @@ def test_the_seed_markers_are_skipped_silently(world):
     rows, manifest = _rows(world)
     assert manifest['agents']['registry_rows_skipped'] == 1   # (LATER#thing alone)
     assert not any(row['sk'].startswith(agents.SEED_SK_PREFIX) for row in rows)
-    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 6
+    assert manifest['entities']['agents_workflows']['count'] == len(rows) == 7
 
 
 @pytest.mark.parametrize('checks', [3, 4, 5, 7])
@@ -135,17 +148,18 @@ def test_a_hand_over_anywhere_exports_the_same_rows_once(world, checks):
     made = _seed_agents(world)[WS]
     rows, manifest = _rows(world, checks)
     agent_pk, workflow_pk = f'WS#{WS}#AGENT#{made["agent_id"]}', f'WS#{WS}#WORKFLOW#{made["workflow_id"]}'
+    history_pk = f'WS#{WS}#AUDIT#agent#{made["agent_id"]}'
     assert sorted((row['pk'], row['sk'].split('#')[0]) for row in rows) == sorted([
-        (agent_pk, 'META'), (agent_pk, 'LOG'), (agent_pk, 'RUN'), (workflow_pk, 'CURRENT'), (workflow_pk, 'REV'),
-        (workflow_pk, 'REV')])
-    assert manifest['entities']['agents_workflows']['count'] == 6
+        (agent_pk, 'META'), (agent_pk, 'LOG'), (agent_pk, 'RUN'), (history_pk, 'LOG'), (workflow_pk, 'CURRENT'),
+        (workflow_pk, 'REV'), (workflow_pk, 'REV')])
+    assert manifest['entities']['agents_workflows']['count'] == 7
     assert manifest['agents']['registry_rows_skipped'] == 1
     assert manifest['agents']['runs_not_exported'] == 0
 
 
 @pytest.mark.parametrize('cursor', [
     {'todo': ['AGENT#ag_x'], 'part': 0}, {'todo': ['PLAN#pl_0123456789ab'], 'part': 0},
-    {'todo': ['AGENT#ag_0123456789ab'], 'part': 3}, {'todo': 'AGENT#ag_0123456789ab', 'part': 0},
+    {'todo': ['AGENT#ag_0123456789ab'], 'part': 4}, {'todo': 'AGENT#ag_0123456789ab', 'part': 0},
     {'todo': [], 'part': 'x'},
 ], ids=['a-malformed-id', 'another-kind', 'a-part-past-the-kinds', 'not-a-list', 'a-part-not-a-number'])
 def test_a_malformed_carried_cursor_fails_the_job_as_malformed(cursor):

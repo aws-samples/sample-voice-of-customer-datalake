@@ -1942,6 +1942,8 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-agents', 'AUDIT#engineering#connections', 'engineering_audit', 'moves'),
     ('voc-agents', 'AUDIT#engineering#settings#engineering', 'engineering_audit', 'moves'),
     ('voc-agents', 'AUDIT#engineering#settings#engineering_setup', 'engineering_audit', 'moves'),
+    # (stream A4) an agent's pause history since: the same step copies it into default, the original kept for good
+    ('voc-agents', 'AUDIT#agent#ag_0123456789ab', 'agent_audit', 'moves'),
     ('voc-agents', 'AUDIT#delete', 'audit', 'kept'),   # every other audit row of voc-agents
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
 ])
@@ -2159,7 +2161,8 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
     participant_tokens entry releases), the engineering agents' (3g3-c Option A: default's delete sweeps them by a
     Scan of voc-engineering and voc-agents by scope, 7.424.00 and 7.509.00, no registered family), and (8.00.00, stream
     A3) the deployment's engineering audit trails, whose copies are audit partitions of default that its delete keeps
-    (families.py's KEPT ``engineering_audit_pk`` and ``engineering_settings_history_pk``, the connections' audit)."""
+    (families.py's KEPT ``engineering_audit_pk`` and ``engineering_settings_history_pk``, the connections' audit), and
+    (stream A4) the agents' pause history since 8.00.00 (KEPT ``agent_history_pk``)."""
     from jobs.workspace_delete.test import families as registry
 
     sweeps_source = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
@@ -2170,8 +2173,9 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
     # not moved (the feedback boards move since their M2 step, B5); (8.00.00, G177) the deployment's reviews pending
     # on a Bedrock outage block M2 until the hourly pass empties them (a BLOCKER form): a workspace's own are swept
     assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'enrichment_pending'}
-    assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering', 'engineering_audit'}
+    assert moved - registered == {'mcp_tokens', 'participant_tokens', 'engineering', 'engineering_audit', 'agent_audit'}
     assert registry.FAMILIES['engineering_audit_pk'].startswith('KEPT: ')
+    assert registry.FAMILIES['agent_history_pk'].startswith('KEPT: ')
     assert registry.FAMILIES['engineering_settings_history_pk'].startswith('KEPT: ')
     # engineering's sweeps, which M1's placing it as moving rests on (3g3-c parts 3 and 4)
     assert "Sweep('engineering'" in sweeps_source

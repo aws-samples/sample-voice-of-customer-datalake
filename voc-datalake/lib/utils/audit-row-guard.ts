@@ -94,6 +94,10 @@ const ENGINEERING_SCOPE_AUDIT_PARTITION_PATTERN = `WS#${DEFAULT_ENGINEERING_SCOP
  *  `history_partition`): the agents API writes it, with no change here. No other audit partition of voc-agents starts
  *  so. */
 const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering*`];
+/** (8.00.00, stream A4) An agent's pause and resume history in voc-agents (lambda/shared/agents_store.py
+ *  `agent_history_partition`, ws_repo.py `agent_history_pk`): `AUDIT#agent#<id>` and `WS#{ws}#AUDIT#agent#<id>`, each
+ *  row naming the person by their sub alone. */
+const AGENT_HISTORY_PARTITIONS = ['AUDIT#agent#*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#agent#*`];
 /** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
  *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`; api-assistant-lambdas.ts
  *  `SkillAndCardHistory`). */
@@ -312,8 +316,10 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // (stream A2) the repository connections' audit under each, AUDIT#engineering#connections and
   // WS#{ws}#AUDIT#engineering#connections (a connection's, a GitHub App's and the Issues source's changes, put in the
   // change's transaction: lambda/engineering/connectors/connections.py `audit_row`, github_apps.py, issues_sync.py);
-  // those only.
-  { table: 'agentsTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: ENGINEERING_AUDIT_PARTITIONS },
+  // and (stream A4) an agent's pause and resume history (AUDIT#agent#<id>, WS#{ws}#AUDIT#agent#<id>: put only if new in
+  // the pause's transaction, the person by their sub alone, lambda/shared/agents_store.py `set_paused`); those only.
+  { table: 'agentsTable', rolePathSuffix: '/AgentsLambdaRole',
+    partitionKey: [...ENGINEERING_AUDIT_PARTITIONS, ...AGENT_HISTORY_PARTITIONS] },
   // (8.00.00, stream A3) The agents API's engineering writes' VocCoreStack policy (api-assistant-lambdas.ts
   // `AGENTS_ENGINEERING_WRITES_POLICY_ID`, which holds every voc-engineering write of the role): a skill version's and a
   // Registry card's history rows, each put only if new in the decision's transaction, in their own audit partitions

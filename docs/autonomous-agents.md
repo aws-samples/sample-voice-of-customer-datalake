@@ -392,8 +392,12 @@ then exactly that, not inferred from whether it ever ran: the agent row carries 
 until someone resumes it (`POST /agents/<id>/resume`); a run under way finishes, and Run now still runs it. Only an
 automation that is on is paused (409 for one that is off); pausing a paused one, or resuming one that is not, answers
 it as it is and writes nothing. Turning a paused automation off ends its pause. Each change is audited: a
-create-only `AGENT#<id>` / `LOG#<at>#<n>` row (`paused` or `resumed`, who, when, and `via`: the route, or `disabled`),
-written in the same transaction as the agent row (`shared/agents_store.py` `set_paused`). A paused Issue triage still
+create-only `LOG#<at>#<n>` row (`paused` or `resumed`, who, when, and `via`: the route, or `disabled`), written in the
+same transaction as the agent row (`shared/agents_store.py` `set_paused`). Since 8.00.00 the row is in the agent's own
+audit partition, `AUDIT#agent#<id>` (a workspace's `WS#{ws}#AUDIT#agent#<id>`), which the audit-row guard covers, and
+names the person by their user id alone, so an erasure has nothing in it to rewrite; the rows written before stay in
+the agent's partition (`AGENT#<id>` / `LOG#…`, with the person's username, which an erasure by email still rewrites).
+A workspace's export reads both; its hard delete and an agent's delete for good keep the audit partition. A paused Issue triage still
 counts as watching its connection, so the Bug fixer and Feature builder on it wait for its triage rather than acting
 on untriaged issues. Administrators acting for themselves only; 404 for an unknown or archived agent.
 

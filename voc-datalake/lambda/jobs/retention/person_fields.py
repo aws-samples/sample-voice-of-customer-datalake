@@ -149,7 +149,9 @@ def clear_scope(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
 # ── The agents and workflows (VBF-2 part b) ────────────────────────────────────────────────────────────────────────
 
 #: The fields of an agent's or a workflow's partition that record a person (shared/agents_store.py): the agent's META
-#: ``created_by`` / ``updated_by`` / ``paused_by``; its pause history (LOG#) ``by`` / ``username``; its runs (RUN#)
+#: ``created_by`` / ``updated_by`` / ``paused_by``; its pause history written before 8.00.00 (LOG#) ``by`` /
+#: ``username`` (since stream A4 a pause's history row is in the agent's audit partition, ``AUDIT#agent#<id>``, the
+#: person by their sub alone, as every audit trail: not walked, the guard lets no role change it); its runs (RUN#)
 #: ``requested_by``; the workflow's CURRENT ``created_by`` / ``updated_by_username`` / ``archived_by`` and, copied
 #: from its latest revision, ``saved_by`` / ``saved_by_username``, as each revision (REV#) holds them. Every row read
 #: is matched against all of them: a match is a value equal to the person's ``sub`` or username, both unique in the

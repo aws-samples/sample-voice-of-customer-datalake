@@ -637,8 +637,16 @@ def _agent_part(value: object, shape: re.Pattern[str]) -> str:
 
 def agent_pk(scope: WorkspaceScope, agent_id: str) -> str:
     """One agent's partition in voc-agents (7.80.00, shared/agents_store.py ``agent_key``): its ``META``, its runs
-    (``RUN#``) and its pause and resume history (``LOG#``): ``WS#{ws}#AGENT#{agent id}``."""
+    (``RUN#``) and its pause and resume history written before 8.00.00 (``LOG#``): ``WS#{ws}#AGENT#{agent id}``."""
     return scope.key('AGENT', _agent_part(agent_id, AGENT_ID_RE))
+
+
+def agent_history_pk(scope: WorkspaceScope, agent_id: str) -> str:
+    """(8.00.00, stream A4) One agent's pause and resume history (``LOG#``) written since, in an audit partition of its
+    own, ``WS#{ws}#AUDIT#agent#{agent id}``: create-only, each row naming the person by their sub alone, covered by the
+    audit-row guard (lib/utils/audit-row-guard.ts), listed in no registry (the hard delete and an agent's delete for
+    good keep it, the export reads it). The rows written before stay in ``agent_pk``'s partition."""
+    return scope.key('AUDIT', 'agent', _agent_part(agent_id, AGENT_ID_RE))
 
 
 def workflow_pk(scope: WorkspaceScope, workflow_id: str) -> str:

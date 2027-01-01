@@ -7,7 +7,9 @@
   each by its own key condition (a kind a later release adds is never read until it is listed here):
 
   - an agent's ``WS#{ws}#AGENT#{id}``: its ``META`` (``AGENT_FIELDS``), its pause and resume history, ``LOG#``
-    (``LOG_FIELDS``), and (W6c, 7.617.00) its runs, ``RUN#{run}`` (``RUN_FIELDS``);
+    (``LOG_FIELDS``: the rows written before 8.00.00 in that partition, and since stream A4's those in the agent's
+    audit partition, ``WS#{ws}#AUDIT#agent#{id}``, shared/ws_repo.py ``agent_history_pk``, read last), and (W6c,
+    7.617.00) its runs, ``RUN#{run}`` (``RUN_FIELDS``);
   - (W6c) a run's journal, ``WS#{ws}#RUN#{run}`` (listed ``RUN#{run}``, put by the run's start): its events, ``EVT#``
     (``RUN_EVENT_FIELDS``), and its crew's transcript, ``MATE#`` (``MATE_FIELDS``), the messages the run's roles
     exchanged;
@@ -61,6 +63,7 @@ from shared.ws_repo import (
     ENGINEERING_SETTINGS,
     WorkspaceScope,
     WorkspaceTable,
+    agent_history_pk,
     agent_pk,
     agent_registry_pk,
     agent_run_pk,
@@ -83,7 +86,8 @@ AGENT_FIELDS: Final = (
     'triggers', 'models', 'output', 'workflow_id', 'budget', 'status', 'created_by', 'created_at', 'updated_by',
     'updated_at', 'paused', 'paused_at', 'paused_by', 'gate_decider',
 )
-#: A pause or resume history row (``set_paused``): who, when, what and through what.
+#: A pause or resume history row (``set_paused``): who, when, what and through what (a row written before 8.00.00
+#: also keeps the person's ``username``; since stream A4 a row names them by their sub, ``by``, alone).
 LOG_FIELDS: Final = ('pk', 'sk', 'event', 'at', 'via', 'by', 'username')
 #: (W6c) A run: the agents API's ``run_view`` fields as stored (with its ``needs_human`` stop and its ``decision``),
 #: who started it, the workspace it ran in, its state (``context``, ``steps``, ``loop_rounds``, the branches done and
@@ -135,11 +139,15 @@ SEED_SK_PREFIX: Final = WORKSPACE_SEED_SK_PREFIX
 #: (8.00.00, stream A3) A setting's history written since, in its audit partition: its entry's last kind (after the
 #: others, so a cursor carried across the release keeps naming the kind it named), read there (``_partition``).
 _AUDIT_HISTORY: Final = (_HISTORY, SETTINGS_LOG_FIELDS)
+#: (8.00.00, stream A4) An agent's pause and resume history written since, in its audit partition: the agent entry's
+#: last kind, the same way (``_partition``).
+_AGENT_AUDIT_HISTORY: Final = (_HISTORY, LOG_FIELDS)
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
 _KINDS: Final[Mapping[str, _Kinds]] = {
     'AGENT': ((sort_key('#sk = :sk', {':sk': 'META'}), AGENT_FIELDS),
               (sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'}), LOG_FIELDS),
-              (sort_key('begins_with(#sk, :sk)', {':sk': 'RUN#'}), RUN_FIELDS)),
+              (sort_key('begins_with(#sk, :sk)', {':sk': 'RUN#'}), RUN_FIELDS),
+              _AGENT_AUDIT_HISTORY),
     'RUN': ((sort_key('begins_with(#sk, :sk)', {':sk': 'EVT#'}), RUN_EVENT_FIELDS),
             (sort_key('begins_with(#sk, :sk)', {':sk': 'MATE#'}), MATE_FIELDS)),
     'WORKFLOW': ((sort_key('#sk = :sk', {':sk': 'CURRENT'}), CURRENT_FIELDS),
@@ -177,11 +185,13 @@ def _row_kinds(kind: str, row_id: str) -> _Kinds:
 
 def _partition(scope: WorkspaceScope, kind: str, row_id: str, part: int) -> str:
     """The partition a listed entry's row kind ``part`` is read in, built by the workspace layer's own builders: the
-    entry's own, but a setting's last kind, its audit partition (stream A3)."""
-    if kind == 'ENGINEERING' and part == len(_row_kinds(kind, row_id)) - 1:
+    entry's own, but a setting's last kind, its audit partition (stream A3), and an agent's last kind, its history's
+    audit partition (stream A4)."""
+    audit = part == len(_row_kinds(kind, row_id)) - 1
+    if kind == 'ENGINEERING' and audit:
         return engineering_settings_history_pk(scope, row_id)
     if kind == 'AGENT':
-        return agent_pk(scope, row_id)
+        return agent_history_pk(scope, row_id) if audit else agent_pk(scope, row_id)
     if kind == 'WORKFLOW':
         return workflow_pk(scope, row_id)
     if kind == 'RUN':

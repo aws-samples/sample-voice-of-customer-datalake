@@ -34,8 +34,10 @@ const AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['
 const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*',
   WORKSPACE_AUDIT_PATTERN, ENGINEERING_SCOPE_AUDIT_PATTERN] } };
 /** (8.00.00, decision #14 and stream A2) What the Agents API may put in voc-agents: the engineering audit and the
- *  repository connections' audit under it, the deployment's and one workspace id's. */
-const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`];
+ *  repository connections' audit under it, the deployment's and one workspace id's; and (stream A4) an agent's pause
+ *  and resume history. */
+const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`, 'AUDIT#agent#*',
+  `WS#ws_${'?'.repeat(26)}#AUDIT#agent#*`];
 /** (8.00.00, stream A3) What the Agents API's engineering writes policy may put in voc-engineering: the skills' and the
  *  Registry cards' history, under the deployment's engineering scope and one workspace id's. */
 const ENGINEERING_HISTORY_PUTS = ['skill', 'card'].flatMap((kind) => [`WS#default#AUDIT#engineering#${kind}#*`,
@@ -90,6 +92,23 @@ describe('the repository connections\' audit partition (8.00.00, stream A2)', ()
     }
     expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
       .some((p) => globMatches(p, 'CONNECTIONS#default'))).toBe(false);
+  });
+});
+
+describe('an agent\'s pause and resume history partition (8.00.00, stream A4)', () => {
+  // lambda/shared/agents_store.py agent_history_partition, ws_repo.py agent_history_pk (pinned on the Python side by
+  // lambda/shared/test/test_agents_store_workspace.py).
+  const ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+
+  it('is an audit key of voc-agents the Agents API may put; the agent\'s own partition is not', () => {
+    for (const key of ['AUDIT#agent#ag_0123456789ab', `WS#${ws}#AUDIT#agent#ag_0123456789ab`]) {
+      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+    }
+    for (const other of ['AGENT#ag_0123456789ab', `WS#${ws}#AGENT#ag_0123456789ab`,
+      `AUDIT#WS#${ws}`, 'AUDIT#delete']) {
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, other))).toBe(false);
+    }
   });
 });
 
@@ -381,7 +400,8 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   it('VocApiStack/AgentsLambdaRole puts no audit row in voc-workspaces but a workspace delete record in AUDIT#WS#* '
-    + '(G118), and in voc-agents only the engineering audit (8.00.00, decision #14) and the connections\' under it (A2)', () => {
+    + '(G118), and in voc-agents only the engineering audit (8.00.00, decision #14), the connections\' under it (A2) '
+    + 'and an agent\'s pause history (A4)', () => {
     expect(partitionLimits('VocApiStack/AgentsLambdaRole')).toStrictEqual([
       { tables: ['AgentsTable'], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
         'dynamodb:LeadingKeys': AGENTS_API_AUDIT_PUTS } } },

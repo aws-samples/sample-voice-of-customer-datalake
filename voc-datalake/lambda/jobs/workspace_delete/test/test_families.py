@@ -67,6 +67,7 @@ from shared.ws_repo import (
     SENDER_DIRECTORY,
     WATERMARK_DIRECTORY,
     WorkspaceScope,
+    agent_history_pk,
     agent_registry_pk,
     agent_run_pk,
     agents_index_pk,
@@ -522,6 +523,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'engineering_settings_history_pk': lambda w: _put(w, 'agents', {
         'pk': engineering_settings_history_pk(SCOPE, 'engineering'), 'sk': 'LOG#2026-11-28T09:00:00#fam',
         'hard_cap': True, 'by': 'fam', 'at': '2026-11-28T09:00:00'}),
+    # (stream A4) An agent's pause history row in the workspace, as a pause puts it since 8.00.00: kept.
+    'agent_history_pk': lambda w: _put(w, 'agents', {
+        'pk': agent_history_pk(SCOPE, 'ag_0123456789ab'), 'sk': 'LOG#2026-11-28T09:00:00.000000#fam',
+        'event': 'paused', 'by': 'sub-fam', 'at': '2026-11-28T09:00:00', 'via': 'route'}),
     # A member's assist outside a project (7.29.00): its row expires a day after it starts (TTL).
     'owner_pk': None,
     # A conversation owner's row, and a conversation and its Stop marker in that owner's partition, as the writers
@@ -608,7 +613,8 @@ def _radar(world: World, partition: str, sort_key: str) -> Probe:
 
 
 def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
-    """7.80.00: the workspace's agents, their pause history, workflows and registry go; another workspace's and the
+    """7.80.00: the workspace's agents, their pause history (written before 8.00.00: since stream A4 it is an audit
+    partition of the agent's, kept), workflows and registry go; another workspace's and the
     deployment's stay; a registry row of an unknown kind or naming a malformed id names no partition (and goes with
     the registry). W6 (7.617.00): the heartbeat's registry row of the workspace (``AGENTS_ON`` / ``WS#{ws}``, put by
     its agents' turning on) goes too, another workspace's stays."""
@@ -643,8 +649,12 @@ def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
 
     rows = world.agents.scan()['Items']
-    assert [row for row in rows if str(row['pk']).startswith(f'WS#{WS}#')] == []
-    assert sorted(json.dumps(row, sort_keys=True, default=str) for row in rows) == before_other
+    # (stream A4) but the pause history since 8.00.00, an audit partition of the agent's, kept as every audit row
+    history = f'WS#{WS}#AUDIT#agent#'
+    assert [row for row in rows if str(row['pk']).startswith(f'WS#{WS}#') and not row['pk'].startswith(history)] == []
+    assert sorted(row['event'] for row in rows if str(row['pk']).startswith(history)) == ['paused', 'resumed']
+    assert sorted(json.dumps(row, sort_keys=True, default=str) for row in rows
+                  if not str(row['pk']).startswith(history)) == before_other
     assert all('Item' in world.agents.get_item(Key=key) for key in kept)
     assert 'Item' not in world.agents.get_item(Key=ours)
     # (W6a) the release was the agents_on entry's own, counted once

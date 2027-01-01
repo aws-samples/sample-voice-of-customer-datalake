@@ -386,6 +386,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # and the setup guide's (``SETTINGS#engineering_setup`` / ``LOG#…``, the same way, into
     # ``WS#{d}#AUDIT#engineering#settings#engineering_setup``)
     *_forms('voc-agents', MOVES, 'engineering_audit', 'SETTINGS#engineering_setup', personal=True, sk='LOG#'),
+    # (8.00.00, stream A4) the deployment's agents' pause and resume history written since (``AUDIT#agent#<id>``,
+    # shared/agents_store.py ``agent_history_partition``: create-only, the person by their sub alone): the agents move
+    # into default (``agents``, above, with their history written before, ``AGENT#<id>`` / ``LOG#…``), so M2's
+    # ``engineering-audit`` step copies these too, create-only, as they are under default's prefix
+    # (``WS#{d}#AUDIT#agent#<id>``, where default's export reads them); the originals stay where they are for good
+    *_forms('voc-agents', MOVES, 'agent_audit', 'AUDIT#agent#', personal=True),
     # every other audit row of voc-agents: kept where it is for good, as every other table's (an audit row names its
     # actor)
     *_forms('voc-agents', KEPT, 'audit', 'AUDIT#', personal=True),
@@ -486,6 +492,8 @@ STEPPED: Final = frozenset({
     ('voc-agents', 'engineering_settings'),
     # (8.00.00, stream A3) the deployment's engineering audit trails, copied into default's and kept where they are
     ('voc-agents', 'engineering_audit'),
+    # (stream A4) and the agents' pause and resume history since, the same way (the same step)
+    ('voc-agents', 'agent_audit'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)
     ('voc-projects', 'projects'), ('voc-participants', 'projects'),

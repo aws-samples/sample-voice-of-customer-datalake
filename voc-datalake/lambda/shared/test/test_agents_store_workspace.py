@@ -62,15 +62,20 @@ class TestKeys:
             'pk': f'WS#{WS_A}#WORKFLOW#wf_0123456789ab', 'sk': 'CURRENT'}
         assert store.workflow_revision_key('wf_0123456789ab', 3, workspace=A) == {
             'pk': f'WS#{WS_A}#WORKFLOW#wf_0123456789ab', 'sk': 'REV#000003'}
-        assert store.agent_log_key('ag_0123456789ab', NOW, workspace=A)['pk'] == f'WS#{WS_A}#AGENT#ag_0123456789ab'
+        # (8.00.00, stream A4) a pause's history row: the agent's audit partition
+        assert store.agent_log_key('ag_0123456789ab', NOW, workspace=A)['pk'] == f'WS#{WS_A}#AUDIT#agent#ag_0123456789ab'
 
     def test_without_a_workspace_the_keys_are_the_deployments(self):
         assert store.agent_key('ag_0123456789ab', workspace=None) == {'pk': 'AGENT#ag_0123456789ab', 'sk': 'META'}
         assert store.workflow_current_key('wf_0123456789ab', workspace=None) == {'pk': 'WORKFLOW#wf_0123456789ab', 'sk': 'CURRENT'}
+        assert store.agent_log_key('ag_0123456789ab', NOW, workspace=None)['pk'] == 'AUDIT#agent#ag_0123456789ab'
 
     def test_a_malformed_id_builds_no_workspace_key(self):
         with pytest.raises(ValueError, match='not an agent'):
             store.agent_key('ag_x#WS#other', workspace=A)
+        for scope in (A, None):
+            with pytest.raises(ValueError, match='not an agent'):
+                store.agent_log_key('ag_x#WS#other', NOW, workspace=scope)
 
 
 class TestAgents:
@@ -122,7 +127,8 @@ class TestAgents:
             assert paused['paused'] is True
             logs = [row for row in _rows(env.agents) if row['sk'].startswith('LOG#')]
             assert [(row['pk'], row['event'], row['by']) for row in logs] == [
-                (f'WS#{WS_A}#AGENT#{agent_id}', 'paused', 'sub-ada')]
+                (f'WS#{WS_A}#AUDIT#agent#{agent_id}', 'paused', 'sub-ada')]
+            assert 'username' not in logs[0]   # (stream A4) the person by their sub alone
             with pytest.raises(NotFoundError):
                 store.set_paused(env.agents, agent_id, False, by='x', username='x', now=NOW, workspace=B)
 
@@ -292,9 +298,9 @@ class TestTheDeploymentsRequests:
         log = put['Put']['Item']
         assert log['sk'].startswith('LOG#2026-11-26T09:00:00.000000+00:00#')
         assert put == {'Put': {'TableName': 'test-agents', 'ConditionExpression': 'attribute_not_exists(sk)',
-                               'Item': {'pk': f'AGENT#{self.AGENT}', 'sk': log['sk'],
+                               'Item': {'pk': f'AUDIT#agent#{self.AGENT}', 'sk': log['sk'],
                                         'event': 'paused' if paused else 'resumed', 'by': 'sub-ada',
-                                        'username': 'ada', 'at': self.STAMP, 'via': 'route'}}}
+                                        'at': self.STAMP, 'via': 'route'}}}
 
     def test_a_saved_revision(self):
         table = self._table()
@@ -459,7 +465,7 @@ class TestTheRegistryOfWorkspacesWithAnAgentOn:
             with patch.object(agents_on, 'mark_on', side_effect=failing), pytest.raises(ServiceError):
                 store.set_paused(env.agents, agent['agent_id'], False, by='s', username='s', now=NOW, workspace=A)
             assert _found(store.get_agent(env.agents, agent['agent_id'], workspace=A)).get('paused') is True
-            partition = store.agent_key(agent['agent_id'], workspace=A)['pk']
+            partition = store.agent_history_partition(agent['agent_id'], A)
             history = env.agents.query(KeyConditionExpression='pk = :p AND begins_with(sk, :log)',
                                        ExpressionAttributeValues={':p': partition, ':log': 'LOG#'})['Items']
             assert [row['event'] for row in history] == ['paused']

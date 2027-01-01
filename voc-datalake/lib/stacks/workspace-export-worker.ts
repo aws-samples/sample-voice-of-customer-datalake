@@ -41,8 +41,8 @@
  *     read under voc-aggregates' grant above;
  *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*`, (W6c) `RUN#*` (a
  *     run's journal) and `WORKFLOW#*` partitions and (3g3-c) its `SETTINGS#engineering` and
- *     `SETTINGS#engineering_setup` and (8.00.00, stream A3) their history's `AUDIT#engineering#settings#*`, on the
- *     table; no write, no index (lambda/jobs/workspace_export/agents.py); and
+ *     `SETTINGS#engineering_setup` and (8.00.00, stream A3) their history's `AUDIT#engineering#settings#*` and
+ *     (stream A4) an agent's pause history's `AUDIT#agent#*`, on the table; no write, no index (lambda/jobs/workspace_export/agents.py); and
  *     (W6b, 7.617.00) GetItem and Query of `PLAN#*`, every plan's rows, outside every workspace's partitions: the code reads a plan's rows only once its
  *     META names the export's workspace (lambda/shared/plans_store.py `workspace_plan`, the hard delete's check too);
  *     since 8.00.00 (review cdk-08 #2) also of any one workspace id's `WS#{id}#PLAN#*`, where its plans are keyed
@@ -179,14 +179,15 @@ export const PARTICIPANT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#SETTINGS`, `W
  * registry of its agents' and workflows' partitions, each agent's (with its runs) and each workflow's, (W6c,
  * 7.617.00) each run's journal (`#RUN#*`), (3g3-c) the engineering agents' two settings partitions and (8.00.00,
  * stream A3) their history's audit partitions (ws_repo.py `engineering_settings_history_pk`; one pattern, the role's
- * inline policy being near the size CDK splits it at). Never the
+ * inline policy being near the size CDK splits it at), and (stream A4) each agent's pause and resume history's audit
+ * partition (`agent_history_pk`: `#AUDIT#agent#*`). Never the
  * deployment's rows (`AGENT#`, `WORKFLOW#`, `RUN#`, the engineering agents') or the listing index; the plans
  * (`PLAN#*`) have a statement of their own.
  */
 export const AGENT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#AGENT_REGISTRY`,
   `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`, `WS#${WORKSPACE_ID_PATTERN}#RUN#*`, `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`,
   `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`, `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering_setup`,
-  `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#settings#*`];
+  `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#settings#*`, `WS#${WORKSPACE_ID_PATTERN}#AUDIT#agent#*`];
 /** A workspace's two control-plane partitions in voc-workspaces (lambda/shared/ws_repo.py `control_query`). */
 export const CONTROL_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`, `AUDIT#WS#${WORKSPACE_ID_PATTERN}`];
 /** What the job does to the objects under a workspace's exports. */

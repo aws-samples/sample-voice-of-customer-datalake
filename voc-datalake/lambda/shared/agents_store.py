@@ -13,7 +13,9 @@ Rows (``voc-agents``, ``pk``/``sk`` + ``gsi1`` on ``gsi1pk``/``gsi1sk``):
 - run        ``AGENT#{agent_id}`` / ``RUN#{run_id}``; ``gsi1pk=RUNS_ACTIVE`` while
              ``queued``/``running``
 - run event  ``RUN#{run_id}`` / ``EVT#{seq:08d}``
-- agent log  ``AGENT#{agent_id}`` / ``LOG#{at}#{n}``: a pause or a resume (7.52.00, ``set_paused``), create-only
+- agent log  ``AUDIT#agent#{agent_id}`` / ``LOG#{at}#{n}``: a pause or a resume (7.52.00, ``set_paused``), create-only,
+             the person by their sub alone (since 8.00.00, stream A4: an audit partition the audit-row guard covers;
+             the rows written before, which also carry the person's username, stay at ``AGENT#{agent_id}`` / ``LOG#…``)
 
 In a workspace (7.80.00, docs/multi-workspace.md, the project plan 3g3-a) the same rows are that workspace's own:
 every key above starts ``WS#{ws}#`` (shared/ws_repo.py ``agent_pk``, ``workflow_pk``, ``agent_run_pk``, the listing
@@ -85,6 +87,7 @@ from shared.ws_repo import (
     PARTITION_ATTRIBUTES,
     OutOfScopeError,
     WorkspaceScope,
+    agent_history_pk,
     agent_pk,
     agent_registry_pk,
     agent_run_pk,
@@ -240,6 +243,16 @@ def is_run_id(value: object) -> bool:
 def _agent_partition(agent_id: str, workspace: WorkspaceScope | None) -> str:
     """The agent's partition: ``AGENT#{id}``, or the workspace's (shared/ws_repo.py ``agent_pk``)."""
     return f'AGENT#{agent_id}' if workspace is None else agent_pk(workspace, agent_id)
+
+
+def agent_history_partition(agent_id: str, workspace: WorkspaceScope | None) -> str:
+    """(8.00.00, stream A4) The agent's pause and resume history's audit partition: ``AUDIT#agent#{id}``, or the
+    workspace's (shared/ws_repo.py ``agent_history_pk``)."""
+    if workspace is not None:
+        return agent_history_pk(workspace, agent_id)
+    if not AGENT_ID_RE.fullmatch(agent_id):
+        raise ValueError('not an agent id')
+    return f'AUDIT#agent#{agent_id}'
 
 
 def _workflow_partition(workflow_id: str, workspace: WorkspaceScope | None) -> str:
@@ -971,9 +984,12 @@ def agent_view(item: Mapping[str, Any], now: datetime | None = None) -> dict[str
 # --------------------------------------------------------------------------
 # Paused (7.52.00): an automation that is on, held by an administrator. The heartbeat starts no run of it (no
 # schedule, no new reviews, no threshold, no issue) until someone resumes it; Run now still runs it. Each change is
-# written with a create-only history row in the agent's partition, ``LOG#<at>#<n>`` (D1, D4: who, when, what), in the
-# same transaction. Only an automation that is on is paused, and turning it off ends its pause (logged as resumed,
-# ``via: disabled``), so a paused agent is always an enabled one.
+# written with a create-only history row, ``LOG#<at>#<n>`` (D1, D4: who, when, what), in the same transaction: since
+# 8.00.00 (stream A4) in the agent's own audit partition (``agent_history_partition``, under the audit-row guard),
+# naming the person by their sub alone (a view resolves the name when it reads it, shared/person_names.py), so an
+# erasure has nothing in it to rewrite; the rows written before stay in the agent's partition with their username,
+# which the erasure still rewrites there (jobs/retention/person_fields.py). Only an automation that is on is paused,
+# and turning it off ends its pause (logged as resumed, ``via: disabled``), so a paused agent is always an enabled one.
 # --------------------------------------------------------------------------
 
 NOT_ON: Final = 'only an automation that is on is paused: this one is off'
@@ -982,8 +998,8 @@ PAUSE_MOVED: Final = 'the automation changed since you read it: read it again'
 
 def agent_log_key(agent_id: str, at: datetime, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A create-only history row of the agent (``LOG#<at, to the microsecond>#<n>``: in the order they were made, and
-    two changes at one instant never share a key), in the agent's own partition."""
-    return {'pk': _agent_partition(agent_id, workspace),
+    two changes at one instant never share a key), in the agent's history partition (``agent_history_partition``)."""
+    return {'pk': agent_history_partition(agent_id, workspace),
             'sk': f'LOG#{at.astimezone(UTC).isoformat(timespec="microseconds")}#{secrets.token_hex(4)}'}
 
 
@@ -1015,7 +1031,7 @@ def set_paused(table: Any, agent_id: str, paused: bool, *, by: str, username: st
             'ConditionExpression': 'attribute_exists(pk) AND paused = :true',
             'ExpressionAttributeValues': {**values, ':false': False}}
     log = {**agent_log_key(agent_id, now, workspace=workspace), 'event': 'paused' if paused else 'resumed', 'by': by,
-           'username': username, 'at': stamp, 'via': via}
+           'at': stamp, 'via': via}
     try:
         _transact(table, [
             {'Update': {'Key': agent_key(agent_id, workspace=workspace), **change}},

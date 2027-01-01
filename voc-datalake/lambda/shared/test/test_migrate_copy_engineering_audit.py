@@ -58,7 +58,7 @@ def deployment(script):
 
 def test_the_step_is_registered_and_m1_places_the_engineering_audit_trails_as_moving(script):
     families = script.m1.families
-    assert script.COPY_STEPS[STEP] == (AGENTS, (FAMILY,))
+    assert script.COPY_STEPS[STEP] == (AGENTS, (FAMILY, 'agent_audit'))   # (stream A4: the agents' pause history)
     for row in (*AUDIT, *OLD_HISTORY):
         form = families.classify(AGENTS, row['pk'], row['sk'])
         assert (form.family, form.kind, form.personal) == (FAMILY, families.MOVES, True)

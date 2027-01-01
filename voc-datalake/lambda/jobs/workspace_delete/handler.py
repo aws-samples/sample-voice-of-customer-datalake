@@ -198,7 +198,8 @@ KEPT: Final = {
     'agents_audit': ("WS#{ws}#AUDIT#engineering in voc-agents (its engineering writes' audit) and, since 8.00.00, "
                      "WS#{ws}#AUDIT#engineering#connections (its repository connections' audit: who changed what and "
                      'when, never a credential) and WS#{ws}#AUDIT#engineering#settings#… (its engineering settings\' '
-                     'history), for good'),
+                     'history) and WS#{ws}#AUDIT#agent#… (its agents\' pause and resume history: who by their id, '
+                     'when, what), for good'),
     'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
                  'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',

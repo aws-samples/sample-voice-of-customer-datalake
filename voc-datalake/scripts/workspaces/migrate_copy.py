@@ -19,7 +19,8 @@ morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIE
 ``WS#{d}#SETTINGS#engineering``, and since stream A4 the setup guide's progress into its
 ``WS#{d}#SETTINGS#engineering_setup``, each registry row first), ``engineering-audit`` (8.00.00, stream A3: the
 deployment's engineering audit trails in voc-agents, and since stream A4 the settings' history from before 8.00.00,
-into default's ``WS#{d}#AUDIT#engineering…``, the originals kept),
+into default's ``WS#{d}#AUDIT#engineering…``, and the agents' pause and resume history since 8.00.00 into default's
+``WS#{d}#AUDIT#agent#…``, the originals kept),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
 ``objects`` step's walk, ``ENGINEERING_PLAN``; the rules are migration_engineering_objects.py), ``projects`` and
 ``project_links`` (the projects' wave, P1: each row's project
@@ -1851,8 +1852,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # the deployment's for good. (Stream A4) Also the settings' history written before 8.00.00 in the setting's own
     # partitions (``SETTINGS#engineering`` and ``SETTINGS#engineering_setup`` / ``LOG#…``), each row into default's
     # history partition (``WS#{d}#AUDIT#engineering#settings#<which>``, migration_copy.py ``REKEYED``), its sort key as
-    # it is.
-    'engineering-audit': ('voc-agents', ('engineering_audit',)),
+    # it is. And the agents' pause and resume history written since 8.00.00 (``AUDIT#agent#<id>``, family
+    # ``agent_audit``) as default's ``WS#{d}#AUDIT#agent#<id>``, the same way, where default's export reads it beside
+    # the history written before, which moves with its agent (``agents``).
+    'engineering-audit': ('voc-agents', ('engineering_audit', 'agent_audit')),
     # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
     # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
@@ -3986,6 +3989,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     # (stream A3) the engineering audit trails: create-only, no role may remove one (the audit-row guard), so a gone
     # source is a hand edit
     'engineering_audit': GONE_STOP,
+    'agent_audit': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
     # lose their source by design (voc-lead, 01:18 (a)): a breaker that closes deletes its CIRCUIT# row

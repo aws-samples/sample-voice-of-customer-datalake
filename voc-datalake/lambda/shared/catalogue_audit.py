@@ -68,6 +68,8 @@ ELSEWHERE: Final[dict[str, str]] = {
     # (8.00.00, stream A3) the engineering settings' history since (shared/engineering_settings_rows.py history_put)
     'AUDIT#engineering#settings#engineering': 'voc-agents',
     'AUDIT#engineering#settings#engineering_setup': 'voc-agents',
+    # (8.00.00, stream A4) an agent's pause and resume history since (shared/agents_store.py agent_history_partition)
+    'AUDIT#agent#{agent}': 'voc-agents',
     'AUDIT#tombstone#participant': 'voc-participants',
     'AUDIT#migration_unsubscribe': 'voc-participants',
     'AUDIT#tombstone#agent_memory_person': 'voc-engineering',

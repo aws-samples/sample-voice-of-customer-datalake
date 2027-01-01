@@ -159,7 +159,9 @@ describe('the voc-workspace-export job', () => {
       `WS#${ONE_WORKSPACE}#RUN#*`, `WS#${ONE_WORKSPACE}#WORKFLOW#*`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering`,
       `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
       // (8.00.00, stream A3) the settings' history since, in their audit partitions (never the engineering audit itself)
-      `WS#${ONE_WORKSPACE}#AUDIT#engineering#settings#*`]);
+      `WS#${ONE_WORKSPACE}#AUDIT#engineering#settings#*`,
+      // (stream A4) and each agent's pause and resume history since, in its audit partition
+      `WS#${ONE_WORKSPACE}#AUDIT#agent#*`]);
     // (W6c) its runs' journals too; never the deployment's agents, workflows or engineering rows, nor the listing
     // index; and (W6b)
     // the plans, PLAN#* and (8.00.00, review cdk-08 #2) one workspace id's WS#{id}#PLAN#*, read only (the code reads a

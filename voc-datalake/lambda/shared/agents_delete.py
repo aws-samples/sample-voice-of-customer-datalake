@@ -20,7 +20,9 @@ shared/agents_gate.py ``require_agents_admin``) deletes an ARCHIVED one of that 
 3. then its rows, every one through the workspace layer (shared/ws_repo.py ``ws_table``, which refuses a key
    outside the workspace): an agent's runs' journals (``WS#{ws}#RUN#{run}``: events and the crew's messages), its own
    partition but its ``META`` (its runs' rows, its pause history), and its ``META`` last, conditional on its still
-   being archived with no run lock; a workflow's revisions, then its ``CURRENT`` row last, conditional on its still
+   being archived with no run lock (its pause history written since 8.00.00, stream A4, is in an audit partition of
+   its own, ``WS#{ws}#AUDIT#agent#{id}``, the person by their sub alone: kept, as every audit row, which no role may
+   delete); a workflow's revisions, then its ``CURRENT`` row last, conditional on its still
    being archived. A delete stopped part way (a timeout, a throttle) leaves the agent or workflow there, archived, to
    delete again, recorded again;
 4. its rows in the workspace's registry (``WS#{ws}#AGENT_REGISTRY``: ``AGENT#{id}``, each ``RUN#{run}``,

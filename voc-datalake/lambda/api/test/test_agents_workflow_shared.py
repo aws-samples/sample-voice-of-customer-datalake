@@ -34,7 +34,9 @@ def _save(lambda_context: Any, workflow: dict, **body: Any) -> tuple[int, dict]:
 
 
 def _log(env: AgentsEnv, agent_id: str) -> list[dict[str, Any]]:
-    found = env.agents.query(KeyConditionExpression=Key('pk').eq(f'AGENT#{agent_id}') & Key('sk').begins_with('LOG#'))
+    """The agent's pause and resume history (since 8.00.00, stream A4, in its audit partition)."""
+    found = env.agents.query(KeyConditionExpression=Key('pk').eq(f'AUDIT#agent#{agent_id}')
+                             & Key('sk').begins_with('LOG#'))
     return sorted(found['Items'], key=lambda row: row['sk'])
 
 
@@ -177,8 +179,10 @@ def test_an_automation_that_is_on_is_paused_and_resumed_with_its_history(lambda_
     status, resumed = _call(lambda_context, 'POST', f'{path}/resume')
     assert (status, resumed['agent']['paused'], resumed['agent']['paused_at']) == (200, False, None)
     assert _call(lambda_context, 'POST', f'{path}/resume')[0] == 200
-    assert [(row['event'], row['username'], row['via']) for row in _log(env, agent['agent_id'])] == [
-        ('paused', 'alice', 'route'), ('resumed', 'alice', 'route')]
+    history = _log(env, agent['agent_id'])
+    # (stream A4) the person by their sub alone: a view resolves the name when it reads it
+    assert [(row['event'], row['via']) for row in history] == [('paused', 'route'), ('resumed', 'route')]
+    assert all(row['by'] == history[0]['by'] and row['by'] != 'alice' and 'username' not in row for row in history)
 
 
 def test_only_an_automation_that_is_on_is_paused_and_turning_it_off_ends_the_pause(lambda_context: Any,
