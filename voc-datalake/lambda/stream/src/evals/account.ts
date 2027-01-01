@@ -124,6 +124,9 @@ export const ACCOUNT: readonly AccountRoute[] = [
     'GET /projects/:id/**': NONE,
     'POST /projects/:id/chat-context': NONE,
     'POST /projects/:id/personas/evidence-pack': NONE,
+    // (8.00.00, Q6) update_document's quote check before its card (the account holds no project: not found, so the
+    // card is refused as production refuses it; a case's own project answers it, accountFor).
+    'POST /projects/:id/documents/:document_id/quote-check': NONE,
     'GET /projects/:id': NONE,
     'GET /agents': { items: [], count: 0 },
     'GET /agents/:id/**': NONE,
@@ -189,18 +192,39 @@ function reviewAnswers(rows: readonly Record<string, unknown>[]): Record<string,
   };
 }
 
+/** The projects a case holds itself: each `<id>` a route of its own names under `/projects/<id>` (the account holds
+ *  none: the module docstring's limit). */
+function caseProjects(evalCase: EvalCase): Set<string> {
+  return new Set(Object.keys(evalCase.fixtures.routes).flatMap((key) => /^[A-Z]+ \/projects\/([^/]+)/.exec(key)?.[1] ?? []));
+}
+
+/** A text `POST …/quote-check` sends (quote-check.ts `checkedDocumentText`), or undefined. */
+function draftOf(call: ApiCall): string | undefined {
+  const body: unknown = call.body;
+  if (typeof body !== 'object' || body === null || !('content' in body)) return undefined;
+  return typeof body.content === 'string' ? body.content : undefined;
+}
+
 /**
- * The account for one case: its reviews are the account's feedback, so the list, an item by id, the summary and the
- * sources, categories, sentiment and personas breakdowns agree with what its feedback search finds, counted over the
- * call's `source` filter, the feedback list too (a case with none: the quiet account as it is). Its limits:
- * `/feedback/entities` stays empty (account.test.ts's accepted verdicts pin it so), the summary's daily series stays
- * empty (the reviews carry no date), and the channel, tag, dimension, category, subcategory, sentiment, usefulness,
- * rating and urgent filters are not applied (the reviews carry none of those fields: the handler would count none of
- * them under such a filter, or all of them under `category=other`).
+ * (8.00.00, Q6) update_document's quote check (lambda/api/projects.py `check_document_text`) of a case's own project's
+ * document, so its card is built from the route's answer as in production: `{success, content, quotes}` with the
+ * draft as the text. Its limit: the harness does not run the server's check (the reviews a case's document lists are
+ * unknown to the account), so a quotation stays as the model wrote it, as a check that finds nothing to cite or mark
+ * leaves it. Another project's is not found, as the account answers it.
  */
-export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
-  const rows = feedbackRows(evalCase);
-  if (rows.length === 0) return ACCOUNT;
+function quoteCheckOf(projects: ReadonlySet<string>): AccountRoute {
+  return {
+    route: 'POST /projects/:id/documents/:document_id/quote-check',
+    respond: (call: ApiCall): unknown => {
+      const draft = draftOf(call);
+      return projects.has(call.path.split('/')[2] ?? '') && draft !== undefined
+        ? { success: true, content: draft, quotes: null } : notFound();
+    },
+  };
+}
+
+/** The routes a case's reviews answer (accountFor). */
+function reviewRoutes(rows: readonly Record<string, unknown>[]): AccountRoute[] {
   // A review by its id; any other `/feedback/<x>` (urgent, access, an id it does not hold) as the account answers it.
   const byId = (call: ApiCall): unknown => rows.find((row) => call.path === `/feedback/${String(row.feedback_id)}`)
     ?? accountAnswer(ACCOUNT, call)?.answer;
@@ -216,6 +240,26 @@ export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
     } },
     { route: 'GET /feedback/:id', respond: byId },
     ...['summary', 'sources', 'categories', 'sentiment', 'personas'].map((name): AccountRoute => ({ route: `GET /metrics/${name}`, respond: metric })),
+  ];
+}
+
+/**
+ * The account for one case: its reviews are the account's feedback, so the list, an item by id, the summary and the
+ * sources, categories, sentiment and personas breakdowns agree with what its feedback search finds, counted over the
+ * call's `source` filter, the feedback list too (a case with none: the quiet account as it is). Its limits:
+ * `/feedback/entities` stays empty (account.test.ts's accepted verdicts pin it so), the summary's daily series stays
+ * empty (the reviews carry no date), and the channel, tag, dimension, category, subcategory, sentiment, usefulness,
+ * rating and urgent filters are not applied (the reviews carry none of those fields: the handler would count none of
+ * them under such a filter, or all of them under `category=other`). (8.00.00, Q6) A case that holds a project
+ * (`caseProjects`) also gets its documents' quote check (`quoteCheckOf`).
+ */
+export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
+  const rows = feedbackRows(evalCase);
+  const projects = caseProjects(evalCase);
+  if (rows.length === 0 && projects.size === 0) return ACCOUNT;
+  return [
+    ...(projects.size === 0 ? [] : [quoteCheckOf(projects)]),
+    ...(rows.length === 0 ? [] : reviewRoutes(rows)),
     ...ACCOUNT,
   ];
 }
