@@ -1069,8 +1069,14 @@ def test_the_stream_consumers_decide_with_the_one_rule():
     ttl_audit = cdk['lib/stacks/projects-ttl-audit.ts']
     assert 'retriedStreamSource(props.projectsTable, failures, TTL_REMOVALS_ONLY)' in ttl_audit
     assert "eventName: lambda.FilterRule.isEqual('REMOVE')" in ttl_audit
+    # A raw mapping is allowed only for an SQS queue, never a table's stream: (8.00.00, decision #10) the PII rewrite
+    # queue's mapping is raw so it can wait for voc-retention's read policy (lib/stacks/retention-rewrite-queue.ts).
+    sqs_only = {'lib/stacks/retention-rewrite-queue.ts'}
     assert [name for name, text in cdk.items()
-            if any(word in text for word in ('EventSourceMapping', 'aws-pipes', 'CfnPipe'))] == []
+            if any(word in text for word in ('EventSourceMapping', 'aws-pipes', 'CfnPipe')) and name not in sqs_only] == []
+    for name in sqs_only:
+        assert 'EventSourceMapping' in cdk[name]
+        assert not any(word in cdk[name] for word in ('tableStreamArn', 'StreamViewType', 'DynamoEventSource', 'aws-pipes'))
 
 
 def test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule(script, monkeypatch):
