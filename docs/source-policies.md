@@ -1319,7 +1319,9 @@ How it works:
   index for every conversation saved since its last pass (the first pass: all of them), and indexes once the memories
   written before 8.00.00 (each scope's status index, a memory's sources read back) and stamps the chat-page records
   saved before 8.00.00 with their `kind` (a keys-only Scan, once; the chat API stores the kind since), so they join
-  the index. A deployment's erasure reaches every workspace's copies (each in its own workspace's index, as it deletes
+  the index. The same phase gives each assistant conversation saved before 8.00.00 its `scope_kind` (one conditional
+  UpdateItem of that attribute alone, from its partition: `lambda/jobs/retention/scope_kinds.py`), the leadership
+  view's per-scope index key ([leadership-view.md](leadership-view.md)); it reads no message and writes nothing else. A deployment's erasure reaches every workspace's copies (each in its own workspace's index, as it deletes
   that workspace's items); a workspace's own erasure, its own alone (D8). A workspace's own erasure (8.00.00) runs
   the `review_citations` phase first in its own scope only: its list of conversation owners (`WS#{ws}#CONVERSANTS`),
   then each owner's conversations there saved since the deployment's last pass began, and (until the deployment's

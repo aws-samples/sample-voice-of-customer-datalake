@@ -14,7 +14,8 @@
  * - voc-retention (`grantReviewCopiesAccess`, a customer-managed policy of its own, reads and updates that delete
  *   nothing): voc-conversations' kind index Queried for keys (the `assistant` and `chat` partitions), each
  *   conversation read by key and rewritten of only the fields that may hold a review (`CONVERSATION_FIELDS`, with no
- *   returned values), a chat record's `kind` stamped, and the one keys-only Scan that finds the records with none;
+ *   returned values), a chat record's `kind` stamped, (8.00.00, decision #4) an assistant conversation's `scope_kind`
+ *   stamped (scope_kinds.py), and the one keys-only Scan that finds the records with no kind;
  *   voc-memory's status index Queried for keys, each memory and session cursor read by key of the fields the walk
  *   needs, and a memory rewritten of its words, its embedding's removal and its marks only. Every partition held to
  *   the deployment's and one workspace id's forms. (8.00.00, G98) A workspace's own erasure indexes its own
@@ -56,6 +57,10 @@ const CONVERSATION_PARTITIONS = ['USER#*', `${ONE_WORKSPACE}USER#*`];
 /** lambda/shared/review_copies.py `CONVERSATION_FIELDS`, beside the key and the guard (`updated_at`). */
 export const CONVERSATION_FIELDS = ['messages_json', 'messages', 'title', 'page_json'] as const;
 const MARK = 'erased_evidence';
+/** (8.00.00, decision #4) An assistant conversation's kind in its scope (lambda/shared/conversations.py `SCOPE_KIND`),
+ *  the key of the table's `gsi2-by-scope-kind-updated-at`: the walk stamps it on the conversations saved before
+ *  (lambda/jobs/retention/scope_kinds.py). */
+export const SCOPE_KIND = 'scope_kind';
 /** The memories and the session cursors (lambda/shared/memory_store.py: `MEM#…`, `MEMCURSOR`). */
 const MEMORY_ROW_PARTITIONS = ['MEM#*', `${ONE_WORKSPACE}MEM#*`];
 const MEMORY_PARTITIONS = [...MEMORY_ROW_PARTITIONS, 'MEMCURSOR', `${ONE_WORKSPACE}MEMCURSOR`];
@@ -142,14 +147,14 @@ export function grantReviewCopiesAccess(worker: Construct, role: iam.Role, table
         'QueryOwnerConversationsUpdated'),
       keyedRead(conversationsTable, CONVERSATION_PARTITIONS, conversationRead),
       keyScopedWriteStatement(conversationsTable, ['UpdateItem'], CONVERSATION_PARTITIONS,
-        [...conversationRead, 'kind'], { noReturnValues: true }),
+        [...conversationRead, 'kind', SCOPE_KIND], { noReturnValues: true }),
       new iam.PolicyStatement({
         sid: 'ScanChatRecordKeys',
         actions: ['dynamodb:Scan'],
         resources: [conversationsTable.tableArn],
         conditions: {
           // The table's keys and its index's (DynamoDB counts them all in `dynamodb:Attributes`), nothing else.
-          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'kind', 'updated_at'] },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'kind', 'updated_at', SCOPE_KIND] },
           StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         },
       }),

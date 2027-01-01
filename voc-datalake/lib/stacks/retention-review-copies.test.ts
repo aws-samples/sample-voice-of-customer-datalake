@@ -16,7 +16,7 @@ import { IamPolicySchema, roleStatements, statementActions } from '../test-suppo
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { CONVERSATION_FIELDS, CONVERSATION_KINDS, MEMCITE_PARTITIONS } from './retention-review-copies';
+import { CONVERSATION_FIELDS, CONVERSATION_KINDS, MEMCITE_PARTITIONS, SCOPE_KIND } from './retention-review-copies';
 
 let template: Template;
 beforeAll(() => {
@@ -55,7 +55,15 @@ describe('the citation index of the conversations and memories', () => {
   it('holds every one of them to its partitions, or (the chat records\' Scan) to the keys alone', () => {
     const conditions = reviewCopiesPolicy().map((statement) => JSON.stringify(statement.Condition));
     expect(conditions.every((condition) => condition.includes('dynamodb:LeadingKeys')
-      || condition.includes('"dynamodb:Attributes":["pk","sk","kind","updated_at"]'))).toBe(true);
+      || condition.includes('"dynamodb:Attributes":["pk","sk","kind","updated_at","scope_kind"]'))).toBe(true);
+  });
+
+  it('(8.00.00, decision #4) lets the walk stamp an assistant conversation\'s scope_kind (jobs/retention/scope_kinds.py)', () => {
+    expect(SCOPE_KIND).toBe(sourceStringConstant('SCOPE_KIND', 'lambda', 'shared', 'conversations.py'));
+    const updates = reviewCopiesPolicy().filter((statement) => statementActions(statement).includes('dynamodb:UpdateItem')
+      && JSON.stringify(statement.Condition).includes('USER#*'));
+    expect(updates).toHaveLength(1);
+    expect(JSON.stringify(updates[0]?.Condition)).toContain(`"${SCOPE_KIND}"`);
   });
 
   it('lets the memory extractor put index rows and read the marks in MEMCITE alone, and delete nowhere there', () => {

@@ -429,6 +429,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (8.00.00, W7b item 6) the citation walk's Query of voc-conversations' kind index, which spans every scope by
     # design (keys only): each conversation found is then read and indexed through its own scope's view.
     'lambda/jobs/retention/review_backfill.py': (3, {'ingest_table(None)': 1}),
+    # (8.00.00, decision #4) the scope kinds walk's Query of the same kind index (keys only), every scope's by design:
+    # each conversation found is then stamped through its own scope's view (scope_kinds.py ``_stamp``).
+    'lambda/jobs/retention/scope_kinds.py': (3, {'ingest_table(None)': 1}),
     # 8.00.00 (G66, G67): an email's copies rows of its sender address, a batch read on the scope's view
     # (table_view: WorkspaceTable checks each key in a workspace; DeploymentTable the deployment's own).
     'lambda/jobs/retention/email_copies.py': (3, {'batch': 1}),

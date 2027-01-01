@@ -11,6 +11,9 @@ read (``step_no``), so two runners never move it back:
    ``SPECIFIC_ATTRIBUTES``, filtered on ``kind`` absent and a ``CONV#`` sort key) finds them and each is stamped
    ``kind: chat`` (shared/conversations.py ``CHAT_KIND``; its one UpdateItem, only while it still has none). The chat
    API stores the kind of every record it saves since (api/chat_handler.py). The only Scan; the erasure never Scans;
+   then (8.00.00, decision #4) ``scope_kinds``, until done: each assistant conversation saved before 8.00.00 given its
+   ``scope_kind``, the leadership view's per-scope index key (scope_kinds.py: passes of the kind index, one page a
+   step; a pass that may not begin yet holds nothing up);
 2. ``conversations``, always: for each kind (``CONVERSATION_KINDS``) a pass over the index from where the last pass
    began (``after``, less ``SKEW`` for the writers' clocks and the index's lag), one Query page a step: each
    conversation updated since is read by key (strongly consistent), its cited reviews indexed in its own scope
@@ -53,7 +56,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import memory_sources
+from jobs.retention import memory_sources, scope_kinds
 from jobs.retention.brief_backfill import GENERATION
 from jobs.retention.members import STORE_MEMBERS
 from shared import review_citations as citations
@@ -278,6 +281,10 @@ def step(tables: Mapping[str, Any], cursor: Mapping[str, Any] | None, clock: Clo
     if not state.get('chat_kinds_done'):
         following = _stamp_page(conversations, checked_key(state.get('chat_kinds_from')))
         _save(aggregates, state, {'chat_kinds_from': following, 'chat_kinds_done': following is None})
+        return here
+    scoped = scope_kinds.page(conversations, state, now)
+    if scoped is not None:
+        _save(aggregates, state, scoped)
         return here
     for kind in CONVERSATION_KINDS:
         kind_here = _kind_state(state, kind)

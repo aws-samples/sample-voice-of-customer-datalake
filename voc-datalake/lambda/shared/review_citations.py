@@ -61,6 +61,9 @@ MARK_FIELDS: Final = ('job_id', 'mode')
 #: voc-retention's walk that keeps the index (jobs/retention/review_backfill.py): where it is, and its step counter.
 WALK_STATE_KEY: Final = {'pk': 'CITEINDEX', 'sk': 'review_copies'}
 WALK_STEP_NO: Final = 'step_no'
+#: (8.00.00, decision #4) On the walk's row, when it gave every assistant conversation its ``scope_kind``
+#: (jobs/retention/scope_kinds.py): the one attribute the leadership view's rollup reads of it (``scope_kinds_done``).
+WALK_SCOPE_KINDS_DONE: Final = 'scope_kinds_done_at'
 #: An artifact's ``erased_evidence`` (as every lineage mark: jobs/retention/runs.py ``MARK_FIELD``).
 MARK_FIELD: Final = ERASED_FIELD
 
@@ -210,3 +213,13 @@ def evidence_mark(previous: object, removed: int, mark: Mapping[str, Any]) -> di
     before = previous.get('count') if isinstance(previous, Mapping) else 0
     named = {name: mark[name] for name in MARK_FIELDS if isinstance(mark.get(name), str)}
     return {'count': int(before or 0) + removed, **named, 'at': now_iso()}
+
+
+def scope_kinds_done(aggregates: Any) -> bool:
+    """Whether every assistant conversation carries its ``scope_kind`` (the walk's mark, ``WALK_SCOPE_KINDS_DONE``):
+    from then on a scope's conversations are counted on ``gsi2-by-scope-kind-updated-at`` (jobs/adoption_rollup/
+    handler.py). Reads that one attribute of the walk's row, nothing else (the row's cursors hold conversation keys)."""
+    item = aggregates.get_item(Key=dict(WALK_STATE_KEY), ProjectionExpression='#d',
+                               ExpressionAttributeNames={'#d': WALK_SCOPE_KINDS_DONE}).get('Item')
+    done = item.get(WALK_SCOPE_KINDS_DONE) if isinstance(item, Mapping) else None
+    return isinstance(done, str) and bool(done)
