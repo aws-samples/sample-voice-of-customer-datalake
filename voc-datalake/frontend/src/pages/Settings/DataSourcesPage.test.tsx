@@ -71,6 +71,8 @@ const CARD_REQUESTS = new Set([
 ])
 /** The schedule switch is the deployment's wherever it is pressed (api/client.ts enableSource, disableSource). */
 const DEPLOYMENT_ONLY = new Set([`PUT /sources/${ISSUES}/enable`, `PUT /sources/${ISSUES}/disable`])
+/** The caller's role in the current workspace (workspace/useScopeAdmin.ts): the app's own read, not the card's. */
+const ROLE_READ = 'GET /me/workspaces/current'
 
 interface Sent { readonly request: string; readonly workspace: string | undefined }
 
@@ -84,7 +86,7 @@ function sent(): Sent[] {
   return fetchMock().mock.calls.map((call: unknown[], index) => ({
     request: `${methodOf(call[1])} ${new URL(requestUrl(index)).pathname}`,
     workspace: requestHeaders(index)['X-Workspace-Id'],
-  }))
+  })).filter((s) => s.request !== ROLE_READ)
 }
 
 beforeEach(() => {
