@@ -813,8 +813,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/budget_holds.py': (3, {'meta.client': 2, 'transact': 2}),
     # 8.00.00 (G250, Y10): the dependency cache's content-addressed objects, create-only, in the run cache bucket.
     'lambda/engineering/connectors/deps_store.py': (3, {'put_object': 2}),
-    # 8.00.00 (G249, Y9): a benchmark's scorecard, create-only, under the agent's own _bench keys.
-    'lambda/engineering/runtime/harness/benchmark_cmd.py': (3, {'put_object': 1}),
+    # 8.00.00 (G249, Y9): a benchmark's scorecard, create-only, under the agent's own _bench keys. +1 (decision #13):
+    # its running token count, create-only objects beside the scorecard (benchmark/case_budget.py `running_prefix`:
+    # `<result stem>-tokens/<n>.json`), the same bucket and the request's own result key, so the same agent keys.
+    'lambda/engineering/runtime/harness/benchmark_cmd.py': (3, {'put_object': 2}),
     # 8.00.00 (G261): a run's raised caps and their audit row in one transaction (voc-engineering, the run's scope).
     'lambda/engineering/runtime/run_caps_raise.py': (3, {'meta.client': 1, 'transact': 1}),
     # 8.00.00 (S4d): a recount's stored rows read in one batch in the scope it recounts (ingest_tables.table_view: the
