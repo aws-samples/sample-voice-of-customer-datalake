@@ -181,10 +181,10 @@ import { Construct } from 'constructs';
 import {
   cacheVersionBumpStatement, RADAR_VERSION_PARTITION, WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
-import { otherWritersDenyStatements } from './engineering-runtime-grants';
+import { triageAndListingDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
-import { grantKnowledgePacks, grantSetupGuideNames } from './retention-engineering-knowledge';
+import { grantAdministratorRows, grantKnowledgePacks } from './retention-engineering-knowledge';
 import { grantEngineeringObjects } from './retention-engineering-objects';
 import { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
 import { createRetentionFunction } from './retention-function';
@@ -868,10 +868,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (8.00.00, review retention-04 #2) A waiting plan step whose write names the erased address, declined, inline.
   grantPlanStepDeclines(role, props.agentsTable);
   // (8.00.00) As every other writer of voc-agents (the people fields' updates in every build, the engineering policy's
-  // with the agents): no write of the hard cap's, the connections' or an issue's trusted triage rows, their writers
-  // being the Agents API and the engineering runtime (lib/stacks/hard-cap-guard.test.ts). Once for the role, here,
-  // where there is room (each of its policies is its alone; a Deny binds wherever it is attached).
-  migration.addStatements(...otherWritersDenyStatements(props.agentsTable));
+  // with the agents): no write of an issue's trusted triage rows or a Kiro key's listings, their writer being the
+  // engineering runtime (lib/stacks/hard-cap-guard.test.ts). Once for the role, here, where there is room (each of its
+  // policies is its alone; a Deny binds wherever it is attached). The hard cap's and the connections' Deny is the
+  // role's own copy, with its one exception (8.00.00, stream R3D): in the Silver pass's policy, below.
+  migration.addStatements(...triageAndListingDenyStatements(props.agentsTable));
   // (7.582.00) The worker's S3 listings, reads only, in a policy of their own, attached to this role alone: its inline
   // policy, which keeps every delete, keeps its margin under CDK's split with the engineering runs' objects' delete.
   const listings = new iam.ManagedPolicy(worker, 'RetentionListingsPolicy', {
@@ -895,9 +896,6 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // 7.84.00 (projects 3g3-b), with the engineering agents only: the engineering runs' and claims' review ids and the
   // agents' memory (grantEngineeringAccess).
   const engineeringPolicy = props.engineering ? grantEngineeringAccess(worker, role, props.engineering) : undefined;
-  // (8.00.00, stream R3D) The setup guide's names of before 8.00.00, with the engineering agents, in the walks' policy
-  // (the engineering policy is near its quota): retention-engineering-knowledge.ts.
-  if (props.engineering) grantSetupGuideNames(walks, props.engineering.agentsTable, engineeringErasurePartitionsOf());
   kmsKey.grantEncryptDecrypt(role);
   // 7.43.00: an erasure by email reads a workspace's product documents (a text upload, its extracted text) to list
   // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.
@@ -962,6 +960,15 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // checked strictly on its own text: Comprehend and, for a `pii_llm` source, the enrichment surface's pinned model, in
   // a policy of their own (retention-silver-pii.ts).
   const silverPass = grantSilverPiiPass(worker, role, props.primaryLanguage);
+  // (8.00.00, stream R3D; TENETS.md D1, D5) The administrators' names and typed reasons on the engineering settings',
+  // the setup guide's and the repository connections' rows, which an erasure by email rewrites in place, and the
+  // role's copy of the hard cap's Deny with that one exception (retention-engineering-knowledge.ts
+  // `grantAdministratorRows`). In the Silver pass's policy, the one of the role's with room: the role is at IAM's ten
+  // managed policies with the engineering agents, and a policy's description or id is never changed (a replaced
+  // policy would be the eleventh while both exist). Without the engineering agents no such row exists, and the role
+  // keeps the Deny alone, as every writer of voc-agents does (hard-cap-guard.test.ts).
+  grantAdministratorRows(silverPass.policy, props.agentsTable,
+    props.engineering ? engineeringErasurePartitionsOf() : undefined);
   // (8.00.00, G66) the email inbox's copies rows and originals (retention-email-copies.ts)
   const emailCopiesEnvironment = grantEmailCopies(role, listings, props.watermarksTable, props.inboundEmailBucketName);
   // Self hand-over before the 15-minute ceiling, by name (a GetAtt on the function from its own role's policy would

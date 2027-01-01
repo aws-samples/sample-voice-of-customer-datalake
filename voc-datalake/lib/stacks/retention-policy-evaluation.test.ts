@@ -467,6 +467,41 @@ const ENGINEERING: readonly Request[] = [
     key: 'WS#default#RUN#01JD0000000000000000000001', attributes: ['pk', 'sk', 'feedback', 'erased_evidence'],
     context: NONE },
   { what: 'the account the address names', action: 'cognito-idp:AdminGetUser', fragment: 'UserPool' },
+  // (8.00.00, stream R3D) The administrators' names and typed texts, through the role's copy of the hard cap's Deny.
+  { what: 'the engineering settings\' rows', action: 'dynamodb:Query', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'by', 'updated_by', 'stored_by', 'by:fixer'], context: SPECIFIC },
+  { what: 'the hard cap\'s setter', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'updated_by'], context: NONE },
+  { what: 'a role\'s model\'s setter in a workspace', action: 'dynamodb:UpdateItem', table: 'Agents',
+    key: `WS#${WS}#SETTINGS#engineering`, attributes: ['pk', 'sk', 'by:fixer'], context: NONE },
+  { what: 'a connection change\'s typed reason', action: 'dynamodb:UpdateItem', table: 'Agents',
+    key: 'CONNECTIONS#default', attributes: ['pk', 'sk', 'note'], context: NONE },
+  { what: 'an attestation\'s names and reason', action: 'dynamodb:UpdateItem', table: 'Agents',
+    key: `CONNECTIONS#${WS}#CI#c1`, attributes: ['pk', 'sk', 'by', 'by_name', 'reason'], context: NONE },
+];
+
+/** (8.00.00, stream R3D) What the worker may not do to the hard cap's and the connections' rows on any build: anything
+ *  but the update of the administrators' names and typed texts, in the scopes' own partitions. */
+const ADMIN_ROWS_REFUSED: readonly Request[] = [
+  { what: 'the hard cap turned off', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'hard_cap'], context: NONE },
+  { what: 'a setter rewritten beside the hard cap', action: 'dynamodb:UpdateItem', table: 'Agents',
+    key: 'SETTINGS#engineering', attributes: ['pk', 'sk', 'updated_by', 'hard_cap'], context: NONE },
+  { what: 'a role\'s model changed', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'model:fixer'], context: NONE },
+  { what: 'the Kiro key\'s listing lock', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'listing'], context: NONE },
+  { what: 'a connection\'s repository', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'CONNECTIONS#default',
+    attributes: ['pk', 'sk', 'repository'], context: NONE },
+  { what: 'an attestation\'s state', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'CONNECTIONS#default#CI#c1',
+    attributes: ['pk', 'sk', 'state'], context: NONE },
+  { what: 'a setter asked back whole', action: 'dynamodb:UpdateItem', table: 'Agents', key: 'SETTINGS#engineering',
+    attributes: ['pk', 'sk', 'updated_by'], context: { 'dynamodb:ReturnValues': 'ALL_OLD' } },
+  { what: 'a name in the GitHub App setup states', action: 'dynamodb:UpdateItem', table: 'Agents',
+    key: 'CONNECTIONS#default#SETUP', attributes: ['pk', 'sk', 'by'], context: NONE },
+  ...['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'].flatMap((action): Request[] =>
+    ['SETTINGS#engineering', 'CONNECTIONS#default', `CONNECTIONS#${WS}#CI#c1`].map((key) => ({
+      what: `${action} of ${key}`, action, table: 'Agents', key, attributes: ['pk', 'sk', 'updated_by'] }))),
 ];
 
 /** What the worker may not do to voc-projects on any build (7.93.00, 3g-d2): no Scan (the fallback is gone), and the
@@ -623,7 +658,7 @@ describe.each([
   });
 
   it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED, ...BRIEFS_REFUSED,
-    ...PERSON_OWN_REFUSED, ...REVIEW_COPIES_REFUSED, ...WORKSPACE_AUDIT_REFUSED]
+    ...PERSON_OWN_REFUSED, ...REVIEW_COPIES_REFUSED, ...WORKSPACE_AUDIT_REFUSED, ...ADMIN_ROWS_REFUSED]
     .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });

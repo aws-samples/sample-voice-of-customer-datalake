@@ -8,7 +8,7 @@ conversations and personal memories, deleted (``own``: person_own_data.py), and 
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
 decision of 2026-12-08; a run still under way left and counted), then (8.00.00, G70, with voc-engineering and
 voc-agents) the knowledge packs' people, the same marker in place (``knowledge``: engineering_knowledge.py), then
-(8.00.00, stream R3D) a skill decision's typed note and the setup guide's names of before 8.00.00 (``notes``:
+(8.00.00, stream R3D) a skill decision's typed note and the administrators' names and typed reasons (``notes``:
 engineering_notes.py), where the
 job walks engineering runs (engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace,
 for the deployment's job each listed workspace's own). The engineering walk is here, not in engineering_lineage.py's
@@ -79,7 +79,7 @@ OWN_PART: Final = 'own'
 ENGINEERING_PART: Final = 'engineering'
 #: (8.00.00, G70) the knowledge packs' people, last, so a part carried from before keeps its place
 KNOWLEDGE_PART: Final = 'knowledge'
-#: (8.00.00, stream R3D) a skill decision's typed note and the setup guide's old names (engineering_notes.py), after it
+#: (8.00.00, stream R3D) a skill decision's typed note and the administrators' names (engineering_notes.py), after it
 NOTES_PART: Final = 'notes'
 _ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, FLAGS_PART, OWN_PART, ENGINEERING_PART, KNOWLEDGE_PART,
                  NOTES_PART)

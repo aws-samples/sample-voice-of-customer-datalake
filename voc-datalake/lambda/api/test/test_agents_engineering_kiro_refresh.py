@@ -92,7 +92,7 @@ def test_a_refresh_takes_the_lock_asks_the_start_function_and_is_audited(lambda_
     assert (status, body, function, request['action'], request['actor'], request['listing'],
             lock['by'], lock['key_at'], _audits('kiro_models.refresh')) == (
         202, {'listing': {'status': 'started'}}, 'voc-engineering-start', 'list_kiro_models', 'alice',
-        {'id': lock['id'], 'started_at': lock['started_at'], 'started_by': 'admin-sub'}, 'alice', stored['stored_at'],
+        {'id': lock['id'], 'started_at': lock['started_at'], 'started_by': 'admin-sub'}, 'admin-sub', stored['stored_at'],
         [('kiro_models.refresh', 'started', 'admin-sub')])
 
 

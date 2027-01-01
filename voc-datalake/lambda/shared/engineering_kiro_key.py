@@ -115,7 +115,7 @@ class StartNotSent(RuntimeError):
     """The start function was never reached (a connection that failed before the ask was sent)."""
 
 
-def ask_listing(table: Any, *, kind: str, by: str, by_sub: str, at: datetime, start: Callable[[listing.Begun], None],
+def ask_listing(table: Any, *, kind: str, by_sub: str, at: datetime, start: Callable[[listing.Begun], None],
                 listing_id: str, audit_id: str | None = None) -> dict[str, str]:
     """Ask for a listing of the stored key's models (``kind``: ``kiro_models.refresh``, a person's Refresh models, or
     ``kiro_models.store``, after a key's store): the lock taken (engineering_kiro_listing.py ``begin``), then
@@ -129,7 +129,8 @@ def ask_listing(table: Any, *, kind: str, by: str, by_sub: str, at: datetime, st
     if not state.set or not state.stored_at:
         return {'status': NOT_STARTED, 'reason': 'no Kiro key is stored'}
     try:
-        begun = listing.begin(table, listing_id=listing_id, by=by, now=int(at.timestamp()), key_at=state.stored_at)
+        # (8.00.00, stream R3D) the lock names who asked by sub: its row is one no erasure rewrites (the map is the lock)
+        begun = listing.begin(table, listing_id=listing_id, by=by_sub, now=int(at.timestamp()), key_at=state.stored_at)
     except listing.ListingUnderWay:
         _audit(table, kind, UNDER_WAY, by=by_sub, at=at, row_id=row_id, last4=None)
         return {'status': UNDER_WAY, 'reason': 'a listing is under way'}

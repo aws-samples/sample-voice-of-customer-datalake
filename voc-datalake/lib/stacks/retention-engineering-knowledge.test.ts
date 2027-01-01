@@ -6,7 +6,9 @@
  * policy, which gave it room), a Query of the
  * scopes' connection partitions in voc-agents for their keys only, a Query of the connections' partitions in
  * voc-engineering for the keys and the person attributes only, and an UpdateItem there of those attributes only, asking
- * for nothing back; no delete or put. Without the engineering agents there is no such grant.
+ * for nothing back; no delete or put. Without the engineering agents there is no such grant. (8.00.00, stream R3D) The
+ * notes walk's administrators' rows: a Query and an UpdateItem of their names and typed texts, and the role's copy of
+ * the hard cap's Deny with that one exception, in the Silver pass's policy.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
@@ -18,6 +20,11 @@ import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
 import { byCodeUnit } from '../utils/compare';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { AGENT_ROLES } from './engineering-runtime';
+import {
+  CONNECTIONS_PARTITIONS, ENGINEERING_SETTINGS_PARTITIONS, HARD_CAP_DENY_BUT_NAMES_SID, HARD_CAP_DENY_OTHER_ATTRIBUTES_SID,
+  HARD_CAP_DENY_SID,
+} from './engineering-runtime-grants';
 
 /** (8.00.00, stream R3D) With the notes walk's skill attributes: one statement each for both walks (the policy's size). */
 const PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', 'decided_by', 'accepted_by', 'by',
@@ -25,9 +32,13 @@ const PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejected_by', '
 /** `default`'s, then (8.00.00 per workspace) any one workspace id's (26 characters, never `*`). */
 const CONNECTIONS = ['CONNECTIONS#default', `CONNECTIONS#${ONE_WORKSPACE}`];
 const REPOS = ['WS#default#REPO#*', `WS#${ONE_WORKSPACE}#REPO#*`, 'WS#default#SKILL#*', `WS#${ONE_WORKSPACE}#SKILL#*`];
-/** (8.00.00, stream R3D) The setup guide's partitions in voc-agents: the deployment's and any one workspace's. */
-const SETUP_GUIDE = ['SETTINGS#engineering_setup', `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`];
-const WALKS_POLICY_ID = /^RetentionWorkerRetentionWalksPolicy[0-9A-F]{8}$/;
+/** (8.00.00, stream R3D) The administrators' partitions in voc-agents, the deployment's then any one workspace's: the
+ *  setup guide's, the engineering settings', the connections' and each connection's attestations'. */
+const ADMIN_ROWS = ['default', ONE_WORKSPACE].flatMap((scope) => [
+  ...['SETTINGS#engineering_setup', 'SETTINGS#engineering'].map((partition) =>
+    (scope === 'default' ? partition : `WS#${scope}#${partition}`)),
+  `CONNECTIONS#${scope}`, `CONNECTIONS#${scope}#CI#*`]);
+const SILVER_POLICY_ID = /^RetentionWorkerRetentionSilverPassPolicy[0-9A-F]{8}$/;
 const POLICY_ID = /^RetentionWorkerRetentionEngineeringPolicy[0-9A-F]{8}$/;
 /** The walk's Sids (its update has none: the statement of every attribute-limited update, table-write-grants.ts). */
 const KNOWLEDGE_SIDS = ['QueryKnowledgeConnections', 'QueryKnowledgePackPeople'];
@@ -102,33 +113,74 @@ describe('the engineering knowledge packs\' people (8.00.00, G70)', () => {
   });
 });
 
-/** The setup guide's statements in the walks' policy: those that name its partitions. */
-function setupGuide(template: Template): IamStatement[] {
-  return Object.entries(template.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => WALKS_POLICY_ID.test(id))
+/** The notes walk's statements on the administrators' rows, in the Silver pass's policy (the role's with room). */
+function administratorRows(template: Template): IamStatement[] {
+  return Object.entries(template.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => SILVER_POLICY_ID.test(id))
     .flatMap(([, policy]) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement)
-    .filter((statement) => JSON.stringify(statement.Condition).includes('SETTINGS#engineering_setup'));
+    .filter((statement) => statement.Condition !== undefined
+      && JSON.stringify(statement.Condition).includes('SETTINGS#engineering'));
 }
 
-describe('the setup guide\'s names of before 8.00.00 (8.00.00, stream R3D)', () => {
-  it('reads and updates the setup guide\'s partitions for `by` and `updated_by` only, with the engineering agents', () => {
-    expect(setupGuide(plain)).toStrictEqual([]);
-    expect(setupGuide(engineering).map((statement) => [tableOf(statement), statementActions(statement),
-      statement.Condition])).toStrictEqual([
-      ['Agents', ['dynamodb:Query'], {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SETUP_GUIDE },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'by', 'updated_by'] },
-        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-      }],
-      ['Agents', ['dynamodb:UpdateItem'], {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SETUP_GUIDE },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'by', 'updated_by'] },
-        StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
-      }],
-    ]);
+/** What the walk reads and writes there: the key, the names, the typed texts and each role's model's setter. */
+const ADMIN_ATTRIBUTES = ['pk', 'sk', 'by', 'by_name', 'created_by', 'updated_by', 'removed_by', 'stored_by',
+  'owner_name', 'token_owner_name', 'reason', 'note', ...AGENT_ROLES.map((role) => `by:${role}`)];
+/** The Deny's partitions: every engineering settings partition and every connections' one. */
+const GUARDED = [...ENGINEERING_SETTINGS_PARTITIONS, CONNECTIONS_PARTITIONS];
+
+describe('the administrators\' rows (8.00.00, stream R3D)', () => {
+  it('reads and updates the scopes\' administrators\' partitions for their names and typed texts only', () => {
+    const allows = administratorRows(engineering).filter((statement) => (statement.Effect ?? 'Allow') === 'Allow');
+    expect(allows.map((statement) => [tableOf(statement), statementActions(statement), statement.Condition]))
+      .toStrictEqual([
+        ['Agents', ['dynamodb:Query'], {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ADMIN_ROWS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ADMIN_ATTRIBUTES },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        }],
+        ['Agents', ['dynamodb:UpdateItem'], {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ADMIN_ROWS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ADMIN_ATTRIBUTES },
+          StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+        }],
+      ]);
   });
 
-  it('never names the hard cap\'s or the connections\' partitions, which the role is denied writing', () => {
-    const named = JSON.stringify(setupGuide(engineering).map((statement) => statement.Condition));
-    expect(named).not.toMatch(/"(WS#[^"]*#)?SETTINGS#engineering"|CONNECTIONS#/);
+  it('keeps the hard cap\'s Deny on the role but for those attributes\' update, in every build', () => {
+    for (const template of [plain, engineering]) {
+      const denies = administratorRows(template).filter((statement) => statement.Effect === 'Deny');
+      expect(denies.map((statement) => [statement.Sid, tableOf(statement),
+        [...statementActions(statement)].sort(byCodeUnit), statement.Condition])).toStrictEqual([
+        [HARD_CAP_DENY_BUT_NAMES_SID, 'Agents',
+          ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem'],
+          { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': GUARDED } }],
+        [HARD_CAP_DENY_OTHER_ATTRIBUTES_SID, 'Agents', ['dynamodb:UpdateItem'], {
+          'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': GUARDED },
+          'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': ADMIN_ATTRIBUTES },
+        }],
+      ]);
+    }
+  });
+
+  it('holds no other copy of the hard cap\'s Deny, and no Allow there without the engineering agents', () => {
+    for (const template of [plain, engineering]) {
+      // (the role's policies: its inline one and every managed one, each its alone)
+      const all = [...Object.entries(template.findResources('AWS::IAM::ManagedPolicy')),
+        ...Object.entries(template.findResources('AWS::IAM::Policy'))]
+        .filter(([id]) => id.startsWith('RetentionWorker'))
+        .flatMap(([, policy]) => IamPolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+      expect(all.filter((statement) => statement.Sid === HARD_CAP_DENY_SID)).toStrictEqual([]);
+    }
+    expect(administratorRows(plain).filter((statement) => (statement.Effect ?? 'Allow') === 'Allow'))
+      .toStrictEqual([]);
+  });
+
+  it('lets no attribute that decides anything through the Deny', () => {
+    // (the hard cap, a role's model and its time, the Fable switch, the Kiro key's state and its listing lock, a
+    // connection's repository, credential, kind, version or removal, an attestation's state)
+    for (const decides of ['hard_cap', 'model:fixer', 'at:fixer', 'on', 'set', 'last4', 'listing', 'done',
+      'repository', 'credential_set', 'connection_kind', 'version', 'removed', 'state', 'owner_subject',
+      'token_owner']) {
+      expect(ADMIN_ATTRIBUTES).not.toContain(decides);
+    }
   });
 });

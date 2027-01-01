@@ -196,7 +196,11 @@ class TestTheDeploymentsErasure:
         # (The agents' memory keys its repository partitions ``WS#<scope>#AMEM#REPO#…``: the memory erasure's own.)
         on_repos = [(op, request) for op, request in [*raw, *resource]
                     if '#REPO#' in str(request) and '#AMEM#' not in str(request)]
-        on_connections = [(op, request) for op, request in [*raw_agents, *agents] if 'CONNECTIONS#' in str(request)]
+        # (8.00.00, stream R3D: the notes walk reads the connections' partitions whole for the administrators' names,
+        # under its own grant, test_engineering_notes_erasure.py; this walk's is the listing of the connection rows)
+        on_connections = [(op, request) for op, request in [*raw_agents, *agents] if 'CONNECTIONS#' in str(request)
+                          and any(value in ('CONNECTION#', {'S': 'CONNECTION#'})
+                                  for value in (request.get('ExpressionAttributeValues') or {}).values())]
         assert {op for op, _ in on_repos} == {'Query', 'UpdateItem'}
         assert [op for op, _ in on_connections]
         assert {op for op, _ in on_connections} == {'Query'}

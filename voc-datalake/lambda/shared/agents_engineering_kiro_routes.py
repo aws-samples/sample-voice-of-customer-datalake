@@ -119,7 +119,7 @@ def _ask(table: Any, kind: str, by: str) -> dict[str, str]:
         return {'status': start_outcome.NOT_STARTED, 'reason': 'this deployment names no engineering start function'}
     sub = get_caller_subject(app.current_event.raw_event)
     try:
-        return kiro_key.ask_listing(table, kind=kind, by=by, by_sub=sub, at=datetime.now(UTC), start=_start(by, sub),
+        return kiro_key.ask_listing(table, kind=kind, by_sub=sub, at=datetime.now(UTC), start=_start(by, sub),
                                     listing_id=eng_runs.new_run_id())
     except (ClientError, BotoCoreError) as error:
         logger.warning('engineering: the Kiro models listing could not be asked for', extra=_failed(error))

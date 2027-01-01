@@ -885,18 +885,26 @@ def _ts_partitions(key: str) -> list[str]:
             for value in re.findall(r'`([^`]+)`', found.group(1))]
 
 
-#: (8.00.00, stream R3D) The deployment's setup guide's partition, as lib/utils/migration-default.ts spells it.
+#: (8.00.00, stream R3D) The deployment's setup guide's and engineering settings' partitions, as
+#: lib/utils/migration-default.ts spells them.
 SETUP_GUIDE_PARTITION: Final = 'SETTINGS#engineering_setup'
+ENGINEERING_SETTINGS_PARTITION: Final = 'SETTINGS#engineering'
 
 
-def setup_guide_partitions() -> list[str]:
-    """``engineeringErasurePartitions``' ``setupGuide``, under each of ``ERASURE_GRANT_SCOPES``: the deployment's
-    partition for ``default``, a workspace's own for any one workspace id (the TS's ternary, held here)."""
+def admin_row_partitions() -> list[str]:
+    """``engineeringErasurePartitions``' ``adminRows``, under each of ``ERASURE_GRANT_SCOPES``: the setup guide's and
+    the engineering settings' (the deployment's for ``default``, a workspace's own for any one workspace id: the TS's
+    ternary, held here), the connections' and each connection's CI attestations'."""
     source = MIGRATION_DEFAULT_TS.read_text(encoding='utf-8')
     assert f"const SETUP_GUIDE_PARTITION = '{SETUP_GUIDE_PARTITION}';" in source
-    assert 'setupGuide: [workspace === DEFAULT_ENGINEERING_SCOPE ? SETUP_GUIDE_PARTITION' in source
-    return [SETUP_GUIDE_PARTITION if scope == ENGINEERING_WORKSPACE else f'WS#{scope}#{SETUP_GUIDE_PARTITION}'
-            for scope in ERASURE_GRANT_SCOPES]
+    assert f"const ENGINEERING_SETTINGS_PARTITION = '{ENGINEERING_SETTINGS_PARTITION}';" in source
+    assert '...[SETUP_GUIDE_PARTITION, ENGINEERING_SETTINGS_PARTITION].map((partition) =>' in source
+    assert "(workspace === DEFAULT_ENGINEERING_SCOPE ? partition : `WS#${workspace}#${partition}`))," in source
+    assert '`CONNECTIONS#${workspace}`, `CONNECTIONS#${workspace}#CI#*`,' in source
+    return [found for scope in ERASURE_GRANT_SCOPES for found in (
+        *(partition if scope == ENGINEERING_WORKSPACE else f'WS#{scope}#{partition}'
+          for partition in (SETUP_GUIDE_PARTITION, ENGINEERING_SETTINGS_PARTITION)),
+        f'CONNECTIONS#{scope}', f'CONNECTIONS#{scope}#CI#*')]
 
 
 def _engineering_grants() -> dict[tuple[str, str], list[str]]:
@@ -908,8 +916,8 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     # (8.00.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
     # (lib/stacks/retention-engineering-knowledge.ts).
     connections, repos = _ts_partitions('connections'), _ts_partitions('repos')
-    # (8.00.00, stream R3D) The notes walk: each scope's skills, and its setup guide's partition in voc-agents.
-    skills, setup = _ts_partitions('skills'), setup_guide_partitions()
+    # (8.00.00, stream R3D) The notes walk: each scope's skills, and its administrators' partitions in voc-agents.
+    skills, setup = _ts_partitions('skills'), admin_row_partitions()
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     # (8.00.00) The person's tombstones and their lifts, read by key for the tombstone's place in its chain
     # (shared/agent_memory_lifts.py next_tombstone_sk; GetAgentMemoryRefusals).
@@ -939,10 +947,11 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
     issue claims' (``ISSUE_RUN#…``), or the people fields' (an agent's or workflow's own partition)."""
     if request.get('IndexName'):
         return listing
-    if 'CONNECTIONS#' in json.dumps(request.get('ExpressionAttributeValues') or {}):
-        return {'pk', 'sk'}   # (8.00.00, G70: the knowledge packs' walk lists a scope's connections by their keys)
-    if SETUP_GUIDE_PARTITION in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues') or {}):
-        return {'pk', 'sk', *engineering_notes.SETUP_FIELDS}   # (8.00.00, stream R3D: the notes walk's setup guide)
+    # (8.00.00, G70: the knowledge packs' walk lists a scope's connections by their keys; stream R3D: the notes walk
+    # reads and rewrites the administrators' rows, the connections' among them)
+    if any(marker in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues') or {})
+           for marker in ('CONNECTIONS#', ENGINEERING_SETTINGS_PARTITION)):
+        return {'pk', 'sk', *engineering_notes.ADMIN_FIELDS}
     return claims if 'ISSUE_RUN#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues')) \
         else people
 

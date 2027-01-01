@@ -95,16 +95,49 @@ function denyHardCapWrites(role: iam.IRole, agentsTable: dynamodb.ITable): void 
   role.addToPrincipalPolicy(hardCapDenyStatement(agentsTable));
 }
 
-/** {@link denyHardCapWrites}' statement, for a customer-managed policy that writes voc-agents (7.84.00: the
- *  retention worker's engineering policy, retention-worker.ts). */
+/** The partitions {@link denyHardCapWrites} guards. */
+const HARD_CAP_GUARDED_PARTITIONS = [...ENGINEERING_SETTINGS_PARTITIONS, CONNECTIONS_PARTITIONS];
+/** {@link denyHardCapWrites}' statement, for a role's default policy. */
 function hardCapDenyStatement(agentsTable: dynamodb.ITable): iam.PolicyStatement {
   return new iam.PolicyStatement({
     sid: HARD_CAP_DENY_SID,
     effect: iam.Effect.DENY,
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
     resources: [agentsTable.tableArn],
-    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [...ENGINEERING_SETTINGS_PARTITIONS, CONNECTIONS_PARTITIONS] } },
+    conditions: { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [...HARD_CAP_GUARDED_PARTITIONS] } },
   });
+}
+
+/** The Sids of {@link hardCapDenyStatementsButNames}' two statements (8.00.00, stream R3D). */
+export const HARD_CAP_DENY_BUT_NAMES_SID = 'DenyHardCapWritesButNames';
+export const HARD_CAP_DENY_OTHER_ATTRIBUTES_SID = 'DenyHardCapUpdatesOfOtherAttributes';
+
+/**
+ * (8.00.00, stream R3D; TENETS.md D1, D5) The retention worker's copy of {@link denyHardCapWrites}' Deny, the one
+ * exception to it, as the audit-row guard's G104 carve-out is to its own (lib/utils/audit-row-guard.ts): the same
+ * partitions, every put, delete and batch write still denied, and an UpdateItem denied unless every attribute it names
+ * is one of `names` (the key, the administrators' names and their typed reasons and notes:
+ * retention-engineering-knowledge.ts `ADMIN_ROW_ATTRIBUTES`). So an erasure by email can rewrite who made a change
+ * and the address out of what they typed (lambda/jobs/retention/engineering_notes.py), and nothing that decides
+ * anything: not the hard cap, a role's model, the Fable switch, the Kiro key's state or lock, a connection's
+ * repository, credential, kind, version or removal, nor an attestation's state, repository or version. The second
+ * denies only when both its conditions hold (a key of those partitions, and an attribute outside `names`).
+ */
+export function hardCapDenyStatementsButNames(agentsTable: dynamodb.ITable, names: readonly string[]):
+  iam.PolicyStatement[] {
+  const guarded = { 'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': [...HARD_CAP_GUARDED_PARTITIONS] } };
+  return [
+    new iam.PolicyStatement({
+      sid: HARD_CAP_DENY_BUT_NAMES_SID, effect: iam.Effect.DENY,
+      actions: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
+      resources: [agentsTable.tableArn], conditions: guarded,
+    }),
+    new iam.PolicyStatement({
+      sid: HARD_CAP_DENY_OTHER_ATTRIBUTES_SID, effect: iam.Effect.DENY, actions: ['dynamodb:UpdateItem'],
+      resources: [agentsTable.tableArn],
+      conditions: { ...guarded, 'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...names] } },
+    }),
+  ];
 }
 
 /**
@@ -236,9 +269,11 @@ export function denyOtherWritersRows(scope: Construct, role: iam.IRole, agentsTa
   denyKiroListingWrites(scope, role, agentsTable);
 }
 
-/** The same three Denies as statements, for a customer-managed policy that writes voc-agents (the retention's). */
-export function otherWritersDenyStatements(agentsTable: dynamodb.ITable): iam.PolicyStatement[] {
-  return [hardCapDenyStatement(agentsTable), issueTriageDenyStatement(agentsTable), kiroListingDenyStatement(agentsTable)];
+/** Two of the three Denies as statements, an issue's trusted triage's and a Kiro key's listings', for a
+ *  customer-managed policy that writes voc-agents (the retention's, whose hard cap Deny is
+ *  {@link hardCapDenyStatementsButNames}, since 8.00.00). */
+export function triageAndListingDenyStatements(agentsTable: dynamodb.ITable): iam.PolicyStatement[] {
+  return [issueTriageDenyStatement(agentsTable), kiroListingDenyStatement(agentsTable)];
 }
 
 /** {@link denyKiroListingWrites}' statement, for a customer-managed policy that writes voc-agents. */

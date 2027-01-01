@@ -3,7 +3,8 @@
  * lambda/engineering/settings.py) and the repository connections' rows (`CONNECTIONS#<ws>`: each connection and its
  * `LOG#` audit rows, lambda/engineering/connectors/connections.py) across the whole app, with the engineering module
  * on: the Agents API is their one writer, and every other role that may write voc-agents is explicitly denied
- * writing those partitions (engineering-runtime-grants.ts denyHardCapWrites).
+ * writing those partitions (engineering-runtime-grants.ts denyHardCapWrites); voc-retention but for the update of the
+ * administrators' names and typed texts (8.00.00, stream R3D).
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -12,9 +13,11 @@ import { statementsByRole, type IamStatement } from '../test-support/iam-stateme
 import { byCodeUnit } from '../utils/compare';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import {
-  CONNECTIONS_PARTITIONS, ENGINEERING_SETTINGS_PARTITIONS, HARD_CAP_DENY_SID, HARD_CAP_PARTITION, ISSUE_TRIAGE_DENY_SID,
-  ISSUE_TRIAGE_PARTITIONS, KIRO_LISTING_DENY_SID, KIRO_LISTING_PARTITIONS,
+  CONNECTIONS_PARTITIONS, ENGINEERING_SETTINGS_PARTITIONS, HARD_CAP_DENY_BUT_NAMES_SID, HARD_CAP_DENY_OTHER_ATTRIBUTES_SID,
+  HARD_CAP_DENY_SID, HARD_CAP_PARTITION, ISSUE_TRIAGE_DENY_SID, ISSUE_TRIAGE_PARTITIONS, KIRO_LISTING_DENY_SID,
+  KIRO_LISTING_PARTITIONS,
 } from './engineering-runtime-grants';
+import { ADMIN_ROW_ATTRIBUTES } from './retention-engineering-knowledge';
 
 const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
 const AGENTS_TABLE = /AgentsTable[0-9A-F]{8}/;
@@ -37,7 +40,13 @@ const byRole = [...statementsByRole(synthed)].filter(([, statements]) => writesA
  */
 const HARD_DELETE = 'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole';
 const guarded = byRole.filter(([role]) => role !== HARD_DELETE);
-const others = guarded.filter(([role]) => !role.endsWith(WRITER.split('/')[1] ?? WRITER));
+/**
+ * (8.00.00, stream R3D) voc-retention: its own copy of the Deny, with one exception, an UpdateItem of the
+ * administrators' names and typed texts alone (engineering-runtime-grants.ts `hardCapDenyStatementsButNames`), so an
+ * erasure by email reaches them (TENETS.md D1, D5): pinned in its own describe below.
+ */
+const RETENTION = 'VocProcessingStack/RetentionWorkerRetentionRole';
+const others = guarded.filter(([role]) => !role.endsWith(WRITER.split('/')[1] ?? WRITER) && role !== RETENTION);
 
 describe('the engineering hard cap\'s row in voc-agents', () => {
   it('finds the Agents API and the agents\' runtime roles among voc-agents\' writers', () => {
@@ -61,6 +70,23 @@ describe('the engineering hard cap\'s row in voc-agents', () => {
     const [, statements] = byRole.find(([role]) => role === WRITER) ?? [WRITER, []];
     expect(statements.some((statement) => statement.Sid === HARD_CAP_DENY_SID)).toBe(false);
   });
+});
+
+describe('voc-retention\'s copy of the Deny (8.00.00, stream R3D)', () => {
+  it('denies every put, delete and batch write there, and an update of any attribute but the names and texts', () => {
+    const [, statements] = byRole.find(([role]) => role === RETENTION) ?? [RETENTION, []];
+    expect(statements.some((statement) => statement.Sid === HARD_CAP_DENY_SID)).toBe(false);
+    const partitions = { 'dynamodb:LeadingKeys': [...ENGINEERING_SETTINGS_PARTITIONS, CONNECTIONS_PARTITIONS] };
+    expect(statements.find((statement) => statement.Sid === HARD_CAP_DENY_BUT_NAMES_SID)).toMatchObject({
+      Effect: 'Deny', Action: ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:PutItem'],
+      Condition: { 'ForAnyValue:StringLike': partitions },
+    });
+    expect(statements.find((statement) => statement.Sid === HARD_CAP_DENY_OTHER_ATTRIBUTES_SID)).toMatchObject({
+      Effect: 'Deny', Action: 'dynamodb:UpdateItem',
+      Condition: { 'ForAnyValue:StringLike': partitions,
+        'ForAnyValue:StringNotEquals': { 'dynamodb:Attributes': [...ADMIN_ROW_ATTRIBUTES] } },
+    });
+  }, SYNTH_TIMEOUT_MS);
 });
 
 /** An issue's trusted triage row's one writer (7.50.00, lambda/engineering/runtime/triage_end.py). */

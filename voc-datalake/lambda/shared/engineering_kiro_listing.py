@@ -7,7 +7,7 @@ result. This module holds the two rows the API reads and writes for it, in voc-a
 
 - **The lock**, ``SETTINGS#engineering`` / ``KIRO_MODELS`` (the agents API is that partition's one writer; the runtime
   is denied every write there, engineering-runtime-grants.ts ``hardCapDenyStatement``): ``listing: {id, started_at,
-  by, key_at}``, the listing under way or the last one asked for (``key_at``: the stored key's ``stored_at``, the key
+  by, key_at}`` (``by``: who asked, their sub since 8.00.00), the listing under way or the last one asked for (``key_at``: the stored key's ``stored_at``, the key
   it lists), and ``done: {id, key_at}``, the last one that ended before it. It is taken by ONE conditional put
   (``begin``), never a read then a write: on a row with no listing, or over the very listing the read saw (one that
   ended, or one past its 15-minute cap). Two refreshes racing: one put stands, the other is ``ListingUnderWay``

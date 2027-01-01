@@ -14,12 +14,17 @@
  * room, so the role keeps to IAM's ten managed policies with the Silver pass's own). It updates voc-engineering, so the
  * audit-row guard names the engineering policy a writer of the role's two audit partitions
  * (lib/utils/audit-row-guard.ts): no Deny cancels the role's own puts.
- * Each list held to the Python's by lambda/jobs/retention/test/test_engineering_knowledge_erasure.py.
+ * (8.00.00, stream R3D) The notes walk's statements on the administrators' rows of voc-agents (`grantAdministratorRows`)
+ * go in the Silver pass's policy instead (retention-silver-pii.ts), the only one of the role's policies with room.
+ * Each list held to the Python's by lambda/jobs/retention/test/test_engineering_knowledge_erasure.py and
+ * test_engineering_notes_erasure.py.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as iam from 'aws-cdk-lib/aws-iam';
 
 import { keyScopedWriteStatement, projectedQuery } from '../utils/table-write-grants';
+import { AGENT_ROLES } from './engineering-runtime';
+import { hardCapDenyStatementsButNames } from './engineering-runtime-grants';
 
 /** What the walk reads of a scope's connections in voc-agents (`CONNECTIONS#<scope>` / `CONNECTION#<id>`): their keys
  *  alone (engineering_knowledge.py `_LIST_READ`). */
@@ -33,13 +38,22 @@ const KNOWLEDGE_PERSON_ATTRIBUTES = ['pk', 'sk', 'author', 'approved_by', 'rejec
  *  (`WS#<scope>#SKILL#<connection>#<role>`): a decision's note row's `note`, and a log row of before 8.00.00's
  *  `comment` and `by` (engineering_notes.py `SKILL_FIELDS`). */
 const SKILL_NOTE_ATTRIBUTES = ['pk', 'sk', 'note', 'comment', 'by'];
-/** What it reads and writes in the setup guide's partition of voc-agents: its row's `updated_by`, a history row of
- *  before 8.00.00's `by` (`SETUP_FIELDS`). */
-const SETUP_GUIDE_ATTRIBUTES = ['pk', 'sk', 'by', 'updated_by'];
+/**
+ * What it reads and writes of the administrators' rows in voc-agents (engineering_notes.py `ADMIN_FIELDS`, with the
+ * key): each scope's setup guide, engineering settings (the hard cap, the roles' models, the Fable switch, the Kiro
+ * key) and repository connections (each connection, its `LOG#` rows of before 8.00.00, the note rows of a change's
+ * typed reason, its GitHub Apps and its CI attestations' versions). Who made a change, by name or sub (`by`, `by_name`,
+ * `created_by`, `updated_by`, `removed_by`, `stored_by`, a fork's `owner_name`, a fine-grained token's
+ * `token_owner_name`, and each role's model's `by:<role>`), and what they typed (`reason`, `note`). None of them decides
+ * anything (engineering-runtime-grants.ts `hardCapDenyStatementsButNames`, the Deny's exception for them).
+ */
+export const ADMIN_ROW_ATTRIBUTES = ['pk', 'sk', 'by', 'by_name', 'created_by', 'updated_by',
+  'removed_by', 'stored_by', 'owner_name', 'token_owner_name', 'reason', 'note',
+  ...AGENT_ROLES.map((role) => `by:${role}`)];
 
 /** The partitions the walk reaches under every erasure scope (lib/utils/migration-default.ts
  *  `engineeringErasurePartitionsOf`: `default`, then any one workspace id). */
-interface KnowledgePartitions { connections: string[]; repos: string[]; skills: string[]; setupGuide: string[] }
+interface KnowledgePartitions { connections: string[]; repos: string[]; skills: string[]; adminRows: string[] }
 
 /**
  * The walk's three statements, added to `policy` (the module docstring): a Query of the scopes' connection partitions in voc-agents
@@ -64,19 +78,26 @@ export function grantKnowledgePacks(policy: iam.ManagedPolicy, engineeringTable:
 }
 
 /**
- * (8.00.00, stream R3D; TENETS.md D1, D5) The notes walk's setup guide statements (lambda/jobs/retention/
- * engineering_notes.py), added to `policy` (the erasure walks' policy: voc-agents alone, so the audit-row guard's Denies
- * for it name no engineering scope): a Query and an UpdateItem of the scopes' setup guide partitions in voc-agents for
- * `SETUP_GUIDE_ATTRIBUTES` only (`SPECIFIC_ATTRIBUTES`, nothing asked back). Those partitions are none of the hard cap's
- * Deny (engineering-runtime-grants.ts `denyHardCapWrites`: exactly `SETTINGS#engineering` and a workspace's), which
- * keeps the connections' notes and the hard cap's history out of every erasure's reach until the owner decides. IAM
- * cannot pin the sort key or the value: the code sets only a name it read that is the person's, to the marker.
+ * (8.00.00, stream R3D; TENETS.md D1, D5) The notes walk's statements on the administrators' rows in voc-agents
+ * (lambda/jobs/retention/engineering_notes.py), added to `policy`: a Query and an UpdateItem of the scopes'
+ * `adminRows` partitions for `ADMIN_ROW_ATTRIBUTES` only (`SPECIFIC_ATTRIBUTES`, nothing asked back), and the role's
+ * copy of the hard cap's Deny with its one exception, those attributes' update (engineering-runtime-grants.ts
+ * `hardCapDenyStatementsButNames`; the role holds no other copy of it). IAM cannot pin the sort key or the value: the
+ * code sets only a name it read that is the person's, to the marker, and an address out of a text it read. An update
+ * of a key with no row would create one with those attributes alone: a settings row reads as none (the hard cap off,
+ * no model, no Fable, no key), a connection row as one with no repository and no credential, which no run can use
+ * (the broker reads its parameter, which only the Agents API writes). The code never sends one: each update is
+ * conditioned on the value it read.
  */
-export function grantSetupGuideNames(policy: iam.ManagedPolicy, agentsTable: dynamodb.ITable,
-  partitions: Pick<KnowledgePartitions, 'setupGuide'>): void {
+export function grantAdministratorRows(policy: iam.ManagedPolicy, agentsTable: dynamodb.ITable,
+  partitions: Pick<KnowledgePartitions, 'adminRows'> | undefined): void {
+  // (the Deny in every build: the role writes voc-agents elsewhere in each; the reads and updates with the engineering
+  // agents only, `partitions`, where the rows exist)
+  policy.addStatements(...hardCapDenyStatementsButNames(agentsTable, ADMIN_ROW_ATTRIBUTES));
+  if (partitions === undefined) return;
   policy.addStatements(
-    projectedQuery('QuerySetupGuideNames', agentsTable.tableArn, partitions.setupGuide, SETUP_GUIDE_ATTRIBUTES),
-    keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.setupGuide, SETUP_GUIDE_ATTRIBUTES,
+    projectedQuery('QueryAdministratorRows', agentsTable.tableArn, partitions.adminRows, [...ADMIN_ROW_ATTRIBUTES]),
+    keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.adminRows, ADMIN_ROW_ATTRIBUTES,
       { noReturnValues: true }),
   );
 }
