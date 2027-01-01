@@ -39,6 +39,7 @@ import { itemAt } from '../test-support/guards';
 import { EncryptedTableShape } from '../test-support/core-stack-fixture';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
+import { CONVERSATIONS_BY_SCOPE_KIND_INDEX } from './adoption-rollup-worker';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 import { corePolicyStatementsOf, rememberCoreStack } from '../test-support/core-held-policies';
@@ -684,7 +685,7 @@ describe('memory + agents storage (VocCoreStack)', () => {
     expect(t.Properties.GlobalSecondaryIndexes.map((i) => i.IndexName)).toStrictEqual([index]);
   });
 
-  it('indexes voc-conversations by kind + updated_at (keys both writers store; slim projection)', () => {
+  it('indexes voc-conversations by kind + updated_at (keys both writers store; slim projection) and (8.00.00, decision #4) by scope_kind + updated_at, keys only', () => {
     const indexes = z.object({ Properties: z.object({ GlobalSecondaryIndexes: z.array(z.unknown()) }) }).parse(
       template.findResources('AWS::DynamoDB::Table')[logicalIdStartingWith(template, 'AWS::DynamoDB::Table', 'ConversationsTable')],
     ).Properties.GlobalSecondaryIndexes;
@@ -692,6 +693,10 @@ describe('memory + agents storage (VocCoreStack)', () => {
       IndexName: CONVERSATIONS_BY_KIND_INDEX,
       KeySchema: [{ AttributeName: 'kind', KeyType: 'HASH' }, { AttributeName: 'updated_at', KeyType: 'RANGE' }],
       Projection: { ProjectionType: 'INCLUDE', NonKeyAttributes: ['message_count'] },
+    }, {
+      IndexName: CONVERSATIONS_BY_SCOPE_KIND_INDEX,
+      KeySchema: [{ AttributeName: 'scope_kind', KeyType: 'HASH' }, { AttributeName: 'updated_at', KeyType: 'RANGE' }],
+      Projection: { ProjectionType: 'KEYS_ONLY' },
     }]);
   });
 

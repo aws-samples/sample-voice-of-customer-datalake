@@ -104,6 +104,9 @@ FAMILIES: Final = {
                                 'two days; not listable without a Scan'),
     # voc-conversations' WS#{ws}#CONVERSANTS (7.19.00) and each owner's WS#{ws}#USER#{sub} there (an owner list).
     'conversants_pk': 'conversations', 'USER': 'conversations',
+    # (8.00.00, decision #4) an assistant conversation's WS#{ws}#assistant, the partition of the per-scope index
+    # gsi2-by-scope-kind-updated-at (shared/conversations.py scope_kind): it goes with the conversation.
+    'assistant': 'conversations',
     # A workspace's projects (7.26.00, 7.27.00, shared/project_keys.py): the registry WS#{ws}#PROJECT_IDS, each
     # project's partition and its document versions, and the index partitions of its rows (its META's by-type, its
     # jobs' by-status), which go with the rows.

@@ -30,7 +30,7 @@ from shared import feature_requests_store as feature_requests
 from shared.adoption import rollup_partition
 from shared.aggregates_check import check_partition
 from shared.company_context import my_context_key, put_my_context
-from shared.conversations import conversant_key, conversation_partition
+from shared.conversations import SCOPE_KIND, conversant_key, conversation_partition, scope_kind
 from shared.document_comments import put_thread, thread_item, user_author
 from shared.document_share import create_share
 from shared.enrichment_pending import REGISTRY_PARTITION as ENRICH_PENDING
@@ -325,6 +325,14 @@ def _conversation(world: World) -> Probe:
                                          'kind': 'assistant'})
 
 
+def _scoped_conversation(world: World) -> Probe:
+    """(8.00.00, decision #4) An assistant conversation of a listed owner with its scope's kind, the partition of the
+    per-scope index (``WS#{ws}#assistant``): it goes with the conversation."""
+    _put(world, 'conversations', {**conversant_key(SCOPE, 'sub-fam3'), 'first_at': 'x'})
+    return _put(world, 'conversations', {'pk': conversation_partition('sub-fam3', SCOPE), 'sk': 'CONV#fam3',
+                                         'kind': 'assistant', SCOPE_KIND: scope_kind(SCOPE)})
+
+
 #: Each family's seed, by its families.py name (None: not seeded, its entry says why).
 SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # The board: a row, a ballot and the scoring setup of WS#{ws}#PRIORITIZATION (3h-S3c).
@@ -510,6 +518,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # keep them (shared/conversations.py: the owner listed first).
     'conversants_pk': lambda w: _put(w, 'conversations', {**conversant_key(SCOPE, 'sub-fam'), 'first_at': 'x'}),
     'USER': _conversation,
+    'assistant': _scoped_conversation,
     # voc-radar's rows in a workspace, each per-brand partition named in the owner list first, as the writers do.
     'scoped_key': lambda w: _radar(w, 'RADAR#fam#daily_total', '2026-11-20'),
     'daily_rows': lambda w: _radar(w, 'RADAR#fam#daily_sentiment#negative', '2026-11-20'),
