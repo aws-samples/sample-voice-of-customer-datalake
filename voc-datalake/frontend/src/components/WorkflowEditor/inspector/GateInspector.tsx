@@ -18,7 +18,7 @@ import { GatePacks } from './GatePacks'
 import { Arrows, InThisFlow, RunSlot, StepAssertions } from './inspectorParts'
 import { setParams } from './stepEdits'
 import { gateTabs } from './inspectorTabs'
-import { DEFAULT_ADVISORY, REVIEWER_NAME, reviewersOf, stored } from './gateReviewers'
+import { REVIEWER_NAME, isDefaultReviewer, reviewersOf, stored } from './gateReviewers'
 import type { GateTab } from './inspectorTabs'
 import type { Reviewer } from './gateReviewers'
 import { useFlowUsage, useGatePacks } from './useFlowSetup'
@@ -31,7 +31,7 @@ function AddReviewer({ taken, onAdd }: Readonly<{ taken: ReadonlySet<string>; on
   const { t } = useTranslation('agents')
   const [name, setName] = useState('')
   const [focus, setFocus] = useState('')
-  const valid = REVIEWER_NAME.test(name) && !taken.has(name) && (name in DEFAULT_ADVISORY || focus.trim() !== '')
+  const valid = REVIEWER_NAME.test(name) && !taken.has(name) && (isDefaultReviewer(name) || focus.trim() !== '')
   return (
     <div role="group" aria-label={t('inspector.gate.addReviewer')} className="flex flex-wrap items-center gap-2">
       <input aria-label={t('inspector.gate.reviewerName')} className="input w-32" maxLength={40} value={name}

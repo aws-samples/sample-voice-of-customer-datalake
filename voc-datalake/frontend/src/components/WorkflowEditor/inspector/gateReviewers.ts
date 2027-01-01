@@ -13,7 +13,14 @@ export interface Reviewer { readonly name: string; readonly focus?: string; read
 const DEFAULT_REVIEWERS: readonly Reviewer[] = [
   { name: 'security', advisory: false }, { name: 'quality', advisory: false }, { name: 'first-principles', advisory: true },
 ]
-export const DEFAULT_ADVISORY: Readonly<Record<string, boolean>> = { security: false, quality: false, 'first-principles': true }
+/** Each default reviewer's advisory, by name: a Map, so a name such as `constructor` is no default (frontend-12). */
+const DEFAULT_ADVISORY: ReadonlyMap<string, boolean> = new Map(DEFAULT_REVIEWERS.map((r) => [r.name, r.advisory]))
+
+/** Whether `name` is one of the default reviewers (one a gate may add without a focus of its own). */
+export const isDefaultReviewer = (name: string): boolean => DEFAULT_ADVISORY.has(name)
+
+/** A reviewer's advisory when its row names none: its default's, or blocking for any other name. */
+const defaultAdvisory = (name: string): boolean => DEFAULT_ADVISORY.get(name) ?? false
 export const REVIEWER_NAME = /^[a-z][a-z0-9-]{0,39}$/
 
 /** A gate's reviewers as it runs them (its own list, else the default three). */
@@ -24,7 +31,7 @@ export function reviewersOf(params: Readonly<Record<string, unknown>>): Reviewer
     if (!isRecord(item) || typeof item.name !== 'string') return []
     return [{
       name: item.name,
-      advisory: typeof item.advisory === 'boolean' ? item.advisory : DEFAULT_ADVISORY[item.name] ?? false,
+      advisory: typeof item.advisory === 'boolean' ? item.advisory : defaultAdvisory(item.name),
       ...(typeof item.focus === 'string' ? { focus: item.focus } : {}),
       ...(typeof item.model_id === 'string' ? { model_id: item.model_id } : {}),
     }]
@@ -36,6 +43,6 @@ export const stored = (reviewer: Reviewer): Record<string, unknown> => ({
   name: reviewer.name,
   ...(reviewer.focus === undefined ? {} : { focus: reviewer.focus }),
   ...(reviewer.model_id === undefined ? {} : { model_id: reviewer.model_id }),
-  ...(reviewer.advisory === (DEFAULT_ADVISORY[reviewer.name] ?? false) ? {} : { advisory: reviewer.advisory }),
+  ...(reviewer.advisory === defaultAdvisory(reviewer.name) ? {} : { advisory: reviewer.advisory }),
 })
 
