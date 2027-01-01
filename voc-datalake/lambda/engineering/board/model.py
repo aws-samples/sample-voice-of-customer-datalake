@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from engineering.rows import string_attr as _s
-from engineering.run_history import typed_rows
+from engineering.run_history import history_pk, typed_rows
 from shared.engineering_people import PERSON_PREFIX as PERSON_PREFIX  # (re-exported for the board's readers)
 
 OPEN, CLAIMED, IN_PROGRESS, IN_REVIEW, DONE, FAILED, NEEDS_HUMAN = (
@@ -68,7 +68,8 @@ class Move:
 
     def item(self, ws: str, run_id: str) -> dict[str, Any]:
         row: dict[str, Any] = {
-            'pk': {'S': f'WS#{ws}#RUN#{run_id}'}, 'sk': {'S': f'TASKLOG#{self.task_id}#{self.at}#{self.state}'},
+            # (8.00.00, stream A5: the run's audit partition, engineering/run_history.py)
+            'pk': {'S': history_pk(ws, run_id)}, 'sk': {'S': f'TASKLOG#{self.task_id}#{self.at}#{self.state}'},
             'task_id': {'S': self.task_id}, 'state': {'S': self.state}, 'actor': {'S': self.actor},
             'at': {'S': self.at}, 'attempt': {'N': str(self.attempt)}, 'op': {'S': self.op}}
         if self.result_keys:

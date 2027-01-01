@@ -33,8 +33,10 @@ from engineering.connectors.dial import NOT_SET, WaysOfWorking
 from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.flow.record import decision_item
 from engineering.learning.reactions import ReactionsStore
+from engineering.run_history import history_pk
 from engineering.runtime import runs as engineering_runs
 from engineering.runtime.restart import child_rows
+from engineering.test.run_history_rows import as_before_8_00
 from jobs.retention import engineering_lineage, handler
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.people_records_support import matches, named, recorded
@@ -178,6 +180,9 @@ class TestAnEndedRunThePersonActedOn:
                                                                              worker_context):
         dana = _account(engineering, ADDRESS, username='dana')
         _ended_by(engineering, RUN_ENDED, dana)
+        # (a run of before 8.00.00: its history rows in its own partition, where the erasure rewrites them)
+        for run_id in (RUN_ENDED, _child_of(RUN_ENDED)):
+            as_before_8_00(engineering['engineering'], run_id)
         before = _rows(engineering, RUN_ENDED)
         places = _naming(before, dana)
         assert {next(prefix for prefix, _ in _PERSON_PLACES if sk.startswith(prefix)) for sk, _ in places} == {
@@ -196,6 +201,23 @@ class TestAnEndedRunThePersonActedOn:
         child = _naming(_rows(engineering, _child_of(RUN_ENDED)), ERASED)
         assert _job(aws).get(CLEARED) == len(places) + len(child) + 2
         assert UNDER_WAY not in _job(aws)
+
+    def test_a_run_of_since_8_00_00_keeps_its_history_rows_as_written_and_its_own_rows_lose_them(
+            self, aws, engineering, worker_context):
+        """(8.00.00, stream A5) Its ``RUNLOG#`` and ``TASKLOG#`` rows are audit rows in its audit partition, naming the
+        person by their sub alone: read, never written; every place of its own partition still loses them."""
+        dana = _account(engineering, ADDRESS, username='dana')
+        _ended_by(engineering, RUN_ENDED, dana)
+        history = {'pk': history_pk(ENGINEERING_WORKSPACE, RUN_ENDED)}
+        kept = engineering['engineering'].query(KeyConditionExpression='pk = :pk',
+                                                ExpressionAttributeValues={':pk': history['pk']})['Items']
+        assert {str(row['sk']).split('#', 1)[0] for row in kept} == {'RUNLOG', 'TASKLOG'}
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert engineering['engineering'].query(KeyConditionExpression='pk = :pk',
+                                                ExpressionAttributeValues={':pk': history['pk']})['Items'] == kept
+        assert _naming(_rows(engineering, RUN_ENDED), dana) == []
 
     def test_a_restart_s_child_names_the_marker_as_its_restarter_on_its_meta_and_its_list_row(
             self, aws, engineering, worker_context):

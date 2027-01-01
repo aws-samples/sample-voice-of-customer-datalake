@@ -34,6 +34,7 @@ from engineering.runtime.test.conftest import (
 )
 from engineering.runtime.test.local_runtime import LocalAgentRuntime
 from engineering.skills.templates import BundleTemplates, bundled
+from engineering.test.run_history_rows import history_key
 from shared import aws as shared_aws
 
 COORDINATOR = SKILLS['coordinator']
@@ -603,7 +604,7 @@ def test_a_resume_whose_new_coordinator_fails_to_start_still_answers_and_a_resum
     assert (run.status, handler._supervisor().sessions.get(OTHER_RUN, 'coordinator-2')) == ('needs_human', None)
     rows = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': meta_key(OTHER_RUN)['pk'], ':log': 'RUNLOG#'})['Items']
+        ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
     latest = max(rows, key=lambda row: str(row['sk']))
     assert (latest['status'], latest['actor']) == ('needs_human', RESUME['actor'])   # (the person's, D4)
     handler.lambda_handler(RESUME, None)
@@ -897,7 +898,7 @@ def test_who_resumed_or_ended_a_run_is_recorded_with_the_change(wired: Any):
     handler.lambda_handler({'action': 'end_run', 'run_id': RUN, 'status': 'stopped', 'actor': 'admin-1'}, None)
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
     rows = table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                       ExpressionAttributeValues={':pk': meta_key(RUN)['pk'], ':log': 'RUNLOG#'})['Items']
+                       ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
     assert sorted((str(row['status']), str(row['actor'])) for row in rows) == [
         ('active', 'admin-2'), ('active', 'unattributed'), ('needs_human', 'supervisor'), ('stopped', 'admin-1')]
 
@@ -1406,7 +1407,7 @@ def test_the_start_function_writes_the_run_as_the_person_who_asked_and_hands_its
     assert [vm.agent_id for vm in started] == [COORDINATOR_AGENT]
     table, meta = _other_runs_meta()
     (log,) = table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                         ExpressionAttributeValues={':pk': run_pk(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
+                         ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
     # Who started it and when (D4): on META for the broker's dial, and in the run's history row.
     assert (meta['started_by'], log['actor'], log['status'], log['at'] == meta['started_at']) == (
         'admin-sub', 'admin-sub', 'active', True)
@@ -1537,7 +1538,7 @@ def _tick_at(monkeypatch: pytest.MonkeyPatch, at: int) -> str:
 def _runlog() -> list[dict[str, Any]]:
     return boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': run_pk(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
+        ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
 
 
 def test_a_crashed_launch_is_caught_by_a_later_tick_and_the_run_sent_to_a_person_once(

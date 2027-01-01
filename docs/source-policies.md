@@ -1203,7 +1203,10 @@ How it works:
   is read for its `status`, `started_by`, `stop_requested_by` and `parent.by` (a child run's restarter), then, an ended
   run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#`, `REACTIONS_ASK`,
   (since 8.00.00) `REACTIONS#` and `MSG#` rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`,
-  `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows). Each of those values that is one of the person's subs becomes the erased marker
+  `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows), then
+  (since 8.00.00, stream A5) its `RUNLOG#` and `TASKLOG#` rows in its audit partition
+  (`WS#<scope>#AUDIT#engineering#run#<run>`, where a run's history is written since 8.00.00: audit rows naming a person
+  by their sub alone, read to find the person and never written). Each of those values of the run's own partition that is one of the person's subs becomes the erased marker
   `erased:person` (`human:erased:person` where the board writes `human:<sub>`), in an update held to the value read, a
   child run's runs list row's `parent.by` with its META's; the statuses, times, order and every other actor stay: the
   run's history still says that a person started it, sent a signal, took a task, restarted or stopped it, and when,

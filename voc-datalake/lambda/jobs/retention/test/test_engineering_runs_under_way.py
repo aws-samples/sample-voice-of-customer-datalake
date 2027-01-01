@@ -27,6 +27,7 @@ import pytest
 
 from engineering.board import directions
 from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
+from engineering.run_history import history_pk
 from engineering.runtime import runs as engineering_runs
 from jobs.retention import engineering_actors
 from jobs.retention.test import test_engineering_erasure as erasure
@@ -129,7 +130,9 @@ class TestARunUnderWayNamingThePerson:
         assert _counts(aws) == (1, False)
 
     def test_its_walk_ends_at_the_first_place_naming_them(self, aws, engineering, worker_context):
-        """Named on two pages of its status history and in a direction: counted once, no direction read."""
+        """Named in a direction and on two pages of its status history (since 8.00.00 in the run's audit partition,
+        read after its own prefixes): counted once, at the direction; neither the rest of its prefixes nor its
+        history read."""
         dana, oscar = dana_and_oscar(engineering)
         store = _theirs_under_way(engineering, RUN_LIVE, oscar)
         for n in range(2):
@@ -143,11 +146,35 @@ class TestARunUnderWayNamingThePerson:
             _erase(aws, worker_context)
 
         assert _counts(aws) == (1, False)
-        live = engineering_runs.run_pk(RUN_LIVE)
-        prefixes = [str((request.get('ExpressionAttributeValues') or {}).get(':sk', {}).get('S', ''))
-                    for op, request in [*raw, *resource] if op == 'Query' and _partition(request) == live]
-        assert 'RUNLOG#' in prefixes
-        assert 'DIRECTION#v' not in prefixes
+        live, history = engineering_runs.run_pk(RUN_LIVE), history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
+        queried = [(_partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {})
+                                             .get('S', ''))) for op, request in [*raw, *resource] if op == 'Query']
+        prefixes = [prefix for partition, prefix in queried if partition == live]
+        assert ('DIRECTION#v' in prefixes, 'CHILD#' in prefixes, [p for part, p in queried if part == history]) == (
+            True, False, [])
+
+    def test_a_run_under_way_named_only_in_its_history_since_8_00_00_is_counted_there(self, aws, engineering,
+                                                                                    worker_context):
+        """(8.00.00, stream A5) Named only by two signals, whose rows are in the run's audit partition: the walk reads
+        every prefix of the run's own partition, then its history's ``RUNLOG#``, counts it there, once, and reads no
+        further (its ``TASKLOG#`` is not read); nothing is written there."""
+        dana, oscar = dana_and_oscar(engineering)
+        store = _theirs_under_way(engineering, RUN_LIVE, oscar)
+        for n in range(2):
+            store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 120 + n)
+
+        with patch.object(engineering_actors, 'PAGE', 1), \
+                recorded(engineering['client'], ENGINEERING_TABLE) as raw, \
+                recorded(aws['aggregates'].meta.client, ENGINEERING_TABLE) as resource:
+            _erase(aws, worker_context)
+
+        assert _counts(aws) == (1, False)
+        history = history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
+        queried = [(op, _partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {})
+                                                 .get('S', ''))) for op, request in [*raw, *resource]]
+        assert [prefix for op, part, prefix in queried if part == history and op == 'Query'][:1] == ['RUNLOG#']
+        assert ('TASKLOG#' in [prefix for _op, part, prefix in queried if part == history],
+                [op for op, part, _prefix in queried if part == history and op != 'Query']) == (False, [])
 
 
 def _step(table: Any, people: set[str]):

@@ -128,6 +128,22 @@ class TestTheEngineeringScopesDelete:
         assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == [audit]
         assert 'engineering_audit' in handler.KEPT
 
+    def test_keeps_its_runs_history_rows_for_good(self, world, engineering):
+        # (8.00.00, stream A5: engineering/run_history.py history_pk) a run's history rows are audit rows; the person's
+        # typed note beside them is a row of the run's own partition, taken with it
+        history = {'pk': f'WS#{WS}#AUDIT#engineering#run#{RUN}', 'sk': 'RUNLOG#2026-11-21T09:00:00Z#signal#00aa11bb',
+                   'kind': 'signal', 'signal': 'pause', 'actor': 'admin-sub', 'at': '2026-11-21T09:00:00Z',
+                   'note_sk': 'NOTE#RUNLOG#2026-11-21T09:00:00Z#signal#00aa11bb'}
+        note = {'pk': f'WS#{WS}#RUN#{RUN}', 'sk': history['note_sk'], 'note': 'Holding for the review'}
+        for item in (history, note):
+            engineering.put_item(Item=item)
+
+        outcomes = _delete(world)
+
+        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
+        assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == [history]
+        assert 'AUDIT#engineering#run#' in handler.KEPT['engineering_audit']
+
     @pytest.mark.usefixtures('engineering')
     def test_takes_every_version_and_delete_marker_of_its_engineering_objects(self, world):
         _delete(world)

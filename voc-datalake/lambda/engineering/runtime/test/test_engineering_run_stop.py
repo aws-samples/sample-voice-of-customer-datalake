@@ -17,7 +17,7 @@ from engineering.runtime.runs import RunNotActive, RunStore, run_pk
 from engineering.runtime.stop import STOP_GRACE_SECONDS
 from engineering.runtime.test.conftest import COMMIT, SCHEDULE, TABLE
 from engineering.runtime.test.local_runtime import LocalAgentRuntime
-from engineering.test.run_history_rows import note_of
+from engineering.test.run_history_rows import history_key, note_of
 from shared import aws as shared_aws
 
 #: The stuck run's shape: a start whose coordinator launch was handed on and never got a session.
@@ -39,9 +39,11 @@ def _board() -> BoardStore:
 
 
 def _rows(prefix: str) -> list[dict[str, Any]]:
+    # (the run's history rows in its audit partition since 8.00.00: engineering/run_history.py)
+    history = prefix.startswith(('RUNLOG#', 'TASKLOG#'))
     return boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :p)',
-        ExpressionAttributeValues={':pk': run_pk(STUCK), ':p': prefix})['Items']
+        ExpressionAttributeValues={':pk': history_key(STUCK) if history else run_pk(STUCK), ':p': prefix})['Items']
 
 
 def _handed_on(monkeypatch: pytest.MonkeyPatch, *, fails: bool = False) -> list[dict[str, Any]]:

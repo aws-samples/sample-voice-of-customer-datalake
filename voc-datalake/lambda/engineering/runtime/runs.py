@@ -79,7 +79,7 @@ from engineering.flow.record import (
     started_on_pull_request,
     verdict_item,
 )
-from engineering.run_history import plain_rows
+from engineering.run_history import history_pk, plain_rows
 from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
@@ -341,7 +341,9 @@ def _history(run_id: str, *, status: str, actor: str, now: int, reason: str = ''
     fails the change it records. ``via``: an engineering agent's start, the agent, its run and its trigger.
     ``detail``: what happened, in plain words, beside a decision point's ``reason`` (7.51.03)."""
     at = _iso(now)
-    item: dict[str, Any] = {'pk': run_pk(run_id), 'sk': f'RUNLOG#{at}#{status}#{secrets.token_hex(4)}',
+    # (8.00.00, stream A5: the run's audit partition, engineering/run_history.py)
+    item: dict[str, Any] = {'pk': history_pk(current_ws(), check_run_id(run_id)),
+                            'sk': f'RUNLOG#{at}#{status}#{secrets.token_hex(4)}',
                             'kind': 'run_status', 'status': status, 'actor': _actor(actor), 'at': at}
     if reason:
         item['reason'] = reason

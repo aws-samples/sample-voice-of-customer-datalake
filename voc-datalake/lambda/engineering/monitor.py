@@ -66,6 +66,7 @@ from engineering.flow.record import run_flow
 from engineering.learning.reactions import ReactionsStore
 from engineering.learning.reactions import view as reactions_view
 from engineering.rows import Refused, amount_attr, budget_view, run_pk, run_rows, string_attr
+from engineering.run_history import history_pk
 from engineering.run_links import run_links
 from engineering.run_objects import RunObjects
 from engineering.runtime.caps import DEFAULT_KIRO_CREDIT_PRICE, KIRO_CREDIT_PRICE_ENV, credit_usd, kiro_credit_price
@@ -585,11 +586,13 @@ class RunMonitor:
 
     def origin(self, run_id: str) -> Mapping[str, str] | None:
         """The engineering agent's run the run was started for (its first ``RUNLOG#`` row's ``via``: the agent and
-        its run, 7.47.00), None for a run an administrator started by hand."""
-        found = self.client.query(
-            TableName=self.table, KeyConditionExpression='pk = :pk AND begins_with(sk, :log)', Limit=5,
-            ExpressionAttributeValues={':pk': {'S': run_pk(current_ws(), run_id)}, ':log': {'S': 'RUNLOG#'}},
-            ConsistentRead=True).get('Items', [])
+        its run, 7.47.00), None for a run an administrator started by hand. (8.00.00, stream A5) A run started since
+        8.00.00 keeps it in its audit partition, one started before in its own (engineering/run_history.py): both read."""
+        found = [item for pk in (run_pk(current_ws(), run_id), history_pk(current_ws(), run_id))
+                 for item in self.client.query(
+                     TableName=self.table, KeyConditionExpression='pk = :pk AND begins_with(sk, :log)', Limit=5,
+                     ExpressionAttributeValues={':pk': {'S': pk}, ':log': {'S': 'RUNLOG#'}},
+                     ConsistentRead=True).get('Items', [])]
         for item in found:
             via = item.get('via', {}).get('M')
             if isinstance(via, dict):

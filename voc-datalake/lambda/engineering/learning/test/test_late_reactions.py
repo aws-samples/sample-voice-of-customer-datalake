@@ -23,6 +23,7 @@ from engineering.learning.test.fixtures import CONN, RUN, WS, ended_run, meta, m
 from engineering.learning.test.test_loop import ADMIN, AT, WHY, World, world
 from engineering.learning.test.test_reaction_failures import CLOSED, edits, patch_of, push_item
 from engineering.learning.test.test_reactions import found
+from engineering.run_history import history_pk
 from engineering.skills.test.test_store import shared_v1
 
 NEXT = '01JD0000000000000000000001'
@@ -68,6 +69,10 @@ def next_run(client: Any, run_id: str) -> None:
     for item in run_rows(client):
         if not item['sk']['S'].startswith(('LEARN', 'RETRO', 'REACTIONS', 'META')):
             client.put_item(TableName=TABLE, Item={**item, 'pk': {'S': f'WS#{WS}#RUN#{run_id}'}})
+    # (its board's history, in the run's audit partition since 8.00.00: engineering/run_history.py)
+    for item in client.query(TableName=TABLE, KeyConditionExpression='pk = :pk',
+                             ExpressionAttributeValues={':pk': {'S': history_pk(WS, RUN)}})['Items']:
+        client.put_item(TableName=TABLE, Item={**item, 'pk': {'S': history_pk(WS, run_id)}})
     client.put_item(TableName=TABLE, Item=meta(run_id=run_id))
 
 

@@ -14,10 +14,10 @@ from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
 from engineering.runtime import handler
 from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.run_signals import AGENT_SIGNALS, RUN_SIGNALS, SIGNAL_ACTION
-from engineering.runtime.runs import RunNotActive, run_pk
+from engineering.runtime.runs import RunNotActive
 from engineering.runtime.test.conftest import COMMIT, TABLE
 from engineering.runtime.test.test_engineering_run_stop import _handed_on, _runs
-from engineering.test.run_history_rows import note_of
+from engineering.test.run_history_rows import history_key, note_of
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0SG'
 ADMIN = 'admin-sub'
@@ -36,7 +36,7 @@ def _signal_rows() -> list[dict[str, Any]]:
     """The run's RUNLOG# rows of a person's signals, oldest first."""
     rows = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': run_pk(RUN), ':log': 'RUNLOG#'})['Items']
+        ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
     return [row for row in rows if row.get('kind') == 'signal']
 
 

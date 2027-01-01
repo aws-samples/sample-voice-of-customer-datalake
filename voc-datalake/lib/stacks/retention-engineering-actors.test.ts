@@ -23,6 +23,8 @@ const RUN_READS = ['WS#default#RUNLIST#*', 'WS#default#RUN#*', `WS#${ONE_WORKSPA
   `WS#${ONE_WORKSPACE}#RUN#*`];
 /** (A child run's list row keeps its restarter too: `parent.by`, updated there as on its META.) */
 const RUN_UPDATES = RUN_READS;
+/** (8.00.00, stream A5) The runs' audit partitions, their history rows since 8.00.00: read, never updated. */
+const RUN_HISTORY = ['WS#default#AUDIT#engineering#run#*', `WS#${ONE_WORKSPACE}#AUDIT#engineering#run#*`];
 
 let engineering: Template;
 beforeAll(() => {
@@ -43,9 +45,9 @@ function actorConditions(action: string): unknown[] {
 }
 
 describe('the engineering runs\' actors (7.499.00)', () => {
-  it('reads the runs list and a run\'s rows for their keys, its status and who acted, nothing else', () => {
+  it('reads the runs list and a run\'s rows (its history too) for their keys, its status and who acted, nothing else', () => {
     expect(actorConditions('dynamodb:Query')).toStrictEqual([{
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RUN_READS },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...RUN_READS, ...RUN_HISTORY] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'status', ...ACTORS, 'feedback'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }]);

@@ -18,6 +18,7 @@ from unittest.mock import patch
 import pytest
 
 from engineering.runtime import runs as engineering_runs
+from engineering.test.run_history_rows import as_before_8_00
 from jobs.retention import engineering_actors
 from jobs.retention.test import test_engineering_erasure as erasure
 from jobs.retention.test.people_records_support import walked
@@ -39,12 +40,13 @@ VALID: Final = {'scope': 0, 'month': '2026-12', 'from': None, 'listed': True,
 
 def _seed(table: Any) -> None:
     """Three ended runs the person started, two in November and one in December, each with three status rows and a
-    signal of theirs."""
+    signal of theirs, in the run's own partition as a run of before 8.00.00 keeps them (the erasure rewrites those)."""
     store = engineering_runs.RunStore(table)
     for run_id, at in zip(RUNS, STARTS, strict=True):
         store.start(run_id, caps=engineering_runs.RunCaps(max_tasks=5), now=at, goal='Tidy', actor=SUB)
         store.record_signal(run_id, 'pause', actor=SUB, now=at + 30)
         store.end(run_id, 'done', now=at + 60, actor=SUB)
+        as_before_8_00(table, run_id)
 
 
 def _remaining(table: Any) -> int:
@@ -102,7 +104,8 @@ def _without(name: str) -> dict[str, Any]:
 @pytest.mark.parametrize('carried', [
     'not a part', [], _without('at'), {**VALID, 'extra': 1},
     {**VALID, 'scope': True}, {**VALID, 'scope': -1}, {**VALID, 'scope': 1}, {**VALID, 'scope': '0'},
-    {**VALID, 'stage': False}, {**VALID, 'stage': -1}, {**VALID, 'stage': len(engineering_actors.ROW_PREFIXES) + 1},
+    {**VALID, 'stage': False}, {**VALID, 'stage': -1},
+    {**VALID, 'stage': len(engineering_actors.ROW_PREFIXES) + len(engineering_actors.HISTORY_PREFIXES) + 1},
     {**VALID, 'runs': 'RUN#x'}, {**VALID, 'runs': [RUNS[0]]}, {**VALID, 'runs': ['RUN#a#b']},
     {**VALID, 'runs': [VALID['runs'][0]] * (engineering_actors.PAGE + 1)},
     {**VALID, 'listed': 'yes'}, {**VALID, 'month': '2026-13'}, {**VALID, 'month': '2026-10'},

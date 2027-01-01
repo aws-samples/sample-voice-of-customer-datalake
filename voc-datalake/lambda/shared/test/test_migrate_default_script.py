@@ -1934,6 +1934,8 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-aggregates', 'SETTINGS#email_intake', 'email_intake', 'moves'),  # its exact form; M2's email-intake
     ('voc-aggregates', 'EMAIL_INTAKE#stats', 'email_intake', 'moves'),
     ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'moves'),  # 3g3-c Option A: E1's step copies it
+    # (8.00.00, stream A5) a run's history rows since, in its audit partition under default: moved with its run
+    ('voc-engineering', 'WS#default#AUDIT#engineering#run#r1', 'engineering', 'moves'),
     ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
     ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
     # (8.00.00) the engineering audit, (stream A2) the connections' audit under it and (stream A3) the engineering

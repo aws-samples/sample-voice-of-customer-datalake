@@ -24,6 +24,9 @@
 import * as cdk from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import type { IConstruct } from 'constructs';
+
+import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 
 /** The supervisor role's writes policy (the runtime's and, through it, Learn's, the run end's and the tick's). */
 export const SUPERVISOR_WRITES_POLICY_ID = 'EngineeringSupervisorWritesPolicy';
@@ -31,6 +34,29 @@ export const SUPERVISOR_WRITES_POLICY_ID = 'EngineeringSupervisorWritesPolicy';
 export const START_WRITES_POLICY_ID = 'EngineeringStartWritesPolicy';
 /** The board role's writes policy (the board's tasks, their history, a person's go, the inbox). */
 export const BOARD_WRITES_POLICY_ID = 'EngineeringBoardWritesPolicy';
+
+/** (Stream A5) A run's audit partition's family under its scope, where its history rows (`RUNLOG#`, `TASKLOG#`) are
+ *  written since 8.00.00. LOCKSTEP with lambda/engineering/run_history.py `RUN_HISTORY_FAMILY`. */
+export const RUN_HISTORY_FAMILY = 'AUDIT#engineering#run';
+
+/** The runs' audit partitions under each scope a grant names (`default` and one workspace id's exact shape). */
+export function runHistoryPartitions(scope: IConstruct): string[] {
+  return engineeringFamilyPartitions(scope, RUN_HISTORY_FAMILY);
+}
+
+/**
+ * (Stream A5) A run's history rows written create-only in its audit partition (lambda/engineering/run_history.py), by a
+ * role that records a run's changes: `PutItem`, and with `reads` the `Query` its readers make (the board's history,
+ * Learn). No update, no delete: the audit-row guard denies every change of an audit row to every role, and names these
+ * roles' writes policies (and the delivery function's role) the writers of those partitions alone.
+ */
+export function grantRunHistory(role: iam.IRole, table: dynamodb.ITable, reads = false): void {
+  addEngineeringWrite(role, new iam.PolicyStatement({
+    sid: 'RunHistory', actions: ['dynamodb:PutItem', ...(reads ? ['dynamodb:Query'] : [])],
+    resources: [table.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': runHistoryPartitions(role) } },
+  }));
+}
 
 /** The roles whose voc-engineering writes go into a VocCoreStack policy, and that policy. */
 const WRITES_POLICIES = new WeakMap<iam.IRole, iam.ManagedPolicy>();

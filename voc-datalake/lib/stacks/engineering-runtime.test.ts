@@ -163,7 +163,7 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
       // (W7d: the writers' fence's read of a workspace's META status, no Sid: grantWorkspaceStatusRead)
       .toStrictEqual(['dynamodb:GetItem', 'HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
-        'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartBudgetHold', 'StartFlowMonthTotal', 'StartHardCapSetting',
+        'RunHistory', 'RunScopeRows', 'StartBrokerHead', 'StartBrokerHeadThroughUrl', 'StartBudgetHold', 'StartFlowMonthTotal', 'StartHardCapSetting',
         'StartReadsTheModelCheck', 'StartReadsTheWayOfWorking', 'StartRunRows', 'StopRunReads', 'SwitchTheSupervisorOn']);
     // (7.616.00) the Kiro listing's rows, read only, at a start where a judgement seat on Kiro takes Fable
     expect(statements.find((statement) => statement.Sid === 'KiroListingReads')).toMatchObject({

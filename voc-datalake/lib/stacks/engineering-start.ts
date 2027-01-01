@@ -32,7 +32,9 @@ import { grantFunctionUrlCall } from '../utils/function-url-grants';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
 import { grantRunScopeStart } from './engineering-run-scopes';
-import { START_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn } from './engineering-core-writes';
+import {
+  START_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn, grantRunHistory,
+} from './engineering-core-writes';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { ENGINEERING_SETTINGS_PARTITIONS, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
@@ -142,6 +144,8 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   // (8.00.00) The run's routing row and its row in the registry of the scopes with active runs, in the same
   // transaction (engineering-run-scopes.ts).
   grantRunScopeStart(role, props.engineeringTable);
+  // (8.00.00, stream A5) A start's, a Stop's, a signal's and a caps raise's history rows in the runs' audit partitions.
+  grantRunHistory(role, props.engineeringTable);
   // A Resume or Restart of an ended run (7.51.00, restart_run): its parent's partition read (the flow's plan: its tasks
   // and step rows), so the child inherits the steps the parent had done. Reads only, the runs' partitions only.
   role.addToPrincipalPolicy(keyedRead('RestartReadsTheParent', 'dynamodb:Query', props.engineeringTable, runPartitions(role)));

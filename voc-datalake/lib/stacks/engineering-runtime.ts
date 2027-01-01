@@ -72,7 +72,9 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
-import { SUPERVISOR_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn } from './engineering-core-writes';
+import {
+  SUPERVISOR_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn, grantRunHistory,
+} from './engineering-core-writes';
 import { grantLearningTables, grantRunEndInvokes } from './engineering-learning-grants';
 import { RUN_SCOPES_PARTITION, grantRunScopeRuntime } from './engineering-run-scopes';
 import { addFablePrice } from './engineering-fable-price';
@@ -336,6 +338,8 @@ class EngineeringRuntime extends Construct {
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': runPartitions(role) } },
     }));
     grantLauncherRows(role, engineeringTable);   // (the spend ledger; the walls a continuation it starts says)
+    // (8.00.00, stream A5) A wake's history rows (a decision point, a re-post) in the runs' audit partitions.
+    grantRunHistory(role, engineeringTable);
     const checkpoints = this.grantCheckpointReads(role, workspaceBucket);
     role.addToPrincipalPolicy(viaServices(kmsKey, ['kms:Decrypt', 'kms:GenerateDataKey'], ['s3', 'dynamodb', 'sqs']));
     acknowledgeNag(role, [{
@@ -493,6 +497,8 @@ class EngineeringRuntime extends Construct {
         ...runRegistry(role)] } },
     }));
     grantLauncherRows(role, engineeringTable);   // (the spend ledger; each started session's walls, 7.50.03)
+    // (8.00.00, stream A5) The runs' history rows in their audit partitions, and Learn's read of the board's history.
+    grantRunHistory(role, engineeringTable, true);
     // A flow's month total, its budget alerts' own partition and the hard cap's row (SpendTotals, BudgetAlerts,
     // HardCapSetting).
     grantBudgetWork(role, engineeringTable, props.agentsTable);

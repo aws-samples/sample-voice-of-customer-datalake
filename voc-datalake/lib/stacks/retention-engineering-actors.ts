@@ -26,19 +26,21 @@ const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', '
 
 /**
  * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every
- * erasure scope, retention-worker.ts `runReads`): a Query for those attributes only, `SPECIFIC_ATTRIBUTES`; an
+ * erasure scope, retention-worker.ts `runReads`), the Query on `history` too (8.00.00, stream A5: the runs' audit
+ * partitions, whose history rows it reads and never writes): a Query for those attributes only, `SPECIFIC_ATTRIBUTES`; an
  * UpdateItem touching the actor attributes only (a child run's list row's `parent.by` among them), asking for nothing
  * back. IAM cannot pin the sort key or the value (TENETS.md tenet 6's gap): the update may set those attributes on any
  * row of those partitions; the code sets only a value that was the person's sub, to the marker, on an ended run.
  */
-export function engineeringActorStatements(engineeringTable: dynamodb.ITable, partitions: string[]): iam.PolicyStatement[] {
+export function engineeringActorStatements(engineeringTable: dynamodb.ITable, partitions: string[],
+  history: string[]): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({
       sid: 'QueryEngineeringRunActors',
       actions: ['dynamodb:Query'],
       resources: [engineeringTable.tableArn],
       conditions: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions, ...history] },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ENGINEERING_ACTOR_READ_ATTRIBUTES },
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },

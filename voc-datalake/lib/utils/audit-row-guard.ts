@@ -22,7 +22,9 @@
  * repository connections' audit, written by the agents API: decision #14, stream A2), and voc-engineering's `WS#default#AUDIT#…` (the broker's host writes' audit under the
  * deployment's engineering scope: decision #9), and since stream A3 the engineering settings' history in voc-agents and
  * the skills' and Registry cards' history in voc-engineering (`…#AUDIT#engineering#settings#…`, `#skill#…`, `#card#…`,
- * written by the agents API). Every role that can write in one of those tables gets, on it, an
+ * written by the agents API), and since stream A5 the runs' history rows (`…#AUDIT#engineering#run#<run>`, written by the
+supervisor, the delivery function, the start function and the board). Every role that can write in one of those tables
+gets, on it, an
  * explicit Deny pinned by `dynamodb:LeadingKeys` to `AUDIT#*` and `WS#{one id}#AUDIT#*`:
  *
  *   - a table the role is that table's audit writer for: Deny DeleteItem, UpdateItem and BatchWriteItem (no audit
@@ -106,6 +108,15 @@ const historyPartitions = (kind: string): string[] => [
 const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card', 'knowledge', 'memory'].flatMap(historyPartitions);
 /** (Stream A4) The skills' history partitions alone: the proposal writer's (engineering-proposals.ts). */
 const SKILL_HISTORY_PARTITIONS = historyPartitions('skill');
+/** (Stream A5) The runs' audit partitions, their history rows' (`RUNLOG#`, `TASKLOG#`: lambda/engineering/run_history.py
+ *  `history_pk`; engineering-core-writes.ts `RunHistory`). */
+const RUN_HISTORY_PARTITIONS = historyPartitions('run');
+/** (Stream A5) The holders that write them: the supervisor's, the start function's and the board's VocCoreStack writes
+ *  policies (engineering-core-writes.ts), the delivery function's role (a wake's decision point or re-post, inline) and
+ *  the supervisor's role itself (its inline policy keeps its registries' delete: a writer of voc-engineering there, so
+ *  its Denies there must not cancel its writes policy's put). */
+const RUN_HISTORY_WRITERS = ['/EngineeringSupervisorWritesPolicy', '/EngineeringStartWritesPolicy',
+  '/EngineeringBoardWritesPolicy', '/EngineeringRuntime/EngineeringDeliveryRole', '/EngineeringRuntime/EngineeringSupervisorRole'];
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
 const HOSTWRITE_AUDIT_PARTITIONS = [`WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#hostwrite#*`,
   `WS#${WORKSPACE_ID_PATTERN}#AUDIT#hostwrite#*`];
@@ -337,6 +348,12 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // through proposals/writer.py op `benchmark`; lib/stacks/engineering-proposals.ts `ProposalSkillHistory`), in the
   // skills' history partitions only (never the cards').
   { table: 'engineeringTable', rolePathSuffix: '/EngineeringProposalsRole', partitionKey: SKILL_HISTORY_PARTITIONS },
+  // (8.00.00, stream A5) A run's history rows (its status changes, a person's signals and caps raises, its board's task
+  // moves), each put only if new in the change's transaction, in the run's audit partition
+  // (WS#<scope>#AUDIT#engineering#run#<run>, lambda/engineering/run_history.py), the person by their sub alone; those
+  // only. What a person typed on one is a note row in the run's own partition, which is no audit partition.
+  ...RUN_HISTORY_WRITERS.map((rolePathSuffix): AuditWriterEntry => (
+    { table: 'engineeringTable', rolePathSuffix, partitionKey: RUN_HISTORY_PARTITIONS })),
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',

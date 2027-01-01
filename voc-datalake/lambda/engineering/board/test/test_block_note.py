@@ -1,5 +1,5 @@
-"""(8.00.00, stream A5) A person's block keeps their reason on a note row of its own (engineering/run_history.py): the
-task's history row names it and holds no text of theirs, the board's history reads the reason back, and a history row
+"""(8.00.00, stream A5) A person's block keeps their reason on a note row of its own in the run's partition
+(engineering/run_history.py): the task's history row, in the run's audit partition, names it and holds no text of theirs, the board's history reads the reason back, and a history row
 written before 8.00.00, its reason inline, reads as it did."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 from engineering.board.store import BoardStore
 from engineering.board.test.table import RUN, TABLE, board, engineering_table
 from engineering.rows import run_pk
-from engineering.run_history import NOTE, NOTE_SK
+from engineering.run_history import NOTE, NOTE_SK, history_pk
 
 WS = 'default'
 PERSON = 'human:admin-1'
@@ -30,7 +30,7 @@ def _blocked(store: BoardStore) -> str:
 def test_a_block_s_reason_is_on_a_note_row_the_history_row_names() -> None:
     with engineering_table() as client:
         task_id = _blocked(board(client))
-        (log,) = [row for row in _rows(client, run_pk(WS, RUN), f'TASKLOG#{task_id}#') if row['op']['S'] == 'block']
+        (log,) = [row for row in _rows(client, history_pk(WS, RUN), f'TASKLOG#{task_id}#') if row['op']['S'] == 'block']
         (note,) = _rows(client, run_pk(WS, RUN), 'NOTE#')
         assert ('reason' in log, log['actor']['S'], log[NOTE_SK]['S'], note['sk']['S'], note[NOTE]['S']) == (
             False, PERSON, f'NOTE#{log["sk"]["S"]}', f'NOTE#{log["sk"]["S"]}', REASON)
@@ -63,5 +63,5 @@ def test_a_platform_reason_stays_on_the_history_row() -> None:
         task = store.post(WS, RUN, role='fixer', title='Fix', spec={'issue': 2}, parent_task='', priority=0,
                           actor='coordinator-1')
         store.reprioritise(WS, RUN, task.task.task_id, priority=2, actor=PERSON)
-        (log,) = [row for row in _rows(client, run_pk(WS, RUN), 'TASKLOG#') if row['op']['S'] == 'priority']
+        (log,) = [row for row in _rows(client, history_pk(WS, RUN), 'TASKLOG#') if row['op']['S'] == 'priority']
         assert (log['reason']['S'], NOTE_SK in log, _rows(client, run_pk(WS, RUN), 'NOTE#')) == ('priority 2', False, [])

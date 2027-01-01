@@ -18,6 +18,7 @@ from engineering.runtime.test.start_broker import (
     head_request,
     wire_broker,
 )
+from engineering.test.run_history_rows import history_key
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0GH'
 HEAD = 'c0ffee' + '0' * 34
@@ -56,7 +57,7 @@ def test_the_start_resolves_the_head_and_confirms_the_issue_through_the_broker(b
     assert meta is not None
     assert (meta['commit'], meta['issue']['number'], meta['issue']['verified']) == (HEAD, 7, True)
     (log,) = _table().query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                            ExpressionAttributeValues={':pk': run_pk(RUN), ':log': 'RUNLOG#'})['Items']
+                            ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
     assert (log['actor'], log['via']) == ('owner-sub', VIA)
 
 

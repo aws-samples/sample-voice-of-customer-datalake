@@ -43,6 +43,10 @@ const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AU
  *  and one workspace id's. */
 const ENGINEERING_HISTORY_PUTS = ['skill', 'card', 'knowledge', 'memory'].flatMap((kind) => [`WS#default#AUDIT#engineering#${kind}#*`,
   `WS#ws_${'?'.repeat(26)}#AUDIT#engineering#${kind}#*`]);
+/** (Stream A5) The runs' history rows' writers, as the default synth's holders are named. */
+const RUN_HISTORY_WRITERS = ['VocCoreStack/EngineeringBoardWritesPolicy', 'VocCoreStack/EngineeringStartWritesPolicy',
+  'VocCoreStack/EngineeringSupervisorWritesPolicy', 'VocProcessingStack/EngineeringRuntimeEngineeringDeliveryRole',
+  'VocProcessingStack/EngineeringRuntimeEngineeringSupervisorRole'];
 /** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
 function heldToPatterns(table: string, keys: string[]) {
   return { tables: [table], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': keys } } };
@@ -701,7 +705,9 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
     const PROPOSALS = 'VocProcessingStack/EngineeringRuntimeEngineeringProposalsRole';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([AGENTS_WRITES, BROKER, PROPOSALS, RETENTION, SETTINGS].sort(byCodeUnit));
+    // (stream A5) and the runs' history rows' writers, each held to those partitions (below)
+    expect(mayPut).toStrictEqual([AGENTS_WRITES, BROKER, PROPOSALS, RETENTION, SETTINGS, ...RUN_HISTORY_WRITERS]
+      .sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
     for (const holder of [RETENTION]) {
@@ -726,5 +732,12 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
       'dynamodb:LeadingKeys': ENGINEERING_HISTORY_PUTS } });
     // (so no Deny there cancels that policy's puts)
     expect(writesEngineering(engineering.get('VocApiStack/AgentsLambdaRole') ?? [])).toBe(false);
+  });
+
+  it.each(RUN_HISTORY_WRITERS)('holds %s to the runs\' history partitions (8.00.00, stream A5)', (holder) => {
+    const own = (engineering.get(holder) ?? [])
+      .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
+    expect(own?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ['WS#default#AUDIT#engineering#run#*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering#run#*`] } });
   });
 }, SYNTH_TIMEOUT_MS);

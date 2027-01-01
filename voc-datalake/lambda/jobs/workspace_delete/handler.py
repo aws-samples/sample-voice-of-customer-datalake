@@ -196,7 +196,8 @@ KEPT: Final = {
                           "the operation, its target and when, never a body; since 8.00.00 its skills' and Registry "
                           "cards' history, WS#{ws}#AUDIT#engineering#skill#… and #card#…, and its connections' knowledge "
                           "decisions' log, WS#{ws}#AUDIT#engineering#knowledge#…, and its people's decisions on its agents' "
-                          "repository and role memories, WS#{ws}#AUDIT#engineering#memory#…), for good"),
+                          "repository and role memories, WS#{ws}#AUDIT#engineering#memory#…, and its runs' history, "
+                          "WS#{ws}#AUDIT#engineering#run#…: who changed what and when, by their id alone), for good"),
     'agents_audit': ("WS#{ws}#AUDIT#engineering in voc-agents (its engineering writes' audit) and, since 8.00.00, "
                      "WS#{ws}#AUDIT#engineering#connections (its repository connections' audit: who changed what and "
                      'when, never a credential) and WS#{ws}#AUDIT#engineering#settings#… (its engineering settings\' '

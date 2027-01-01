@@ -68,6 +68,8 @@ const engineeringErasurePartitions = (workspace: string) => ({
   issueClaims: [`ISSUE_RUN#${workspace}`],
   runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
   runUpdates: [`WS#${workspace}#RUN#*`],
+  // (8.00.00, stream A5) The runs' history rows since 8.00.00, in their audit partitions: read only.
+  runHistory: [`WS#${workspace}#AUDIT#engineering#run#*`],
   agentMemory: [`WS#${workspace}#AMEM#*`],
   // (8.00.00, G70) The knowledge packs' walk (lib/stacks/retention-engineering-knowledge.ts): the scope's connections
   // in voc-agents, then each connection's partition in voc-engineering.
@@ -82,6 +84,7 @@ export function engineeringErasurePartitionsOf(): ReturnType<typeof engineeringE
     issueClaims: each.flatMap((partitions) => partitions.issueClaims),
     runReads: each.flatMap((partitions) => partitions.runReads),
     runUpdates: each.flatMap((partitions) => partitions.runUpdates),
+    runHistory: each.flatMap((partitions) => partitions.runHistory),
     agentMemory: each.flatMap((partitions) => partitions.agentMemory),
     connections: each.flatMap((partitions) => partitions.connections),
     repos: each.flatMap((partitions) => partitions.repos),

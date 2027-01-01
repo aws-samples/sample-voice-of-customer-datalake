@@ -18,6 +18,7 @@ import pytest
 from engineering.board.model import Task
 from engineering.board.store import COORDINATE_TASK, BoardStore
 from engineering.connectors.identity import DEFAULT_WORKSPACE as WORKSPACE
+from engineering.run_history import typed_history_rows
 from engineering.runtime import handler
 from engineering.runtime.caps import SessionPricing, SessionRates, TokenPrice, TokenPrices
 from engineering.runtime.interface import Command
@@ -149,7 +150,8 @@ def test_the_tick_after_a_coordinator_finished_its_flow_ends_the_run_done_and_se
     # run still listed keeps the rule on.
     assert (run.status, OTHER_RUN in _runs().listed(), RUN in _runs().listed()) == ('done', False, True)
     assert ('voc-engineering-runtime', {'action': 'retrospective', 'run_id': OTHER_RUN}) in calls
-    [ended] = [row for row in _runs().typed_rows(OTHER_RUN, 'RUNLOG#') if row.get('status', {}).get('S') == 'done']
+    [ended] = [row for row in typed_history_rows(boto3.client('dynamodb', region_name='us-east-1'), TABLE, WORKSPACE,
+                                                 OTHER_RUN, 'RUNLOG#', 'note') if row.get('status', {}).get('S') == 'done']
     assert (ended['actor']['S'], ended['reason']['S']) == ('supervisor', FLOW_FINISHED)
 
 

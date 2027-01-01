@@ -890,6 +890,8 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     claims, runs_read = _ts_partitions('issueClaims'), _ts_partitions('runReads')
     run_updates, memory = _ts_partitions('runUpdates'), _ts_partitions('agentMemory')
+    # (8.00.00, stream A5) The runs' history rows since 8.00.00, in their audit partitions: read only.
+    run_history = _ts_partitions('runHistory')
     # (8.00.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
     # (lib/stacks/retention-engineering-knowledge.ts).
     connections, repos = _ts_partitions('connections'), _ts_partitions('repos')
@@ -910,7 +912,7 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
     return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections, *plans], (AGENTS_TABLE, listing_query): listings,
             (AGENTS_TABLE, 'UpdateItem'): [*claims, *people], (AGENTS_TABLE, 'GetItem'): plan_caps,
-            (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos],
+            (ENGINEERING_TABLE, 'Query'): [*runs_read, *run_history, *memory, *repos],
             (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos],
             (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory,
             (ENGINEERING_TABLE, 'GetItem'): refusals}

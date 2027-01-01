@@ -25,6 +25,7 @@ from engineering.learning.retrospective import build_retrospective
 from engineering.learning.scorecard import ScorecardStore, score_pk
 from engineering.learning.steps import LESSON_SK_PREFIX
 from engineering.learning.test.fixtures import CONN, RUN, WS, ended_run, meta, task_item
+from engineering.run_history import history_pk
 from engineering.skills.store import SkillStore
 from engineering.skills.test.test_store import shared_v1
 
@@ -155,6 +156,8 @@ def test_the_same_rule_lesson_from_another_run_confirms_it() -> None:
         for item in client.scan(TableName=TABLE)['Items']:
             if item['pk']['S'] == f'WS#{WS}#RUN#{RUN}' and not item['sk']['S'].startswith(('LEARN', LESSON_SK_PREFIX)):
                 client.put_item(TableName=TABLE, Item={**item, 'pk': {'S': f'WS#{WS}#RUN#{other}'}})
+            elif item['pk']['S'] == history_pk(WS, RUN):   # (its history rows, in its audit partition since 8.00.00)
+                client.put_item(TableName=TABLE, Item={**item, 'pk': {'S': history_pk(WS, other)}})
         client.put_item(TableName=TABLE, Item=meta(run_id=other))
         learned = found.loop.learn_from(WS, other, 't-feature#1#crashed')
         [(memory, _draft)] = drafts(found, 'builder')
