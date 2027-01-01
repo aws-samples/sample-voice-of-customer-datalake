@@ -4,8 +4,8 @@
  * → `{jobs, sources}`) per scope, polled every two seconds while any job is
  * queued or running, and the start mutation that refreshes them. The scopes:
  * the current workspace's (the person erasure panel, keyed by the workspace's
- * id, `null` outside one: there a query of its own, beside the whole-source
- * panel's, so a second request); the deployment's
+ * id, `null` outside one; a whole-source panel naming that same workspace by id
+ * shares its query, one request; any other scope is a query of its own); the deployment's
  * (the whole-source panel before the move: its jobs and the source picker, from
  * one request; once moved, the deployment-wide erasures by email); and a named
  * workspace's (once moved, default's, for the whole-source panel: erasureScope.ts).
@@ -36,9 +36,19 @@ const ERASURE_JOB_TYPE = 'erasure'
 
 /** One scope's list key: it starts with the shared one, so an invalidation reaches every scope's. The current
  *  workspace's ends `'workspace'` and that workspace's id (none outside one, 7.614.00), so a list read in one workspace
- *  never answers for the next one the page enters; the deployment's ends `'deployment'`, a named workspace's its id. */
+ *  never answers for the next one the page enters; the deployment's ends `'deployment'`, a named workspace's its id.
+ *  A named workspace that is the current one shares the current workspace's key: it is the same request (the same
+ *  `X-Workspace-Id`), so the person panel and the whole-source panel read and poll it once (8.00.00, frontend-10). */
 function listKey(scope: HeaderScope, current: string | null): readonly unknown[] {
-  return scope === 'workspace' ? [...erasureJobsKey(), 'workspace', current] : [...erasureJobsKey(), scopeKeyPart(scope)]
+  return namesCurrent(scope, current)
+    ? [...erasureJobsKey(), 'workspace', current]
+    : [...erasureJobsKey(), scopeKeyPart(scope)]
+}
+
+/** Whether `scope` sends the current workspace's `X-Workspace-Id`: `'workspace'`, or the current one named by id. */
+function namesCurrent(scope: HeaderScope, current: string | null): boolean {
+  if (scope === 'workspace') return true
+  return typeof scope === 'object' && current !== null && scope.workspaceId === current
 }
 
 /** Read the list; when a job the cached list showed live has ended, refresh the feedback views. */

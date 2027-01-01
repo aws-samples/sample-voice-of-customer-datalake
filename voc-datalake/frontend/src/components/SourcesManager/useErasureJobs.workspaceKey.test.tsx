@@ -8,10 +8,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sourceProfilesApi } from '../../api/sourceProfilesApi'
 import { createQueryWrapper } from '../../test/query-client'
 import { currentWorkspace, setCurrentWorkspace } from '../../workspace/currentWorkspace'
-import { usePersonErasureSources } from './useErasureJobs'
+import { useErasableSources, useErasureJobs, usePersonErasureSources } from './useErasureJobs'
 
 const ALPHA = { id: 'ws_alpha', slug: 'alpha', name: 'Alpha', role: 'admin' } as const
 const BETA = { id: 'ws_beta', slug: 'beta', name: 'Beta', role: 'admin' } as const
+
+/** An erasure list with no jobs, naming `sources`. */
+const listOf = (sources: string[]) => ({ jobs: [], sources, sourcesUnread: false, personSources: [], nextCursor: null })
 
 afterEach(() => {
   setCurrentWorkspace(null)
@@ -32,5 +35,28 @@ describe("the current workspace's erasure list", () => {
     act(() => { setCurrentWorkspace(BETA) })
     await waitFor(() => { expect(result.current.isFetching).toBe(false) })
     expect([first, result.current.data]).toStrictEqual([['ws_alpha-source'], ['ws_beta-source']])
+  })
+
+  it('reads the current workspace named by id and by the default scope once, as one list (frontend-10)', async () => {
+    const list = vi.spyOn(sourceProfilesApi, 'listErasure').mockResolvedValue(listOf(['app_reviews']))
+    setCurrentWorkspace(ALPHA)
+    const { result } = renderHook(() => ({
+      person: useErasureJobs('workspace'),
+      whole: useErasableSources({ workspaceId: ALPHA.id }),
+    }), { wrapper: createQueryWrapper() })
+    await waitFor(() => { expect(result.current.whole.data).toBeDefined() })
+    expect([list.mock.calls.length, result.current.whole.data]).toStrictEqual([1, ['app_reviews']])
+  })
+
+  it('keeps a named workspace other than the current one apart', async () => {
+    const list = vi.spyOn(sourceProfilesApi, 'listErasure').mockResolvedValue(listOf([]))
+    setCurrentWorkspace(ALPHA)
+    const { result } = renderHook(() => ({
+      person: useErasureJobs('workspace'),
+      whole: useErasableSources({ workspaceId: BETA.id }),
+    }), { wrapper: createQueryWrapper() })
+    await waitFor(() => { expect(result.current.whole.data).toBeDefined() })
+    await waitFor(() => { expect(result.current.person.data).toBeDefined() })
+    expect(list.mock.calls.map(([scope]) => scope)).toStrictEqual(['workspace', { workspaceId: BETA.id }])
   })
 })
