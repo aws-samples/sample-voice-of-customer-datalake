@@ -122,6 +122,7 @@ def load_app_configs(
     legacy_id_key: str,
     from_entry: Callable[[dict], object],
     from_legacy: Callable[[str, str, int], object],
+    on_skip: Callable[[str], None] | None = None,
 ) -> list:
     """Load app configurations from the ``configs`` JSON array, falling back
     to the legacy single-app flat keys (``app_name`` + *legacy_id_key*).
@@ -129,7 +130,8 @@ def load_app_configs(
     ``from_entry`` builds one config from an array entry; ``from_legacy`` builds
     the single legacy config from ``(app_name, app_identifier, max_reviews)``.
     Both may raise ``ValueError``/``TypeError`` for an invalid config, which is
-    logged and skipped.
+    logged and skipped, and handed to *on_skip* as one short line (``skipped_line``)
+    so the run row can say which connector stopped collecting.
     """
     # Try new multi-app format first
     configs_json = secrets.get("configs", "")
@@ -137,12 +139,7 @@ def load_app_configs(
         try:
             configs_list = json.loads(configs_json) if isinstance(configs_json, str) else configs_json
             if isinstance(configs_list, list):
-                result = []
-                for cfg in configs_list:
-                    try:
-                        result.append(from_entry(cfg))
-                    except (ValueError, TypeError) as e:
-                        logger.warning(f"Skipping invalid {platform_label} app config: {e}")
+                result = _entries(configs_list, platform_label, from_entry, on_skip)
                 if result:
                     return result
         except (json.JSONDecodeError, TypeError) as e:
@@ -160,7 +157,37 @@ def load_app_configs(
         return [from_legacy(app_name, app_identifier, max_reviews)]
     except (ValueError, TypeError) as e:
         logger.warning(f"Invalid {platform_label} app config: {e}")
+        if on_skip is not None:
+            on_skip(skipped_line(platform_label, app_name, e))
         return []
+
+
+def _entries(
+    configs_list: list,
+    platform_label: str,
+    from_entry: Callable[[dict], object],
+    on_skip: Callable[[str], None] | None,
+) -> list:
+    """The array's entries ``from_entry`` builds; each one it refuses logged and handed to *on_skip*."""
+    result = []
+    for cfg in configs_list:
+        try:
+            result.append(from_entry(cfg))
+        except (ValueError, TypeError) as e:
+            logger.warning(f"Skipping invalid {platform_label} app config: {e}")
+            if on_skip is not None:
+                on_skip(skipped_line(platform_label, cfg.get("app_name") if isinstance(cfg, dict) else None, e))
+    return result
+
+
+# A skipped connector's line on the run row: its name and the check's reason, cut (the checks name no value).
+MAX_SKIPPED_LINE = 200
+
+
+def skipped_line(platform_label: str, app_name: object, error: Exception) -> str:
+    """The run row's line for a stored app connector the run skipped: which one, and why."""
+    name = str(app_name).strip() if isinstance(app_name, str) and app_name.strip() else "(unnamed)"
+    return f"{platform_label} app connector {name} skipped: {error}"[:MAX_SKIPPED_LINE]
 
 
 def merge_reviews_by_composite_id(

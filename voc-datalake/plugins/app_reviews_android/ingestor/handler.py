@@ -52,6 +52,7 @@ class AndroidAppReviewsIngestor(AppReviewsIngestor[AndroidAppConfig]):
         """Load app configurations from JSON array or legacy flat keys."""
         return load_app_configs(
             self.secrets,
+            on_skip=self.skipped_connectors.append,
             platform_label="Android",
             legacy_id_key="package_name",
             from_entry=lambda cfg: AndroidAppConfig(

@@ -376,6 +376,9 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
     def __init__(self, scope: WorkspaceScope | None, execution_id: str | None = None):
         # execution_id → BaseIngestor manual-run cache clear (#141/#215).
         super().__init__(scope, execution_id=execution_id)
+        #: The run row's lines for the stored connectors ``_load_app_configs`` skipped (``load_app_configs``'s
+        #: ``on_skip``); ``report_skipped_connectors`` adds them to a run's first part.
+        self.skipped_connectors: list[str] = []
         self.app_configs: list[AppT] = self._load_app_configs()
         self.sort_by = self.secrets.get("sort_by", self.DEFAULT_SORT_BY)
         self.frequency_minutes = parse_int(
@@ -408,6 +411,12 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
     def sort_by_for(self, app: AppT) -> str:
         """The app connector's own sort order, else the plugin's top-level one."""
         return app.sort_by or self.sort_by
+
+    def report_skipped_connectors(self) -> None:
+        """A run's first part lists the connectors it skipped (a later part loads them again: listed once)."""
+        if not self.carried.is_continuation:
+            for line in self.skipped_connectors:
+                self.record_run_warning(line)
 
     def record_run_warning(self, text: str) -> None:
         if len(self.run_warnings) < MAX_RUN_WARNINGS:
@@ -521,6 +530,7 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             ingestor.carried = parts.parse_continuation(event)
         except parts.InvalidContinuationError as error:
             return ingestor._refuse_part(f"invalid continuation event ({error})")
+        ingestor.report_skipped_connectors()
         ingestor.app_configs = parts.configs_for_event(
             event, ingestor.carried, ingestor.app_configs, ingestor.app_identifier
         )

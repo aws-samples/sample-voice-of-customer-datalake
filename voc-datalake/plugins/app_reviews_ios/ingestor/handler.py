@@ -47,6 +47,7 @@ class IOSAppReviewsIngestor(AppReviewsIngestor[IOSAppConfig]):
         """Load app configurations from JSON array or legacy flat keys."""
         return load_app_configs(
             self.secrets,
+            on_skip=self.skipped_connectors.append,
             platform_label="iOS",
             legacy_id_key="app_id",
             from_entry=lambda cfg: IOSAppConfig(
