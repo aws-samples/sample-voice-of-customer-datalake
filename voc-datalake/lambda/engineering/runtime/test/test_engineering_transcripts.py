@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -89,6 +90,39 @@ def test_a_transcript_flushes_on_its_own_past_its_bound_and_a_failed_put_keeps_i
     with pytest.raises(OSError, match='S3 is not there'):
         failing.flush()
     failing.flush_quietly()   # (a session's end: never raised)
+
+
+@pytest.mark.timing
+def test_a_failed_final_flush_never_drops_events_recorded_after_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """(8.00.00 fix: engineering-18) The final flush failed and cleared the events while the clock's flush was still
+    putting an earlier copy; that put's ``_drop`` then removed events recorded after the clear."""
+    in_put, release = threading.Event(), threading.Event()
+
+    @dataclass
+    class Held(CreateOnly):
+        def put(self, key: str, body: bytes) -> None:
+            in_put.set()
+            assert release.wait(5)
+            super().put(key, body)
+
+    store = Held()
+    transcript = Transcript(store, PREFIX)
+    transcript.record('tool_call', tool='run')
+    clock = threading.Thread(target=Transcript.flush, args=(transcript,))   # (the clock's flush, mid-put)
+
+    def final_flush() -> str | None:
+        clock.start()
+        assert in_put.wait(5)
+        raise OSError('S3 is not there')
+
+    monkeypatch.setattr(transcript, 'flush', final_flush)
+    threading.Timer(0.3, release.set).start()   # (the clock's put lands later)
+    transcript.flush_quietly()
+    transcript.record('end', ending='crashed')   # (recorded once the final flush gave up)
+    clock.join(5)
+    monkeypatch.undo()
+    assert transcript.flush() is not None
+    assert [event['kind'] for event in store.events()] == ['tool_call', 'end']
 
 
 def test_a_converse_session_records_its_messages_model_calls_tool_calls_and_checkpoints(tmp_path: Any) -> None:

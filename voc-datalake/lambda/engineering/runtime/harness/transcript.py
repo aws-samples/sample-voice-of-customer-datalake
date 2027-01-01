@@ -185,5 +185,6 @@ class Transcript:
         try:
             self.flush()
         except Exception:  # noqa: BLE001 - a transcript that cannot be written never ends a session another way
-            with self._lock:
+            # (under ``_flushing`` too: a clock flush mid-put would otherwise ``_drop`` events recorded after this)
+            with self._flushing, self._lock:
                 self._lines, self._held, self._held_since = [], 0, None

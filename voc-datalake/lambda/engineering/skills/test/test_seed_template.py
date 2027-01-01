@@ -41,6 +41,19 @@ def test_a_template_seeds_the_shared_skill_once_accepted_and_named_as_a_template
         store.seed_from_template(WS, 'hunter', FIXER, by=ADMIN)
 
 
+def test_of_two_seeds_at_once_only_the_first_writes_a_version(store: SkillStore,
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """(8.00.00 fix: engineering-18) Two Skills visits that both read "no version yet" both proposed (v1 and v2), and
+    the second's accept then failed: a SkillConflict for that visit and a stray proposed v2 in the shared history."""
+    assert store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN) is not None
+    # The second visit's "no version yet" read, made before the first one wrote (an empty page: another role's).
+    empty = store.versions(WS, SHARED, 'hunter', limit=1)
+    monkeypatch.setattr(SkillStore, 'versions', lambda _self, *_args, **_kwargs: empty)
+    assert store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN) is None
+    monkeypatch.undo()
+    assert [(line.version, line.status) for line in store.lines(WS, SHARED, 'fixer').lines] == [(1, 'accepted')]
+
+
 def test_every_new_version_names_how_it_was_made(store: SkillStore) -> None:
     store.seed_from_template(WS, 'fixer', FIXER, by=ADMIN)
     person = store.propose_version(WS, SHARED, 'fixer', stricter(), proposer=ADMIN, reason=Reason(comment='x'),

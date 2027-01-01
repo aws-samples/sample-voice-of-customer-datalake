@@ -72,6 +72,15 @@ def test_writing_over_a_link_replaces_the_link_and_never_writes_through_it(tmp_p
     assert not (checkout / 'a.txt').is_symlink()
 
 
+def test_a_file_whose_name_is_near_the_limit_is_written_and_nothing_is_left_beside_it(tmp_path):
+    """(8.00.00 fix: engineering-18) Its temporary name, ``.<name>.voc-<pid>``, ran past the file system's 255 bytes,
+    so write_file and edit_file refused a legal name of about 244 bytes or more."""
+    name = 'n' * 250 + '.txt'
+    assert Workspace(str(tmp_path)).write(name, 'long') == 4
+    assert [path.name for path in tmp_path.iterdir()] == [name]
+    assert (tmp_path / name).read_text() == 'long'
+
+
 def test_a_fifo_in_place_of_a_file_is_refused_without_blocking(tmp_path):
     os.mkfifo(tmp_path / 'pipe')
     done = threading.Event()

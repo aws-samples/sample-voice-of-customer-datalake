@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import secrets
 import stat
 from collections.abc import Generator
 from dataclasses import dataclass
@@ -139,7 +140,8 @@ class Workspace:
         if not name:
             raise OutsideCheckout('a file path is needed')
         with self._directory(folders, create=True) as parent:
-            staged = f'.{name}.voc-{os.getpid()}'
+            # (a short name of its own: one the length of ``name`` and more would not fit a long legal name)
+            staged = f'.voc-{os.getpid()}-{secrets.token_hex(4)}'
             fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
             try:
                 with os.fdopen(fd, 'wb') as stream:

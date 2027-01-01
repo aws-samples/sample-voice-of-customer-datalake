@@ -754,7 +754,9 @@ class SkillStore(RoleStore):
     def _propose(self, ws: str, connection: str, role: str, content: SkillContent, *, proposer: Actor,
                  reason: Reason, base: SkillRef | None, benchmark: Benchmark,
                  promoted_from: SkillRef | None = None, expected_case: str = '',
-                 made_with: MadeWith | None = None, template_version: int = 0) -> Proposed:
+                 made_with: MadeWith | None = None, template_version: int = 0, first_only: bool = False) -> Proposed:
+        """A proposed version under the next number; with ``first_only`` (a template seed) only as the first, so two
+        seeds at once leave one version (the other's number is spent, nothing written: ``SkillConflict``)."""
         _pk(ws, connection, role)
         guard = self._coach_guard(ws, connection, role, proposer, reason) if proposer.kind == 'agent' else None
         if not connection and reason.from_a_run:
@@ -776,6 +778,8 @@ class SkillStore(RoleStore):
         self._item(ws, connection, Skill(role, 999_999, content), status=PROPOSED, base=base, reason=reason,
                    benchmark=benchmark, change=change, line=line, by=proposer, made=made)   # the size, before a number
         version = self._next_version(ws, connection, role)
+        if first_only and version != 1:
+            raise SkillConflict(f'the {role} skill was seeded meanwhile: it has a version already')
         skill = Skill(role, version, content)
         line = summary(role, 'proposed', _label(base, connection) if base else '',
                        _label(SkillRef(connection, version), connection), change, scope=connection)
@@ -826,17 +830,21 @@ class SkillStore(RoleStore):
     def seed_from_template(self, ws: str, role: str, template: TemplateSkill, *, by: Actor) -> Change | None:
         """The shared skill's first version from the role's bundled ``template`` (7.50.00): an administrator's
         version on no base, accepted, its provenance ``template`` and its ``template_version``; only while the shared
-        skill has no version at all (None once it has one: a seed never writes over anyone's history)."""
+        skill has no version at all (None once it has one: a seed never writes over anyone's history, and of two
+        seeds at once only the first writes one)."""
         _admin(by, 'seeds')
         if template.role != role:
             raise SkillError(f'{template.label} is not a template of the {role} role')
         if self.versions(ws, SHARED, role, limit=1).versions:
             return None
         content = Skill.from_record(template.record).content
-        proposed = self._propose(ws, SHARED, role, content, proposer=by, base=None, benchmark=Benchmark(),
-                                 reason=Reason(comment=f'Seeded from the template {template.label}.'),
-                                 template_version=template.version)
-        return self.accept_version(ws, SHARED, role, proposed.version.version, by)
+        try:
+            proposed = self._propose(ws, SHARED, role, content, proposer=by, base=None, benchmark=Benchmark(),
+                                     reason=Reason(comment=f'Seeded from the template {template.label}.'),
+                                     template_version=template.version, first_only=True)
+            return self.accept_version(ws, SHARED, role, proposed.version.version, by)
+        except SkillConflict:   # (another seed, or a person, got there first)
+            return None
 
     def _transact(self, items: list[dict[str, Any]], conflict: str) -> None:
         transact_or_refuse(self.client, items, SkillConflict(conflict))
