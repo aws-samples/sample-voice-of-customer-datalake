@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from botocore.exceptions import ClientError
 
-from jobs.adoption_rollup import handler
+from jobs.adoption_rollup import conversation_counts, handler
 from jobs.adoption_rollup.handler import CONTINUE_MODE, MAX_HAND_OVERS, Rollup, RollupIncomplete, handle_event
 from jobs.adoption_rollup.test.test_adoption_rollup_job import ACME, BIRCH, _rollup, _written
 from jobs.adoption_rollup.test.test_adoption_rollup_job import tables as tables  # the shared moto world (a fixture)
@@ -101,7 +101,7 @@ def test_a_deadline_reached_after_the_projects_reads_no_conversation_or_agent_ru
     """8.00.00 review (metrics-feedback-02): the conversation counts (each month reads every scope's conversations)
     and the agent runs were read with no clock check, so a deployment that used its time on its projects ran the
     invocation past its timeout: no item, no hand-over. Now they wait for the clock and the item is incomplete."""
-    with patch.object(handler, 'count_query') as counted, patch.object(handler, 'iter_query') as listed:
+    with patch.object(conversation_counts, 'count_query') as counted, patch.object(handler, 'iter_query') as listed:
         rollup = _rollup(tables)
         item = handler._scope_item(rollup, None, _SpentAfter(rollup, 1))
     counted.assert_not_called()

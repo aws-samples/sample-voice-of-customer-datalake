@@ -133,8 +133,16 @@ statement and what is refused):
   id, dates, how an artifact was made (`origin`, `edit_kind`, `imported_from`, `copied_from`), `synthetic`, a
   decision's verdict, date and evidence document ids, the `META`'s validation report id, and a report's
   per-criterion outcomes. Never a document's text, a title, a name, a quote or a person;
-- voc-conversations: a **count** of the assistant conversations per scope and month (`gsi1-by-kind-updated-at`,
-  `dynamodb:Select` `COUNT`): the role cannot read a conversation;
+- voc-conversations: a **count** of the assistant conversations per scope and month (`dynamodb:Select` `COUNT`): the
+  role cannot read a conversation. Since 8.00.00 each scope's count reads its own partition of
+  `gsi2-by-scope-kind-updated-at` (`scope_kind`: `assistant` for the deployment, `WS#{ws}#assistant` in a workspace,
+  stored by both conversation writers on every assistant save), so one scope's count never reads another scope's
+  conversations. The conversations saved before 8.00.00 get their `scope_kind` from voc-retention's
+  `review_citations` phase (`lambda/jobs/retention/scope_kinds.py`: a pass over the kind index, then trailing passes a
+  day apart until one finds none without it); until that walk's mark is set (`CITEINDEX` / `review_copies`,
+  `scope_kinds_done_at`, the one attribute the rollup may read of that row, one GetItem a run) each scope is counted
+  on `gsi1-by-kind-updated-at`'s `assistant` partition as before, filtered on the scope's partitions, which reads
+  every scope's conversations of the month. The figures are the same either way;
 - voc-agents: each scope's agents' listing (`AGENTS`, `WS#{ws}#AGENTS`: keys) and each agent's runs' `started_at` (`AGENT#*`, `WS#{ws}#AGENT#*`).
 
 It writes only `ADOPTION#ROLLUP` and `WS#{ws}#ADOPTION#ROLLUP` (PutItem, by `dynamodb:LeadingKeys`), and its run's

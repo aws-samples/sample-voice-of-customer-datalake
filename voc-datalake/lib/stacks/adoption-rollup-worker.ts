@@ -9,6 +9,8 @@
  * Least privilege (lib/stacks/adoption-rollup-worker.test.ts pins every statement, and what the role may not do):
  *   - (8.00.00) lambda:InvokeFunction on itself only: an invocation whose deadline is reached hands the day's remaining
  *     scopes over to a new one (handler.py `handle_event`), so the deployment never starves the workspaces;
+ *   - (8.00.00, decision #4) one GetItem in voc-aggregates, of voc-retention's conversations walk's mark alone
+ *     (`CITEINDEX`, the attribute `scope_kinds_done_at`: lambda/jobs/retention/scope_kinds.py), once a run;
  *   - two GetItems, of the migration's freeze row in voc-workspaces (`MIGRATION#freeze`, its keys only:
  *     `grantMigrationFreezeRead`; while it is set the deployment's scope is left, 3h-M3s-6) and of the cut-over's
  *     mark (`MIGRATION#mark`, its keys and `migrated_to`: `grantMigrationMarkRead`; once the deployment moved its
@@ -21,8 +23,10 @@
  *         (`PROJECT#*`, `WS#<one id>#PROJECT#*`), of `PROJECT_QUERY_ATTRIBUTES` only: keys, types, dates, how an
  *         artifact was made, a decision's verdict, date and evidence ids, a report's outcomes; the code projects a
  *         decision and a validation down to those (lambda/shared/adoption_rollup.py);
- *       - voc-conversations: its `gsi1-by-kind-updated-at` index, `assistant` only, `dynamodb:Select` `COUNT`: the role
- *         can count conversations and read none (no title, no message, no person);
+ *       - voc-conversations: its `gsi1-by-kind-updated-at` index, `assistant` only, and (8.00.00, decision #4) its
+ *         `gsi2-by-scope-kind-updated-at`, the deployment's `assistant` and one workspace id's `WS#<id>#assistant`,
+ *         each `dynamodb:Select` `COUNT`: the role can count conversations and read none (no title, no message, no
+ *         person);
  *       - voc-agents: the listing index's `AGENTS` and `WS#<one id>#AGENTS` partitions (keys) and each agent's
  *         partition (`AGENT#*`, `WS#<one id>#AGENT#*`: keys and a run's `started_at`): since 8.00.00 a workspace's
  *         view counts its own agents' runs, in its own keys (jobs/adoption_rollup/handler.py `_agent_run_starts`);
@@ -41,7 +45,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
-import { projectedQuery } from '../utils/table-write-grants';
+import { projectedGetItem, projectedQuery } from '../utils/table-write-grants';
 import { createDailyJob, grantInvokeByName } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantMigrationMarkRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -65,6 +69,16 @@ const AGENTS_LISTING_INDEX = 'gsi1-by-agents-listing';
 export const AGENT_LISTING_PARTITIONS = ['AGENTS', `WS#${WORKSPACE_ID_PATTERN}#AGENTS`];
 /** The agent partitions whose runs it Queries (`AGENT#{id}`, `WS#{ws}#AGENT#{id}`), one workspace id per pattern. */
 export const AGENT_RUN_PARTITIONS = ['AGENT#*', `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`];
+/** (8.00.00, decision #4) voc-conversations' per-scope index (lambda/shared/indexes.py
+ *  `CONVERSATIONS_BY_SCOPE_KIND_INDEX`, core-stack.ts) and the partitions its count reads: the deployment's and one
+ *  workspace id's (lambda/shared/conversations.py `scope_kind`). */
+export const CONVERSATIONS_BY_SCOPE_KIND_INDEX = 'gsi2-by-scope-kind-updated-at';
+export const SCOPE_KIND_PARTITIONS = ['assistant', `WS#${WORKSPACE_ID_PATTERN}#assistant`];
+/** voc-retention's conversations walk's row in voc-aggregates (lambda/shared/review_citations.py `WALK_STATE_KEY`)
+ *  and the one attribute the rollup reads of it, its mark (`WALK_SCOPE_KINDS_DONE`): never its cursors, which hold
+ *  conversation keys. */
+export const WALK_STATE_PARTITION = 'CITEINDEX';
+export const WALK_MARK_ATTRIBUTES = ['pk', 'sk', 'scope_kinds_done_at'];
 /** The partition of voc-workspaces that lists every workspace (lambda/shared/platform_workspaces.py `LISTING_PK`). */
 const WORKSPACE_LISTING_PK = 'WORKSPACES';
 
@@ -81,7 +95,7 @@ export interface AdoptionRollupWorkerProps {
 
 /** The rollup's reads: every one a Query, each held to its partitions and attributes (or, the conversations, a count). */
 function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): void {
-  const { projectsTable, workspacesTable, conversationsTable, agentsTable } = props;
+  const { projectsTable, workspacesTable, conversationsTable, agentsTable, aggregatesTable } = props;
   role.addToPolicy(projectedQuery('QueryWorkspaceListing', workspacesTable.tableArn, [WORKSPACE_LISTING_PK],
     ['pk', 'sk', 'workspace_id', 'status']));
   // The deployment's scope is left while the migration's freeze is set, or once the deployment moved (handler.py
@@ -102,6 +116,19 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
       StringEquals: { 'dynamodb:Select': 'COUNT' },
     },
   }));
+  // (8.00.00, decision #4) Once voc-retention's walk has given every assistant conversation its `scope_kind` (its
+  // mark, one attribute of one row), each scope's count reads its own partition of the per-scope index, a count again.
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'CountScopeConversations',
+    actions: ['dynamodb:Query'],
+    resources: [`${conversationsTable.tableArn}/index/${CONVERSATIONS_BY_SCOPE_KIND_INDEX}`],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': SCOPE_KIND_PARTITIONS },
+      StringEquals: { 'dynamodb:Select': 'COUNT' },
+    },
+  }));
+  role.addToPolicy(projectedGetItem('ReadConversationsWalkMark', aggregatesTable.tableArn, [WALK_STATE_PARTITION],
+    WALK_MARK_ATTRIBUTES, ['dynamodb:Attributes']));
   // The deployment's agents and each workspace's own (8.00.00), one workspace id per pattern.
   role.addToPolicy(projectedQuery('QueryAgentListing', `${agentsTable.tableArn}/index/${AGENTS_LISTING_INDEX}`,
     AGENT_LISTING_PARTITIONS, ['pk', 'sk', 'gsi1pk', 'gsi1sk']));

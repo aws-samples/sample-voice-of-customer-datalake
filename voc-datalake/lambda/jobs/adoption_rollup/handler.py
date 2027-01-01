@@ -6,17 +6,23 @@ the deployment and for every active workspace, the last ``HISTORY_MONTHS`` month
 (``ADOPTION#ROLLUP`` / ``WS#{ws}#ADOPTION#ROLLUP``, sort key ``latest``: shared/adoption.py ``rollup_key``), so a rebuild
 is idempotent and the route reads it with one GetItem.
 
-It never Scans, and every read but the migration's freeze row's GetItem (its keys, 3h-M3s-6) is a projected Query
+It never Scans, and every read but the migration's freeze row's GetItem (its keys, 3h-M3s-6) and the conversations
+walk's mark (one attribute) is a projected Query
 (lib/stacks/adoption-rollup-worker.ts holds its IAM to them):
 
 * voc-workspaces: the listing partition ``WORKSPACES`` (``workspace_id`` and ``status``), for the active workspaces;
 * voc-projects: each scope's registry of its project ids (``PROJECT_IDS``, ``WS#{ws}#PROJECT_IDS``: shared/project_walk.py
   ``registry_page``, the live ones only), then each live project's partition, projected to
   shared/adoption_rollup.py's attributes (no text, no name, no person);
-* voc-conversations: how many assistant conversations were last active in each month, one ``Select: COUNT`` Query of
-  ``gsi1-by-kind-updated-at`` per scope and month, the scope told by the partition's start (``USER#`` for the
-  deployment, ``WS#{ws}#USER#`` in a workspace) in the filter: DynamoDB answers a count, never a conversation or a
-  person;
+* voc-conversations: how many assistant conversations were last active in each month, one ``Select: COUNT`` Query per
+  scope and month of ``gsi2-by-scope-kind-updated-at`` (8.00.00, decision #4), the scope's own partition
+  (``assistant`` for the deployment, ``WS#{ws}#assistant`` in a workspace: shared/conversations.py ``scope_kind``), so
+  a scope's count reads that scope's conversations alone. Until voc-retention has given every conversation saved
+  before 8.00.00 its ``scope_kind`` (jobs/retention/scope_kinds.py; its mark, read once a run, one attribute of one
+  row in voc-aggregates: shared/review_citations.py ``scope_kinds_done``), the count is read as before:
+  ``gsi1-by-kind-updated-at``'s ``assistant`` partition, the scope told by the partition's start (``USER#`` for the
+  deployment, ``WS#{ws}#USER#`` in a workspace) in the filter. Either way DynamoDB answers a count, never a
+  conversation or a person;
 * voc-agents: each scope's agents (``AGENTS`` / ``WS#{ws}#AGENTS`` on ``gsi1-by-agents-listing``, their keys) and each
   one's runs' ``started_at`` (``AGENT#{id}`` / ``WS#{ws}#AGENT#{id}``, ``RUN#…``): since 8.00.00 a workspace's view
   counts its own agents' runs (``agent_runs_counted`` true for every scope).
@@ -46,18 +52,17 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError
 
+from jobs.adoption_rollup.conversation_counts import counts_per_scope, month_counts
 from shared.adoption import rollup_key
 from shared.adoption_rollup import MonthBuckets, project_projection
 from shared.agent_ids import RUN_SK_PREFIX
 from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX
 from shared.aws import failure_code, invoke_lambda_async, is_conditional_check_failure
 from shared.concurrency import ordered_map
-from shared.conversations import ASSISTANT_KIND, USER_PARTITION_PREFIX
-from shared.dynamo_paging import count_query, iter_query
-from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
+from shared.dynamo_paging import iter_query
 from shared.ingest_tables import table_view
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
@@ -149,31 +154,16 @@ def _project_rows(table: Any, scope: WorkspaceScope | None, project_id: str) -> 
 
 
 class _Clock:
-    """Whether the invocation still has time for another chunk of projects: the run's own deadline."""
+    """Whether the invocation still has time for another chunk of projects: the run's own deadline. And (8.00.00,
+    decision #4) whether the conversations are counted per scope (``per_scope``: conversation_counts.py), read once."""
 
-    def __init__(self, rollup: Rollup) -> None:
+    def __init__(self, rollup: Rollup, *, per_scope: bool = False) -> None:
         self._monotonic = rollup.monotonic
         self._deadline = rollup.monotonic() + rollup.remaining() - RESERVE_SECONDS
+        self.per_scope = per_scope
 
     def has_time(self) -> bool:
         return self._monotonic() < self._deadline
-
-
-def _conversation_counts(table: Any, scope: WorkspaceScope | None, months: list[str],
-                         clock: _Clock) -> tuple[list[tuple[str, int]], bool]:
-    """How many of the scope's assistant conversations were last active in each month: a count, never a row.
-    ``(counts, complete)``: the clock is checked before each month's count (8.00.00 review: each one reads every
-    scope's conversations of the month, so a large deployment's could run the invocation past its timeout)."""
-    start = USER_PARTITION_PREFIX if scope is None else f'{scope.prefix}{USER_PARTITION_PREFIX}'
-    counts: list[tuple[str, int]] = []
-    for month in months:
-        if not clock.has_time():
-            return counts, False
-        counts.append((month, count_query(table, {
-            'IndexName': CONVERSATIONS_BY_KIND_INDEX,
-            'KeyConditionExpression': Key('kind').eq(ASSISTANT_KIND) & Key('updated_at').begins_with(month),
-            'FilterExpression': Attr('pk').begins_with(start)})))
-    return counts, True
 
 
 def _agent_run_starts(table: Any, scope: WorkspaceScope | None, clock: _Clock) -> tuple[list[str], bool]:
@@ -225,7 +215,8 @@ def _scope_item(rollup: Rollup, scope: WorkspaceScope | None, clock: _Clock) -> 
                                 max_workers=PROJECT_READERS):
             buckets.add_project(rows)
             read += 1
-    counts, counted = _conversation_counts(rollup.conversations, scope, months_between(first, last), clock)
+    counts, counted = month_counts(rollup.conversations, scope, months_between(first, last), clock,
+                                   per_scope=clock.per_scope)
     for month, count in counts:
         buckets.add_count(month, 'assistant_conversations', count)
     starts, listed = _agent_run_starts(rollup.agents, scope, clock)
@@ -311,7 +302,7 @@ def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
     neither: it rolls up workspaces only."""
     logger.info('Adoption rollup started', extra={'mode': str(event.get('mode', 'manual'))[:20]})
     continuation = _continuation(event)
-    clock = _Clock(rollup)
+    clock = _Clock(rollup, per_scope=counts_per_scope(rollup.aggregates))
     failed: dict[str, str] = {}
     closed: BranchClosed | None = None
     workspaces = _active_workspaces(rollup.workspaces)

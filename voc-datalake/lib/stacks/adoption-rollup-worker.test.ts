@@ -18,8 +18,10 @@ import {
 } from '../test-support/worker-function';
 import { byCodeUnit } from '../utils/compare';
 import {
-  ADOPTION_PARTITIONS, AGENT_LISTING_PARTITIONS, AGENT_RUN_PARTITIONS, PROJECT_QUERY_ATTRIBUTES, PROJECT_QUERY_PARTITIONS,
+  ADOPTION_PARTITIONS, AGENT_LISTING_PARTITIONS, AGENT_RUN_PARTITIONS, CONVERSATIONS_BY_SCOPE_KIND_INDEX,
+  PROJECT_QUERY_ATTRIBUTES, PROJECT_QUERY_PARTITIONS, SCOPE_KIND_PARTITIONS, WALK_MARK_ATTRIBUTES, WALK_STATE_PARTITION,
 } from './adoption-rollup-worker';
+import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 let template: Template;
@@ -35,6 +37,13 @@ function target(resource: string): string {
   const index = /\/index\/([a-z0-9-]+)/.exec(resource)?.[1];
   return index === undefined ? table : `${table}/${index}`;
 }
+/** The walk's mark read (8.00.00, decision #4): `CITEINDEX`, its mark attribute alone, a projection required. */
+const WALK_MARK_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CITEINDEX'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'scope_kinds_done_at'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+};
 const projected = (partitions: string[], attributes: string[]) => ({
   'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
   'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
@@ -88,8 +97,14 @@ describe('the voc-adoption-rollup job', () => {
       { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates', condition: scheduledRunRecordCondition('adoption_rollup') },
       { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates',
         condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ADOPTION_PARTITIONS } } },
+      { sid: 'ReadConversationsWalkMark', actions: ['dynamodb:GetItem'], target: 'Aggregates',
+        condition: WALK_MARK_READ_CONDITION },
       { sid: 'CountAssistantConversations', actions: ['dynamodb:Query'], target: 'Conversations/gsi1-by-kind-updated-at',
         condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['assistant'] },
+          StringEquals: { 'dynamodb:Select': 'COUNT' } } },
+      // (8.00.00, decision #4) each scope's own partition of the per-scope index, a count alone.
+      { sid: 'CountScopeConversations', actions: ['dynamodb:Query'], target: 'Conversations/gsi2-by-scope-kind-updated-at',
+        condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['assistant', `WS#${ONE}#assistant`] },
           StringEquals: { 'dynamodb:Select': 'COUNT' } } },
       { sid: 'QueryProjects', actions: ['dynamodb:Query'], target: 'Projects',
         condition: projected(PROJECT_QUERY_PARTITIONS, PROJECT_QUERY_ATTRIBUTES) },
@@ -102,11 +117,11 @@ describe('the voc-adoption-rollup job', () => {
     ]);
   });
 
-  it('never Scans, gets (but the freeze row and the mark), updates, deletes or batches, and never reaches voc-feedback', () => {
+  it('never Scans, gets (but the freeze row, the mark and the walk\'s mark), updates, deletes or batches, and never reaches voc-feedback', () => {
     const actions = new Set(dynamodbStatements().flatMap((s) => s.actions));
     expect([...actions].sort(byCodeUnit)).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']);
     expect(dynamodbStatements().filter((s) => s.actions.includes('dynamodb:GetItem')).map((s) => s.condition))
-      .toStrictEqual([MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION]);
+      .toStrictEqual([MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, WALK_MARK_READ_CONDITION]);
     expect(dynamodbStatements().map((s) => target(s.resource)).filter((t) => t.startsWith('Feedback'))).toStrictEqual([]);
   });
 
@@ -132,5 +147,16 @@ describe('the voc-adoption-rollup job', () => {
     // The two from shared/adoption_validation.py, named by their constants there, and the registry's delete mark.
     expect([...named, 'synthetic', 'validation', 'results', 'deleted_at'].sort(byCodeUnit))
       .toStrictEqual([...PROJECT_QUERY_ATTRIBUTES].sort(byCodeUnit));
+  });
+
+  it('(8.00.00, decision #4) names the per-scope index, its partitions and the walk\'s mark as the Python does', () => {
+    expect(CONVERSATIONS_BY_SCOPE_KIND_INDEX)
+      .toBe(sourceStringConstant('CONVERSATIONS_BY_SCOPE_KIND_INDEX', 'lambda', 'shared', 'indexes.py'));
+    expect(SCOPE_KIND_PARTITIONS).toStrictEqual([sourceStringConstant('ASSISTANT_KIND', 'lambda', 'shared',
+      'conversations.py'), `WS#${ONE}#assistant`]);
+    expect([WALK_STATE_PARTITION, WALK_MARK_ATTRIBUTES[2]]).toStrictEqual(['CITEINDEX',
+      sourceStringConstant('WALK_SCOPE_KINDS_DONE', 'lambda', 'shared', 'review_citations.py')]);
+    expect(readFileSync(path.join(__dirname, '../../lambda/shared/review_citations.py'), 'utf8'))
+      .toContain(`WALK_STATE_KEY: Final = {'pk': '${WALK_STATE_PARTITION}', 'sk': 'review_copies'}`);
   });
 });

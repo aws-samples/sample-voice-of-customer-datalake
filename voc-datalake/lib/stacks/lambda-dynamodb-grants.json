@@ -1698,6 +1698,7 @@
           "dynamodb:Query"
         ],
         "VocCoreStack/AggregatesTable0F8EFB12": [
+          "dynamodb:GetItem",
           "dynamodb:PutItem"
         ],
         "VocCoreStack/ConversationsTableCD91EB96": [

@@ -14,11 +14,13 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
+from api.test.moto_helpers import conversations_table
 from jobs.adoption_rollup import handler
 from jobs.adoption_rollup.handler import Rollup, RollupIncomplete, handle_event
-from shared.indexes import AGENTS_LISTING_INDEX, CONVERSATIONS_BY_KIND_INDEX
+from shared.indexes import AGENTS_LISTING_INDEX
 from shared.migration_freeze import FREEZE_KEY
 from shared.migration_mark import MARK_KEY
+from shared.review_citations import WALK_STATE_KEY
 from shared.tables import env_tables
 from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
@@ -28,18 +30,6 @@ GONE = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
 NOW = datetime(2026, 11, 21, 3, 5, tzinfo=UTC)
 PROJECT_IDS = {'deployment': 'proj_000000000000000000000001', ACME: 'proj_000000000000000000000002',
                'deleted': 'proj_000000000000000000000003'}
-
-
-def _conversations_table(resource: Any) -> Any:
-    return resource.create_table(
-        TableName='conversations', BillingMode='PAY_PER_REQUEST',
-        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
-        AttributeDefinitions=[{'AttributeName': name, 'AttributeType': 'S'}
-                              for name in ('pk', 'sk', 'kind', 'updated_at')],
-        GlobalSecondaryIndexes=[{'IndexName': CONVERSATIONS_BY_KIND_INDEX,
-                                 'KeySchema': [{'AttributeName': 'kind', 'KeyType': 'HASH'},
-                                               {'AttributeName': 'updated_at', 'KeyType': 'RANGE'}],
-                                 'Projection': {'ProjectionType': 'INCLUDE', 'NonKeyAttributes': ['message_count']}}])
 
 
 def _seed(tables: dict[str, Any]) -> None:
@@ -73,8 +63,11 @@ def _seed(tables: dict[str, Any]) -> None:
     for pk, updated in (('USER#sub-ada', '2026-11-02T10:00:00+00:00'), ('USER#sub-bob', '2026-10-02T10:00:00+00:00'),
                         (f'WS#{ACME}#USER#sub-ada', '2026-11-05T10:00:00+00:00'),
                         (f'WS#{BIRCH}#USER#sub-bea', '2026-11-05T10:00:00+00:00')):
+        # Each with its scope's kind, as the writers store it since 8.00.00 (decision #4): counted the same on either
+        # index (test_adoption_rollup_conversations.py).
+        kind = 'assistant' if pk.startswith('USER#') else f"{pk.rsplit('#USER#', 1)[0]}#assistant"
         conversations.put_item(Item={'pk': pk, 'sk': f'CONV#{updated}', 'kind': 'assistant', 'updated_at': updated,
-                                     'title': 'private', 'message_count': 3})
+                                     'scope_kind': kind, 'title': 'private', 'message_count': 3})
     agents = tables['agents']
     agents.put_item(Item={'pk': 'AGENT#ag1', 'sk': 'META', 'gsi1pk': 'AGENTS', 'gsi1sk': 'Scout', 'instructions': 'x'})
     for run, started in (('r1', '2026-11-01T00:00:00+00:00'), ('r2', '2026-10-01T00:00:00+00:00')):
@@ -93,7 +86,7 @@ def tables() -> Iterator[dict[str, Any]]:
         made = {'aggregates': create_pk_sk_table('aggregates', resource),
                 'projects': create_pk_sk_table('projects', resource),
                 'workspaces': create_pk_sk_table('workspaces', resource),
-                'conversations': _conversations_table(resource),
+                'conversations': conversations_table('conversations'),
                 'agents': create_table_with_gsi1(resource, 'agents', AGENTS_LISTING_INDEX)}
         _seed(made)
         yield made
@@ -162,8 +155,9 @@ def test_a_rebuild_the_same_day_writes_the_same_items(tables):
 
 def test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates(tables):
     """Each table the rollup is handed exposes the one call it may make: a Scan, a GetItem or any write to a read
-    table, or a read of voc-aggregates, would raise AttributeError (voc-workspaces' two GetItems: the migration's
-    freeze row, then the cut-over's mark, 7.581.00, each key checked). No feedback table is handed to it at all."""
+    table, or any other read of voc-aggregates, would raise AttributeError (voc-workspaces' two GetItems: the
+    migration's freeze row, then the cut-over's mark, 7.581.00, each key checked; voc-aggregates' one, 8.00.00: the
+    conversations walk's mark, one attribute). No feedback table is handed to it at all."""
     queried: list[str] = []
     read: list[dict] = []
 
@@ -180,14 +174,20 @@ def test_it_only_queries_the_four_tables_and_only_puts_to_the_aggregates(tables)
         assert request['Key'] in (FREEZE_KEY, MARK_KEY)
         return tables['workspaces'].get_item(**request)
 
+    def walk_mark_read(**request: Any) -> Any:
+        read.append(request['Key'])
+        assert (request['Key'], request['ExpressionAttributeNames']) == (WALK_STATE_KEY, {'#d': 'scope_kinds_done_at'})
+        return tables['aggregates'].get_item(**request)
+
     workspaces = SimpleNamespace(**vars(only_queries(tables['workspaces'])), get_item=freeze_read)
-    rollup = Rollup(aggregates=SimpleNamespace(put_item=tables['aggregates'].put_item, name='aggregates'),
+    aggregates = SimpleNamespace(put_item=tables['aggregates'].put_item, get_item=walk_mark_read, name='aggregates')
+    rollup = Rollup(aggregates=aggregates,
                     projects=only_queries(tables['projects']), workspaces=workspaces,
                     conversations=only_queries(tables['conversations']), agents=only_queries(tables['agents']),
                     now=lambda: NOW)
     assert handle_event({}, rollup)['written'] == 3
     assert set(queried) == {'projects', 'workspaces', 'conversations', 'agents'}
-    assert read == [FREEZE_KEY, MARK_KEY]
+    assert read == [WALK_STATE_KEY, FREEZE_KEY, MARK_KEY]
 
 
 def test_every_project_query_is_projected(tables):
