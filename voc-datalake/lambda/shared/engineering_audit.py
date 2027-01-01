@@ -5,8 +5,9 @@ Each write keeps its own record first, in the same transaction as the change: th
 ``LOG#`` and version rows, a skill version's row and ``LOG#`` rows, a pack version's author and base, a run's
 ``RUNLOG#…#caps_raised`` row), who, when and what. Beside it, the scope's engineering audit gets one create-only row per
 write (shared/audit_rows.py ``put_new_audit_row``) in the deployment's ``AUDIT#engineering`` or, inside a workspace,
-its own ``WS#{ws}#SETTINGS#engineering`` partition (shared/engineering_settings_view.py ``SettingsView.audit_key``, as
-the Kiro key's rows): ``done`` once the write went through, ``failed`` when it failed (a store or service out of reach),
+its own ``WS#{ws}#AUDIT#engineering`` (since 8.00.00's decision #14; shared/engineering_settings_view.py
+``SettingsView.audit_key``, as the Kiro key's rows; both covered by the audit-row guard): ``done`` once the write went
+through, ``failed`` when it failed (a store or service out of reach),
 none for a request the store refused before it wrote anything (``refusals``: a 4xx changes nothing, the audit
 included). A row holds who (``actor``), what (``kind``), when and the ids the write named (a connection, a role, a
 memory, a version, a run): never what was written (a statement, a skill's text, a claim, a reason).
@@ -21,7 +22,6 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.audit_rows import put_new_audit_row
 from shared.engineering_settings_view import settings_view
 from shared.logging import logger
 
@@ -49,7 +49,7 @@ def _row(table: Any, kind: str, status: str, *, by: str, at: datetime, ids: Mapp
         item['workspace_id'] = view.workspace.ws
     if error:
         item['error_code'] = error[:MAX_ID_TEXT]
-    put_new_audit_row(view, item)
+    view.put_audit_row(item)
 
 
 def audited[T](table: Any, kind: str, *, by: str, ids: Mapping[str, object], write: Callable[[], T],

@@ -169,6 +169,12 @@ FAMILIES: Final = {
     # The engineering agents' settings of a workspace (3g3-c, shared/engineering_settings_rows.py): the hard cap's and
     # the setup guide's partitions with their history, each listed in the registry in its save's transaction.
     'engineering_settings_pk': 'agents',
+    # (8.00.00, the owner's decision #14) The workspace's engineering audit in voc-agents (WS#{ws}#AUDIT#engineering,
+    # shared/engineering_settings_view.py engineering_audit_pk): the Agents API's record of each engineering write (who,
+    # what, when, the ids it named, never what was written), in an audit partition the audit-row guard covers.
+    'engineering_audit_pk': ("KEPT: voc-agents WS#{ws}#AUDIT#engineering audit rows of the engineering writes hold "
+                             "ids, the actor's id, the kind and the time only, for good, as the deployment's "
+                             'AUDIT#engineering rows do (TENETS.md D4)'),
     # A member's assists outside a project in voc-jobs (7.29.00, shared/assist_jobs.py owner_pk; no route writes one
     # yet): their rows hold the assist's input and answer for a day.
     'owner_pk': ('TTL: voc-jobs WS#{ws}#ASSIST#{sub} assist rows expire a day after they start (ASSIST_JOB_TTL); '

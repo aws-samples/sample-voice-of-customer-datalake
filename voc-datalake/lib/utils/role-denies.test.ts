@@ -42,6 +42,19 @@ describe('a role\'s gathered Denies', () => {
     expect(statements.map((s) => s.Sid)).toStrictEqual(['DenyA', 'DenyA2', 'DenyA3']);
   });
 
+  it('leaves out a Deny that one already there covers: its actions, resources and leading keys among the other\'s '
+    + '(8.00.00)', () => {
+    const statements = synthesized((policy) => {
+      addRoleDeny(policy, deny('DenyA', ['arn:a', 'arn:b'], ['AUDIT#*', 'X#*'], ['dynamodb:DeleteItem', 'dynamodb:PutItem']));
+      addRoleDeny(policy, deny('DenyA2', ['arn:b'], ['AUDIT#*'], ['dynamodb:DeleteItem']));
+      // (not covered: a key, an action or a resource past the first's)
+      addRoleDeny(policy, deny('DenyA3', ['arn:b'], ['AUDIT#*', 'Y#*'], ['dynamodb:DeleteItem']));
+      addRoleDeny(policy, deny('DenyA4', ['arn:b'], ['AUDIT#*'], ['dynamodb:UpdateItem']));
+      addRoleDeny(policy, deny('DenyA5', ['arn:c'], ['AUDIT#*'], ['dynamodb:DeleteItem']));
+    });
+    expect(statements.map((s) => s.Sid)).toStrictEqual(['DenyA', 'DenyA3', 'DenyA4', 'DenyA5']);
+  });
+
   it('never joins a statement that names no Resource', () => {
     const statements = synthesized((policy) => {
       const notResource = () => new iam.PolicyStatement({ sid: 'DenyN', effect: iam.Effect.DENY,

@@ -14,8 +14,9 @@ shared/agents_gate.py ``require_agents_admin``) deletes an ARCHIVED one of that 
 2. recorded FIRST in the workspace's own audit, ``AUDIT#WS#{ws}`` in voc-workspaces (kind ``agent_deleted`` or
    ``workflow_deleted``: the actor ``{sub, kind}``, the id, how many runs or revisions go, the time; ids and counts
    only), a new row per attempt; a record that cannot be written deletes nothing (shared/delete_audit.py
-   ``refuse_unrecorded_delete``: the 503 ``delete_not_recorded``). voc-agents holds no audit rows (no audit-row guard
-   covers it), so the record lives where every workspace's own audit does;
+   ``refuse_unrecorded_delete``: the 503 ``delete_not_recorded``). voc-agents holds only the engineering audit's
+   rows among audit rows (since 8.00.00's decision #14, the Agents API's own partitions, under the audit-row guard), so
+   this record lives where every workspace's own audit does;
 3. then its rows, every one through the workspace layer (shared/ws_repo.py ``ws_table``, which refuses a key
    outside the workspace): an agent's runs' journals (``WS#{ws}#RUN#{run}``: events and the crew's messages), its own
    partition but its ``META`` (its runs' rows, its pause history), and its ``META`` last, conditional on its still

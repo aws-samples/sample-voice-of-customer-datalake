@@ -221,8 +221,9 @@ NOT_EXPORTED: Final = {
     'engineering_kiro_key': ("Credential: the workspace's own Kiro API key (8.00.00) is a parameter in the parameter "
                              'store, never exported; its state (whether one is set, its last four characters, who '
                              'stored it), its models listing\'s lock, its listings\' results (KIRO_LISTING#) and '
-                             'its audit rows in the workspace\'s engineering settings (KIRO_KEY, KIRO_MODELS, AUDIT#) '
-                             'stay out with it: store the key again where the data is imported.'),
+                             'its state and lock rows in the workspace\'s engineering settings (KIRO_KEY, KIRO_MODELS) '
+                             'and the engineering audit (WS#{ws}#AUDIT#engineering; before 8.00.00 AUDIT# rows of '
+                             'those settings) stay out with it: store the key again where the data is imported.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "

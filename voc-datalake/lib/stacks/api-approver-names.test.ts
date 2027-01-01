@@ -6,18 +6,20 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { Template as TemplateOf } from 'aws-cdk-lib/assertions';
 
-import { apiTemplateEngineeringOff, buildApiStack, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import {
+  apiStackTemplate, apiTemplateEngineeringOff, buildApiStack, rolePermissionsOf, serviceEnvironment,
+} from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 
 let cached: Template | undefined;
 const on = (): Template => {
-  cached ??= TemplateOf.fromStack(buildApiStack({ engineeringAgents: true }));
+  cached ??= apiStackTemplate(buildApiStack({ engineeringAgents: true }));
   return cached;
 };
+// (8.00.00: in the role's VocCoreStack policy, api-core-policies.ts, read with its inline one)
 const cognitoStatements = (template: Template) =>
-  policyStatementsOf(template, 'AgentsLambdaRole').filter((statement) =>
+  rolePermissionsOf(template, 'AgentsLambdaRole').filter((statement) =>
     statement.actions.some((action) => action.startsWith('cognito-idp:')));
 
 describe('the approver names\' grant on the agents API', { timeout: SYNTH_TIMEOUT_MS }, () => {

@@ -146,7 +146,6 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   if (!engineeringTable || !engineeringWorkspaceBucket) {
     throw new Error('engineeringAgents needs VocCoreStack\'s voc-engineering table and voc-eng-workspace bucket');
   }
-  engineeringTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
   // An administrator's actions on a skill version (7.08.00, lambda/engineering/skills/actions.py through the skills
   // store): accept, reject, roll back, record a benchmark. Exactly what the store's writes use, on the skills'
   // partitions only: UpdateItem (a version's status, the HEAD's current version and its counter's ADD), PutItem (a
@@ -209,6 +208,11 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
     'The Agents API\'s engineering reads: a run\'s reports, transcripts, patches, gate records and manifests, the '
       + 'knowledge packs and the cross-run Learn records, and the readiness checks');
   const coreStack = cdk.Stack.of(corePolicy);
+  // The run views' reads of voc-engineering (GetItem and Query, the table's own ARN: no write, so no audit-row Deny
+  // follows them there; 8.00.00, decision #14: moved here from the inline policy, past its 70% size check once
+  // voc-agents joined the audit-row guard).
+  corePolicy.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:Query'],
+    resources: [engineeringTable.tableArn] }));
   corePolicy.addStatements(
     invokeByNameStatement(coreStack, [ctx.uniqueName(ENGINEERING_BOARD_FUNCTION_BASE_NAME)], 'BoardPersonActions'),
     invokeByNameStatement(coreStack, [ctx.uniqueName(ENGINEERING_START_FUNCTION_BASE_NAME)], 'StartEngineeringRuns'),
@@ -234,13 +238,13 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   const readiness = grantEngineeringReadiness(ctx, role, corePolicy);
   // The GitHub Issues source configured from the connections (7.50.02, api-engineering-issues-sync.ts): its settings in
   // the shared secret and its schedule rule turned on, where the github_issues plugin is deployed.
-  const issues = grantIssuesSourceFollow(ctx, role);
+  const issues = grantIssuesSourceFollow(ctx, corePolicy);
   // A person's steering and answers on the engineering bus, and nothing else there (7.51.02, api-engineering-voice.ts).
   const voice = grantEngineeringVoice(ctx, corePolicy);
   // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
   const prdCheck = grantPrdProjectCheck(corePolicy, ctx.props.projectsTable);
   // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
-  const approverNames = grantApproverNames(role, ctx.props.userPool);
+  const approverNames = grantApproverNames(corePolicy, ctx.props.userPool);
   // A person's curation: the agents' memory, a knowledge pack's edit, the Learn pass's setting (8.00.00, G204,
   // api-engineering-curation.ts).
   const curation = grantEngineeringCuration(role, corePolicy, engineeringTable, engineeringWorkspaceBucket);

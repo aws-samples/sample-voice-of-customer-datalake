@@ -33,6 +33,7 @@ from shared.company_context import my_context_key, put_my_context
 from shared.conversations import SCOPE_KIND, conversant_key, conversation_partition, scope_kind
 from shared.document_comments import put_thread, thread_item, user_author
 from shared.document_share import create_share
+from shared.engineering_settings_view import engineering_audit_pk
 from shared.enrichment_pending import REGISTRY_PARTITION as ENRICH_PENDING
 from shared.enrichment_pending import registry_partition as pending_registry_partition
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -512,6 +513,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'plans_listing_pk': lambda w: _plan(w, row='META'),
     # An engineering setting of the workspace (3g3-c), saved through its store: the row, its history and registry row.
     'engineering_settings_pk': _engineering_setting,
+    # (8.00.00, decision #14) An engineering write's audit row in the workspace, as the Agents API puts it: kept.
+    'engineering_audit_pk': lambda w: _put(w, 'agents', {'pk': engineering_audit_pk(SCOPE),
+                                                         'sk': '2026-11-28T09:00:00#fam#done', 'kind': 'skill.promote',
+                                                         'status': 'done', 'actor': 'sub-fam'}),
     # A member's assist outside a project (7.29.00): its row expires a day after it starts (TTL).
     'owner_pk': None,
     # A conversation owner's row, and a conversation and its Stop marker in that owner's partition, as the writers

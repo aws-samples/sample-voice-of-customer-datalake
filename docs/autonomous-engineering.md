@@ -1127,14 +1127,16 @@ An agent can run as
 server (Kiro's own tools never offered), permissions allowed only for the session's tools. Its config comes from
 `/opt/voc/orchestration/kiro-agents/`. The key is one SecureString per scope, `/[<prefix>-]voc/engineering-kiro/api-key`
 for the deployment's own and `/[<prefix>-]voc/engineering-kiro/ws/<workspace id>/api-key` for a workspace's (8.00.00:
-the routes inside a workspace store, remove, read and list that workspace's key alone, its state, listing lock and
-audit in its own `WS#{ws}#SETTINGS#engineering`; a workspace with none has none, never the deployment's; an agent's
+the routes inside a workspace store, remove, read and list that workspace's key alone, its state and listing lock in
+its own `WS#{ws}#SETTINGS#engineering`, its audit in its own `WS#{ws}#AUDIT#engineering`; a workspace with none has none, never the deployment's; an agent's
 Kiro session reads its own run's scope's key alone, by its session's `ws` tag), which
 a deployment administrator stores in Administration → Engineering agents → Kiro CLI
 (`shared/agents_engineering_kiro_routes.py`): `PUT /agents/engineering/kiro-key` `{key}` stores or replaces it,
 `DELETE` removes it (every role is then back on the native harness), `GET /agents/engineering/kiro` answers its last
 four characters, who stored it and the models its last listing named, and `POST /agents/engineering/kiro/refresh`
-lists them again. Each change writes an `AUDIT#engineering` row first. The Agents API can put and delete the key but
+lists them again. Each change writes an `AUDIT#engineering` row first (a workspace's in `WS#{ws}#AUDIT#engineering`;
+both audit partitions the audit-row guard covers in voc-agents since 8.00.00: only the Agents API puts one, and no
+role changes or removes one). The Agents API can put and delete the key but
 never read it (`AgentsApiKiroKeyWrites`, a managed policy in VocCoreStack, `lib/stacks/engineering-kiro.ts`); only the
 agent roles that run on Kiro read it. Egress adds
 `runtime.<kiro region>.kiro.dev` and `management.<kiro region>.kiro.dev`, us-east-1 unless `-c engineeringKiroRegion`
@@ -1460,7 +1462,8 @@ under Kiro's terms, outside that mode. A role's own choice and a
 run's choice still win (8.00.00: a Fable choice of theirs on Kiro runs the same listed Fable name, [Choosing the
 model](#choosing-the-model-75800)). The deployment's row is `SETTINGS#engineering` / `JUDGEMENT_FABLE` in `voc-agents`, audited in
 `AUDIT#engineering`, read at a run's first start; inside a workspace (8.00.00) the workspace's own
-`WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins and read by its runs (off until set there).
+`WS#<ws>#SETTINGS#engineering` / `JUDGEMENT_FABLE`, set by its admins, audited in `WS#<ws>#AUDIT#engineering` and read
+by its runs (off until set there).
 
 ### Choosing the model (7.58.00)
 

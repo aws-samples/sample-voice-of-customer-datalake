@@ -18,7 +18,9 @@
  * `AUDIT#tombstone#*` only, in voc-aggregates, and `AUDIT#workspace-deletes` only in voc-workspaces, where the
  * workspaces API writes that partition's request and cancel rows). Since 7.106.00 a workspace's own audit partitions
  * too, `WS#{ws}#AUDIT#…` (voc-projects' `WS#{ws}#AUDIT#product_context`, a product proposal accept's, written by the
- * projects API inside the accept's transaction). Every role that can write in one of those tables gets, on it, an
+ * projects API inside the accept's transaction). Since 8.00.00 voc-agents too (the engineering audit, written by the
+ * agents API: decision #14), and voc-engineering's `WS#default#AUDIT#…` (the broker's host writes' audit under the
+ * deployment's engineering scope: decision #9). Every role that can write in one of those tables gets, on it, an
  * explicit Deny pinned by `dynamodb:LeadingKeys` to `AUDIT#*` and `WS#{one id}#AUDIT#*`:
  *
  *   - a table the role is that table's audit writer for: Deny DeleteItem, UpdateItem and BatchWriteItem (no audit
@@ -80,6 +82,9 @@ const WORKSPACE_AUDIT_PARTITION_PATTERN = `WS#${WORKSPACE_ID_PATTERN}#AUDIT#*`;
  * workspace's are `WORKSPACE_AUDIT_PARTITION_PATTERN`'s). Exact up to `#AUDIT#`: no other row's key starts so.
  */
 const ENGINEERING_SCOPE_AUDIT_PARTITION_PATTERN = `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#*`;
+/** (8.00.00, decision #14) The engineering audit's partitions in voc-agents (engineering_settings_view.py
+ *  `engineering_audit_pk`): the deployment's and one workspace id's. */
+const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering`];
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
 const HOSTWRITE_AUDIT_PARTITIONS = [`WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#hostwrite#*`,
   `WS#${WORKSPACE_ID_PATTERN}#AUDIT#hostwrite#*`];
@@ -107,6 +112,10 @@ export interface AuditRowTables {
   /** voc-engineering (7.84.00): the agents' memory erasure's tombstone and delete record (built only with the
    *  engineering agents, on by default). */
   readonly engineeringTable?: dynamodb.ITable;
+  /** voc-agents (8.00.00, the owner's decision #14; the PR #606 review, engineering-19): the engineering audit, the
+   *  deployment's `AUDIT#engineering` and a workspace's `WS#{ws}#AUDIT#engineering`
+   *  (lambda/shared/engineering_settings_view.py `engineering_audit_pk`). */
+  readonly agentsTable?: dynamodb.ITable;
 }
 
 /** An audit writer of one table, by the construct-path suffix of its role (or of a customer-managed policy). */
@@ -277,10 +286,16 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
     partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
   { table: 'workspacesTable', rolePathSuffix: '/RetentionWorker/RetentionMigrationPolicy',
     partitionKey: `AUDIT#WS#${WORKSPACE_ID_PATTERN}` },
+  // (8.00.00, the owner's decision #14; the PR #606 review, engineering-19) The agents API: the engineering audit, one
+  // create-only row per engineering write of a person (a memory's curation, a skill's promotion, a knowledge pack's
+  // edit, a run's raised caps, a hand-started Learn pass, the Kiro key, the judgement seats' Fable switch:
+  // lambda/shared/engineering_audit.py, engineering_kiro_key.py, agents_engineering_judgement_routes.py), the
+  // deployment's AUDIT#engineering and a workspace's WS#{ws}#AUDIT#engineering (one workspace id per pattern), those only.
+  { table: 'agentsTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: ENGINEERING_AUDIT_PARTITIONS },
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',
-  'conversationsTable', 'workspacesTable', 'engineeringTable'] as const satisfies readonly (keyof AuditRowTables)[];
+  'conversationsTable', 'workspacesTable', 'engineeringTable', 'agentsTable'] as const satisfies readonly (keyof AuditRowTables)[];
 
 /**
  * (8.00.00, G104; TENETS.md D4, D5) The one change an audit row may take: voc-retention, in an erasure by email,

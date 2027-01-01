@@ -237,8 +237,9 @@ def _put_parameter(ssm: Any, name: str, kms_key: str, key: str) -> None:
 
 def _audit(table: SettingsView, kind: str, status: str, *, by: str, at: datetime, row_id: str, last4: str | None,
            error: Exception | None = None) -> None:
-    """One create-only audit row (the deployment's ``AUDIT#engineering``, or in a workspace its own settings
-    partition: ``SettingsView.audit_key``): who, when, what and how it went, the last four at most."""
+    """One create-only audit row (the deployment's ``AUDIT#engineering``, or in a workspace its own
+    ``WS#{ws}#AUDIT#engineering``: ``SettingsView.audit_key``): who, when, what and how it went, the last four at
+    most."""
     extra = {'last4': last4} if last4 else {}
     if error is not None:
         extra['error_code'] = _code(error)

@@ -88,12 +88,15 @@ def test_a_workspaces_removal_leaves_the_others_key(aws: Any) -> None:
     assert (_state(table, WS_A).set, _state(table, WS_B).set, _state(table, 'default').set) == (False, True, True)
 
 
-def test_a_workspaces_rows_and_audit_are_in_its_own_partition_and_registered(aws: Any) -> None:
+def test_a_workspaces_rows_and_audit_are_in_its_own_partitions_and_its_settings_registered(aws: Any) -> None:
+    # (8.00.00, the owner's decision #14) the audit in the workspace's own audit partition, which the audit-row guard
+    # covers and no registry lists (the hard delete keeps it); its settings partition registered as before
     table, _, _ = aws
     _store(aws, WS_A, 'ksk_' + 'a' * 40)
     partitions = {row['pk'] for row in table.scan()['Items']}
-    assert partitions == {f'WS#{WS_A}#SETTINGS#engineering', f'WS#{WS_A}#AGENT_REGISTRY'}
-    audits = [row for row in table.scan()['Items'] if row['sk'].startswith('AUDIT#')]
+    assert partitions == {f'WS#{WS_A}#SETTINGS#engineering', f'WS#{WS_A}#AGENT_REGISTRY', f'WS#{WS_A}#AUDIT#engineering'}
+    audits = [row for row in table.scan()['Items'] if row['pk'] == f'WS#{WS_A}#AUDIT#engineering']
+    assert not [row for row in table.scan()['Items'] if row['sk'].startswith('AUDIT#')]
     assert {row['status'] for row in audits} == {'requested'}
     assert all('ksk_' not in str(row) for row in audits)
     registry = table.get_item(Key={'pk': f'WS#{WS_A}#AGENT_REGISTRY', 'sk': 'ENGINEERING#engineering'})['Item']

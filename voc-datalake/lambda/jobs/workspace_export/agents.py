@@ -19,7 +19,8 @@
     partition its roles' model choices, ``ROLE_MODELS`` (engineering/settings.py: an attribute per role that has one,
     ``model:<role>`` with ``at:<role>`` and ``by:<role>``, kept only for the catalog's roles, ``ROLE_MODEL_FIELDS``),
     and its judgement seats' Fable switch, ``JUDGEMENT_FABLE`` (``FABLE_FIELDS``). Never its Kiro key's state, its
-    models listing's lock or its audit (``KIRO_KEY``, ``KIRO_MODELS``, ``AUDIT#``: entities.py ``NOT_EXPORTED``
+    models listing's lock or its engineering audit (``KIRO_KEY``, ``KIRO_MODELS``, rows written before 8.00.00 under
+    ``AUDIT#`` sort keys; since then ``WS#{ws}#AUDIT#engineering``, in no registry: entities.py ``NOT_EXPORTED``
     ``engineering_kiro_key``). An administrator's name on them (``updated_by``, a history row's ``by``) is a member's,
     the workspace's own collaboration data.
 

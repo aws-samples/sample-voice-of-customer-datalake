@@ -6,9 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { Template as TemplateOf } from 'aws-cdk-lib/assertions';
 
-import { apiTemplate, buildApiStack, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { apiStackTemplate, apiTemplate, buildApiStack, rolePermissionsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ISSUES_CONFIG_FUNCTION_ENV } from './engineering-issues-config';
 
@@ -16,11 +15,12 @@ const CONFIG_FUNCTION = 'voc-engineering-issues-config';
 const cached = new Map<string, Template>();
 const synth = (sources: string[]): Template => {
   const key = sources.join(',');
-  const found = cached.get(key) ?? TemplateOf.fromStack(buildApiStack({ engineeringAgents: true }, sources));
+  const found = cached.get(key) ?? apiStackTemplate(buildApiStack({ engineeringAgents: true }, sources));
   cached.set(key, found);
   return found;
 };
-const statements = (template: Template) => policyStatementsOf(template, 'AgentsLambdaRole');
+// (8.00.00: the invoke is in the role's VocCoreStack policy, api-core-policies.ts, read with its inline one)
+const statements = (template: Template) => rolePermissionsOf(template, 'AgentsLambdaRole');
 const actions = (template: Template) => statements(template).flatMap((statement) => statement.actions);
 const configInvokes = (template: Template) => statements(template)
   .filter((statement) => statement.actions.includes('lambda:InvokeFunction') && statement.resource.includes(CONFIG_FUNCTION))

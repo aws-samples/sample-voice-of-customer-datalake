@@ -20,7 +20,7 @@ import {
 import { byCodeUnit } from './compare';
 
 const GUARDED_TABLES = ['AggregatesTable', 'ProjectsTable', 'ParticipantsTable', 'FeatureRequestsTable',
-  'ConversationsTable', 'WorkspacesTable'] as const;
+  'ConversationsTable', 'WorkspacesTable', 'AgentsTable'] as const;
 const WRITES = /^dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem|\*)$/;
 /** A workspace's own audit partitions in the tables it writes rows of (7.106.00: an accept's
  *  `WS#{ws}#AUDIT#product_context`, lambda/shared/product_proposals.py `audit_pk`), one workspace id per pattern. */
@@ -114,6 +114,9 @@ const AUDIT_WRITERS: Record<(typeof GUARDED_TABLES)[number], string[]> = {
     'VocProcessingStack/TrialExpiryRole',
     // A workspace's hard delete: the platform's completed row (AUDIT#workspace-deletes only).
     'VocProcessingStack/WorkspaceDeleteWorkerDeleteRole'],
+  // (8.00.00, the owner's decision #14) voc-agents: the agents API alone, its engineering audit (AUDIT#engineering and a
+  // workspace's WS#{ws}#AUDIT#engineering, below); every other writer of voc-agents gets the forge Deny.
+  AgentsTable: ['VocApiStack/AgentsLambdaRole'],
 };
 
 type Statement = IamStatement;
@@ -312,7 +315,17 @@ describe('audit rows (AUDIT#*) across every stack', () => {
     ]);
   });
 
-  it.each(['VocApiStack/AgentsLambdaRole', 'VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
+  it('VocApiStack/AgentsLambdaRole puts no audit row in voc-workspaces but a workspace delete record in AUDIT#WS#* '
+    + '(G118), and in voc-agents only the engineering audit (8.00.00, decision #14)', () => {
+    expect(partitionLimits('VocApiStack/AgentsLambdaRole')).toStrictEqual([
+      { tables: ['AgentsTable'], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+        'dynamodb:LeadingKeys': ['AUDIT#engineering', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering`] } } },
+      { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
+        'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } } },
+    ]);
+  });
+
+  it.each(['VocApiStack/ChatLambdaRole', 'VocApiStack/PersonaGeneratorRole'])(
     '%s puts no audit row in voc-workspaces but a workspace delete record (or its copy) in AUDIT#WS#* (G18, G118)', (role) => {
       expect(partitionLimits(role)).toStrictEqual([
         { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,

@@ -7,9 +7,11 @@
 import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 
-/** The grant, on the agents API's role; returns the environment that names the pool (set only beside the grant). */
-export function grantApproverNames(role: iam.IRole, userPool: cognito.IUserPool): Record<string, string> {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+/** The grant, in the agents API's VocCoreStack policy (8.00.00, api-core-policies.ts: the pool is VocCoreStack's, and
+ *  the role's inline policy was past its 70% size check once voc-agents joined the audit-row guard); returns the
+ *  environment that names the pool (set only beside the grant). */
+export function grantApproverNames(policy: iam.ManagedPolicy, userPool: cognito.IUserPool): Record<string, string> {
+  policy.addStatements(new iam.PolicyStatement({
     sid: 'ApproverNames', actions: ['cognito-idp:ListUsers'], resources: [userPool.userPoolArn],
   }));
   return { APPROVER_NAMES_USER_POOL_ID: userPool.userPoolId };

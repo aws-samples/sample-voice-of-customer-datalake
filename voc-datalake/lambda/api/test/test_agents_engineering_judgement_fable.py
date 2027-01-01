@@ -59,17 +59,19 @@ def test_an_administrator_turns_it_on_and_off_each_audited(lambda_context: Any) 
         [('judgement_fable.off', 'requested', 'alice'), ('judgement_fable.on', 'requested', 'alice')])
 
 
-def test_a_workspaces_audit_row_lands_in_its_own_settings_partition_never_the_deployments() -> None:
-    """(8.00.00 review) A set inside a workspace is audited in ``WS#{ws}#SETTINGS#engineering`` (``AUDIT#`` sort key,
-    its registry row beside it), where the workspace's export and hard delete find it; nothing in ``AUDIT#engineering``."""
+def test_a_workspaces_audit_row_lands_in_its_own_audit_partition_never_the_deployments() -> None:
+    """(8.00.00 review; the owner's decision #14) A set inside a workspace is audited in ``WS#{ws}#AUDIT#engineering``,
+    an audit partition the audit-row guard covers (kept when the workspace is deleted); nothing in its settings
+    partition, nothing in ``AUDIT#engineering``."""
     workspace, at = WorkspaceScope(WORKSPACE_ID), datetime(2026, 12, 30, 9, 0, tzinfo=UTC)
     _audit(store.get_agents_table(), 'judgement_fable.on', 'requested', by='wendy', at=at, row_id='ab12cd34',
            workspace=workspace)
-    partition = setting_partition('engineering', workspace)
-    rows = store.get_agents_table().query(KeyConditionExpression='pk = :pk',
-                                          ExpressionAttributeValues={':pk': partition})['Items']
-    assert ([(row['sk'], row['kind'], row['actor'], row['workspace_id']) for row in rows], _audits()) == (
-        [(f'AUDIT#{at.isoformat()}#ab12cd34#requested', 'judgement_fable.on', 'wendy', WORKSPACE_ID)], [])
+    rows = store.get_agents_table().query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
+        ':pk': f'WS#{WORKSPACE_ID}#AUDIT#engineering'})['Items']
+    settings = store.get_agents_table().query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={
+        ':pk': setting_partition('engineering', workspace)})['Items']
+    assert ([(row['sk'], row['kind'], row['actor'], row['workspace_id']) for row in rows], settings, _audits()) == (
+        [(f'{at.isoformat()}#ab12cd34#requested', 'judgement_fable.on', 'wendy', WORKSPACE_ID)], [], [])
 
 
 def test_a_get_after_turning_it_on_reads_the_stored_row(lambda_context: Any) -> None:

@@ -9,8 +9,8 @@ no workspace reads and sets the deployment's row (``SETTINGS#engineering`` / ``J
 workspace that workspace's (``WS#{ws}#SETTINGS#engineering``, shared/engineering_settings_rows.py, its registry row in
 the same transaction), and a workspace that never set it reads it off, never the deployment's. Each set writes its
 create-only audit row before the change (``judgement_fable.on`` or ``judgement_fable.off``: who, when, and inside a
-workspace its ``workspace_id``; the deployment's in ``AUDIT#engineering``, a workspace's in its own settings partition,
-shared/engineering_settings_view.py ``audit_key``), and a ``failed`` row when the change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
+workspace its ``workspace_id``; the deployment's in ``AUDIT#engineering``, a workspace's in its own
+``WS#{ws}#AUDIT#engineering``, shared/engineering_settings_view.py ``audit_key``), and a ``failed`` row when the change fails (503). ``seats`` says, whether on or off, what turning it on does for each seat here: Fable natively where
 the deployment runs it (``aws_review``), the listed Fable on Kiro, or why it can't apply. 404 while the engineering
 agents are off. The engineering package is imported where a route needs it (8.00.00 review), so this module loads in
 a bundle without it (``-c engineeringAgents=false``: api/agents_handler.py imports it in every build).
@@ -92,8 +92,8 @@ def _state(table: Any, workspace: WorkspaceScope | None) -> dict[str, Any]:
 def _audit(table: Any, kind: str, status: str, *, by: str, at: datetime, row_id: str, error: str = '',
            workspace: WorkspaceScope | None = None) -> None:
     """The audit row in the request's scope (8.00.00 review): the deployment's ``AUDIT#engineering``, or inside a
-    workspace its own ``WS#{ws}#SETTINGS#engineering`` (``AUDIT#`` sort key) through its view, so the workspace's
-    export and hard delete find it (D8)."""
+    workspace its own ``WS#{ws}#AUDIT#engineering`` through its view (D8; since 8.00.00's decision #14 an audit partition
+    the audit-row guard covers, kept when the workspace is deleted)."""
     extra: dict[str, str] = {'workspace_id': workspace.ws} if workspace is not None else {}
     if error:
         extra['error_code'] = error
