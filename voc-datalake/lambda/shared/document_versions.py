@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 import time
 import unicodedata
-from collections.abc import Callable, Container, Iterable, Iterator
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -1199,6 +1199,20 @@ def preserve_versioned_document_allocation(
     )
 
 
+def _raise_refusal(table, project_id: str, error: ClientError, transaction: Sequence[dict[str, Any]], checks: int, *,
+                   workspace: WorkspaceScope | None) -> None:
+    """The refusal a cancelled version write is, raised: one of its last ``checks`` entries (the caller's
+    ``ConditionCheck`` entries) failed, a ConflictError (409); the project being deleted, a ServiceError; else nothing."""
+    # (the caller's entries come first in a cancellation's reasons; a workspace layer's own follow them)
+    if checks and CONDITION_FAILED in cancellation_codes(error)[len(transaction) - checks:len(transaction)]:
+        raise ConflictError(STALE_SERIES_MESSAGE) from error
+    if (
+        error.response.get('Error', {}).get('Code') == 'TransactionCanceledException'
+        and not _project_accepts_writes(table, project_id, workspace=workspace)
+    ):
+        raise ServiceError('Project deletion has started; documents cannot be created.') from error
+
+
 def persist_versioned_document(
     table,
     project_id: str,
@@ -1209,6 +1223,7 @@ def persist_versioned_document(
     *,
     expected_last_version: int | None = None,
     workspace: WorkspaceScope | None,
+    checks: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """Atomically persist one version-managed document and return its item.
 
@@ -1226,6 +1241,10 @@ def persist_versioned_document(
     next version on top: the counter write is conditioned on it, and a moved
     counter is not retried. A replay of an allocation that already landed still
     returns its document (checked first).
+
+    ``checks``: ``ConditionCheck`` entries (boto3's client shape) the same transaction holds (REVIEW-3 documents-01:
+    the row a save's version is made from, unchanged by an erasure since it was read); one that fails is the
+    ConflictError of ``conflict`` (409), never retried.
     """
     document_id = versioned_document_id(project_id, document_type, allocation_id)
     requested_base, _ = split_versioned_title(requested_title)
@@ -1364,6 +1383,7 @@ def persist_versioned_document(
                     },
                 },
             },
+            *({'ConditionCheck': dict(check)} for check in checks),
         ]
 
         try:
@@ -1374,14 +1394,7 @@ def persist_versioned_document(
             )
             if replay is not None:
                 return replay
-            if (
-                error.response.get('Error', {}).get('Code')
-                == 'TransactionCanceledException'
-                and not _project_accepts_writes(table, project_id, workspace=workspace)
-            ):
-                raise ServiceError(
-                    'Project deletion has started; documents cannot be created.'
-                ) from error
+            _raise_refusal(table, project_id, error, transaction, len(checks), workspace=workspace)
             retryable = _allocation_retryable(
                 table, counter_key, observed_version, error, expected_last_version, workspace=workspace,
             )

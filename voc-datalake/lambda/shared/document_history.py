@@ -166,13 +166,41 @@ def series_base(document: dict) -> str:
     return base
 
 
+#: The mark every erasure's lineage pass sets on a row it changes (jobs/retention/lineage.py ``MARK_FIELD``; not
+#: imported: that module's import graph would pull other tables' writes into the projects API's. LOCKSTEP:
+#: api/test/test_document_save_erasure_race.py).
+ERASED_MARK_FIELD = 'erased_evidence'
+
+
+def _unmarked_since(read: Mapping[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
+    """(REVIEW-3 documents-01) The condition that ``read``'s row carries the erasure mark it was read with: every
+    lineage pass of an erasure that changes a row sets its ``erased_evidence`` anew (jobs/retention/lineage.py
+    ``mark_artifact``, a new time each), and changes neither its ``revision`` nor a managed series' counter, so a save
+    made from the row read before the pass would write the erased id, citation or quote back."""
+    names = {'#erased_mark': ERASED_MARK_FIELD}
+    if ERASED_MARK_FIELD not in read:
+        return 'attribute_not_exists(#erased_mark)', names, {}
+    return '#erased_mark = :erased_mark', names, {':erased_mark': read[ERASED_MARK_FIELD]}
+
+
+def _unmarked_check(table: Any, read: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``ConditionCheck`` (boto3's client shape) that the row ``read`` is still there, unmarked since it was read."""
+    condition, names, values = _unmarked_since(read)
+    return {'TableName': projects_table_name(table), 'Key': {'pk': read['pk'], 'sk': read['sk']},
+            'ConditionExpression': f'attribute_exists(pk) AND {condition}', 'ExpressionAttributeNames': names,
+            **({'ExpressionAttributeValues': values} if values else {})}
+
+
 def _new_managed_version(table: Any, project_id: str, document_type: str, source: dict, content: str, *,
                          allocation_id: str, now: str, provenance: dict[str, Any], workspace: WorkspaceScope | None,
-                         expected_last_version: int | None = None) -> dict:
+                         read: Mapping[str, Any], expected_last_version: int | None = None) -> dict:
+    """The next version of the series, made from ``source`` (the row ``read``, as the save sees it), in one transaction
+    that also checks ``read`` unmarked by an erasure since (``_unmarked_check``: 409 otherwise)."""
     fields = {key: value for key, value in source.items() if key not in _ROW_IDENTITY_FIELDS}
     fields.update({'content': content, 'created_at': now, 'updated_at': now, **provenance})
     return persist_versioned_document(table, project_id, document_type, series_base(source), allocation_id, fields,
-                                      expected_last_version=expected_last_version, workspace=workspace)
+                                      expected_last_version=expected_last_version, workspace=workspace,
+                                      checks=[_unmarked_check(table, read)])
 
 
 def _series_documents(table: Any, project_id: str, document: dict, document_type: str, *,
@@ -258,6 +286,8 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
     if grown:
         sets['#lineage'] = (INPUT_FEEDBACK_IDS_FIELD, grown[INPUT_FEEDBACK_IDS_FIELD])
     revision_condition = '#revision = :observed' if 'revision' in document else 'attribute_not_exists(#revision)'
+    # (REVIEW-3 documents-01) and unmarked by an erasure since the read: its lineage pass changes no revision
+    unmarked, mark_names, mark_values = _unmarked_since(document)
     values = {f':v{n}': value for n, (_, value) in enumerate(sets.values())}
     table_name = projects_table_name(table)
     try:
@@ -267,9 +297,11 @@ def _replace_unmanaged(table: Any, project_id: str, document: dict, *, content: 
             {'Update': {
                 'TableName': table_name, 'Key': {'pk': document['pk'], 'sk': document['sk']},
                 'UpdateExpression': 'SET ' + ', '.join(f'{name} = :v{n}' for n, name in enumerate(sets)),
-                'ConditionExpression': f'attribute_exists(pk) AND document_id = :document_id AND {revision_condition}',
-                'ExpressionAttributeNames': {name: attribute for name, (attribute, _) in sets.items()},
-                'ExpressionAttributeValues': {**values, ':document_id': document_id,
+                'ConditionExpression': (f'attribute_exists(pk) AND document_id = :document_id AND {revision_condition} '
+                                        f'AND {unmarked}'),
+                'ExpressionAttributeNames': {**{name: attribute for name, (attribute, _) in sets.items()},
+                                             **mark_names},
+                'ExpressionAttributeValues': {**values, ':document_id': document_id, **mark_values,
                                               **({':observed': observed} if 'revision' in document else {})},
             }},
         ], workspace=workspace)
@@ -355,7 +387,7 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
                                     content,
                                     allocation_id=allocation_id, now=now,
                                     provenance={**provenance, 'edited_from_id': document['document_id']},
-                                    expected_last_version=expected, workspace=workspace)
+                                    expected_last_version=expected, workspace=workspace, read=document)
         return {'success': True, 'document': item}
     # Validated for one contract across both kinds; an unmanaged edit is idempotent by
     # content already (a replayed save finds the text unchanged and saves nothing).
@@ -440,7 +472,7 @@ def _restore_managed(table: Any, project_id: str, document_type: str, document: 
                                 provenance={'edit_kind': EDIT_KIND_RESTORE, 'edited_from_id': latest['document_id'],
                                             'restored_from_id': version_id,
                                             'restored_from_version': source['version']},
-                                workspace=workspace)
+                                workspace=workspace, read=latest)
     return {'success': True, 'document': item}
 
 
@@ -484,7 +516,7 @@ def revise_document(table: Any, project_id: str, document: dict, content: str, *
     return _new_managed_version(table, project_id, document_type, artifact_ai_mode.without_mode(document), content,
                                 allocation_id=_revise_allocation_id(document, revise_id), now=now,
                                 provenance=provenance, expected_last_version=int(document['version']),
-                                workspace=workspace)
+                                workspace=workspace, read=document)
 
 
 def _restore_unmanaged(table: Any, project_id: str, document: dict, version_id: str, *, now: str,

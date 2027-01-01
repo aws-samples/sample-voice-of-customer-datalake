@@ -54,6 +54,13 @@ def _prd(document_id: str, version: int, content: str | None, **extra: Any) -> d
             'created_at': f'2026-0{version}-01', **extra}
 
 
+def _unmarked(pk: str, sk: str) -> dict:
+    """The ConditionCheck a managed save carries: its source row still unmarked by an erasure (REVIEW-3 documents-01)."""
+    return {'TableName': 'projects', 'Key': {'pk': pk, 'sk': sk},
+            'ConditionExpression': 'attribute_exists(pk) AND attribute_not_exists(#erased_mark)',
+            'ExpressionAttributeNames': {'#erased_mark': 'erased_evidence'}}
+
+
 def _custom(**extra: Any) -> dict:
     return {'pk': 'PROJECT#p1', 'sk': 'DOC#d1', 'document_id': 'd1', 'document_type': 'custom',
             'title': 'Notes', 'content': 'old', 'created_at': 'c0', **extra}
@@ -160,10 +167,10 @@ class TestTheUnmanagedTransaction:
                 'UpdateExpression': ('SET #content = :v0, #title = :v1, #updated = :v2, #revision = :v3, '
                                      '#kind = :v4, #restored = :v5'),
                 'ConditionExpression': 'attribute_exists(pk) AND document_id = :document_id AND '
-                                       'attribute_not_exists(#revision)',
+                                       'attribute_not_exists(#revision) AND attribute_not_exists(#erased_mark)',
                 'ExpressionAttributeNames': {'#content': 'content', '#title': 'title', '#updated': 'updated_at',
                                              '#revision': 'revision', '#kind': 'edit_kind',
-                                             '#restored': 'restored_from_version'},
+                                             '#restored': 'restored_from_version', '#erased_mark': 'erased_evidence'},
                 'ExpressionAttributeValues': {':v0': 'new', ':v1': 'T2', ':v2': NOW, ':v3': 2, ':v4': 'edit',
                                               ':v5': None, ':document_id': 'd1'},
             }},
@@ -183,7 +190,8 @@ class TestTheUnmanagedTransaction:
             'pk': VERSIONS_PK, 'sk': 'REVISION#d1#000012', 'document_id': 'd1', 'revision': 12, 'title': '',
             'content': '', 'saved_at': 'c0', 'replaced_at': NOW, 'edit_kind': None, 'restored_from_version': None}
         assert update['Update']['ConditionExpression'] == (
-            'attribute_exists(pk) AND document_id = :document_id AND #revision = :observed')
+            'attribute_exists(pk) AND document_id = :document_id AND #revision = :observed '
+            'AND attribute_not_exists(#erased_mark)')
         assert update['Update']['ExpressionAttributeValues'][':observed'] == 12
         assert update['Update']['ExpressionAttributeValues'][':v3'] == 13
 
@@ -230,20 +238,21 @@ class TestAManagedEdit:
             table, 'p1', 'prd', 'Launch', 'edit:prd_1:e1',
             {'document_type': 'prd', 'feedback_count': 9, 'source_prd_id': 'x', 'content': 'new',
              'created_at': NOW, 'updated_at': NOW, 'edit_kind': 'edit', 'edited_from_id': 'prd_1'},
-            expected_last_version=3, workspace=None)
+            expected_last_version=3, workspace=None, checks=[_unmarked('old-pk', 'old-sk')])
         assert result == {'success': True, 'document': {'document_id': 'new'}}
 
     def test_without_an_edit_id_the_content_digest_allocates(self, persist: MagicMock):
-        document = {'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': '', 'content': 'old'}
+        document = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': '', 'content': 'old'}
 
         dh.edit_document(_table(), 'p1', document, {'content': 'abc'}, now=NOW, workspace=None)
 
         args = persist.call_args
         assert args.args[2:5] == ('prfaq', 'Untitled', 'edit:f1:ba7816bf8f01cfea414140de5dae2223')
-        assert args.kwargs == {'expected_last_version': None, 'workspace': None}
+        assert args.kwargs == {'expected_last_version': None, 'workspace': None,
+                               'checks': [_unmarked('PROJECT#p1', 'PRFAQ#f1')]}
 
     def test_a_verified_proposal_save_records_revise_who_and_the_pass(self, persist: MagicMock):
-        document = {'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
+        document = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
                     'edited_by': {'sub': 'earlier', 'kind': 'user'}, 'revise_job_id': 'job_earlier'}
         dh.edit_document(_table(), 'p1', document, {'content': 'new', 'edit_id': 'e'}, now=NOW,
                          revise={'edited_by': {'sub': 's', 'kind': 'user'}, 'revise_job_id': 'job_1'}, workspace=None)
@@ -256,7 +265,7 @@ class TestAManagedEdit:
     def test_a_proposal_save_records_the_passs_llm_metadata_and_never_inherits_an_earlier_one(
             self, persist: MagicMock):
         earlier = {'model': 'old-model', 'prompt_version': '0.9.0'}
-        document = {'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
+        document = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
                     'llm_metadata': earlier}
         llm = {'model': 'global.anthropic.claude-sonnet-5-5', 'prompt_version': '1.0.0'}
         dh.edit_document(_table(), 'p1', document, {'content': 'new', 'edit_id': 'e'}, now=NOW,
@@ -265,7 +274,7 @@ class TestAManagedEdit:
         assert persist.call_args.args[5]['llm_metadata'] == llm
 
     def test_a_plain_edit_of_a_revised_row_drops_its_revise_provenance(self, persist: MagicMock):
-        document = {'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
+        document = {'pk': 'PROJECT#p1', 'sk': 'PRFAQ#f1', 'document_id': 'f1', 'title': 'L (v2)', 'base_title': 'L', 'content': 'old',
                     'edit_kind': 'revise', 'edited_by': {'sub': 's', 'kind': 'user'}, 'revise_job_id': 'job_1',
                     'llm_metadata': {'model': 'm', 'prompt_version': '1.0.0'}}
         dh.edit_document(_table(), 'p1', document, {'content': 'new', 'edit_id': 'e'}, now=NOW, workspace=None)
@@ -287,7 +296,7 @@ class TestAManagedEdit:
                              revise={'edited_by': {}, 'revise_job_id': 'job_1'}, workspace=None)
 
     def test_a_titled_row_without_base_title_takes_its_series_from_the_title(self, persist: MagicMock):
-        document = {'sk': 'PRD#p', 'document_id': 'p', 'title': 'Launch (v4)', 'content': 'old'}
+        document = {'pk': 'PROJECT#p1', 'sk': 'PRD#p', 'document_id': 'p', 'title': 'Launch (v4)', 'content': 'old'}
 
         dh.edit_document(_table(), 'p1', document, {'content': 'new', 'edit_id': 'e'}, now=NOW, workspace=None)
 
@@ -412,7 +421,7 @@ class TestManagedRestore:
             table, 'p1', 'prd', 'Launch', 'restore:a:r9',
             {'document_type': 'prd', 'feedback_count': 2, 'content': '', 'created_at': NOW, 'updated_at': NOW,
              'edit_kind': 'restore', 'edited_from_id': 'b', 'restored_from_id': 'a', 'restored_from_version': 1},
-            expected_last_version=None, workspace=None)
+            expected_last_version=None, workspace=None, checks=[_unmarked('PROJECT#p1', 'PRD#b')])
         assert result == {'success': True, 'document': {'document_id': 'new'}}
 
 
