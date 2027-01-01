@@ -8,7 +8,8 @@ the check after generation, deterministic, that does not rest on the model havin
 
 - **A quotation** is a passage between a pair of quotation marks on one line (``"…"``, ``“…”``, ``„…“``, ``«…»``,
   ``「…」``, ``『…』``) of at least ``MIN_QUOTE_WORDS`` words, or ``MIN_CJK_CHARS`` letters in a script written
-  without spaces. Shorter ones (a button's label, a term) are not read as quotes.
+  without spaces. Shorter ones (a button's label, a term) are not read as quotes, nor is a passage in code or a UI
+  label named as one (shared/quote_exemptions.py: ``tap "…"``, ``the "…" button``; Q2).
 - **Verbatim**: its words, case, spacing and punctuation aside (``normalised``), occur in one review's text as the
   prompts held it (``quote_evidence``: each ``### Review N`` block's text and key quote, never the enrichment's
   summary or root-cause lines, which are not the customer's words; and the quotes of an agent's ``<reviews>`` block).
@@ -43,6 +44,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from shared.feedback import REVIEW_BLOCK_MARKER
+from shared.quote_exemptions import code_masked, in_code, is_ui_label
 from shared.review_quotes import WORD
 
 __all__ = ['checked_changes', 'checked_document', 'checked_revision', 'marker_language', 'quote_evidence',
@@ -206,17 +208,19 @@ class _Quotation:
 
 
 def _quotations(text: str, head: str = '', tail: str = '') -> Iterator[_Quotation]:
-    """``text``'s quotations in order; ``head`` and ``tail`` are the rest of its first and last lines when ``text``
-    is a piece of a line (a revision's change)."""
-    for match in _QUOTATION.finditer(text):
-        body = next(group for group in match.groups() if group is not None)
+    """``text``'s quotations in order, its code and UI labels left out (shared/quote_exemptions.py); ``head`` and
+    ``tail`` are the rest of its first and last lines when ``text`` is a piece of a line (a revision's change)."""
+    for match in _QUOTATION.finditer(code_masked(text)):
+        body = text[match.start() + 1:match.end() - 1]
         if not _is_quotation(body):
             continue
         line_end = text.find('\n', match.end())
         line_rest = text[match.end():line_end] if line_end >= 0 else text[match.end():] + tail
         line_start = text.rfind('\n', 0, match.start()) + 1
-        line = text[line_start:] if line_start else head + text
-        yield _Quotation(match.end(), body, line_rest, line.startswith('#'))
+        lead = text[line_start:match.start()] if line_start else head + text[:match.start()]
+        if is_ui_label(lead, line_rest):
+            continue
+        yield _Quotation(match.end(), body, line_rest, lead.startswith('#'))
 
 
 def _carried_key(body: str) -> str:
@@ -316,7 +320,11 @@ def checked_changes(previous: str, changes: Sequence[Mapping[str, Any]], evidenc
     checked = []
     for change in changes:
         start = previous.find(str(change['before']))
-        context = _line_context(previous, start, start + len(str(change['before']))) if start >= 0 else ('', '')
+        if start < 0 or in_code(previous, start):
+            # A change that starts in code is checked only in the whole revised document (``checked_revision``).
+            checked.append(dict(change))
+            continue
+        context = _line_context(previous, start, start + len(str(change['before'])))
         checked.append({**change, 'after': check_quotes(str(change['after']), evidence, allowed, language,
                                                         carried=carried, context=context)})
     return checked
