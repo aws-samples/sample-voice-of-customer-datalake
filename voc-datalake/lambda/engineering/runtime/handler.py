@@ -611,7 +611,7 @@ def _ended_as_it_is(run_id: str, mode: str) -> run_stop.Stopped:
     return run_stop.Stopped(run_id, ended.status if ended is not None else 'done', mode, already=True)
 
 
-def _stop_from_start(run_id: str, actor: str, mode: str) -> run_stop.Stopped:
+def _stop_from_start(run_id: str, actor: str, mode: str, *, note: str = '') -> run_stop.Stopped:
     """voc-engineering-start's part of a person's Stop of the whole run (``runtime/stop.py``), with its role's reads and
     writes of the run's rows alone (no session, no bus). A Stop now, or a Stop with no agent that has a session, ends
     the run here (META, tasks, holds) and hands the rest of its end (its sessions, its release) on to the runtime's
@@ -622,6 +622,8 @@ def _stop_from_start(run_id: str, actor: str, mode: str) -> run_stop.Stopped:
     run, mode = _stopping_run(run_id, mode)
     if run is None:
         return _ended_as_it_is(run_id, mode)
+    if note and run.status not in ENDED:   # (a Stop retried on its stopped run has its note already)
+        _record_stop_note(run_id, actor, mode, note)
     sessions = _session_store()
     saving = run_stop.saving_agents(sessions.of_run(run_id))
     if run.status in ENDED or mode == STOP_NOW or not saving:
@@ -636,6 +638,12 @@ def _stop_from_start(run_id: str, actor: str, mode: str) -> run_stop.Stopped:
     logger.info('engineering stop: the agents are asked to save, then the run ends',
                 extra={'run_id': run_id, 'saving': len(saving)})
     return run_stop.Stopped(run_id, 'stopping', mode, saving=saving)
+
+
+def _record_stop_note(run_id: str, actor: str, mode: str, note: str) -> None:
+    """A whole-run Shut down's or Stop now's note (why), on a ``RUNLOG#`` row of its own, written before the Stop
+    moves anything, as a signal's is (``RunStore.record_signal``, D4): the Stop's own rows say who and how, not why."""
+    _runs().record_signal(run_id, run_stop.SIGNAL_OF_MODE[mode], actor=actor, now=int(clock()), note=note)
 
 
 def _close_and_hand_on_end(run_id: str, actor: str, mode: str, sessions: SessionStore) -> run_stop.Stopped:
@@ -2572,16 +2580,19 @@ STOP_ACTION: Final = 'stop_run'
 
 
 def stop_from_api(event: Mapping[str, Any]) -> dict[str, Any]:
-    """voc-engineering-start's ``stop_run`` (``{"run_id", "actor", "mode": "stop" | "stop_now"}``, the Agents API's
-    ``POST /agents/engineering/<run_id>/stop``, an administrator acting for themselves, 7.50.03): the run ended at once
-    when nothing is to be saved (``stop_now``, or no agent with a session), its tasks closed and its launch holds run
-    out, the rest of its end (its sessions, its release) handed on to voc-engineering-runtime's ``finish_stop``; else
+    """voc-engineering-start's ``stop_run`` (``{"run_id", "actor", "mode": "stop" | "stop_now", "note"?}``, the Agents
+    API's ``POST /agents/engineering/<run_id>/stop``, or a whole-run Shut down or Stop now signal with its note, an
+    administrator acting for themselves, 7.50.03; a note is recorded first on a ``RUNLOG#`` row of its own, D4,
+    ``_record_stop_note``): the run ended at once when nothing is to be saved (``stop_now``, or no agent with a
+    session), its tasks closed and its launch holds run out, the rest of its end (its sessions, its release) handed on to voc-engineering-runtime's ``finish_stop``; else
     the request recorded and the agents' save handed on to its ``stop_run`` (``_stop_from_start``). Answers
     ``stop.Stopped.view()``; a run that is unknown is refused, one that has ended is answered as it is."""
     actor = str(event.get('actor') or '')[:200]
     if not actor:
         raise RuntimeRefused('a Stop names the person who asked')
-    return _stop_from_start(str(event.get('run_id', '')), actor, run_stop.check_mode(event.get('mode'))).view()
+    note = run_signals.check_note(event.get('note', ''))
+    return _stop_from_start(str(event.get('run_id', '')), actor, run_stop.check_mode(event.get('mode')),
+                            note=note).view()
 
 
 def signal_from_api(event: Mapping[str, Any]) -> dict[str, Any]:

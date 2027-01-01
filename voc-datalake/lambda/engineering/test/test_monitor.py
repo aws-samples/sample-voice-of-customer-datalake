@@ -524,12 +524,14 @@ class Stopper:
 
     def __init__(self, answer: dict[str, Any] | None = None) -> None:
         self.calls: list[tuple[str, str, str]] = []
+        self.notes: list[str] = []
         self.answer = answer or {'run_id': RUN, 'status': 'stopped', 'mode': 'stop', 'tasks_closed': ['task-1'],
                                  'holds_released': [], 'saving': [], 'already': False, 'fell_back': False,
                                  'agents': {}}
 
-    def stop(self, run_id: str, mode: str, *, actor: str) -> dict[str, Any]:
+    def stop(self, run_id: str, mode: str, *, actor: str, note: str = '') -> dict[str, Any]:
         self.calls.append((run_id, mode, actor))
+        self.notes.append(note)
         return self.answer
 
 
@@ -572,8 +574,10 @@ def test_a_whole_run_shut_down_or_stop_now_signal_is_the_runs_stop(run) -> None:
     sent = monitor.signal(RUN, parse_signal({'signal': 'shutdown'}), ADMIN)
     assert (sent['agents'], sent['run']['status'], sent['run']['saving']) == (
         {'fixer-1': 'pause_requested'}, 'stopping', ['fixer-1'])
-    monitor.signal(RUN, parse_signal({'signal': 'stop_now', 'confirm': True}), ADMIN)
+    monitor.signal(RUN, parse_signal({'signal': 'stop_now', 'confirm': True, 'note': 'Wrong branch'}), ADMIN)
     assert [mode for _, mode, _ in stopper.calls] == ['stop', 'stop_now']
+    # (the note a person gave their Shut down or Stop now goes with its Stop: its RUNLOG# row keeps it, D4)
+    assert stopper.notes == ['', 'Wrong branch']
     # An agent's Shut down is still the agent's signal: it needs the start function's signal_run, unnamed here.
     with pytest.raises(MonitorError) as agent:
         monitor.signal(RUN, parse_signal({'signal': 'shutdown', 'task_id': 'task-1', 'attempt': 1}), ADMIN)
@@ -662,6 +666,9 @@ def test_the_lambda_stopper_calls_the_start_functions_stop_and_says_how_it_faile
     assert (request['FunctionName'], request['InvocationType'], json.loads(request['Payload'])) == (
         'voc-engineering-start', 'RequestResponse',
         {'action': 'stop_run', 'run_id': RUN, 'mode': 'stop_now', 'actor': 'admin-1'})
+    noted = LambdaClient({'status': 'stopped'})
+    LambdaStopper(noted, 'voc-engineering-start').stop(RUN, 'stop', actor='admin-1', note='Wrong branch')
+    assert json.loads(noted.requests[0]['Payload'])['note'] == 'Wrong branch'
     kinds = []
     for failing in (LambdaClient({'errorType': 'RuntimeRefused', 'errorMessage': 'no run R'}, 'Unhandled'),
                     LambdaClient({'errorType': 'ClientError'}, 'Unhandled'), LambdaClient({'status': 'teleported'})):

@@ -35,7 +35,7 @@ The actions (the route lets only an admin acting for themselves take them, like 
   ``stop_now`` (at once, asking ``confirm``), through voc-engineering-start's ``stop_run`` (``LambdaStopper``), so it
   needs neither the runtime nor the bus here and ends the run whatever its agents are doing, a run with no session at
   all included (``runtime/stop.py``). Its record is the run's ``RUNLOG#`` row (who, how, when: D4). A whole-run Shut
-  down or Stop now sent as a ``signal`` is this Stop.
+  down or Stop now sent as a ``signal`` is this Stop, its note carried with it onto a ``RUNLOG#`` row of its own.
 
 A run that has ended (``META.ended_at``) takes none of them. Without the start function the signals and the Stop are
 ``unavailable``; without the bus, steering and answers; so is a failed call (the caller retries: the supervisor's
@@ -242,8 +242,10 @@ def _note(note: Any) -> str:
 
 @dataclass(frozen=True)
 class StopRequest:
-    """A person's Stop of the whole run: ``stop`` (save, then stop) or ``stop_now``."""
+    """A person's Stop of the whole run: ``stop`` (save, then stop) or ``stop_now``; ``note``: why, when it came as a
+    whole-run Shut down or Stop now signal that gave one (the Stop route itself takes none)."""
     mode: str
+    note: str = ''
 
 
 def parse_stop(body: Mapping[str, Any]) -> StopRequest:
@@ -383,11 +385,11 @@ class LambdaSignaller:
 class Stopper(Protocol):
     """A person's Stop of the whole run (``LambdaStopper`` calls voc-engineering-start's ``stop_run``)."""
 
-    def stop(self, run_id: str, mode: str, *, actor: str) -> dict[str, Any]: ...
+    def stop(self, run_id: str, mode: str, *, actor: str, note: str = '') -> dict[str, Any]: ...
 
 
 class LambdaStopper:
-    """The Stop through ``voc-engineering-start``: ``{action: stop_run, run_id, mode, actor}`` answers
+    """The Stop through ``voc-engineering-start``: ``{action: stop_run, run_id, mode, actor, note?}`` answers
     ``runtime/stop.Stopped.view()`` (the run's status after it: ``stopped``, ``stopping``, or the end it had already).
     Its refusal (an unknown run, a bad request) is a conflict in its words; any other failure is unavailable (sending
     the Stop again is safe: every step of it is idempotent)."""
@@ -396,8 +398,10 @@ class LambdaStopper:
         self.client = client
         self.function_name = function_name
 
-    def stop(self, run_id: str, mode: str, *, actor: str) -> dict[str, Any]:
+    def stop(self, run_id: str, mode: str, *, actor: str, note: str = '') -> dict[str, Any]:
         request = {'action': 'stop_run', 'run_id': run_id, 'mode': mode, 'actor': actor}
+        if note:
+            request['note'] = note
         payload = _invoke_start(self.client, self.function_name, request,
                                 unreachable='The run could not be reached: send the Stop again',
                                 failed='The Stop could not be applied: send it again')
@@ -570,7 +574,7 @@ class RunMonitor:
             raise MonitorError('unavailable', 'the run cannot be stopped from here: the deployment names no start '
                                               'function')
         self.open_run(run_id)
-        answer = self.stopper.stop(run_id, request.mode, actor=actor.subject)
+        answer = self.stopper.stop(run_id, request.mode, actor=actor.subject, note=request.note)
         agents = answer.get('agents')
         return {'run_id': run_id, 'mode': request.mode, 'status': str(answer.get('status')),
                 'already': answer.get('already') is True, 'fell_back': answer.get('fell_back') is True,
@@ -601,7 +605,7 @@ class RunMonitor:
         (``status: sent``): the overview shows what came of it. A whole run's Shut down or Stop now is its Stop."""
         if not signal.task_id and signal.name in WHOLE_RUN_STOPS and self.stopper is not None:
             # A whole run's Shut down or Stop now is its Stop (7.50.03): it ends the run, whatever its agents do.
-            stopped = self.stop(run_id, StopRequest(WHOLE_RUN_STOPS[signal.name]), actor)
+            stopped = self.stop(run_id, StopRequest(WHOLE_RUN_STOPS[signal.name], signal.note), actor)
             return {'signal': signal.name, 'target': {'kind': 'run', 'id': run_id}, 'attempt': 0,
                     'agents': stopped['agents'], 'applied': dict.fromkeys(stopped['agents'], True),
                     'at': stopped['at'], 'run': stopped}

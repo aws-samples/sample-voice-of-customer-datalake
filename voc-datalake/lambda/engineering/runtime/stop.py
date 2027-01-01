@@ -34,7 +34,7 @@ from engineering.board.model import PERSON_PREFIX
 from engineering.board.store import BoardStore
 from engineering.connectors.identity import current_ws
 from engineering.runtime.interface import RuntimeRefused
-from engineering.runtime.runs import ENDED, STOP_MODES, STOP_NOW, UNATTRIBUTED, Run, RunNotActive, RunStore
+from engineering.runtime.runs import ENDED, STOP, STOP_MODES, STOP_NOW, UNATTRIBUTED, Run, RunNotActive, RunStore
 from engineering.runtime.sessions import WITH_SESSION, AgentSession, SessionStore
 from shared.logging import logger
 
@@ -42,6 +42,9 @@ from shared.logging import logger
 #: stopping it 3 minutes after the ask (supervisor.py ``shutdown`` timing), and the tick that sees it runs a minute
 #: later; twice that, and a margin, for an agent that was busy with another move when it was asked.
 STOP_GRACE_SECONDS: Final = 10 * 60
+#: The whole-run signal each Stop is (``engineering/monitor.py`` WHOLE_RUN_STOPS, reversed): the name a Stop's note,
+#: when its Shut down or Stop now gave one, is recorded under (``RunStore.record_signal``, D4).
+SIGNAL_OF_MODE: Final = {STOP: 'shutdown', STOP_NOW: 'stop_now'}
 #: The board's actor for a change no person is named on (a Stop the runtime finishes with nobody recorded).
 RUNTIME_ACTOR: Final = 'runtime'
 

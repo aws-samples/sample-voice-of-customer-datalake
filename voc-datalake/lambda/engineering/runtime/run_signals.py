@@ -100,6 +100,14 @@ def _attempt(value: object) -> int:
     return value
 
 
+def check_note(note: object) -> str:
+    """A person's note (why), a string of at most ``MAX_NOTE_BYTES``: ``RuntimeRefused`` otherwise. A signal's, and a
+    whole-run Shut down's or Stop now's, which reaches voc-engineering-start as its Stop (``stop_run``)."""
+    if not isinstance(note, str) or len(note.encode('utf-8')) > MAX_NOTE_BYTES:
+        raise RuntimeRefused(f'note is a string of at most {MAX_NOTE_BYTES} bytes')
+    return note
+
+
 def parse(event: Mapping[str, Any]) -> SignalRequest:
     """The request, checked before anything is read: ``RuntimeRefused`` for a signal off its rule."""
     run_id, signal, agent = str(event.get('run_id', '')), event.get('signal'), event.get('agent_id')
@@ -107,9 +115,7 @@ def parse(event: Mapping[str, Any]) -> SignalRequest:
     actor = str(event.get('actor') or '')[:MAX_ACTOR]
     if not actor:
         raise RuntimeRefused('a signal names the person who sent it')
-    note = event.get('note', '')
-    if not isinstance(note, str) or len(note.encode('utf-8')) > MAX_NOTE_BYTES:
-        raise RuntimeRefused(f'note is a string of at most {MAX_NOTE_BYTES} bytes')
+    note = check_note(event.get('note', ''))
     if agent is None:
         if signal not in RUN_SIGNALS:
             raise RuntimeRefused(f"a signal to the whole run is one of {', '.join(sorted(RUN_SIGNALS))} (its Shut down "

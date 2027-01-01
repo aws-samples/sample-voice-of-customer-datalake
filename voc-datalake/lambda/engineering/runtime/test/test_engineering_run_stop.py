@@ -262,7 +262,23 @@ def test_a_stop_whose_save_cannot_be_handed_on_stops_the_run_at_once(wired: Any,
     assert (answer['status'], answer['fell_back'], run.status) == ('stopped', True, 'stopped')
 
 
+@pytest.mark.parametrize(('mode', 'signal'), [('stop', 'shutdown'), ('stop_now', 'stop_now')])
+def test_a_stop_with_a_note_records_why_on_a_runlog_row_of_its_own(wired: Any, monkeypatch: pytest.MonkeyPatch,
+                                                                    mode: str, signal: str):
+    """A whole-run Shut down or Stop now signal is its Stop (monitor.py): the person's note reaches its RUNLOG# rows
+    (D4), once, under the signal they sent; a Stop retried on the stopped run writes it no second time."""
+    assert wired is not None
+    _stuck(monkeypatch)
+    _handed_on(monkeypatch)
+    event = {'action': 'stop_run', 'run_id': STUCK, 'actor': ADMIN, 'mode': mode, 'note': 'The issue was closed'}
+    assert handler.start_handler(event, None)['status'] == 'stopped'
+    handler.start_handler(event, None)
+    (row,) = [row for row in _rows('RUNLOG#') if row.get('kind') == 'signal']
+    assert (row['signal'], row['actor'], row['note']) == (signal, ADMIN, 'The issue was closed')
+
+
 @pytest.mark.parametrize(('event', 'says'), [
+    ({'actor': ADMIN, 'mode': 'stop', 'note': 7}, 'note is a string'),
     ({'mode': 'stop'}, 'names the person'),
     ({'actor': ADMIN, 'mode': 'halt'}, 'a stop is one of'),
     ({'actor': ADMIN, 'mode': 'stop', 'run_id': '01JD3R4NZXQ7Y2W8K4M6P9T0ZZ'}, 'no run'),
