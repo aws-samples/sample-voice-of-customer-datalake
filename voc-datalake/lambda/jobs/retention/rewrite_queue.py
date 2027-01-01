@@ -25,7 +25,7 @@ from jobs.retention import registries
 from shared.logging import logger
 from shared.pii_silver_rewrite import MODE
 
-__all__ = ['REFUSED_ERROR_TYPE', 'handle', 'is_queue_event']
+__all__ = ['handle', 'is_queue_event']
 
 #: The ``error_type`` of the alarm's line for a refused message (registries.py ``emit``).
 REFUSED_ERROR_TYPE: Final = 'QueuedModeRefused'
