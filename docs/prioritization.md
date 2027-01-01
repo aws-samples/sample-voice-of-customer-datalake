@@ -12,7 +12,7 @@ product-discovery tools use).
   notes, and press **Save Scores**. Scoring needs view access to the row's project. The board hides rows whose
   project you cannot view (admins see every row).
 - **Compose rows.** **Add row** picks the documents a new row holds; **Edit documents** changes a row. Both need edit
-  access to the project. A project holds at most 50 rows (409 past it; since 8.00.00 the count is a row of its own, `ROWCOUNT#{project}`, moved in the same transaction as each row's create and delete, so the bound is exact and no request walks the whole board: `lambda/shared/prioritization_row_counts.py`). A row is locked once its first score lands, so later regeneration cannot change what
+  access to the project. A project holds at most 50 rows (409 past it; since 8.00.00 the count is a row of its own, `ROWCOUNT#{project}`, moved in the same transaction as each row's create and delete, so the bound is exact and, after a project's first count, no request walks the whole board: a project prioritised before 8.00.00 has no stored count, so the first request that needs it counts it once with the old walk, `ensure_row_count` in `lambda/shared/prioritization_row_counts.py`). A row is locked once its first score lands, so later regeneration cannot change what
   reviewers scored: add another row to score a different combination. A project's only default row cannot be deleted.
   An admin can delete a row with at most 98 ballots; the row and its ballots go together.
 - **Run a room vote.** **Open a room vote** (edit access) puts a public link and QR code on screen. Everyone in the
@@ -106,6 +106,9 @@ voc-aggregates, partition `PRIORITIZATION` (the board) and, since 8.00.00, `PRIO
 - Ballots, in `PRIORITIZATION_BALLOTS`: `sk=BALLOT#{row}#user:{sub}` or `BALLOT#{row}#anon:{id}`, each metric a
   top-level number named by its id. An archived metric's values stay on the ballot. A ballot written before 8.00.00
   is in `PRIORITIZATION` under the same sort key until it is moved (below).
+- `sk=ROWCOUNT#{project}` (8.00.00): `{rows, project_id, updated_at}`, how many `ROW#` records of the project the
+  board holds, moved in the same transaction as each row's create and delete (the 50-row bound, above); written once
+  with a walk of the board for a project prioritised before it.
 - A row (`sk=ROW#{row}`) may carry `lineage_ack = {document_ids (sorted), acknowledged_at,
   acknowledged_by}`: "Keep both versions", below. `acknowledged_by` is never published.
 - A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`, its ballots under
