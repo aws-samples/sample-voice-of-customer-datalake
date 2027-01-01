@@ -72,6 +72,7 @@ import { grantCrossRunLearn } from './engineering-cross-run';
 import { grantReactions } from './engineering-reactions';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createEngineeringStart } from './engineering-start';
+import { SUPERVISOR_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn } from './engineering-core-writes';
 import { grantLearningTables, grantRunEndInvokes } from './engineering-learning-grants';
 import { RUN_SCOPES_PARTITION, grantRunScopeRuntime } from './engineering-run-scopes';
 import { addFablePrice } from './engineering-fable-price';
@@ -187,6 +188,10 @@ class EngineeringRuntime extends Construct {
     super(scope, id);
     const ruleName = props.uniqueName('voc-engineering-supervisor');
     const supervisorRole = workerRole(this, 'EngineeringSupervisorRole');
+    // (8.00.00, stream A5) Its every voc-engineering write in a VocCoreStack policy (engineering-core-writes.ts).
+    engineeringWritesIn(supervisorRole, props.engineeringTable, SUPERVISOR_WRITES_POLICY_ID,
+      'The engineering supervisor\'s writes of the engineering table: its runs\' rows, their registries, the spend '
+        + 'ledger, the budget alerts, the runs lists, the late reactions and the cross-run Learn rows');
     // The delivery function's own role (least privilege): a wake renews agent sessions, so it is a launcher too.
     const deliveryRole = workerRole(this, 'EngineeringDeliveryRole');
     const agentRoles = new Map(AGENT_ROLES.map((agentRole) => [agentRole, this.createAgentRole(props, agentRole,
@@ -480,7 +485,7 @@ class EngineeringRuntime extends Construct {
     const stack = cdk.Stack.of(this);
     // A run's start and end (its META, its registry row) and its agents' session rows, in those partitions only
     // (a session is created with a check that its run's META is still active).
-    role.addToPrincipalPolicy(new iam.PolicyStatement({
+    addEngineeringWrite(role, new iam.PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem',
         'dynamodb:Query'],
       resources: [engineeringTable.tableArn],
@@ -495,7 +500,8 @@ class EngineeringRuntime extends Construct {
     // a start's puts, the tick's Query of the registry, a run's scope read by its id.
     grantRunScopeRuntime(role, engineeringTable);
     // Its one delete: an ended run's row in the registry of active runs and (8.00.00) in the registry of the scopes
-    // with active runs, at its release; never a run's own rows.
+    // with active runs, at its release; never a run's own rows. (Stream A5: on the role, not in its VocCoreStack writes
+    // policy: no table delete lives in a managed policy, lib/customer-data-deletes.test.ts.)
     role.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [engineeringTable.tableArn],

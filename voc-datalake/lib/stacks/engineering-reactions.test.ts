@@ -21,9 +21,11 @@ const BROKER = 'arn:aws:lambda:us-east-1:111111111111:function:voc-engineering-b
 
 /** The statements of the policies on the role whose logical id contains `roleId`. */
 function statements(template: Template, roleId: string): Record<string, unknown>[] {
-  return Object.values(template.findResources('AWS::IAM::Policy', {
-    Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]) },
-  })).flatMap((policy) => StatementsSchema.parse(policy.Properties?.PolicyDocument?.Statement));
+  // (its inline policies and its writes policy, 8.00.00 stream A5: engineering-core-writes.ts, here in the same stack)
+  const attached = { Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]) } };
+  return [...Object.values(template.findResources('AWS::IAM::Policy', attached)),
+    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy', attached))]
+    .flatMap((policy) => StatementsSchema.parse(policy.Properties?.PolicyDocument?.Statement));
 }
 
 function sid(template: Template, name: string): Record<string, unknown> | undefined {

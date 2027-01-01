@@ -19,9 +19,10 @@ import { z } from 'zod';
 import { VocProcessingStack } from '../stacks/processing-stack-consolidated';
 import { applyAppAspects } from '../utils/app-aspects';
 import { addGsi1 } from './api-stack-fixture';
+import { rememberCoreStack, rememberCoreTemplate } from './core-held-policies';
 import { fixtureBucket, fixtureQueue, fixtureRealtime } from './fixture-resources';
 import { itemAt, valueAt } from './guards';
-import { sharedTemplate } from './shared-template';
+import { sharedJson } from './synth-cache';
 import { SYNTH_TIMEOUT_MS } from './synth-app';
 
 /** How a suite varies the processing stack. */
@@ -33,9 +34,25 @@ interface ProcessingOptions {
   withoutSharedSecret?: boolean;
 }
 
-/** The stack's template, synthesized once per run for these options and shared by every file (shared-template.ts). */
+/** The stack's template, synthesized once per run for these options and shared by every file (synth-cache.ts), with
+ *  its dependency stack's (`TestDeps`) recorded: that stack holds the engineering roles' VocCoreStack writes policies
+ *  (8.00.00, stream A5: lib/stacks/engineering-core-writes.ts; core-held-policies.ts reads them). */
 export function synthProcessingTemplate(options: ProcessingOptions = {}): Template {
-  return sharedTemplate('processing-stack', options, () => buildProcessingTemplate(options));
+  const read = sharedJson('processing-stack', options, () => {
+    const { stack, deps } = buildProcessingStack(options);
+    const processing = Template.fromStack(stack).toJSON();
+    // The dependency stack's template from the assembly that synth just wrote (no second synth of the app).
+    return { processing, core: cdk.Stage.of(stack)?.synth().getStackArtifact(deps.artifactId).template };
+  });
+  if (read === undefined) {
+    const { stack, deps } = buildProcessingStack(options);
+    const template = Template.fromStack(stack);
+    rememberCoreStack(template, deps);
+    return template;
+  }
+  const template = Template.fromJSON(read('processing'));
+  rememberCoreTemplate(template, () => Template.fromJSON(read('core')));
+  return template;
 }
 
 /** The default processing template, synthesized in a beforeAll of the calling suite (or describe block): the returned
@@ -51,7 +68,7 @@ export function processingTemplateBeforeAll(): () => Template {
   };
 }
 
-function buildProcessingTemplate(options: ProcessingOptions): Template {
+function buildProcessingStack(options: ProcessingOptions): { stack: VocProcessingStack; deps: cdk.Stack } {
   // Skip asset bundling (Docker) — template assertions only need structure.
   const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [], ...options.context } });
   const env = { account: '111111111111', region: 'us-east-1' };
@@ -105,7 +122,7 @@ function buildProcessingTemplate(options: ProcessingOptions): Template {
   // The rewrites bin/voc-datalake.ts applies, so these suites assert the template that deploys.
   applyAppAspects(app, { auditRowTables: tables });
 
-  return Template.fromStack(stack);
+  return { stack, deps };
 }
 
 const JoinedDefinitionSchema = z.object({ 'Fn::Join': z.tuple([z.unknown(), z.array(z.unknown())]) });

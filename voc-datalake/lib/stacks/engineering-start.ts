@@ -32,6 +32,7 @@ import { grantFunctionUrlCall } from '../utils/function-url-grants';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { engineeringKeysOf } from './core-buckets';
 import { grantRunScopeStart } from './engineering-run-scopes';
+import { START_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn } from './engineering-core-writes';
 import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { ENGINEERING_SETTINGS_PARTITIONS, grantKiroListingReads, viaServices } from './engineering-runtime-grants';
 
@@ -127,8 +128,12 @@ function keyedRead(sid: string, action: string, table: dynamodb.ITable,
  */
 function startRole(scope: Construct, props: StartProps): iam.Role {
   const role = workerRole(scope, 'EngineeringStartRole');
+  // (8.00.00, stream A5) Its every voc-engineering write in a VocCoreStack policy (engineering-core-writes.ts).
+  engineeringWritesIn(role, props.engineeringTable, START_WRITES_POLICY_ID,
+    'The engineering start function\'s writes of the engineering table: a run\'s start, restart, Stop, signals, '
+      + 'caps raise and budget hold');
   const stack = cdk.Stack.of(scope);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  addEngineeringWrite(role, new iam.PolicyStatement({
     sid: 'StartRunRows',
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
@@ -146,7 +151,7 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   // (8.00.00, lambda/engineering/budget_holds.py) A hard-capped start holds its cap on the flow's month: the month
   // total's held_usd and the run's HOLD# row, in one transaction of two updates, and gives it back when the start
   // fails after it. UpdateItem only, the spend partitions only (the code ADDs to the total and writes the hold row).
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  addEngineeringWrite(role, new iam.PolicyStatement({
     sid: 'StartBudgetHold', actions: ['dynamodb:UpdateItem'], resources: [props.engineeringTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.spendPartitions) } },
   }));

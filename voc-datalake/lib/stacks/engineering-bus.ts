@@ -68,6 +68,7 @@ import {
 } from './core-buckets';
 import { ENGINEERING_DLQ_BASE_NAME } from './dlq-alarms';
 import { grantEngineeringObjects } from './engineering-object-grants';
+import { BOARD_WRITES_POLICY_ID, addEngineeringWrite, engineeringWritesIn } from './engineering-core-writes';
 import { runtimeLanguages } from './engineering-agentcore';
 import { grantFreezeRefusalReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
@@ -357,12 +358,20 @@ export class EngineeringBus extends Construct {
    */
   private createBoardApi(props: EngineeringBusProps): { fn: lambda.Function; url: string } {
     const role = workerRole(this, 'BoardRole');
+    // (8.00.00, stream A5) Its every voc-engineering write in a VocCoreStack policy (engineering-core-writes.ts).
+    engineeringWritesIn(role, props.engineeringTable, BOARD_WRITES_POLICY_ID,
+      'The engineering board\'s writes of the engineering table: the runs\' tasks and their history, a person\'s go '
+        + 'and the agents\' inboxes');
     this.addPublisher('Board', role, 'voc.engineering/board');
     // Query: the inbox op reads the caller's INBOX# rows (board/inbox.py); a map step's fan_out reads the run's
     // connection's KPACK# rows, its packages with a pack (knowledge/store.py `packages`, bounded).
     // ConditionCheckItem: a flow step's checks in the board's own transactions (a post, a launch or a board's close
     // held to the step not being closed and to its post count: lambda/engineering/board/store.py, flow/record.py).
-    props.engineeringTable.grant(role, ...TABLE_ACTIONS, 'dynamodb:Query', 'dynamodb:ConditionCheckItem');
+    // (the table grant's own statement: the table's ARN alone, the voc-engineering table having no index)
+    addEngineeringWrite(role, new iam.PolicyStatement({
+      actions: [...TABLE_ACTIONS, 'dynamodb:Query', 'dynamodb:ConditionCheckItem'],
+      resources: [props.engineeringTable.tableArn],
+    }));
     denyCostRows(role, props.engineeringTable);
     // 7.50.00: the `skill` and `memory` ops read the skills' and the agent memory's rows; it writes none of them.
     denyLearningWrites(role, props.engineeringTable);

@@ -15,6 +15,7 @@ import { engineeringPartitionsOf } from '../utils/engineering-partitions';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import { ENGINEERING_REPORTS_FUNCTION_BASE_NAME } from './engineering-bus';
 import { REPOSITORY_MEMORY_TAIL, ROLE_MEMORY_TAIL, SKILL_TAIL } from './engineering-proposals';
+import { addEngineeringWrite } from './engineering-core-writes';
 
 /**
  * (8.00.00) The agent memory a flow's memory read recalls beside the roles' lessons, read only
@@ -49,7 +50,7 @@ export function grantLearningTables(role: iam.Role, engineeringTable: dynamodb.I
   role.addToPrincipalPolicy(keyed('LearningRoleLessons', ['dynamodb:GetItem', 'dynamodb:Query'],
     [ROLE_MEMORY_TAIL]));
   role.addToPrincipalPolicy(keyed('FlowMemoryReads', ['dynamodb:Query'], RECALL_MEMORY_TAILS));
-  role.addToPrincipalPolicy(keyed('LearningLateReactions',
+  addEngineeringWrite(role, keyed('LearningLateReactions',
     ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:PutItem'], [LATE_REACTION_TAIL]));
 }
 

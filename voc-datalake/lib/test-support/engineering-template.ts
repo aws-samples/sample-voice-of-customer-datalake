@@ -6,6 +6,7 @@ import { beforeAll, expect } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
+import { coreStatementsOfRole } from './core-held-policies';
 import { synthProcessingTemplate } from './processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from './synth-app';
 
@@ -73,13 +74,15 @@ export function functionRoleId(template: Template, fnId: string): string {
   return roleId ?? '';
 }
 
-/** Every statement of the policies attached to the role of the function `fnId`. */
+/** Every statement of the policies attached to the role of the function `fnId`: its inline ones and (8.00.00, stream
+ *  A5) its VocCoreStack writes policy's (lib/stacks/engineering-core-writes.ts, core-held-policies.ts). */
 export function functionStatements(template: Template, fnId: string): Statement[] {
   const roleId = functionRoleId(template, fnId);
   return Object.values(template.findResources('AWS::IAM::Policy'))
     .map((policy) => PolicySchema.parse(policy).Properties)
     .filter((policy) => JSON.stringify(policy.Roles).includes(`"${roleId}"`))
-    .flatMap((policy) => policy.PolicyDocument.Statement);
+    .flatMap((policy) => policy.PolicyDocument.Statement)
+    .concat(coreStatementsOfRole(template, roleId).map((statement) => StatementSchema.parse(statement)));
 }
 
 /** The auth types of the function URLs that target the function `fnId`. */

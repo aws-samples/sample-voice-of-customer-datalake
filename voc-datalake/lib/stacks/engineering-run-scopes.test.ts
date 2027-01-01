@@ -8,6 +8,7 @@ import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { coreStatementsOfRole } from '../test-support/core-held-policies';
 import { functionIds, processingSynths } from '../test-support/engineering-template';
 import { ONE_WORKSPACE } from '../test-support/iam-conditions';
 import { byCodeUnit } from '../utils/compare';
@@ -22,12 +23,14 @@ const PolicySchema = z.looseObject({ Properties: z.looseObject({
   PolicyDocument: z.looseObject({ Statement: z.array(StatementSchema) }),
 }) });
 
-/** Every statement of the policies (inline and managed) attached to the role whose logical id holds `roleId`. */
+/** Every statement of the policies (inline and managed) attached to the role whose logical id holds `roleId`, its
+ *  VocCoreStack writes policy's too (8.00.00, stream A5: engineering-core-writes.ts). */
 function statementsOf(synthesized: Template, roleId: string): z.infer<typeof StatementSchema>[] {
   const attached = { Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp(roleId) }]) } };
   return [...Object.values(synthesized.findResources('AWS::IAM::Policy', attached)),
     ...Object.values(synthesized.findResources('AWS::IAM::ManagedPolicy', attached))]
-    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement);
+    .flatMap((policy) => PolicySchema.parse(policy).Properties.PolicyDocument.Statement)
+    .concat(coreStatementsOfRole(synthesized, roleId).map((statement) => StatementSchema.parse(statement)));
 }
 
 /** `[actions, partitions]` of each Allow of `roleId` whose LeadingKeys name a run-scope partition. */

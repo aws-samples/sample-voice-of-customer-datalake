@@ -33,6 +33,7 @@ import type { Construct, IConstruct } from 'constructs';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { engineeringFamilyPartitions } from '../utils/engineering-partitions';
 import { engineeringKeysOf, engineeringObjectArns } from './core-buckets';
+import { addEngineeringWrite } from './engineering-core-writes';
 
 /** The CDK context key of the weekly schedule (`weekly`, the default, or `off`; anything else fails the synth). */
 const CROSS_RUN_CONTEXT_KEY = 'engineeringCrossRunLearn';
@@ -90,7 +91,7 @@ function grantPass(props: CrossRunProps): void {
     reason: 'The flows\' weekly cross-run Learn records (one per flow and ISO week, known only at run time), create-only',
     findings: records.map(resourceFinding),
   }]);
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  addEngineeringWrite(role, new iam.PolicyStatement({
     sid: 'CrossRunRows', actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': crossRunPartitions(role) } },

@@ -12,7 +12,13 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { expect } from 'vitest';
 import { z } from 'zod';
 
+import {
+  BOARD_WRITES_POLICY_ID, START_WRITES_POLICY_ID, SUPERVISOR_WRITES_POLICY_ID,
+} from '../stacks/engineering-core-writes';
 import { IamStatementSchema, isAuditRowGuardStatement } from './iam-statements';
+
+/** The engineering roles' VocCoreStack writes policies (their logical ids start so). */
+const ENGINEERING_WRITES_POLICY_IDS = [SUPERVISOR_WRITES_POLICY_ID, START_WRITES_POLICY_ID, BOARD_WRITES_POLICY_ID];
 
 /** The dependency stack's template, by the API template synthesized beside it ({@link rememberCoreStack}). */
 const coreTemplateLoaders = new WeakMap<Template, () => Template>();
@@ -56,8 +62,13 @@ const PolicySchema = z.object({
 /** The logical ids, in the dependency stack, of the customer-managed policies the role `roleFragment` (the first role
  *  whose logical id starts with it) imports. */
 export function corePolicyIdsOf(template: Template, roleFragment: string): string[] {
-  const role = Object.entries(template.findResources('AWS::IAM::Role')).find(([id]) => id.startsWith(roleFragment));
-  expect(role, `no role found for ${roleFragment}`).toBeDefined();
+  return policyIdsOfRole(template, roleFragment, (id) => id.startsWith(roleFragment));
+}
+
+/** {@link corePolicyIdsOf} of the first role whose logical id `picks` (`what` names it in a failure). */
+function policyIdsOfRole(template: Template, what: string, picks: (id: string) => boolean): string[] {
+  const role = Object.entries(template.findResources('AWS::IAM::Role')).find(([id]) => picks(id));
+  expect(role, `no role found for ${what}`).toBeDefined();
   if (role === undefined) return [];
   const imports = (RoleSchema.parse(role[1]).Properties.ManagedPolicyArns ?? [])
     .flatMap((arn) => { const parsed = ImportSchema.safeParse(arn); return parsed.success ? [parsed.data['Fn::ImportValue']] : []; });
@@ -70,8 +81,32 @@ export function corePolicyIdsOf(template: Template, roleFragment: string): strin
  *  whose logical ids start with one of `only`, when given). */
 export function corePolicyStatementsOf(template: Template, roleFragment: string,
   only?: readonly string[]): z.infer<typeof IamStatementSchema>[] {
+  return policyStatements(template, corePolicyIdsOf(template, roleFragment), only);
+}
+
+/**
+ * (8.00.00, stream A5) Every statement, the guards' Denies included, of the VocCoreStack writes policy the role whose
+ * logical id holds `roleFragment` attaches: the processing stack's engineering roles'
+ * (lib/stacks/engineering-core-writes.ts), read as they deploy. None for a template whose dependency stack was not
+ * recorded.
+ */
+export function coreStatementsOfRole(template: Template, roleFragment: string): z.infer<typeof IamStatementSchema>[] {
+  // (a per-stack fixture that holds its tables itself records no dependency stack: its policies are its own)
+  if (!coreTemplateLoaders.has(template)) return [];
   const resources = coreTemplateOf(template).toJSON().Resources ?? {};
-  return corePolicyIdsOf(template, roleFragment)
+  return policyIdsOfRole(template, roleFragment, (id) => id.includes(roleFragment))
+    .filter((id) => ENGINEERING_WRITES_POLICY_IDS.some((prefix) => id.startsWith(prefix))).flatMap((id) => {
+    const policy = PolicySchema.safeParse(resources[id]);
+    return policy.success ? policy.data.Properties.PolicyDocument.Statement : [];
+  });
+}
+
+/** The statements, audit-row Denies left out, of the dependency stack's policies `ids` (those whose ids start with one
+ *  of `only`, when given). */
+function policyStatements(template: Template, ids: readonly string[],
+  only?: readonly string[]): z.infer<typeof IamStatementSchema>[] {
+  const resources = coreTemplateOf(template).toJSON().Resources ?? {};
+  return ids
     .filter((id) => only === undefined || only.some((prefix) => id.startsWith(prefix)))
     .flatMap((id) => {
       const policy = PolicySchema.safeParse(resources[id]);

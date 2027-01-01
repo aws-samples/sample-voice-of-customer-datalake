@@ -19,6 +19,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 
 import { projectedGetItem } from '../utils/table-write-grants';
+import { addEngineeringWrite } from './engineering-core-writes';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** A run's routing rows' partitions. LOCKSTEP with lambda/shared/engineering_run_scopes.py. */
@@ -37,14 +38,14 @@ function keyed(sid: string, actions: string[], table: dynamodb.ITable, partition
 /** voc-engineering-start: a run's (and a restart's child run's) routing row and registry row, put in its start's
  *  transaction. */
 export function grantRunScopeStart(role: iam.IRole, table: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(keyed('RunScopeRows', ['dynamodb:PutItem'], table,
+  addEngineeringWrite(role, keyed('RunScopeRows', ['dynamodb:PutItem'], table,
     [RUN_SCOPE_PARTITIONS, RUN_SCOPES_PARTITION]));
 }
 
 /** The runtime (its `start_run` and tick): the start's puts, the routing row read, and in the registry alone the tick's
  *  Query. */
 export function grantRunScopeRuntime(role: iam.IRole, table: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(keyed('RunScopeRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], table,
+  addEngineeringWrite(role, keyed('RunScopeRows', ['dynamodb:GetItem', 'dynamodb:PutItem'], table,
     [RUN_SCOPE_PARTITIONS, RUN_SCOPES_PARTITION]));
   role.addToPrincipalPolicy(keyed('RunScopeRegistry', ['dynamodb:Query'], table, [RUN_SCOPES_PARTITION]));
 }

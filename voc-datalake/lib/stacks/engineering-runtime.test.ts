@@ -156,9 +156,10 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
     // signal_run reads the run's META, the agent's row and its task (GetItem), puts its RUNLOG# row in the run's
     // partition (StartRunRows) and invokes the runtime's signal (HandTheLaunchOn): nothing was added for it.
     const statements = z.array(z.looseObject({ Sid: z.string().optional(), Action: z.unknown(), Resource: z.unknown() }))
-      .parse(Object.values(on.template.findResources('AWS::IAM::Policy', {
+      // (its inline policy and, 8.00.00 stream A5, its writes policy: engineering-core-writes.ts)
+      .parse(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy'].flatMap((type) => Object.values(on.template.findResources(type, {
         Properties: { Roles: Match.arrayWith([{ Ref: Match.stringLikeRegexp('EngineeringStartRole') }]) },
-      })).flatMap((policy) => policy.Properties?.PolicyDocument?.Statement ?? []));
+      }))).flatMap((policy) => policy.Properties?.PolicyDocument?.Statement ?? []));
     expect(statements.map((statement) => statement.Sid ?? [statement.Action].flat().join()).sort((a, b) => a.localeCompare(b, 'en')))
       // (W7d: the writers' fence's read of a workspace's META status, no Sid: grantWorkspaceStatusRead)
       .toStrictEqual(['dynamodb:GetItem', 'HandTheLaunchOn', 'KiroListingReads', 'kms:Decrypt,kms:GenerateDataKey', 'RestartReadsTheParent',
@@ -429,7 +430,11 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
   });
 
   it('lets the supervisor touch only the runs\' rows and their registry, its own rule and the agent roles', () => {
-    on.template.hasResourceProperties('AWS::IAM::Policy', {
+    // (8.00.00, stream A5) Its run rows' writes in its VocCoreStack writes policy (engineering-core-writes.ts; in this
+    // fixture's one stack, attached from the policy's side), its one delete on the role itself (no table delete lives
+    // in a managed policy).
+    on.template.hasResourceProperties('AWS::IAM::ManagedPolicy', {
+      Roles: [{ Ref: Match.stringLikeRegexp('EngineeringSupervisorRole') }],
       PolicyDocument: Match.objectLike({
         Statement: Match.arrayWith([
           Match.objectLike({
@@ -438,6 +443,13 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
             Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...engineeringScoped('RUN#*'),
               ...engineeringScoped('RUNS')] } },
           }),
+        ]),
+      }),
+    });
+    on.template.hasResourceProperties('AWS::IAM::Policy', {
+      Roles: [{ Ref: Match.stringLikeRegexp('EngineeringSupervisorRole') }],
+      PolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
           // Its one delete: an ended run's registry row and (8.00.00) its row in the registry of the scopes with
           // active runs, never a run's own rows.
           Match.objectLike({

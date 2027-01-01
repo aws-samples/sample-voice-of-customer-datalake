@@ -24,6 +24,7 @@ import { AGENT_ONLY_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS } from '../utils/m
 import { CACHE_READY_KEYS } from './engineering-cache';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { engineeringPartitionsOf } from '../utils/engineering-partitions';
+import { addEngineeringWrite } from './engineering-core-writes';
 
 /** A `dynamodb:LeadingKeys` condition held to `pick`'s partitions under each scope a grant names (core-buckets.ts
  *  `engineeringGrantScopesOf`: `default` and any one workspace id). */
@@ -45,7 +46,7 @@ function partitionStatement(role: iam.IRole, sid: string, actions: string[], tab
  * is a statement of its own, grantBudgetWork's SpendTotals).
  */
 function grantSpendLedger(role: iam.IRole, table: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(partitionStatement(role, 'SpendLedger', ['dynamodb:UpdateItem'], table,
+  addEngineeringWrite(role, partitionStatement(role, 'SpendLedger', ['dynamodb:UpdateItem'], table,
     (keys) => keys.spendPartitions));
 }
 
@@ -55,7 +56,7 @@ function grantSpendLedger(role: iam.IRole, table: dynamodb.ITable): void {
  * Agents API's readiness reads (`sandbox`, with the GetItem its role has already). PutItem only, on that partition only.
  */
 function grantSandboxRecord(role: iam.IRole, table: dynamodb.ITable): void {
-  role.addToPrincipalPolicy(new iam.PolicyStatement({
+  addEngineeringWrite(role, new iam.PolicyStatement({
     sid: 'SandboxRecord', actions: ['dynamodb:PutItem'], resources: [table.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringPartitionsOf(role, 'SANDBOX') } },
   }));
@@ -124,7 +125,7 @@ export function grantBudgetWork(role: iam.IRole, engineeringTable: dynamodb.ITab
   // delivery role has no grant on it, and the bus's table-wide roles an explicit Deny (engineering-bus.ts
   // denyCostRows), so no other writer can make, and so mute, an alert.
   // (GetItem: a refused claim reads back the row it found, ReturnValuesOnConditionCheckFailure)
-  role.addToPrincipalPolicy(partitionStatement(role, 'BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+  addEngineeringWrite(role, partitionStatement(role, 'BudgetAlerts', ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
     engineeringTable, (keys) => keys.budgetAlertPartitions));
   // The administrators' engineering settings (engineering/settings.py): the hard cap's row, and since 7.58.00 and
   // 7.616.00 the roles' models and the Fable switch beside it, read at a budgeted start; since 8.00.00 the run's
@@ -290,7 +291,7 @@ export function grantKiroListingReads(role: iam.IRole, agentsTable: dynamodb.ITa
  * its run's keys, and writes none.
  */
 function grantChildRuns(role: iam.IRole, table: dynamodb.ITable, workspaceBucket: s3.IBucket): void {
-  role.addToPrincipalPolicy(partitionStatement(role, 'RunsListRows', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], table,
+  addEngineeringWrite(role, partitionStatement(role, 'RunsListRows', ['dynamodb:GetItem', 'dynamodb:UpdateItem'], table,
     (keys) => keys.runlistPartitions));
   const picks: readonly (readonly [string, string, (keys: EngineeringKeys) => string])[] = [
     ['RestartReadsPatches', 's3:GetObject', (keys) => keys.patches],
