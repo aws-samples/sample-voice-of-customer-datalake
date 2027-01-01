@@ -1,8 +1,9 @@
 /**
  * @fileoverview Agent orchestration → Connections (administrators, while the engineering agents are on; 7.52.00,
  * ux-agents-redesign part 1 §2.6 and part 2 S4): the repository connections the engineering agents reach a repository
- * through (`GET /agents/engineering/connections`), under the deployment's GitHub Apps (`GET …/github-apps`) and the
- * GitHub Issues source that reads their issues (`GET …/issues-source`, 7.50.02).
+ * through (`GET /agents/engineering/connections`), under the scope's GitHub Apps (`GET …/github-apps`) and the
+ * GitHub Issues source that reads their issues (`GET …/issues-source`, 7.50.02). Every read is in the request's own scope
+ * (8.00.00, D8): inside a workspace its `X-Workspace-Id`, so that workspace's own; outside one the deployment's.
  *
  * - **The header:** "Repository connections", one line on what they are, and **Check now** (secondary, once an App is
  *   installed: every installed App's check), then the status line (ConnectionsStatus.tsx: "Connected" or "Needs
@@ -128,12 +129,13 @@ function OpenDialog({ open, onClose, onNotice }: Readonly<{
   return <WithdrawConfirm connection={connection} onCancel={onClose} onDone={() => done('connections.ci.withdrawn', repository)} />
 }
 
-/** The page's three reads: the connections, the deployment's Apps and the GitHub Issues source's view. */
+/** The page's three reads: the connections, the Apps and the GitHub Issues source's view, each in the request's
+ *  own scope (api/githubAppsApi.ts, api/issuesSourceApi.ts). */
 function useConnectionReads() {
   const configured = useConfigStore((s) => s.config.apiEndpoint) !== ''
   const connections = useQuery({ queryKey: engineeringConnectionsKeys.list(), queryFn: engineeringConnectionsApi.list, enabled: configured })
   const apps = useQuery({ queryKey: githubAppsKeys.list(), queryFn: githubAppsApi.list, enabled: configured })
-  // (the deployment's: sent without a workspace header; a failed read shows no issues column, never a made-up one)
+  // (the request's own scope, as every engineering call; a failed read shows no issues column, never a made-up one)
   const issues = useQuery({ queryKey: issuesSourceKeys.view(), queryFn: issuesSourceApi.get, enabled: configured, retry: false })
   return { configured, connections, apps, issues: issues.data }
 }

@@ -190,7 +190,7 @@ export function RepositoryList({ label, connections, view, actions, labelBusy }:
 
 function ConnectionRow({ connection, view, actions, labelBusy }: Readonly<{
   connection: EngineeringConnection
-  /** The deployment's GitHub Issues source's view, once read. */
+  /** The request scope's GitHub Issues source's view (the current workspace's, else the deployment's), once read. */
   view: IssuesSourceView | undefined
   actions: RowActions
   /** The check that creates the label again is on its way (its App's). */
