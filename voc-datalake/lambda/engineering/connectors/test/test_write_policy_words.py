@@ -128,3 +128,13 @@ def test_a_review_sentence_of_exactly_the_shortest_matched_length_is_matched() -
     assert len(exact.rstrip('.')) == write_policy.MIN_REVIEW_MATCH
     assert [r.code for r in write_policy.text_refusals(exact, [exact], prose=False)] == ['customer_text']
     assert write_policy.text_refusals(shorter, [shorter], prose=False) == []
+
+
+@pytest.mark.parametrize(('text', 'found'), [
+    ("mail o'brien@corp.io", True),        # the whole local part is read (the shared email rule, 8.00.00)
+    ('mail a.b+tag@corp.io', True),
+    ('mail bo@example.com', False),        # a reserved example domain is never a person's address
+    ('mail bo@test', False),
+])
+def test_an_address_is_found_whole_and_a_reserved_domain_never_counts(text, found):
+    assert write_policy._has_email(text) is found

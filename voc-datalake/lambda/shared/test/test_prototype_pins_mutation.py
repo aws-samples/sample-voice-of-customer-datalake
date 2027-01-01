@@ -721,3 +721,8 @@ class TestBatchPinIds:
     def test_duplicates_dropped_in_order(self):
         first, second = _pin_ids(2)
         assert pins.batch_pin_ids({'pin_ids': [second, first, second]}) == [second, first]
+
+
+def test_a_pins_note_masks_an_address_whole_whatever_its_local_part_holds():
+    # (8.00.00) the shared email rule (shared/pii_redaction.py): `o'brien@…` never leaves `o'` before the placeholder
+    assert pins.redact("ping o'brien@corp.io or a.b+tag@corp.io") == 'ping [email] or [email]'

@@ -174,3 +174,9 @@ def test_a_thirteen_digit_timestamp_in_a_memory_survives_but_a_card_number_is_re
     assert redacted.statement is not None
     assert '4111111111111111' not in redacted.statement
     assert '[redacted]' in redacted.statement
+
+
+@pytest.mark.parametrize('address', ["o'brien@corp.io", 'a.b+tag@corp.io', 'x_y-z@mail.corp.co'])
+def test_redact_personal_data_masks_an_address_whole_whatever_its_local_part_holds(address):
+    # (8.00.00) the shared email rule (shared/pii_redaction.py): no leftover `o'` before the placeholder
+    assert policy.redact_personal_data(f'write to {address} today') == 'write to [redacted] today'
