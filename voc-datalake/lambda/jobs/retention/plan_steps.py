@@ -74,10 +74,11 @@ def _declined(view: Any, key: dict[str, str], pending: str, now: datetime) -> bo
     False when it no longer does (nothing written). Asks for nothing back."""
     stamp = iso(now)
     pending_names = {f'#{name}': name for name in plans_store.PENDING_FIELDS}
-    names = {'#st': 'status', '#fin': 'finished_at', '#err': 'error', '#upd': 'updated_at', **pending_names}
+    names = {'#st': 'status', '#err': 'error', **pending_names}
     return update_unless_condition_fails(
         view, key,
-        UpdateExpression=f'SET #st = :failed, #fin = :now, #err = :err, #upd = :now REMOVE {", ".join(pending_names)}',
+        UpdateExpression=(f'SET #st = :failed, finished_at = :now, #err = :err, updated_at = :now '
+                          f'REMOVE {", ".join(pending_names)}'),
         ConditionExpression='#st = :waiting AND #pending_json = :pending',
         ExpressionAttributeNames=names,
         ExpressionAttributeValues={':failed': plans_store.STEP_FAILED, ':now': stamp,

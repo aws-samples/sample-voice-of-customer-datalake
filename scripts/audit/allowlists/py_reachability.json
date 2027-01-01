@@ -393,7 +393,7 @@
       "reason": "Reached by the board's knowledge op (PackStore.for_agent: the approved pack an agent reads); the rest of the module is the Understand flow's mapper, which runs in the agent's MicroVM and lands with the agents (phase 4). lambda/engineering/knowledge/test runs it."
     },
     {
-      "key": "lambda/engineering/knowledge/globs.py",
+      "key": "lambda/engineering/knowledge/globs.py::*",
       "reason": "The mapper's glob matcher (workspaces.py's workspace members and CODEOWNERS, 8.00.00 engineering-10): shipped in the agents' images, where the Understand flow's mapper runs in the MicroVM; no Lambda imports it. lambda/engineering/knowledge/test/test_globs.py and runtime/test/test_engineering_images.py run it."
     },
     {
