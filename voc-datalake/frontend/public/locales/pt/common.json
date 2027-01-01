@@ -432,6 +432,7 @@
       "fixNameSlug": "Verifique o nome e o endereço.",
       "submit": "Criar o teste",
       "creating": "A criar o teste…",
+      "loadingTemplates": "Carregando os modelos de formulário…",
       "invites": {
         "title": "Pessoas",
         "hint": "Cada pessoa é adicionada ao teste com a sua função. Quem não tiver conta recebe uma, e o Cognito envia-lhe por e-mail uma palavra-passe temporária.",

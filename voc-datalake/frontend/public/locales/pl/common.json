@@ -422,6 +422,7 @@
       "fixNameSlug": "Sprawdź nazwę i adres.",
       "submit": "Utwórz wersję próbną",
       "creating": "Tworzenie wersji próbnej…",
+      "loadingTemplates": "Wczytywanie szablonów formularzy…",
       "invites": {
         "title": "Osoby",
         "hint": "Każda osoba zostaje dodana do wersji próbnej ze swoją rolą. Kto nie ma konta, dostaje je, a Cognito wysyła mu e-mailem hasło tymczasowe.",

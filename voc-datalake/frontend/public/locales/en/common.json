@@ -429,6 +429,7 @@
       "fixNameSlug": "Check the name and the address.",
       "submit": "Create the trial",
       "creating": "Creating the trial…",
+      "loadingTemplates": "Loading the form templates…",
       "invites": {
         "title": "People",
         "hint": "Each person is added to the trial with their role. Someone with no account gets one, and Cognito emails them a temporary password.",

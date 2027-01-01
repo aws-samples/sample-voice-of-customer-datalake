@@ -432,6 +432,7 @@
       "fixNameSlug": "Revise el nombre y la dirección.",
       "submit": "Crear la prueba",
       "creating": "Creando la prueba…",
+      "loadingTemplates": "Cargando las plantillas de formulario…",
       "invites": {
         "title": "Personas",
         "hint": "Cada persona se añade a la prueba con su rol. Quien no tenga cuenta recibe una, y Cognito le envía por correo una contraseña temporal.",

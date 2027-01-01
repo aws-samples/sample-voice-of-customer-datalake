@@ -432,6 +432,7 @@
       "fixNameSlug": "Vérifiez le nom et l'adresse.",
       "submit": "Créer l'essai",
       "creating": "Création de l'essai…",
+      "loadingTemplates": "Chargement des modèles de formulaire…",
       "invites": {
         "title": "Personnes",
         "hint": "Chaque personne est ajoutée à l'essai avec son rôle. Une personne sans compte en reçoit un, et Cognito lui envoie par e-mail un mot de passe temporaire.",

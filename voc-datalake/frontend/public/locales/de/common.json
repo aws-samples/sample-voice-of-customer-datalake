@@ -429,6 +429,7 @@
       "fixNameSlug": "Prüfen Sie den Namen und die Adresse.",
       "submit": "Testphase anlegen",
       "creating": "Testphase wird angelegt…",
+      "loadingTemplates": "Die Formularvorlagen werden geladen…",
       "invites": {
         "title": "Personen",
         "hint": "Jede Person wird mit ihrer Rolle hinzugefügt. Wer noch kein Konto hat, bekommt eines, und Cognito schickt ihm per E-Mail ein temporäres Passwort.",

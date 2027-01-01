@@ -14,6 +14,7 @@
 import { useId, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { CirclePause, Hourglass, Loader2 } from 'lucide-react'
 import ModalShell from '../../../components/ModalShell/ModalShell'
 import Notice from '../../../components/Notice/Notice'
@@ -70,6 +71,12 @@ function PackChoices({ forms, categories, disabled, onForms, onCategories }: Rea
       </label>
     </fieldset>
   )
+}
+
+/** The Create button's label: creating, waiting for the template forms' copy, or ready. */
+function submitLabel(t: TFunction, busy: boolean, copyReady: boolean): string {
+  if (busy) return t('workspaces.trial.creating')
+  return copyReady ? t('workspaces.trial.submit') : t('workspaces.trial.loadingTemplates')
 }
 
 export default function CreateTrialDialog({ onClose, onOpenImport }: Readonly<{
@@ -139,9 +146,10 @@ export default function CreateTrialDialog({ onClose, onOpenImport }: Readonly<{
           </div>
           <div className="dialog-footer flex-col-reverse sm:flex-row sm:gap-3">
             <button type="button" className="btn btn-secondary w-full sm:w-auto" disabled={busy} onClick={onClose}>{t('common:cancel')}</button>
-            <button type="submit" className="btn btn-primary gap-2 w-full sm:w-auto" disabled={busy}>
-              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
-              {busy ? t('workspaces.trial.creating') : t('workspaces.trial.submit')}
+            {/* The template forms' copy in the app's language is still being read: Create waits, and says why. */}
+            <button type="submit" className="btn btn-primary gap-2 w-full sm:w-auto" disabled={busy || !copy.ready}>
+              {busy || !copy.ready ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
+              {submitLabel(t, busy, copy.ready)}
             </button>
           </div>
         </form>

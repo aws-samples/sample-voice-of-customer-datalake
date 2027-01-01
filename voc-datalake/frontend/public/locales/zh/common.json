@@ -429,6 +429,7 @@
       "fixNameSlug": "请检查名称和地址。",
       "submit": "创建试用",
       "creating": "正在创建试用…",
+      "loadingTemplates": "正在加载表单模板…",
       "invites": {
         "title": "成员",
         "hint": "每个人都会以其角色加入试用。没有账户的人会获得一个账户，Cognito 会通过电子邮件向其发送临时密码。",

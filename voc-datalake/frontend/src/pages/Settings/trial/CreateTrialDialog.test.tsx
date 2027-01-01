@@ -12,6 +12,18 @@ import { z } from 'zod'
 import { createTestQueryClient } from '../../../test/query-client'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
+/** `held: true` keeps the template forms' copy loading (a language the app has not read yet). */
+const copyLoading = vi.hoisted(() => ({ held: false }))
+vi.mock('../../FeedbackForms/picker/useCreateInCopy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../FeedbackForms/picker/useCreateInCopy')>()
+  return {
+    ...actual,
+    useCreateInCopy: (...args: Parameters<typeof actual.useCreateInCopy>) => {
+      const copy = actual.useCreateInCopy(...args)
+      return copyLoading.held ? { ...copy, ready: false } : copy
+    },
+  }
+})
 
 import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
@@ -49,9 +61,19 @@ async function createWithPack(member: () => unknown): Promise<HTMLElement> {
   return screen.findByRole('status')
 }
 
-beforeEach(() => { resetFetchApi() })
+beforeEach(() => { resetFetchApi(); copyLoading.held = false })
 
 describe('CreateTrialDialog', () => {
+  it('keeps Create off, saying the templates are loading, while their copy is read (frontend-27)', async () => {
+    copyLoading.held = true
+    renderDialog()
+    await fillIn()
+    const create = screen.getByRole('button', { name: 'Loading the form templates…' })
+    expect(create).toBeDisabled()
+    await userEvent.click(create)
+    expect(fetchApi).not.toHaveBeenCalled()
+  })
+
   it('says plainly that the trial pauses at its end and never deletes itself, and that Cognito emails new accounts', () => {
     renderDialog()
     expect(screen.getByText(/A trial never deletes itself/)).toBeInTheDocument()
