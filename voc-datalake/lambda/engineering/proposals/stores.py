@@ -152,11 +152,11 @@ class ProposingMemoryStore(AgentMemoryStore):
         return Learned(head, confirmed, self._proposal(ws, head) if confirmed else None)
 
     def remember_repository(self, ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str,
-                            step: str, commit: str) -> list[RepositorySaved]:
+                            step: str, commit: str, review_hashes: Sequence[str] = ()) -> list[RepositorySaved]:
         if not entries:
             return []
         return wire.saved_from(self.writer(wire.repo_memory_request(ws, connection, entries, run_id=run_id, step=step,
-                                                                    commit=commit)))
+                                                                    commit=commit, review_hashes=review_hashes)))
 
 
 def _written(found: Mapping[str, Any]) -> bool:

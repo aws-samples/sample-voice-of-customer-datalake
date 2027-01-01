@@ -2039,14 +2039,22 @@ def _learn_share(run_id: str) -> float:
 
 def _active_run_facts(run_id: str) -> RunFacts | None:
     """(8.00.00) What a platform step reads of an active run's ``META`` (``flow_steps.RunFacts``), None for any other
-    run."""
+    run. The cited reviews' sentence hashes are read as the broker reads them (connectors/records.py), from the row
+    in its wire form."""
+    from boto3.dynamodb.types import TypeSerializer
+
+    from engineering.connectors.records import cited_review_hashes
     from engineering.runtime.flow_steps import RunFacts
     meta = _runs().table.get_item(Key=meta_key(run_id), ConsistentRead=True).get('Item') or {}
     if meta.get('status') != 'active':
         return None
     connection, goal, started_by, commit, repo = (value if isinstance(value := meta.get(name), str) else ''
                                                   for name in ('connection', 'goal', 'started_by', 'commit', 'repo'))
-    return RunFacts(connection=connection, goal=goal, started_by=started_by, commit=commit, repo=repo)
+    feedback = meta.get('feedback')
+    hashes = cited_review_hashes({'feedback': TypeSerializer().serialize(feedback)}) if isinstance(feedback, dict) \
+        else ()
+    return RunFacts(connection=connection, goal=goal, started_by=started_by, commit=commit, repo=repo,
+                    review_hashes=hashes)
 
 
 def _company_recall(run_id: str, ws: str, started_by: str, goal: str, k: int) -> CompanyAnswer:

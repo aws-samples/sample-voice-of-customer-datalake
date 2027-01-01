@@ -47,6 +47,7 @@ from engineering.learning.retrospective import ScoreLine
 from engineering.learning.scorecard import SCORE_COUNTS, ScorecardError
 from engineering.skills.model import Benchmark, BenchmarkRun, MadeWith, Reason, Skill, SkillContent, SkillError
 from engineering.skills.store import SkillConflict, SkillForbidden, SkillNotFound, SkillRef
+from shared.review_sentences import MAX_HASHED_SENTENCES, SENTENCE_HASH_RE
 
 SKILL: Final = 'skill'
 LESSON: Final = 'lesson'
@@ -71,6 +72,8 @@ MAX_REPO_ENTRIES: Final = len(TOPICS)
 #: A repository memory version's step id (the flow step's, ``str(event['step'])[:64]`` at the runtime) and commit.
 MAX_STEP: Final = 64
 MAX_COMMIT: Final = 64
+#: The sentence hashes of the reviews a run cites, at most (runtime/runs.py: 50 ids, 20 hashes each).
+MAX_REVIEW_HASHES: Final = MAX_FEEDBACK_IDS * MAX_HASHED_SENTENCES
 
 
 class ProposalRefused(ValueError):
@@ -205,8 +208,11 @@ def repo_memory_arguments(request: Mapping[str, Any]) -> dict[str, Any]:
     step, commit = text(request, 'step', empty=False), text(request, 'commit', empty=False)
     if len(step) > MAX_STEP or len(commit) > MAX_COMMIT:
         raise ProposalRefused(f'step and commit are at most {MAX_STEP} characters')
+    hashes = texts(request, 'review_hashes', MAX_REVIEW_HASHES)
+    if not all(SENTENCE_HASH_RE.fullmatch(one) for one in hashes):
+        raise ProposalRefused("review_hashes are a review sentence's hashes (<words>:<32 hex>)")
     return {'connection': text(request, 'connection', empty=False), 'entries': tuple(built),
-            'run_id': text(request, 'run_id', empty=False), 'step': step, 'commit': commit}
+            'run_id': text(request, 'run_id', empty=False), 'step': step, 'commit': commit, 'review_hashes': hashes}
 
 
 def score_line(request: Mapping[str, Any]) -> ScoreLine:
@@ -272,10 +278,10 @@ def lesson_request(ws: str, scope: Scope, memory: MemoryInput, *, run: RunContex
 
 
 def repo_memory_request(ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str, step: str,
-                        commit: str) -> dict[str, Any]:
+                        commit: str, review_hashes: Sequence[str] = ()) -> dict[str, Any]:
     return {'op': REPO_MEMORY, 'ws': ws, 'connection': connection,
             'entries': [{'subject': entry.subject, 'statement': entry.statement} for entry in entries],
-            'run_id': run_id, 'step': step, 'commit': commit}
+            'run_id': run_id, 'step': step, 'commit': commit, 'review_hashes': list(review_hashes)}
 
 
 def benchmark_request(ws: str, connection: str, role: str, version: int, run: BenchmarkRun,

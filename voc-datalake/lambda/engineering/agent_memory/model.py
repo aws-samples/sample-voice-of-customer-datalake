@@ -205,12 +205,13 @@ def review_date(today: date, wanted: date | None) -> date:
     return wanted
 
 
-def clean_statement(raw: object, review_texts: Iterable[str]) -> str:
+def clean_statement(raw: object, review_texts: Iterable[str], *, review_hashes: Iterable[str] = ()) -> str:
     """The statement as it is stored, or ``AgentMemoryError``: never a review's sentence (``review_texts``: the
-    reviews the run cited), no credential, no personal data, no instruction aimed at a model."""
+    reviews the run cited, or, as a run's META keeps them, their sentences' hashes, ``review_hashes``), no credential,
+    no personal data, no instruction aimed at a model."""
     if not isinstance(raw, str) or not raw.strip() or len(raw) > MAX_STATEMENT:
         raise AgentMemoryError(f'a statement is text of 1-{MAX_STATEMENT} characters')
-    if text_refusals(raw, review_texts, prose=False):
+    if text_refusals(raw, review_texts, prose=False, review_hashes=review_hashes):
         raise AgentMemoryError('a memory never quotes a customer review: cite its feedback id instead')
     cleaned = policy.clean_statement(redact_text(redact(raw)).text, restricted_source=True)
     if cleaned.statement is None:

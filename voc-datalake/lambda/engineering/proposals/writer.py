@@ -165,7 +165,8 @@ def _repo_memory(request: Mapping[str, Any], client: Any, table: str,
     # A repository's memories only: no person memory is written here, so no user is looked up.
     store = AgentMemoryStore(client, table, is_user=lambda _user: False, now=now)
     saved = store.remember_repository(text(request, 'ws'), args['connection'], args['entries'],
-                                      run_id=args['run_id'], step=args['step'], commit=args['commit'])
+                                      run_id=args['run_id'], step=args['step'], commit=args['commit'],
+                                      review_hashes=args['review_hashes'])
     return {'ok': True, 'saved': [saved_of(item) for item in saved]}
 
 

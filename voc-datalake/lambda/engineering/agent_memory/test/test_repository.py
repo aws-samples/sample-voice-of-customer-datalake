@@ -27,6 +27,7 @@ from engineering.agent_memory.store import ACTIVE, APPROVED, AgentMemoryStore
 from engineering.board.test.table import TABLE, engineering_table
 from engineering.knowledge.notes import Note
 from engineering.knowledge.store import Actor
+from shared.review_sentences import review_hashes
 
 WS = 'default'
 CONN = 'conn-harbor'
@@ -167,6 +168,17 @@ def test_an_entry_the_hygiene_refuses_is_not_saved_and_the_others_are(world: Wor
     saved = remember(world, refused, BUILD)
     assert [(item.subject, item.outcome.startswith('not saved: ')) for item in saved] == [
         ('test', True), ('build', False)]
+    assert [head.subject for head in world.store.approved_heads(WS, [REPO])] == ['build']
+
+
+def test_an_entry_that_quotes_a_review_the_run_cites_is_not_saved(world: World):
+    """The review-quote check a learned memory has, on the run's cited reviews' sentence hashes (its META's)."""
+    quote = 'Checkout froze on the last step and charged my card twice for one order.'
+    quoting = RepositoryEntry('test', f'The e2e suite covers: {quote}')
+    saved = world.store.remember_repository(WS, CONN, (quoting, BUILD), run_id=RUN_A, step='memory', commit=SHA_A,
+                                            review_hashes=review_hashes(quote))
+    assert [(item.subject, item.outcome) for item in saved] == [
+        ('test', 'not saved: a memory never quotes a customer review: cite its feedback id instead'), ('build', CREATED)]
     assert [head.subject for head in world.store.approved_heads(WS, [REPO])] == ['build']
 
 

@@ -488,14 +488,16 @@ class AgentMemoryStore:
 
     # ── a run's repository memory (8.00.00) ──────────────────────────────────
     def remember_repository(self, ws: str, connection: str, entries: Sequence[RepositoryEntry], *, run_id: str,
-                            step: str, commit: str) -> list[RepositorySaved]:
+                            step: str, commit: str, review_hashes: Sequence[str] = ()) -> list[RepositorySaved]:
         """(8.00.00, the owner's decision of 2026-12-26) A flow's memory write of scope ``repo``: each entry
         (``repository.repository_entries``) as the connection's ``repository_fact`` memory on its topic, approved at
         once by the run's step: a new memory, or the topic's memory's next version (the older ones kept, D1), or
         nothing (``unchanged``, ``forgotten``). Provenance on each version: the run, ``step`` and ``commit``. One
         bounded read of the scope, then one transaction an entry of create-only puts and (for a next version) the
         memory's update on the revision it was read at; never a delete. An entry refused (its statement's hygiene, the
-        scope full, a race) is answered with why, and the others are still written."""
+        scope full, a race) is answered with why, and the others are still written. ``review_hashes``: the sentence
+        hashes of the reviews the run cites (its META's, connectors/records.py ``cited_review_hashes``), so an entry
+        that quotes one is refused as a learned memory is."""
         scope = Scope('repository', connection)
         by = Actor(f'{RUN_AUTHOR_PREFIX}{run_id}', 'agent', connection=connection)
         heads = self._heads(ws, scope)
@@ -505,7 +507,8 @@ class AgentMemoryStore:
         for entry in entries:
             try:
                 saved.append(self._remember_fact(ws, scope, facts.get(entry.subject), entry, heads, by=by,
-                                                 provenance=Provenance(run_id=run_id), extra=extra))
+                                                 provenance=Provenance(run_id=run_id), extra=extra,
+                                                 review_hashes=review_hashes))
             except AgentMemoryError as refused:
                 found = facts.get(entry.subject)
                 saved.append(RepositorySaved(found.memory_id if found else '', 0, entry.subject,
@@ -514,8 +517,9 @@ class AgentMemoryStore:
 
     def _remember_fact(self, ws: str, scope: Scope, head: AgentMemory | None, entry: RepositoryEntry,
                        heads: Sequence[AgentMemory], *, by: Actor, provenance: Provenance,
-                       extra: Mapping[str, Any]) -> RepositorySaved:
-        subject, statement = check_subject(entry.subject), clean_statement(entry.statement, ())
+                       extra: Mapping[str, Any], review_hashes: Sequence[str]) -> RepositorySaved:
+        subject = check_subject(entry.subject)
+        statement = clean_statement(entry.statement, (), review_hashes=review_hashes)
         if head is not None and head.status == ARCHIVED:
             return RepositorySaved(head.memory_id, head.approved_version, subject, FORGOTTEN)
         if head is not None and head.approved_version == head.latest_version and same_statement(head.statement,

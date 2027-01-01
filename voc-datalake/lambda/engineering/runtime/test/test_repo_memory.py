@@ -4,7 +4,10 @@ run, step and commit, read as the run's end reads it for the knowledge pack; not
 the next run on that repository recalls it in its ``repo`` read (runtime/flow_steps.py)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 from engineering.agent_memory.model import Scope
 from engineering.agent_memory.store import AgentMemoryStore
@@ -80,6 +83,24 @@ def test_a_notes_object_that_cannot_be_read_is_named_and_the_rest_saved(world: W
     assert [item.subject for item in written.saved] == ['packages', 'conventions']
     assert written.notes == ((f'not read: the notes of {API} (missing, too large or refused), so what they hold is '
                               'not saved'),)
+
+
+def test_the_runs_cited_review_hashes_go_with_its_entries(world: World):
+    """The store checks each entry against the reviews the run cites (agent_memory/store.py remember_repository)."""
+    _mapped_run(world)
+    asked: list[tuple[str, ...]] = []
+
+    class Recording(AgentMemoryStore):
+        def remember_repository(self, *args: Any, review_hashes: Sequence[str] = (), **kwargs: Any) -> Any:
+            asked.append(tuple(review_hashes))
+            return super().remember_repository(*args, review_hashes=review_hashes, **kwargs)
+
+    recording = Recording(world.client, TABLE, is_user=lambda _user: False,
+                          now=lambda: datetime(2026, 12, 26, 10, 0, tzinfo=UTC))
+    hashes = ('7:' + 'a' * 32,)
+    remember_repository('default', RUN, 'memory', replace(FACTS, review_hashes=hashes), client=world.client,
+                        table=TABLE, workspace=world.workspace, store=recording)
+    assert asked == [hashes]
 
 
 def test_nothing_to_save_passes_and_says_why(world: World):

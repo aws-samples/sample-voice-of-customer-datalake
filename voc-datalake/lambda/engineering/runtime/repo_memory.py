@@ -59,7 +59,8 @@ def remember_repository(ws: str, run_id: str, step: str, facts: RunFacts, *, cli
     entries = repository_entries(notes, packages)
     if not entries:
         return Written(notes=(NOTHING, *said))
-    kept = store.remember_repository(ws, facts.connection, entries, run_id=run_id, step=step, commit=facts.commit)
+    kept = store.remember_repository(ws, facts.connection, entries, run_id=run_id, step=step, commit=facts.commit,
+                                     review_hashes=facts.review_hashes)
     return Written(saved=tuple(Saved('repository', item.memory_id, item.version, item.subject, item.outcome)
                                for item in kept), notes=said)
 

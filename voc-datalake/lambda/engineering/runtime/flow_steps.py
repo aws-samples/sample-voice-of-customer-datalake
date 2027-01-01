@@ -116,6 +116,9 @@ class RunFacts:
     #: (8.00.00) The run's commit and its repository (``owner/name``), for a memory write's provenance and note.
     commit: str = ''
     repo: str = ''
+    #: (8.00.00) The sentence hashes of the reviews the run cites (connectors/records.py ``cited_review_hashes``):
+    #: a repository memory that quotes one is refused, as a learned memory is.
+    review_hashes: tuple[str, ...] = ()
 
     @property
     def person(self) -> str:

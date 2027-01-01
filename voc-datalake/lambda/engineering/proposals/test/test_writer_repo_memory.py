@@ -21,6 +21,7 @@ from engineering.proposals.stores import ProposalWriter, ProposingMemoryStore, l
 from engineering.proposals.test.fixtures import AT, CONN, WS, Recording, seed_run
 from engineering.proposals.writer import answer
 from engineering.skills.test.fixtures import RUN
+from shared.review_sentences import review_hashes
 
 SHA = 'a' * 40
 REPO = Scope('repository', CONN)
@@ -85,10 +86,23 @@ def test_a_runs_repository_memory_is_written_on_its_scope_alone_create_only(clie
     {'step': 's' * (wire.MAX_STEP + 1)},
     {'commit': ''},
     {'ws': 'ws_01JD0000000000000000000000'},
+    {'review_hashes': ['a review sentence, not its hash']},
+    {'review_hashes': ['7:' + 'a' * 32] * (wire.MAX_REVIEW_HASHES + 1)},
 ])
 def test_a_request_off_its_shape_is_refused_before_any_write(client: Recording, change: dict[str, Any]) -> None:
     assert answer(_request(**change), client, TABLE)['error']['type'] == 'ProposalRefused'
     assert client.writes == []
+
+
+def test_the_runs_cited_review_hashes_reach_the_writer_which_refuses_an_entry_quoting_one(client: Recording) -> None:
+    quote = 'Checkout froze on the last step and charged my card twice for one order.'
+    store = ProposingMemoryStore(Recording(client.client), TABLE, is_user=lambda _user: False,
+                                 writer=ProposalWriter(local_sender(client, TABLE)))
+    saved = store.remember_repository(WS, CONN, (RepositoryEntry('build', f'CI prints: {quote}'),), run_id=RUN,
+                                      step='memory', commit=SHA, review_hashes=review_hashes(quote))
+    assert [(item.subject, item.outcome.startswith('not saved: a memory never quotes')) for item in saved] == [
+        ('build', True)]
+    assert AgentMemoryStore(client.client, TABLE, is_user=lambda _user: False).approved_heads(WS, [REPO]) == []
 
 
 def test_the_runtimes_store_sends_it_to_the_writer_and_writes_nothing_itself(client: Recording) -> None:

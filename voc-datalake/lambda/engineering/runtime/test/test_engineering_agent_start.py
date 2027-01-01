@@ -112,6 +112,22 @@ def test_the_runs_feedback_and_prd_are_on_meta_as_ids_and_counts(broker: Broker)
         False)
 
 
+def test_a_platform_step_reads_the_sentence_hashes_of_the_reviews_the_run_still_cites(broker: Broker) -> None:
+    """(8.00.00) A repository memory is checked against them (runtime/repo_memory.py), as the broker's writes are."""
+    assert broker is not None
+    cited, erased = '7:' + 'a' * 32, '9:' + 'b' * 32
+    _start(issue=None, resolve_commit=True, goal='Hunt the defects behind 2 bug reports.',
+           feedback={'ids': ['fb-1', 'fb-2'], 'count': 2, 'review_hashes': {'fb-1': [cited], 'fb-2': [erased]}})
+    facts = handler._active_run_facts(RUN)
+    assert facts is not None
+    assert facts.review_hashes == (cited, erased)
+    _table().update_item(Key={'pk': run_pk(RUN), 'sk': 'META'}, UpdateExpression='SET feedback.ids = :ids',
+                         ExpressionAttributeValues={':ids': ['fb-1']})   # (fb-2 erased since: its hashes are not read)
+    facts = handler._active_run_facts(RUN)
+    assert facts is not None
+    assert facts.review_hashes == (cited,)
+
+
 @pytest.mark.parametrize('change', [
     {'feedback': {'ids': [f'fb-{n}' for n in range(51)], 'count': 51}},
     {'feedback': {'ids': ['fb 1'], 'count': 1}},
