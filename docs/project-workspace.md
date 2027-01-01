@@ -751,17 +751,48 @@ one review.
   holds (English when it holds none).
 - **A merge** (`jobs/document_merger`, a PR/FAQ or PRD output) checks its text the same way, against the reviews
   its prompt held (the first 250 characters of each: what the prompt shows); only a review the merged document lists
-  (`input_feedback_ids`) is cited, so with "use feedback" off every new quotation is marked. A quotation one of the
+  (`input_feedback_ids`: its prompt's reviews and those of the merged documents it still cites, below) is cited, so
+  with "use feedback" off every new quotation is marked. A quotation one of the
   merged documents marked or cited keeps that mark or citation (a mark wins when two disagree; a citation only of a
   review the merge lists); one they left bare was never checked and is judged as the merge's own. The marks are in
-  the merge's `response_language`, else in the language of the merged documents' marks. Its `methodology` block
+  the merge's `response_language`, else in the language of the merged documents' marks (since 8.00.00, Q4, the merge
+  prompt also asks for the document in `response_language`, as the generator's do). Its `methodology` block
   records `quotes: {checked, verbatim, illustrative, carried}`. A custom merge is not checked.
-- **A person's save** (the document `PUT`, a saved Revise from comments proposal, the assistant's or MCP's
-  document update) and **a restore** make a new version from the earlier one, but not its `quotes` counts: the
+- **A person's save** (the document `PUT`, a saved Revise from comments proposal, the assistant's approved document
+  update) and **a restore** make a new version from the earlier one, but not its `quotes` counts: the
   person's text is saved as written, never marked, and the reviews the counts were checked against are not stored on
   a version (their text stays in the feedback table, where retention and erasure reach it), so the quotations cannot
   be counted again. The new version's block keeps its other keys and has no `quotes` rather than numbers that may
-  describe another text. Only the paths that check a text (generation, Revise from comments applied, a merge) count.
+  describe another text. Only the paths that check a text (generation, Revise from comments applied, a merge, an
+  autonomous writer's save) count.
+- **An autonomous writer's save** (8.00.00, Q4; `lambda/shared/document_save_checks.py`): a PR/FAQ or PRD that an
+  MCP client (`documents_update`), a plan step or an agent saves or files by hand through the document routes is model
+  text, so the route checks its quotations (tenet 3: in the API, whatever the client; a custom document is not). The
+  evidence is the document's own reviews (its `input_feedback_ids`, after the citation check below), re-read by id with
+  the writer's own category and source access in the request's scope, never wider: at most 200 reviews within 10
+  seconds, one keyed Query each. A review left unread, or hidden from the writer, is no evidence, so a quotation of it
+  is marked illustrative: the check never attributes what it did not read. A quotation the earlier version held keeps
+  its mark or citation (as a revision's); the new version's block records `quotes: {checked, verbatim, illustrative,
+  carried}`. The assistant's approved card is the person's own save (shared/ai_writing.py `writing_kind`), as above.
+
+**Every citation is in its document's lineage** (8.00.00, Q4; `lambda/shared/citation_lineage.py`; TENETS.md D4,
+D5). Retention's lineage pass finds the artifacts that cite an erased review by the ids they list
+(`input_feedback_ids`), never by their text, so every writer keeps the two together:
+
+- the generator keeps its text to its own list (above), a focus group to the reviews it cites;
+- a **merge** lists, after the reviews its prompt held, each review a merged document lists that its text still cites
+  (a carried sentence rests on it), and removes a citation of any other review (no merged document read it). The
+  methodology's `evidence` and `derivation.feedback_count` stay the prompt's reviews;
+- **Revise from comments** may cite the document's own reviews and those its text already cites; a citation of any
+  other review is removed from a change, and an applied version lists every review its text cites;
+- **a save** (`PUT`, a hand-written PR/FAQ, PRD or custom document's create) keeps a citation the earlier version
+  held, adds to the list a review the writer cites that they may see (their category and source access in the
+  request's scope; at most 200 new ones a save, a 400 beyond), and removes any other citation, one of a hidden or
+  missing review included;
+- **a restore** lists the reviews the version it brings back lists, and checks any other citation as a save does.
+
+The list only grows (an id a later text no longer cites stays, so the earlier versions are reached too), up to its 500
+ids; a citation past that is removed. A citation is removed alone (`[fb:x]`), the text around it kept.
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,
