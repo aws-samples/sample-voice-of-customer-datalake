@@ -2,8 +2,12 @@
 erasure runs count against a plan approved at a given time, in a given scope (moto)."""
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from fnmatch import fnmatchcase
+from pathlib import Path
 from typing import Any, Final
 
 import pytest
@@ -20,6 +24,7 @@ AFTER: Final = '2026-12-27T13:00:00+00:00'
 ENDED_BEFORE: Final = '2026-12-27T11:30:00+00:00'
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER_WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+CDK_ROOT: Final = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
@@ -69,3 +74,44 @@ class TestWhichRunsCount:
     def test_another_address_is_not_erased(self, table):
         _run(table, started=AFTER, address='bo@x.org')
         assert erased_addresses.erased_since(table, {ADDRESS}, APPROVED, None) is False
+
+
+def _grant() -> tuple[str | None, set[str], str | None]:
+    """The conductor's grant as the stack builds it: the partition pattern and attributes
+    (lib/utils/erased-addresses.ts) and the Select value projectedQuery requires (lib/utils/table-write-grants.ts)."""
+    record_source = (CDK_ROOT / 'lib' / 'utils' / 'erased-addresses.ts').read_text(encoding='utf-8')
+    partitions = re.search(r"ERASED_ADDRESS_PARTITIONS = '([^']+)'", record_source)
+    attributes = re.search(r'ERASED_ADDRESS_ATTRIBUTES = \[([^\]]*)\]', record_source)
+    grants_source = (CDK_ROOT / 'lib' / 'utils' / 'table-write-grants.ts').read_text(encoding='utf-8')
+    projected = grants_source.split('export function projectedQuery', 1)[1].split('\n}\n', 1)[0]
+    select = re.search(r"StringEquals: \{ 'dynamodb:Select': '([A-Z_]+)' \}", projected)
+    names = set(re.findall(r"'([^']+)'", attributes[1])) if attributes else set()
+    return (partitions[1] if partitions else None), names, (select[1] if select else None)
+
+
+def test_the_check_query_is_the_one_the_conductors_grant_allows(table):
+    # (8.00.00 REVIEW-3 agents-01) projectedQuery's plain StringEquals on dynamodb:Select refuses a Query that sends
+    # no Select: every approved plan write naming an address then failed as unchecked.
+    partitions, attributes, select = _grant()
+    assert partitions is not None
+    assert attributes
+    assert select == 'SPECIFIC_ATTRIBUTES'
+    requests: list[dict[str, Any]] = []
+
+    def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
+        if model.name == 'Query':
+            requests.append(json.loads(params.get('body') or b'{}'))
+
+    events = table.meta.client.meta.events
+    events.register('before-call.dynamodb', record)
+    try:
+        _run(table, started=AFTER)
+        assert erased_addresses.erased_since(table, {ADDRESS}, APPROVED, None) is True
+    finally:
+        events.unregister('before-call.dynamodb', record)
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.get('Select') == select
+    assert set(request['ExpressionAttributeNames'].values()) <= attributes
+    leading = request['ExpressionAttributeValues'][':pk']['S']
+    assert fnmatchcase(leading, partitions)

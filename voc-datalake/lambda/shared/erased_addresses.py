@@ -97,6 +97,9 @@ def _erased(table: Any, address_hash: str, approved_at: datetime, workspace_id: 
     rows = query_all(table, {
         'KeyConditionExpression': '#f0 = :pk', 'ExpressionAttributeValues': {':pk': _partition(address_hash)},
         'ExpressionAttributeNames': names, 'ProjectionExpression': ', '.join(names), 'ConsistentRead': True,
+        # The conductor's grant (lib/stacks/agent-runtime.ts, projectedQuery) requires it: without it the Query is
+        # denied.
+        'Select': 'SPECIFIC_ATTRIBUTES',
     })
     runs: dict[str, dict[str, Any]] = {}
     for row in rows:
