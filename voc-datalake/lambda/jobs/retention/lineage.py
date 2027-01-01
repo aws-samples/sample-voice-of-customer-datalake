@@ -74,13 +74,14 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import lineage_jobs, lineage_text, voice_scratch, workspaces
+from jobs.retention import lineage_jobs, lineage_personas, lineage_text, voice_scratch, workspaces
 from jobs.retention.copies import tombstone_key
 from jobs.retention.registries import OWED_SOURCES
 from jobs.retention.runs import LINEAGE_ALL, LINEAGE_WORKSPACES, erased_mark
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
 from shared.brief_redaction import MARK_FIELD
+from shared.company_personas import QUOTES_FIELD
 from shared.derivation import DERIVATION_FIELD
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD
@@ -106,17 +107,21 @@ _VERSIONS_PART: Final = 'versions'
 #: statement of their own (a test holds the two to each other). ``derivation`` (8.00.00, G75): its board requests only
 #: (``derivation.input_feature_request_ids``; IAM names the top-level attribute).
 #: (8.00.00, Q5) and the text whose citations of an erased id it takes out (lineage_text.py ``TEXT_FIELDS``).
+#: (8.00.00, Q7) and a persona's quotes, of which it takes out an erased review's (lineage_personas.py).
 LINEAGE_UPDATE_ATTRIBUTES: Final = ('pk', 'sk', *ID_FIELDS, EVIDENCE_UPDATES_FIELD, MARK_FIELD, DERIVATION_FIELD,
-                                    *lineage_text.TEXT_FIELDS)
+                                    *lineage_text.TEXT_FIELDS, QUOTES_FIELD)
 #: What both passes read of a row, and the names they read it by.
-_PROJECTION: Final = '#pk, #sk, #ids, #cited, #requests, #updates, #mark, #der.#requests, #content, #analysis'
+_PROJECTION: Final = ('#pk, #sk, #ids, #cited, #requests, #updates, #mark, #der.#requests, #content, #analysis, '
+                      '#quotes')
 _NAMES: Final = {'#pk': 'pk', '#sk': 'sk', '#ids': ID_FIELDS[0], '#cited': ID_FIELDS[1], '#requests': ID_FIELDS[2],
                  '#updates': EVIDENCE_UPDATES_FIELD, '#mark': MARK_FIELD, '#der': DERIVATION_FIELD,
-                 '#content': lineage_text.CONTENT_FIELD, '#analysis': lineage_text.ANALYSIS_FIELD}
-#: Both passes' filter: the rows that carry a list, or (8.00.00, Q5) whose text holds a citation.
+                 '#content': lineage_text.CONTENT_FIELD, '#analysis': lineage_text.ANALYSIS_FIELD,
+                 '#quotes': QUOTES_FIELD}
+#: Both passes' filter: the rows that carry a list, or (8.00.00, Q5) whose text holds a citation, or (Q7) a persona's
+#: quotes (a hand-made persona's quote may name a review no list does).
 _CARRIES_A_LIST: Final = ('attribute_exists(#ids) OR attribute_exists(#cited) OR attribute_exists(#requests) '
                           'OR attribute_exists(#updates) OR attribute_exists(#der.#requests) '
-                          'OR contains(#content, :cite)')
+                          'OR contains(#content, :cite) OR attribute_exists(#quotes)')
 _FILTER_VALUES: Final = {':cite': lineage_text.CITATION_START}
 
 
@@ -140,24 +145,15 @@ def _listed_ids(row: Mapping[str, Any], fields: Sequence[str] = ID_FIELDS, *, re
         ids.extend(listed_ids(_derivation_requests(row)))
     if refreshed:
         ids.extend(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
-        # (8.00.00, Q5) and the reviews its text cites, listed or not (lineage_text.py).
+        # (8.00.00, Q5) and the reviews its text cites, listed or not (lineage_text.py), and (Q7) its quotes name.
         ids.extend(lineage_text.text_cited_ids(row))
+        ids.extend(lineage_personas.quote_source_ids(row))
     return list(dict.fromkeys(ids))
 
 
 def _kept_updates(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[Any], int]:
     """``evidence_updates`` without ``erased`` in any entry's ``feedback_ids`` (every entry kept), and how many went."""
-    kept: list[Any] = []
-    removed = 0
-    for entry in row[EVIDENCE_UPDATES_FIELD]:
-        ids = entry.get('feedback_ids') if isinstance(entry, Mapping) else None
-        if not isinstance(ids, list):
-            kept.append(entry)
-            continue
-        left = [value for value in ids if value not in erased]
-        removed += len(ids) - len(left)
-        kept.append({**entry, 'feedback_ids': left})
-    return kept, removed
+    return lineage_personas.kept_updates(row[EVIDENCE_UPDATES_FIELD], erased)
 
 
 def erased_makers(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str],
@@ -184,7 +180,8 @@ def erased_ids(aggregates_table: Any, sources: Sequence[str], ids: Iterable[str]
 def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[str], list[str], dict[str, str],
                                                                         dict[str, Any], int, int]:
     """``(sets, conditions, names, values, removed, quotes)`` that drop ``erased`` from the row's id lists and its
-    text (lineage_text.py: ``quotes`` the quotations of an erased review replaced)."""
+    text (lineage_text.py: ``quotes`` the quotations of an erased review replaced) and (Q7) a persona's quotes of an
+    erased review (lineage_personas.py, counted in ``quotes`` too)."""
     sets: list[str] = []
     conditions: list[str] = []
     names: dict[str, str] = {}
@@ -215,12 +212,12 @@ def _list_update(row: Mapping[str, Any], erased: Collection[str]) -> tuple[list[
         sets.append('#fd.#fr = :newd')
         conditions.append('#fd.#fr = :oldd')
     text = lineage_text.text_update(row, erased)
-    # A cited id no list named counts once; one a list named is counted there.
-    listed = {value for field in ID_FIELDS for value in listed_ids(row.get(field))}
-    listed.update(value for entry in evidence_update_entries(row) for value in listed_ids(entry.get('feedback_ids')))
-    removed += len(text.removed - listed)
-    return ([*sets, *text.sets], [*conditions, *text.conditions], {**names, **text.names}, {**values, **text.values},
-            removed, text.quotes)
+    quotes = lineage_personas.quotes_update(row, erased)
+    # A cited or quoted id no list named counts once; one a list named is counted there.
+    removed += len((text.removed | quotes.removed) - lineage_personas.listed(row))
+    return ([*sets, *text.sets, *quotes.sets], [*conditions, *text.conditions, *quotes.conditions],
+            {**names, **text.names, **quotes.names}, {**values, **text.values, **quotes.values},
+            removed, text.quotes + quotes.quotes)
 
 
 def mark_artifact(projects_table: Any, row: Mapping[str, Any], erased: Collection[str], run: Mapping[str, Any],

@@ -321,8 +321,9 @@ const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by
   'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
   // (8.00.00, G75) a document's derivation, of which the lineage reads its board requests only (lineage.py).
   'derivation',
-  // (8.00.00, Q5) a document's text, whose citations the lineage reads and the filter tests (lineage_text.py).
-  'content', 'analysis',
+  // (8.00.00, Q5) a document's text, whose citations the lineage reads and the filter tests (lineage_text.py), and
+  // (Q7) a persona's quotes, whose sources it looks up (lineage_personas.py).
+  'content', 'analysis', 'quotes',
   // The provenance of a copied persona, of which the people fields walk reads `copied_by` (7.498.00, person_walks.py).
   'copied_from'];
 /**
@@ -390,9 +391,10 @@ const PROJECT_REGISTRY_KEYS = ['pk', 'sk'];
  * since 7.48.00). lambda/jobs/retention/test/test_project_erasure.py holds each list to project_people.py's
  * `LINEAGE_UPDATE_ATTRIBUTES` and `PEOPLE_UPDATE_ATTRIBUTES` and to every update the job sends.
  */
-// (8.00.00, Q5) and a document's text, whose citations of an erased review the mark takes out (lineage_text.py).
+// (8.00.00, Q5) and a document's text, whose citations of an erased review the mark takes out (lineage_text.py), and
+// (Q7) a persona's quotes, of which it takes out an erased review's (lineage_personas.py).
 const LINEAGE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'input_feedback_ids', 'evidence_feedback_ids',
-  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation', 'content', 'analysis'];
+  'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation', 'content', 'analysis', 'quotes'];
 // (8.00.00, G90) a thread's `text`: the erased address taken out of it (lambda/shared/erasure_redact.py).
 const PEOPLE_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience', 'created_by_name',
   'revoked_by', 'revoked', 'owner_email', 'members', 'research_notes'];

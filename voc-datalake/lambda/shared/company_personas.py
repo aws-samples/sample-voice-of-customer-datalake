@@ -101,7 +101,8 @@ SHOWN_ID_FIELDS: Final = ('source_feedback_ids', EVIDENCE_FEEDBACK_IDS_FIELD)
 QUOTES_FIELD: Final = 'quotes'
 
 
-def _quote_source(quote: Mapping[str, Any]) -> str:
+def quote_source(quote: Mapping[str, Any]) -> str:
+    """The review a persona quote names (``source_feedback_id``), or '' when it names none."""
     source = quote.get('source_feedback_id')
     return source if isinstance(source, str) and source else ''
 
@@ -110,7 +111,7 @@ def shown_evidence_ids(persona: Mapping[str, Any]) -> set[str]:
     """Every review id a library persona shows (not its corpus): its cited and sample ids, its quotes' sources and its
     evidence refreshes' ids."""
     named = {one for field in SHOWN_ID_FIELDS for one in listed_ids(persona.get(field))}
-    named |= {_quote_source(quote) for quote in dict_entries(persona.get(QUOTES_FIELD))} - {''}
+    named |= {quote_source(quote) for quote in dict_entries(persona.get(QUOTES_FIELD))} - {''}
     for update in dict_entries(persona.get(EVIDENCE_UPDATES_FIELD)):
         named |= set(listed_ids(update.get('feedback_ids')))
     return named
@@ -131,7 +132,7 @@ def without_hidden_evidence(persona: Mapping[str, Any], visible: Collection[str]
             shown[field] = [one for one in listed_ids(shown[field]) if one in visible]
     if QUOTES_FIELD in shown:
         quoted = {'', *visible}
-        shown[QUOTES_FIELD] = [quote for quote in dict_entries(shown[QUOTES_FIELD]) if _quote_source(quote) in quoted]
+        shown[QUOTES_FIELD] = [quote for quote in dict_entries(shown[QUOTES_FIELD]) if quote_source(quote) in quoted]
     if EVIDENCE_UPDATES_FIELD in shown:
         shown[EVIDENCE_UPDATES_FIELD] = [
             {**update, 'feedback_ids': [one for one in listed_ids(update.get('feedback_ids')) if one in visible]}

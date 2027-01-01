@@ -381,8 +381,9 @@ describe('voc-retention worker', () => {
         'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
         // (8.00.00, G75) a document's derivation, for its board requests (lambda/jobs/retention/lineage.py)
         'derivation',
-        // (8.00.00, Q5) a document's text, for the reviews it cites (lambda/jobs/retention/lineage_text.py)
-        'content', 'analysis',
+        // (8.00.00, Q5) a document's text, for the reviews it cites (lambda/jobs/retention/lineage_text.py), and (Q7)
+        // a persona's quotes, for the reviews they name (lambda/jobs/retention/lineage_personas.py)
+        'content', 'analysis', 'quotes',
         // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
         'copied_from'] },
       // A Query naming no attribute would pass ForAllValues and read whole rows: SPECIFIC_ATTRIBUTES is required.
@@ -670,10 +671,11 @@ describe('voc-retention worker', () => {
     // 7.48.00: no lineage pass Scans, so the marks are pinned to the project partitions (no longer any partition).
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', `${WS}#PROJECT#*`] },
-      // (8.00.00, G75) and a document's derivation (lineage.py); (Q5) and its text, its erased citations taken out
+      // (8.00.00, G75) and a document's derivation (lineage.py); (Q5) and its text, its erased citations taken out;
+      // (Q7) and a persona's quotes, an erased review's taken out
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'input_feedback_ids',
         'evidence_feedback_ids', 'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'derivation',
-        'content', 'analysis'] },
+        'content', 'analysis', 'quotes'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));
     expect(json).toContain(JSON.stringify({
