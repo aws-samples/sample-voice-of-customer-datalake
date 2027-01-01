@@ -5,6 +5,7 @@ The mutation run found what the end-to-end handler tests could not see: the exac
 id-less watermark name, the 100-character channel cut, an empty brand, the ingest-time fallback of
 ``created_at``, and every field ``target_from_config`` copies (only a valid target was ever read).
 """
+import hashlib
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
@@ -17,6 +18,7 @@ from web_items import (
     is_model_relayed,
     queue_item,
     relayed_review_key,
+    review_aliases,
     review_id,
     stored_configs,
     target_from_config,
@@ -40,6 +42,12 @@ RELAYED_BODY = ('We moved our contact centre to Amazon Connect last year. ' * 26
 FIRST_READ = ExtractedReview(text=RELAYED_BODY, rating=4.0, date='2026-11-02', title='Flexible routing', author=None)
 SECOND_READ = ExtractedReview(text=f'{RELAYED_BODY} Support was quick too.', rating=4.0, date='2026-11-02',
                               title='Flexible routing', author=None)
+#: ``REVIEW``'s relayed key before 8.00.00 (its author and title, no text) on the target's page.
+REVIEW_RELAYED_HEAD = 'relayed\nwww.trustpilot.com\n/review/example.com\n2026-10-01\nby\nreviewer a\nbag'
+
+
+def _hashed(material: str) -> str:
+    return f'web_{hashlib.sha256(material.encode()).hexdigest()}'
 
 
 def target(**fields: object) -> WebTarget:
@@ -159,16 +167,44 @@ class TestAModelRelayedReviewIsKnownByItsStableFields:
         assert len(ids) == 2
 
     def test_host_path_title_and_author_are_compared_loosely(self):
-        loose = ExtractedReview(text='Other words.', rating=None, date='2026-11-02', title='  flexible ROUTING!! ',
-                                author='\u2003')  # a blank author (an em space) is no author
+        loose = ExtractedReview(text=f'  {RELAYED_BODY.upper()}!!', rating=None, date='2026-11-02',
+                                title='  flexible ROUTING!! ', author='\u2003')  # a blank author (an em space) is none
         assert relayed_review_key('WWW.TrustRadius.com', loose,
                                   'https://www.trustradius.com/Products/Amazon-Connect/Reviews/?page=2') == (
             relayed_review_key('www.trustradius.com', FIRST_READ, TRUSTRADIUS))
 
     def test_the_key_with_a_title_or_author(self):
-        review = ExtractedReview(text='x', rating=None, date='2026-11-02', title='**Great** crew', author='J. Doe')
+        # (8.00.00, ingestion-plugins-05 #3: the first 40 normalized characters of the text follow them)
+        review = ExtractedReview(text='Great, really great crew on every leg of the trip home.', rating=None,
+                                 date='2026-11-02', title='**Great** crew', author='J. Doe')
         assert relayed_review_key('www.trustradius.com', review, TRUSTRADIUS) == (
-            'relayed\nwww.trustradius.com\n/products/amazon-connect/reviews\n2026-11-02\nby\nj doe\ngreat crew')
+            'relayed\nwww.trustradius.com\n/products/amazon-connect/reviews\n2026-11-02\nby\nj doe\ngreat crew\n'
+            'text\ngreat really great crew on every leg of')
+
+    def test_two_short_reviews_by_one_author_on_one_day_are_two(self):
+        # ingestion-plugins-05 #3: without the text, both were one id and the second was lost
+        reviews = [ExtractedReview(text=text, rating=None, date='2026-11-02', title=None, author='Ana')
+                   for text in ('Great', 'Terrible')]
+        assert len({review_id('h', review, method_used='bedrock_web_search', page_url=TRUSTRADIUS)
+                    for review in reviews}) == 2
+
+
+class TestAReviewIsFoundUnderItsOtherIds:
+    """ingestion-plugins-05 #2: the ids another read method, or the relayed key before its text prefix, gave it."""
+
+    def test_a_relayed_read_names_the_browser_id_and_the_earlier_relayed_key(self):
+        aliases = review_aliases('www.trustpilot.com', REVIEW, method_used='bedrock_web_search', page_url=URL)
+        assert aliases == [ID_DATED, _hashed(REVIEW_RELAYED_HEAD)]
+
+    def test_a_browser_read_names_the_relayed_ids(self):
+        relayed = review_id('www.trustpilot.com', REVIEW, method_used='agentcore_web_search', page_url=URL)
+        assert review_aliases('www.trustpilot.com', REVIEW, page_url=URL) == [relayed, _hashed(REVIEW_RELAYED_HEAD)]
+
+    @pytest.mark.parametrize('step', [None, 'bedrock_web_search'])
+    def test_without_author_or_title_there_is_no_earlier_key_and_never_its_own_id(self, step):
+        aliases = review_aliases('www.trustpilot.com', UNDATED, method_used=step, page_url=URL)
+        assert len(aliases) == 1
+        assert review_id('www.trustpilot.com', UNDATED, method_used=step, page_url=URL) not in aliases
 
     def test_without_title_or_author_the_first_200_normalized_characters(self):
         text = 'Great, GREAT   support\u2014really!  ' + 'word ' * 100
@@ -246,6 +282,8 @@ class TestTheQueueItem:
             'brand_handles_matched': ['Acme'],
             'source_platform_override': 'web_trustpilot_trustpilot',
             'metadata': {'target': 'Trustpilot', 'page': 2},
+            # (a browser read: the ids a model-relayed read gives it now, and gave it before the text prefix)
+            'alias_ids': [_hashed(f'{REVIEW_RELAYED_HEAD}\ntext\nlost my bag'), _hashed(REVIEW_RELAYED_HEAD)],
         }
 
     def test_the_source_is_the_stored_source_id(self):

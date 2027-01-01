@@ -110,12 +110,18 @@ run (see [Backfill across runs](#backfill-across-runs)).
 4. **Items.** The same review read again gets the same `id`, so the processor deduplicates it (an id already stored
    is never written again). A review the browser read: `id` = `web_` + sha256(host, text, date), the text as
    extracted. A review a model relayed (`bedrock_web_search`, `agentcore_web_search`) is known by stable fields
-   instead, because the model's "verbatim" text varies between reads: `id` = `web_` + sha256(host, the target page's path, date, author, title), the author and title
-   normalized (plain text, NFKC, case-folded, every run of whitespace and punctuation one space; the path
-   lower-cased without its trailing slash), when it has either;
+   instead, because the model's "verbatim" text varies between reads: `id` = `web_` + sha256(host, the target page's
+   path, date, author, title and the first 40 characters of its text), the author, title and text normalized (plain
+   text, NFKC, case-folded, every run of whitespace and punctuation one space; the path lower-cased without its
+   trailing slash), when it has an author or title (the text prefix since 8.00.00: two short reviews by one author on
+   one day were one id, and the second was lost);
    else sha256(host, path, date, the first 200 characters of its text normalized the same way). A run queues a
    model-relayed review once: a second copy with the same id is dropped (`web_items.relayed_review_key`;
-   browser ids are unchanged). `created_at` is the review's date at midnight UTC (else the import time), `url` the page it was
+   browser ids are unchanged). Each item also carries `alias_ids` (8.00.00, `web_items.review_aliases`): the id the
+   other read method gives the review, and the relayed id it had before the text prefix. The processor's duplicate
+   check takes a review stored under any of them as this one, so an `auto` target that switches between the browser
+   and a model-relayed step does not store a recent or undated review twice, and no stored review is re-keyed. The
+   aliases are only looked up (up to three reads for a review not stored yet), never stored. `created_at` is the review's date at midnight UTC (else the import time), `url` the page it was
    read on, `channel` the target's name, `author` / `title` when the page has them, `metadata` = the target name,
    page number and `method_used` (the step that read it: `browser`, `bedrock_web_search` or `agentcore_web_search`).
 5. **Watermark.** Per target, the newest review date seen; a review older than that date minus one day is not

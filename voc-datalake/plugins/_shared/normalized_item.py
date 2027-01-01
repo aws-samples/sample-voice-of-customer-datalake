@@ -72,4 +72,9 @@ def _optional_fields(item: dict) -> dict:
     radar = item.get("radar_brand_key")
     if radar:
         out["radar_brand_key"] = radar
+    # The other ids the same item is known by (a Web Reviews review), checked by the processor's duplicate check;
+    # carried unaltered, so a malformed list fails the queue schema.
+    aliases = item.get("alias_ids")
+    if aliases:
+        out["alias_ids"] = aliases
     return {**out, **message_labels(item.get("dimensions"), item.get("tags"))}

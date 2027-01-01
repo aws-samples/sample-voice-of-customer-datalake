@@ -144,6 +144,8 @@ class TestEveryStringBoundIsExact:
             'workspace_id': None, 'refresh_only': None,
             # 8.00.00: an S3 import row's run and kept file (import history), and a recheck the message owes (M3).
             'import_run_id': None, 'import_file_uri': None, 'pii_check': None,
+            # 8.00.00: the other ids a Web Reviews review is known by (ingestion-plugins-05).
+            'alias_ids': None,
         }
 
     def test_a_workspace_id_is_kept_as_sent_when_well_formed(self):

@@ -95,3 +95,18 @@ class TestIssueAttributesOnlyWhenPresent:
         fields, _ = _fields({**_FULL_ITEM, 'issue_attributes': value})
 
         assert 'issue_attributes' not in fields
+
+
+class TestAliasIdsOnlyWhenPresent:
+    """(8.00.00, ingestion-plugins-05) a Web Reviews review's other ids reach the queue for the duplicate check."""
+
+    def test_a_list_is_carried(self):
+        fields, _ = _fields({**_FULL_ITEM, 'alias_ids': ['web_b', 'web_c']})
+
+        assert fields['alias_ids'] == ['web_b', 'web_c']
+
+    @pytest.mark.parametrize('value', [None, []])
+    def test_none_leaves_the_key_out(self, value):
+        fields, _ = _fields({**_FULL_ITEM, 'alias_ids': value})
+
+        assert 'alias_ids' not in fields

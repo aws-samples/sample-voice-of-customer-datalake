@@ -48,6 +48,9 @@ from shared.workspace_ids import is_workspace_id
 
 MAX_TEXT_LENGTH = 50_000  # 50KB max for feedback text
 MAX_ID_LENGTH = 256
+#: A message's ``alias_ids`` at most: a Web Reviews review names two (the other read method's id, the earlier relayed
+#: key's), with room for one more scheme.
+MAX_ALIAS_IDS = 4
 # The public feedback-form submit bounds `page_url` (sent as `url`) at 4096
 # (feedback_form_handler.MAX_PAGE_URL_CHARS), so the schema must admit that much.
 MAX_URL_LENGTH = 4096
@@ -109,6 +112,14 @@ def _has_forbidden_url_char(value: str) -> bool:
 
 def _strip_control_chars(value: str) -> str:
     return _CONTROL_CHARS.sub("", value).strip()
+
+
+def _clean_ids(ids: list[str]) -> list[str]:
+    """``ids`` without control characters; a ``ValueError`` unless each is 1-``MAX_ID_LENGTH`` characters."""
+    cleaned = [_strip_control_chars(each) for each in ids]
+    if any(not each or len(each) > MAX_ID_LENGTH for each in cleaned):
+        raise ValueError(f"every id is 1-{MAX_ID_LENGTH} characters")
+    return cleaned
 
 
 # Unicode categories removed from `source_platform`: Cc (every control, incl.
@@ -389,6 +400,10 @@ class IngestMessage(BaseModel):
 
     # Required fields
     id: str = Field(..., min_length=1, max_length=MAX_ID_LENGTH)
+    # (8.00.00, ingestion-plugins-05) The other ids the same review is known by (a Web Reviews review as the other
+    # read method, or an earlier id scheme, names it): the processor's duplicate check takes one stored under any of
+    # them as the item. Only looked up, never stored and never a key of a new item.
+    alias_ids: list[str] | None = Field(None, max_length=MAX_ALIAS_IDS)
     source_platform: str = Field(..., min_length=1, max_length=MAX_SOURCE_PLATFORM_LENGTH)
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
     created_at: datetime
@@ -508,6 +523,10 @@ class IngestMessage(BaseModel):
         if isinstance(v, int | float | str):
             return None if _reads_as_zero(v) else v
         return v
+
+    @field_validator("alias_ids")
+    def clean_alias_ids(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _clean_ids(v)
 
     @field_validator("workspace_id")
     def require_workspace_id(cls, v: str | None) -> str | None:
@@ -671,10 +690,7 @@ class CsvLinkBatch(BaseModel):
 
     @field_validator("ids")
     def clean_ids(cls, v: list[str]) -> list[str]:
-        cleaned = [_strip_control_chars(each) for each in v]
-        if any(not each or len(each) > MAX_ID_LENGTH for each in cleaned):
-            raise ValueError(f"every id is 1-{MAX_ID_LENGTH} characters")
-        return cleaned
+        return _clean_ids(v)
 
 
 class CsvLinksMessage(BaseModel):

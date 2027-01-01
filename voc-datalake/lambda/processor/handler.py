@@ -1022,11 +1022,22 @@ def _handled_as_existing(raw_record: dict, source_platform: str, feedback_id: st
         return True
     if refresh_only:
         return _refresh_only_skipped(source_platform, raw_record)
-    if check_duplicate(source_platform, feedback_id, scope):
+    if check_duplicate(source_platform, feedback_id, scope) or _an_alias_stored(raw_record, source_platform, scope):
         logger.info(f"Skipping duplicate feedback: {source_platform}/{raw_record.get('id', '')}")
         count_metric("DuplicatesSkipped")
         return True
     return False
+
+
+def _an_alias_stored(raw_record: dict, source_platform: str, scope: WorkspaceScope | None) -> bool:
+    """Whether the record's item is stored under one of its ``alias_ids`` (8.00.00, ingestion-plugins-05: a Web Reviews
+    review read by the other method, or under the relayed key before its text prefix): one duplicate check per alias,
+    only for a record whose own id is not stored. Nothing is re-keyed: the stored item keeps its id."""
+    aliases = raw_record.get('alias_ids')
+    if not isinstance(aliases, list):
+        return False
+    return any(check_duplicate(source_platform, generate_deterministic_id(source_platform, alias), scope)
+               for alias in aliases if isinstance(alias, str) and alias)
 
 
 def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
