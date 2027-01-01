@@ -111,6 +111,7 @@ from botocore.exceptions import ClientError
 
 from shared.archive_keys import archive_key_stem, is_archive_stem
 from shared.dynamo_values import text_in
+from shared.dynamodb_errors import is_conditional_check_failure
 from shared.logging import logger
 from shared.radar_store import content_key, marker_key
 from shared.raw_versions import RAW_PREFIX, ItemArchive, parse_item_key, raw_root
@@ -930,8 +931,9 @@ def delete_silver_versions(s3: Any, bucket: str, item: Mapping[str, Any]) -> int
 
 def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str, Any]) -> tuple[int, int]:
     """Delete one Radar review, its dedupe marker, its content marker (G227: a hash of its text, so an erasure reaches
-    it; a second copy of the same text, if kept, is then counted again by its next import) and its own raw objects;
-    ``(reviews, raw files)``.
+    it; a second copy of the same text, if kept, is then counted again by its next import; only the review's own:
+    a not-counted copy's delete leaves the counted original's, ``_delete_own_content_marker``) and its own raw
+    objects; ``(reviews, raw files)``.
 
     Same order as ``delete_item``: raw first, then the marker, then the review row, so
     a crash leaves the review findable by the next scan (a marker left without its row
@@ -946,7 +948,7 @@ def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str,
     if scope is None:
         radar_table.delete_item(Key=marker)
         if content is not None:
-            radar_table.delete_item(Key=content)
+            _delete_own_content_marker(lambda **kwargs: radar_table.delete_item(Key=content, **kwargs), item)
         radar_table.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
     else:
         # A workspace's review (7.336.00's R1): its own markers (never the deployment's of the same review), and the
@@ -954,10 +956,23 @@ def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str,
         view = ws_table(scope, radar_table)
         view.delete_item({**marker, 'pk': scope.key(marker['pk'])})
         if content is not None:
-            view.delete_item(content)
+            _delete_own_content_marker(lambda **kwargs: view.delete_item(content, **kwargs), item)
         view.delete_item({'pk': item['pk'], 'sk': item['sk']})
     logger.debug('Deleted one Radar review under its retention / erasure rule')
     return 1, objects
+
+
+def _delete_own_content_marker(delete: Callable[..., Any], item: Mapping[str, Any]) -> None:
+    """The content marker at the review's text hash, deleted only while it is the review's own (``feedback_id``, or
+    none stored): a not-counted copy of the same text (radar_store.py ``NOT_COUNTED_FIELD``) never takes the counted
+    original's marker with it, so the original's text stays guarded and the counters match their rebuild. A marker
+    of another review there is left as it is."""
+    try:
+        delete(ConditionExpression='attribute_not_exists(feedback_id) OR feedback_id = :id',
+               ExpressionAttributeValues={':id': item['feedback_id']})
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
 
 
 def whole_upload_key(item: Mapping[str, Any], bucket: str) -> str | None:

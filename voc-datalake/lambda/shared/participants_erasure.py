@@ -19,7 +19,7 @@ anything is deleted (TENETS.md D4, D5), in voc-participants, with no email and n
   ``participant#{sha256 of the person id}`` (``record_delete_once``, since 7.31.00).
 
 Both are put only if absent, on every attempt, and both come before any delete (a workspace path reads the person's
-rows first, to refuse asks or tokens before anything is written); the guard is deleted first and the
+rows first, so it knows every list, ask and token it then changes before anything is written); the guard is deleted first and the
 person's ``META`` last, so an erasure stopped anywhere is simply run again and ends with one tombstone and one record;
 one stopped after ``META`` went (it then answers "not found") has its tail finished by ``finish_erasure``.
 

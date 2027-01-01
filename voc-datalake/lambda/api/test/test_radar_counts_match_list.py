@@ -111,3 +111,20 @@ def test_an_erasure_takes_the_reviews_content_marker_with_it():
         assert radar.get_item(Key=key).get('Item') is not None
         retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', stored)
         assert radar.get_item(Key=key).get('Item') is None
+
+
+def test_erasing_a_not_counted_copy_keeps_the_counted_originals_content_marker():
+    """A second copy of the same text is stored not counted; its erasure leaves the original's content marker (the
+    original's own), so the original's text stays guarded and a next import of it is not counted again."""
+    with radar_tables() as (radar, _):
+        original = radar_item(_review('o1', 'Slow sync', 'negative'), 'acme', workspace=None)
+        copy = radar_item(_review('c1', 'Slow sync', 'negative'), 'acme', workspace=None)
+        for stored in (original, copy):
+            store_item(radar, 'acme', stored, workspace=None)
+        key = content_key('acme', original, workspace=None)
+        assert key is not None
+
+        retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', copy)
+        assert radar.get_item(Key=key)['Item']['feedback_id'] == 'o1'
+        retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', original)
+        assert radar.get_item(Key=key).get('Item') is None
