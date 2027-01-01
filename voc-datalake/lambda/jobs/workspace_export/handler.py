@@ -24,13 +24,15 @@ workspace_routing.py ``workspace_payload``). Each invocation:
    file (no entry crosses an invocation), keeps the zip's
    unsent tail (under 5 MB; a larger one goes up as a part) in ``work/tail-{gen}`` and this invocation's
    central-directory records in ``work/cd-{gen}`` (both tagged ``voc-export=true``), renews the lock, records its
-   progress and re-invokes itself with its state (``run``);
+   progress, deletes the previous generation's tail (now inside its own) and re-invokes itself with its state (``run``);
 5. when every entity is written: ``manifest.json``, the central directory (every generation's records), the ZIP64
-   end records, the last part, then CompleteMultipartUpload with the ETags ListParts returns; the job is
+   end records, the last part, then CompleteMultipartUpload with the ETags ListParts returns, every work object then
+   deleted; the job is
    ``completed`` with its size, counts and ``expires_at`` (completion + 7 days); the starter gets a job notice
    (``job_type`` ``workspace_export``, shared/job_notices.py) and the lock is released.
 
-Any failure (an AWS error, too many hand-overs, a row naming another workspace) aborts the upload, ends the job
+Any failure (an AWS error, too many hand-overs, a row naming another workspace) aborts the upload (its work objects
+deleted, best effort: one that stays expires by its tag), ends the job
 ``failed`` with the error's type only (or, for ``ExportRefused``, a message that says what to do) and releases the
 lock. The starter gets a notice only when that outcome is written on the row (it was still queued or running): an
 invocation the timeout or an out-of-memory kills writes nothing, nor does a hand-over Lambda drops (throttled past
@@ -477,8 +479,6 @@ class ExportRun:
         self.zip_key = self.objects.key(export_id, export_jobs.ZIP_NAME)
         self.created = parse_iso(row.get('created_at')) or datetime.now(UTC)
         self.records = bytearray()
-        #: Whether this invocation's outcome was written on the row (``_finish``).
-        self.finished = False
 
     # ── The run ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -750,6 +750,9 @@ class ExportRun:
             'counts': dict(self.run.counts)})
         if not progressed:
             return self._stop(previous_tail)
+        # The previous generation's tail is in this one's (the sink began with it): nothing reads it again.
+        if previous_tail is not None and previous_tail != self.run.tail_generation:
+            self._delete_work_object(f'tail-{previous_tail}')
         self.run.generation = generation + 1
         invoke_lambda_async(self.context.function_name, {**self.event, 'run': self.run.to_json()})
         return {'status': 'continued', 'export_id': self.export_id, 'generation': self.run.generation}
@@ -791,6 +794,8 @@ class ExportRun:
                 'progress_at': now_iso(), 'phase': COMPLETING}):
             return self._stop(None)
         self.objects.complete_multipart_upload(self.zip_key, self.run.upload_id, parts)
+        # The zip is whole: its work objects (the records in it, the last tail) have no reader left.
+        self._delete_work_objects(None)
         return self._finish(export_jobs.EXPORT_COMPLETED, {
             'completed_at': completed.isoformat(), 'expires_at': export_jobs.expires_at(completed),
             'counts': dict(self.run.counts), 'size_bytes': writer.state.offset, 'phase': COMPLETING})
@@ -860,10 +865,14 @@ class ExportRun:
         names += [f'tail-{generation}' for generation in (previous_tail, self.run.tail_generation)
                   if generation is not None]
         for name in dict.fromkeys(names):
-            try:
-                self.objects.delete_work_object(self._work_key(name))
-            except _AWS_ERRORS as error:
-                logger.warning('Could not delete an export work object', extra={'error_type': type(error).__name__})
+            self._delete_work_object(name)
+
+    def _delete_work_object(self, name: str) -> None:
+        """One work object, best effort: one that stays expires by its tag."""
+        try:
+            self.objects.delete_work_object(self._work_key(name))
+        except _AWS_ERRORS as error:
+            logger.warning('Could not delete an export work object', extra={'error_type': type(error).__name__})
 
     def _stop(self, previous_tail: int | None) -> dict[str, Any]:
         """The row no longer reads running at this generation (an erasure marked it erased, or another invocation
@@ -880,12 +889,12 @@ class ExportRun:
         return self._finish(export_jobs.EXPORT_CANCELLED, {'error': WORKSPACE_DELETING})
 
     def fail(self, error: str) -> dict[str, Any]:
-        """End the job ``failed`` with ``error`` (no row content in it), the upload aborted, the lock released."""
+        """End the job ``failed`` with ``error`` (no row content in it), the upload aborted, the lock released, and
+        every work object it knows of deleted: with the upload gone, nothing reads them (a row that moved on: nothing
+        this export wrote may stay)."""
         self._abort()
         outcome = self._finish(export_jobs.EXPORT_FAILED, {'error': error})
-        if not self.finished:
-            # The row moved on (an erasure marked it erased): nothing this export wrote may stay.
-            self._delete_work_objects(None)
+        self._delete_work_objects(None)
         return outcome
 
     def fail_awaited(self, generation: int, error: str) -> dict[str, Any]:
@@ -903,7 +912,6 @@ class ExportRun:
         return self._after_finish(status, written=written)
 
     def _after_finish(self, status: str, *, written: bool) -> dict[str, Any]:
-        self.finished = written
         # The job already reads finished; a lock that cannot be released goes stale after an hour anyway.
         release_quietly(lambda: release_lock(self.jobs, export_job_pk(self.scope), self.export_id, datetime.now(UTC)),
                         'workspace export')
