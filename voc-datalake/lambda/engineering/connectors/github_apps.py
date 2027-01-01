@@ -92,6 +92,7 @@ from engineering.connectors.connections import (
     parse_reason,
     partition,
     partition_rows,
+    reason_note,
     write_audited,
 )
 from engineering.connectors.connections import invalid_request as _invalid
@@ -593,11 +594,12 @@ class GitHubApps:
             delete_parameter(ssm, name, logged='engineering GitHub App parameter not removed', about={'app_id': app_id},
                              refusal='the App\'s key could not be removed: remove it again')
 
-    def _write(self, item: Mapping[str, Any], before: Mapping[str, Any] | None, audit: Mapping[str, Any]) -> None:
+    def _write(self, item: Mapping[str, Any], before: Mapping[str, Any] | None, audit: Mapping[str, Any],
+               notes: Sequence[Mapping[str, Any]] = ()) -> None:
         write_audited(self._table, item, before, audit, logged='engineering GitHub App not recorded',
                       about={'app_id': item.get('app_id')},
                       changed='the GitHub App changed meanwhile: reload and try again',
-                      failed='the GitHub App could not be recorded: try again')
+                      failed='the GitHub App could not be recorded: try again', notes=notes)
 
     # --- 2. install -------------------------------------------------------------------------------------------
 
@@ -794,7 +796,8 @@ class GitHubApps:
         item = {**before, 'removed': True, 'removed_at': at, 'removed_by': display_name(actor.name), 'version': version}
         audit = audit_row({'app_id': app_id}, 'github_app_removed', {'slug': before.get('slug'), 'key': 'removed'},
                           actor, at, version, why)
-        self._write(item, before, audit)
+        # (the administrator's reason on its note row, never on the guarded audit row: stream R3A)
+        self._write(item, before, audit, reason_note(audit, why))
         logger.info('engineering GitHub App removed', extra={'app_id': app_id})
 
 

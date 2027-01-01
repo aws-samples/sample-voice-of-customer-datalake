@@ -57,7 +57,7 @@ from engineering.connectors.test.app_keys import (
     pem,
     private_key,
 )
-from engineering.connectors.test.connections_aws import connections_aws
+from engineering.connectors.test.connections_aws import connections_aws, with_notes
 from shared.engineering_agent_runs import connection_row
 
 PREFIX = '/voc/engineering/'
@@ -85,7 +85,9 @@ class Env:
         return self.table.scan()['Items']
 
     def audits(self) -> list[dict[str, Any]]:
-        return sorted((row for row in self.rows() if row['sk'].startswith(LOG_PREFIX)), key=lambda row: row['version'])
+        # (R3A) each with its note's text back in ``reason``: the audit row holds no typed text
+        return sorted((row for row in with_notes(self.rows()) if row['sk'].startswith(LOG_PREFIX)),
+                      key=lambda row: row['version'])
 
     def parameter(self, connection_id: str) -> dict[str, Any]:
         return self.ssm.get_parameter(Name=f'{PREFIX}{connection_id}', WithDecryption=True)['Parameter']
@@ -142,9 +144,11 @@ def test_every_change_writes_a_create_only_audit_row_with_who_when_and_what(env:
     env.store().remove('refunds', Actor(subject='admin-2', name='dana'))
     created, updated, removed = env.audits()
     # (8.00.00, stream A2) in the connections' own audit partition, never the connections' partition
-    assert {key: created[key] for key in ('pk', 'connection_id', 'action', 'by', 'by_name', 'at', 'version')} == {
-        'pk': AUDIT_PARTITION, 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub', 'by_name': 'alice',
+    assert {key: created[key] for key in ('pk', 'connection_id', 'action', 'by', 'at', 'version')} == {
+        'pk': AUDIT_PARTITION, 'connection_id': 'refunds', 'action': 'created', 'by': 'admin-sub',
         'at': WHEN.isoformat(), 'version': 1}
+    # (R3A) a guarded audit row no erasure can rewrite: who by their sub alone, never a name
+    assert not {'by_name', 'username'} & {name for row in (created, updated, removed) for name in row}
     assert created['changes'] == {
         'host': {'from': None, 'to': 'github'},
         'repository': {'from': None, 'to': f'{OWNER}/{REPOSITORY}'}, 'default_branch': {'from': None, 'to': 'main'},
@@ -395,6 +399,10 @@ def test_a_change_records_the_administrators_reason_one_line_and_redacted(env: E
     assert (created['reason'], removed['reason']) == ('Moved to the new App', 'Repository archived')
     assert token not in updated['reason']
     assert '<redacted>' in updated['reason']
+    # (R3A) the reason, typed by a person, is a note row of the connections' partition, never on the audit row
+    stored = {row['sk']: row for row in env.rows()}
+    assert all('reason' not in stored[row['sk']] and stored[row['note_sk']]['pk'] == 'CONNECTIONS#default'
+               for row in (created, updated, removed))
     # (no reason, no attribute: the row holds only what was said)
     save(env, 'other')
     (other,) = [row for row in env.audits() if row['connection_id'] == 'other']

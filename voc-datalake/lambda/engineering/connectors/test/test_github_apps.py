@@ -44,7 +44,7 @@ from engineering.connectors.github_apps import (
 )
 from engineering.connectors.hosts import HostBusy, HostError
 from engineering.connectors.test.app_keys import connection_body, pem, private_key
-from engineering.connectors.test.connections_aws import connections_aws
+from engineering.connectors.test.connections_aws import connections_aws, with_notes
 from engineering.connectors.test.scripted_hosts import ScriptedHost, answer
 from engineering.connectors.transport import Response
 from shared.engineering_scope import ENGINEERING_SCOPE, use_scope
@@ -275,8 +275,9 @@ def test_its_creation_is_an_audit_row_of_the_connections_shape(env: Env) -> None
     [audit] = [row for row in env.rows() if row['sk'].startswith(LOG_PREFIX)]
     assert audit['pk'] == AUDIT_PARTITION   # (8.00.00, stream A2) the connections' audit partition
     assert audit['app_id'] == APP_ID
-    assert {name: audit[name] for name in ('action', 'by', 'by_name', 'at', 'version')} == {
-        'action': 'github_app_created', 'by': 'admin-sub', 'by_name': 'alice', 'at': WHEN.isoformat(), 'version': 1}
+    assert {name: audit[name] for name in ('action', 'by', 'at', 'version')} == {
+        'action': 'github_app_created', 'by': 'admin-sub', 'at': WHEN.isoformat(), 'version': 1}
+    assert 'by_name' not in audit   # (R3A: a guarded audit row names who by their sub alone)
     assert audit['changes'] == {'slug': SLUG, 'owner': 'example-org', 'owner_type': 'Organization', 'webhook': True,
                                 'key': 'stored'}
 
@@ -535,7 +536,8 @@ def test_an_app_in_use_is_not_removed_and_an_unused_one_is_with_its_parameters(e
     env.apps().remove(APP_ID, ADMIN, 'Moved to another App')
     assert env.apps().list() == []
     assert env.parameter_names() == []
-    [removal] = [row for row in env.rows() if row.get('action') == 'github_app_removed' and row.get('app_id') == APP_ID]
+    [removal] = [row for row in with_notes(env.rows())
+                 if row.get('action') == 'github_app_removed' and row.get('app_id') == APP_ID]
     assert (removal['action'], removal['reason'], removal['version']) == ('github_app_removed', 'Moved to another App', 2)
     with pytest.raises(ConnectionRefused) as again:
         env.apps().remove(APP_ID, ADMIN)

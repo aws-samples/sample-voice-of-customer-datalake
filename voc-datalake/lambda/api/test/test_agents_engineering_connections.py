@@ -341,8 +341,15 @@ def test_a_change_and_a_removal_record_the_administrators_reason(lambda_context:
         200, {'removed': True})
     audits = env.agents.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
                               ExpressionAttributeValues={':pk': audit_partition(), ':log': LOG_PREFIX})['Items']
-    assert sorted((row['action'], row['reason']) for row in audits) == [
+    # (R3A) each reason on its note row in the connections' partition (no erasure could reach a guarded audit row)
+    assert [('reason' in row, 'by_name' in row) for row in audits] == [(False, False)] * 2
+    assert sorted((row['action'], _note(env, row)) for row in audits) == [
         ('created', 'New App for the team'), ('removed', 'Repository archived')]
+
+
+def _note(env: Env, row: dict[str, Any]) -> str:
+    """The text of the note row an audit row names (``note_sk``), in the connections' partition."""
+    return str(env.agents.get_item(Key={'pk': partition(), 'sk': row['note_sk']})['Item']['note'])
 
 
 # --- the CI attestation (engineering/connectors/attestations.py) -----------------------------------------------------
@@ -364,7 +371,8 @@ def attest_body(**change: Any) -> dict[str, Any]:
 def audit_actions(env: Env) -> list[tuple[str, str]]:
     rows = env.agents.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
                             ExpressionAttributeValues={':pk': audit_partition(), ':log': LOG_PREFIX})['Items']
-    return sorted((row['action'], row.get('reason', '')) for row in rows)
+    assert all('reason' not in row for row in rows)   # (R3A: a reason is its note row's)
+    return sorted((row['action'], _note(env, row) if 'note_sk' in row else '') for row in rows)
 
 
 def test_an_administrator_attests_lists_and_withdraws_a_connections_ci_with_an_audit_row_each(

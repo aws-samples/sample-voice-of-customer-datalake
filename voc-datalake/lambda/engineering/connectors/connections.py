@@ -30,8 +30,11 @@ A connection is a row in voc-agents and, while it holds a credential, one SSM Pa
   same transaction as the row. Since 8.00.00 (stream A2, after the owner's decision #14) in an audit partition of its
   own, ``audit_partition``: the deployment's ``AUDIT#engineering#connections``, a workspace's
   ``WS#<ws>#AUDIT#engineering#connections``, which the audit-row guard covers in voc-agents
-  (lib/utils/audit-row-guard.ts: no role changes or removes a row there, only the Agents API puts one). Rows written
-  before then stay in the connections' partition (no migration, D1) and are read, exported and deleted with it as
+  (lib/utils/audit-row-guard.ts: no role changes or removes a row there, only the Agents API puts one). So (stream
+  R3A) such a row names the administrator by their Cognito ``sub`` alone, and their typed reason is a note row of the
+  connections' partition, ``NOTE#<the audit row's sort key>`` (``{note}``, create-only, in the same transaction;
+  ``reason_note``), which the audit row names by ``note_sk``. Rows written before then stay in the connections'
+  partition (no migration, D1), their ``by_name`` and ``reason`` inline, and are read, exported and deleted with it as
   before.
 
 Since 7.57.00 a connection is of a kind (the row's ``connection_kind``; none: ``repository``, as before): a public
@@ -902,10 +905,10 @@ class ConnectionStore:
         void = self._void(attestation if moved else None, attestations.REPOSITORY_CHANGED, actor, at)
         if void is not None:
             changes['ci_attestation'] = attestations.VOIDED
-        audit = self._audit(connection_id, 'updated' if live else 'created', changes, actor, at, item['version'],
-                            request.reason)
+        audit, notes = self._audit(connection_id, 'updated' if live else 'created', changes, actor, at,
+                                   item['version'], request.reason)
         undo = self._credential_undo(connection_id, names, live, actor) if credential is not None else None
-        self._write(item, before, audit, undo=undo, extra=() if void is None else (void,))
+        self._write(item, before, audit, undo=undo, extra=() if void is None else (void,), notes=notes)
         logger.info('engineering connection saved', extra={'connection_id': connection_id, 'connection_created': not live,
                                                             'credential_replaced': credential is not None,
                                                             'host': request.host})
@@ -942,8 +945,9 @@ class ConnectionStore:
         void = self._void(attestation, attestations.CONNECTION_REMOVED, actor, at)
         if void is not None:
             changes['ci_attestation'] = attestations.VOIDED
-        self._write(item, before, self._audit(connection_id, 'removed', changes, actor, at, version, reason),
-                    undo=self._credential_undo(connection_id, names, True, actor), extra=() if void is None else (void,))
+        audit, notes = self._audit(connection_id, 'removed', changes, actor, at, version, reason)
+        self._write(item, before, audit, undo=self._credential_undo(connection_id, names, True, actor),
+                    extra=() if void is None else (void,), notes=notes)
         logger.info('engineering connection removed', extra={'connection_id': connection_id})
 
     # --- the CI attestation ----------------------------------------------------------------------------------------
@@ -1008,7 +1012,7 @@ class ConnectionStore:
         action = 'ci_attested' if item['state'] == ATTESTED else 'ci_withdrawn'
         changes = {'ci_attestation': {'from': None if newest is None else newest.get('state'), 'to': item['state'],
                                       'version': item['version'], 'repository': item['repository']}}
-        audit = self._audit(connection_id, action, changes, actor, str(item['at']), version, reason)
+        audit, notes = self._audit(connection_id, action, changes, actor, str(item['at']), version, reason)
         try:
             self._table.meta.client.transact_write_items(TransactItems=[
                 {'Update': {'TableName': self._table.name, 'Key': _key(connection_id),
@@ -1021,6 +1025,7 @@ class ConnectionStore:
                 {'Put': {'TableName': self._table.name, 'Item': dict(item),
                          'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
                 {'Put': {'TableName': self._table.name, 'Item': audit, 'ConditionExpression': 'attribute_not_exists(sk)'}},
+                *_note_puts(self._table.name, notes),
             ])
         except (ClientError, BotoCoreError) as error:
             logger.warning('engineering CI attestation not recorded', extra={
@@ -1030,9 +1035,11 @@ class ConnectionStore:
             raise ConnectionRefused('unavailable', 'the CI attestation could not be recorded: try again') from None
 
     def _audit(self, connection_id: str, action: str, changes: Mapping[str, Any], actor: Actor, at: str,
-               version: int, reason: str = '') -> dict[str, Any]:
-        """The change's create-only audit row (D4): who, when, what and, when given, why; never the private key."""
-        return audit_row({'connection_id': connection_id}, action, changes, actor, at, version, reason)
+               version: int, reason: str = '') -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """The change's create-only audit row (D4): who, when, what; never the private key; and, when given, why, on
+        its note row (stream R3A: ``audit_row``, ``reason_note``)."""
+        row = audit_row({'connection_id': connection_id}, action, changes, actor, at, version, reason)
+        return row, reason_note(row, reason)
 
     def _credential_undo(self, connection_id: str, names: tuple[str, ...], live: bool,
                          actor: Actor) -> Callable[[], None]:
@@ -1079,7 +1086,8 @@ class ConnectionStore:
             if row is None:
                 return
             version = int(row.get('version', 0)) + 1
-            audit = self._audit(connection_id, 'credential_unset', {'credential': 'not recorded'}, actor, at, version)
+            audit, _no_note = self._audit(connection_id, 'credential_unset', {'credential': 'not recorded'}, actor, at,
+                                          version)
             self._table.meta.client.transact_write_items(TransactItems=[
                 {'Update': {'TableName': self._table.name, 'Key': _key(connection_id),
                             'UpdateExpression': 'SET credential_set = :unset, #version = :version',
@@ -1093,11 +1101,12 @@ class ConnectionStore:
             raise ConnectionRefused('unavailable', 'the connection could not be recorded') from None
 
     def _write(self, item: Mapping[str, Any], before: Mapping[str, Any] | None, audit: Mapping[str, Any],
-               undo: Callable[[], None] | None = None, extra: Sequence[Mapping[str, Any]] = ()) -> None:
+               undo: Callable[[], None] | None = None, extra: Sequence[Mapping[str, Any]] = (),
+               notes: Sequence[Mapping[str, Any]] = ()) -> None:
         """The row and its audit row in one transaction, the row conditioned on the version read (``extra``: the
-        attestation's void, when the change voids it)."""
+        attestation's void, when the change voids it; ``notes``: the audit row's note row, a person's reason)."""
         try:
-            put_with_audit(self._table, item, before, audit, extra)
+            put_with_audit(self._table, item, before, audit, extra, notes)
         except (ClientError, BotoCoreError) as error:
             if undo is not None:
                 try:
@@ -1133,21 +1142,42 @@ def delete_parameter(ssm: Any, name: str, *, logged: str, about: Mapping[str, st
         raise ConnectionRefused('unavailable', refusal) from None
 
 
+#: (8.00.00, stream R3A) A note row's sort-key prefix, in the connections' partition: what a person typed (a change's
+#: reason), beside the audit row that names it by ``note_sk``.
+NOTE_PREFIX: Final = 'NOTE#'
+
+
 def audit_row(about: Mapping[str, str], action: str, changes: Mapping[str, Any], actor: Actor, at: str, version: int,
               reason: str = '') -> dict[str, Any]:
     """A create-only audit row of the connections' audit partition (``audit_partition``, D4): what it is about
-    (``{connection_id}``, or a GitHub App's ``{app_id}``: ``github_apps.py``), the action, the changes, who, when and,
-    when given, why; never a secret."""
+    (``{connection_id}``, or a GitHub App's ``{app_id}``: ``github_apps.py``), the action, the changes, who and when;
+    never a secret. (Stream R3A) The audit-row guard lets no role change a row there, so no erasure could take anything
+    out of one: who is their Cognito ``sub`` alone (the name is read at answer time, never stored there), and a given
+    reason, typed by a person, is not on it: it is named by ``note_sk``, the sort key of its note row in the connections'
+    partition (``reason_note``), which is no audit partition."""
     row = {'pk': audit_partition(), 'sk': f'{LOG_PREFIX}{at}#{secrets.token_hex(4)}', **about, 'action': action,
-           'changes': dict(changes), 'by': _name(actor.subject), 'by_name': _name(actor.name), 'at': at,
-           'version': version}
-    return {**row, 'reason': reason} if reason else row
+           'changes': dict(changes), 'by': _name(actor.subject), 'at': at, 'version': version}
+    return {**row, 'note_sk': f'{NOTE_PREFIX}{row["sk"]}'} if reason else row
+
+
+def reason_note(audit: Mapping[str, Any], reason: str) -> list[dict[str, Any]]:
+    """The note row of ``audit``'s ``reason`` (none without one): ``{pk: the connections' partition, sk: its
+    note_sk, note}``, create-only, written in the audit row's transaction."""
+    if not reason or 'note_sk' not in audit:
+        return []
+    return [{'pk': partition(), 'sk': str(audit['note_sk']), 'note': reason}]
+
+
+def _note_puts(table: str, notes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    return [{'Put': {'TableName': table, 'Item': dict(note), 'ConditionExpression': 'attribute_not_exists(sk)'}}
+            for note in notes]
 
 
 def put_with_audit(table: Any, item: Mapping[str, Any], before: Mapping[str, Any] | None, audit: Mapping[str, Any],
-                   extra: Sequence[Mapping[str, Any]] = ()) -> None:
+                   extra: Sequence[Mapping[str, Any]] = (), notes: Sequence[Mapping[str, Any]] = ()) -> None:
     """``item`` (a new row when ``before`` is None, else conditioned on the version ``before`` read) and its audit row
-    (``audit_row``) in one transaction, with ``extra``'s writes; botocore's errors raised as they come."""
+    (``audit_row``) in one transaction, with ``extra``'s writes and, last, the audit row's note rows (``reason_note``);
+    botocore's errors raised as they come."""
     condition: dict[str, Any] = {'ConditionExpression': 'attribute_not_exists(sk)'} if before is None else {
         'ConditionExpression': '#version = :version', 'ExpressionAttributeNames': {'#version': 'version'},
         'ExpressionAttributeValues': {':version': before.get('version', 0)}}
@@ -1156,15 +1186,17 @@ def put_with_audit(table: Any, item: Mapping[str, Any], before: Mapping[str, Any
         {'Put': {'TableName': table.name, 'Item': dict(audit),
                  'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
         *(dict(write) for write in extra),
+        *_note_puts(table.name, notes),
     ])
 
 
 def write_audited(table: Any, item: Mapping[str, Any], before: Mapping[str, Any] | None, audit: Mapping[str, Any],
-                  *, logged: str, about: Mapping[str, object], changed: str, failed: str) -> None:
-    """``put_with_audit``, a failure logged as ``logged`` (``about`` and the AWS error code) and refused: a change made
-    meanwhile as ``changed`` (409), any other as ``failed`` (503)."""
+                  *, logged: str, about: Mapping[str, object], changed: str, failed: str,
+                  notes: Sequence[Mapping[str, Any]] = ()) -> None:
+    """``put_with_audit`` (with ``notes``, the audit row's note rows), a failure logged as ``logged`` (``about`` and
+    the AWS error code) and refused: a change made meanwhile as ``changed`` (409), any other as ``failed`` (503)."""
     try:
-        put_with_audit(table, item, before, audit)
+        put_with_audit(table, item, before, audit, notes=notes)
     except (ClientError, BotoCoreError) as error:
         logger.warning(logged, extra={**about, 'error_code': error_code(error)})
         if isinstance(error, ClientError) and _canceled(error):

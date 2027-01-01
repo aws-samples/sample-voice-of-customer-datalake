@@ -3,7 +3,8 @@
 The engineering module keys these families by the workspace's id outside ``WS#{ws}#`` (so the workspace's view of
 voc-agents refuses them by design): its repository connections, their audit and its GitHub Apps
 (``CONNECTIONS#{ws}``: ``CONNECTION#``, ``GITHUB_APP#``, ``ISSUES#`` rows, and the ``LOG#`` audit rows written before
-8.00.00; since then the audit's own partition, ``WS#{ws}#AUDIT#engineering#connections``, read after it), each
+8.00.00, and since stream R3A the ``NOTE#`` rows of the audit rows' typed reasons; since 8.00.00 the audit's own
+partition, ``WS#{ws}#AUDIT#engineering#connections``, read after it), each
 connection's CI
 attestations (``CONNECTIONS#{ws}#CI#<connection id>``), its issue claims (``ISSUE_RUN#{ws}``) and its trusted triage
 rows (``ISSUE_TRIAGE#{ws}``). Until 8.00.00 an export left them out ("a connection names credentials"); a row holds
