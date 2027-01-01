@@ -713,6 +713,32 @@ prompts held is dropped with its mark, and a `[fb:<id>]` the model wrote itself 
 holds for the chain's stored step texts (`analysis`). How many sentences carry a citation is the model's judgement:
 a sentence with none is not traced.
 
+**Its quotations are checked** (8.00.00, `lambda/shared/document_quotes.py`; tenet 2). Before the document is stored,
+every quotation in it (a passage between quotation marks on one line, `"…"`, `“…”`, `„…“`, `«…»`, `「…」`, of six
+words or more, or twelve characters in a script written without spaces; a button label or a term is shorter and is
+not read) is compared with the reviews the prompts held, case, spacing and punctuation aside: each review's text and
+key quote (never the enrichment's problem summary or root-cause hypothesis, which are the model's words) and the
+quotes of an agent's `<reviews>` block. An elision (`...`, `…`) splits it into parts that must appear in that order in
+one review.
+
+- A quotation found word for word is a customer's words: it gets the review's `[fb:<id>]` citation right after its
+  closing mark, unless its line already cites that review (the agent block's quotes carry no id and stay as written;
+  a heading never gets a citation).
+- Any other quotation (the press release's customer quote in a persona's voice, the leadership quote, a translated
+  or reworded review) keeps its words and is marked `(illustrative quote)` after its closing mark, in the document's
+  language (`(cita ilustrativa)`, `(citation illustrative)`, … for the app's languages; English for any other), so
+  invented words never read as a real customer's. A mark already there is not added again.
+- The counts go on the document's `methodology` block, `quotes: {checked, verbatim, illustrative}`; the chain's
+  stored step texts (`analysis`) are checked the same way but not counted (a PR/FAQ's sections repeat its text).
+
+The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
+redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,
+never attributed to the review. The prompts say the same (`QUOTING CUSTOMERS`, and the press release's customer
+quote is asked for as an illustrative quote in a persona's voice); the check does not rely on the model following them.
+A quotation the model writes without quotation marks (a reworded sentence, a blockquote) is not read: it is a
+sentence like any other, traced by its citation. A Step Functions execution gathered before this release stashed no
+evidence (`quote_evidence` beside `review_numbers`) and is saved unchecked.
+
 A review the caller may not see (their category and source access, in the request's workspace), one erased since and
 an unknown id all answer `{feedback_id, status: unavailable}` alike, so the read never tells that a hidden review
 exists; its keys are listed only under the review's own scope (`raw/` and `silver/` for the deployment's,
