@@ -53,13 +53,16 @@ def test_the_history_partitions_of_each_scope() -> None:
 @pytest.mark.parametrize('scope', [None, WorkspaceScope(WS)], ids=['deployment', 'workspace'])
 def test_every_save_writes_its_history_in_the_settings_audit_partition_only(table: Any,
                                                                             scope: WorkspaceScope | None) -> None:
-    save_hard_cap(table, on=True, by='alice', at=AT, workspace=scope)
-    save_role_model(table, role='hunter', choice='opus', by='alice', at=AT, workspace=scope)
-    save_setup(table, revision=0, steps={'triage': 'done'}, intro='started', by='alice', at=AT, workspace=scope)
+    save_hard_cap(table, on=True, by='alice', by_sub='sub-admin', at=AT, workspace=scope)
+    save_role_model(table, role='hunter', choice='opus', by='alice', by_sub='sub-admin', at=AT, workspace=scope)
+    save_setup(table, revision=0, steps={'triage': 'done'}, intro='started', by='alice', by_sub='sub-admin', at=AT,
+               workspace=scope)
+    # (R3A) audit rows no erasure can rewrite: who by their sub alone, never the username the setting rows show
     cap = _logs(table, history_partition('engineering', scope))
     assert sorted(('hard_cap' in row, 'role_model' in row, row['by']) for row in cap) == [
-        (False, True, 'alice'), (True, False, 'alice')]
+        (False, True, 'sub-admin'), (True, False, 'sub-admin')]
     [setup] = _logs(table, history_partition('engineering_setup', scope))
-    assert (setup['revision'], setup['steps'], setup['by']) == (1, {'triage': 'done'}, 'alice')
+    assert (setup['revision'], setup['steps'], setup['by']) == (1, {'triage': 'done'}, 'sub-admin')
+    assert 'alice' not in repr([*cap, setup])
     for which in ('engineering', 'engineering_setup'):
         assert _logs(table, setting_partition(which, scope)) == []

@@ -34,7 +34,7 @@ from engineering.runtime.test.conftest import (
 )
 from engineering.runtime.test.local_runtime import LocalAgentRuntime
 from engineering.skills.templates import BundleTemplates, bundled
-from engineering.test.run_history_rows import history_key
+from engineering.test.run_history_rows import history_rows
 from shared import aws as shared_aws
 
 COORDINATOR = SKILLS['coordinator']
@@ -333,7 +333,7 @@ def _hard_cap(on: bool) -> None:
     from datetime import UTC, datetime
 
     from engineering.settings import save_hard_cap
-    save_hard_cap(_runs().table, on=on, by='admin-1', at=datetime.now(UTC), workspace=None)
+    save_hard_cap(_runs().table, on=on, by='admin-1', by_sub='sub-admin', at=datetime.now(UTC), workspace=None)
 
 
 def _start_budgeted() -> None:
@@ -602,9 +602,7 @@ def test_a_resume_whose_new_coordinator_fails_to_start_still_answers_and_a_resum
     assert run is not None
     # Back at a person's decision point, as a start whose coordinator fails: never active with nobody planning it.
     assert (run.status, handler._supervisor().sessions.get(OTHER_RUN, 'coordinator-2')) == ('needs_human', None)
-    rows = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
-        KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
+    rows = history_rows(boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE), OTHER_RUN, 'RUNLOG#')
     latest = max(rows, key=lambda row: str(row['sk']))
     assert (latest['status'], latest['actor']) == ('needs_human', RESUME['actor'])   # (the person's, D4)
     handler.lambda_handler(RESUME, None)
@@ -897,8 +895,7 @@ def test_who_resumed_or_ended_a_run_is_recorded_with_the_change(wired: Any):
     handler.lambda_handler({'action': 'signal', 'run_id': RUN, 'signal': 'resume', 'actor': 'admin-2'}, None)
     handler.lambda_handler({'action': 'end_run', 'run_id': RUN, 'status': 'stopped', 'actor': 'admin-1'}, None)
     table = boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE)
-    rows = table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                       ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
+    rows = history_rows(table, RUN, 'RUNLOG#')
     assert sorted((str(row['status']), str(row['actor'])) for row in rows) == [
         ('active', 'admin-2'), ('active', 'unattributed'), ('needs_human', 'supervisor'), ('stopped', 'admin-1')]
 
@@ -1406,8 +1403,7 @@ def test_the_start_function_writes_the_run_as_the_person_who_asked_and_hands_its
         == {'run_id': OTHER_RUN, 'status': 'active'}
     assert [vm.agent_id for vm in started] == [COORDINATOR_AGENT]
     table, meta = _other_runs_meta()
-    (log,) = table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                         ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
+    (log,) = history_rows(table, OTHER_RUN, 'RUNLOG#')
     # Who started it and when (D4): on META for the broker's dial, and in the run's history row.
     assert (meta['started_by'], log['actor'], log['status'], log['at'] == meta['started_at']) == (
         'admin-sub', 'admin-sub', 'active', True)
@@ -1536,9 +1532,7 @@ def _tick_at(monkeypatch: pytest.MonkeyPatch, at: int) -> str:
 
 
 def _runlog() -> list[dict[str, Any]]:
-    return boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE).query(
-        KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': history_key(OTHER_RUN), ':log': 'RUNLOG#'})['Items']
+    return history_rows(boto3.resource('dynamodb', region_name='us-east-1').Table(TABLE), OTHER_RUN, 'RUNLOG#')
 
 
 def test_a_crashed_launch_is_caught_by_a_later_tick_and_the_run_sent_to_a_person_once(

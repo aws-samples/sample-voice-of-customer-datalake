@@ -32,7 +32,7 @@ def _table() -> Any:
 
 
 def _choose(role: str, choice: str, ws: str | None) -> None:
-    save_role_model(_table(), role=role, choice=choice, by='admin-1', at=AT,
+    save_role_model(_table(), role=role, choice=choice, by='admin-1', by_sub='sub-admin', at=AT,
                     workspace=None if ws is None else WorkspaceScope(ws))
 
 
@@ -97,11 +97,11 @@ def test_the_fable_switch_a_run_reads_is_its_scopes():
 
 @pytest.mark.usefixtures('wired')
 def test_the_hard_cap_a_start_reads_is_its_scopes():
-    save_hard_cap(_table(), on=True, by='admin-1', at=AT, workspace=None)
+    save_hard_cap(_table(), on=True, by='admin-1', by_sub='sub-admin', at=AT, workspace=None)
     with use_scope(WS_A):
         assert handler._hard_cap_on() is False
-    save_hard_cap(_table(), on=True, by='admin-1', at=AT, workspace=WorkspaceScope(WS_A))
-    save_hard_cap(_table(), on=False, by='admin-1', at=AT, workspace=None)
+    save_hard_cap(_table(), on=True, by='admin-1', by_sub='sub-admin', at=AT, workspace=WorkspaceScope(WS_A))
+    save_hard_cap(_table(), on=False, by='admin-1', by_sub='sub-admin', at=AT, workspace=None)
     with use_scope(WS_A):
         assert handler._hard_cap_on() is True
     with use_scope(WS_B):

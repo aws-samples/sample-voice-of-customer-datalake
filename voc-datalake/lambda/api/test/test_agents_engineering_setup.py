@@ -56,13 +56,15 @@ def test_a_change_saves_only_what_it_names_with_its_history_row(lambda_context: 
     status, saved = _call(lambda_context, 'PUT', PATH, body={'revision': 2, 'steps': {'tenets': 'skipped', 'ready': 'done'}})
     assert saved['steps'] == {**NOTHING_CHOSEN, 'understand': 'skipped', 'tenets': 'skipped', 'ready': 'done'}
     assert _call(lambda_context, 'GET', PATH) == (200, saved)
-    # (D1, D4: one create-only row per change, naming who, when and only what changed)
+    # (D1, D4: one create-only row per change, naming who, when and only what changed; R3A: an audit row no erasure
+    # can rewrite names who by their sub alone, never the username, which can be an address)
     rows = sorted(_history(env), key=lambda row: row['revision'])
     assert [(row['revision'], row.get('intro'), row.get('steps'), row['by']) for row in rows] == [
-        (1, 'started', None, 'alice'),
-        (2, None, {'understand': 'skipped'}, 'alice'),
-        (3, None, {'tenets': 'skipped', 'ready': 'done'}, 'alice'),
+        (1, 'started', None, 'admin-sub'),
+        (2, None, {'understand': 'skipped'}, 'admin-sub'),
+        (3, None, {'tenets': 'skipped', 'ready': 'done'}, 'admin-sub'),
     ]
+    assert 'alice' not in repr(rows)
     assert all(row['at'] == row['sk'].split('#')[1] for row in rows)
 
 
@@ -78,12 +80,12 @@ def test_a_change_made_from_an_older_revision_is_refused(lambda_context: Any, en
 def test_a_write_racing_another_is_a_conflict_not_an_overwrite(env: AgentsEnv) -> None:
     """Two administrators read revision 0 and save at once: the transaction's condition refuses the second."""
     at = datetime(2026, 11, 16, 12, tzinfo=UTC)
-    setup.save_setup(env.agents, revision=0, steps={'triage': 'done'}, intro=None, by='alice', at=at, workspace=None)
+    setup.save_setup(env.agents, revision=0, steps={'triage': 'done'}, intro=None, by='alice', by_sub='sub-admin', at=at, workspace=None)
     reads = MagicMock(wraps=env.agents)
     reads.get_item.return_value = {}   # (the second still sees the row it read before the first saved)
     reads.name, reads.meta = env.agents.name, env.agents.meta
     with pytest.raises(setup.ConflictError):
-        setup.save_setup(reads, revision=0, steps={'triage': 'skipped'}, intro=None, by='bob', at=at, workspace=None)
+        setup.save_setup(reads, revision=0, steps={'triage': 'skipped'}, intro=None, by='bob', by_sub='sub-admin', at=at, workspace=None)
     assert setup.read_setup(env.agents)['steps']['triage'] == 'done'
 
 

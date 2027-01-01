@@ -13,7 +13,7 @@ One row per deployment (and, behind the projects seam, per workspace: below) in 
 ``SETTINGS#engineering`` (engineering/settings.py), written the same way: each change also writes a create-only
 history row, ``LOG#<at>#<n>`` (D1, D4: who, when, what changed), in the same transaction, so the state and its history
 never drift; since 8.00.00 (stream A3) in the setting's audit partition (shared/engineering_settings_rows.py
-``history_put``), before it in the same partition. A PUT names the ``revision`` it was made from and changes only the steps it
+``history_put``, who by their sub alone: stream R3A), before it in the same partition. A PUT names the ``revision`` it was made from and changes only the steps it
 names; a revision that moved since answers 409, so two administrators never overwrite each other unseen.
 
 Administrators only, acting for themselves (403 for anyone else, a delegated credential included); 404 while the
@@ -131,10 +131,12 @@ def read_setup(table: Any, *, workspace: WorkspaceScope | None = None) -> dict[s
     return setup_view(read_setting(table, 'engineering_setup', SETUP_KEY['sk'], workspace))
 
 
-def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: str | None, by: str,
+def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: str | None, by: str, by_sub: str,
                at: datetime, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Apply a change made from ``revision`` with its history row, in one transaction; the state as saved. Raises
-    ConflictError when the stored revision is no longer ``revision``. ``workspace``: its own row."""
+    ConflictError when the stored revision is no longer ``revision``. ``by``: the name the guide's row shows;
+    ``by_sub``: the caller's sub, the history row's who (an audit row: never a name, stream R3A). ``workspace``: its
+    own row."""
     current = read_setup(table, workspace=workspace)
     if current['revision'] != revision:
         raise ConflictError(CHANGED)
@@ -158,8 +160,8 @@ def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: st
                                              'updated_at = :at, updated_by = :by'),
                         'ConditionExpression': condition['ConditionExpression'],
                         'ExpressionAttributeValues': values}},
-            history_put('engineering_setup', workspace, when, {**change, 'revision': following, 'by': name,
-                                                               'at': when}),
+            history_put('engineering_setup', workspace, when, {**change, 'revision': following, 'at': when},
+                        by_sub=by_sub),
         ], which='engineering_setup', workspace=workspace, at=when)
     except ClientError as exc:
         if is_conditional_check_failure(exc) or cancelled_by_condition(exc):
@@ -201,7 +203,8 @@ def put_engineering_setup():
     revision, steps, intro = setup_change(json_object_body(app))
     try:
         saved = save_setup(_table(), revision=revision, steps=steps, intro=intro,
-                           by=caller.username or caller.subject, at=datetime.now(UTC), workspace=workspace)
+                           by=caller.username or caller.subject, by_sub=caller.subject, at=datetime.now(UTC),
+                           workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the setup guide could not be saved')
         raise ServiceUnavailableError('the setup guide could not be saved: retry') from exc

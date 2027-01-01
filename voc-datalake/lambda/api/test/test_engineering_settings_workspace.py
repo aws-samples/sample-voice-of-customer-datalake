@@ -23,7 +23,7 @@ from shared import deployment_freeze_routes, project_request_scope, request_work
 from shared.agents_engineering_setup_routes import read_setup
 from shared.test.agents_fixtures import AgentsEnv
 from shared.workspace import NOT_FOUND, MembershipCache
-from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_pk
+from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_history_pk, engineering_settings_pk
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -76,17 +76,20 @@ def test_a_workspaces_admin_saves_and_reads_its_own_hard_cap(env: AgentsEnv, lam
     assert (status, saved['hard_cap'], saved['updated_by']) == (200, True, 'wendy')
     assert _in(lambda_context, WS_A, 'GET settings')[1]['hard_cap'] is True
     assert read_hard_cap(env.agents, workspace=A).on is True
-    # (the row, its history row and its registry row, all A's; the deployment's hard cap untouched)
+    # (the row, its history row and its registry row, all A's; the deployment's hard cap untouched; since stream A3
+    # the history row in A's settings audit partition, naming who by their sub alone, R3A)
     assert {(row['pk'], row['sk'].split('#')[0]) for row in _rows(env)} == {
-        (engineering_settings_pk(A, 'engineering'), 'HARD_CAP'), (engineering_settings_pk(A, 'engineering'), 'LOG'),
-        (agent_registry_pk(A), 'ENGINEERING')}
+        (engineering_settings_pk(A, 'engineering'), 'HARD_CAP'),
+        (engineering_settings_history_pk(A, 'engineering'), 'LOG'), (agent_registry_pk(A), 'ENGINEERING')}
+    (log,) = [row for row in _rows(env) if row['sk'].startswith('LOG#')]
+    assert (log['by'], sorted(log)) == (WENDY['sub'], ['at', 'by', 'hard_cap', 'pk', 'sk'])
     assert call(lambda_context, 'GET', SETTINGS)[1]['hard_cap'] is False
     assert read_hard_cap(env.agents).on is False
 
 
 def test_a_later_save_keeps_the_registry_rows_first_created_at(env: AgentsEnv) -> None:
-    save_hard_cap(env.agents, on=True, by='wendy', at=AT, workspace=A)
-    save_hard_cap(env.agents, on=False, by='wendy', at=datetime(2026, 12, 5, 9, tzinfo=UTC), workspace=A)
+    save_hard_cap(env.agents, on=True, by='wendy', by_sub='sub-admin', at=AT, workspace=A)
+    save_hard_cap(env.agents, on=False, by='wendy', by_sub='sub-admin', at=datetime(2026, 12, 5, 9, tzinfo=UTC), workspace=A)
     row = env.agents.get_item(Key={'pk': agent_registry_pk(A), 'sk': 'ENGINEERING#engineering'})['Item']
     assert row['created_at'] == AT.isoformat()
 
@@ -104,7 +107,7 @@ def test_a_workspaces_admin_saves_and_reads_its_own_setup_guide(env: AgentsEnv, 
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_naming_another_workspace_is_answered_as_a_workspace_that_exists_nowhere(env: AgentsEnv, lambda_context: Any,
                                                                                  name: str, claims: dict) -> None:
-    save_hard_cap(env.agents, on=True, by='bea', at=AT, workspace=B)
+    save_hard_cap(env.agents, on=True, by='bea', by_sub='sub-admin', at=AT, workspace=B)
     before = _rows(env)
     refused = _in(lambda_context, WS_B, name, claims)
     assert refused == _in(lambda_context, WS_UNKNOWN, name, claims)
@@ -135,7 +138,7 @@ def test_without_the_header_the_deployments_rows_and_admins_as_before(env: Agent
     assert call(lambda_context, 'PUT', SETTINGS, body={'hard_cap': True})[0] == 200
     assert call(lambda_context, 'PUT', SETTINGS, claims=WENDY, body={'hard_cap': False})[0] == 403
     assert read_hard_cap(env.agents).on is True
-    assert {row['pk'] for row in _rows(env)} == {'SETTINGS#engineering'}
+    assert {row['pk'] for row in _rows(env)} == {'SETTINGS#engineering', 'AUDIT#engineering#settings#engineering'}
     assert _in(lambda_context, WS_A, 'GET settings')[1]['hard_cap'] is False
 
 

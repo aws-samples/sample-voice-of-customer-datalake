@@ -18,7 +18,7 @@ from engineering.runtime.test.start_broker import (
     head_request,
     wire_broker,
 )
-from engineering.test.run_history_rows import history_key
+from engineering.test.run_history_rows import history_rows
 
 RUN = '01JD3R4NZXQ7Y2W8K4M6P9T0GH'
 HEAD = 'c0ffee' + '0' * 34
@@ -56,8 +56,7 @@ def test_the_start_resolves_the_head_and_confirms_the_issue_through_the_broker(b
     meta = _meta()
     assert meta is not None
     assert (meta['commit'], meta['issue']['number'], meta['issue']['verified']) == (HEAD, 7, True)
-    (log,) = _table().query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                            ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
+    (log,) = history_rows(_table(), RUN, 'RUNLOG#')
     assert (log['actor'], log['via']) == ('owner-sub', VIA)
 
 
@@ -91,7 +90,7 @@ def test_the_start_is_hard_capped_even_with_the_administrators_hard_cap_off(brok
 
     assert broker is not None
     store = RunStore(_table())
-    save_hard_cap(store.table, on=False, by='admin-1', at=datetime.now(UTC), workspace=None)
+    save_hard_cap(store.table, on=False, by='admin-1', by_sub='sub-admin', at=datetime.now(UTC), workspace=None)
     store.table.meta.client.transact_write_items(TransactItems=ledger_updates(
         store.table.name, datetime.fromtimestamp(handler.clock(), UTC), Where('01JD3R4NZXQ7Y2W8K4M6P9T0AB', 'fixer-1',
                                                                               'wf_0123456789ab'),

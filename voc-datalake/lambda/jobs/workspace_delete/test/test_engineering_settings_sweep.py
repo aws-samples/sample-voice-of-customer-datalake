@@ -27,9 +27,9 @@ AT = datetime(2026, 12, 4, 15, tzinfo=UTC)
 
 
 def _save_both(world: World, scope: WorkspaceScope | None) -> None:
-    save_hard_cap(world.agents, on=True, by='admin', at=AT, workspace=scope)
-    save_hard_cap(world.agents, on=False, by='admin', at=AT, workspace=scope)
-    save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro='started', by='admin', at=AT, workspace=scope)
+    save_hard_cap(world.agents, on=True, by='admin', by_sub='sub-admin', at=AT, workspace=scope)
+    save_hard_cap(world.agents, on=False, by='admin', by_sub='sub-admin', at=AT, workspace=scope)
+    save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro='started', by='admin', by_sub='sub-admin', at=AT, workspace=scope)
 
 
 def test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others(world: World) -> None:

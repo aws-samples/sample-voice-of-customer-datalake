@@ -368,7 +368,7 @@ def put_engineering_role_model(role: str):
         raise ServiceUnavailableError('the Kiro key\'s models could not be read: retry') from exc
     try:
         saved = save_role_model(_agents_table(), role=role, choice=choice, by=caller.username or caller.subject,
-                                at=datetime.now(UTC), workspace=_settings_workspace(fresh=True))
+                                by_sub=caller.subject, at=datetime.now(UTC), workspace=_settings_workspace(fresh=True))
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: a role\'s model could not be saved')
         raise ServiceUnavailableError('the role\'s model could not be saved: retry') from exc

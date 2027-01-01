@@ -233,7 +233,7 @@ def _engineering_setting(world: World) -> Probe:
     row in one transaction): the probe of its row."""
     from engineering.settings import SETTINGS_KEY, save_hard_cap
 
-    save_hard_cap(world.agents, on=True, by='fam', at=_FAM_STAMP, workspace=SCOPE)
+    save_hard_cap(world.agents, on=True, by='fam', by_sub='sub-admin', at=_FAM_STAMP, workspace=SCOPE)
     return Probe('agents', {'pk': engineering_settings_pk(SCOPE, 'engineering'), 'sk': SETTINGS_KEY['sk']})
 
 

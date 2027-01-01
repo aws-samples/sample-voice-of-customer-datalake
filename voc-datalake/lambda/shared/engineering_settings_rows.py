@@ -5,8 +5,9 @@ Two settings, each one partition: the hard cap's (``engineering``, engineering/s
 (``engineering_setup``, shared/agents_engineering_setup_routes.py). Each change's create-only history row (``LOG#``,
 ``history_put``) goes since 8.00.00 (stream A3) to an audit partition of its own, ``AUDIT#engineering#settings#{which}``
 (a workspace's ``WS#{ws}#AUDIT#engineering#settings#{which}``), which the audit-row guard covers
-(lib/utils/audit-row-guard.ts: only the Agents API may put a row there, and no role may change or remove one); the
-history written before it stays in the setting's partition (no migration, D1) and the export reads both.
+(lib/utils/audit-row-guard.ts: only the Agents API may put a row there, and no role may change or remove one), naming
+who made the change by their ``sub`` alone (stream R3A); the history written before it stays in the setting's partition
+(no migration, D1; its ``by`` a username, where the hard delete still removes it) and the export reads both.
 Without a workspace, the deployment's ``SETTINGS#engineering`` and ``SETTINGS#engineering_setup``, every request as
 before. In a workspace, ``WS#{ws}#SETTINGS#engineering`` and ``WS#{ws}#SETTINGS#engineering_setup``
 (shared/ws_repo.py ``engineering_settings_pk``), every call through the workspace's view (a key outside it refused
@@ -64,11 +65,23 @@ def history_partition(which: str, workspace: WorkspaceScope | None) -> str:
     return engineering_settings_history_pk(workspace, which)
 
 
-def history_put(which: str, workspace: WorkspaceScope | None, when: str, fields: Mapping[str, Any]) -> dict[str, Any]:
+#: (8.00.00, stream R3A) What a history row never holds from its ``fields``: who made the change is ``by``, the
+#: caller's Cognito ``sub`` alone (``history_put``), never a username (the pool signs in by email too, so a username can
+#: be an address), a display name or an address: the row is an audit row no erasure can rewrite (TENETS.md D1, D5).
+_PERSON_FIELDS: Final = frozenset({'by', 'by_name', 'username', 'updated_by', 'email'})
+
+
+def history_put(which: str, workspace: WorkspaceScope | None, when: str, fields: Mapping[str, Any], *,
+                by_sub: str) -> dict[str, Any]:
     """A change's history row of setting ``which`` as a transaction's create-only ``Put`` (D1, D4): ``LOG#<at>#<n>``
-    in ``history_partition``, with ``fields`` (what changed, who and when)."""
+    in ``history_partition``, with ``fields`` (what changed and when) and who, ``by``: ``by_sub``, the caller's sub
+    (none when it is empty). ValueError for ``fields`` naming a person any other way (``_PERSON_FIELDS``)."""
+    named = _PERSON_FIELDS & set(fields)
+    if named:
+        raise ValueError(f'a settings history row names who by their sub alone, never {sorted(named)}')
+    who = {'by': by_sub} if by_sub else {}
     return {'Put': {'Item': {'pk': history_partition(which, workspace), 'sk': f'LOG#{when}#{secrets.token_hex(4)}',
-                             **fields},
+                             **fields, **who},
                     'ConditionExpression': 'attribute_not_exists(sk)'}}
 
 

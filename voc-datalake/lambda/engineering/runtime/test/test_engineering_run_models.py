@@ -36,7 +36,7 @@ def _start(**fields: Any) -> dict[str, Any]:
 
 def _choose(role: str, choice: str) -> None:
     """An administrator's Registry change (the Agents API's PUT writes it so; voc-agents is TABLE here)."""
-    save_role_model(_table(), role=role, choice=choice, by='admin-1', at=datetime.now(UTC), workspace=None)
+    save_role_model(_table(), role=role, choice=choice, by='admin-1', by_sub='sub-admin', at=datetime.now(UTC), workspace=None)
 
 
 def _row(agent: str = 'fixer-1') -> dict[str, Any]:

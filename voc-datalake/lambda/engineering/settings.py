@@ -7,7 +7,7 @@ the Agents API writes it (an administrator's PUT /agents/engineering/settings) a
 GetItem of this one key, since 8.00.00 in the run's scope's partition: ``scope_settings``). Each change also writes a
 create-only history row, ``LOG#<at>#<n>`` (D1, D4: who, when, what), in the same transaction, so the setting and its
 history never drift; since 8.00.00 (stream A3) in the setting's audit partition (shared/engineering_settings_rows.py
-``history_put``), before it in the same partition.
+``history_put``, who by their sub alone: stream R3A), before it in the same partition.
 
 With the hard cap on, a run's first start with its flow's monthly budget gets a cost cap of what is left of the flow's
 month (``runtime/runs.py hard_capped``: the budget less the flow's month total and what its live hard-capped runs
@@ -61,14 +61,15 @@ def read_hard_cap(table: Any, *, workspace: WorkspaceScope | None = None) -> Har
                    updated_by=_text(item.get('updated_by')))
 
 
-def save_hard_cap(table: Any, *, on: bool, by: str, at: datetime,
+def save_hard_cap(table: Any, *, on: bool, by: str, by_sub: str, at: datetime,
                   workspace: WorkspaceScope | None) -> HardCap:
-    """Save the hard cap's state, with its history row, in one transaction; the hard cap as saved. ``workspace``: the
-    workspace's own row, with its registry row in the same transaction (shared/engineering_workspace.py)."""
+    """Save the hard cap's state, with its history row, in one transaction; the hard cap as saved. ``by``: the name the
+    setting row shows, ``by_sub``: the caller's sub, the history row's who. ``workspace``: the workspace's own row,
+    with its registry row in the same transaction (shared/engineering_workspace.py)."""
     when, name = _when_and_who(at, by)
     _save_with_history(table, setting_key('engineering', SETTINGS_KEY['sk'], workspace), {
         'UpdateExpression': 'SET hard_cap = :on, updated_at = :at, updated_by = :by',
-        'ExpressionAttributeValues': {':on': on, ':at': when, ':by': name}}, {'hard_cap': on}, when, name,
+        'ExpressionAttributeValues': {':on': on, ':at': when, ':by': name}}, {'hard_cap': on}, when, by_sub,
         workspace=workspace)
     return HardCap(on=on, updated_at=when, updated_by=name)
 
@@ -79,13 +80,13 @@ def _when_and_who(at: datetime, by: str) -> tuple[str, str]:
 
 
 def _save_with_history(table: Any, key: dict[str, str], update: dict[str, Any], change: dict[str, Any], when: str,
-                       name: str, *, workspace: WorkspaceScope | None) -> None:
+                       by_sub: str, *, workspace: WorkspaceScope | None) -> None:
     """One settings row's update and its create-only history row (``LOG#<at>#<n>`` in the setting's audit partition:
-    ``change``, who and when; D1, D4) in one transaction, so the setting and its history never drift; in a workspace
-    through its view, with the partition's registry row."""
+    ``change``, who by their sub alone and when; D1, D4) in one transaction, so the setting and its history never
+    drift; in a workspace through its view, with the partition's registry row."""
     transact_setting(table, [
         {'Update': {'Key': key, **update}},
-        history_put('engineering', workspace, when, {**change, 'by': name, 'at': when}),
+        history_put('engineering', workspace, when, {**change, 'at': when}, by_sub=by_sub),
     ], which='engineering', workspace=workspace, at=when)
 
 
@@ -123,11 +124,12 @@ def read_role_models(table: Any, *, workspace: WorkspaceScope | None = None) -> 
     return found
 
 
-def save_role_model(table: Any, *, role: str, choice: str, by: str, at: datetime,
+def save_role_model(table: Any, *, role: str, choice: str, by: str, by_sub: str, at: datetime,
                     workspace: WorkspaceScope | None) -> RoleModel:
     """Save ``role``'s model choice ('' clears it: the role's default again), checked by the caller, with its history
-    row, in one transaction; the choice as saved. ``workspace``: the workspace's own row, with its registry row in the
-    same transaction (8.00.00), None the deployment's."""
+    row, in one transaction; the choice as saved. ``by``: the name the setting row shows, ``by_sub``: the caller's sub,
+    the history row's who. ``workspace``: the workspace's own row, with its registry row in the same transaction
+    (8.00.00), None the deployment's."""
     when, name = _when_and_who(at, by)
     names = {'#m': f'{_MODEL}{role}', '#a': f'at:{role}', '#b': f'by:{role}'}
     update = ({'UpdateExpression': 'SET #m = :m, #a = :at, #b = :by',
@@ -136,5 +138,5 @@ def save_role_model(table: Any, *, role: str, choice: str, by: str, at: datetime
                'ExpressionAttributeValues': {':at': when, ':by': name}})
     _save_with_history(table, setting_key('engineering', ROLE_MODELS_KEY['sk'], workspace),
                        {'ExpressionAttributeNames': names, **update},
-                       {'role_model': {'role': role, 'model': choice}}, when, name, workspace=workspace)
+                       {'role_model': {'role': role, 'model': choice}}, when, by_sub, workspace=workspace)
     return RoleModel(choice, when, name)

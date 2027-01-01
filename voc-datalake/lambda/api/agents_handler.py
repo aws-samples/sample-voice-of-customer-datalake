@@ -2086,7 +2086,7 @@ def put_engineering_settings():
     from engineering.settings import save_hard_cap
     try:
         saved = save_hard_cap(_agents_table(), on=hard_cap, by=caller.username or caller.subject,
-                              at=datetime.now(UTC), workspace=workspace)
+                              by_sub=caller.subject, at=datetime.now(UTC), workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the hard cap could not be saved')
         raise ServiceUnavailableError('the hard cap could not be saved: retry') from exc

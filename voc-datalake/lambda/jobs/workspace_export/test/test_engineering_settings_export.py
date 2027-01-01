@@ -23,8 +23,8 @@ AT = datetime(2026, 12, 4, 15, tzinfo=UTC)
 def test_the_workspaces_engineering_settings_are_exported_with_their_listed_fields_only(world: World) -> None:
     seed(world)
     for scope, name in ((WorkspaceScope(WS), 'ours'), (WorkspaceScope(OTHER), 'theirs'), (None, 'deployment')):
-        save_hard_cap(world.agents, on=True, by=name, at=AT, workspace=scope)
-        save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro='started', by=name, at=AT,
+        save_hard_cap(world.agents, on=True, by=name, by_sub='sub-admin', at=AT, workspace=scope)
+        save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro='started', by=name, by_sub='sub-admin', at=AT,
                    workspace=scope)
     cap_pk = engineering_settings_pk(WorkspaceScope(WS), 'engineering')
     world.agents.update_item(Key={'pk': cap_pk, 'sk': 'HARD_CAP'}, UpdateExpression='SET later_field = :x',
@@ -53,9 +53,10 @@ def test_a_hand_over_anywhere_exports_each_setting_row_once(world: World, checks
     """Hand-overs after any page or row (a time budget of ``checks`` looks), inside a setting's partition too."""
     seed(world)
     scope = WorkspaceScope(WS)
-    save_hard_cap(world.agents, on=True, by='ours', at=AT, workspace=scope)
-    save_hard_cap(world.agents, on=False, by='ours', at=AT, workspace=scope)
-    save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro=None, by='ours', at=AT, workspace=scope)
+    save_hard_cap(world.agents, on=True, by='ours', by_sub='sub-admin', at=AT, workspace=scope)
+    save_hard_cap(world.agents, on=False, by='ours', by_sub='sub-admin', at=AT, workspace=scope)
+    save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro=None, by='ours', by_sub='sub-admin', at=AT,
+               workspace=scope)
     rows, manifest = _rows(world, checks)
     cap, setup = engineering_settings_pk(scope, 'engineering'), engineering_settings_pk(scope, 'engineering_setup')
     cap_log = engineering_settings_history_pk(scope, 'engineering')
@@ -70,13 +71,14 @@ def test_the_history_written_before_the_audit_partition_and_since_are_both_expor
     exported as before; a save's since is in its audit partition, exported too, with the listed fields only."""
     seed(world)
     scope = WorkspaceScope(WS)
-    save_hard_cap(world.agents, on=True, by='ours', at=AT, workspace=scope)
+    save_hard_cap(world.agents, on=True, by='ours', by_sub='sub-admin', at=AT, workspace=scope)
     old_pk = engineering_settings_pk(scope, 'engineering')
     world.agents.put_item(Item={'pk': old_pk, 'sk': 'LOG#2026-11-01T09:00:00+00:00#0a0b0c0d', 'hard_cap': False,
                                 'by': 'earlier', 'at': '2026-11-01T09:00:00+00:00', 'later_field': 'not listed'})
     rows, _manifest = _rows(world)
     logs = sorted((row['pk'], row['by']) for row in rows if row['sk'].startswith('LOG#'))
-    assert logs == sorted([(old_pk, 'earlier'), (engineering_settings_history_pk(scope, 'engineering'), 'ours')])
+    # (R3A) the rows since name who by their sub alone
+    assert logs == sorted([(old_pk, 'earlier'), (engineering_settings_history_pk(scope, 'engineering'), 'sub-admin')])
     assert all(set(row) <= set(agents.SETTINGS_LOG_FIELDS) for row in rows if row['sk'].startswith('LOG#'))
 
 
@@ -88,7 +90,7 @@ def test_the_workspaces_kiro_key_rows_are_never_exported(world: World) -> None:
     from shared.engineering_scope import use_scope
 
     seed(world)
-    save_hard_cap(world.agents, on=True, by='ours', at=AT, workspace=WorkspaceScope(WS))
+    save_hard_cap(world.agents, on=True, by='ours', by_sub='sub-admin', at=AT, workspace=WorkspaceScope(WS))
     with use_scope(WS):
         kiro_key.store_key(ssm=MagicMock(name='ssm'), table=world.agents, name=f'/voc/engineering-kiro/ws/{WS}/api-key',
                            kms_key='alias/aws/ssm', key='ksk_' + 'q' * 40, by='ours', at=AT)
@@ -108,7 +110,7 @@ def test_the_roles_models_and_the_fable_switch_are_exported_for_the_catalogs_rol
     workspace's and the deployment's are not."""
     seed(world)
     for scope, name in ((WorkspaceScope(WS), 'ours'), (WorkspaceScope(OTHER), 'theirs'), (None, 'deployment')):
-        save_role_model(world.agents, role='hunter', choice='opus', by=name, at=AT, workspace=scope)
+        save_role_model(world.agents, role='hunter', choice='opus', by=name, by_sub='sub-admin', at=AT, workspace=scope)
         pk = engineering_settings_pk(scope, 'engineering') if scope else 'SETTINGS#engineering'
         world.agents.put_item(Item={'pk': pk, 'sk': 'JUDGEMENT_FABLE', 'on': True, 'by': name, 'at': AT.isoformat()})
     cap_pk = engineering_settings_pk(WorkspaceScope(WS), 'engineering')
