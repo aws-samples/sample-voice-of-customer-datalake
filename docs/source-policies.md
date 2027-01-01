@@ -498,10 +498,21 @@ How it works:
   an erased review or quotes it where a citation said so; the update is conditional on the lists and text read,
   so an artifact changed meanwhile is left for the next run. Since Q6 an unmanaged (research, custom) document's
   earlier revisions (`REVISION#` rows of the project's version partition) are read and rewritten the same way, after
-  the project's own partition (their `content` and the mark only). Not reached: a quotation with no citation after
-  it and no cited copy in the same row (a reworded sentence, a blockquote without quotation marks, a citation removed
-  by an earlier release), a persona's representative quotes (`quotes[].source_feedback_id`) and a persona's saved
-  revisions (`PERSONA_REVISION#`).
+  the project's own partition (their `content` and the mark only). Since Q7 two more shapes of quotation are read as
+  attributed: a quotation with a short attribution before its citation (`"…" said a customer [fb:x]`: at most 6 words
+  on its line, no sentence end, quotation mark, bracket or code between them) and a Markdown blockquote its citation
+  ends (a `>` line ending with the citation, or a block whose next line is the citation alone; a blockquote citing a
+  review in the middle of its text is not one review's words and stays). A persona (since Q7,
+  `lambda/jobs/retention/lineage_personas.py`) loses each representative quote (`quotes[]`) whose `source_feedback_id`
+  is the erased review, the whole entry, counted in `erased_evidence.quotes_removed` (a quote naming a review no list
+  names is looked up too, and counted once in `count`); a kept review's quote and one naming no review stay. The same
+  happens to a persona job's result (voc-jobs, until its 7-day `ttl`) and to a persona's saved revisions
+  (`PERSONA_REVISION#` rows of the version partition: the persona as it was, its lists, evidence refreshes and quotes,
+  rewritten, the revision marked). Not reached: a quotation with no citation after it (within the attribution bound)
+  and no cited copy in the same row (a reworded sentence, a citation placed after a longer sentence, a citation
+  removed by an earlier release), the words of an erased persona quote repeated in the persona's other fields, and a
+  persona's `source_feedback_ids` (a display list of the first 20 reviews fetched: an erased id stays there, no
+  words).
 - **Phases.** The worker walks its phases in order (`_phases` in `handler.py`), each paged and time-budgeted, and
   hands over to a fresh invocation of itself, with its phase and cursor, before its 15-minute timeout:
   `registries`, `brief_citations` and (with voc-conversations) `review_citations` (a run that names no workspace;

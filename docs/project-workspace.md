@@ -430,6 +430,9 @@ when it was replaced. The revision and the edit are one transaction, conditioned
 the edits, unset = 1): an edit that lost the race with another is a 409 ("This persona was changed by someone
 else"), never a silent overwrite. An edit that changes no field writes nothing. A kept research note holds its text and
 date, never its `author` (free text a member typed, which an erasure by email de-identifies on the persona itself).
+An erasure reaches the revisions too (8.00.00, Q7; `lambda/jobs/retention/lineage_personas.py`): each persona as it
+was loses the erased review's ids, evidence-refresh ids and representative quote, and the revision row gets
+`erased_evidence`, as the persona itself does (see Lineage).
 The persona's delete, and its removal by a Replace run, delete its revisions with it; the project's delete, a
 workspace's export (`document_versions`, the persona narrowed to the attributes a persona row exports) and its hard
 delete reach them with the rest of the version partition. Adding a research note appends to the persona and keeps the
@@ -823,7 +826,20 @@ with no citation after them go too; a quotation a kept review's citation follows
 citation identifies, never the erased review's text (deleted). The quotations replaced are counted in
 `erased_evidence.quotes_removed`, each wording once. An unmanaged (research, custom) document's earlier revisions
 (`REVISION#` rows in the project's version partition) are read and rewritten the same way since Q6, after the
-project's own partition; PR/FAQ and PRD versions are rows of the project's partition and were already read.
+project's own partition; PR/FAQ and PRD versions are rows of the project's partition and were already read. Since Q7 the
+pass also reads a quotation whose citation follows a short attribution (`"…" said a customer [fb:x]`: at most 6 words
+on its line, no sentence end, quotation mark, bracket or code between) and a Markdown blockquote its citation ends (a
+`>` line ending with the citation, or a block whose next line is the citation alone); a blockquote citing a review in
+the middle of its text stays.
+
+**A persona's quotes** (8.00.00, Q7; `lambda/jobs/retention/lineage_personas.py`). A generated persona's
+representative quotes (`quotes[]`, each `{text, source_feedback_id, context}`) are the exact words of the review each
+names. When an erasure deletes that review, the whole quote leaves the persona (a kept review's quote and one naming no
+review stay), counted in `erased_evidence.quotes_removed`; a quote's `source_feedback_id` is looked up like a listed
+id, so a persona whose lists do not name that review is reached too. The same quote leaves a persona job's result in
+voc-jobs and every saved revision of the persona (`PERSONA_REVISION#` rows, marked as the persona is). A persona left
+with no quote shows none. Not reached: the quote's words repeated in the persona's other fields, and
+`source_feedback_ids` (a display list of ids, no words).
 
 The reviews are compared as they are stored, under their source's policy, so a quotation is verbatim only in its
 redacted form: one holding an address or a name the redaction removed is not found, and is marked illustrative,

@@ -393,7 +393,8 @@ radar Scan/DeleteItem + the `SETTINGS#radar` version bump, projects: no Scan, Qu
 (`SPECIFIC_ATTRIBUTES` required) and BatchGetItem of `PROJECT_IDS` for `pk` and `sk` only (the registries check), and UpdateItem in two statements
 (`dynamodb:Attributes`): the lineage marks' id lists and `erased_evidence` on the deployment's and one workspace id's
 `PROJECT#*` only (8.00.00, Q6: and a saved revision's `content` and `erased_evidence` on the deployment's and one
-workspace id's `DOCUMENT_VERSIONS#PROJECT#*`, whose Query the walks join), and the de-identification's attributes on the deployment's
+workspace id's `DOCUMENT_VERSIONS#PROJECT#*`, whose Query the walks join; Q7: and a persona's `quotes` on `PROJECT#*`,
+and a persona revision's `persona` in the version partitions), and the de-identification's attributes on the deployment's
 and one workspace id's `PROJECT#*`, `DCOMMENTS#*` and `DOCSHARE#*` only; and
 Query of one workspace id's `PROJECT_IDS`, `PROJECT#*`, `DCOMMENTS#*`, `DOCSHARE_IDS` and `DOCSHARE#*` partitions,
 of the deployment's `PROJECT#*`, `DCOMMENTS#*`, `DOCSHARE#*`, `PROJECT_IDS`, `DOCSHARE_IDS` and
