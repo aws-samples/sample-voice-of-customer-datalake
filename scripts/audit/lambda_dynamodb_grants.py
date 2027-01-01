@@ -14,9 +14,10 @@ HOW: from py_assembly's synthesized templates (the default synth with the gated 
 - every Allow statement of every policy attached to the role (its inline policies, an ``AWS::IAM::Policy`` or
   ``AWS::IAM::ManagedPolicy`` whose ``Roles`` name it, and its ``ManagedPolicyArns``, in any stack): its DynamoDB
   actions, placed on the tables its resources name (by reference, or a ``:table/<name>`` ARN). A resource that places
-  no table (``*``, a glob) grants its actions on every table (``any_table``). Conditions and Denies are not modelled:
-  the manifest says what a role may ever call on a table, never more than IAM allows, so a call it refuses is one
-  production refuses too.
+  no table (``*``, a glob) grants its actions on every table (``any_table``). Conditions and Denies are not modelled,
+  so the manifest is a superset of what IAM allows: a call it refuses is one production refuses too, but a call it
+  lists may still be refused there (a ``dynamodb:LeadingKeys`` or attribute condition, the ``AUDIT#*`` row guard's
+  Deny).
 
 The manifest, ``voc-datalake/lib/stacks/lambda-dynamodb-grants.json``, is written by ``--write`` and pinned against a
 fresh derivation by scripts/audit/test_lambda_dynamodb_grants.py (a grant changed in the stacks without regenerating

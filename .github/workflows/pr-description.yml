@@ -68,10 +68,18 @@ jobs:
           git -C "$out/repo" remote add origin "$SERVER/$REPO.git"
           git -C "$out/repo" fetch -q --no-tags --depth=1 --filter=blob:none origin \
             "+refs/pull/$PR_NUMBER/head:refs/pr/head" "+refs/heads/$BASE_REF:refs/pr/base"
-          # At that cap, the two trees' diff names every file instead (no blobs needed; on a head behind its base it
-          # also names the base's own later changes, a superset the "changed here" checks can only accept more of).
+          # At that cap, the trees' diff names every file instead (no blobs needed), from the PR's fork point (the
+          # merge base GitHub computes), so a file changed only on the base since the fork is never "changed here".
           if [ "$(wc -l < "$out/changed-files.txt")" -ge 3000 ]; then
-            git -C "$out/repo" diff --no-renames --name-only refs/pr/base refs/pr/head > "$out/changed-files.txt"
+            base_sha="$(git -C "$out/repo" rev-parse refs/pr/base)"
+            head_sha="$(git -C "$out/repo" rev-parse refs/pr/head)"
+            fork_point="$(gh api "repos/$REPO/compare/$base_sha...$head_sha" --jq '.merge_base_commit.sha')"
+            if ! [[ "$fork_point" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::could not read the PR's merge base" >&2
+              exit 1
+            fi
+            git -C "$out/repo" fetch -q --no-tags --depth=1 --filter=blob:none origin "$fork_point"
+            git -C "$out/repo" diff --no-renames --name-only "$fork_point" refs/pr/head > "$out/changed-files.txt"
           fi
           git -C "$out/repo" ls-tree -r --name-only refs/pr/head > "$out/head-tree.txt"
           git -C "$out/repo" show refs/pr/head:CHANGELOG.md > "$out/head-changelog.md" 2>/dev/null || rm -f "$out/head-changelog.md"
