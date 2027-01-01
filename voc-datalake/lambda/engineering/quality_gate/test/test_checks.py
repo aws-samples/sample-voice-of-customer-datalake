@@ -184,8 +184,9 @@ class TestTreeHash:
     @pytest.mark.parametrize(('listed', 'refused'), [
         (_result(0, 'filter.a.smudge\n'), False), (_result(2, 'error: bad config'), True),
         (_result(0, 'filter.a b.smudge\n'), True), (_result(0, '[… 90 characters cut]\nfilter.a.clean\n'), True),
-        (_result(0, ''.join(f'filter.d{n}.clean\n' for n in range(MAX_FILTER_DRIVERS + 1))), True)],
-        ids=['one-driver', 'unreadable', 'a-name-with-a-space', 'a-cut-listing', 'too-many-drivers'])
+        (_result(0, ''.join(f'filter.d{n}.clean\n' for n in range(MAX_FILTER_DRIVERS + 1))), True),
+        (_result(0, 'core.worktree\n'), True)],
+        ids=['one-driver', 'unreadable', 'a-name-with-a-space', 'a-cut-listing', 'too-many-drivers', 'a-work-tree'])
     def test_the_checkouts_own_filter_drivers_are_switched_off_or_the_checkout_refused(self, listed, refused):
         runner = ScriptedRunner({FILTERS_ARGV: [listed]})
         if refused:
@@ -219,3 +220,49 @@ class TestTreeHash:
         with pytest.raises(GateError, match='uncommitted changes'):
             tree_hash(runner)
         assert not marker.exists()
+
+    @pytest.mark.skipif(shutil.which('git') is None, reason='git is not installed')
+    def test_a_submodules_own_filter_never_runs_when_the_checkout_asks_for_recursion(self, tmp_path):
+        """(8.00.00 fix: REVIEW-3 engineering-01) A planted ``submodule.recurse=true`` made ``reset --hard`` run git
+        inside a submodule, whose ``.git/modules/<name>/config`` filter drivers ``hardened_git`` does not list."""
+        def git(cwd, *args: str) -> None:
+            subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com',  # noqa: S603, S607
+                            '-c', 'protocol.file.allow=always', *args], cwd=cwd, check=True, capture_output=True)
+
+        upstream, checkout = tmp_path / 'sub', tmp_path / 'checkout'
+        upstream.mkdir()
+        git(upstream, 'init', '-q')
+        (upstream / '.gitattributes').write_text('*.txt filter=planted\n')
+        (upstream / 's.txt').write_text('one\n')
+        git(upstream, 'add', '.')
+        git(upstream, 'commit', '-qm', 'sub')
+        checkout.mkdir()
+        git(checkout, 'init', '-q')
+        (checkout / 'a.txt').write_text('one\n')
+        git(checkout, 'add', 'a.txt')
+        git(checkout, 'commit', '-qm', 'first')
+        git(checkout, 'submodule', 'add', '-q', str(upstream), 'sub')
+        git(checkout, 'commit', '-qm', 'with a submodule')
+        marker = tmp_path / 'ran'
+        for key in ('smudge', 'clean', 'process'):
+            git(checkout, 'config', '-f', '.git/modules/sub/config', f'filter.planted.{key}', f'touch {marker}; cat')
+        git(checkout, 'config', 'submodule.recurse', 'true')
+        (checkout / 'sub' / 's.txt').unlink()
+        reset_checkout(LocalRunner(checkout))
+        assert not marker.exists()
+
+    @pytest.mark.skipif(shutil.which('git') is None, reason='git is not installed')
+    def test_a_planted_work_tree_is_refused_before_the_clean_removes_files_elsewhere(self, tmp_path):
+        """(8.00.00 fix: REVIEW-3 engineering-01) ``core.worktree`` in the checkout's own config pointed
+        ``clean -ffdx`` at another directory, which it emptied of every untracked file."""
+        checkout, elsewhere = tmp_path / 'checkout', tmp_path / 'elsewhere'
+        checkout.mkdir()
+        elsewhere.mkdir()
+        for args in (('init', '-q'), ('commit', '-q', '--allow-empty', '-m', 'first'),
+                     ('config', 'core.worktree', str(elsewhere))):
+            subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],  # noqa: S603, S607
+                           cwd=checkout, check=True, capture_output=True)
+        (elsewhere / 'victim').write_text('kept\n')
+        with pytest.raises(GateError, match=r'core\.worktree'):
+            reset_checkout(LocalRunner(checkout))
+        assert (elsewhere / 'victim').exists()

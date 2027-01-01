@@ -31,14 +31,17 @@ _HASH = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?\Z')
 VERSION_TIMEOUT_S = 60
 VERSION_CHARS = 200
 GIT_TIMEOUT_S = 600
-#: Every git command the gate runs: no hooks, file-system monitor, pager, external diff or config but its own
-#: (system and global config dropped); the checkout's own ``.git/config`` is still read, so its filter drivers are
-#: switched off per command (``hardened_git``), and nothing the repository's code planted there runs through it.
+#: Every git command the gate runs: no hooks, file-system monitor, pager, external diff, submodule recursion or
+#: config but its own (system and global config dropped); the checkout's own ``.git/config`` is still read, so its
+#: filter drivers are switched off per command (``hardened_git``), and nothing the repository's code planted there
+#: runs through it. With recursion off no command runs git inside a submodule, where ``.git/modules/<name>/config``
+#: names drivers of its own (a planted ``submodule.recurse=true`` made ``reset --hard`` do that).
 GIT = ('git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.pager=cat',
-       '-c', 'diff.external=', '--no-pager')
+       '-c', 'diff.external=', '-c', 'submodule.recurse=false', '--no-pager')
 GIT_ENV = {'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_OPTIONAL_LOCKS': '0'}
-#: The checkout's own config's filter keys (``filter.<driver>.<key>``, a driver name may hold dots).
-FILTERS_ARGV = (*GIT, 'config', '--name-only', '--includes', '--get-regexp', r'^filter\.')
+#: The checkout's own config's filter keys (``filter.<driver>.<key>``, a driver name may hold dots) and its
+#: ``core.worktree``, which would point ``clean -ffdx`` at another directory (a checkout naming one is refused).
+FILTERS_ARGV = (*GIT, 'config', '--name-only', '--includes', '--get-regexp', r'^(filter\.|core\.worktree$)')
 _FILTER_KEY = re.compile(r'filter\.(?P<driver>[^\s=]+)\.[a-z]+\Z')
 #: The filter drivers a checkout's config may name; past it (or a key git could not take back as ``-c``) it is
 #: refused, as is a listing cut to its tail.
@@ -147,11 +150,14 @@ def tool_versions(tools: tuple[Tool, ...], runner: CommandRunner) -> dict[str, s
 def hardened_git(git_runner: CommandRunner) -> tuple[str, ...]:
     """``GIT`` with every filter driver the checkout's own config names switched off (its smudge, clean and process
     commands empty, not required): a ``.gitattributes`` line naming it then runs nothing during a reset or a status.
-    ``GateError`` when the config cannot be read, or names drivers this cannot switch off."""
+    ``GateError`` when the config cannot be read, names drivers this cannot switch off, or names a ``core.worktree``
+    (a reset and a clean of the checkout must act on the checkout)."""
     listed = git_runner.run(FILTERS_ARGV, timeout_s=VERSION_TIMEOUT_S, env=GIT_ENV)
     lines = listed.output.split()
     if listed.exit_code not in (0, 1) or (listed.exit_code == 1 and lines):   # (1: no filter key at all)
         raise GateError(f'git config could not be read: {listed.output.strip()[:200]}')
+    if 'core.worktree' in lines:
+        raise GateError("the checkout's own git config names a work tree elsewhere (core.worktree)")
     matches = [_FILTER_KEY.fullmatch(line) for line in lines]
     drivers = sorted({match.group('driver') for match in matches if match is not None})
     if None in matches or len(drivers) > MAX_FILTER_DRIVERS:
