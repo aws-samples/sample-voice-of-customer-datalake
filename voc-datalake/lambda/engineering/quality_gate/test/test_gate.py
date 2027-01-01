@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from engineering.quality_gate.checks import GIT
+from engineering.quality_gate.checks import FILTERS_ARGV, GIT
 from engineering.quality_gate.gate import (
     DEFAULT_REVIEWERS,
     GateConfig,
@@ -144,7 +144,8 @@ class TestGo:
         setup = check('npm ci', ('npm', 'ci'), kind='setup')
         model = RecordedModel(_replies([CLEAN, CLEAN], quality=[BUG, CLEAN]))
         _gate(model, runner=runner, reviser=ScriptedReviser([FIXED]), round_plan=one_check_plan(setup, check())).run()
-        ran = [c.argv for c in runner.calls if c.argv[-1] != 'HEAD^{tree}' and 'status' not in c.argv]
+        ran = [c.argv for c in runner.calls
+               if c.argv[-1] != 'HEAD^{tree}' and 'status' not in c.argv and c.argv != FILTERS_ARGV]
         assert ran == [reset, clean, ('npm', 'ci'), ('make', 'test'), reset, clean, ('npm', 'ci'), ('make', 'test')]
         assert [c.network for c in runner.calls if c.argv == ('npm', 'ci')] == [True, True]
 

@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from engineering.quality_gate.checks import GIT
+from engineering.quality_gate.checks import FILTERS_ARGV, GIT
 from engineering.quality_gate.gate import Revision
 from engineering.quality_gate.models import ModelRequest
 from engineering.quality_gate.packs import GatePlan, PlannedCheck, RepoView, default_packs_dir
@@ -19,6 +19,8 @@ FIXTURES = PACKS_DIR / 'test' / 'fixtures'
 TREE = 'a' * 40
 TREE_ARGV = (*GIT, 'rev-parse', '--verify', 'HEAD^{tree}')
 STATUS_ARGV = (*GIT, 'status', '--porcelain', '--untracked-files=no', '--ignore-submodules')
+#: A checkout whose own config names no filter driver: git config's exit 1, nothing listed.
+NO_FILTERS = CommandResult(exit_code=1, output='', duration_s=0.0)
 OK = CommandResult(exit_code=0, output='ok', duration_s=0.1)
 
 
@@ -44,7 +46,8 @@ class ScriptedRunner:
             network: bool = False, expect: str = '') -> CommandResult:
         key = tuple(argv)
         self.calls.append(Call(key, cwd, timeout_s, env, network, expect))
-        clean = {TREE_ARGV: [CommandResult(0, f'{TREE}\n', 0.0)], STATUS_ARGV: [CommandResult(0, '', 0.0)]}
+        clean = {TREE_ARGV: [CommandResult(0, f'{TREE}\n', 0.0)], STATUS_ARGV: [CommandResult(0, '', 0.0)],
+                 FILTERS_ARGV: [NO_FILTERS]}
         answers = {**clean, **self.script}.get(key)
         if not answers:
             return OK

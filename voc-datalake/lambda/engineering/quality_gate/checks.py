@@ -31,11 +31,18 @@ _HASH = re.compile(r'[0-9a-f]{40}(?:[0-9a-f]{24})?\Z')
 VERSION_TIMEOUT_S = 60
 VERSION_CHARS = 200
 GIT_TIMEOUT_S = 600
-#: Every git command the gate runs: no hooks, file-system monitor, pager, external diff or config but its own,
-#: so nothing the repository's code planted runs through it.
+#: Every git command the gate runs: no hooks, file-system monitor, pager, external diff or config but its own
+#: (system and global config dropped); the checkout's own ``.git/config`` is still read, so its filter drivers are
+#: switched off per command (``hardened_git``), and nothing the repository's code planted there runs through it.
 GIT = ('git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.pager=cat',
        '-c', 'diff.external=', '--no-pager')
 GIT_ENV = {'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_OPTIONAL_LOCKS': '0'}
+#: The checkout's own config's filter keys (``filter.<driver>.<key>``, a driver name may hold dots).
+FILTERS_ARGV = (*GIT, 'config', '--name-only', '--includes', '--get-regexp', r'^filter\.')
+_FILTER_KEY = re.compile(r'filter\.(?P<driver>[^\s=]+)\.[a-z]+\Z')
+#: The filter drivers a checkout's config may name; past it (or a key git could not take back as ``-c``) it is
+#: refused, as is a listing cut to its tail.
+MAX_FILTER_DRIVERS = 20
 
 
 class GateError(RuntimeError):
@@ -137,6 +144,23 @@ def tool_versions(tools: tuple[Tool, ...], runner: CommandRunner) -> dict[str, s
     return versions
 
 
+def hardened_git(git_runner: CommandRunner) -> tuple[str, ...]:
+    """``GIT`` with every filter driver the checkout's own config names switched off (its smudge, clean and process
+    commands empty, not required): a ``.gitattributes`` line naming it then runs nothing during a reset or a status.
+    ``GateError`` when the config cannot be read, or names drivers this cannot switch off."""
+    listed = git_runner.run(FILTERS_ARGV, timeout_s=VERSION_TIMEOUT_S, env=GIT_ENV)
+    lines = listed.output.split()
+    if listed.exit_code not in (0, 1) or (listed.exit_code == 1 and lines):   # (1: no filter key at all)
+        raise GateError(f'git config could not be read: {listed.output.strip()[:200]}')
+    matches = [_FILTER_KEY.fullmatch(line) for line in lines]
+    drivers = sorted({match.group('driver') for match in matches if match is not None})
+    if None in matches or len(drivers) > MAX_FILTER_DRIVERS:
+        raise GateError("the checkout's own git config names filter drivers the gate cannot switch off")
+    off = [arg for driver in drivers for key in ('smudge=', 'clean=', 'process=', 'required=false')
+           for arg in ('-c', f'filter.{driver}.{key}')]
+    return (*GIT, *off)
+
+
 def reset_checkout(git_runner: CommandRunner) -> None:
     """Put the checkout back to HEAD exactly, removing every file the last round's checks wrote.
 
@@ -144,8 +168,9 @@ def reset_checkout(git_runner: CommandRunner) -> None:
     .npmrc, a changed lock file) reaches the one step that has network. The flows commit before the gate, so
     nothing of theirs is lost.
     """
+    git = hardened_git(git_runner)
     for args in (('reset', '--hard', '--quiet', 'HEAD'), ('clean', '-ffdxq')):
-        result = git_runner.run([*GIT, *args], timeout_s=GIT_TIMEOUT_S, env=GIT_ENV)
+        result = git_runner.run([*git, *args], timeout_s=GIT_TIMEOUT_S, env=GIT_ENV)
         if result.exit_code != 0:
             raise GateError(f'git {args[0]} failed: {result.output.strip()[:200]}')
 
@@ -161,8 +186,8 @@ def tree_hash(git_runner: CommandRunner) -> str:
     tree = result.output.strip()
     if result.exit_code != 0 or not _HASH.match(tree):
         raise GateError(f'the checkout has no committed tree: {tree[:200]}')
-    status = git_runner.run([*GIT, 'status', '--porcelain', '--untracked-files=no', '--ignore-submodules'],
-                            timeout_s=VERSION_TIMEOUT_S, env=GIT_ENV)
+    status = git_runner.run([*hardened_git(git_runner), 'status', '--porcelain', '--untracked-files=no',
+                             '--ignore-submodules'], timeout_s=VERSION_TIMEOUT_S, env=GIT_ENV)
     if status.exit_code != 0 or status.output.strip():
         raise GateError(f'the checkout has uncommitted changes, so HEAD is not the tree that was checked: '
                         f'{status.output.strip()[:200]}')

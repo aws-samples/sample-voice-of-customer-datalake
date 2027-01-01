@@ -7,9 +7,12 @@ import subprocess
 import pytest
 
 from engineering.quality_gate.checks import (
+    FILTERS_ARGV,
     GIT,
     GIT_ENV,
+    MAX_FILTER_DRIVERS,
     GateError,
+    hardened_git,
     judge,
     reset_checkout,
     run_plan,
@@ -144,7 +147,8 @@ class TestTreeHash:
     def test_reset_puts_the_checkout_back_to_head_as_the_agent(self):
         runner = ScriptedRunner()
         reset_checkout(runner)
-        assert [c.argv[len(GIT):] for c in runner.calls] == [('reset', '--hard', '--quiet', 'HEAD'), ('clean', '-ffdxq')]
+        assert [c.argv[len(GIT):] for c in runner.calls] == [
+            FILTERS_ARGV[len(GIT):], ('reset', '--hard', '--quiet', 'HEAD'), ('clean', '-ffdxq')]
         assert all(c.env == GIT_ENV for c in runner.calls)
         with pytest.raises(GateError, match='git clean failed: busy'):
             reset_checkout(ScriptedRunner({(*GIT, 'clean', '-ffdxq'): [_result(1, 'busy')]}))
@@ -176,3 +180,42 @@ class TestTreeHash:
         assert (tmp_path / 'a.txt').read_text() == 'one\n'
         assert not (tmp_path / 'planted.npmrc').exists()
         assert tree_hash(runner) == git('rev-parse', 'HEAD^{tree}')
+
+    @pytest.mark.parametrize(('listed', 'refused'), [
+        (_result(0, 'filter.a.smudge\n'), False), (_result(2, 'error: bad config'), True),
+        (_result(0, 'filter.a b.smudge\n'), True), (_result(0, '[… 90 characters cut]\nfilter.a.clean\n'), True),
+        (_result(0, ''.join(f'filter.d{n}.clean\n' for n in range(MAX_FILTER_DRIVERS + 1))), True)],
+        ids=['one-driver', 'unreadable', 'a-name-with-a-space', 'a-cut-listing', 'too-many-drivers'])
+    def test_the_checkouts_own_filter_drivers_are_switched_off_or_the_checkout_refused(self, listed, refused):
+        runner = ScriptedRunner({FILTERS_ARGV: [listed]})
+        if refused:
+            with pytest.raises(GateError):
+                hardened_git(runner)
+            return
+        assert hardened_git(runner) == (*GIT, '-c', 'filter.a.smudge=', '-c', 'filter.a.clean=',
+                                        '-c', 'filter.a.process=', '-c', 'filter.a.required=false')
+
+    @pytest.mark.skipif(shutil.which('git') is None, reason='git is not installed')
+    def test_a_filter_the_repositorys_code_planted_in_git_config_never_runs(self, tmp_path):
+        """(8.00.00 fix: engineering-11) The checkout's own ``.git/config`` is read by every git command: a filter
+        driver planted there, named by a ``.gitattributes`` line, ran during the reset and the status."""
+        def git(*args: str) -> None:
+            subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],  # noqa: S603, S607
+                           cwd=tmp_path, check=True, capture_output=True)
+
+        git('init', '-q')
+        (tmp_path / '.gitattributes').write_text('*.txt filter=planted\n')
+        (tmp_path / 'a.txt').write_text('one\n')
+        git('add', '.')
+        git('commit', '-qm', 'first')
+        marker = tmp_path.parent / f'{tmp_path.name}-ran'
+        for key in ('smudge', 'clean', 'process'):
+            git('config', f'filter.planted.{key}', f'touch {marker}; cat')
+        git('config', 'filter.planted.required', 'true')
+        (tmp_path / 'a.txt').unlink()
+        runner = LocalRunner(tmp_path)
+        reset_checkout(runner)
+        (tmp_path / 'a.txt').write_text('two\n')   # (a change the status reads through the file's filter)
+        with pytest.raises(GateError, match='uncommitted changes'):
+            tree_hash(runner)
+        assert not marker.exists()
