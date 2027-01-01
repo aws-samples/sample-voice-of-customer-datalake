@@ -18,6 +18,7 @@ import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/
 import { stubLocationAssign } from '@test/location'
 import { appConnection, githubApp } from '@test/githubAppFixtures'
 import { ApiError } from '../../lib/errors'
+import { publicRepositoriesKeys } from '../../api/publicRepositoriesApi'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
@@ -53,9 +54,10 @@ const live = (spdx: string | null) => () => ({ repositories: [result('open-tools
   licence: spdx === null ? null : { spdx, name: spdx } })] })
 const LIVE = 'GET /agents/engineering/public-repositories?q=open-tools%2Flint-kit'
 
-function renderConnections(routes: Record<string, RouteHandler> = {}, connections: unknown[] = [], apps: unknown[] = [githubApp()]) {
+function renderConnections(routes: Record<string, RouteHandler> = {}, connections: unknown[] = [], apps: unknown[] = [githubApp()],
+  client = createTestQueryClient()) {
   routeFetchApi({ [LIST]: () => ({ connections, limit: 20 }), [APPS]: () => ({ apps, limit: 5 }), ...routes }, { missStatus: 500 })
-  renderWithQueryClient(<TestRouter><EngineeringConnections /></TestRouter>, createTestQueryClient())
+  renderWithQueryClient(<TestRouter><EngineeringConnections /></TestRouter>, client)
 }
 
 async function search(text = 'lint') {
@@ -90,6 +92,24 @@ describe('Add a public repository', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Connect read-only open-tools/lint-kit' }))
     await waitFor(() => { expect(sentFetchApiBody('/agents/engineering/public-connections', 'POST')).toStrictEqual({ repository: 'open-tools/lint-kit' }) })
     expect(await screen.findByText('open-tools/lint-kit is connected read-only.')).toBeInTheDocument()
+  })
+
+  it('refreshes an earlier search too when the person searched again while the connect ran (frontend-14)', async () => {
+    const client = createTestQueryClient({ gcTime: 60_000 })
+    const gate: { open: (answer: unknown) => void } = { open: () => {} }
+    const connected = new Promise<unknown>((resolve) => { gate.open = resolve })
+    renderConnections({
+      [SEARCH]: () => ({ repositories: [result('open-tools/lint-kit')], query: 'lint' }),
+      'GET /agents/engineering/public-repositories?q=notes': () => ({ repositories: [], query: 'notes' }),
+      [CONNECT]: () => connected,
+    }, [], [githubApp()], client)
+    const picker = await search()
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect read-only open-tools/lint-kit' }))
+    await userEvent.clear(picker.getByLabelText('Repository'))
+    await search('notes')
+    gate.open({ connection: publicRead(), created: true, issues: null })
+    expect(await screen.findByText('open-tools/lint-kit is connected read-only.')).toBeInTheDocument()
+    expect(client.getQueryState(publicRepositoriesKeys.search('lint'))?.isInvalidated).toBe(true)
   })
 
   it('offers no Connect for a repository already connected, and says a refusal in the server\'s words', async () => {

@@ -155,7 +155,8 @@ export function PublicRepositoryPicker({ full, onNotice, searchRef }: Readonly<{
     onSuccess: ({ connection }) => {
       void queryClient.invalidateQueries({ queryKey: engineeringConnectionsKeys.list() })
       void queryClient.invalidateQueries({ queryKey: issuesSourceKeys.view() })
-      void queryClient.invalidateQueries({ queryKey: publicRepositoriesKeys.search(query) })
+      // Every search, not only the one shown now: the person may have searched again while the connect ran.
+      void queryClient.invalidateQueries({ queryKey: publicRepositoriesKeys.all() })
       onNotice(t('connections.public.connectedNotice', { repository: connection.repository }))
     },
   })

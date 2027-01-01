@@ -71,7 +71,11 @@ function parseConnected(raw: unknown): ConnectedPublic {
 const SEARCH_PATH = '/agents/engineering/public-repositories'
 const CONNECT_PATH = '/agents/engineering/public-connections'
 
-export const publicRepositoriesKeys = { search: (query: string) => ['engineering-public-repositories', query] as const }
+/** `all`: every search's results (a connect refreshes them all: any of them may list the repository just connected). */
+export const publicRepositoriesKeys = {
+  all: () => ['engineering-public-repositories'] as const,
+  search: (query: string) => [...publicRepositoriesKeys.all(), query] as const,
+}
 
 export const publicRepositoriesApi = {
   /** The public repositories GitHub finds for `query` (trimmed, at most `MAX_QUERY_CHARS`). */
