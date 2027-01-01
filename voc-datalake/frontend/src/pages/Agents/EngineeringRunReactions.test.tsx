@@ -65,6 +65,17 @@ describe('the run monitor\'s reactions on the host', () => {
     expect(screen.getByText(/by the schedule/)).toBeInTheDocument()
   })
 
+  it('keeps two bodies one author left at the same second apart (no duplicate list key)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const same = { kind: 'comment', state: '', author: 'sam-collaborator', at: '2026-11-11T16:00:00Z' }
+    renderPanel(reactions({ items: [{ ...same, body: 'First.' }, { ...same, body: 'Second.' }] }))
+    const items = screen.getByRole('list', { name: 'Reactions, newest first' })
+    expect(within(items).getAllByRole('listitem')).toHaveLength(2)
+    const keyWarnings = errors.mock.calls.filter((call) => call.some((part) => String(part).includes('same key')))
+    errors.mockRestore()
+    expect(keyWarnings).toStrictEqual([])
+  })
+
   it('lists each reviewer\'s latest state', () => {
     renderPanel(reactions())
     const reviewers = screen.getByRole('list', { name: 'Each reviewer\'s latest review' })

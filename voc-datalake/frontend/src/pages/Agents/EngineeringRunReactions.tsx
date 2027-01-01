@@ -139,7 +139,9 @@ export function EngineeringRunReactions({ runId, status, reactions, isAdmin }: R
           <Reviewers reactions={reactions} />
           {reactions.items.length > 0 && (
             <ul className="space-y-2" aria-label={t('engineeringRun.reactions.items')}>
-              {reactions.items.map((item) => <Item key={`${item.at}-${item.kind}-${item.author}`} item={item} />)}
+              {/* One author may leave two bodies at the same second: the position keeps each key apart (a read list,
+                  never reordered in place). */}
+              {reactions.items.map((item, index) => <Item key={`${index}-${item.at}-${item.kind}-${item.author}`} item={item} />)}
             </ul>
           )}
         </>

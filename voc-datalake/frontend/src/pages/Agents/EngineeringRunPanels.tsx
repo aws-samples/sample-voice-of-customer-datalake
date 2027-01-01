@@ -58,8 +58,9 @@ function TaskItem({ task }: Readonly<{ task: EngineeringTask }>) {
         <details className="text-[12px]">
           <summary className="cursor-pointer text-muted">{t('engineeringRun.task.history', { n: task.history.length })}</summary>
           <ol className="mt-1 space-y-0.5">
-            {task.history.map((move) => (
-              <li key={`${move.at}-${move.state}`} className="break-words">
+            {/* A task may move to one state twice in a second: the position keeps each key apart (the history only grows). */}
+            {task.history.map((move, index) => (
+              <li key={`${index}-${move.at}-${move.state}`} className="break-words">
                 {t('engineeringRun.task.move', {
                   state: t(`engineeringRun.states.${move.state}`, { defaultValue: move.state }), by: move.by,
                   when: formatDateTime(move.at, i18n.language, '—'), attempt: move.attempt,
