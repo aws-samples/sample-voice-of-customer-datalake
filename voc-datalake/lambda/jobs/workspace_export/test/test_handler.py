@@ -672,8 +672,9 @@ def test_too_many_hand_overs_fail_the_job(world):
 def test_a_hand_over_whose_run_state_cannot_be_read_fails_the_job_cleanly(world, broken, message):
     """A run state whose checked fields (handler.py ``RunState.from_event``) have the wrong shape fails the job at
     once: the row ``failed``, the upload the state names aborted, the lock released and the starter notified; never a
-    row left running until its lock goes stale."""
+    row left running until its lock goes stale. (REVIEW-3 workspace-01) The work objects it names go too."""
     following = _handed_over(world)
+    assert [key for key in world.s3.objects if '/work/' in key]  # generation 0 left its work objects
     with pytest.raises(ValueError, match=message):
         handler.RunState.from_event({'run': {**following['run'], **broken}}, SCOPE)
     upload_id = following['run']['upload_id']
@@ -683,6 +684,7 @@ def test_a_hand_over_whose_run_state_cannot_be_read_fails_the_job_cleanly(world,
     row = _row(world)
     assert (row['status'], row['error']) == ('failed', handler.MALFORMED_RUN)
     assert world.s3.aborted == [upload_id]
+    assert [key for key in world.s3.objects if '/work/' in key] == []
     assert 'released_at' in _lock(world)
     world.notify.assert_called_once_with('sub-ada', EXPORT_ID, 'failed', job_type='workspace_export')
 

@@ -901,11 +901,14 @@ class ExportRun:
         """End the job ``failed`` for an event no generation can be claimed from (``_fail_malformed``), only while
         the row still waits for ``generation`` (shared/export_jobs.py ``fail_awaited``: the condition is in the
         write). Written first, so a claim that lands meanwhile keeps its run, its upload and its lock; then the
-        upload aborted, the lock released and the starter notified, as any failure does."""
+        upload aborted, the lock released, the starter notified and the work objects the event still names deleted,
+        as any failure does (REVIEW-3 workspace-01: they stayed until their tag expired them)."""
         if not export_jobs.fail_awaited(self.jobs, self.export_id, generation, {'error': error}):
             return {'status': 'not_claimed', 'export_id': self.export_id}
         self._abort()
-        return self._after_finish(export_jobs.EXPORT_FAILED, written=True)
+        outcome = self._after_finish(export_jobs.EXPORT_FAILED, written=True)
+        self._delete_work_objects(None)
+        return outcome
 
     def _finish(self, status: str, fields: Mapping[str, Any]) -> dict[str, Any]:
         written = export_jobs.finish_job(self.jobs, self.export_id, status, fields)
@@ -943,6 +946,17 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
     return export.execute()
 
 
+def _named_work(carried: Mapping[str, Any], generation: int) -> tuple[list[int], int | None]:
+    """The work objects a malformed run state names, for its failure to delete: its central-directory generations
+    and its tail when both read as counts, else every generation before ``generation`` (at most ``MAX_GENERATIONS``,
+    each a delete of a key that may be gone already)."""
+    tail, written = carried.get('tail_generation'), carried.get('cd_generations')
+    if (tail is None or is_count(tail)) and isinstance(written, list) and all(is_count(g) for g in written):
+        return [g for g in written if is_count(g)], tail if is_count(tail) else None
+    every = list(range(min(generation, MAX_GENERATIONS)))
+    return every, every[-1] if every else None
+
+
 def _fail_malformed(scope: WorkspaceScope, export_id: str, jobs: WorkspaceTable, event: Mapping[str, Any],
                     context: Any, error: Exception) -> dict[str, Any]:
     """An event whose run state cannot be read: no generation can be claimed from it, and left alone its row would
@@ -950,7 +964,8 @@ def _fail_malformed(scope: WorkspaceScope, export_id: str, jobs: WorkspaceTable,
     (shared/export_jobs.py ``awaits_generation``, beside the claim's own conditions, read first), the job ends
     ``failed`` by a write that carries the same condition (``ExportRun.fail_awaited``), so a claim that lands between
     the read and the write keeps its run; then the upload the state names is aborted when it names one, the lock
-    released and the starter notified. Any other event changes nothing."""
+    released, the starter notified and the work objects it names (each generation a count) deleted. Any other event
+    changes nothing."""
     logger.error('Workspace export run state could not be read',
                  extra={'export_id': export_id, 'error_type': type(error).__name__})
     carried = event.get('run')
@@ -965,7 +980,9 @@ def _fail_malformed(scope: WorkspaceScope, export_id: str, jobs: WorkspaceTable,
         # generation named): nothing is written, as for any event the claim refuses.
         return {'status': 'not_claimed', 'export_id': export_id}
     upload_id = carried.get('upload_id')
-    run = RunState(upload_id=upload_id if isinstance(upload_id, str) else '')
+    written, tail = _named_work(carried, generation)
+    run = RunState(upload_id=upload_id if isinstance(upload_id, str) else '', cd_generations=written,
+                   tail_generation=tail)
     message = str(error) if isinstance(error, OldEngineeringCheckpoint) else MALFORMED_RUN
     return ExportRun(scope, export_id, dict(found), run, event, context).fail_awaited(generation, message)
 
