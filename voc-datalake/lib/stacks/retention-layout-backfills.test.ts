@@ -13,7 +13,9 @@ import { MANAGED_POLICIES_PER_ROLE, managedPoliciesPerRole } from '../test-suppo
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
-import { AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION, PLAN_META_SCAN_ATTRIBUTES } from './retention-layout-backfills';
+import {
+  AGENT_REGISTRY_PARTITION, DEPLOYMENT_PLANS_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION, PLAN_META_SCAN_ATTRIBUTES,
+} from './retention-layout-backfills';
 
 let engineering: Template;
 let plain: Template;
@@ -55,7 +57,7 @@ describe('voc-retention\'s layout backfills (G113)', () => {
     }
   });
 
-  it('puts in voc-agents only a workspace\'s agents registry and the marks\' partition (and a plan\'s journal event), from its own inline policy', () => {
+  it('puts in voc-agents only a workspace\'s agents registry, the deployment\'s plans registry and the marks\' partition (and a plan\'s journal event), from its own inline policy', () => {
     for (const template of [engineering, plain]) {
       // (8.00.00, review retention-04 #2) beside a declined plan step's journal event, on a plan's own partitions
       // (retention-plan-steps.test.ts)
@@ -64,11 +66,13 @@ describe('voc-retention\'s layout backfills (G113)', () => {
         .toStrictEqual([true, true]);
       const leading = puts.map(({ statement }) => JSON.stringify(statement));
       expect(leading.filter((text) => text.includes(JSON.stringify({
-        'dynamodb:LeadingKeys': [AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION] })))).toHaveLength(1);
+        'dynamodb:LeadingKeys': [AGENT_REGISTRY_PARTITION, DEPLOYMENT_PLANS_REGISTRY_PARTITION,
+          LAYOUT_BACKFILL_MARK_PARTITION] })))).toHaveLength(1);
       expect(leading.filter((text) => text.includes(JSON.stringify({
         'dynamodb:LeadingKeys': ['PLAN#*', 'WS#ws_??????????????????????????#PLAN#*'] })))).toHaveLength(1);
-      expect([AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION]).toStrictEqual([
-        'WS#ws_??????????????????????????#AGENT_REGISTRY', 'PLAN#registry_backfill']);
+      expect([AGENT_REGISTRY_PARTITION, DEPLOYMENT_PLANS_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION])
+        .toStrictEqual(['WS#ws_??????????????????????????#AGENT_REGISTRY', 'PLAN#deployment_registry',
+          'PLAN#registry_backfill']);
     }
   });
 

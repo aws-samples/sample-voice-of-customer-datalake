@@ -19,7 +19,7 @@ from shared import plans_store as ps
 from shared.metric_keys import WORKSPACE_COUNTER_ATTRIBUTE
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.test.moto_tables import create_table_with_gsi1
-from shared.test.plan_fixture_plans import legacy_workspace_plan
+from shared.test.plan_fixture_plans import fixture_plan, legacy_workspace_plan
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 AGENTS_TABLE: Final = 'test-agents-layout'
@@ -70,15 +70,16 @@ class TestOrderAndMarks:
 
         with patch.object(lb, 'step', spy):
             _run(tables, T0)
-        assert lb.STEPS == ('ws_counter', 'plans_registry', 'deployment_counters')
-        assert order[:3] == list(lb.STEPS)
+        assert lb.STEPS == ('ws_counter', 'plans_registry', 'deployment_counters', 'deployment_plans')
+        assert order[:4] == list(lb.STEPS)
         assert order.index('plans_registry') > max(i for i, name in enumerate(order) if name == 'ws_counter')
 
     def test_the_first_pass_fixes_the_old_rows_and_marks_nothing(self, tables):
         tables['aggregates'].put_item(Item=COUNTER)
         plan_id = _old_plan(tables)
         result, _reinvoke = _run(tables, T0)
-        assert result == {'status': 'completed', 'pending': ['ws_counter', 'plans_registry', 'deployment_counters']}
+        assert result == {'status': 'completed', 'pending': ['ws_counter', 'plans_registry', 'deployment_counters',
+                                                             'deployment_plans']}
         assert _counter(tables)[WORKSPACE_COUNTER_ATTRIBUTE] == f'WS#{WS}#COUNTERS'
         assert _registry(tables) == [f'PLAN#{plan_id}']
         assert not ps.backfill_done(tables['agents'])
@@ -132,13 +133,39 @@ class TestOrderAndMarks:
         assert reinvoke.call_args.args[0] == {'mode': lb.MODE, lb.GENERATION: 1}
 
 
+class TestTheDeploymentsPlans:
+    """(8.00.00, review retention-04 residual) A deployment plan approved before the deployment's plans registry is
+    listed there, so the deployment's erasure by email reaches it (plan_approvers.py)."""
+
+    def _deployment_registry(self, tables: dict[str, Any]) -> list[str]:
+        rows = tables['agents'].query(KeyConditionExpression='pk = :p',
+                                      ExpressionAttributeValues={':p': ps.DEPLOYMENT_REGISTRY_PK})['Items']
+        return [str(row['sk']) for row in rows]
+
+    def test_an_older_deployment_plan_is_listed_and_a_workspace_plan_is_not(self, tables):
+        listed = ps.create_plan(tables['agents'], fixture_plan(), approver=ps.Approver(sub='sub-bo', username='bo'),
+                                conversation_id=None, now=T0)['plan_id']
+        older = ps.create_plan(tables['agents'], fixture_plan(), approver=ps.Approver(sub='sub-bo', username='bo'),
+                               conversation_id=None, now=T0)['plan_id']
+        tables['agents'].delete_item(Key=ps.deployment_registry_key(older))
+        _old_plan(tables)
+        assert self._deployment_registry(tables) == [f'PLAN#{listed}']
+
+        _run(tables, T0)
+
+        assert sorted(self._deployment_registry(tables)) == sorted([f'PLAN#{listed}', f'PLAN#{older}'])
+        assert lb.progress(tables['aggregates'], lb.STEP_DEPLOYMENT_PLANS)[lb.FIXED] == 1
+        _run(tables, T0 + lb.SETTLE)
+        assert tables['agents'].get_item(Key=dict(ps.DEPLOYMENT_PLANS_BACKFILL_MARK)).get('Item') is not None
+
+
 class TestABornDeployment:
     def test_its_plans_mark_with_born_stands_for_the_counters_mark(self, tables):
         tables['agents'].put_item(Item={**ps.BACKFILL_MARK, 'by': 'deployment', ps.BORN_FIELD: True})
         assert ps.counters_backfill_done(tables['agents']) is True
         assert ps.deployment_counters_backfill_done(tables['agents']) is True
         # The steps still run once on a born deployment (they find nothing to fix), and then mark themselves.
-        assert lb.pending(tables['agents']) == ['ws_counter', 'deployment_counters']
+        assert lb.pending(tables['agents']) == ['ws_counter', 'deployment_counters', 'deployment_plans']
 
     def test_a_plans_mark_without_born_does_not(self, tables):
         tables['agents'].put_item(Item={**ps.BACKFILL_MARK, 'by': 'operator'})

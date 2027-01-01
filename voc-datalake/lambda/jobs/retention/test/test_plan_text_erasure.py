@@ -7,7 +7,8 @@ End to end in moto, as test_plan_approver_erasure.py:
   steps' titles, outputs and errors and its journal's lines, each replaced by ``[removed]``, the text around it and
   every other address kept; each row changed counted once in ``free_text_redacted``; a rerun changes nothing;
 - a workspace's erasure reaches every plan its registry lists, whoever approved it, its approver kept;
-- a deployment-scope plan someone else approved keeps its text (no listing names every plan: the stated limit);
+- (8.00.00, review retention-04 residual) a deployment plan someone else approved is reached through the deployment's
+  plans registry; one approved before that registry keeps its text until the layout backfill lists it;
 - a row that changed after it was read is read again and rewritten from its new value;
 - the requests are the ones IAM grants (lib/stacks/retention-people-fields.ts ``PLAN_TEXT_ATTRIBUTES``,
   ``PLAN_WRITE_ATTRIBUTES``).
@@ -122,10 +123,26 @@ class TestOtherPeoplesPlans:
         assert not _holds_address(rows)
         assert rows['META']['approver_sub'] == blake
 
-    def test_a_deployment_plan_someone_else_approved_keeps_its_text(self, aws, pool, agents, worker_context):
+    def test_a_deployment_plan_someone_else_approved_is_reached_through_the_deployments_registry(
+            self, aws, pool, agents, worker_context):
+        """Before 8.00.00's review fix (retention-04 residual) no listing named it, and it kept the address."""
         _account(pool, ADDRESS, username=USERNAME)
         blake = _account(pool, OTHER_ADDRESS, username='blake')
         plan_id = _plan(agents, blake, 'blake')
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        rows = _rows(agents, plan_id)
+        assert not _holds_address(rows)
+        assert rows['META']['approver_sub'] == blake
+        assert _job(aws)[FREE_TEXT_COUNTER] == 3
+
+    def test_one_approved_before_the_registry_keeps_its_text_until_the_backfill_lists_it(
+            self, aws, pool, agents, worker_context):
+        _account(pool, ADDRESS, username=USERNAME)
+        blake = _account(pool, OTHER_ADDRESS, username='blake')
+        plan_id = _plan(agents, blake, 'blake')
+        agents.delete_item(Key=plans_store.deployment_registry_key(plan_id.plan_id))
         before = _rows(agents, plan_id)
 
         _erase(aws, worker_context)

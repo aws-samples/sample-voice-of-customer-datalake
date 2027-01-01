@@ -41,6 +41,11 @@ their layer. Below, ``PLAN#{plan_id}`` is either key.
 - listed ``WS#{ws}#AGENT_REGISTRY`` / ``PLAN#{plan_id}`` (W6, 7.617.00): a plan approved in a workspace, put in its
          create's transaction, so that workspace's export and hard delete find it (``registry_row``); each checks
          the plan's META names that workspace before it reads or writes any of its rows (``in_workspace``).
+- listed ``PLAN#deployment_registry`` / ``PLAN#{plan_id}`` (8.00.00, review retention-04 residual): a plan of the
+         deployment (approved with no workspace), put in its create's transaction, so the deployment's erasure by email
+         reaches every one of its plans, whoever approved it (``deployment_registry_row``; jobs/retention/
+         plan_approvers.py). Plans approved before it are listed by voc-retention's layout backfill
+         (``DEPLOYMENT_PLANS_BACKFILL_MARK``).
 
 Every transition is a conditional write on the row's current status, so the API (cancel,
 approve, decline) and the runtime (start, record, finish) can never write over each other.
@@ -274,6 +279,22 @@ def registry_row(approval_workspace: str, plan_id: str, stamp: str) -> dict[str,
             'created_at': stamp}
 
 
+#: (8.00.00) The deployment's plans registry, in the plans' own key space (``PLAN#``, no plan id's shape, no ``META``),
+#: so the roles that read plans read it.
+DEPLOYMENT_REGISTRY_PK: Final = f'{PLAN_PK_PREFIX}deployment_registry'
+
+
+def deployment_registry_key(plan_id: str) -> dict[str, str]:
+    """The key of the plan's row in the deployment's plans registry (``DEPLOYMENT_REGISTRY_PK`` / ``PLAN#{plan_id}``)."""
+    return {'pk': DEPLOYMENT_REGISTRY_PK, 'sk': f'{REGISTRY_SK_PREFIX}{plan_id}'}
+
+
+def deployment_registry_row(plan_id: str, stamp: str) -> dict[str, Any]:
+    """The plan's row in the deployment's plans registry (``deployment_registry_key``), put create-only with its plan,
+    so the deployment's erasure by email reaches it whoever approved it."""
+    return {**deployment_registry_key(plan_id), 'plan_id': plan_id, 'created_at': stamp}
+
+
 def in_workspace(meta: Mapping[str, Any] | None, ws: str) -> bool:
     """Whether a plan's ``META`` names workspace ``ws`` (W6): the one check the workspace's export and hard delete make
     before reading or writing any row of a plan its registry lists (``PLAN#*`` is every workspace's and the
@@ -298,6 +319,11 @@ COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'WS_COUNTER'}
 #: ``COUNTERS``, so the aggregates rebuild lists the deployment's counters on ``gsi2-by-workspace-counter`` instead of
 #: a Scan of voc-aggregates. Beside the other marks, where the rebuild's role reads it (one GetItem).
 DEPLOYMENT_COUNTERS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'DEPLOYMENT_COUNTERS'}
+#: (8.00.00, review retention-04 residual) The mark of the deployment plans' registry backfill (voc-retention,
+#: layout_backfills.py, step ``deployment_plans``): every deployment plan approved before the deployment's registry
+#: (``DEPLOYMENT_REGISTRY_PK``) is listed in it. Until it exists, the deployment's erasure by email may miss a
+#: deployment plan someone else approved before then (docs/source-policies.md).
+DEPLOYMENT_PLANS_BACKFILL_MARK: Final = {'pk': BACKFILL_MARK['pk'], 'sk': 'DEPLOYMENT_PLANS'}
 #: The attribute a born deployment's mark carries (custom_resources/born_mark.py).
 BORN_FIELD: Final = 'born'
 
@@ -411,8 +437,8 @@ def create_plan(table: Any, plan: Mapping[str, Any], *, approver: Approver, conv
     if run_id is not None:
         meta[TEST_RUN_KEY] = run_id
     rows = [meta, *(_step_row(where, index, step) for index, step in enumerate(plan['steps']))]
-    if approval_workspace:
-        rows.append(registry_row(approval_workspace, plan_id, stamp))
+    rows.append(registry_row(approval_workspace, plan_id, stamp) if approval_workspace
+                else deployment_registry_row(plan_id, stamp))
     try:
         table.meta.client.transact_write_items(TransactItems=[_take_slot(table, approver.sub, stamp), *(
             {'Put': {'TableName': table.name, 'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}

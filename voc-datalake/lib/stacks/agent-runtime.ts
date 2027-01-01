@@ -45,7 +45,9 @@ import {
   MEMORY_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME, PROJECTS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { ERASED_ADDRESS_ATTRIBUTES, ERASED_ADDRESS_PARTITIONS } from '../utils/erased-addresses';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
+import { projectedQuery } from '../utils/table-write-grants';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import {
   grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
@@ -211,6 +213,10 @@ export class AgentRuntime extends Construct {
         userPool.grant(role, 'cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser');
         // ... and, for a plan approved in a workspace, as a member of it (GetItem on `WS#*`, resolver projections).
         grantWorkspaceMembershipReads(workspacesTable, role);
+        // (8.00.00) A write step is checked against the erased addresses' record before it runs: one projected Query
+        // of one address's partition, never a Scan (lambda/agents/conductor/plan_erasure.py).
+        role.addToPrincipalPolicy(projectedQuery('ErasedAddressReads', this.props.aggregatesTable.tableArn,
+          [ERASED_ADDRESS_PARTITIONS], [...ERASED_ADDRESS_ATTRIBUTES]));
         // Run / plan notices (docs/realtime.md): publish on exactly `runs` (VocCoreStack's managed policy).
         role.addManagedPolicy(this.props.realtime.publishPolicies.runs);
         // (G258) The decision email's hand-off: invoke exactly that one worker, by name, only when it is built.

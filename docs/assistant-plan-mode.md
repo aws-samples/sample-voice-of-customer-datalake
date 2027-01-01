@@ -453,7 +453,12 @@ runtime and MCP tokens use.
   `shared/memory_policy.py`), trimmed and at most 500 characters. A state-machine error is named, never its Cause.
 - An erasure by email declines a step still waiting for its approver on a write that names the erased address
   (8.00.00; docs/source-policies.md, plan mode's approvers): the step fails with the erasure's reason and a
-  `step_declined` journal event, as if its approver had declined it. The write itself is never rewritten.
+  `step_declined` journal event, as if its approver had declined it. The write itself is never rewritten. A write
+  already approved, or a write step about to run, is checked just before it runs (8.00.00,
+  `lambda/agents/conductor/plan_erasure.py`): when what it is handed (the step, the approved write, the earlier
+  steps' outputs) names an address an erasure by email ran on since the plan was approved, it fails with "Not run:
+  the write named a person whose data was erased after the plan was approved." and its dependents are skipped; when
+  that cannot be checked, it pauses on its retry.
 - A failed or declined step marks every step that depends on it `skipped`. Independent branches continue. The plan
   ends `completed_with_errors` and the summary names each failed and skipped step and why.
 - A plan never finishes while a step is still `pending`: a wait or skip that lost a race is retried by the next

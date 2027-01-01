@@ -27,16 +27,24 @@ keeps them). Its cap row is not the workspace's (it counts the person's plans in
 erasure deletes it.
 
 Each plan the walk reaches (8.00.00, G90): the person's own, and every plan a workspace's registry lists, of any
-approver, loses the erased address from its text, its goal, steps and journal (plan_text.py ``redact_plan``).
+approver, loses the erased address from its text, its goal, steps and journal (plan_text.py ``redact_plan``). Since
+8.00.00 (review retention-04 residual) the deployment's job then walks the deployment's plans registry
+(``PLAN#deployment_registry``, shared/plans_store.py ``deployment_registry_row``): every plan of the deployment,
+whoever approved it, loses the address from its text the same way.
 
 Counted: a plan changed once in ``agent_people_fields_cleared``; a cap row deleted in ``plan_caps_deleted``; each plan
 row whose text changed in ``free_text_redacted``. Not reached: a plan an admin took off someone else's list keeps that
 admin's ``hidden_by`` until the approver's own erasure (no listing names the admin; TENETS.md D5's gap); a
-deployment-scope plan someone else approved keeps the address in its text (no listing names every plan, and the walk
-never Scans).
+deployment plan approved before the deployment's registry, until voc-retention's layout backfill lists it
+(layout_backfills.py ``deployment_plans``: the daily window starts it; the walk never Scans).
 
 The cursor: the deployment's ``{person, from, listing}`` (``listing`` ``live``, ``hidden`` or ``cap``; a part carried
-from 8.00.00 has none, read as ``live``), a workspace's ``{from, listed, ids}``; another shape fails the job (ValueError).
+from 8.00.00 has none, read as ``live``) then ``{registry: {from, listed, ids}}``, a workspace's ``{from, listed,
+ids}``; another shape fails the job (ValueError).
+
+Load of the deployment's registry walk: one strongly consistent keys-only Query a page of 100 listed plans, then
+plan_text.py's per plan (one paged Query of its partition, one update per row holding the address): every deployment
+plan once per erasure by email, a single registry partition (one write per plan approval, a Scale note).
 """
 from __future__ import annotations
 
@@ -67,6 +75,8 @@ PLANS_PAGE: Final = 100
 PLAN_CAP_SOURCE: Final = 'agent_plan_caps'
 _HIDDEN: Final = 'hidden'
 _CAP: Final = 'cap'
+#: (8.00.00) The deployment's registry walk's part, after the person's listings and cap rows.
+_REGISTRY: Final = 'registry'
 _LISTINGS: Final = {LIVE: plans_store.CALLER_INDEX_PREFIX, _HIDDEN: plans_store.HIDDEN_INDEX_PREFIX}
 _NEXT: Final = {LIVE: _HIDDEN, _HIDDEN: _CAP}
 _KEYS: Final = KEYS_ONLY_READ
@@ -81,7 +91,7 @@ def plans_start(tables: Mapping[str, Any], scope: WorkspaceScope | None) -> dict
         return None
     if scope is None:
         return {'person': 0, 'from': None, 'listing': LIVE}
-    return {'from': None, 'listed': False, 'ids': []}
+    return _registry_start()
 
 
 def plans_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
@@ -99,10 +109,14 @@ def plans_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
 def _deployment_step(run: dict[str, Any], tables: Mapping[str, Any], scope: None, carried: object,
                      people: Collection[str], started: Callable[[], None],
                      text: LiteralRedactor | None) -> dict[str, Any] | None:
+    if isinstance(carried, Mapping) and set(carried) == {_REGISTRY}:
+        return _deployment_registry_step(run, tables[STORE_AGENTS], scope, carried[_REGISTRY], started, text)
     subs = sorted(people)
     part = _checked_deployment_part(carried, len(subs))
     if part['person'] == len(subs):
-        return None
+        # (8.00.00, review retention-04 residual) then every plan of the deployment, whoever approved it, by its
+        # registry: only its text, and only when there is an address to take out of it
+        return {_REGISTRY: _registry_start()} if text is not None and text.active else None
     sub = subs[part['person']]
     agents = tables[STORE_AGENTS]
     if part['listing'] == _CAP:
@@ -133,6 +147,37 @@ def _delete_cap(run: dict[str, Any], aggregates: Any, agents: Any, sub: str, sta
     workspaces.count(run, PLAN_CAPS_COUNTER)
 
 
+# ── The deployment's registry: every deployment plan's text ───────────────────────────────────────────────────────
+
+def _deployment_registry_step(run: dict[str, Any], agents: Any, scope: None, carried: object,
+                              started: Callable[[], None], text: LiteralRedactor | None) -> dict[str, Any] | None:
+    """One step of the deployment's registry walk (``PLAN#deployment_registry``, shared/plans_store.py): a listed
+    plan's text rewritten (plan_text.py; a plan of the person's own was rewritten already and is left as it is), or
+    the registry's next page."""
+    part = _checked_workspace_part(carried)
+    if part['ids']:
+        plan_text.redact_plan(run, agents, part['ids'][0], text, started)
+        return {_REGISTRY: {**part, 'ids': part['ids'][1:]}}
+    if part['listed']:
+        return None
+    # The deployment's view (``scope`` is None here): the registry and its plans are the deployment's own keys.
+    listed = _registry_page(table_view(scope, agents), plans_store.DEPLOYMENT_REGISTRY_PK, part['from'])
+    return {_REGISTRY: listed}
+
+
+def _registry_start() -> dict[str, Any]:
+    return {'from': None, 'listed': False, 'ids': []}
+
+
+def _registry_page(view: Any, partition: str, start: Any) -> dict[str, Any]:
+    """One page of a plans registry (a workspace's or the deployment's): its plan ids, where the next page starts and
+    whether it was the last."""
+    rows, following = query_page(view, partition, start, Limit=PLANS_PAGE, ConsistentRead=True,
+                                 **merged(sort_key(SK_BEGINS, {':sk': plans_store.REGISTRY_SK_PREFIX}), _REGISTRY_READ))
+    ids = [plan_id for plan_id in (_plan_id_of(str(row.get('sk') or '')) for row in rows) if plan_id is not None]
+    return {'from': following, 'listed': following is None, 'ids': ids}
+
+
 # ── A workspace's: its registry's plans ───────────────────────────────────────────────────────────────────────────
 
 def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope, carried: object,
@@ -153,11 +198,7 @@ def _workspace_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Works
         return {**part, 'ids': part['ids'][1:]}
     if part['listed']:
         return None
-    rows, following = query_page(table_view(scope, agents), agent_registry_pk(scope), part['from'], Limit=PLANS_PAGE,
-                                 ConsistentRead=True,
-                                 **merged(sort_key(SK_BEGINS, {':sk': plans_store.REGISTRY_SK_PREFIX}), _REGISTRY_READ))
-    ids = [plan_id for plan_id in (_plan_id_of(str(row.get('sk') or '')) for row in rows) if plan_id is not None]
-    return {'from': following, 'listed': following is None, 'ids': ids}
+    return _registry_page(table_view(scope, agents), agent_registry_pk(scope), part['from'])
 
 
 # ── The writes ─────────────────────────────────────────────────────────────────────────────────────────────────────

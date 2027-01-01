@@ -1144,11 +1144,22 @@ How it works:
   the waiting write named a person whose data was erased.", the waiting write is removed, a `step_declined` journal
   event records it, and its dependents are skipped; the update holds only while the step still waits on that very
   write, so an approval that landed first stands. Each declined step is counted in `plan_steps_declined`. A write
-  already approved and about to run is not stopped. Cost: one paged Query of each reached
-  plan's partition, one update per row that holds the address, and per declined step one update, the journal's
-  counter update and one put. Not reached: a plan an admin took off someone
-  else's list keeps that admin's `hidden_by` until the approver's own erasure; and a deployment-scope plan someone
-  else approved keeps the address in its text (no listing names every plan, and the walk never Scans).
+  already approved and about to run (8.00.00, review retention-04 residual) is stopped by the conductor instead, just
+  before it runs: each erasure by email without a source records its start and its end under the address's hash
+  (`AUDIT#erased_address#{sha256 of the address, trimmed and lower-cased}`, `lambda/shared/erased_addresses.py`; put
+  only, never the address), and a write step whose step, approved write or earlier outputs name an address an
+  erasure ran on since the plan was approved (a workspace's own erasure: in that workspace's plans only) fails with
+  "Not run: the write named a person whose data was erased after the plan was approved." (no retry; its dependents
+  are skipped); a record that cannot be read pauses the step on its retry (`lambda/agents/conductor/plan_erasure.py`;
+  one strongly consistent Query per address in the write, never a Scan). Every plan of the deployment, whoever
+  approved it, is reached too (8.00.00): a deployment plan is listed in the deployment's plans registry
+  (`PLAN#deployment_registry`, put with the plan), which the deployment's erasure walks after the person's listings;
+  plans approved before it are listed by voc-retention's layout backfill (step `deployment_plans`, started by the
+  daily retention window until its mark is written), and until then one someone else approved keeps the address in
+  its text. Cost: one paged Query of each reached plan's partition, one update per row that holds the address, and
+  per declined step one update, the journal's counter update and one put; the registry: one keys-only Query a page
+  of 100 plans. Not reached: a plan an admin took off someone else's list keeps that admin's `hidden_by` until the
+  approver's own erasure.
 - **The flag rows the person edited** (8.00.00, `lambda/jobs/retention/flag_editors.py`). An admin's write of another
   person's flags or way of working (`PUT /users/{username}/flags`) stamps that person's row (`USERFLAGS#{sub}` /
   `config` or `ai_mode`) with `updated_by`, the admin's sub, and puts the admin's editor row `USERFLAGS#{admin}` /

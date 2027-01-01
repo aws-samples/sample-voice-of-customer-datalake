@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from shared import delete_audit, erasure_resolution, start_outcome, write_audit
+from shared import delete_audit, erased_addresses, erasure_resolution, start_outcome, write_audit
 from shared.agent_memory_lifts import AUDIT_KIND as AGENT_MEMORY_LIFT_KIND
 from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE
 from shared.catalogue_audit_tombstones import TOMBSTONE_FIELDS, TOMBSTONE_SORT_KEYS, TOMBSTONE_STEPS, TOMBSTONE_WRITERS
@@ -54,6 +54,7 @@ PARTITIONS: Final[tuple[str, ...]] = (
     RETENTION_AUDIT_PK, 'AUDIT#retention_started', PLATFORM_ADMIN_AUDIT_PK, 'AUDIT#model_check', 'AUDIT#source_default',
     erasure_resolution.AUDIT_PK, f'{write_audit.DEPLOYMENT_AUDIT_PREFIX}{{day}}', delete_audit.AUDIT_PK,
     f'{_T}{{source}}', *(f'{_T}{name}' for name in NAMED_TOMBSTONES),
+    f'{erased_addresses.PK_PREFIX}{{address_hash}}',
 )
 #: ``AUDIT#`` partitions the code writes to another table only (``AUDIT#delete`` and ``AUDIT#write#{day}`` are in
 #: voc-projects, voc-participants, voc-feature-requests, voc-conversations and voc-engineering too: listed above).
@@ -74,6 +75,8 @@ ELSEWHERE: Final[dict[str, str]] = {
 STEPS: Final[dict[str, str]] = {
     'retention_started': "An erasure's started row, once, before its first phase (jobs/retention/erasure_audit.py "
                          '`write_started`)',
+    'erased_address': "An erasure by email's start and end under the address's hash, which the conductor reads "
+                      'before an approved plan write runs (shared/erased_addresses.py `record`)',
     'retention_run': "voc-retention's run row at a run's end or failure (jobs/retention/runs.py `write_audit`; a "
                      "workspace job's review lists counted only, jobs/retention/review_lists.py)",
     'gone_copies_run': "An operator's `erase_gone_copies` job's run row (jobs/retention/gone_copies.py `_finish`)",
@@ -141,7 +144,8 @@ _DELETED_AT: Final = (*_TOMBSTONE_REMOVALS, 'file_rewrite', 'accounts', 'ballots
 _EVERY: Final = tuple(STEPS)
 _ROW_KINDS: Final = ('platform_admin', 'model_check', 'source_default', 'erasure_resolution', 'memory_lift',
                      'write_audit', *_DEL, *_TOMBSTONE_REMOVALS, *_TOMBSTONE_RECORDS)
-_AT: Final = ('platform_admin', 'model_check', 'source_default', 'erasure_resolution', 'write_audit')
+_AT: Final = ('platform_admin', 'model_check', 'source_default', 'erasure_resolution', 'write_audit', 'erased_address')
+_ERASED: Final = ('erased_address',)
 _WALKED: Final = ' (an erasure by email that walked it only)'
 
 
@@ -161,7 +165,8 @@ FIELDS: Final = (
     field('sk', 'string', _EVERY, '`AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: '
           '`{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and '
           '`AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or '
-          '`agent_memory_lift#{lifted_at}#{lift_id}`; `AUDIT#delete`: `{kind}#[{ws}#]{record id}` (written once) or '
+          '`agent_memory_lift#{lifted_at}#{lift_id}`; `AUDIT#erased_address#{address_hash}`: `{at}#{run_id}#{event}`; '
+          '`AUDIT#delete`: `{kind}#[{ws}#]{record id}` (written once) or '
           f'`{{iso}}#{{uuid hex}}` (one per delete); {TOMBSTONE_SORT_KEYS}. Personal where it holds a raw sub: a '
           "membership tombstone's and a script's ballot record's", pii='personal', always=True, key=True),
     # what every kind of row may say
@@ -172,12 +177,15 @@ FIELDS: Final = (
           values=AUDIT_MODES),
     field('status', 'string', (*_ALL_RUNS, 'write_audit'), 'Run rows: `started`, `completed` or `failed`; '
           '`AUDIT#write#` rows: the HTTP status, a number'),
-    field('run_id', 'string', (*_ALL_RUNS, *_RUN_TOMBSTONES), 'Run rows and tombstones: the run (12 hex; the hard '
+    field('run_id', 'string', (*_ALL_RUNS, *_RUN_TOMBSTONES, *_ERASED), 'Run rows, tombstones and the erased '
+          'addresses: the run (12 hex; the hard '
           'delete: `delete-{ws}`); a Silver PII rewrite try has none'),
     field('job_id', 'string', (*_ALL_RUNS, 'erasure_resolution', *_RUN_TOMBSTONES), 'The erasure job (`er_…`, a '
           'gone-copies job `eg_…`) a run, resolution or tombstone belongs to, when it has one'),
-    field('workspace_id', 'string', (*_ALL_RUNS, *TOMBSTONE_WRITERS), "Run rows: the one workspace a job named; "
-          "tombstones: a workspace's row (its id is also in most sort keys)"),
+    field('workspace_id', 'string', (*_ALL_RUNS, *TOMBSTONE_WRITERS, *_ERASED), "Run rows and the erased addresses: "
+          "the one workspace a job named; tombstones: a workspace's row (its id is also in most sort keys)"),
+    field('event', 'string', _ERASED, "The erased addresses: the run's `started` or `finished`",
+          values=(erased_addresses.STARTED, erased_addresses.FINISHED)),
     field('source', 'string', (*_RUNS, *TOMBSTONE_WRITERS), "Run rows: a job's single source; tombstones: the "
           "partition's source (an item's `source_platform`, or the named store)"),
     field('field', 'string', (*_RUNS, 'erasure_resolution', 'asks', 'boards'), 'Run rows and resolutions: what the '

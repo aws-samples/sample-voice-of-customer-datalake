@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from agents import plan_identity
-from agents.conductor import plan_decide, plan_state
+from agents.conductor import plan_decide, plan_erasure, plan_state
 from agents.conductor.plan_state import PlanState
 from shared import methodology, plan_env
 from shared import plans_store as ps
@@ -117,13 +117,18 @@ def prepare(plan: ps.PlanRef, step_id: str) -> dict:
         return NOT_RUN
     except plan_identity.DirectoryUnavailable:
         return _fail_step(state, step_id, 'The user directory could not confirm the approver.', retry=True)
+    event = _event(state, step_id, claims)
+    refused = plan_erasure.refusal(definition, event, state.meta)
+    if refused is not None:
+        return _fail_step(state, step_id, refused.error, retry=refused.retry)
     claimed = ps.update_step(plan_state.table(), plan, step_id, ps.Change(
         {'status': ps.STEP_RUNNING, 'started_at': iso(state.now)}, (ps.STEP_PENDING,)), now=state.now)
     if claimed is None:
         return NOT_RUN
     plan_state.journal(plan, 'step_started', str(definition.get('title') or step_id),
                        now=state.now, step_id=step_id, meta=state.meta)
-    return {'run': True, 'event': _event(state, step_id, claims)}
+    return {'run': True, 'event': event}
+
 
 
 # --------------------------------------------------------------------------

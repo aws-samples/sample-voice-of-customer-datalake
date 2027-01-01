@@ -45,9 +45,17 @@ def test_a_plan_approved_in_a_workspace_is_listed_in_its_registry(table):
                                  'created_at': meta['created_at']}]
 
 
-def test_a_plan_approved_outside_a_workspace_is_listed_in_no_registry(table):
-    _create(table, None)
+def test_a_plan_approved_outside_a_workspace_is_listed_in_the_deployments_registry_only(table):
+    """(8.00.00, review retention-04 residual) so the deployment's erasure by email reaches it, whoever approved it."""
+    meta = _create(table, None)
     assert [row for row in _all_rows(table) if 'AGENT_REGISTRY' in row['pk']] == []
+    assert _registry(table, ps.DEPLOYMENT_REGISTRY_PK) == [{
+        **ps.deployment_registry_key(meta['plan_id']), 'plan_id': meta['plan_id'], 'created_at': meta['created_at']}]
+
+
+def test_a_plan_approved_in_a_workspace_is_not_in_the_deployments_registry(table):
+    _create(table, ACME)
+    assert _registry(table, ps.DEPLOYMENT_REGISTRY_PK) == []
 
 
 def test_a_failed_registry_put_fails_the_approval_and_writes_nothing(table):

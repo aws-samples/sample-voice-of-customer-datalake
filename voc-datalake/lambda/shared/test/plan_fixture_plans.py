@@ -31,6 +31,8 @@ def legacy_workspace_plan(table: Any, workspace: str, *, approver: plans_store.A
     plan_id = str(meta['plan_id'])
     table.update_item(Key=plans_store.plan_key(plan_id), UpdateExpression='SET workspace_id = :ws',
                       ExpressionAttributeValues={':ws': workspace})
+    # (8.00.00) the code of the time put no row in the deployment's plans registry, which create_plan now does
+    table.delete_item(Key=plans_store.deployment_registry_key(plan_id))
     if registry:
         table.put_item(Item=plans_store.registry_row(workspace, plan_id, str(meta['created_at'])))
     return plan_id

@@ -211,7 +211,10 @@ class TestCreate:
         }}
         assert items[1] == {'Put': {'TableName': 'mocked-agents', 'Item': meta,
                                     'ConditionExpression': 'attribute_not_exists(pk)'}}
-        assert [item['Put']['Item']['sk'] for item in items[1:]] == ['META', 'STEP#s1', 'STEP#s2']
+        assert [item['Put']['Item']['sk'] for item in items[1:]] == ['META', 'STEP#s1', 'STEP#s2', f'PLAN#{PLAN_ID}']
+        # (8.00.00, review retention-04 residual) a deployment plan's row in the deployment's plans registry
+        assert items[-1]['Put']['Item'] == {'pk': 'PLAN#deployment_registry', 'sk': f'PLAN#{PLAN_ID}',
+                                            'plan_id': PLAN_ID, 'created_at': STAMP}
 
 
 class TestReads:

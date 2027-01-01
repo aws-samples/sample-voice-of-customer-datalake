@@ -903,9 +903,12 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     listings = _ts_list(people_source, 'AGENT_LISTING_PARTITIONS')
     # (8.00.00, G69) The erased approver's plan cap row, read by key before its delete (plan_approvers.py).
     plan_caps = _ts_list(people_source, 'PLAN_CAP_PARTITIONS')
+    # (8.00.00, review retention-04 residual) The deployment's plans registry, read by its keys (plan_approvers.py;
+    # the plans' text statement, on the plans' own partitions).
+    plans = _ts_list(people_source, 'PLAN_APPROVER_PARTITIONS')
     # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
-    return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections], (AGENTS_TABLE, listing_query): listings,
+    return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections, *plans], (AGENTS_TABLE, listing_query): listings,
             (AGENTS_TABLE, 'UpdateItem'): [*claims, *people], (AGENTS_TABLE, 'GetItem'): plan_caps,
             (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos],
             (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos],

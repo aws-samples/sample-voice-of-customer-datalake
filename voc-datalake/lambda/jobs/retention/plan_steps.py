@@ -14,9 +14,10 @@ The update is conditional on the step still waiting on the very write read, so a
 replaced it, nor on a step its approver resolved meanwhile (the approve route is conditional on that write too; of the
 two, one wins). Each declined step counts once in ``plan_steps_declined``.
 
-Not reached: a write its approver already approved (``approved_pending_json``, a ``pending`` step about to run): that
-approval was given, and the window until its run is one conductor turn. A plan the walk does not reach (plan_text.py:
-a deployment-scope plan someone else approved) keeps its waiting write.
+Not declined here: a write its approver already approved (``approved_pending_json``, a ``pending`` step about to run):
+since 8.00.00 the conductor checks it just before it runs, against the erased addresses' record this worker keeps
+(agents/conductor/plan_erasure.py, shared/erased_addresses.py), and fails it instead. Every plan of the deployment is
+reached through its registry (plan_approvers.py), but one approved before it until the layout backfill lists it.
 """
 from __future__ import annotations
 

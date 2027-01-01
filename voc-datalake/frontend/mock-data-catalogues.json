@@ -193,6 +193,7 @@
         "pii": "none",
         "set_by": [
           "retention_started",
+          "erased_address",
           "retention_run",
           "gone_copies_run",
           "platform_admin",
@@ -248,17 +249,19 @@
           "AUDIT#tombstone#feature_requests",
           "AUDIT#tombstone#feedback_form",
           "AUDIT#tombstone#email_intake",
-          "AUDIT#tombstone#unknown"
+          "AUDIT#tombstone#unknown",
+          "AUDIT#erased_address#{address_hash}"
         ]
       },
       {
         "always_present": true,
         "key": true,
-        "meaning": "`AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: `{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and `AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or `agent_memory_lift#{lifted_at}#{lift_id}`; `AUDIT#delete`: `{kind}#[{ws}#]{record id}` (written once) or `{iso}#{uuid hex}` (one per delete); `AUDIT#tombstone#{source}`: `{feedback_id}` (a workspace item: `{ws}#{feedback_id}`), `[{ws}#]{feedback_id}#silver#{file}`, `[{ws}#]{feedback_id}#pii_silver#{stamp_at}#{try}`, `[{ws}#]rewrite#{run_id}#{key digest}`; `memory` and `conversations`: `[{ws}#]{sub sha256}#{row sk}` (a hard delete: `{ws}#{memory_id}`); `workspace_members`: `{ws}#{sub}#{job}`; `workspace_projects` and `deployment_projects`: `[{ws}#]{kind}#{ref}#{job}` and `…#done`; `migration_saved_links`: `link#{id digest}#{job}` and `…#done`; `migration_copy`: `{ws}#{family}#{HMAC of the copy key}`; `accounts`: `{job}`; `prioritization`: `[{ws}#]ballots#{job}` or `room#{job}`, and `…#done`; `agent_plan_caps`: `{sub sha256}#META`; `feedback_form`: `[{ws}#]test#{response_id}`; `asks`: `[{ws}#]{ask_id}`; `feature_requests`: `{request_id}`, `[{ws}#]{new support id}`, `{request_id}#{contact|reporter|free}#{token}`, `[{ws}#]{board_id}#audience#{job}`, `[{ws}#]audit#{new reference}`; `email_intake`: `[{ws}#]original#{item_id}` and `rawcopy#{item_id}`. Personal where it holds a raw sub: a membership tombstone's and a script's ballot record's",
+        "meaning": "`AUDIT#retention`: `{finished_at}#{run_id}`; `AUDIT#retention_started`: `{started_at}#{run_id}`; `AUDIT#platform-admins`, `AUDIT#model_check`, `AUDIT#source_default` and `AUDIT#write#{day}`: `{at}#{random hex}`; `AUDIT#erasure_resolutions`: the job id `er_{12 hex}`, or `agent_memory_lift#{lifted_at}#{lift_id}`; `AUDIT#erased_address#{address_hash}`: `{at}#{run_id}#{event}`; `AUDIT#delete`: `{kind}#[{ws}#]{record id}` (written once) or `{iso}#{uuid hex}` (one per delete); `AUDIT#tombstone#{source}`: `{feedback_id}` (a workspace item: `{ws}#{feedback_id}`), `[{ws}#]{feedback_id}#silver#{file}`, `[{ws}#]{feedback_id}#pii_silver#{stamp_at}#{try}`, `[{ws}#]rewrite#{run_id}#{key digest}`; `memory` and `conversations`: `[{ws}#]{sub sha256}#{row sk}` (a hard delete: `{ws}#{memory_id}`); `workspace_members`: `{ws}#{sub}#{job}`; `workspace_projects` and `deployment_projects`: `[{ws}#]{kind}#{ref}#{job}` and `…#done`; `migration_saved_links`: `link#{id digest}#{job}` and `…#done`; `migration_copy`: `{ws}#{family}#{HMAC of the copy key}`; `accounts`: `{job}`; `prioritization`: `[{ws}#]ballots#{job}` or `room#{job}`, and `…#done`; `agent_plan_caps`: `{sub sha256}#META`; `feedback_form`: `[{ws}#]test#{response_id}`; `asks`: `[{ws}#]{ask_id}`; `feature_requests`: `{request_id}`, `[{ws}#]{new support id}`, `{request_id}#{contact|reporter|free}#{token}`, `[{ws}#]{board_id}#audience#{job}`, `[{ws}#]audit#{new reference}`; `email_intake`: `[{ws}#]original#{item_id}` and `rawcopy#{item_id}`. Personal where it holds a raw sub: a membership tombstone's and a script's ballot record's",
         "name": "sk",
         "pii": "personal",
         "set_by": [
           "retention_started",
+          "erased_address",
           "retention_run",
           "gone_copies_run",
           "platform_admin",
@@ -412,7 +415,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "Run rows and tombstones: the run (12 hex; the hard delete: `delete-{ws}`); a Silver PII rewrite try has none",
+        "meaning": "Run rows, tombstones and the erased addresses: the run (12 hex; the hard delete: `delete-{ws}`); a Silver PII rewrite try has none",
         "name": "run_id",
         "pii": "none",
         "set_by": [
@@ -434,7 +437,8 @@
           "boards",
           "email_copies",
           "gone_copies_tombstone",
-          "workspace_delete"
+          "workspace_delete",
+          "erased_address"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -475,7 +479,7 @@
       {
         "always_present": false,
         "key": false,
-        "meaning": "Run rows: the one workspace a job named; tombstones: a workspace's row (its id is also in most sort keys)",
+        "meaning": "Run rows and the erased addresses: the one workspace a job named; tombstones: a workspace's row (its id is also in most sort keys)",
         "name": "workspace_id",
         "pii": "none",
         "set_by": [
@@ -498,11 +502,29 @@
           "boards",
           "email_copies",
           "gone_copies_tombstone",
-          "workspace_delete"
+          "workspace_delete",
+          "erased_address"
         ],
         "type": "string",
         "under_redact": "not_applicable",
         "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "The erased addresses: the run's `started` or `finished`",
+        "name": "event",
+        "pii": "none",
+        "set_by": [
+          "erased_address"
+        ],
+        "type": "string",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable",
+        "values": [
+          "started",
+          "finished"
+        ]
       },
       {
         "always_present": false,
@@ -672,7 +694,8 @@
           "model_check",
           "source_default",
           "erasure_resolution",
-          "write_audit"
+          "write_audit",
+          "erased_address"
         ],
         "type": "string",
         "under_redact": "not_applicable",
@@ -2714,6 +2737,10 @@
       {
         "meaning": "An erasure's started row, once, before its first phase (jobs/retention/erasure_audit.py `write_started`)",
         "name": "retention_started"
+      },
+      {
+        "meaning": "An erasure by email's start and end under the address's hash, which the conductor reads before an approved plan write runs (shared/erased_addresses.py `record`)",
+        "name": "erased_address"
       },
       {
         "meaning": "voc-retention's run row at a run's end or failure (jobs/retention/runs.py `write_audit`; a workspace job's review lists counted only, jobs/retention/review_lists.py)",

@@ -74,7 +74,8 @@
           "dynamodb:UpdateItem"
         ],
         "Aggregates": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query"
         ],
         "Jobs": [
           "dynamodb:GetItem"

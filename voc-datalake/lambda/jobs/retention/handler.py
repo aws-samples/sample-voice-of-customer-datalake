@@ -253,7 +253,7 @@ from jobs.retention.runs import (
     walk_scope,
     write_audit,
 )
-from shared import retention
+from shared import erased_addresses, retention
 from shared.aws import (
     get_cognito_idp_client,
     get_dynamodb_client,
@@ -294,6 +294,7 @@ from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, 
 from shared.scheduled_runs import RunRow, deployment_run
 from shared.source_erasure import refresh_source_lock, release_source_lock
 from shared.source_profiles import SOURCE_ID_RE
+from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope_from_message
 
@@ -1751,6 +1752,9 @@ def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str 
         return {'status': 'already_finished', 'job_id': run['job_id']}
     # A workspace's job puts its review lists in its own audit, voc-workspaces' AUDIT#WS#{ws} (review_lists.py).
     write_audit(aggregates_table, run, status, error, _tables().get(members.STORE_MEMBERS))
+    # (8.00.00) an erasure by email's end in the erased addresses' record: an approved plan write approved after it
+    # may run again (shared/erased_addresses.py); completed or failed, a rerun records its own start
+    erasure_audit.record_address(aggregates_table, run, erased_addresses.FINISHED, now_iso())
     metrics.add_metric(name='RetentionItemsDeleted', unit='Count',
                        value=run['deleted_items'] + run['deleted_radar_items'])
     return {'status': status, 'run_id': run['run_id'], 'deleted_items': run['deleted_items'],

@@ -33,6 +33,10 @@ its start, then the job rows the rows above need, by key. Their attributes: ``AU
 ``JOB_FIELDS``.
 The worker's grants on voc-aggregates (GetItem, PutItem, UpdateItem, Query, BatchGetItem) were the table's already;
 the audit-row guard names the worker the writer of ``AUDIT#retention``.
+
+**The erased addresses (8.00.00, review retention-04 residual).** An erasure by email without a source also puts its
+start and its end in the erased addresses' record (``record_address``, shared/erased_addresses.py), which the conductor
+reads before an approved plan write runs (agents/conductor/plan_erasure.py).
 """
 from __future__ import annotations
 
@@ -52,10 +56,11 @@ from jobs.retention.runs import (
     ENGINEERING_RUNS_WALKED,
     job_scope,
 )
+from shared import erased_addresses
 from shared.aws import is_conditional_check_failure
 from shared.batch_get import batch_get_all
-from shared.digests import sha256_hex
 from shared.dynamo_paging import query_all
+from shared.erased_addresses import address_key
 from shared.erasure_jobs import job_key
 from shared.migration_freeze import aware_time
 from shared.retention import JOB_WORKSPACE_FIELD
@@ -63,7 +68,7 @@ from shared.start_outcome import STARTED
 from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD
 
-__all__ = ['ADDRESS_HASH', 'address_hash', 'effective', 'erasure_runs', 'hashes',
+__all__ = ['ADDRESS_HASH', 'address_hash', 'effective', 'erasure_runs', 'hashes', 'record_address',
            'same_address', 'write_started']
 
 STARTED_PK: Final = 'AUDIT#retention_started'
@@ -94,7 +99,7 @@ class ErasureJobsUnreadable(RuntimeError):
 
 def address_hash(field: object, value: str) -> str | None:
     """An erasure by email's address hash (the module docstring); None for any other field."""
-    return sha256_hex(value.strip().lower()) if field == EMAIL_FIELD else None
+    return address_key(value) if field == EMAIL_FIELD else None
 
 
 def write_started(aggregates_table: Any, run: Mapping[str, Any]) -> None:
@@ -107,6 +112,19 @@ def write_started(aggregates_table: Any, run: Mapping[str, Any]) -> None:
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise
+    record_address(aggregates_table, run, erased_addresses.STARTED, str(run['started_at']))
+
+
+def record_address(aggregates_table: Any, run: Mapping[str, Any], event: str, at: str) -> None:
+    """For an erasure by email without a source (the one that walks the plans), the erased addresses' record of its
+    start or end (shared/erased_addresses.py: the address's hash, the run, a workspace's own job's workspace), which the
+    conductor reads before an approved plan write runs; nothing for any other run."""
+    hashed = run.get(ADDRESS_HASH)
+    if run.get('field') != EMAIL_FIELD or run.get('source') or not isinstance(hashed, str) or not hashed:
+        return
+    workspace = run.get(WORKSPACE_FIELD)
+    erased_addresses.record(aggregates_table, hashed, str(run['run_id']), event, at,
+                            workspace if isinstance(workspace, str) else None)
 
 
 def erasure_runs(aggregates_table: Any, max_rows: int, too_many: str) -> dict[str, dict[str, Any]]:

@@ -17,9 +17,10 @@ Each row is one UpdateItem of the fields that held the address, conditioned on e
 changed meanwhile is read again, at most ``MAX_TRIES`` times, then the job fails, ``RowKeptChanging``: a rerun
 finishes, every write is idempotent). A row changed counts once in ``free_text_redacted``.
 
-Which plans (plan_approvers.py): the person's own (their listings, live and hidden, the deployment's job) and every
-plan a workspace's agents registry lists (each workspace the job walks). A deployment-scope plan someone else approved
-is not reached: no listing names every plan, and the walk never Scans (TENETS.md D5's gap, docs/source-policies.md).
+Which plans (plan_approvers.py): the person's own (their listings, live and hidden, the deployment's job), every plan
+a workspace's agents registry lists (each workspace the job walks) and (8.00.00) every plan the deployment's plans
+registry lists (the deployment's job). One approved before that registry is reached once the layout backfill listed it
+(layout_backfills.py ``deployment_plans``); the walk never Scans.
 
 Load: one Query of the plan's partition (its rows' keys and these fields), paged to its end in the same step (a plan
 holds at most ``PLAN_LIMITS['steps']`` steps and the journal of one run, which ends within 24 hours), and one

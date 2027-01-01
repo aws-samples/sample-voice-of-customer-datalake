@@ -12,7 +12,11 @@ them in the old one until an operator's script ran:
 - ``deployment_counters`` (8.00.00, review cdk-01): a deployment counter row (``METRIC#…`` but the watermark's
   ``METRIC#meta``) written before 8.00.00 carries no ``ws_counter`` (``COUNTERS``), so the aggregates rebuild, which
   lists the deployment's counters on ``gsi2-by-workspace-counter`` instead of a Scan, would not see it; the rebuild
-  refuses a deployment job by name (``DeploymentCountersBackfillPending``) until the mark is there.
+  refuses a deployment job by name (``DeploymentCountersBackfillPending``) until the mark is there;
+- ``deployment_plans`` (8.00.00, review retention-04 residual): a plan of the deployment approved before the
+  deployment's plans registry (``PLAN#deployment_registry``) is in none, so the deployment's erasure by email does not
+  reach it unless its approver is the person (jobs/retention/plan_approvers.py). No reader refuses meanwhile: an
+  erasure is a legal obligation, and it reaches what is listed.
 
 Here each is a step of the worker's own mode (``MODE``), in that order (``STEPS``), started by every daily retention
 window while a mark is missing (``start_if_pending``), and handing over to itself until every mark is written. The
@@ -32,7 +36,9 @@ Each step is one page of a Scan, keys only, filtered to the rows still in the ol
   ``ws_counter``; each such row gets ``COUNTERS`` the same conditional way;
 - the plans: voc-agents, a plan's ``META`` (``PLAN#…`` / ``META``) with a ``workspace_id``, ``pk``, ``sk`` and
   ``workspace_id`` alone; each well-formed one's registry row is put create-only (``attribute_not_exists(pk)``), so a
-  row already there stays byte for byte.
+  row already there stays byte for byte;
+- the deployment's plans: the same Scan, a ``META`` with no ``workspace_id``; each one's row in the deployment's
+  registry is put create-only the same way.
 
 **Settled.** A row in the old layout is written only by code older than the release: one still running while the
 release deploys (the aggregator in the same stack, the agents API one stack later) could write one after a pass read
@@ -44,7 +50,7 @@ and writes the mark. A pass that ends unsettled waits for a later window (``wait
 start), ``pass_at`` (this pass's), ``start`` (the Scan's next key), ``step_no``, ``done``, ``fixed`` (rows set or put);
 moved conditionally on the ``step_no`` read (``_save``), so two runners never move it back.
 
-Cost: four Scans of voc-aggregates (keys only; billed by the size read) and two of voc-agents (three attributes) per
+Cost: four Scans of voc-aggregates (keys only; billed by the size read) and four of voc-agents (three attributes) per
 deployment, once; one UpdateItem per old counter row and one PutItem per old plan; then one GetItem per mark per day.
 """
 from __future__ import annotations
@@ -80,9 +86,10 @@ MODE: Final = 'layout_backfills'
 STEP_COUNTERS: Final = 'ws_counter'
 STEP_PLANS: Final = 'plans_registry'
 STEP_DEPLOYMENT_COUNTERS: Final = 'deployment_counters'
+STEP_DEPLOYMENT_PLANS: Final = 'deployment_plans'
 #: The steps, in order: the counters first (the delete's counter sweep comes before its plans sweep); the deployment
-#: counters' (8.00.00, the rebuild's) last, so an upgraded deployment's workspace steps keep their order.
-STEPS: Final = (STEP_COUNTERS, STEP_PLANS, STEP_DEPLOYMENT_COUNTERS)
+#: counters' (8.00.00, the rebuild's) and the deployment plans' after, so an upgraded deployment's steps keep their order.
+STEPS: Final = (STEP_COUNTERS, STEP_PLANS, STEP_DEPLOYMENT_COUNTERS, STEP_DEPLOYMENT_PLANS)
 PROGRESS_PK: Final = 'LAYOUTBACKFILL'
 FIRST_AT: Final = 'first_at'
 STARTED_AT: Final = 'pass_at'   # this pass's start (the stored field keeps its name)
@@ -160,11 +167,30 @@ def _fix_plan(agents: Any, meta: Mapping[str, Any], now: datetime) -> bool:
     return put_new(agents, plans_store.registry_row(str(ws), plan_id, now.isoformat()))
 
 
+def _deployment_plans_page(agents: Any,
+                           start: Mapping[str, Any] | None) -> tuple[list[Any], dict[str, Any] | None]:
+    return scan_page(agents, start, ProjectionExpression='#p, #s, #w', Select='SPECIFIC_ATTRIBUTES',
+                     FilterExpression='begins_with(#p, :plan) AND #s = :meta AND attribute_not_exists(#w)',
+                     Limit=SCAN_PAGE, ExpressionAttributeNames={'#p': 'pk', '#s': 'sk', '#w': 'workspace_id'},
+                     ExpressionAttributeValues={':plan': _PLAN_PREFIX, ':meta': META_SK})
+
+
+def _fix_deployment_plan(agents: Any, meta: Mapping[str, Any], now: datetime) -> bool:
+    """List a deployment plan in the deployment's plans registry, create-only; False for a malformed id, a plan naming
+    a workspace, or one already listed."""
+    plan_id = str(meta.get('pk') or '').removeprefix(_PLAN_PREFIX)
+    if meta.get('workspace_id') or not is_plan_id(plan_id):
+        return False
+    return put_new(agents, plans_store.deployment_registry_row(plan_id, now.isoformat()))
+
+
 STEP_TABLE: Final = {
     STEP_COUNTERS: Step(STEP_COUNTERS, plans_store.COUNTERS_BACKFILL_MARK, 'aggregates', _counters_page, _fix_counter),
     STEP_PLANS: Step(STEP_PLANS, plans_store.BACKFILL_MARK, STORE_AGENTS, _plans_page, _fix_plan),
     STEP_DEPLOYMENT_COUNTERS: Step(STEP_DEPLOYMENT_COUNTERS, plans_store.DEPLOYMENT_COUNTERS_BACKFILL_MARK, 'aggregates',
                                    _deployment_counters_page, _fix_deployment_counter),
+    STEP_DEPLOYMENT_PLANS: Step(STEP_DEPLOYMENT_PLANS, plans_store.DEPLOYMENT_PLANS_BACKFILL_MARK, STORE_AGENTS,
+                                _deployment_plans_page, _fix_deployment_plan),
 }
 
 
