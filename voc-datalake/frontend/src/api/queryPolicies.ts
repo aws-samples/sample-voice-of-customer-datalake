@@ -82,6 +82,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'categories-feedback-urgent': 'feedbackData',
   'category-reprocess-job': 'live',
   'category-reprocess-changes': 'live', // (8.00.00) a reprocess job's changed reviews, which grow while it runs
+  'category-reprocess-sources': 'config', // (8.00.00) the reprocess slice's sources: the scope's profiles and counted ones
   'chat-scope-count': 'feedbackData', // the /chat panel's live review count (pages/Chat/useScopeCount)
   'chat-scope-options': 'feedbackData', // the /chat panel's source and category choices
   'company-context': 'config',

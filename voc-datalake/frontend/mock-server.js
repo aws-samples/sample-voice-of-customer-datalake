@@ -62,7 +62,8 @@ import {
 } from './mock-product-sources.js';
 import { noteSourceScope, radarBrandRefusal } from './mock-radar-brands.js';
 import {
-  attributeFilterOf, dimensionsConfig, entityExtras, handleDimensionRoutes, seedDimensionFixtures, sourceProfiles,
+  attributeFilterOf, dimensionsConfig, entityExtras, erasableSources, handleDimensionRoutes, seedDimensionFixtures,
+  sourceProfiles,
 } from './mock-dimensions.js';
 import { cursorPage } from './mock-feedback-cursor.js';
 import { REASON_CATEGORY_EDIT, stampManualEdit } from './mock-edit-stamp.js';
@@ -1871,13 +1872,15 @@ function handleReprocessRoutes(req, url, body) {
   const [, jobId, cancel] = match;
   if (!jobId && req.method === 'POST') return startReprocessJob(body);
   if (!jobId && req.method === 'GET') {
+    // (8.00.00) beside the job, the sources its slice may name (the mock keeps one set of sources)
+    const sources = erasableSources({ mockFeedback });
     const latest = mockReprocessJobs.at(-1);
-    if (!latest) return [200, { job: null }];
+    if (!latest) return [200, { job: null, sources }];
     const view = advanceReprocessJob(latest);
     // Like the route: a cancelled or failed resumer names the partial job it handed back.
     const parent = mockReprocessJobs.find((j) => j.job_id === view.resumed_from);
     const handedBack = ['cancelled', 'failed'].includes(view.status) && parent?.resumable === true;
-    return [200, { job: handedBack ? { ...view, resumable_job_id: parent.job_id } : view }];
+    return [200, { job: handedBack ? { ...view, resumable_job_id: parent.job_id } : view, sources }];
   }
   const job = mockReprocessJobs.find((j) => j.job_id === jobId);
   if (!job) return [404, { success: false, error: 'Job not found' }];

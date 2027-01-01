@@ -96,7 +96,9 @@ class TestReadAndCancel:
     def test_latest_is_null_before_any_job(self, route):
         response, body = route('GET', BASE)
         assert response['statusCode'] == 200
-        assert body == {'job': None}
+        assert body['job'] is None
+        # (8.00.00) beside it the slice's sources: this table has no metric-type index, so they could not be read
+        assert body['sources'] is None
 
     def test_latest_returns_the_job_without_its_cursor(self, route):
         job_id = _start(route)[1]['job']['job_id']

@@ -3,11 +3,13 @@
  * date range on the processed or the review date), the sources, the categories, and whether
  * manual corrections are overwritten.
  *
- * Sources are the ones the server knows to have data (`GET /settings/erasure` → `sources`, the
- * list the source erasure picker uses); categories are typed, so a category that is no longer
- * configured (the usual reason to reprocess) can still be named. The source list is the panel's
- * scope's (8.00.00): beside a workspace's categories the workspace's own sources (the request
- * carries its `X-Workspace-Id`, as the job's start does), in Administration the deployment's.
+ * Sources are the ones the server knows for the scope (`GET /settings/categories/reprocess` →
+ * `sources`, 8.00.00: its profiles and counted sources, read under the reprocess route's own gate,
+ * so a platform admin who entered a workspace gets them as its admins do); categories are typed,
+ * so a category that is no longer configured (the usual reason to reprocess) can still be named.
+ * The source list is the panel's scope's: beside a workspace's categories the workspace's own
+ * sources (the request carries its `X-Workspace-Id`, as the job's start does), in Administration
+ * the deployment's.
  *
  * @module components/CategoriesManager/ReprocessSliceFields
  */
@@ -17,7 +19,7 @@ import { ALL_TIME_CUSTOM_DAYS, MAX_CUSTOM_DAYS } from '../../api/baseUrl'
 import type { RequestScope } from '../../api/baseUrl'
 import { MAX_SLICE_VALUES } from '../../api/reprocessApi'
 import type { ReprocessDateBasis } from '../../api/reprocessApi'
-import { useErasableSources } from '../SourcesManager/useErasureJobs'
+import { useReprocessSources } from './useReprocessJob'
 import { parseList } from './reprocessForm'
 import type { ReprocessForm, WindowKind } from './reprocessForm'
 
@@ -93,9 +95,10 @@ function SourcePicker({ selected, onChange, scope }: Readonly<{
   selected: readonly string[]; onChange: Change; scope: RequestScope
 }>) {
   const { t } = useTranslation('components')
-  const { data: sources = [], isError } = useErasableSources(scope)
-  // (the list is the erasure route's, which never lets a platform admin's entry in: say so, never hide the slice silently)
-  if (isError) return <p role="note" className="text-xs text-warn">{t('categoriesManager.reprocess.sourcesUnread')}</p>
+  const { data, isError } = useReprocessSources(scope)
+  // (a list the server could not read, or a failed read: say so, never hide the slice silently)
+  if (isError || data === null) return <p role="note" className="text-xs text-warn">{t('categoriesManager.reprocess.sourcesUnread')}</p>
+  const sources = data ?? []
   if (sources.length === 0) return null
   const toggle = (source: string, on: boolean) =>
     onChange({ sources: on ? [...selected, source] : selected.filter((value) => value !== source) })

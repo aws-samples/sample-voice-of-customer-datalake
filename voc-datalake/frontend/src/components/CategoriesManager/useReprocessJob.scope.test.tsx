@@ -67,7 +67,11 @@ describe('the reprocess panel and its scope', () => {
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith(BASE, expect.objectContaining({ method: 'POST' }), 'workspace'))
     expect(scopesSent().every((scope) => scope === 'workspace')).toBe(true)
     expect(screen.getByText(/Only this workspace's reviews are read and updated in place/)).toBeInTheDocument()
-    // The source slice offers the workspace's own sources (8.00.00): GET /settings/erasure in the workspace too.
-    expect(fetchApi).toHaveBeenCalledWith('/settings/erasure', { method: 'GET' }, 'workspace')
+  })
+
+  it("offers that workspace's own sources from the reprocess route, never the erasure list (review frontend-06)", async () => {
+    renderIn('workspace', <ReprocessPanel inWorkspace />)
+    await waitFor(() => expect(fetchApi).toHaveBeenCalledWith(BASE, { method: 'GET' }, 'workspace'))
+    expect(fetchApi).not.toHaveBeenCalledWith('/settings/erasure', expect.anything(), expect.anything())
   })
 })

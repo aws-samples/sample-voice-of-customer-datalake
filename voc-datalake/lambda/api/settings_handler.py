@@ -1517,22 +1517,27 @@ def _started_at(job: dict) -> datetime:
 @app.get("/settings/categories/reprocess")
 @tracer.capture_method
 def get_latest_category_reprocess():
-    """Latest reprocess job (admin) — ``{job: Job | null}``: the workspace's own with ``X-Workspace-Id`` (its admins;
-    another workspace's or the deployment's job is never shown there), the deployment's without it."""
+    """Latest reprocess job (admin) — ``{job: Job | null, sources: [str] | null}``: the workspace's own with
+    ``X-Workspace-Id`` (its admins, or a platform admin who entered it; another workspace's or the deployment's job is
+    never shown there), the deployment's without it. ``sources`` (8.00.00, review frontend-06) are the ids a job's
+    slice may name, the same scope's under this route's own gate (its profiles and counted sources, ``known_sources``),
+    so the panel's picker never depends on the erasure route (which lets no platform admin's entry in); ``null`` when
+    they cannot be read (the job still answers)."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_REPROCESS_READ)
     require_settings_admin(event, context)
     scope = optional_scope(context)
     table = _configured_table()
+    sources = _strict_known_sources(scope, _listed_profile_ids(scope))
     job = reprocess_jobs.get_latest_job(table, scope)
     if not job:
-        return {'job': None}
+        return {'job': None, 'sources': sources}
     view = reprocess_jobs.job_view(job)
     # A resumer that was cancelled or failed handed its partial job back: name it, so the SPA can offer Resume.
     handed_back = reprocess_jobs.handed_back_job(table, job, scope)
     if handed_back is not None:
         view['resumable_job_id'] = handed_back
-    return {'job': view}
+    return {'job': view, 'sources': sources}
 
 
 @app.post("/settings/categories/reprocess/<job_id>/cancel")
@@ -3544,7 +3549,7 @@ def list_erasure_route():
     ``WS#{ws}#source`` partition of the metric-type index, under its warm-container memo), so a person's erasure
     within a source with no profile can be started; a
     failed read of them lists less, never fails the route (``_listed_person_sources``). ``sources`` stays strict where a
-    whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_whole_sources``), so
+    whole source may be erased: never a shortened list, and ``null`` when it cannot be read (``_strict_known_sources``), so
     the panel says so; the jobs and ``person_sources`` still answer."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     cursor = parse_cursor((app.current_event.query_string_parameters or {}).get('cursor'))
@@ -3553,21 +3558,23 @@ def list_erasure_route():
     scope = scope_of(context) if context is not None else None
     profile_ids = _listed_profile_ids(scope)
     return {**page,
-            'sources': _whole_sources(scope, profile_ids) if whole_source_in(context, _configured_table()) else [],
+            'sources': (_strict_known_sources(scope, profile_ids) if whole_source_in(context, _configured_table())
+                        else []),
             'person_sources': _listed_person_sources(scope, profile_ids)}
 
 
-def _whole_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str] | None:
-    """``GET /settings/erasure``'s ``sources`` where a whole source may be erased (7.613.00's review): the strict list
-    (``known_sources`` over the profiles the route read once), or ``None`` when either read fails, the counted read
-    logged by the error's type; never a list shortened by a failed read (default, with no profile once moved, would
-    answer none and its panel would say "no sources")."""
+def _strict_known_sources(scope: WorkspaceScope | None, profile_ids: list[str] | None) -> list[str] | None:
+    """``scope``'s known sources, strict: ``GET /settings/erasure``'s ``sources`` where a whole source may be erased
+    (7.613.00's review) and, since 8.00.00, ``GET /settings/categories/reprocess``'s: ``known_sources`` over the
+    profiles the route read once, or ``None`` when either read fails, the counted read logged by the error's type;
+    never a list shortened by a failed read (default, with no profile once moved, would answer none and its panel
+    would say "no sources")."""
     if profile_ids is None:
         return None
     try:
         return known_sources(_configured_table(), profile_ids, scope)
     except (ClientError, BotoCoreError) as error:
-        logger.warning('Whole-source erasure sources not read', extra={'error_type': type(error).__name__})
+        logger.warning('Known sources not read', extra={'error_type': type(error).__name__})
         return None
 
 

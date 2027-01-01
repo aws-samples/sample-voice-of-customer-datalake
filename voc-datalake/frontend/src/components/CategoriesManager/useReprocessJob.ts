@@ -10,9 +10,11 @@
  *
  * @module components/CategoriesManager/useReprocessJob
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { isTerminalJob, latestReprocessJobKey, reprocessApi } from '../../api/reprocessApi'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { RequestScope } from '../../api/baseUrl'
+import { isTerminalJob, latestReprocessJobKey, reprocessApi, reprocessSourcesKey } from '../../api/reprocessApi'
 import type { ReprocessJob, ReprocessRequest } from '../../api/reprocessApi'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { scopedKey, useConfigScope } from '../../workspace/configScope'
 import { useScopeJob } from './useScopeJob'
 
@@ -28,6 +30,18 @@ export function useLatestJob() {
   return useScopeJob({
     jobType: REPROCESS_JOB_TYPE, rootKey: latestReprocessJobKey(), read: reprocessApi.getLatest, pollMs: POLL_INTERVAL_MS,
     moving: (job) => job != null && !isTerminalJob(job),
+  })
+}
+
+/** The sources a slice may name, the scope's own (`GET /settings/categories/reprocess` → `sources`, 8.00.00): read
+ *  under the reprocess route's gate, so a platform admin who entered a workspace gets them too. `null` data: the server
+ *  could not read them. Keyed by the scope and the current workspace, so a list read in one workspace never answers
+ *  for the next one the page enters. */
+export function useReprocessSources(scope: RequestScope) {
+  const workspaceId = useCurrentWorkspace()?.id ?? null
+  return useQuery({
+    queryKey: [...reprocessSourcesKey(), scope, workspaceId],
+    queryFn: () => reprocessApi.getSources(scope),
   })
 }
 

@@ -335,7 +335,7 @@ A job replays a slice of the stored reviews (TENETS.md D3), never more:
 
 | Field | Meaning |
 |---|---|
-| `sources` | Up to 50 source ids (`source_platform`). Matched on each item's `source_platform`, not on its partition (an item stored before 8.00.00 with a brand name is under `SOURCE#{brand_name}` until the feedback re-key copies it; a moved original is skipped, its copy reprocessed), so the worker still scans the table and skips the other sources; the job counts only what it reprocesses. Absent = every source. |
+| `sources` | Up to 50 source ids (`source_platform`). Matched on each item's `source_platform`, not on its partition (an item stored before 8.00.00 with a brand name is under `SOURCE#{brand_name}` until the feedback re-key copies it; a moved original is skipped, its copy reprocessed), so the worker still scans the table and skips the other sources; the job counts only what it reprocesses. Absent = every source. The panel offers the scope's known sources (its profiles and counted sources), which `GET /settings/categories/reprocess` answers beside the latest job as `sources` (8.00.00; `null` when they cannot be read, and the panel says so), under the reprocess route's own gate, so a platform admin who entered a workspace gets them as its admins do. |
 | `categories` | Up to 50 STORED category names, including ones no longer configured (the usual reason to reprocess). Absent = every category. |
 | `days` | The platform window, 0 = all time. |
 | `date_from` / `date_to` | `YYYY-MM-DD`, inclusive; either end may be left open. Mutually exclusive with `days` (400 when both). |

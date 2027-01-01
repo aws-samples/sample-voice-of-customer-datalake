@@ -582,7 +582,9 @@ function advanceErasure(job, shared) {
 }
 
 /** Profiles plus every source the fixtures hold data for (the real route reads METRIC#daily_source# rows). */
-function erasableSources(shared) {
+/** The scope's known sources: its profiles and every source a review names (the real `known_sources`); also the
+ *  reprocess slice's (`GET /settings/categories/reprocess` → `sources`, 8.00.00). */
+export function erasableSources(shared) {
   const ids = new Set(state.sources.map((p) => p.id));
   for (const item of shared.mockFeedback) if (SOURCE_ID_RE.test(item.source_platform || '')) ids.add(item.source_platform);
   return [...ids].sort();

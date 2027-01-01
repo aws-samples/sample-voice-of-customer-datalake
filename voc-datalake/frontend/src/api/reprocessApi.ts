@@ -117,6 +117,16 @@ export function normalizeJobEnvelope(raw: unknown): ReprocessJob | null {
   return parsed.success ? parsed.data : null
 }
 
+/** `{sources: string[] | null}` (8.00.00) — the ids a job's slice may name, the scope's own, read under the reprocess
+ *  route's gate; `null` when the server could not read them, or an answer that does not parse. */
+const SourcesEnvelopeSchema = z.object({
+  sources: z.array(z.string()).nullable(),
+}).catch({ sources: null })
+
+export function normalizeSourcesEnvelope(raw: unknown): string[] | null {
+  return SourcesEnvelopeSchema.parse(raw).sources
+}
+
 /** The window of a new job: `days` (0 = all time) OR a `date_from`/`date_to` range, never both. */
 export type ReprocessWindow =
   | { days: number }
@@ -137,6 +147,8 @@ const BASE = '/settings/categories/reprocess'
 
 /** Latest job, polled while it runs. */
 export const latestReprocessJobKey = () => ['category-reprocess-job'] as const
+/** The slice's sources, read once when the panel opens (the same route as the job, never polled). */
+export const reprocessSourcesKey = () => ['category-reprocess-sources'] as const
 
 /**
  * Whose job a call reaches (since 7.13.00, workspace/configScope.ts): `'workspace'` (the default) names the current
@@ -147,6 +159,10 @@ export const latestReprocessJobKey = () => ['category-reprocess-job'] as const
 export const reprocessApi = {
   getLatest: async (scope: RequestScope = 'workspace'): Promise<ReprocessJob | null> =>
     normalizeJobEnvelope(await fetchApi<unknown>(BASE, { method: 'GET' }, scope)),
+
+  /** The scope's sources a slice may name (the latest job's answer carries them, 8.00.00, review frontend-06). */
+  getSources: async (scope: RequestScope = 'workspace'): Promise<string[] | null> =>
+    normalizeSourcesEnvelope(await fetchApi<unknown>(BASE, { method: 'GET' }, scope)),
 
   start: async (request: ReprocessRequest, scope: RequestScope = 'workspace'): Promise<ReprocessJob | null> =>
     normalizeJobEnvelope(await fetchApi<unknown>(BASE, post(request), scope)),

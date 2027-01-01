@@ -5,7 +5,8 @@ finished reprocess job in the deployment's and in each workspace's own job parti
 three routes act on the workspace's own jobs, ``WS#{ws}#JOB#category_reprocess``, for its admins only (an editor, a
 viewer and a delegated caller are refused; the deployment's ``admins`` group grants nothing there), a member of
 another workspace gets the one 404, the job row and the worker's event name the workspace from the resolved
-membership, never the body, and one job runs per workspace; without the header the deployment's job, as before.
+membership, never the body, and one job runs per workspace; without the header the deployment's job, as before. The
+latest job's answer carries the scope's sources (8.00.00), also for a platform admin who entered the workspace.
 """
 from __future__ import annotations
 
@@ -14,7 +15,9 @@ from unittest.mock import patch
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError
 from cross_workspace_worlds import (
+    A_MARK,
     ADA,
     ADA_MEMBER_ONLY,
     B_MARK,
@@ -35,6 +38,10 @@ START = {'mode': 'processed', 'days': 0}
 EDI = {'sub': 'sub-edi', 'cognito:username': 'edi', 'cognito:groups': '[admins, users]'}
 VIC = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:groups': '[admins, users]'}
 BEA_MEMBER = {**BEA, 'cognito:groups': 'users'}
+#: A's sources: its counted one and its own profile's id.
+A_SOURCES = [f'web_{A_MARK}_reviews', 'webscraper']
+#: A platform admin who is no member of A (the live check is the world's Cognito double, set per test).
+PAT = {'sub': 'sub-pat', 'cognito:username': 'pat', 'cognito:groups': '[platform-admins, users]'}
 JOB_NOT_FOUND = (404, {'success': False, 'error': 'Reprocess job not found'})
 
 
@@ -185,6 +192,46 @@ class TestProgressStaysInItsWorkspace:
         assert b_cancel == JOB_NOT_FOUND
         assert (status, body['job']['status']) == (200, 'cancelled')
         assert restarted[0] == 202  # the workspace's lock was freed by the cancel
+
+
+class TestTheSlicesSources:
+    """(8.00.00, review frontend-06) The sources a job's slice may name, under the reprocess route's own gate."""
+
+    def test_a_workspaces_admin_reads_its_own_sources_only(self, world):
+        status, body = world.call('GET', BASE, ws=WS_A, caller=ADA_MEMBER_ONLY)
+
+        assert status == 200, body
+        # A's counted source and A's own profile (each scope's profile row is its own; B's never shows)
+        assert body['sources'] == A_SOURCES
+
+    def test_a_platform_admin_who_entered_reads_them_where_the_erasure_list_refuses(self, world):
+        cognito = world.doubles['cognito']
+        cognito.admin_list_groups_for_user.return_value = {'Groups': [{'GroupName': 'platform-admins'}]}
+        cognito.admin_get_user.return_value = {'Username': 'pat', 'Enabled': True,
+                                               'UserAttributes': [{'Name': 'sub', 'Value': PAT['sub']}]}
+
+        status, body = world.call('GET', BASE, ws=WS_A, caller=PAT)
+        erasure_status, _erasure = world.call('GET', '/settings/erasure', ws=WS_A, caller=PAT)
+
+        assert status == 200, body
+        assert body['sources'] == A_SOURCES
+        assert erasure_status != 200
+
+    def test_without_the_header_the_deployments_sources(self, world):
+        status, body = world.call('GET', BASE, ws=None, caller=ADA)
+
+        assert status == 200, body
+        assert A_MARK not in repr(body['sources'])
+        assert B_MARK not in repr(body['sources'])
+
+    def test_sources_that_cannot_be_read_answer_null_and_the_job_still_answers(self, world):
+        with patch('settings_handler.known_sources', side_effect=ClientError(
+                {'Error': {'Code': 'InternalServerError', 'Message': 'x'}}, 'Query')):
+            status, body = world.call('GET', BASE, ws=WS_A, caller=ADA_MEMBER_ONLY)
+
+        assert status == 200, body
+        assert body['sources'] is None
+        assert body['job']['started_by'] == 'ada'
 
 
 class TestTheDeploymentsJobIsUnchanged:
