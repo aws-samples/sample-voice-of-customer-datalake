@@ -98,14 +98,20 @@ _ROW_IDENTITY_FIELDS = frozenset({
 })
 
 
+def content_edit_id(content: str) -> str:
+    """A save's idempotency key when it names none: a digest of the text it sent (an ``edit_id``'s shape)."""
+    return hashlib.sha256(content.encode()).hexdigest()[:32]
+
+
 def validated_edit_id(raw: object, content: str) -> str:
     """The caller's idempotency key for one save, or a digest of the content.
 
     The SPA sends a fresh id per save, so the same text saved twice on purpose is
-    two versions while a retried request is one. Without one, the content stands in.
+    two versions while a retried request is one. Without one, the content stands in
+    (the route passes the digest of the text as sent, ``content_edit_id``, before its checks change it).
     """
     if raw is None:
-        return hashlib.sha256(content.encode()).hexdigest()[:32]
+        return content_edit_id(content)
     if not isinstance(raw, str) or not OPAQUE_ID_RE.fullmatch(raw):
         raise ValidationError('edit_id must be 1-64 letters, digits, "-" or "_"')
     return raw

@@ -87,3 +87,16 @@ def test_a_row_without_counts_is_copied_unchanged(row):
     copy = without_quote_counts(row)
     assert copy == row
     assert copy is not row
+
+
+def test_a_retried_save_without_an_edit_id_is_one_version_however_its_quotes_were_judged(table):
+    """REVIEW-3 documents-01: the digest standing in for a missing ``edit_id`` was taken of the CHECKED text, so a
+    retry whose quotation was judged otherwise (the evidence read cut by its time budget on one try) appended a second
+    version. It is taken of the text the request sent."""
+    v1 = _generated_prd(table)
+    sent = f'# v2 {INVENTED}'
+    judged = iter([f'# v2 {INVENTED} (illustrative quote)', sent])
+    with patch('projects._checked_text', side_effect=lambda _document, _content, _saver: (next(judged), None)):
+        first, retried = _edit(v1['document_id'], sent), _edit(v1['document_id'], sent)
+    assert retried['document_id'] == first['document_id']
+    assert retried['content'] == first['content']

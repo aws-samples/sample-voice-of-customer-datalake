@@ -44,6 +44,7 @@ from projects_mutation_fixtures import PERSONA_SECTIONS
 import projects
 from shared import aws, project_writes
 from shared.deleted_sources import DeletedSource
+from shared.document_history import content_edit_id
 from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
@@ -1531,7 +1532,8 @@ class TestUpdateDocument:
         # (8.00.00, Q4: a text citing nothing grows no lineage, and a person's save counts no quotations)
         assert edit.call_args.kwargs == {'now': '2026-03-04T05:06:07+00:00', 'title': 'New', 'revise': None,
                                          'workspace': None, 'lineage': None, 'quote_counts': None}
-        assert edit.call_args.args[3] == {'title': 'New', 'content': '# new'}
+        # (REVIEW-3 documents-01) with no edit_id of its own, the save is keyed on the text it sent
+        assert edit.call_args.args[3] == {'title': 'New', 'content': '# new', 'edit_id': content_edit_id('# new')}
 
     @pytest.mark.parametrize('title', ['', '   ', 7])
     def test_a_custom_documents_title_must_be_a_non_empty_string(self, title):

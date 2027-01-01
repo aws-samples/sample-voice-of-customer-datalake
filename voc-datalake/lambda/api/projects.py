@@ -70,6 +70,7 @@ from shared.delete_audit import delete_target, record_before_delete, record_dele
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_feedback import document_feedback_filters
 from shared.document_history import (
+    content_edit_id,
     delete_document_revisions,
     edit_document,
     list_document_versions,
@@ -3748,7 +3749,11 @@ def update_document(project_id: str, document_id: str, body: dict, *,
     saved = None
     if isinstance(body.get('content'), str):
         content, saved = _checked_text(document, body['content'], saver)
-        body = {**body, 'content': content}
+        # A retry with no edit_id is keyed on the text it sent, never on the checked text: a quote's judgement may
+        # differ between two tries (the evidence read's time budget), which would make a retry a second version
+        # (REVIEW-3 documents-01).
+        edit_id = body['edit_id'] if body.get('edit_id') is not None else content_edit_id(body['content'])
+        body = {**body, 'content': content, 'edit_id': edit_id}
     revise = None
     # An unchanged save is edit_document's no-op, whatever pass it names.
     if proposal is not None and not saves_nothing(document, body, title):
