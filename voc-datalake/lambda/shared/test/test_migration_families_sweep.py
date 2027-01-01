@@ -37,8 +37,9 @@ ATTRIBUTE_NAMES = frozenset({'gsi4pk', 'gsi5pk', 'source', 'work_partition',
 #: shared/ws_repo.py ``token_day_pk``).
 WORKSPACE_PARTS = frozenset({'MANUAL_IMPORT', 'TOKENS'})
 #: Forms the design does not place yet, each refusing as unplaced, with the table its writer uses.
-#: (8.00.00 placed the morning brief's rows: migration_briefs.py.)
-KNOWN_UNPLACED = {'SETTINGS#engineering_setup': 'voc-agents'}
+#: (8.00.00 placed the morning brief's rows: migration_briefs.py; stream A4 the setup guide's,
+#: ``SETTINGS#engineering_setup``, the last.)
+KNOWN_UNPLACED: dict[str, str] = {}
 #: A placeholder's stand-in, so an f-string's form can be classified (a deployment's literal ``default`` included).
 _STAND_IN = 'default'
 
@@ -105,7 +106,9 @@ def test_the_partitions_placed_only_at_a_named_sort_key_are_pinned(families):
     placed = [form for form in families.FORMS if form.kind != families.UNPLACED]
     only_at_a_sort_key = {form.key for form in placed if form.sk is not None
                           and not any(other.sk is None and other.matches(form.key) for other in placed)}
-    assert only_at_a_sort_key == {'MIGRATION#freeze'}  # its one row, `freeze` (shared/migration_freeze.py)
+    # `MIGRATION#freeze`: its one row, `freeze` (shared/migration_freeze.py); (stream A4) `SETTINGS#engineering_setup`:
+    # the guide's `config` and its history's `LOG#…` (shared/agents_engineering_setup_routes.py, engineering_settings_rows.py)
+    assert only_at_a_sort_key == {'MIGRATION#freeze', 'SETTINGS#engineering_setup'}
 
 
 def test_every_form_the_code_writes_is_placed_or_named(families):

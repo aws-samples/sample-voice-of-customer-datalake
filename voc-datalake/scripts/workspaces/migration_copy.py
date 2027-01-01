@@ -57,8 +57,10 @@ from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, user_context_owners_pk, watermark_directory_key
 
-#: The engineering settings partition the ``engineering_settings`` family copies (shared/engineering_settings_rows.py).
+#: The engineering settings partitions the ``engineering_settings`` family copies (shared/engineering_settings_rows.py):
+#: the hard cap's and (stream A4) the setup guide's.
 ENGINEERING_SETTINGS: Final = 'engineering'
+ENGINEERING_SETUP: Final = 'engineering_setup'
 #: The copied item's source keys (``MIGRATED_FROM``, shared/migration_writes.py), its table's key attributes
 #: (``table_keys``: ``{'pk': …, 'sk': …}``, or ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest
 #: reads either.
@@ -122,14 +124,14 @@ SCOPED_HEADS: Final[Mapping[tuple[str, str], tuple[str, ...]]] = {
 ENGINEERING_SCOPE: Final = 'default'
 INDEX_NOT_PLACED: Final = 'index_not_placed'
 #: (8.00.00, stream A4) A family whose rows of a deployment partition go to another partition of default's, their sort
-#: keys as they are: the engineering settings' history written before 8.00.00 (``SETTINGS#engineering`` / ``LOG#…``,
-#: migration_families.py's ``engineering_audit`` form) into default's history partition
-#: (shared/engineering_settings_rows.py ``history_partition``: ``WS#{d}#AUDIT#engineering#settings#engineering``),
-#: where the history written since goes and default's export reads it. Any other partition of the family is copied
-#: under default's prefix as it is.
+#: keys as they are: the engineering settings' history written before 8.00.00 (``SETTINGS#engineering`` and
+#: ``SETTINGS#engineering_setup`` / ``LOG#…``, migration_families.py's ``engineering_audit`` forms) into default's
+#: history partitions (shared/engineering_settings_rows.py ``history_partition``:
+#: ``WS#{d}#AUDIT#engineering#settings#<which>``), where the history written since goes and default's export reads it.
+#: Any other partition of the family is copied under default's prefix as it is.
 REKEYED: Final[Mapping[tuple[str, str], Mapping[str, str]]] = {
-    ('voc-agents', 'engineering_audit'): {
-        setting_partition(ENGINEERING_SETTINGS, None): history_partition(ENGINEERING_SETTINGS, None)}}
+    ('voc-agents', 'engineering_audit'): {setting_partition(which, None): history_partition(which, None)
+                                          for which in (ENGINEERING_SETTINGS, ENGINEERING_SETUP)}}
 DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
 
 
@@ -599,15 +601,17 @@ def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] |
 
 
 def _engineering_settings_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
-    """(8.00.00) The engineering settings' partition (``SETTINGS#engineering``, the family's one) is registered in
-    default's ``WS#{d}#AGENT_REGISTRY`` / ``ENGINEERING#engineering`` with ``created_at``, the row a save in a workspace
-    writes in its transaction (shared/engineering_settings_rows.py ``registry_entry``) and default's hard delete and
-    export read (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); one row for the partition, whichever
-    setting comes first. Any other partition lists nothing (the family's forms name no other)."""
-    if item['pk'] != setting_partition(ENGINEERING_SETTINGS, None):
-        return None
-    key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'{ENGINEERING_REGISTRY_PREFIX}{ENGINEERING_SETTINGS}'}
-    return {**_listing_row(key, item, at), 'created_at': at}
+    """(8.00.00) Each engineering settings partition the family copies (``SETTINGS#engineering`` and, since stream A4,
+    ``SETTINGS#engineering_setup``) is registered in default's ``WS#{d}#AGENT_REGISTRY`` / ``ENGINEERING#<which>``
+    with ``created_at``, the row a save in a workspace writes in its transaction (shared/engineering_settings_rows.py
+    ``registry_entry``) and default's hard delete and export read (jobs/workspace_delete/sweeps.py
+    ``_AGENT_REGISTRY_KINDS``); one row a partition, whichever of its settings comes first. Any other partition lists
+    nothing (the family's forms name no other)."""
+    for which in (ENGINEERING_SETTINGS, ENGINEERING_SETUP):
+        if item['pk'] == setting_partition(which, None):
+            key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'{ENGINEERING_REGISTRY_PREFIX}{which}'}
+            return {**_listing_row(key, item, at), 'created_at': at}
+    return None
 
 
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:

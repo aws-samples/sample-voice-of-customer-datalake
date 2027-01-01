@@ -2257,6 +2257,11 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
     ('voc-agents', 'SETTINGS#engineering', 'JUDGEMENT_FABLE', 'engineering_settings', 'moves'),
     ('voc-agents', 'SETTINGS#engineering', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering_audit', 'moves'),
     ('voc-agents', 'SETTINGS#engineering', 'KIRO_KEY', 'deployment_settings', 'kept'),
+    # (stream A4) the setup guide's progress is copied into default too, its history into default's history partition;
+    # no other row is written there, so any other refuses
+    ('voc-agents', 'SETTINGS#engineering_setup', 'config', 'engineering_settings', 'moves'),
+    ('voc-agents', 'SETTINGS#engineering_setup', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering_audit', 'moves'),
+    ('voc-agents', 'SETTINGS#engineering_setup', 'other', 'unplaced', 'unplaced'),
     ('voc-projects', 'MCPTOKEN', 'TOKEN#t1', 'retired_mcp_tokens', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'CREATOR#sub#TOKEN#t1', 'mcp_token_index', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'MIGRATION#creator-index', 'mcp_token_index', 'kept'),
@@ -2346,8 +2351,9 @@ def test_a_report_never_writes_over_a_file_or_through_a_link(script, tmp_path):
 #: The table each settings kind's deployment row lives in, kept by hand from the owning modules named in
 #: test_settings_scopes.py's maps (voc-aggregates else): a new kind in another table is added here.
 SETTINGS_TABLES = {'radar': 'voc-radar', 'engineering': 'voc-agents', 'engineering_setup': 'voc-agents'}
-#: Settings kinds the design does not place yet (the CHANGELOG's "Found"): their rows refuse as unplaced.
-SETTINGS_UNPLACED = {'engineering_setup'}
+#: Settings kinds the design does not place yet (the CHANGELOG's "Found"): their rows refuse as unplaced. (Stream A4
+#: placed the last, ``engineering_setup``.)
+SETTINGS_UNPLACED: set[str] = set()
 
 
 def test_every_settings_kind_has_its_form_or_is_named_unplaced(script):

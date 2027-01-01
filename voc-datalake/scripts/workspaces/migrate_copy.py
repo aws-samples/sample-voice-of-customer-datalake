@@ -16,7 +16,8 @@ morning brief's briefs, subscribers and preferences into default's ``WS#{d}#BRIE
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
 ``engineering-settings`` (8.00.00: the hard cap, the roles' models and the Fable switch into default's
-``WS#{d}#SETTINGS#engineering``, its registry row first), ``engineering-audit`` (8.00.00, stream A3: the
+``WS#{d}#SETTINGS#engineering``, and since stream A4 the setup guide's progress into its
+``WS#{d}#SETTINGS#engineering_setup``, each registry row first), ``engineering-audit`` (8.00.00, stream A3: the
 deployment's engineering audit trails in voc-agents, and since stream A4 the settings' history from before 8.00.00,
 into default's ``WS#{d}#AUDIT#engineering…``, the originals kept),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
@@ -1837,8 +1838,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # ``scope_settings``): without the copy default would run every role's default model, with no hard cap or Fable
     # switch, after the move. Their partition registered first in default's ``WS#{d}#AGENT_REGISTRY`` /
     # ``ENGINEERING#engineering`` (migration_copy.py ``_engineering_settings_listing``), which default's hard delete and
-    # export read. Their ``LOG#`` history is ``engineering-audit``'s (below, stream A4); the Kiro key's rows stay the
-    # deployment's.
+    # export read. (Stream A4) And the setup guide's progress, ``SETTINGS#engineering_setup`` / ``config``, into default's
+    # ``WS#{d}#SETTINGS#engineering_setup``, registered first as ``ENGINEERING#engineering_setup``. Their ``LOG#``
+    # history is ``engineering-audit``'s (below); the Kiro key's rows stay the deployment's.
     'engineering-settings': ('voc-agents', ('engineering_settings',)),
     # (8.00.00, stream A3) The deployment's engineering audit trails in voc-agents (``AUDIT#engineering``, the
     # repository connections' ``AUDIT#engineering#connections`` and the engineering settings' history
@@ -1847,8 +1849,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # lack the rows written before the move, where the connections' older audit rows move with ``CONNECTIONS#default``).
     # Listed nowhere (default's hard delete keeps them, as every audit partition of a workspace); the originals stay
     # the deployment's for good. (Stream A4) Also the settings' history written before 8.00.00 in the setting's own
-    # partition (``SETTINGS#engineering`` / ``LOG#…``), each row into default's history partition
-    # (``WS#{d}#AUDIT#engineering#settings#engineering``, migration_copy.py ``REKEYED``), its sort key as it is.
+    # partitions (``SETTINGS#engineering`` and ``SETTINGS#engineering_setup`` / ``LOG#…``), each row into default's
+    # history partition (``WS#{d}#AUDIT#engineering#settings#<which>``, migration_copy.py ``REKEYED``), its sort key as
+    # it is.
     'engineering-audit': ('voc-agents', ('engineering_audit',)),
     # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)

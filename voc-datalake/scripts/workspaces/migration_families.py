@@ -113,9 +113,12 @@ _DEPLOYMENT_SETTINGS: Final = ('model_default', 'model_quotas', 'image_model_quo
 #: (8.00.00) The engineering settings rows a workspace has of its own (engineering/settings.py ``SETTINGS_KEY``,
 #: ``ROLE_MODELS_KEY``; engineering/judgement_fable.py ``SETTING_SK``): their sort keys in ``SETTINGS#engineering``.
 ENGINEERING_SETTINGS_ROWS: Final = ('HARD_CAP', 'JUDGEMENT_FABLE', 'ROLE_MODELS')
+#: (Stream A4) The setup guide's one row (shared/agents_engineering_setup_routes.py ``SETUP_KEY``): its sort key in
+#: ``SETTINGS#engineering_setup``.
+ENGINEERING_SETUP_ROW: Final = 'config'
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
-#: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, ...) is left out on
+#: that the design does not place yet (the CHANGELOG's "Found" list; since stream A4 it names no form) is left out on
 #: purpose: a deployment holding one refuses, named, until it is placed.
 FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-feedback', MOVES, 'feedback', 'SOURCE#', personal=True),
@@ -380,6 +383,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # partition, ``WS#{d}#AUDIT#engineering#settings#engineering`` (migration_copy.py ``REKEYED``), where new history
     # goes and default's export reads it; the originals stay where they are for good
     *_forms('voc-agents', MOVES, 'engineering_audit', 'SETTINGS#engineering', personal=True, sk='LOG#'),
+    # and the setup guide's (``SETTINGS#engineering_setup`` / ``LOG#…``, the same way, into
+    # ``WS#{d}#AUDIT#engineering#settings#engineering_setup``)
+    *_forms('voc-agents', MOVES, 'engineering_audit', 'SETTINGS#engineering_setup', personal=True, sk='LOG#'),
     # every other audit row of voc-agents: kept where it is for good, as every other table's (an audit row names its
     # actor)
     *_forms('voc-agents', KEPT, 'audit', 'AUDIT#', personal=True),
@@ -396,6 +402,12 @@ FORMS: Final[tuple[Form, ...]] = (
     # partition (the Kiro key's state) stays the deployment's, above
     *(form for sk in ENGINEERING_SETTINGS_ROWS
       for form in _forms('voc-agents', MOVES, 'engineering_settings', 'SETTINGS#engineering', personal=True, sk=sk)),
+    # (stream A4) and the setup guide's progress (shared/agents_engineering_setup_routes.py: ``SETTINGS#engineering_setup``
+    # / ``config``, which a workspace has of its own, ``WS#{ws}#SETTINGS#engineering_setup``): the same step copies it
+    # into default's partition, its registry row ``ENGINEERING#engineering_setup`` listed first, so default's export and
+    # delete read it and its history (above); any other sort key there is no row the code writes, and refuses
+    *_forms('voc-agents', MOVES, 'engineering_settings', 'SETTINGS#engineering_setup', personal=True,
+            sk=ENGINEERING_SETUP_ROW),
     # (7.615.00) the Kiro key's models listings (engineering_kiro_listing.py ``LISTING_PK``): the deployment's key's,
     # scope-free as the key is; each row the listed names and when, no person in it
     *_forms('voc-agents', KEPT, 'deployment_settings', 'KIRO_LISTING#engineering'),
