@@ -327,6 +327,9 @@ AUDIT_IDS_REPLACED_COUNTER: Final = 'audit_ids_replaced'
 JOB_RESULTS_COUNTER: Final = 'job_results_filtered'
 # (8.00.00, G69) The plan approvers' cap rows an erasure by email deleted (jobs/retention/plan_approvers.py).
 PLAN_CAPS_COUNTER: Final = 'plan_caps_deleted'
+# (8.00.00, retention-04 #2) The plan steps an erasure by email declined because their waiting write named the erased
+# address (jobs/retention/plan_steps.py).
+PLAN_STEPS_DECLINED_COUNTER: Final = 'plan_steps_declined'
 # (8.00.00, G69) The flag rows whose ``updated_by`` an erasure by email took off (jobs/retention/flag_editors.py).
 FLAG_EDITORS_COUNTER: Final = 'flag_editors_cleared'
 # (8.00.00, G99) The product rows (a document's record, a proposal, the product context) an erasure by email took the
@@ -350,7 +353,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     ACCOUNTS_DELETED_COUNTER, ACCOUNTS_REFUSED_COUNTER, AUDIT_IDS_REPLACED_COUNTER,
                                     EMAIL_COPIES_COUNTER, EMAIL_CONTENT_ROW_COUNTER, FILES_REWRITTEN_COUNTER,
                                     JOB_RESULTS_COUNTER, PLAN_CAPS_COUNTER, FLAG_EDITORS_COUNTER, PRODUCT_TEXT_COUNTER,
-                                    REKEYED_ORIGINALS_COUNTER)
+                                    REKEYED_ORIGINALS_COUNTER, PLAN_STEPS_DECLINED_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

@@ -8,7 +8,8 @@
  * lines, plan mode's approvers (lambda/jobs/retention/person_walks.py) and a persona's copier on voc-projects; 8.00.00
  * a hidden plan's listing and hider (G69), a workspace's plans by its registry and the cap row's key (G68, G69; the
  * cap row's delete is in the role's inline policy, retention-worker.ts); 8.00.00 (G90) a plan's text, read and
- * rewritten without the erased address (lambda/jobs/retention/plan_text.py).
+ * rewritten without the erased address (lambda/jobs/retention/plan_text.py); 8.00.00 (review retention-04 #2) a step's
+ * status and waiting write read with its text (the decline's writes: retention-plan-steps.ts).
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -72,7 +73,11 @@ const PLAN_APPROVER_ATTRIBUTES = ['pk', 'sk', 'approver_sub', 'approver_username
  *  their keys and these fields, and each field that holds the erased address SET without it, while it is the value
  *  read. IAM cannot pin the sort key: the code rewrites a META's, a step's and a journal event's own fields only. */
 const PLAN_TEXT_FIELDS = ['error', 'goal', 'outputs', 'plan_json', 'summary', 'title'];
-const PLAN_TEXT_ATTRIBUTES = ['pk', 'sk', ...PLAN_TEXT_FIELDS];
+/** (8.00.00, review retention-04 #2) A step waiting on a write that names the erased address is declined
+ *  (lambda/jobs/retention/plan_steps.py): its status and waiting write are read beside the text. The decline's and its
+ *  journal event's writes are in the role's inline policy (retention-plan-steps.ts: this policy is at its quota). */
+const PLAN_STEP_READ_FIELDS = ['status', 'pending_json'];
+const PLAN_TEXT_ATTRIBUTES = ['pk', 'sk', ...PLAN_TEXT_FIELDS, ...PLAN_STEP_READ_FIELDS];
 const PLAN_WRITE_ATTRIBUTES = [...PLAN_APPROVER_ATTRIBUTES, ...PLAN_TEXT_FIELDS];
 /** (8.00.00, G68) A workspace's own erasure: its agents registry (`WS#{ws}#AGENT_REGISTRY`, its `PLAN#` rows' keys),
  *  then each listed plan's META, read whole (lambda/shared/plans_store.py `workspace_plan`: only once it names that

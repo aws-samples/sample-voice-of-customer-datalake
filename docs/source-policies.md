@@ -1132,8 +1132,15 @@ How it works:
   its goal, its approved document (`plan_json`: the goal and each step's title and arguments), its summary, its
   steps' titles, outputs and errors and its journal's lines, each field rewritten while it is still the value read;
   each row changed counted in `free_text_redacted`. A step's waiting or accepted write keeps its text (its approval
-  is pinned to that write's fingerprint), as does the plan's own `fingerprint`. Cost: one paged Query of each reached
-  plan's partition and one update per row that holds the address. Not reached: a plan an admin took off someone
+  is pinned to that write's fingerprint), as does the plan's own `fingerprint`. Instead (8.00.00, review
+  retention-04 #2, `lambda/jobs/retention/plan_steps.py`), a step still waiting for its approver on a write (or a
+  retry) that names the erased address is declined the way the approver's Decline does: the step fails with "Declined:
+  the waiting write named a person whose data was erased.", the waiting write is removed, a `step_declined` journal
+  event records it, and its dependents are skipped; the update holds only while the step still waits on that very
+  write, so an approval that landed first stands. Each declined step is counted in `plan_steps_declined`. A write
+  already approved and about to run is not stopped. Cost: one paged Query of each reached
+  plan's partition, one update per row that holds the address, and per declined step one update, the journal's
+  counter update and one put. Not reached: a plan an admin took off someone
   else's list keeps that admin's `hidden_by` until the approver's own erasure; and a deployment-scope plan someone
   else approved keeps the address in its text (no listing names every plan, and the walk never Scans).
 - **The flag rows the person edited** (8.00.00, `lambda/jobs/retention/flag_editors.py`). An admin's write of another

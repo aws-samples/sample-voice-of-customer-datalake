@@ -1,9 +1,10 @@
 /**
  * The retention worker's people fields policy (lib/stacks/retention-people-fields.ts), 7.498.00's statements: a decided
  * run's journal lines, plan mode's approver (8.00.00: its hidden plans, a workspace's plans by its registry and the cap
- * row's key, read for the inline policy's delete; G90 a plan's text), a persona's copier. Each is pinned exactly here,
- * on a stack of its own (the whole worker's policies are processing-stack-retention.test.ts's): attribute-limited, the
- * update asking for nothing back, and nothing in the policy deletes or puts.
+ * row's key, read for the inline policy's delete; G90 a plan's text; review retention-04 #2 a step's status and waiting
+ * write read with it), a persona's copier. Each is pinned exactly here, on a stack of its own (the whole worker's
+ * policies are processing-stack-retention.test.ts's): attribute-limited, the update asking for nothing back, and
+ * nothing in the policy deletes or puts.
  */
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
@@ -58,7 +59,8 @@ describe('the people fields policy (7.498.00)', () => {
 
   it('reads a plan\'s rows for their keys and text alone, to take the erased address out of it (8.00.00, G90)', () => {
     expect(conditionsOf('dynamodb:Query', ['PLAN#*', `${WS}#PLAN#*`])).toStrictEqual([{ ...keys(['PLAN#*', `${WS}#PLAN#*`]),
-      ...attributes(['pk', 'sk', 'error', 'goal', 'outputs', 'plan_json', 'summary', 'title']),
+      ...attributes(['pk', 'sk', 'error', 'goal', 'outputs', 'plan_json', 'summary', 'title', 'status',
+        'pending_json']),
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
   });
 
@@ -68,10 +70,10 @@ describe('the people fields policy (7.498.00)', () => {
       ...attributes(['pk', 'sk']), StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }]);
     expect(conditionsOf('dynamodb:GetItem', ['PLAN#*', `${WS}#PLAN#*`])).toStrictEqual([keys(['PLAN#*', `${WS}#PLAN#*`])]);
     expect(conditionsOf('dynamodb:GetItem', ['PLANCAP#*'])).toStrictEqual([{ ...keys(['PLANCAP#*']),
-      ...attributes(['pk', 'sk']) }]);
+      ...attributes(['pk', 'sk']), Null: { 'dynamodb:Attributes': 'false' } }]);
   });
 
-  it('neither deletes nor puts (the cap row\'s delete is the inline policy\'s)', () => {
+  it('neither deletes nor puts (the cap row\'s delete and a declined step\'s writes are the inline policy\'s)', () => {
     const writes = statements().filter((statement) => (statement.Effect ?? 'Allow') === 'Allow')
       .flatMap(statementActions).filter((action) => /Delete|Put|BatchWrite/.test(action));
     expect(writes).toStrictEqual([]);

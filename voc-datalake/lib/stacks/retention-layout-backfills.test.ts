@@ -55,12 +55,18 @@ describe('voc-retention\'s layout backfills (G113)', () => {
     }
   });
 
-  it('puts in voc-agents only a workspace\'s agents registry and the marks\' partition, from its own inline policy', () => {
+  it('puts in voc-agents only a workspace\'s agents registry and the marks\' partition (and a plan\'s journal event), from its own inline policy', () => {
     for (const template of [engineering, plain]) {
+      // (8.00.00, review retention-04 #2) beside a declined plan step's journal event, on a plan's own partitions
+      // (retention-plan-steps.test.ts)
       const puts = agentsStatements(template, 'dynamodb:PutItem');
-      expect(puts.map(({ policy }) => policy.startsWith('RetentionWorkerRetentionRoleDefaultPolicy'))).toStrictEqual([true]);
-      expect(JSON.stringify(puts[0]?.statement)).toContain(JSON.stringify({
-        'dynamodb:LeadingKeys': [AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION] }));
+      expect(puts.map(({ policy }) => policy.startsWith('RetentionWorkerRetentionRoleDefaultPolicy')))
+        .toStrictEqual([true, true]);
+      const leading = puts.map(({ statement }) => JSON.stringify(statement));
+      expect(leading.filter((text) => text.includes(JSON.stringify({
+        'dynamodb:LeadingKeys': [AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION] })))).toHaveLength(1);
+      expect(leading.filter((text) => text.includes(JSON.stringify({
+        'dynamodb:LeadingKeys': ['PLAN#*', 'WS#ws_??????????????????????????#PLAN#*'] })))).toHaveLength(1);
       expect([AGENT_REGISTRY_PARTITION, LAYOUT_BACKFILL_MARK_PARTITION]).toStrictEqual([
         'WS#ws_??????????????????????????#AGENT_REGISTRY', 'PLAN#registry_backfill']);
     }

@@ -138,6 +138,9 @@ MAX_LIST_LIMIT: Final = 50
 
 DECLINED_ERROR: Final = 'Declined by the approver.'
 RETRY_DECLINED: Final = 'The retry was declined.'
+#: (8.00.00, retention-04 #2) A waiting write that named a person an erasure reached, declined by the erasure
+#: (jobs/retention/plan_steps.py), never rewritten: an approval is for the exact write.
+ERASED_DECLINED_ERROR: Final = 'Declined: the waiting write named a person whose data was erased.'
 STEP_CHANGED_ERROR: Final = 'This step changed; review it again'
 # The paused write's attributes, removed together once it is resolved.
 PENDING_FIELDS: Final = ('pending_json', 'pending_fingerprint', 'pending_since')
@@ -931,7 +934,9 @@ def append_event(table: Any, plan: PlanRef, kind: str, summary: str, *, now: dat
         block = methodology.compact(methodology_block)
         if block is not None:
             item['methodology'] = block
-        table.put_item(Item=item)
+        # A fresh key (the counter's new value): conditioned so a put can never replace a plan's row (the retention
+        # worker's grant cannot pin the sort key, lib/stacks/retention-people-fields.ts).
+        table.put_item(Item=item, ConditionExpression='attribute_not_exists(pk)')
     except (ClientError, BotoCoreError, KeyError, TypeError, ValueError):
         logger.warning('Plan event not recorded', extra={'plan_id': where.plan_id, 'kind': kind})
 

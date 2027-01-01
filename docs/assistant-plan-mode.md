@@ -451,6 +451,9 @@ runtime and MCP tokens use.
   `step_retry_offered`: the error, not the step's title) and in the summary. Every path stores it the same way
   (`plans_store.error_text`): redacted (no e-mail, phone, card number or credential-shaped token:
   `shared/memory_policy.py`), trimmed and at most 500 characters. A state-machine error is named, never its Cause.
+- An erasure by email declines a step still waiting for its approver on a write that names the erased address
+  (8.00.00; docs/source-policies.md, plan mode's approvers): the step fails with the erasure's reason and a
+  `step_declined` journal event, as if its approver had declined it. The write itself is never rewritten.
 - A failed or declined step marks every step that depends on it `skipped`. Independent branches continue. The plan
   ends `completed_with_errors` and the summary names each failed and skipped step and why.
 - A plan never finishes while a step is still `pending`: a wait or skip that lost a race is retried by the next

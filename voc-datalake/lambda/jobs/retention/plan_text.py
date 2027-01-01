@@ -10,7 +10,8 @@ never its keys, and written back canonical), each cut to its field's limit. ``fi
 the approver approved, and nothing reads it against ``plan_json`` again. A step's waiting or accepted write
 (``pending_json``, ``approved_pending_json``) is not rewritten: its approval is pinned to its fingerprint, so a
 rewrite would turn the approver's card into one they never saw (a plan whose approver went never runs it:
-agents/plan_identity.py ``require_approver``).
+agents/plan_identity.py ``require_approver``). Since 8.00.00 (review retention-04 #2) a step still waiting on a write
+that names the address is declined instead (plan_steps.py), so no other approver can approve it.
 
 Each row is one UpdateItem of the fields that held the address, conditioned on each still being the value read (a row
 changed meanwhile is read again, at most ``MAX_TRIES`` times, then the job fails, ``RowKeptChanging``: a rerun
@@ -30,7 +31,7 @@ import json
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
-from jobs.retention import workspaces
+from jobs.retention import plan_steps, workspaces
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging
 from shared import plans_store
 from shared.agents_store import META_SK
@@ -56,7 +57,8 @@ TEXT_FIELDS: Final[Mapping[str, Mapping[str, int | None]]] = {
 }
 #: The rows one Query page reads of a plan's partition.
 PLAN_ROWS_PAGE: Final = 100
-_READ_FIELDS: Final = ('pk', 'sk', *sorted({name for fields in TEXT_FIELDS.values() for name in fields}))
+_READ_FIELDS: Final = ('pk', 'sk', *sorted({name for fields in TEXT_FIELDS.values() for name in fields}),
+                       *plan_steps.READ_FIELDS)
 _READ: Final = {'ProjectionExpression': ', '.join(f'#f{index}' for index in range(len(_READ_FIELDS))),
                 'ExpressionAttributeNames': {f'#f{index}': name for index, name in enumerate(_READ_FIELDS)}}
 
@@ -78,6 +80,9 @@ def redact_plan(run: dict[str, Any], agents: Any, plan: plans_store.PlanRef, tex
         for row in rows:
             if _redact_row(view, row, text, started):
                 workspaces.count(run, FREE_TEXT_COUNTER)
+            # After its text (that update is conditioned on the text fields, this one on the waiting write): a step
+            # waiting on a write that names the address is declined (plan_steps.py, review retention-04 #2).
+            plan_steps.decline_if_erased(run, view, agents, plan, row, text, started)
         if at is None:
             return
 

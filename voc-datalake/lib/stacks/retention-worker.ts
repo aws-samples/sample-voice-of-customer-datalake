@@ -207,6 +207,7 @@ import { peopleFieldsPolicy } from './retention-people-fields';
 import { EMAIL_COPY_PARTITIONS, grantEmailCopies } from './retention-email-copies';
 import { grantQuarantineErasure } from './retention-quarantine';
 import { grantLayoutBackfills } from './retention-layout-backfills';
+import { grantPlanStepDeclines } from './retention-plan-steps';
 import { grantArchiveWrites, writeObjectWritesAfterDefault } from './retention-object-writes';
 import { grantWholeFileRewrites } from './retention-whole-files';
 import { createImportRewriteRole, REWRITE_ROLE_ENV } from './retention-import-rewrite';
@@ -850,6 +851,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   const peopleFields = peopleFieldsPolicy(worker, role, radarTable, props.agentsTable, projectsTable);
   // (8.00.00, G113) The layout backfills' plans step: its Scan in the migration policy, its put inline.
   grantLayoutBackfills(role, migration, props.agentsTable);
+  // (8.00.00, review retention-04 #2) A waiting plan step whose write names the erased address, declined, inline.
+  grantPlanStepDeclines(role, props.agentsTable);
   // (8.00.00) As every other writer of voc-agents (the people fields' updates in every build, the engineering policy's
   // with the agents): no write of the hard cap's, the connections' or an issue's trusted triage rows, their writers
   // being the Agents API and the engineering runtime (lib/stacks/hard-cap-guard.test.ts). Once for the role, here,

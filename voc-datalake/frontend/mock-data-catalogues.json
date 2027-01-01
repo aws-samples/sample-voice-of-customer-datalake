@@ -1524,6 +1524,19 @@
       {
         "always_present": false,
         "key": false,
+        "meaning": "Run rows: how many plan steps declined (shared/retention.py names each); written once above 0",
+        "name": "plan_steps_declined",
+        "pii": "none",
+        "set_by": [
+          "retention_run"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
         "meaning": "Gone-copies run rows: how many gone read",
         "name": "gone_read",
         "pii": "none",
@@ -5429,6 +5442,20 @@
         "key": false,
         "meaning": "Erasure jobs: how many deleted rekeyed originals (shared/retention.py names each); written once the run moved it",
         "name": "deleted_rekeyed_originals",
+        "pii": "none",
+        "set_by": [
+          "erasure_progress",
+          "erasure_finish"
+        ],
+        "type": "number",
+        "under_redact": "not_applicable",
+        "under_summary_only": "not_applicable"
+      },
+      {
+        "always_present": false,
+        "key": false,
+        "meaning": "Erasure jobs: how many plan steps declined (shared/retention.py names each); written once the run moved it",
+        "name": "plan_steps_declined",
         "pii": "none",
         "set_by": [
           "erasure_progress",
