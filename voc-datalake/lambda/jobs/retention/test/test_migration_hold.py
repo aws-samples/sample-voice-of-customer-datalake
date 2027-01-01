@@ -92,8 +92,8 @@ def test_a_lock_taken_at_once_never_asks_the_clock():
 
 @pytest.mark.parametrize('status', ['completed', 'failed'])
 def test_a_job_that_finishes_while_its_row_says_waiting_keeps_no_note(aws, status):
-    """A finish never leaves ``waiting_for``: a duplicate delivery that waited behind the real run, or a run that
-    failed after a wait, finishes a row that says nothing of the lock."""
+    """A finish never leaves ``waiting_for`` or ``waiting_until``: a duplicate delivery that waited behind the real run,
+    or a run that failed after a wait (the lock's, or its exports phase's), finishes a row that says nothing of it."""
     from jobs.retention import runs
 
     erasure_job(aws, JOB_ID, 'email', 'jane@example.com', legal_basis='GDPR')
@@ -101,10 +101,12 @@ def test_a_job_that_finishes_while_its_row_says_waiting_keeps_no_note(aws, statu
                                   ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':r': 'running'})
     run = {**runs.new_run({'mode': 'erase'}, 'erase'), 'job_id': JOB_ID}
     runs.note_waiting(aws['aggregates'], run, waiting=True)
-    assert aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': JOB_ID})['Item']['waiting_for']
+    runs.note_exports_wait(aws['aggregates'], run, datetime.now(UTC) + timedelta(minutes=5))
+    waiting = aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': JOB_ID})['Item']
+    assert (bool(waiting['waiting_for']), bool(waiting['waiting_until'])) == (True, True)
     runs.finish_erasure_job(aws['aggregates'], run, status)
     job = aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': JOB_ID})['Item']
-    assert (job['status'], 'waiting_for' in job) == (status, False)
+    assert (job['status'], 'waiting_for' in job, 'waiting_until' in job) == (status, False, False)
 
 
 def test_a_finished_or_gone_job_row_is_never_marked_waiting(aws):

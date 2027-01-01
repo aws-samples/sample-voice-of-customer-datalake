@@ -655,8 +655,9 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
         expression += ', #error = :error'
         names['#error'] = 'error'
         values[':error'] = error
-    # A finished job waits for nothing: a run that ended while it waited for the migration lock leaves no note.
-    expression += f' REMOVE {WAITING_FOR}'
+    # A finished job waits for nothing: a run that ended while it waited for the migration lock, or while its exports
+    # phase waited for its last sweep, leaves no note.
+    expression += f' REMOVE {WAITING_FOR}, {WAITING_UNTIL}'
     if drop_rekey_key:
         expression += ', #rekey'
         names['#rekey'] = REKEY_KEY_FIELD
