@@ -14,7 +14,8 @@ from engineering.quality_gate.text import REDACTED, redact
 
 EMAIL = '[EMAIL]'
 #: shared.pii_redaction._EMAIL_RE, character for character (test_text.py holds them equal).
-EMAIL_RE = re.compile(r'(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
+EMAIL_RE = re.compile(r"(?<![\w.%+-])[A-Za-z0-9_%+-][A-Za-z0-9.!$%'*+^_`{|}~-]*"
+                      r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
 #: Characters kept past the cut while masking, so a credential that crosses the cut is still masked whole.
 _MARGIN = 512
 _OPEN_KEY = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----(?![\s\S]*-----END [A-Z ]*PRIVATE KEY-----)[\s\S]*\Z')

@@ -53,6 +53,7 @@ WITHHELD_TEXT: Final = '[withheld]'
 __all__ = [
     'EntityModelFailed',
     'comprehend_language',
+    'email_addresses',
     'has_pattern_pii',
     'is_payment_card',
     'prepare_comprehend',
@@ -82,7 +83,14 @@ _COMPREHEND_ATTEMPTS: Final = 5
 class EntityModelFailed(Exception):
     """Comprehend could not read a text a strict redaction needed it for (``redact_text(..., strict=True)``)."""
 
-_EMAIL_RE: Final = re.compile(r'(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
+#: An email address (REVIEW-3 retention-01, stream R3D): its local part is RFC 5322's ``atext`` and the dot, less the
+#: characters of a URL's syntax that ``atext`` holds (``/ ? # & =``), so ``o'brien@x.com`` is one address, whole, and
+#: an address in a URL (``https://user@host/…``, ``?a=b&user=bo@x.org``) is read without the URL around it; it starts
+#: with a letter, a digit or ``_%+-`` (never a quote or a dot: ``'bo@x.org'`` keeps its quotes), after none of those or a
+#: dot. The domain: labels, then a top-level one of letters. (engineering/codekb/text.py holds a copy, character for
+#: character, and shared/erased_addresses.py reads addresses through ``email_addresses``.)
+_EMAIL_RE: Final = re.compile(r"(?<![\w.%+-])[A-Za-z0-9_%+-][A-Za-z0-9.!$%'*+^_`{|}~-]*"
+                              r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
 # Country code, check digits, then 4-character groups (optionally space separated)
 # and a short tail; the checksum decides.
 _IBAN_RE: Final = re.compile(r'\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b')
@@ -216,6 +224,11 @@ def _redact_patterns(text: str, counts: dict[str, int]) -> str:
     for kind, pattern, valid in _RULES:
         text = _apply_rule(text, kind, pattern, valid, counts)
     return text
+
+
+def email_addresses(text: str) -> list[str]:
+    """Every email address in ``text``, as the email rule reads one (``_EMAIL_RE``), in order."""
+    return _EMAIL_RE.findall(text)
 
 
 def without_emails(text: str) -> str:

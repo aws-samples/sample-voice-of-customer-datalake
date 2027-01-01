@@ -234,3 +234,26 @@ def test_without_emails_keeps_the_host_of_a_user_at_a_host(stderr, kept):
     """(REVIEW-3 ingestion-plugins-01) A checkout's stderr names the host it failed on as ``user@host``; the email rule
     hid it as ``[EMAIL]``, though the docstring keeps hosts. The user still goes."""
     assert pii_redaction.without_emails(stderr) == kept
+
+
+@pytest.mark.parametrize(('text', 'redacted'), [
+    ("mail O'Brien@X.com today", 'mail [EMAIL] today'),
+    ("write to o'brien.smith+vip@example.com.", 'write to [EMAIL].'),
+    ("'rhea@example.com' said", "'[EMAIL]' said"),
+    ('see https://x.example.com/p?a=b&user=bo@x.org#top now', 'see https://x.example.com/p?a=b&user=[EMAIL]#top now'),
+    ('https://x.example.com/u/bo@x.org', 'https://x.example.com/u/[EMAIL]'),
+    ('mailto:jo.ann@example.com', 'mailto:[EMAIL]'),
+    ("it's bo@x.org", "it's [EMAIL]"),
+], ids=['apostrophe', 'apostrophe-dots-plus', 'between-quotes', 'url-query', 'url-path', 'mailto', 'word-before'])
+def test_an_address_is_replaced_whole_and_nothing_around_it(text, redacted):
+    """(REVIEW-3 retention-01, stream R3D) ``o'brien@x.com`` came out ``o'[EMAIL]``: the rule's local part stopped at
+    the apostrophe RFC 5322 allows. It takes the whole local part now, and still leaves a URL's path, query and
+    fragment, and a quote or a word before an address, as they are."""
+    assert redact_text(text).text == redacted
+    assert pii_redaction.without_emails(text) == redacted
+
+
+def test_email_addresses_reads_them_as_the_rule_does():
+    assert pii_redaction.email_addresses("to O'Brien@X.com and https://x.example.com/?u=bo@x.org") == [
+        "O'Brien@X.com", 'bo@x.org']
+

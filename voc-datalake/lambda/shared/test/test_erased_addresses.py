@@ -13,7 +13,7 @@ from typing import Any, Final
 import pytest
 from moto import mock_aws
 
-from shared import erased_addresses
+from shared import erased_addresses, pii_redaction
 from shared.test.moto_tables import create_pk_sk_table
 
 ADDRESS: Final = 'rhea@example.com'
@@ -52,10 +52,16 @@ class TestAddressesIn:
                      id='every_rfc_5322_atext_character'),
         pytest.param('https://x.com/?a=b&user=bo@x.org', 'bo@x.org', id='inside_a_url_query'),
         pytest.param("'rhea@example.com'", ADDRESS, id='between_quotes'),
+        pytest.param("see https://x.example.com/u/o'brien@x.com", "o'brien@x.com", id='an_apostrophe_in_a_url_path'),
     ])
     def test_finds_an_address_whole_whatever_its_local_part_holds(self, text: str, address: str):
         # (REVIEW-3 retention-01) o'brien@x.com was read as brien@x.com, whose hash is not the erased one's
         assert address in erased_addresses.addresses_in(text)
+
+    def test_reads_addresses_as_the_redaction_rule_does(self):
+        # (stream R3D) one reading of an address, shared/pii_redaction.py's: each it finds is found here too
+        text = "o'brien@x.com, https://x.example.com/?a=b&u=bo@x.org, 'rhea@example.com'"
+        assert {found.lower() for found in pii_redaction.email_addresses(text)} <= erased_addresses.addresses_in(text)
 
     def test_text_without_an_address_has_none(self):
         assert erased_addresses.addresses_in({'name': 'Checkout', 'count': 2, 'at': '@home'}) == set()
