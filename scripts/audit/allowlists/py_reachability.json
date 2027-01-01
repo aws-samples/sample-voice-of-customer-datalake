@@ -417,6 +417,10 @@
       "reason": "Since 8.00.00 the runtime's benchmark step reads the scorecards (CaseResult, Scorecard: benchmark/gate.py decide, benchmark/exchange.py read_result); the runner itself (run_suite, run_case, a patch read and applied, a check run) runs only in the benchmark session inside an agent's MicroVM, each check as code without network (runtime/harness/benchmark_cmd.py), and in the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test runs it on the shipped cases."
     },
     {
+      "key": "lambda/engineering/benchmark/case_budget.py::*",
+      "reason": "A benchmark case's token budget and the session's running count (8.00.00, review engineering-12): the Lambdas read the running count (runtime/benchmark_wiring.py: count_key, latest, running_prefix); the rest (CaseBudget, RunningCount, count_body, the request's bytes and output cap) runs in the benchmark session inside an agent's MicroVM (runtime/harness/benchmark_cmd.py; the images' Dockerfiles copy the module to /opt/voc/engineering/benchmark) and in the operator's benchmark/drive.py, which the Lambda graph cannot see. lambda/engineering/benchmark/test/test_case_budget.py and test_benchmark_session.py run it."
+    },
+    {
       "key": "lambda/engineering/benchmark/drive.py",
       "reason": "The real-model comparison's driver (the engineering model plan, part E): an operator's command, `python -m engineering.benchmark.drive`, run from a checkout with a Bedrock profile, never by a Lambda or an image; lambda/engineering/benchmark/test/test_drive.py runs it end to end on a scripted model."
     },

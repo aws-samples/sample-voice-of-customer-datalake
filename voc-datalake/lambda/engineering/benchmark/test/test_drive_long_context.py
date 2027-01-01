@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from engineering.benchmark import drive
+from engineering.benchmark.case_budget import request_bytes
 from engineering.runtime.caps import DEFAULT_TOKEN_PRICES, TokenPrice, TokenPrices, token_usd
 
 HAIKU = 'global.anthropic.claude-haiku-5-5'
@@ -89,7 +90,7 @@ def test_an_answer_is_priced_by_its_own_input_standard_up_to_100000_tokens_long_
 
 def test_a_send_that_could_pass_the_threshold_is_reserved_at_the_long_context_figures(tmp_path: Path):
     request = _request(HAIKU, 300_000)
-    worst_in = drive._size(request) + drive.INPUT_MARGIN_TOKENS
+    worst_in = request_bytes(request) + drive.INPUT_MARGIN_TOKENS
     lines, refused = _send(tmp_path, request, {'inputTokens': 50_000, 'outputTokens': 10})
     assert (_usd(lines, 'reserve'), _usd(lines, 'call'), refused) == (
         _at(HAIKU_LONG, HAIKU, worst_in, MAX_TOKENS), _at(DEFAULT_TOKEN_PRICES[HAIKU], HAIKU, 50_000, 10), '')
@@ -97,7 +98,7 @@ def test_a_send_that_could_pass_the_threshold_is_reserved_at_the_long_context_fi
 
 def test_a_send_whose_worst_case_stays_under_the_threshold_is_reserved_at_the_standard_figures(tmp_path: Path):
     request = _request(HAIKU, 1_000)
-    worst_in = drive._size(request) + drive.INPUT_MARGIN_TOKENS
+    worst_in = request_bytes(request) + drive.INPUT_MARGIN_TOKENS
     assert worst_in <= 100_000
     lines, _refused = _send(tmp_path, request, {'inputTokens': 500, 'outputTokens': 10})
     assert _usd(lines, 'reserve') == _at(DEFAULT_TOKEN_PRICES[HAIKU], HAIKU, worst_in, MAX_TOKENS)

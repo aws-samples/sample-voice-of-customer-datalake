@@ -132,11 +132,14 @@ class RunningCount:
             return False
 
 
-def _request_bytes(request: Mapping[str, Any]) -> int:
+def request_bytes(request: Mapping[str, Any]) -> int:
+    """A Converse request's JSON bytes (a token is at least one of them): the offline driver's measure too
+    (benchmark/drive.py)."""
     return len(json.dumps(request, default=str, ensure_ascii=False).encode())
 
 
-def _output_cap(request: Mapping[str, Any]) -> int | None:
+def output_cap(request: Mapping[str, Any]) -> int | None:
+    """A request's own ``maxTokens``, or None when it sets none (or not a positive whole number)."""
     config = request.get('inferenceConfig')
     cap = config.get('maxTokens') if isinstance(config, Mapping) else None
     return cap if type(cap) is int and cap > 0 else None
@@ -154,8 +157,8 @@ class CaseBudget:
     spent_out: int = field(default=0, init=False)
 
     def converse(self, **request: Any) -> Any:
-        cap = _output_cap(request)
-        worst_in = _request_bytes(request) + INPUT_MARGIN_TOKENS
+        cap = output_cap(request)
+        worst_in = request_bytes(request) + INPUT_MARGIN_TOKENS
         if cap is None:
             raise CaseBudgetReached('a send with no output cap is never made in a benchmark')
         if self.spent_in + worst_in > self.limit_in or self.spent_out + cap > self.limit_out:

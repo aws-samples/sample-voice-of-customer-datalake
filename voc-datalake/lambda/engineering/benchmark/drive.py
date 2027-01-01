@@ -98,6 +98,7 @@ from pathlib import Path
 from typing import Any, Final, Self
 
 from engineering.benchmark.candidate import SkillCandidate
+from engineering.benchmark.case_budget import output_cap, request_bytes
 from engineering.benchmark.cases import ROLE_OF, Case, CommandCheck, load_suite
 from engineering.benchmark.runner import CaseResult, Tools, run_case
 from engineering.runtime.caps import (
@@ -334,23 +335,13 @@ def masked(text: str) -> str:
     return ACCOUNT_ID.sub('<account>', _PRINCIPAL.sub('<principal>', _ARN.sub('<arn>', text)))
 
 
-def _size(request: Mapping[str, Any]) -> int:
-    return len(json.dumps(request, default=str, ensure_ascii=False).encode())
-
-
-def _output_cap(request: Mapping[str, Any]) -> int | None:
-    config = request.get('inferenceConfig')
-    cap = config.get('maxTokens') if isinstance(config, Mapping) else None
-    return cap if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0 else None
-
-
 def worst_call_usd(prices: TokenPrices, model: str, request: Mapping[str, Any]) -> Decimal | None:
     """The most one send of ``request`` can cost: its bytes as input tokens with ``INPUT_MARGIN_TOKENS``, and its own
     output cap (``inferenceConfig.maxTokens``), at ``model``'s price for that input (``token_usd``: its long-context
     tier's figures once that input passes the tier's threshold, so a send that could be billed past it is reserved so);
     None without an output cap."""
-    cap = _output_cap(request)
-    return None if cap is None else token_usd(prices, model, _size(request) + INPUT_MARGIN_TOKENS, cap)
+    cap = output_cap(request)
+    return None if cap is None else token_usd(prices, model, request_bytes(request) + INPUT_MARGIN_TOKENS, cap)
 
 
 def throttled(response: Any, caught_exception: BaseException | None) -> bool:
@@ -732,7 +723,7 @@ class Metered:
             self.ledger.stop(f'an answer reported cache tokens ({caches}), which the meter does not price: counted at '
                              'its worst case, and the command stops')
             usd = max(usd, bound)
-        if tokens_in > _size(request) + INPUT_MARGIN_TOKENS or tokens_out > (_output_cap(request) or 0):
+        if tokens_in > request_bytes(request) + INPUT_MARGIN_TOKENS or tokens_out > (output_cap(request) or 0):
             self.ledger.stop(f'an answer used {tokens_in} in and {tokens_out} out, past its worst case: the bound '
                              'failed, and the command stops')
         self.tokens_in += tokens_in
