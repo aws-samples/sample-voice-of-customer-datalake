@@ -246,6 +246,32 @@ describe('a focus group', () => {
     expect(groupEvents(ctx.events).some((event) => event.status === 'finished')).toBe(false);
   });
 
+  it('lets every persona call of the batch settle before the cap ends the run: nothing is emitted after it', async () => {
+    // REVIEW-3 stream-01: as the persona round's (persona-round.test.ts).
+    const signals = new Map<string, AbortSignal | undefined>();
+    const converse: ToolDeps['converse'] = async (command, signal) => {
+      const name = /You are "([^"]+)"/.exec(systemText(command))?.[1] ?? 'moderator';
+      signals.set(name, signal);
+      await Promise.resolve();
+      if (name === 'Bea Kim') throw new WorkspaceTokenCapError();
+      if (name === 'Cy Osei') await new Promise((resolve) => { setTimeout(resolve, 20); });
+      return converseAnswer('Fine.');
+    };
+    const { run, ctx } = setup({}, { deps: { converse } });
+    await expect(run()).rejects.toThrow(WorkspaceTokenCapError);
+    const emitted = ctx.events.length;
+    await new Promise((resolve) => { setTimeout(resolve, 40); });
+
+    const starts = ofType(ctx.events, EventType.TOOL_CALL_START).map((start) => start.toolCallId);
+    const results = ofType(ctx.events, EventType.TOOL_CALL_RESULT).map((result) => result.toolCallId);
+    expect({
+      emittedAfter: ctx.events.length - emitted,
+      lateCallAborted: signals.get('Cy Osei')?.aborted,
+      resultsPerCall: starts.map((id) => results.filter((result) => result === id).length),
+      stepsOpen: ofType(ctx.events, EventType.STEP_STARTED).length - ofType(ctx.events, EventType.STEP_FINISHED).length,
+    }).toStrictEqual({ emittedAfter: 0, lateCallAborted: true, resultsPerCall: starts.map(() => 1), stepsOpen: 0 });
+  });
+
   it('names the personas the project no longer has, and with none left asks no one', async () => {
     const { run, ctx, commands } = setup({ persona_ids: ['gone1', 'gone2'] });
     await run();

@@ -161,6 +161,34 @@ describe('persona round', () => {
     ]);
   });
 
+  it('lets every call of the batch settle before the cap ends the round: nothing is emitted after it', async () => {
+    // REVIEW-3 stream-01: Promise.all rejected at the cap while the batch's other calls ran on, and they emitted their
+    // STEP_FINISHED and a second TOOL_CALL_RESULT after the stream had ended.
+    const signals = new Map<string, AbortSignal | undefined>();
+    const converse: ToolDeps['converse'] = async (command, signal) => {
+      const name = /You are "([^"]+)"/.exec(systemText(command))?.[1] ?? '?';
+      signals.set(name, signal);
+      await Promise.resolve();
+      if (name === 'Persona 2') throw new WorkspaceTokenCapError();
+      // Persona 3 answers late and ignores the abort, as a call already under way may.
+      if (name === 'Persona 3') await new Promise((resolve) => { setTimeout(resolve, 20); });
+      return answer(`I am ${name}.`);
+    };
+    const { round, ctx } = setup({ ...CONTEXT, personas: [persona(1), persona(2), persona(3)] }, { converse });
+    await expect(round({ mentions: { personas: 'all' }, question: 'q', ctx })).rejects.toThrow(WorkspaceTokenCapError);
+    const emitted = ctx.events.length;
+    await new Promise((resolve) => { setTimeout(resolve, 40); });
+
+    const starts = ofType(ctx.events, EventType.TOOL_CALL_START).map((start) => start.toolCallId);
+    const results = ofType(ctx.events, EventType.TOOL_CALL_RESULT).map((result) => result.toolCallId);
+    expect({
+      emittedAfter: ctx.events.length - emitted,
+      lateCallAborted: signals.get('Persona 3')?.aborted,
+      resultsPerCall: starts.map((id) => results.filter((result) => result === id).length),
+      stepsOpen: ofType(ctx.events, EventType.STEP_STARTED).length - ofType(ctx.events, EventType.STEP_FINISHED).length,
+    }).toStrictEqual({ emittedAfter: 0, lateCallAborted: true, resultsPerCall: starts.map(() => 1), stepsOpen: 0 });
+  });
+
   it('uses a default question when the message has no text', async () => {
     const { round, commands, ctx } = setup();
     await round({ mentions: { personas: ['p1'] }, question: '   ', ctx });

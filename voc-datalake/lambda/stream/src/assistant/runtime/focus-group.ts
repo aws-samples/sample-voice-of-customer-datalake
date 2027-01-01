@@ -37,7 +37,7 @@ import { loadEvidencePack, type EvidenceItem, type EvidencePack } from '../tools
 import { citationMarker, librarySources, loadLibraryContext } from '../tools/server/library.js';
 import {
   briefingFor, FAILED_ANSWER, normalizeLanguage, PERSONA_CONCURRENCY, personaConverseCommand, personaStep,
-  REVIEW_ONLY_NOTE, type PersonaBriefing,
+  REVIEW_ONLY_NOTE, settledBatch, type PersonaBriefing,
 } from '../tools/server/persona-consult.js';
 import { addUsage, emptyUsage, type UsageTotals } from './usage.js';
 import { emitToolCall, events } from './emitter.js';
@@ -205,22 +205,25 @@ function boundedAnswer(text: string, allowed: ReadonlySet<string>): string {
   return keepCitations(clip(text, MAX_ANSWER_CHARS), allowed).replace(CUT_CITATION, '…');
 }
 
-async function answerOf(group: Group, participant: Participant, question: string, previous: FocusRound | undefined):
-Promise<string> {
+async function answerOf(group: Group, participant: Participant, question: string, previous: FocusRound | undefined,
+  signal: AbortSignal): Promise<string> {
   const { ctx } = group.input;
   ctx.emit(personaStep(EventType.STEP_STARTED, participant.name));
   const command = personaConverseCommand(group.modelId, systemPromptFor(group, participant),
     turnFor(group, participant, question, previous));
-  const answer = await group.deps.converse(command).then((output) => {
+  try {
+    const output = await group.deps.converse(command, signal);
     group.usage = addUsage(group.usage, output.usage ?? null);
     return boundedAnswer(answerText(output), participant.allowed) || FAILED_ANSWER;
-  }).catch((err: unknown) => {
+  } catch (err: unknown) {
+    // The workspace's token cap ends the run; a call its batch aborted (a sibling's cap) is thrown on too.
     rethrowWorkspaceTokenCap(err);
+    if (signal.aborted) throw err;
     console.warn(`focus group: persona ${participant.persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
     return FAILED_ANSWER;
-  });
-  ctx.emit(personaStep(EventType.STEP_FINISHED, participant.name));
-  return answer;
+  } finally {
+    ctx.emit(personaStep(EventType.STEP_FINISHED, participant.name));
+  }
 }
 
 /** The citations a card shows beside an answer: the pack's reviews it cites, in the order it cites them. */
@@ -264,21 +267,27 @@ Promise<FocusRound> {
     return [participant.persona.persona_id, toolCallId] as const;
   }));
   const answers: FocusAnswer[] = [];
-  for (const batch of batchesOf(group.participants)) {
-    if (aborted(signal)) break;
-    const done = await Promise.all(batch.map(async (participant) => {
-      const answer = await answerOf(group, participant, question, previous);
-      ctx.emit(events.toolResult(randomUUID(), callIds.get(participant.persona.persona_id) ?? '', resultOf(participant, round, answer)));
-      return { persona_id: participant.persona.persona_id, name: participant.name, answer };
-    }));
-    answers.push(...done);
-  }
-  const answered = new Set(answers.map((answer) => answer.persona_id));
-  // Stopped mid-round: every call still gets a result, so the stored thread stays well formed.
-  for (const participant of group.participants) {
-    const toolCallId = callIds.get(participant.persona.persona_id);
-    if (!answered.has(participant.persona.persona_id) && toolCallId !== undefined) {
-      ctx.emit(events.toolResult(randomUUID(), toolCallId, STOPPED_RESULT));
+  const answered = new Set<string>();
+  try {
+    for (const batch of batchesOf(group.participants)) {
+      if (aborted(signal)) break;
+      // Every call of the batch settles before it answers (settledBatch): none emits after a cap ended the run.
+      const done = await settledBatch(batch, async (participant, batchSignal) => {
+        const answer = await answerOf(group, participant, question, previous, batchSignal);
+        answered.add(participant.persona.persona_id);
+        ctx.emit(events.toolResult(randomUUID(), callIds.get(participant.persona.persona_id) ?? '', resultOf(participant, round, answer)));
+        return { persona_id: participant.persona.persona_id, name: participant.name, answer };
+      });
+      answers.push(...done);
+    }
+  } finally {
+    // Stopped mid-round (by the user, or by the workspace's token cap, thrown on): every call still gets a result,
+    // so the stored thread stays well formed.
+    for (const participant of group.participants) {
+      const toolCallId = callIds.get(participant.persona.persona_id);
+      if (!answered.has(participant.persona.persona_id) && toolCallId !== undefined) {
+        ctx.emit(events.toolResult(randomUUID(), toolCallId, STOPPED_RESULT));
+      }
     }
   }
   return { round, ...(followUp === undefined ? {} : { followUp }), answers };

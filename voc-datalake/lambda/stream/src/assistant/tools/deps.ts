@@ -36,7 +36,8 @@ export interface ToolDeps {
   invoke: ApiInvoker;
   searchFeedback(input: unknown, filters: SearchFilters): Promise<{ items: FeedbackItem[]; formatted: string }>;
   webSearch(input: unknown): Promise<{ content: string; webSources: WebSource[] }>;
-  converse(command: ConverseCommand): Promise<ConverseCommandOutput>;
+  /** `signal`: aborts the call (a persona batch whose sibling hit the workspace's token cap, settledBatch). */
+  converse(command: ConverseCommand, signal?: AbortSignal): Promise<ConverseCommandOutput>;
   resolveAvatar(url: string | undefined): Promise<string | undefined>;
   /** Used by consult_personas only when the run has no resolved model. */
   fallbackModelId: string | undefined;
@@ -69,7 +70,7 @@ function createDefaultDeps(): ToolDeps {
     searchFeedback: (input, filters) => executeSearchFeedback(docClient, feedbackTable, input, filters),
     webSearch: (input) => executeWebSearch(input),
     // Metered: its bedrock_usage line (lib/usage-meter.ts).
-    converse: (command) => meteredConverse(command),
+    converse: (command, signal) => meteredConverse(command, undefined, signal),
     resolveAvatar: resolveAvatarUrl,
     fallbackModelId: process.env.BEDROCK_MODEL_ID,
     searchAppStore: (term, country) => searchAppStore(term, country),

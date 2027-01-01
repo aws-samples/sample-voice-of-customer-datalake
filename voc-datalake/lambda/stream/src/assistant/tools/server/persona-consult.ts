@@ -103,7 +103,41 @@ export interface Consultation {
   briefing: PersonaBriefing;
 }
 
-async function consultOne(job: Consultation, persona: ChatContextPersona): Promise<PersonaResponse> {
+/**
+ * Runs every item of `batch` at once, each with one signal that the first failure aborts, and waits for every one to
+ * settle before it answers: the results in order, or the first failure (in time) thrown on. So nothing it started
+ * still runs, or emits, once it returns or throws (REVIEW-3 stream-01: a persona's workspace token cap rejected the
+ * batch while its siblings ran on and emitted after the stream had ended).
+ */
+export async function settledBatch<T, R>(batch: readonly T[], run: (item: T, signal: AbortSignal) => Promise<R>): Promise<R[]> {
+  const controller = new AbortController();
+  const failures: unknown[] = [];
+  const settled = await Promise.allSettled(batch.map((item) => run(item, controller.signal).catch((err: unknown) => {
+    failures.push(err);
+    controller.abort();
+    throw err;
+  })));
+  if (failures.length > 0) throw failures[0];
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}
+
+/** A persona's answer: its model call's text, or FAILED_ANSWER; the workspace's token cap, and a call its batch
+ *  aborted, thrown on (the first ends the run, the second is its sibling's). Persona id and error name only logged. */
+async function personaAnswer(job: Consultation, persona: ChatContextPersona, systemPrompt: string,
+  signal: AbortSignal | undefined): Promise<string> {
+  try {
+    const output = await job.deps.converse(personaConverseCommand(job.modelId, systemPrompt, `${job.question}${REVIEW_ONLY_NOTE}`),
+      signal);
+    return clip(answerText(output), MAX_ANSWER_CHARS) || FAILED_ANSWER;
+  } catch (err: unknown) {
+    rethrowWorkspaceTokenCap(err);
+    if (signal?.aborted === true) throw err;
+    console.warn(`consult_personas: persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
+    return FAILED_ANSWER;
+  }
+}
+
+async function consultOne(job: Consultation, persona: ChatContextPersona, signal?: AbortSignal): Promise<PersonaResponse> {
   const { deps, ctx, briefing } = job;
   const name = persona.name ?? 'Persona';
   ctx.emit(personaStep(EventType.STEP_STARTED, name));
@@ -111,23 +145,19 @@ async function consultOne(job: Consultation, persona: ChatContextPersona): Promi
     job.projectName, persona, briefing.referenced, briefing.others, '', [], [], [],
     normalizeLanguage(ctx.props.responseLanguage),
   );
-  const [answer, avatarUrl] = await Promise.all([
-    deps.converse(personaConverseCommand(job.modelId, systemPrompt, `${job.question}${REVIEW_ONLY_NOTE}`))
-      .then((output) => clip(answerText(output), MAX_ANSWER_CHARS) || FAILED_ANSWER)
-      .catch((err: unknown) => {
-        rethrowWorkspaceTokenCap(err);
-        // Persona id and error name only — never the prompt or the question.
-        console.warn(`consult_personas: persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
-        return FAILED_ANSWER;
-      }),
-    deps.resolveAvatar(persona.avatar_url).catch((err: unknown) => {
-      // A card without an avatar still carries the answer; persona id and error name only.
-      console.warn(`consult_personas: avatar for persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
-      return null;
-    }),
-  ]);
-  ctx.emit(personaStep(EventType.STEP_FINISHED, name));
-  return { persona_id: persona.persona_id, name, ...(avatarUrl ? { avatar_url: avatarUrl } : {}), answer };
+  const avatar = deps.resolveAvatar(persona.avatar_url).catch((err: unknown) => {
+    // A card without an avatar still carries the answer; persona id and error name only.
+    console.warn(`consult_personas: avatar for persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
+    return null;
+  });
+  try {
+    const answer = await personaAnswer(job, persona, systemPrompt, signal);
+    const avatarUrl = await avatar;
+    return { persona_id: persona.persona_id, name, ...(avatarUrl ? { avatar_url: avatarUrl } : {}), answer };
+  } finally {
+    // Its step ends whatever happened (a cap or an abort too), before its batch answers.
+    ctx.emit(personaStep(EventType.STEP_FINISHED, name));
+  }
 }
 
 export interface ConsultOptions {
@@ -147,14 +177,14 @@ export async function consultPersonas(
     { length: Math.ceil(personas.length / PERSONA_CONCURRENCY) },
     (_, index) => personas.slice(index * PERSONA_CONCURRENCY, (index + 1) * PERSONA_CONCURRENCY),
   );
-  const answer = async (persona: ChatContextPersona) => {
-    const response = await consultOne(job, persona);
+  const answer = async (persona: ChatContextPersona, signal: AbortSignal) => {
+    const response = await consultOne(job, persona, signal);
     options.onAnswer?.(response);
     return response;
   };
   return batches.reduce<Promise<PersonaResponse[]>>(async (previous, batch) => {
     const done = await previous;
     if (options.signal?.aborted === true) return done;
-    return [...done, ...await Promise.all(batch.map(answer))];
+    return [...done, ...await settledBatch(batch, answer)];
   }, Promise.resolve([]));
 }
