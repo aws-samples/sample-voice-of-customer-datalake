@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 
-from shared.pii_redaction import is_payment_card
+from shared.pii_redaction import is_payment_card, mask_emails
 from shared.text_clip import collapse_whitespace
 
 # ── Vocabulary ───────────────────────────────────────────────────────────────
@@ -108,7 +108,6 @@ _PERSON_JUDGMENT_RE: Final = re.compile(
     re.IGNORECASE,
 )
 
-_EMAIL_RE: Final = re.compile(r'[\w.+-]+@[\w-]+(\.[\w-]+)+')
 _PHONE_CANDIDATE_RE: Final = re.compile(r'(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)')
 _ISO_DATE_RE: Final = re.compile(r'\d{4}-\d{2}-\d{2}')
 # A phone number has at least 9 digits; fewer is a date, a version or an amount.
@@ -144,7 +143,7 @@ def judges_a_person(text: str) -> bool:
 
 def redact_personal_data(text: str) -> str:
     """Replace emails, phone numbers, payment card numbers and credential-shaped tokens with ``[redacted]``."""
-    text = _EMAIL_RE.sub(_REDACTED, text)
+    text = mask_emails(text, _REDACTED)
     text = _SECRETISH_RE.sub(_REDACTED, text)
     return _PHONE_CANDIDATE_RE.sub(_redact_phone, text)
 

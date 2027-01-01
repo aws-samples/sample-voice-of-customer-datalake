@@ -47,6 +47,7 @@ from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.exceptions import ValidationError
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.pii_redaction import mask_emails
 from shared.project_keys import PROTOTYPE_SK_PREFIX
 from shared.prompt_safety import data_block, injection_findings
 from shared.scoped_keys import scoped_pk
@@ -328,7 +329,6 @@ def inject_pin_widget(html: str, form_id: str, submit_url: str | None = None) ->
 # Redaction (mirrors redact() in static/prototype-pin-widget.js)
 # ---------------------------------------------------------------------------
 
-_EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
 _JWT_RE = re.compile(r'\beyJ[\w-]+\.[\w-]+\.[\w-]+')
 _BEARER_RE = re.compile(r'\bbearer\s+[^\s&,;]+', re.IGNORECASE)
 _KEYED_SECRET_RE = re.compile(
@@ -345,7 +345,7 @@ def _long_token(match: re.Match[str]) -> str:
 
 def redact(text: str) -> str:
     """Emails, JWTs, key=value secrets, long mixed tokens and digit runs (≥5) removed."""
-    out = _EMAIL_RE.sub('[email]', text)
+    out = mask_emails(text, '[email]')
     out = _JWT_RE.sub('[token]', out)
     out = _BEARER_RE.sub('Bearer [redacted]', out)
     out = _KEYED_SECRET_RE.sub(r'\1=[redacted]', out)

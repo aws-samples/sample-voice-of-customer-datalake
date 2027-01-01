@@ -26,6 +26,7 @@ from typing import Final
 # The agents' branch prefix (``voc-agent/``) and a run's own branch are runtime/outputs.py's, shared with the harness,
 # whose committer's push and PR author's pull request name that branch (``run_branch``).
 from engineering.runtime.outputs import AGENT_BRANCH_PREFIX, run_branch
+from shared.pii_redaction import email_addresses
 from shared.review_sentences import MIN_REVIEW_MATCH as MIN_REVIEW_MATCH
 from shared.review_sentences import normalise, quotes_hashed, sentences
 
@@ -37,7 +38,6 @@ NOT_RUN_BRANCH: Final = ("An agent pushes only to its own run's branch, {own}: o
                          'level a ruleset that excludes refs/heads/voc-agent/* leaves unprotected.')
 #: CI definitions an agent never changes (the GitHub App holds no ``workflows`` permission either).
 _CI_PATHS: Final = re.compile(r'^(?:\.github/workflows/|\.github/actions/|\.gitlab-ci\.yml\Z|\.gitlab/ci/)')
-_EMAIL: Final = re.compile(r'[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})')
 #: Reserved for examples and tests (RFC 2606), so never a person's address.
 _RESERVED_DOMAIN: Final = re.compile(r'(?:^|\.)(?:example(?:\.(?:com|net|org))?|test|invalid|localhost)\Z', re.IGNORECASE)
 #: A phone number: an optional +, then 9 to 15 digits with spaces, brackets or dashes between them
@@ -181,7 +181,7 @@ def check_ci_definitions(changed_paths: Iterable[str], ci_definitions: Collectio
 
 
 def _has_email(text: str) -> bool:
-    return any(not _RESERVED_DOMAIN.search(m.group(1)) for m in _EMAIL.finditer(text))
+    return any(not _RESERVED_DOMAIN.search(address.rpartition('@')[2]) for address in email_addresses(text))
 
 
 def _is_phone(candidate: str) -> bool:

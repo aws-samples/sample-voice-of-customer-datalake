@@ -56,6 +56,7 @@ __all__ = [
     'email_addresses',
     'has_pattern_pii',
     'is_payment_card',
+    'mask_emails',
     'prepare_comprehend',
     'redact_text',
     'without_emails',
@@ -229,6 +230,13 @@ def _redact_patterns(text: str, counts: dict[str, int]) -> str:
 def email_addresses(text: str) -> list[str]:
     """Every email address in ``text``, as the email rule reads one (``_EMAIL_RE``), in order."""
     return _EMAIL_RE.findall(text)
+
+
+def mask_emails(text: str, placeholder: str) -> str:
+    """``text`` with every email address the email rule reads (``_EMAIL_RE``) replaced by ``placeholder``: the one rule
+    for every module that masks addresses its own way (memory text, a prototype pin's note), so ``o'brien@x.com`` goes
+    whole everywhere (8.00.00, REVIEW-3)."""
+    return _EMAIL_RE.sub(placeholder, text)
 
 
 def without_emails(text: str) -> str:
