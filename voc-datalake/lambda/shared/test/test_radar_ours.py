@@ -165,3 +165,26 @@ def test_the_categories_of_a_sourced_side_are_read_at_the_same_time(monkeypatch)
     sides = radar_ours.sourced_category_sides(None, ['delivery', 'billing'], ['webscraper'], DAY, DAY, workspace=None)
     assert list(sides) == ['delivery', 'billing']
     assert sides['delivery'] == dict.fromkeys(radar_ours.SENTIMENT_LABELS, 1)
+
+
+def test_the_sources_of_a_whole_side_are_read_at_the_same_time(monkeypatch):
+    """REVIEW-3 metrics-feedback-01: ``sourced_whole`` read sources x labels one after another. Two sources' first reads
+    must meet: one after the other, the first waits alone and breaks."""
+    from shared import radar_ours
+
+    meet = threading.Barrier(2, timeout=5)
+    first_reads: set[str] = set()
+    lock = threading.Lock()
+
+    def counter(_table: Any, pk: str, _start: date, _end: date, **_scope: Any) -> Decimal:
+        source = pk.removeprefix(radar_ours.PROFILE_SENTIMENT_PREFIX).rsplit('#', 1)[0]
+        with lock:
+            first = source not in first_reads
+            first_reads.add(source)
+        if first:
+            meet.wait()
+        return Decimal(1)
+
+    monkeypatch.setattr(radar_ours, 'sum_counter', counter)
+    whole = radar_ours.sourced_whole(None, ['webscraper', 'feedback_form'], DAY, DAY, workspace=None)
+    assert whole == radar_ours.side_view(dict.fromkeys(radar_ours.SENTIMENT_LABELS, 2))

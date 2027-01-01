@@ -100,6 +100,12 @@ def sourced_whole(aggregates_table: Any, sources: Iterable[str], start: date, en
     Those rows count an item whatever its category, as the plain ``METRIC#daily_sentiment#…`` totals an unrestricted
     caller reads do, so a review filed under a category that has since left the taxonomy counts here too; summing
     ``sourced_category_sides`` over the configured categories would leave it out (8.00.00 review, metrics-feedback-06).
+    The sources are read concurrently, as ``sourced_category_sides`` reads its categories (REVIEW-3
+    metrics-feedback-01: one after another, a caller who sees many sources spent the route's 29 s on them).
     """
-    return side_view(sentiment_sums(aggregates_table, lambda source, label: f'{PROFILE_SENTIMENT_PREFIX}{source}#{label}',
-                                    sources, start, end, workspace))
+    def pk_of(source: str, label: str) -> str:
+        return f'{PROFILE_SENTIMENT_PREFIX}{source}#{label}'
+
+    per_source = ordered_map(
+        lambda source: sentiment_sums(aggregates_table, pk_of, (source,), start, end, workspace), tuple(sources))
+    return side_view({label: sum(counts[label] for counts in per_source) for label in SENTIMENT_LABELS})
