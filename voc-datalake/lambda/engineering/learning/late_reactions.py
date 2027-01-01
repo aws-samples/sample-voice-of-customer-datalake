@@ -45,6 +45,7 @@ from engineering.learning.retrospective import (
     run_attempts,
 )
 from engineering.rows import RoleStore, amount_attr, get_row, put_once, string_attr
+from shared.dynamo_paging import iter_query
 from shared.logging import logger
 
 FAIL_PREFIX: Final = 'FAIL#'
@@ -158,23 +159,22 @@ class LateReactions(RoleStore):
         pull request), at most ``MAX_PENDING_READ`` of them, the newest first found and answered oldest first. A page
         of taken rows is read past, up to ``MAX_PENDING_PAGES`` pages; one left unread past that bound is logged, so a
         failure never weighed is never silent."""
+        bound = MAX_PENDING_PAGES * MAX_PENDING_READ
+        request = {'TableName': self.table, 'ConsistentRead': True, 'ScanIndexForward': False,
+                   'Limit': MAX_PENDING_READ, 'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :p)',
+                   'ExpressionAttributeValues': {':pk': {'S': late_pk(ws, connection, role)}, ':p': {'S': FAIL_PREFIX}}}
         found: list[LateFailure] = []
-        start: dict[str, Any] | None = None
-        for _page in range(MAX_PENDING_PAGES):
-            answer = self.client.query(
-                TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=MAX_PENDING_READ,
-                KeyConditionExpression='pk = :pk AND begins_with(sk, :p)',
-                ExpressionAttributeValues={':pk': {'S': late_pk(ws, connection, role)}, ':p': {'S': FAIL_PREFIX}},
-                **({'ExclusiveStartKey': start} if start else {}))
-            rows: list[dict[str, Any]] = answer.get('Items', [])
-            found += [failure for failure in map(_failure, rows) if failure is not None and failure.origin != by_run
-                      and self._taken_by(ws, connection, failure) in ('', by_run)]
-            start = answer.get('LastEvaluatedKey')
-            if len(found) >= MAX_PENDING_READ or not start:
-                return list(reversed(found[:MAX_PENDING_READ]))
-        logger.warning('learning: carried reaction failures past the read bound are not weighed by this run',
-                       extra={'role': role, 'connection': connection,
-                              'rows_read': MAX_PENDING_PAGES * MAX_PENDING_READ})
+        for read, row in enumerate(iter_query(self.client, request, max_items=bound + 1)):
+            if read == bound:   # (a row past the bound: the read stops with failures it never weighed)
+                logger.warning('learning: carried reaction failures past the read bound are not weighed by this run',
+                               extra={'role': role, 'connection': connection, 'rows_read': bound})
+                break
+            failure = _failure(row)
+            if failure is not None and failure.origin != by_run \
+                    and self._taken_by(ws, connection, failure) in ('', by_run):
+                found.append(failure)
+                if len(found) == MAX_PENDING_READ:
+                    break
         return list(reversed(found))
 
     def take(self, ws: str, connection: str, failure: FailedAttempt, by_run: str) -> bool:
