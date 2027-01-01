@@ -1339,7 +1339,9 @@ When the report is read, its quote ids are joined against the reader's own rows 
 whatever the view's (a summary made for `hidden.customer=A` quotes A's responses only; an unknown id is dropped), it is
 `stale` once a response newer than the newest it read exists under those filters ("Newer responses since"), and it is
 withheld (`{report_id, created_at, created_by, withheld: 'access'}`) from a reader who cannot see a response it read,
-since its labels could describe it. The page and the PDF show it only on the view it was made for (the same range,
+since its labels could describe it. When each such response is no longer stored (an erasure removed it, so no reader
+sees it again) it is withheld as `withheld: 'gone'` instead ("This summary read responses that are no longer stored"),
+and Summarize again makes a new one. The page and the PDF show it only on the view it was made for (the same range,
 language, ending and hidden values); on any other they say "Made for another view: ‹its filters›", with no summary and
 no quote, and the button is **Summarize this view**. The stored reports are deleted with their form, are in the workspace's export (the forms
 partition, `feedback_forms`) and are swept with it by a workspace's hard delete.

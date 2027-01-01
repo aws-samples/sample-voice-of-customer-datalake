@@ -2790,10 +2790,12 @@ ReadForm = tuple[str, Mapping[str, Any], Mapping[str, Any]]
 
 
 def _forms_feedback_items(form_ids_by_partition: Mapping[str, Sequence[str]], workspace: WorkspaceScope | None,
-                          access: category_access.CategoryScope) -> Iterator[tuple[str, Mapping[str, Any]]]:
+                          access: category_access.CategoryScope,
+                          stored: set[str] | None = None) -> Iterator[tuple[str, Mapping[str, Any]]]:
     """``(form id, item)`` for each feedback item of the forms that ``access`` admits (the caller's category access
     AND source access, as on every feedback read: ``admits_item`` reads ``category`` and ``source_platform``), with
-    ``_RESULT_FIELDS``. Each brand partition is read ONCE for all its forms' channels (an ``IN``): the one read of the
+    ``_RESULT_FIELDS``. ``stored``, when given, gets the ``feedback_id`` of every item read, admitted or not (the
+    report's AI summary tells a response it read that is gone from one the reader cannot see). Each brand partition is read ONCE for all its forms' channels (an ``IN``): the one read of the
     form cards' stats, Results and Compare (7.66.00: a Compare of 11 forms of one brand reads it once, not 11 times)."""
     if not feedback_table:
         raise ConfigurationError('Feedback table not configured')
@@ -2812,13 +2814,17 @@ def _forms_feedback_items(form_ids_by_partition: Mapping[str, Sequence[str]], wo
             }
             rows = _partition_rows(feedback_table, workspace, source_pk,
                                    unmoved_query(query_kwargs) if several else query_kwargs)
+            if stored is not None:
+                rows = list(rows)
+                stored.update(str(row['feedback_id']) for row in rows if row.get('feedback_id'))
             for item in category_access.filter_items(access, rows):
                 if first_of_review(item, seen):
                     yield str(item.get('source_channel', '')).removeprefix('form_'), item
 
 
 def _forms_feedback_rows(forms: Sequence[ReadForm], workspace: WorkspaceScope | None,
-                         access: category_access.CategoryScope) -> dict[str, list[ResultRow]]:
+                         access: category_access.CategoryScope,
+                         stored: set[str] | None = None) -> dict[str, list[ResultRow]]:
     """Each form's admitted feedback items (``_forms_feedback_items``) as results rows, by form id. An item tagged
     ``is_test`` is never one (none should exist: test responses are never queued)."""
     definitions = {form_id: definition for form_id, _form, definition in forms}
@@ -2827,7 +2833,7 @@ def _forms_feedback_rows(forms: Sequence[ReadForm], workspace: WorkspaceScope | 
         for partition in _form_source_pks(dict(form), workspace):
             by_partition.setdefault(partition, []).append(form_id)
     rows: dict[str, list[ResultRow]] = {form_id: [] for form_id in definitions}
-    for form_id, item in _forms_feedback_items(by_partition, workspace, access):
+    for form_id, item in _forms_feedback_items(by_partition, workspace, access, stored):
         row = None if item.get('is_test') or form_id not in rows else _result_row(item, definitions[form_id])
         if row is not None:
             rows[form_id].append(row)
@@ -2835,9 +2841,10 @@ def _forms_feedback_rows(forms: Sequence[ReadForm], workspace: WorkspaceScope | 
 
 
 def _feedback_rows(form: Mapping[str, Any], form_id: str, workspace: WorkspaceScope | None,
-                   definition: Mapping[str, Any], access: category_access.CategoryScope) -> list[ResultRow]:
+                   definition: Mapping[str, Any], access: category_access.CategoryScope,
+                   stored: set[str] | None = None) -> list[ResultRow]:
     """One form's results rows (``_forms_feedback_rows``)."""
-    return _forms_feedback_rows([(form_id, form, definition)], workspace, access)[form_id]
+    return _forms_feedback_rows([(form_id, form, definition)], workspace, access, stored)[form_id]
 
 
 def _test_rows(form_id: str, scope: WorkspaceScope | None, definition: Mapping[str, Any]) -> Iterator[ResultRow]:
@@ -2892,15 +2899,17 @@ def _admits_test_rows(access: category_access.CategoryScope, form: Mapping[str, 
 
 
 def _read_view_rows(form: Mapping[str, Any], form_id: str, workspace: WorkspaceScope | None,
-                    definition: Mapping[str, Any], *, real: bool, test: bool) -> tuple[list[ResultRow], list[ResultRow]]:
+                    definition: Mapping[str, Any], *, real: bool, test: bool,
+                    stored: set[str] | None = None) -> tuple[list[ResultRow], list[ResultRow]]:
     """``(real rows, test rows)`` of the form (each read only when asked for): only what the caller's category access
     and source access admit, against the workspace's configuration in a workspace (``scope_for_event``: a failed read
     of either is a 500, never "everything"), and for a reader who does not manage the form through the source's PII
-    policy (``_hides_contacts_from_caller``)."""
+    policy (``_hides_contacts_from_caller``). ``stored`` gets every real response's id the read met
+    (``_forms_feedback_items``)."""
     access = _caller_access()
     hide = _hides_contacts_from_caller(form, workspace)
     with _results_read():
-        reals = list(_feedback_rows(form, form_id, workspace, definition, access)) if real else []
+        reals = list(_feedback_rows(form, form_id, workspace, definition, access, stored)) if real else []
         tests = list(_test_rows(form_id, workspace, definition)) if test and _admits_test_rows(access, form) else []
     return reader_rows(reals, hide=hide), reader_rows(tests, hide=hide)
 
@@ -3016,6 +3025,8 @@ class _ResultsView:
     funnel: dict[str, Any] | None
     include_test: bool
     group_by: GroupBy | None
+    #: (the report's read only) every real response id the read met, the reader's access aside: ``ai_view``'s ``stored``.
+    stored_ids: frozenset[str] | None = None
 
     def results(self) -> dict[str, Any]:
         return tally_results(self.definition, self.rows, self.funnel, revisions=self.revisions,
@@ -3038,13 +3049,14 @@ def _results_view(workspace: WorkspaceScope | None, form_id: str, failure_messag
     form = _load_form_for_query(form_id, failure_message, workspace)
     definition = _definition(form)
     group_by = parse_group_by(definition, params['group_by']) if report and params.get('group_by') else None
-    reals, tests = _read_view_rows(form, form_id, workspace, definition, real=True, test=True)
+    stored: set[str] | None = set() if report else None
+    reals, tests = _read_view_rows(form, form_id, workspace, definition, real=True, test=True, stored=stored)
     tests = filter_rows(tests, **filters)
     rows = filter_rows(reals, **filters) + (tests if include_test else [])
     counted = None if report or _funnel_hidden(filters) else funnel_counts(
         _funnel_rows(form_id, workspace, filters), include_test=include_test)
     return _ResultsView(workspace, form, definition, _revisions(form_id, workspace, form), reals, rows, tests, counted,
-                        include_test, group_by)
+                        include_test, group_by, None if stored is None else frozenset(stored))
 
 
 @app.get("/feedback-forms/<form_id>/report")
@@ -3054,7 +3066,8 @@ def get_form_report(form_id: str):
     the results: ``{responses, first_response_at, last_response_at, kpis, matrices, segments (with ``group_by``),
     themes, ai, min_segment}`` (shared/forms_v2_report.py). ``ai`` is the newest stored AI summary as this reader may
     see it (its quotes joined against their own rows under the summary's own filters, whatever the view's, and stale
-    under them; withheld when it read one they cannot see), None without one. Never a contact detail."""
+    under them; withheld when it read one they cannot see, ``withheld: 'gone'`` when it read one no longer stored),
+    None without one. Never a contact detail."""
     workspace = _request_scope()
     view = _results_view(workspace, form_id, 'Failed to fetch the form report', report=True)
     results = view.results()
@@ -3071,7 +3084,7 @@ def get_form_report(form_id: str):
             'test_responses': results['test_responses'], 'first_response_at': min(times, default=None),
             'last_response_at': results['last_response_at'], **report_sections(view.definition, results),
             'segments': view.segments(), 'themes': themes(view.definition, view.rows),
-            'ai': ai_view(stored, view.definition, view.reals), 'min_segment': MIN_SEGMENT}
+            'ai': ai_view(stored, view.definition, view.reals, view.stored_ids), 'min_segment': MIN_SEGMENT}
 
 
 def _compared_ids(form_id: str, raw: object) -> list[str]:

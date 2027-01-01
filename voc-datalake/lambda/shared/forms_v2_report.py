@@ -16,7 +16,7 @@ already applied by the handler):
   are joined against the reader's own rows under the summary's own filters when the report is read (whatever the
   view's: a summary made for ``hidden.customer=A`` quotes A's responses only), an id the reader has no row for
   dropped; a summary that read any response the reader cannot see is withheld from them (``withheld: 'access'``: its
-  labels could describe it). It is ``stale`` once a response newer than the newest it read exists under its filters.
+  labels could describe it; ``'gone'`` when each such response is no longer stored, an erasure's). It is ``stale`` once a response newer than the newest it read exists under its filters.
   The app shows (and prints) it only on the view it was made for, and names its filters on any other.
 
 Pure, but for ``latest_report`` (one Query of the form's own rows). The row is deleted with the form, is in the
@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Final
 
-from shared.forms_v2 import CES, CSAT, HIDDEN_PREFIX, MATRIX, NPS, OPEN_TEXT, RATING, plain
+from shared.forms_v2 import CES, CSAT, HIDDEN_PREFIX, MATRIX, NPS, RATING, is_free_text, plain
 from shared.forms_v2_responses import headline_of
 from shared.forms_v2_results import ResultRow, filter_rows, questions_where
 from shared.item_facets import SENTIMENT_VALUES
@@ -42,8 +42,6 @@ MAX_THEMES: Final = 8
 MAX_QUOTES: Final = 3
 #: A quote is cut to this many characters.
 MAX_QUOTE_CHARS: Final = 280
-#: The open-text input types whose answers are free text (an email or a phone answer is a contact detail).
-_FREE_TEXT_INPUTS: Final = frozenset({'text'})
 
 
 def report_key(partition: str, form_id: str, report_id: str) -> dict[str, str]:
@@ -56,8 +54,7 @@ def _primary(definition: Mapping[str, Any]) -> str:
 
 
 def _free_text_questions(definition: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    return questions_where(definition, lambda question: question.get('type') == OPEN_TEXT
-                           and question.get('input_type', 'text') in _FREE_TEXT_INPUTS)
+    return questions_where(definition, is_free_text)
 
 
 def _answer(row: ResultRow, question_id: str) -> str:
@@ -170,12 +167,14 @@ def _under(filters: Mapping[str, str], rows: Sequence[ResultRow]) -> list[Result
 
 
 def ai_view(stored: Mapping[str, Any] | None, definition: Mapping[str, Any],
-            visible: Sequence[ResultRow]) -> dict[str, Any] | None:
+            visible: Sequence[ResultRow], existing: frozenset[str] | None = None) -> dict[str, Any] | None:
     """The stored report as this reader may see it, under the filters it was made with (``filters``, whatever the
     view's): its themes' quotes joined against ``visible`` (every real response the reader's access admits) under
     those filters, an unknown id dropped; ``stale`` when a visible response under them is newer than the newest it
-    read. Withheld (``{report_id, created_at, withheld: 'access'}``) when it read a response the reader cannot see.
-    None when the form has no stored report."""
+    read. Withheld (``{report_id, created_at, withheld: 'access'}``) when it read a response the reader cannot see;
+    ``withheld: 'gone'`` instead when every such response is no longer stored (``existing``: every real response id
+    the read met, the reader's access aside; an erasure removed it, so no reader sees it again). Without ``existing``
+    any missing response is ``'access'``. None when the form has no stored report."""
     if not stored:
         return None
     filters = _text_filters(stored)
@@ -183,8 +182,10 @@ def ai_view(stored: Mapping[str, Any] | None, definition: Mapping[str, Any],
     read = [str(rid) for rid in stored.get('response_ids') or []]
     base = {'report_id': stored.get('report_id'), 'created_at': stored.get('created_at'),
             'created_by': stored.get('created_by')}
-    if any(rid not in rows for rid in read):
-        return {**base, 'withheld': 'access'}
+    missing = [rid for rid in read if rid not in rows]
+    if missing:
+        gone = existing is not None and not any(rid in existing for rid in missing)
+        return {**base, 'withheld': 'gone' if gone else 'access'}
     scoped = _under(filters, list(rows.values()))
     rows = {row.response_id: row for row in scoped}
     newest = max((row.created_at for row in scoped), default='')

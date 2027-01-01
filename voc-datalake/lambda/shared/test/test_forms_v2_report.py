@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from shared.forms_report_answers import _summary_questions
+from shared.forms_v2 import is_free_text
 from shared.forms_v2_report import MAX_QUOTES, ai_view, report_sections, themes
 from shared.forms_v2_results import ResultRow, tally_results
 
@@ -56,6 +58,19 @@ class TestTheThemes:
         assert [entry['question_id'] for entry in out] == ['q_takeaway']
         assert 'example.com' not in str(out)
 
+    def test_a_long_question_is_free_text_whatever_its_input_type(self):
+        """The widget draws a long open text as plain text, so its answers are quoted here as the AI summary reads
+        them (one rule, ``is_free_text``, in the worker's question list and the report's)."""
+        long_email = {'id': 'q_story', 'type': 'open_text', 'headline': {'en': 'Story'}, 'required': False,
+                      'long': True, 'input_type': 'email'}
+        form = {**FORM, 'questions': [*FORM['questions'], long_email]}
+        row = ResultRow({'q_story': 'It went well'}, ['q_story'], None, '2026-11-01', response_id='s1')
+        story = [entry for entry in themes(form, [row]) if entry['question_id'] == 'q_story']
+        assert [quote['text'] for entry in story for theme in entry['themes'] for quote in theme['quotes']] == [
+            'It went well']
+        assert _summary_questions(form) == ['q_takeaway', 'q_story']
+        assert [is_free_text(q) for q in form['questions']] == [False, False, False, True, False, True]
+
     def test_a_response_not_processed_yet_is_the_empty_category(self):
         row = ResultRow({'q_takeaway': 'Fine'}, ['q_takeaway'], None, '2026-11-01', response_id='t1', is_test=True)
         [entry] = themes(FORM, [row])
@@ -102,6 +117,19 @@ class TestTheStoredAiSummary:
         assert ai_view(STORED, FORM, [_row(0, 'a')]) == {'report_id': STORED['report_id'],
                                                          'created_at': STORED['created_at'],
                                                          'created_by': STORED['created_by'], 'withheld': 'access'}
+
+    def test_it_is_withheld_as_gone_when_each_response_it_read_and_the_reader_lacks_is_no_longer_stored(self):
+        base = {'report_id': STORED['report_id'], 'created_at': STORED['created_at'],
+                'created_by': STORED['created_by']}
+        # r1 erased: no reader sees it again, and the read met no such row.
+        assert ai_view(STORED, FORM, [_row(0, 'a')], frozenset({'r0'})) == {**base, 'withheld': 'gone'}
+        # r1 still stored, the reader's access hides it: an access problem.
+        assert ai_view(STORED, FORM, [_row(0, 'a')], frozenset({'r0', 'r1'})) == {**base, 'withheld': 'access'}
+        # one gone and one hidden: access wins (the safe reason).
+        three = {**STORED, 'response_ids': ['r0', 'r1', 'r2']}
+        mixed = ai_view(three, FORM, [_row(0, 'a')], frozenset({'r0', 'r2'}))
+        assert mixed is not None
+        assert mixed['withheld'] == 'access'
 
     def test_a_summary_made_under_a_filter_quotes_and_goes_stale_under_that_filter_only(self):
         # (made for event B: its quotes are B's, whatever the view, and a newer response of A never makes it stale)

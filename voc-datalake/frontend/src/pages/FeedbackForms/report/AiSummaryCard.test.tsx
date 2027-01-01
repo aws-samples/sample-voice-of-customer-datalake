@@ -41,6 +41,14 @@ describe('the AI summary card', () => {
     expect(screen.queryByText('Keep the labs, shorten the intro.')).not.toBeInTheDocument()
   })
 
+  it('says a summary that read responses no longer stored is not shown, as gone', () => {
+    const gone = { ...REPORT, ai: REPORT.ai === null ? null : { ...REPORT.ai, withheld: 'gone' as const } }
+    renderWithDraft(<AiSummaryCard form={REPORT_FORM} formId="f_test" filters={FILTERS} report={gone} />, REPORT_FORM)
+    expect(screen.getByText(/This summary read responses that are no longer stored/)).toBeInTheDocument()
+    expect(screen.queryByText(/responses you can't see/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Keep the labs, shorten the intro.')).not.toBeInTheDocument()
+  })
+
   it('shows the summary on the view it was made for', () => {
     renderWithDraft(<AiSummaryCard form={REPORT_FORM} formId="f_test" filters={FILTERS} report={REPORT} />, REPORT_FORM)
     expect(screen.getByText('Keep the labs, shorten the intro.')).toBeInTheDocument()

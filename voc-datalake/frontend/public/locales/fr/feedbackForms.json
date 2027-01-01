@@ -2462,6 +2462,7 @@
       "intro": "L’IA lit jusqu’à 300 des réponses ouvertes affichées ici, avec vos droits d’accès, nomme leurs thèmes et choisit des citations. Les citations sont toujours de vraies réponses.",
       "nothing": "Il n’y a aucune réponse ouverte à synthétiser.",
       "withheld": "Cette synthèse a lu des réponses que vous ne pouvez pas voir : elle ne vous est donc pas affichée. Synthétisez à nouveau pour créer la vôtre.",
+      "withheldGone": "Cette synthèse a lu des réponses qui ne sont plus conservées : elle n'est donc pas affichée. Synthétisez à nouveau pour en créer une nouvelle.",
       "otherView": "Faite pour une autre vue : {{view}}",
       "made_one": "Créée le {{date}} à partir de {{formatted}} réponse",
       "made_other": "Créée le {{date}} à partir de {{formatted}} réponses",

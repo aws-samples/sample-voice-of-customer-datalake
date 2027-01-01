@@ -22,7 +22,8 @@ describe('the report shapes', () => {
     expect(report.kpis.map((kpi) => kpi.id)).toStrictEqual(['q_nps'])
     expect([report.segments?.groups[0]?.scores?.['q_nps']?.nps, report.segments?.merged?.scores]).toStrictEqual([40, null])
     expect([report.themes, report.ai?.withheld, report.min_segment]).toStrictEqual([[], 'access', 5])
-    expect(parseFormReport(null).ai).toBeNull()
+    expect([parseFormReport({ ai: { report_id: 'rpt_1', withheld: 'gone' } }).ai?.withheld, parseFormReport(null).ai])
+      .toStrictEqual(['gone', null])
   })
 
   it('read a comparison, each form saying which questions it asks otherwise', () => {

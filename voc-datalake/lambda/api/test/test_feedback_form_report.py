@@ -142,6 +142,19 @@ class TestTheReport:
         assert (ai['report_id'], ai['summary'], ai['stale']) == ('rpt_20261115000000bbbbbbbb', 'Labs summary', True)
         assert ai['themes'][0]['quotes'] == [{'response_id': f'{seeded}-1', 'text': 'Loved the labs'}]
 
+    def test_a_summary_that_read_an_erased_response_is_withheld_as_gone(self, world, seeded, lambda_context):
+        """An erasure removed a response it read: no reader sees that response again, so the summary is withheld as
+        gone, not as the reader's access problem."""
+        world['aggregates'].put_item(Item={
+            'pk': 'FEEDBACK_FORM', 'sk': f'FORMREPORT#{seeded}#rpt_20261115000000dddddddd', 'form_id': seeded,
+            'report_id': 'rpt_20261115000000dddddddd', 'created_at': '2026-11-15T00:00:00+00:00',
+            'responses_counted': 2, 'last_response_at': '2026-11-12T10:00:00',
+            'response_ids': [f'{seeded}-0', f'{seeded}-1'], 'themes': [],
+            'ai': {'model': 'm', 'prompt_version': '1.0.0', 'summary': 'Labs summary'}})
+        world['feedback'].delete_item(Key={'pk': 'SOURCE#Acme', 'sk': f'FEEDBACK#{seeded}-1'})
+        ai = _call(lambda_context, 'GET', f'/feedback-forms/{seeded}/report')[1]['ai']
+        assert (ai['withheld'], 'summary' in ai) == ('gone', False)
+
     def test_a_summary_made_for_one_customer_quotes_that_customer_only_under_any_view(self, world, seeded,
                                                                                    lambda_context):
         world['feedback'].put_item(Item=_feedback(seeded, 9, customer='Sample Co', value=2, text='Sample Co text'))

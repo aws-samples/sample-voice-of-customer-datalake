@@ -2594,6 +2594,7 @@
       "intro": "AI czyta do 300 otwartych odpowiedzi widocznych tutaj, z Twoimi uprawnieniami, nazywa ich tematy i wybiera cytaty. Cytaty to zawsze prawdziwe odpowiedzi.",
       "nothing": "Brak otwartych odpowiedzi do podsumowania.",
       "withheld": "To podsumowanie objęło odpowiedzi, których nie widzisz, więc nie jest Ci pokazywane. Podsumuj ponownie, aby utworzyć własne.",
+      "withheldGone": "To podsumowanie objęło odpowiedzi, które nie są już przechowywane, więc nie jest pokazywane. Podsumuj ponownie, aby utworzyć nowe.",
       "otherView": "Przygotowane dla innego widoku: {{view}}",
       "made_one": "Utworzono {{date}} na podstawie {{formatted}} odpowiedzi",
       "made_few": "Utworzono {{date}} na podstawie {{formatted}} odpowiedzi",

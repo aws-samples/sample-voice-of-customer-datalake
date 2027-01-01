@@ -30,7 +30,7 @@ function failureText(t: Translate, error: unknown): string {
 /** A stored summary as this reader may see it: its text, its labelled themes with their real quotes, when it was made. */
 function StoredSummary({ ai }: Readonly<{ ai: ReportAi }>) {
   const { t, i18n } = useTranslation('feedbackForms')
-  if (ai.withheld === 'access') return <p className="text-sm text-muted">{t('report.ai.withheld')}</p>
+  if (ai.withheld !== undefined) return <p className="text-sm text-muted">{t(ai.withheld === 'gone' ? 'report.ai.withheldGone' : 'report.ai.withheld')}</p>
   const counted = ai.responses_counted ?? 0
   return (
     <>

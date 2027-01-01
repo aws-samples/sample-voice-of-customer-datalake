@@ -2462,6 +2462,7 @@
       "intro": "Die KI liest bis zu 300 der hier angezeigten offenen Antworten mit Ihren Zugriffsrechten, benennt ihre Themen und wählt Zitate aus. Die Zitate sind immer echte Einsendungen.",
       "nothing": "Es gibt keine offenen Antworten zum Zusammenfassen.",
       "withheld": "Diese Zusammenfassung hat Einsendungen gelesen, die Sie nicht sehen können, daher wird sie Ihnen nicht angezeigt. Fassen Sie erneut zusammen, um Ihre eigene zu erstellen.",
+      "withheldGone": "Diese Zusammenfassung hat Einsendungen gelesen, die nicht mehr gespeichert sind, daher wird sie nicht angezeigt. Fassen Sie erneut zusammen, um eine neue zu erstellen.",
       "otherView": "Für eine andere Ansicht erstellt: {{view}}",
       "made_one": "Erstellt am {{date}} aus {{formatted}} Einsendung",
       "made_other": "Erstellt am {{date}} aus {{formatted}} Einsendungen",

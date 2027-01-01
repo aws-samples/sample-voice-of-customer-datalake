@@ -374,10 +374,16 @@ def test_a_summary_made_for_another_view_says_so_and_nothing_of_that_view(world,
 
 
 def test_a_summary_withheld_from_the_minter_stays_withheld(world, form, lambda_context):
-    """It read a response the minter cannot see (here: one of another form), so its labels could describe it."""
-    _store_summary(world, form, {'days': 'all'}, read=('f0', 'someone_elses'))
+    """It read responses the minter cannot see (their category, ``features``, is not granted), so its labels could
+    describe them; one it read that the form no longer holds (an erasure's) withholds it as gone."""
+    world['aggregates'].put_item(Item={'pk': 'CATEGORY_ACCESS', 'sk': f"USER#{USER['sub']}", 'categories': ['billing']})
+    _store_summary(world, form, {'days': 'all'})
     ai = over_mcp(lambda_context, 'forms_get_report', USER, {'form_id': form})[1]['ai']
     assert ai == {'report_id': 'rpt_1', 'created_at': '2026-11-04T09:00:00+00:00', 'withheld': 'access'}
+    world['aggregates'].delete_item(Key={'pk': 'CATEGORY_ACCESS', 'sk': f"USER#{USER['sub']}"})
+    _store_summary(world, form, {'days': 'all'}, read=('f0', 'erased_since'))
+    ai = over_mcp(lambda_context, 'forms_get_report', USER, {'form_id': form})[1]['ai']
+    assert ai == {'report_id': 'rpt_1', 'created_at': '2026-11-04T09:00:00+00:00', 'withheld': 'gone'}
 
 
 def test_the_reports_days_are_the_report_pages_ranges_sent_as_its_from():

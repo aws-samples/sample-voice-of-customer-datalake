@@ -2462,6 +2462,7 @@
       "intro": "A IA lê até 300 das respostas abertas mostradas aqui, com o seu acesso, dá nome aos temas e escolhe citações. As citações são sempre respostas reais.",
       "nothing": "Não há respostas abertas para resumir.",
       "withheld": "Este resumo leu respostas que você não pode ver, por isso não é mostrado a você. Resuma de novo para criar o seu.",
+      "withheldGone": "Este resumo leu respostas que não estão mais armazenadas, por isso não é mostrado. Resuma de novo para criar um novo.",
       "otherView": "Feito para outra visualização: {{view}}",
       "made_one": "Criado em {{date}} a partir de {{formatted}} resposta",
       "made_other": "Criado em {{date}} a partir de {{formatted}} respostas",

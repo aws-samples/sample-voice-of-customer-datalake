@@ -35,6 +35,7 @@ __all__ = [
     'answer_shape',
     'definition_of',
     'imported_of',
+    'is_free_text',
     'is_v2',
     'language_assumed',
     'migrate_v1',
@@ -219,6 +220,14 @@ V1_DEFAULTS: Final[Mapping[str, Any]] = {
 
 
 # ── Reading stored values ────────────────────────────────────────────────────────────────────────────────────────
+
+
+def is_free_text(question: Mapping[str, Any]) -> bool:
+    """True for an open-text question whose answers are free text: a long one (always text, as the widget draws it)
+    or one asking for plain text (no ``input_type`` is text). The AI summary reads these answers and the report quotes
+    them, by this one rule (shared/forms_report_answers.py, shared/forms_v2_report.py)."""
+    return question.get('type') == OPEN_TEXT and (
+        question.get('long') is True or question.get('input_type', 'text') == 'text')
 
 
 def is_v2(item: Mapping[str, Any]) -> bool:

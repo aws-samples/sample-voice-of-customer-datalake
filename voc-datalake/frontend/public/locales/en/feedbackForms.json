@@ -2462,6 +2462,7 @@
       "intro": "The AI reads up to 300 of the open answers shown here, with your access, names their themes and picks quotes. The quotes are always real responses.",
       "nothing": "There are no open answers to summarize.",
       "withheld": "This summary read responses you can't see, so it isn't shown to you. Summarize again to make your own.",
+      "withheldGone": "This summary read responses that are no longer stored, so it isn't shown. Summarize again to make a new one.",
       "otherView": "Made for another view: {{view}}",
       "made_one": "Made {{date}} from {{formatted}} response",
       "made_other": "Made {{date}} from {{formatted}} responses",

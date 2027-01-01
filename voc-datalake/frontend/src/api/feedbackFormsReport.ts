@@ -8,7 +8,7 @@
  *   merged into "Other (fewer than 5)", whose figures stay withheld under 5, and then the smallest named one withheld
  *   with them, `withheld: 'complement'`), the deterministic themes per open-text question with real quotes, and the
  *   newest AI summary as this reader may see it under the filters it was made with (`filters`), or
- *   `withheld: 'access'`.
+ *   `withheld: 'access'` (`'gone'` when each response it read that this reader lacks is no longer stored).
  * - `GET /feedback-forms/{id}/compare?with=<ids>[&by=hidden.<id>]` → `{by, min_size, questions, forms, points}`.
  * - `POST /settings/form-reports` `{form_id, filters}` (8.00.00: the server reads the stored answers itself, as the
  *   person who asked, never a text the browser sends) → 202 `{job_id}`, polled at `GET /settings/form-reports/{job_id}` until `{success, form_id, report_id}` (or a refusal:
@@ -101,7 +101,7 @@ const aiTheme = z.object({
 const ai = z.object({
   report_id: z.string().min(1),
   created_at: z.string().catch(''),
-  withheld: z.literal('access').optional().catch(undefined),
+  withheld: z.enum(['access', 'gone']).optional().catch(undefined),
   summary: z.string().catch(''),
   model: z.string().nullable().optional().catch(null),
   stale: z.boolean().catch(false),

@@ -22,7 +22,7 @@ from typing import Any, Final
 
 from shared import mcp_delegate
 from shared.exceptions import ServiceError
-from shared.forms_v2 import HIDDEN_PREFIX, MAX_OPEN_TEXT_CHARS, OPEN_TEXT, definition_of
+from shared.forms_v2 import HIDDEN_PREFIX, MAX_OPEN_TEXT_CHARS, definition_of, is_free_text
 from shared.forms_v2_report_ai import MAX_ANSWERS, MAX_TOTAL_CHARS
 from shared.mcp_delegate import DomainCall, DomainResult
 from shared.project_access import ACTING_SUBJECT_CLAIM, claims_from_event
@@ -57,8 +57,8 @@ def reader_claims(event: Mapping[str, Any]) -> dict[str, str]:
 def _summary_questions(definition: Mapping[str, Any]) -> list[str]:
     """The ids of the form's free-text questions in its order: an open text that is long or asks for plain text."""
     questions = definition.get('questions')
-    return [str(q['id']) for q in questions if isinstance(q, Mapping) and q.get('type') == OPEN_TEXT and q.get('id')
-            and (q.get('long') is True or q.get('input_type', 'text') == 'text')] if isinstance(questions, list) else []
+    return [str(q['id']) for q in questions if isinstance(q, Mapping) and q.get('id') and is_free_text(q)
+            ] if isinstance(questions, list) else []
 
 
 #: The forms API's refusals of the starter's read: the form is gone, or no longer the starter's to read.
