@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from processor import handler
 from processor.test.sqs_fixtures import sqs_record
 from processor.test.test_workspace_status import WS, deleting_world, review
+from shared import held_messages
 
 SENT = '1766826000000'
 
@@ -98,6 +99,25 @@ def test_after_a_cancel_the_cached_not_active_is_asked_again_and_the_message_pro
         assert _held(w) == []
     assert item['pk'] == f'WS#{WS}#SOURCE#webscraper'
     w.llm.assert_called_once()
+
+
+def test_a_body_too_large_to_hold_is_processed_when_the_workspace_reads_active_afresh(monkeypatch, lambda_context):
+    """A cancel this container's cached status has not seen yet: the oversized body is not dropped unasked."""
+    monkeypatch.setattr(held_messages, 'MAX_HELD_BYTES', 1)
+    with _deleting(monkeypatch, {'status': 'cancelled', 'phase': 'fence'}, meta='active') as w:
+        assert handler.lambda_handler({'Records': [_record(1)]}, lambda_context) == {'batchItemFailures': []}
+        stored = w.feedback.scan()['Items']
+        assert (_held(w), _dropped(w)) == ([], 0)
+    assert [item['pk'] for item in stored] == [f'WS#{WS}#SOURCE#webscraper']
+    assert 'WorkspaceMessagesTooLargeToHold' not in _metric_names(w.metrics)
+
+
+def test_a_body_too_large_to_hold_of_a_workspace_still_deleting_is_dropped_and_counted(monkeypatch, lambda_context):
+    monkeypatch.setattr(held_messages, 'MAX_HELD_BYTES', 1)
+    with _deleting(monkeypatch, FENCE) as w:
+        assert handler.lambda_handler({'Records': [_record(1)]}, lambda_context) == {'batchItemFailures': []}
+        assert (_held(w), _dropped(w), w.feedback.scan()['Items']) == ([], 1, [])
+    assert 'WorkspaceMessagesTooLargeToHold' in _metric_names(w.metrics)
 
 
 def test_a_redelivery_of_a_held_message_holds_it_once(monkeypatch, lambda_context):

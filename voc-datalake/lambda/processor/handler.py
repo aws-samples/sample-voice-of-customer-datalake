@@ -1703,10 +1703,12 @@ def _hold_or_drop(scope: WorkspaceScope) -> dict | None:
                     extra={'workspace_id': scope.ws})
         count_metric("WorkspaceMessagesHeld")
         return dict(HELD_ANSWER)
+    # Not held (a body too large to hold, a delete no longer cancellable): asked afresh first, so a cancel this
+    # container's cached status has not seen yet loses no message.
+    if workspace_status(workspaces_table, scope) == ACTIVE:
+        return None
     if outcome == held_messages.TOO_LARGE:
         count_metric("WorkspaceMessagesTooLargeToHold")
-    elif workspace_status(workspaces_table, scope) == ACTIVE:
-        return None
     return _drop_for_an_inactive_workspace(scope)
 
 
