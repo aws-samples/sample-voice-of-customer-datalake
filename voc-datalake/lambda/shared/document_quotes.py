@@ -52,8 +52,8 @@ from shared.quote_exemptions import code_masked, in_code, is_ui_label
 from shared.review_quotes import WORD
 
 __all__ = ['checked_changes', 'checked_document', 'checked_merge', 'checked_revision', 'marker_language',
-           'quote_evidence',
-           'received_quote_evidence', 'review_evidence', 'with_quote_counts']
+           'quote_evidence', 'received_quote_evidence', 'review_evidence', 'with_quote_counts',
+           'without_quote_counts']
 
 MIN_QUOTE_WORDS: Final = 6
 MIN_CJK_CHARS: Final = 12
@@ -368,6 +368,17 @@ def checked_merge(sources: Sequence[str], merged: str, evidence: Sequence[tuple[
     lists), any other is judged against the reviews the merge prompt held; ``carried`` counts the first."""
     counts = QuoteCounts()
     return check_quotes(merged, evidence, allowed, language, counts, carried=merged_carried(sources)), counts
+
+
+def without_quote_counts(row: Mapping[str, Any]) -> dict[str, Any]:
+    """``row`` with no quotation counts on its methodology block, its other keys kept (8.00.00, Q3). A person's save
+    or restore (shared/document_history.py) makes a version from ``row`` whose text the counts may no longer describe,
+    and the reviews they were checked against are not stored on a version (their text stays where retention and erasure
+    reach it), so they cannot be counted again: no numbers rather than stale ones. The person's text is never marked."""
+    block = row.get('methodology')
+    if not isinstance(block, Mapping) or QUOTES_FIELD not in block:
+        return dict(row)
+    return {**row, 'methodology': {key: value for key, value in block.items() if key != QUOTES_FIELD}}
 
 
 def with_quote_counts(block: Mapping[str, Any], counts: QuoteCounts | None) -> dict[str, Any]:

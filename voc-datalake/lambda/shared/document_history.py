@@ -19,6 +19,12 @@ and nothing listed what a document had been. Two kinds of document, one rule:
 Restoring is an edit whose new content is the old version's: it never rewrites
 history, it adds to it. An edit that changes nothing saves nothing.
 
+A person's save or restore of a PR/FAQ or PRD copies the methodology block but not
+its quotation counts (``methodology.quotes``, 8.00.00, Q3): they described the text
+the quotation check saw, against reviews no version stores, so they cannot be
+counted again for the person's text, which is never marked (shared/document_quotes.py
+``without_quote_counts``).
+
 **No clobbering across tabs.** The transaction above only stops two edits racing
 inside one request; a second tab that loaded the document earlier used to save
 straight over the first tab's edit (it became a version, but silently). An edit may
@@ -43,6 +49,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from shared import artifact_ai_mode
+from shared.document_quotes import without_quote_counts
 from shared.document_versions import (
     STALE_SERIES_MESSAGE,
     managed_document_type,
@@ -304,8 +311,10 @@ def edit_document(table: Any, project_id: str, document: dict, body: dict, *, no
     document_type = managed_document_type(document)
     if document_type is not None:
         allocation_id = f"edit:{document['document_id']}:{validated_edit_id(body.get('edit_id'), content)}"
-        item = _new_managed_version(table, project_id, document_type, document, content, allocation_id=allocation_id,
-                                    now=now, provenance={**provenance, 'edited_from_id': document['document_id']},
+        # A person's save: no quotation counts carried (8.00.00, Q3; shared/document_quotes.py).
+        item = _new_managed_version(table, project_id, document_type, without_quote_counts(document), content,
+                                    allocation_id=allocation_id, now=now,
+                                    provenance={**provenance, 'edited_from_id': document['document_id']},
                                     expected_last_version=expected, workspace=workspace)
         return {'success': True, 'document': item}
     # Validated for one contract across both kinds; an unmanaged edit is idempotent by
@@ -373,8 +382,9 @@ def _restore_managed(table: Any, project_id: str, document_type: str, document: 
     if content == (latest.get('content') or ''):
         return {'success': True, 'unchanged': True, 'document': latest}
     allocation_id = f"restore:{version_id}:{validated_edit_id(body.get('edit_id'), content)}"
-    item = _new_managed_version(table, project_id, document_type, latest, content, allocation_id=allocation_id,
-                                now=now,
+    # A restore drops the head's quotation counts, as a save does (8.00.00, Q3).
+    item = _new_managed_version(table, project_id, document_type, without_quote_counts(latest), content,
+                                allocation_id=allocation_id, now=now,
                                 provenance={'edit_kind': EDIT_KIND_RESTORE, 'edited_from_id': latest['document_id'],
                                             'restored_from_id': version_id,
                                             'restored_from_version': source['version']},
