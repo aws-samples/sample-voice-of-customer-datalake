@@ -14,7 +14,12 @@ from moto import mock_aws
 
 from shared.category_access import CategoryScope
 from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
-from shared.metric_keys import metric_partition, metric_type_partition, source_category_sentiment_pk
+from shared.metric_keys import (
+    PROFILE_SENTIMENT_PREFIX,
+    metric_partition,
+    metric_type_partition,
+    source_category_sentiment_pk,
+)
 from shared.radar_ours import own_sources, visible_own_sources
 from shared.radar_store import radar_item, store_item
 from shared.radar_views import MIN_COMPARE_REVIEWS, compare, ours_visible
@@ -41,12 +46,13 @@ def _add(aggregates: Any, pk: str, day: date, count: int, metric_type: str | Non
 def _own(aggregates: Any, source: str, category: str, label: str, count: int, *,
          workspace: WorkspaceScope | None = None, day: date = DAY) -> None:
     """One day of our counters for one item kind, as the aggregator writes them: the source row (on the
-    ``metric_type`` index), the plain pair and the per-source pair."""
+    ``metric_type`` index), the plain pair, the per-source pair and the source's sentiment row."""
     _add(aggregates, metric_partition(workspace, f'METRIC#daily_source#{source}'), day, count,
          metric_type_partition(workspace, 'source'))
     _add(aggregates, metric_partition(workspace, f'METRIC#category_sentiment#{category}#{label}'), day, count, None)
     _add(aggregates, metric_partition(workspace, source_category_sentiment_pk(source, category, label)), day, count,
          None)
+    _add(aggregates, metric_partition(workspace, f'{PROFILE_SENTIMENT_PREFIX}{source}#{label}'), day, count, None)
 
 
 @pytest.fixture
@@ -98,6 +104,25 @@ def test_the_us_side_counts_only_the_visible_sources(tables):
     assert row['ours'] == {'volume': 4, 'positive_share': 0.75, 'negative_share': 0.25}
     assert result['overall']['ours'] == {'volume': 4, 'positive_share': 0.75, 'negative_share': 0.25}
     assert result['ours_available'] is True
+
+
+def test_the_overall_us_side_counts_a_category_that_left_the_taxonomy(tables):
+    """8.00.00 review (metrics-feedback-06 NIT): an unrestricted caller's overall counts every category (the plain
+    sentiment totals); a source-restricted caller's summed only the configured ones, so 2 reviews under a retired
+    category went missing from its total."""
+    _, aggregates = tables
+    _own(aggregates, 'webscraper', 'retired_category', 'negative', 2)
+    result = _compare(tables, WEBSCRAPER_ONLY, ('webscraper',))
+    assert result['categories'][0]['ours']['volume'] == 4
+    assert result['overall']['ours'] == {'volume': 6, 'positive_share': 0.5, 'negative_share': 0.5}
+
+
+def test_a_category_restricted_callers_overall_keeps_to_its_categories(tables):
+    _, aggregates = tables
+    _own(aggregates, 'webscraper', 'billing', 'negative', 2)
+    scope = CategoryScope(all=False, categories=frozenset({'delivery'}), source_allow=frozenset({'webscraper'}))
+    result = _compare(tables, scope, ('webscraper',))
+    assert result['overall']['ours'] == {'volume': 4, 'positive_share': 0.75, 'negative_share': 0.25}
 
 
 def test_without_sources_the_plain_counters_still_count_every_source(tables):

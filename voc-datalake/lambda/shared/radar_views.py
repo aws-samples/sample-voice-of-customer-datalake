@@ -22,7 +22,7 @@ from shared.category_access import CategoryScope
 from shared.metric_keys import SENTIMENT_PREFIX
 from shared.pii_redaction import redact_text
 from shared.radar_counts import ReviewCounts, review_counts, side_view
-from shared.radar_ours import sentiment_sums, sourced_category_sides, sourced_overall
+from shared.radar_ours import sentiment_sums, sourced_category_sides, sourced_overall, sourced_whole
 from shared.radar_reviews import same_review_key
 from shared.radar_store import (
     SENTIMENT_LABELS,
@@ -246,7 +246,7 @@ def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Ite
         rows.append({'category': category, 'theirs': theirs, 'ours': ours, 'too_few': too_few,
                      'verdict': None if too_few else _verdict(theirs, ours)})
     overall = {'theirs': _their_overall(radar_table, brand, visible, start, end, scope, counted, workspace),
-               'ours': _our_whole(aggregates_table, visible, start, end, scope, sourced, workspace)
+               'ours': _our_whole(aggregates_table, visible, start, end, scope, (ours_sources, sourced), workspace)
                if ours_available else None}
     return {'categories': rows, 'ours_available': ours_available, 'overall': overall}
 
@@ -261,9 +261,16 @@ def _our_row(aggregates_table: Any, category: str, sourced: dict[str, dict[str, 
 
 
 def _our_whole(aggregates_table: Any, visible: list[str], start: date, end: date, scope: CategoryScope,
-               sourced: dict[str, dict[str, int]] | None, workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """Our whole window as one side: the visible sources' counts summed when ``sourced``, else ``_our_overall``."""
-    if sourced is not None:
+               restricted: tuple[tuple[str, ...] | None, dict[str, dict[str, int]] | None],
+               workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """Our whole window as one side. ``restricted`` is ``(ours_sources, sourced)``: with them, a caller who sees every
+    category gets the visible sources' own sentiment totals (``sourced_whole``: every category, as ``_our_overall``
+    counts for an unrestricted caller) and one with a category restriction the ``visible`` categories' sum; without
+    them, ``_our_overall``."""
+    sources, sourced = restricted
+    if sources is not None and sourced is not None:
+        if scope.categories_all:
+            return sourced_whole(aggregates_table, sources, start, end, workspace=workspace)
         return sourced_overall(sourced)
     return _our_overall(aggregates_table, visible, start, end, scope, workspace)
 
