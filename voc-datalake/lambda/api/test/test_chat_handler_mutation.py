@@ -24,6 +24,7 @@ they cannot see:
 import importlib
 import os
 import sys
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -235,13 +236,16 @@ class TestTheStoredItemIsExactlyTheDocumentedShape:
 
 class TestTheLegacySaveIsByteForByte:
     def test_a_generated_id_is_conv_plus_a_20_digit_utc_stamp(self, table):
+        before = datetime.now(UTC).strftime('%Y%m%d%H%M%S')
         with _as(USER_A, body={'title': 'T'}):
             result = chat_handler.save_conversation(conversation_id='new')
+        after = datetime.now(UTC).strftime('%Y%m%d%H%M%S')
         generated = result['id']
         assert generated.startswith('conv-')
         assert len(generated) == len('conv-') + 20
         assert generated[len('conv-'):].isdigit()
-        assert generated[len('conv-'):][:4] == '2026'
+        # the stamp is the save's UTC time to the second (then six more digits), not a fixed year
+        assert before <= generated[len('conv-'):][:14] <= after
         assert table.items[(PK_A, f'CONV#{generated}')]['conversation_id'] == generated
 
     def test_every_default_of_the_old_shape(self, table):

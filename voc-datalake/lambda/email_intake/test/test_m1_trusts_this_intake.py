@@ -35,11 +35,11 @@ def _release(text: str) -> tuple[int, ...]:
 
 
 def test_the_release_m1_trusts_is_the_one_the_intake_doc_gives_for_its_freeze_hold(m1):
-    paragraph = doc_paragraph('email-intake.md', "**During M3's freeze (")
+    paragraph = doc_paragraph('email-intake.md', "**During the migration's freeze (")
     assert '`MigrationFrozen`' in paragraph
-    named = re.match(r"\*\*During M3's freeze \((\d+\.\d+\.\d+)\)", paragraph)
+    named = re.match(r"\*\*During the migration's freeze \((\d+\.\d+\.\d+)", paragraph)
     assert named, "docs/email-intake.md's freeze paragraph names no release"
-    # the doc writes the release as a CHANGELOG heading does (7.595.00); M1's is the same release, as 7.595.0
+    # the doc writes the release as a CHANGELOG heading does (8.00.00); M1's is the same release, as 8.0.0
     assert _release(named.group(1))[:2] == m1.INTAKE_HOLDS_ITS_MAIL[:2]
 
 

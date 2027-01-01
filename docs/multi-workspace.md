@@ -1176,7 +1176,7 @@ command as `.venv/bin/python scripts/workspaces/<command>` with `--prefix`/`--re
    after `projects`; `delta-gone` runs only inside M3. M2 deletes nothing; the deployment keeps serving. Then M1: ready.
 7. **Before the cut-over.** Read the groups ([deployment.md](deployment.md), "The members default opens with"); plan
    the freeze for one full read of the copied bytes ([deployment.md](deployment.md), "The verify's objects: their cost
-   and their stops"); hold an email intake older than 7.595.0 by hand ([the cut-over mark](#the-cut-over-mark)). The
+   and their stops"); hold an email intake older than 8.0.0 by hand ([the cut-over mark](#the-cut-over-mark)). The
    hold's alarm needs `scheduler:CreateSchedule`, `UpdateSchedule`, `DeleteSchedule` and `iam:PassRole` on its role.
 8. **Cut over to the hold (M3, steps 1–6).** `migrate_cutover.py run --hold`, then `run --apply --hold [--hold-max S]`
    (default 3600, at most 14400): freeze, delta, verify, mark, routes, then stop held, default read-only and writes
@@ -1504,7 +1504,7 @@ is never counted). Every other scheduled job writes `MIGRATION#job_runs#{job}` /
 (M1 still reads the shared `MIGRATION#job_runs` of before, whose rows count 15 minutes at most). A row counts while not ended, before `ends_by`, never past start plus `MAX_RUN` (15
 minutes), and not while a retention window marks it `waiting_since` (sleeping for the lock).
 
-**The email intake under the freeze.** Under M3's own freeze an intake that reports 7.595.0 or later decides no
+**The email intake under the freeze.** Under M3's own freeze an intake that reports 8.0.0 or later decides no
 email; its queue is left out of `queues_empty` and its waiting count shown. After a refusal under the freeze that held
 mail stays invisible for up to 90 minutes: wait until the intake queue reads empty before the next run.
 

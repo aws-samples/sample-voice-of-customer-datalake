@@ -123,7 +123,7 @@ const SourcesEnvelopeSchema = z.object({
   sources: z.array(z.string()).nullable(),
 }).catch({ sources: null })
 
-export function normalizeSourcesEnvelope(raw: unknown): string[] | null {
+function normalizeSourcesEnvelope(raw: unknown): string[] | null {
   return SourcesEnvelopeSchema.parse(raw).sources
 }
 

@@ -22,8 +22,8 @@ from shared.test.migrate_default_fixture import migrate_default_script  # noqa: 
 from shared.test.repo_paths import repo_root
 from shared.test.test_migrate_default_script import NOW, _check, _queue, _readers
 
-HELD = '7.596.0'
-OLDER = '7.594.0'
+HELD = '8.0.0'
+OLDER = '7.9.5'
 INGESTION_STACK = repo_root() / 'lib' / 'stacks' / 'ingestion-stack.ts'
 M3 = 'migration-m3-run1'
 
@@ -90,7 +90,7 @@ def test_before_the_freeze_the_intake_queue_is_counted_as_before(script):
     assert 'voc-email-intake-<account>' in queues['detail']
 
 
-@pytest.mark.parametrize('version', [OLDER, 'not-a-version', '7.595.0-rc'], ids=['older', 'unreadable', 'suffixed'])
+@pytest.mark.parametrize('version', [OLDER, 'not-a-version', '8.0.0-rc'], ids=['older', 'unreadable', 'suffixed'])
 def test_an_intake_that_does_not_hold_its_mail_is_counted_under_the_freeze_too(script, version):
     passed, detail = _counted(script, _held_readers(script, version), version)
     assert passed is False

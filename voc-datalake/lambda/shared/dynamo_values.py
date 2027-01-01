@@ -7,10 +7,11 @@ int, any other a float; a set becomes a sorted list; every mapping key a str.
 purpose and stays separate.
 
 The small readers below take one stored (or JSON) value as its type, or a neutral value when it is not: a count, a
-text, a trimmed text, a non-empty text, a mapping, a list of strings, a list of mappings, a pattern's match.
+text, a trimmed text, a non-empty text, a text among a set, a mapping, a list of strings, a list of mappings, a
+pattern's match.
 """
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from typing import Any, Final, TypeGuard
 
@@ -88,6 +89,12 @@ def mapping_list(value: object) -> list[Mapping[str, Any]]:
 def matches_text(value: object, pattern: re.Pattern[str]) -> bool:
     """Whether a stored value is a string that ``pattern`` matches at its start (``re.match``)."""
     return isinstance(value, str) and pattern.match(value) is not None
+
+
+def text_in(value: object, allowed: Collection[str]) -> TypeGuard[str]:
+    """Whether a stored (or model-given) value is a string among ``allowed``: text only, so an unhashable list or
+    object is never looked up in a set."""
+    return isinstance(value, str) and value in allowed
 
 
 def text_or_none(value: object) -> str | None:

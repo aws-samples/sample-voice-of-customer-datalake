@@ -10,7 +10,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from jobs.adoption_rollup import handler
-from jobs.adoption_rollup.handler import CONTINUE_MODE, MAX_HAND_OVERS, RollupIncomplete, handle_event
+from jobs.adoption_rollup.handler import CONTINUE_MODE, MAX_HAND_OVERS, Rollup, RollupIncomplete, handle_event
 from jobs.adoption_rollup.test.test_adoption_rollup_job import ACME, BIRCH, _rollup, _written
 from jobs.adoption_rollup.test.test_adoption_rollup_job import tables as tables  # the shared moto world (a fixture)
 from shared.migration_freeze import FREEZE_KEY
@@ -86,9 +86,10 @@ def test_a_hand_over_aws_refuses_fails_the_run(tables):
 
 
 class _SpentAfter(handler._Clock):
-    """A clock with time for ``checks`` checks, then none (no rollup behind it)."""
+    """A clock with time for ``checks`` checks, then none (the rollup's own deadline is not consulted)."""
 
-    def __init__(self, checks: int) -> None:
+    def __init__(self, rollup: Rollup, checks: int) -> None:
+        super().__init__(rollup)
         self.left = checks
 
     def has_time(self) -> bool:
@@ -101,7 +102,8 @@ def test_a_deadline_reached_after_the_projects_reads_no_conversation_or_agent_ru
     and the agent runs were read with no clock check, so a deployment that used its time on its projects ran the
     invocation past its timeout: no item, no hand-over. Now they wait for the clock and the item is incomplete."""
     with patch.object(handler, 'count_query') as counted, patch.object(handler, 'iter_query') as listed:
-        item = handler._scope_item(_rollup(tables), None, _SpentAfter(1))
+        rollup = _rollup(tables)
+        item = handler._scope_item(rollup, None, _SpentAfter(rollup, 1))
     counted.assert_not_called()
     listed.assert_not_called()
     assert (item['projects_read'], item['complete']) == (1, False)

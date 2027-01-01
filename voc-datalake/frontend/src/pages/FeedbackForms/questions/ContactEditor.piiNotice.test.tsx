@@ -13,6 +13,7 @@ import { renderWithDraft, sampleForm } from '../test/draftHarness'
 import LiveQuestionEditor from '../test/LiveQuestionEditor'
 import type { ContactQuestion } from '../model/formsV2'
 import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
+import { WORKSPACE_SETTINGS_PATH } from '../../WorkspaceSettings/workspaceSettingsPaths'
 
 const NOTICE = /Contact answers will not be kept as typed/
 const SUMMARY_NOTICE = /Contact answers will not be kept: the Feedback form source keeps a summary only/
@@ -95,6 +96,6 @@ describe("the contact question's PII notice", () => {
     answer('redact')
     await renderContact()
     expect(await screen.findByText(NOTICE)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: "Change the forms' personal data policy" })).toHaveAttribute('href', '/admin/workspaces/settings')
+    expect(screen.getByRole('link', { name: "Change the forms' personal data policy" })).toHaveAttribute('href', WORKSPACE_SETTINGS_PATH)
   })
 })

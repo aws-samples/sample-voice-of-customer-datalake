@@ -110,6 +110,7 @@ from boto3.dynamodb.conditions import Attr, ConditionBase
 from botocore.exceptions import ClientError
 
 from shared.archive_keys import archive_key_stem, is_archive_stem
+from shared.dynamo_values import text_in
 from shared.logging import logger
 from shared.radar_store import content_key, marker_key
 from shared.raw_versions import RAW_PREFIX, ItemArchive, parse_item_key, raw_root
@@ -571,24 +572,20 @@ def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str |
         spellings = {value.strip().lower(), value}
         metadata = item.get('metadata')
         names = [path.split('.', 1)[1] for path in _EMAIL_PATHS]
-        found = isinstance(metadata, Mapping) and any(_string_in(metadata.get(name), spellings) for name in names)
+        found = isinstance(metadata, Mapping) and any(text_in(metadata.get(name), spellings) for name in names)
     elif field == 'author':
         metadata = item.get('metadata')
-        found = _string_in(item.get('author'), {value}) or (
-            isinstance(metadata, Mapping) and _string_in(metadata.get(_SUBMITTER_NAME_PATH.split('.', 1)[1]), {value}))
+        found = text_in(item.get('author'), {value}) or (
+            isinstance(metadata, Mapping) and text_in(metadata.get(_SUBMITTER_NAME_PATH.split('.', 1)[1]), {value}))
     else:
-        found = _string_in(item.get('source_platform' if field == SOURCE_FIELD else field), {value})
+        found = text_in(item.get('source_platform' if field == SOURCE_FIELD else field), {value})
     if not found:
         return False
-    return _string_in(item.get('source_platform'), {source}) if source and field != SOURCE_FIELD else True
+    return text_in(item.get('source_platform'), {source}) if source and field != SOURCE_FIELD else True
 
 
 def _starts(value: object, prefix: str) -> bool:
     return isinstance(value, str) and value.startswith(prefix)
-
-
-def _string_in(value: object, allowed: set[str]) -> bool:
-    return isinstance(value, str) and value in allowed
 
 
 @dataclass(frozen=True)

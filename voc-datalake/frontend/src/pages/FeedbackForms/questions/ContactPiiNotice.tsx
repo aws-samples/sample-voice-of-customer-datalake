@@ -15,6 +15,7 @@ import { ShieldAlert } from 'lucide-react'
 import Notice from '../../../components/Notice/Notice'
 import { useSourceSettings } from '../../../hooks/useDimensions'
 import { adminPath } from '../../Settings/adminPaths'
+import { WORKSPACE_SETTINGS_PATH } from '../../WorkspaceSettings/workspaceSettingsPaths'
 import { useCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import type { ContactQuestion } from '../model/formsV2'
 
@@ -32,7 +33,7 @@ export default function ContactPiiNotice({ question }: Readonly<{ question: Cont
   if (pii === null || pii === 'allow' || !asksPersonalData(question)) return null
   // (inside a workspace its own settings page, which every workspace admin opens; Administration's Workspaces tab is
   // for the deployment's admins only)
-  const to = inWorkspace ? '/workspace-settings' : adminPath({ tab: 'access', section: 'policies' })
+  const to = inWorkspace ? WORKSPACE_SETTINGS_PATH : adminPath({ tab: 'access', section: 'policies' })
   return (
     <Notice variant="banner" tone="warn" role="note" icon={ShieldAlert}
       text={t(pii === 'summary_only' ? 'contact.summaryOnly' : 'contact.redacted')}

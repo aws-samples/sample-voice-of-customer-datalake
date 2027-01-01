@@ -25,6 +25,7 @@ from shared.dynamo_values import (
     matches_text,
     plain,
     string_list,
+    text_in,
     text_or_none,
     trimmed_text,
 )
@@ -176,3 +177,10 @@ def test_mapping_list_keeps_a_lists_mappings_in_order():
 ], ids=['match', 'no-match', 'none', 'number'])
 def test_matches_text_is_a_string_the_pattern_matches_at_its_start(value, expected):
     assert matches_text(value, re.compile(r'#[0-9a-f]{6}')) is expected
+
+
+@pytest.mark.parametrize(('value', 'expected'), [
+    ('a', True), ('c', False), ('', False), (None, False), (['a'], False), ({'a': 1}, False), (1, False),
+], ids=['member', 'other-text', 'empty', 'none', 'unhashable-list', 'unhashable-dict', 'number'])
+def test_text_in_is_a_string_among_the_allowed_and_never_raises_on_an_unhashable_value(value, expected):
+    assert text_in(value, {'a', 'b'}) is expected

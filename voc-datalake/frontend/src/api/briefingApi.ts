@@ -85,7 +85,7 @@ function parsedOr<S extends z.ZodType>(schema: S, raw: unknown, fallback: z.outp
   return parsed.success ? parsed.data : fallback
 }
 
-export const briefPreferencesKey = () => ['settings', 'my-briefing'] as const
+const briefPreferencesKey = () => ['settings', 'my-briefing'] as const
 /** One person's brief preferences in one scope (the workspace's id, '' outside every workspace): the one key Home's
  *  brief, its call to action and the playbook's step all read and write, so a save shows everywhere at once. */
 export const briefPreferencesScopedKey = (sub: string, workspaceId: string) =>

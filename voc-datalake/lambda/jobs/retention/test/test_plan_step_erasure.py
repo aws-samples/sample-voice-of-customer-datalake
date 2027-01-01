@@ -170,7 +170,8 @@ def test_the_calls_are_the_ones_iam_grants(aws, pool, agents, worker_context):
         erase_in_ws(aws, worker_context)
 
     reads = [request for op, request in sent if op == 'Query' and partition_of(request) == pk]
-    assert reads and all(named(request) <= granted('PLAN_TEXT_ATTRIBUTES') for request in reads)
+    assert reads
+    assert all(named(request) <= granted('PLAN_TEXT_ATTRIBUTES') for request in reads)
     writes = [(op, request) for op, request in sent if op != 'Query' and _partition(request) == pk]
     updates = [request for op, request in writes if op == 'UpdateItem']
     puts = [request for op, request in writes if op == 'PutItem']

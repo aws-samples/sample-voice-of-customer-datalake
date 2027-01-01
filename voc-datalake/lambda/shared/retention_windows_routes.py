@@ -55,7 +55,7 @@ from shared.tables import configured_table, get_workspaces_table
 from shared.timestamps import now_iso
 from shared.workspace import WORKSPACE_HEADER
 
-__all__ = ['any_workspace', 'app', 'bind_aggregates_table', 'require_window_writer']
+__all__ = ['app', 'bind_aggregates_table']
 
 app = Router()
 #: The including handler's voc-aggregates getter (``bind_aggregates_table``); empty until it binds one.

@@ -791,13 +791,14 @@ def is_queue(name: str, base: str, prefix: str = '') -> bool:
 
 #: (7.596.00) The email intake's base name (lib/stacks/ingestion-stack.ts): its queue's and its function's alike.
 EMAIL_INTAKE_BASE: Final = 'voc-email-intake'
-#: The first release whose email intake decides no email while M3's freeze row stands (7.595.00,
-#: lambda/email_intake/intake.py ``deployment_context``): its waiting mail sits in its queue, in flight.
-INTAKE_HOLDS_ITS_MAIL: Final = (7, 595, 0)
+#: The first release whose email intake decides no email while M3's freeze row stands (8.00.00, the public release
+#: of the branch work numbered 7.595.00; lambda/email_intake/intake.py ``deployment_context``): its waiting mail sits
+#: in its queue, in flight. No earlier public release holds it (7.09.05 is the one before 8.00.00).
+INTAKE_HOLDS_ITS_MAIL: Final = (8, 0, 0)
 
 
 def _release(value: str | None) -> tuple[int, ...] | None:
-    """An ``APP_VERSION`` as numbers (``7.595.0``), or None when it is none or not three numbers."""
+    """An ``APP_VERSION`` as numbers (``8.0.0``), or None when it is none or not three numbers."""
     parts = (value or '').split('.')
     return tuple(int(part) for part in parts) if len(parts) == 3 and all(part.isdigit() for part in parts) else None
 

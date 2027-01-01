@@ -107,6 +107,14 @@
       ],
       "name": "_table",
       "reason": "per-module voc-projects openers (`get_projects_table()` or ConfigurationError): each module's one data-path getter reference, which lambda/shared/test/test_ws_raw_access.py counts per module (`get_projects_table`: 1 each), and the engagement tests patch shared.engagement_identity.get_projects_table; the TTL audit (8.00.00) keeps its own, as the precedent `_table` openers above"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/runtime/unit_runner.py",
+        "voc-datalake/lambda/shared/carried_values.py"
+      ],
+      "name": "_is_count",
+      "reason": "the unit runner is standard library only: the engineering images copy that one file into the MicroVM and run it without lambda/shared (its module docstring), so it cannot import shared.carried_values.is_count and keeps its own three-line check of a session file's token count (8.00.00 engineering-15)"
     }
   ]
 }
