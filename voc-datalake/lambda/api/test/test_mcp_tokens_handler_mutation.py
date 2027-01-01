@@ -540,6 +540,10 @@ class TestList:
         }
         assert root['can_mint_agent_runner'] is True
         assert h.GLOBAL_ENDPOINT_PATH == '/mcp/global'
+        # Inside a workspace no token is offered agents_run, whoever mints it: the admin's answer says so too.
+        event = rest_event('GET', '/connect/tokens', claims=world.claims('root'))
+        event['headers'] = {**(event.get('headers') or {}), 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
+        assert json.loads(h.lambda_handler(event, world.context)['body'])['can_mint_agent_runner'] is False
 
     def test_newest_first_and_a_row_without_created_at_sorts_last(self, world):
         # Stored in sort-key order aaaa < mmmm < zzzz, deliberately the REVERSE of recency,

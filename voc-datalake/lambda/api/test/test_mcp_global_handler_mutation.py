@@ -709,8 +709,10 @@ class TestToolGating:
     @pytest.mark.parametrize(('role', 'refused'), [('admin', None), ('editor', 'needs'), ('fails', 'needs')])
     def test_in_default_the_call_is_decided_by_defaults_admin_role_alone(self, monkeypatch: pytest.MonkeyPatch,
                                                                        role: str, refused: str | None):
-        """A token made in default by one of its admins who is not in the directory's group (``minted_by_admin``
-        false) still reaches the engineering tools there, and only while that role holds; a failed read refuses."""
+        """A token made in default whose ``minted_by_admin`` is false (its minter was not default's admin at the mint:
+        since 8.00.00 a workspace token stores that workspace's admin role, never the directory's group) is not
+        offered the engineering tools; a call is still decided by default's admin role now alone (a minter promoted
+        since reaches them), and a failed read refuses."""
         from botocore.exceptions import ClientError
 
         from shared import agent_runs_scope
@@ -722,7 +724,8 @@ class TestToolGating:
         read = MagicMock(side_effect=failed) if role == 'fails' else MagicMock(return_value=role)
         tool = TOOLS_BY_NAME['engineering_run_get']
         with patch.object(h, 'current_role_by_status', read), patch.object(h, '_cognito_client') as directory:
-            assert h._may_offer(tool, row) is True
+            assert h._may_offer(tool, row) is False
+            assert h._may_offer(tool, {**row, 'minted_by_admin': True}) is True
             answer = self._check(tool, row)
         assert (answer is None) == (refused is None)
         if refused is not None:

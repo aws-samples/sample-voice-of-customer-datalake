@@ -50,6 +50,7 @@ from shared import (
 from shared import mcp_global_tokens as gt
 from shared.api import api_handler, create_api_resolver
 from shared.batch_get import batch_get_all
+from shared.deployment_freeze import names_a_workspace
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
     AuthorizationError,
@@ -241,8 +242,10 @@ def list_tokens():
     return {
         'tokens': tokens,
         'endpoint_path': GLOBAL_ENDPOINT_PATH,
-        # Only an admin's write token is offered agents_run (agent runs are admin-only).
-        'can_mint_agent_runner': caller.is_admin,
+        # Only a deployment admin's write token made outside any workspace is offered agents_run (agent runs are
+        # admin-only; mcp_global_handler.py NOT_OFFERED_TO_A_WORKSPACE_TOKEN keeps it from every token made in one,
+        # whoever mints it, and the mint pins the workspace the request names).
+        'can_mint_agent_runner': caller.is_admin and not names_a_workspace(app.current_event.raw_event),
         'limits': {
             'default_expiry_days': gt.DEFAULT_EXPIRY_DAYS,
             'max_expiry_days': gt.MAX_EXPIRY_DAYS,

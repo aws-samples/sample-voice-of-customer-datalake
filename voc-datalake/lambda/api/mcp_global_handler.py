@@ -574,8 +574,10 @@ def _may_offer(tool: GlobalTool, row: Mapping[str, Any]) -> bool:
     if not engineering_offered(tool, row):
         return False
     if tool.admin_only:
-        minted = row.get('minted_by_admin') or _engineering_in_its_scope(tool, row)
-        return bool(minted) and gt.pinned_project(row) is None
+        # Offered only to a token its scope's admin minted (``minted_by_admin``: since 8.00.00 a workspace token's is
+        # that workspace's admin at the mint, shared/mcp_workspace_pin.py ``acts_as_scope_admin``); a call still
+        # re-checks the minter live (``_check_allowed``), which also admits a token made in a workspace before that.
+        return bool(row.get('minted_by_admin')) and gt.pinned_project(row) is None
     return not (tool.workspace_wide and gt.pinned_project(row) is not None)
 
 

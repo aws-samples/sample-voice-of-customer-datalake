@@ -143,12 +143,15 @@ before anything is stored (a `csv_row_id` is kept as sent under every policy); u
 A token minted inside a workspace sends that workspace's `X-Workspace-Id` to the agents API as to every domain: its
 `agents_list` and `agents_get_run` are that workspace's agents. It is never offered `agents_run` and is refused if it
 calls it: a run there is started by one of the workspace's admins, signed in, never by a token (`mcp_global_handler.py`
-`NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false). Before the deployment has moved into its default
+`NOT_OFFERED_TO_A_WORKSPACE_TOKEN`; its `can_run_agents` is false, and `GET /connect/tokens` asked inside a workspace
+answers `can_mint_agent_runner: false`, whoever asks). Before the deployment has moved into its default
 workspace, a token minted outside any workspace lists and runs the deployment's agents.
 
-The five `engineering_` tools (8.00.00: every workspace has its own engineering agents) are offered to a token made
-inside a workspace, where they act on that workspace's own engineering agents and each call checks that its minter is
-one of that workspace's admins now (their `MEMBER#` row's role), not the deployment's `admins` group; and to a token
+The five `engineering_` tools (8.00.00: every workspace has its own engineering agents) are offered to a write token
+made inside a workspace by one of its admins (`minted_by_admin`, that workspace's admin role at the mint), where they
+act on that workspace's own engineering agents and each call checks that its minter is one of that workspace's admins
+now (their `MEMBER#` row's role), not the deployment's `admins` group (a token an editor minted is not offered them; a
+call from one whose minter became an admin since still passes that check); and to a token
 made outside any workspace while the deployment's engineering agents are its own, until the move into `default`
 (`-c engineeringWorkspace=<id>`: [deployment.md](deployment.md#engineeringworkspace)), after which they are default's
 and such a token is not offered them (`mcp_global_handler.py` `engineering_offered`).
