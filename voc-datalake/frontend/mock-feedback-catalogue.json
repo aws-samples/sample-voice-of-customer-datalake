@@ -432,9 +432,22 @@
       "under_summary_only": "kept"
     },
     {
+      "name": "also_archived_as",
+      "type": "list",
+      "meaning": "The folders of its copies archived under another id (`{source}/{y}/{m}/{d}/{stem}`: a Web Reviews copy skipped because the item is stored under one of its `alias_ids`), each deleted with it (8.00.00)",
+      "set_by": [
+        "processor"
+      ],
+      "always_present": false,
+      "key": false,
+      "pii": "none",
+      "under_redact": "kept",
+      "under_summary_only": "kept"
+    },
+    {
       "name": "archived_more",
       "type": "boolean",
-      "meaning": "More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.00.00)",
+      "meaning": "More date folders than `also_archived_on` or `also_archived_as` holds: an erasure lists its source folder for review (8.00.00)",
       "set_by": [
         "processor"
       ],

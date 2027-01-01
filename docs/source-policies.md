@@ -447,7 +447,11 @@ How it works:
   a later day (a duplicate, an issue refreshed in place) lands in a new date folder: since 8.00.00 the processor
   records that folder on the stored item (`also_archived_on`, up to 100, `lambda/shared/raw_archive_links.py`) and the
   item's deletion takes each recorded folder with its own, every version; past 100 the item is marked
-  (`archived_more`) and its deletion lists its source's raw folder in `files_needing_review`. A folder written before
+  (`archived_more`) and its deletion lists its source's raw folder in `files_needing_review`. A Web Reviews copy
+  skipped because its review is stored under one of its `alias_ids` ([web-reviews.md](web-reviews.md)) was archived
+  under its own id: since 8.00.00 its folder is recorded on the stored item as `{source}/{y}/{m}/{d}/{stem}`
+  (`also_archived_as`, the same cap and `archived_more`) and deleted with it, every version; an entry outside the
+  item's own scope's raw root, in a whole-file folder or malformed is never followed. A folder written before
   8.00.00 is recorded nowhere and is removed by a whole-source erasure only. Removing the item from DynamoDB moves the aggregate counters through
   the aggregator's REMOVE path.
 - **Silver history.** Each deleted item's kept versions go with it: every object version under

@@ -157,7 +157,7 @@ from shared.pii_silver_rewrite import SilverRewrite, rewrite_event
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
-from shared.raw_archive_links import link_archive
+from shared.raw_archive_links import link_alias_archive, link_archive
 from shared.raw_fallback import archive_inline_raw
 from shared.review_date_index import item_index_keys
 from shared.silver_provenance import (
@@ -1022,23 +1022,60 @@ def _handled_as_existing(raw_record: dict, source_platform: str, feedback_id: st
         return True
     if refresh_only:
         return _refresh_only_skipped(source_platform, raw_record)
-    if check_duplicate(source_platform, feedback_id, scope) or _an_alias_stored(raw_record, source_platform, scope):
+    duplicate = check_duplicate(source_platform, feedback_id, scope)
+    alias_key = None if duplicate else _alias_stored_key(raw_record, source_platform, scope)
+    if duplicate or alias_key is not None:
         logger.info(f"Skipping duplicate feedback: {source_platform}/{raw_record.get('id', '')}")
         count_metric("DuplicatesSkipped")
+        if alias_key is not None:
+            _link_alias_archive(raw_record, alias_key, scope)
         return True
     return False
 
 
-def _an_alias_stored(raw_record: dict, source_platform: str, scope: WorkspaceScope | None) -> bool:
-    """Whether the record's item is stored under one of its ``alias_ids`` (8.00.00, ingestion-plugins-05: a Web Reviews
-    review read by the other method, or under the relayed key before its text prefix): one duplicate check per alias,
-    only for a record whose own id is not stored. Nothing is re-keyed: the stored item keeps its id."""
+def _alias_stored_key(raw_record: dict, source_platform: str, scope: WorkspaceScope | None) -> dict[str, str] | None:
+    """The key of the record's item when it is stored under one of its ``alias_ids`` (8.00.00, ingestion-plugins-05: a
+    Web Reviews review read by the other method, or under the relayed key before its text prefix): its live key
+    (``_stored_key``, so a re-keyed item's copy), one lookup per alias until one is found, only for a record whose own
+    id is not stored; None when none is. Nothing is re-keyed: the stored item keeps its id. A failed lookup is logged
+    and taken as not stored, as ``check_duplicate`` does."""
     aliases = raw_record.get('alias_ids')
     if not isinstance(aliases, list):
-        return False
-    return any(check_duplicate(source_platform, generate_deterministic_id(source_platform, alias), scope)
-               for alias in aliases if isinstance(alias, str) and alias)
+        return None
+    for alias in aliases:
+        if not isinstance(alias, str) or not alias:
+            continue
+        try:
+            key = _stored_key(source_platform, generate_deterministic_id(source_platform, alias), scope)
+        except (ClientError, BotoCoreError) as error:
+            logger.warning(f"Duplicate check failed: {error}")
+            continue
+        if key is not None:
+            return key
+    return None
 
+
+def _link_alias_archive(raw_record: dict, key: dict[str, str], scope: WorkspaceScope | None) -> None:
+    """(8.00.00, ingestion-plugins-05) A copy skipped because its item is stored under one of its ``alias_ids`` was
+    archived under its OWN stem, which no item names: that folder joins the stored item's (``key``)
+    ``also_archived_as`` (shared/raw_archive_links.py ``link_alias_archive``), one conditional write that never creates
+    the item, so an erasure of the item deletes it too. Nothing for a copy that is not a per-item archive of the
+    record's id under the item's scope's raw root. Best effort, as ``_link_other_archive``."""
+    try:
+        outcome = link_alias_archive(table_view(scope, feedback_table), raw_record.get('s3_raw_uri'), key,
+                                     os.environ.get('RAW_DATA_BUCKET', ''), raw_record.get('id'))
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('An alias copy\'s archive folder was not linked to its stored item',
+                       extra={'error_type': type(error).__name__})
+        count_metric('AliasArchiveNotLinked')
+        return
+    if outcome == 'linked':
+        count_metric('AliasArchiveLinked')
+    elif outcome == 'past_the_cap':
+        count_metric('ArchiveFoldersPastTheCap')
+    if outcome in ('linked', 'past_the_cap'):
+        # a re-key copy's new link is written onto its original too, until the scope's re-key is done
+        mirror_quietly(feedback_table, scope, key, aggregates=aggregates_table)
 
 def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
     """(Follow-up d) Every way a record ends "skipped, duplicate" links its upload file: the duplicate check, a result

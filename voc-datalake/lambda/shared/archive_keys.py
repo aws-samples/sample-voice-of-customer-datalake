@@ -28,11 +28,12 @@ import hashlib
 import re
 from typing import Final
 
-__all__ = ['archive_key_stem']
+__all__ = ['archive_key_stem', 'is_archive_stem']
 
 MAX_PLAIN_STEM_CHARS: Final = 64
 _PLAIN_STEM_RE: Final = re.compile(rf'^[A-Za-z0-9_-]{{1,{MAX_PLAIN_STEM_CHARS}}}\Z')
 _HASHED_PREFIX: Final = 'h.'
+_HASHED_STEM_RE: Final = re.compile(rf'^{re.escape(_HASHED_PREFIX)}[0-9a-f]{{64}}\Z')
 
 
 def archive_key_stem(raw_id: object) -> str:
@@ -41,3 +42,10 @@ def archive_key_stem(raw_id: object) -> str:
     if _PLAIN_STEM_RE.match(text):
         return text
     return _HASHED_PREFIX + hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def is_archive_stem(stem: object) -> bool:
+    """Whether ``stem`` is one ``archive_key_stem`` could give: a plain one or ``h.<sha256 hex>`` (8.00.00, a stem
+    read back from a stored item, shared/retention.py ``other_archive_folders``)."""
+    return isinstance(stem, str) and (_PLAIN_STEM_RE.match(stem) is not None
+                                      or _HASHED_STEM_RE.match(stem) is not None)

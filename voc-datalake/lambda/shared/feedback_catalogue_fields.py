@@ -118,8 +118,12 @@ FIELDS: Final[tuple[CatalogueField, ...]] = (
     _f('also_archived_on', 'list', _P,
        'The other date folders its raw copy was archived in (`{source}/{y}/{m}/{d}`), each deleted with it '
        '(8.00.00, shared/raw_archive_links.py)'),
+    _f('also_archived_as', 'list', _P,
+       'The folders of its copies archived under another id (`{source}/{y}/{m}/{d}/{stem}`: a Web Reviews copy '
+       'skipped because the item is stored under one of its `alias_ids`), each deleted with it (8.00.00)'),
     _f('archived_more', 'boolean', _P,
-       'More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.00.00)'),
+       'More date folders than `also_archived_on` or `also_archived_as` holds: an erasure lists its source folder '
+       'for review (8.00.00)'),
     _f('csv_row_id', 'string', ('producer', 'source_update'), "A CSV row's own id, unique only within its file"),
     _f('csv_dataset', 'string', ('producer', 'source_update'), 'The named CSV dataset the row belongs to (docs/csv-import.md)'),
     _f('csv_content_hash', 'string', ('producer', 'source_update'), "Digest of a dataset row's content, compared by the next upload"),

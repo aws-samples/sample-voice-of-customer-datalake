@@ -121,7 +121,13 @@ run (see [Backfill across runs](#backfill-across-runs)).
    other read method gives the review, and the relayed id it had before the text prefix. The processor's duplicate
    check takes a review stored under any of them as this one, so an `auto` target that switches between the browser
    and a model-relayed step does not store a recent or undated review twice, and no stored review is re-keyed. The
-   aliases are only looked up (up to three reads for a review not stored yet), never stored. `created_at` is the review's date at midnight UTC (else the import time), `url` the page it was
+   aliases are only looked up (up to three reads for a review not stored yet), never stored. The skipped copy's raw
+   archive, written under its own id before the processor decides, is recorded on the stored review
+   (`also_archived_as`: `{source}/{y}/{m}/{d}/{stem}`, one conditional write that never creates the item, at most 100,
+   then `archived_more`; `lambda/shared/raw_archive_links.py` `link_alias_archive`), so an erasure of the review by
+   any field deletes that copy too, every version ([source-policies.md](source-policies.md#retention-and-erasure));
+   a failed write is logged and counted (`AliasArchiveNotLinked`), and the copy is then reached only by a
+   whole-source erasure. `created_at` is the review's date at midnight UTC (else the import time), `url` the page it was
    read on, `channel` the target's name, `author` / `title` when the page has them, `metadata` = the target name,
    page number and `method_used` (the step that read it: `browser`, `bedrock_web_search` or `agentcore_web_search`).
 5. **Watermark.** Per target, the newest review date seen; a review older than that date minus one day is not

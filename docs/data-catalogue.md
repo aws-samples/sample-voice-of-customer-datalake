@@ -96,7 +96,8 @@ cd voc-datalake/lambda && ../.venv/bin/python -m shared.feedback_catalogue
 | `date` | string | `YYYY-MM-DD` of processing: the day the metrics count it under | processor | none | kept / kept |  | always |
 | `s3_raw_uri` | string | The immutable raw copy (`s3://…/raw/{source}/…`); absent when the source policy archives nothing | producer, processor | none | dropped / dropped |  |  |
 | `also_archived_on` | list | The other date folders its raw copy was archived in (`{source}/{y}/{m}/{d}`), each deleted with it (8.00.00, shared/raw_archive_links.py) | processor | none | kept / kept |  |  |
-| `archived_more` | boolean | More date folders than `also_archived_on` holds: an erasure lists its source folder for review (8.00.00) | processor | none | kept / kept |  |  |
+| `also_archived_as` | list | The folders of its copies archived under another id (`{source}/{y}/{m}/{d}/{stem}`: a Web Reviews copy skipped because the item is stored under one of its `alias_ids`), each deleted with it (8.00.00) | processor | none | kept / kept |  |  |
+| `archived_more` | boolean | More date folders than `also_archived_on` or `also_archived_as` holds: an erasure lists its source folder for review (8.00.00) | processor | none | kept / kept |  |  |
 | `csv_row_id` | string | A CSV row's own id, unique only within its file | producer, source_update | none | kept / kept |  |  |
 | `csv_dataset` | string | The named CSV dataset the row belongs to (docs/csv-import.md) | producer, source_update | none | kept / kept |  |  |
 | `csv_content_hash` | string | Digest of a dataset row's content, compared by the next upload | producer, source_update | none | kept / kept |  |  |

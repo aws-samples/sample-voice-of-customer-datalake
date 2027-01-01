@@ -32,7 +32,9 @@ and named after the item's ``source_id`` the way every per-item archive is
 (``plugins/_shared/raw_archive``, ``shared/ingest_archive``). An item received again on
 a later day (a new ingest-date folder) records that folder since 8.00.00 (``also_archived_on``,
 shared/raw_archive_links.py), and each such folder goes with it (``other_archive_folders``); past the record's cap it
-is marked ``archived_more`` and its source's folder is listed for review (``unrecorded_archives_folder``); an item
+is marked ``archived_more`` and its source's folder is listed for review (``unrecorded_archives_folder``); a copy
+archived under another stem and skipped because its item is stored under one of its ``alias_ids`` (a Web Reviews
+review) records ``{source}/{y}/{m}/{d}/{stem}`` (``also_archived_as``) and goes the same way; an item
 stored before 8.00.00 leaves its later folders to the whole-source erasure; a correction (CSV dataset update)
 writes into the stored item's own folder, so it goes with the item. A whole-file archive shared by many items
 (a CSV / JSON upload, ``csv_upload/`` / ``json_upload/``, a form import's original,
@@ -107,7 +109,7 @@ from urllib.parse import urlparse
 from boto3.dynamodb.conditions import Attr, ConditionBase
 from botocore.exceptions import ClientError
 
-from shared.archive_keys import archive_key_stem
+from shared.archive_keys import archive_key_stem, is_archive_stem
 from shared.logging import logger
 from shared.radar_store import content_key, marker_key
 from shared.raw_versions import RAW_PREFIX, ItemArchive, parse_item_key, raw_root
@@ -400,6 +402,9 @@ _NOT_FOUND_CODES: Final = ('404', 'NoSuchKey', 'NotFound')
 #: each ``{source}/{y}/{m}/{d}`` below the raw root of the item's scope; ``archived_more`` once past the cap.
 ALSO_ARCHIVED_ON: Final = 'also_archived_on'
 ARCHIVED_MORE: Final = 'archived_more'
+#: (8.00.00, ingestion-plugins-05) The folders of the item's copies archived under ANOTHER stem (a Web Reviews copy
+#: skipped because its item is stored under one of its ``alias_ids``): each ``{source}/{y}/{m}/{d}/{stem}``.
+ALSO_ARCHIVED_AS: Final = 'also_archived_as'
 _ARCHIVE_PLACE_SEGMENTS: Final = 4
 
 
@@ -769,15 +774,39 @@ def other_archive_folders(item: Mapping[str, Any]) -> list[ItemRawObjects]:
     """(8.00.00, G94) Every other date folder the item records (``also_archived_on``), below the raw root of its own
     scope and outside the whole-file folders, each with the item's stem (from its ``source_id``): the folder and, for a
     deployment item, the legacy ``{stem}.json`` beside it (``key``; '' in a workspace, which never wrote that layout).
-    A malformed entry, or an item with no ``source_id``, gives none."""
+    A malformed entry, or an item with no ``source_id``, gives none. Then (ingestion-plugins-05) each folder of a copy
+    archived under another stem (``also_archived_as``, ``{place}/{stem}``: a well-formed place and an
+    ``archive_key_stem``), the same way, with that entry's own stem."""
     source_id = item.get('source_id')
-    places = item.get(ALSO_ARCHIVED_ON) or ()
-    if not isinstance(source_id, str) or not source_id or isinstance(places, str):
+    found: list[ItemRawObjects] = []
+    if isinstance(source_id, str) and source_id:
+        stem = archive_key_stem(source_id)
+        found += _archive_objects(item, [(place, stem) for place in _string_set(item, ALSO_ARCHIVED_ON)
+                                         if is_archive_place(place)])
+    return found + _archive_objects(item, [entry for entry in map(_alias_entry, _string_set(item, ALSO_ARCHIVED_AS))
+                                           if entry is not None])
+
+
+def _string_set(item: Mapping[str, Any], attribute: str) -> list[str]:
+    values = item.get(attribute) or ()
+    return [] if isinstance(values, str) else sorted(str(entry) for entry in values)
+
+
+def _alias_entry(entry: str) -> tuple[str, str] | None:
+    """``(place, stem)`` of one ``also_archived_as`` entry, or None for a malformed one."""
+    place, _, stem = entry.rpartition('/')
+    return (place, stem) if is_archive_place(place) and is_archive_stem(stem) else None
+
+
+def _archive_objects(item: Mapping[str, Any], folders: list[tuple[str, str]]) -> list[ItemRawObjects]:
+    """Each ``(place, stem)``'s folder below the raw root of ``item``'s own scope, outside the whole-file folders, and
+    a deployment item's legacy key beside it."""
+    if not folders:
         return []
     scope = item_scope(item)
-    root, stem = raw_root(scope), archive_key_stem(source_id)
+    root = raw_root(scope)
     found: list[ItemRawObjects] = []
-    for place in sorted(str(entry) for entry in places if is_archive_place(entry)):
+    for place, stem in folders:
         base = f'{root}{place}/'
         if not _in_whole_folder(base, root):
             found.append(ItemRawObjects(key='' if scope is not None else f'{base}{stem}.json', folder=f'{base}{stem}/'))

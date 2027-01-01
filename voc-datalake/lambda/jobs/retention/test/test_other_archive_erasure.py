@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, erasure_job, put_feedback, raw_keys
+from jobs.retention.test.conftest import BUCKET, erasure_job, put_feedback, raw_keys, version_count
 from jobs.retention.test.test_file_rewrite import erase_pat
 from jobs.retention.test.test_workspace_erasure import BASIS, JOB_ID, WS
 
@@ -66,3 +66,36 @@ def test_an_item_past_the_cap_lists_its_sources_folder(aws, worker_context):
     job = erase_pat(aws, worker_context)
 
     assert job['files_needing_review']['keys'] == ['raw/web/']
+
+
+ALIAS_COPY: Final = f'raw/web/2026/12/02/r1alias/{DIGEST}.json'
+
+
+def test_an_alias_copys_folder_goes_with_the_item_every_version(aws, worker_context):
+    """(ingestion-plugins-05) A Web Reviews copy skipped because the item is stored under one of its ``alias_ids`` was
+    archived under its own stem: recorded as ``also_archived_as``, it goes with the item's field erasure (before, only
+    a whole-source erasure reached it)."""
+    _put(aws, FIRST, ALIAS_COPY, ALIAS_COPY, SOMEONE_ELSE)   # (two versions of the copy)
+    put_feedback(aws, 'r1', 'web', author='Pat', s3_raw_uri=f's3://{BUCKET}/{FIRST}',
+                 also_archived_as={'web/2026/12/02/r1alias'})
+
+    job = erase_pat(aws, worker_context)
+
+    assert raw_keys(aws) == {SOMEONE_ELSE}
+    assert version_count(aws, 'raw/web/2026/12/02/r1alias/') == 0
+    assert job['deleted_objects'] == 2   # (files: the item's own and the copy's)
+
+
+def test_a_foreign_alias_entry_is_ignored(aws, worker_context):
+    """A malformed or whole-file ``also_archived_as`` entry deletes nothing; another workspace's object is never
+    reached from a deployment item."""
+    upload = 'raw/csv_upload/2026/12/02/r2/up.csv'
+    theirs = f'ws/{WS}/raw/web/2026/12/02/r2/{DIGEST}.json'
+    _put(aws, FIRST, SOMEONE_ELSE, upload, theirs)
+    put_feedback(aws, 'r1', 'web', author='Pat', s3_raw_uri=f's3://{BUCKET}/{FIRST}',
+                 also_archived_as={'web/2026/12/02/..', 'csv_upload/2026/12/02/r2', f'ws/{WS}/raw/web/r2',
+                                   'web/2026/12/r2', 'web/2026/12/02/r 2'})
+
+    erase_pat(aws, worker_context)
+
+    assert raw_keys(aws) == {SOMEONE_ELSE, upload, theirs}

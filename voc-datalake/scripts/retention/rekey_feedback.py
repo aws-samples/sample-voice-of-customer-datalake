@@ -72,7 +72,7 @@ _FEEDBACK_SK = 'FEEDBACK#'
 #: The attributes whose change since the read refuses the original's update (every in-place change stamps one of the
 #: first two; a linked file adds to one of the sets).
 _STAMPS = ('updated_at', 'enriched_at')
-_LINK_SETS = ('also_in_files', 'also_archived_on')
+_LINK_SETS = ('also_in_files', 'also_archived_on', 'also_archived_as')
 
 
 @dataclass
