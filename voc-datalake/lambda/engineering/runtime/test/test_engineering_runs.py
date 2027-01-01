@@ -14,7 +14,7 @@ from engineering.runtime.interface import RuntimeRefused
 from engineering.runtime.runs import RunCaps, RunExists, RunNotActive, RunStore, TableRunControl, hard_capped
 from engineering.runtime.test.conftest import RUN
 from engineering.spend import MICROVM, Usage, Where, ledger_updates
-from engineering.test.run_history_rows import history_key
+from engineering.test.run_history_rows import history_rows
 
 OTHER = '01JD3R4NZXQ7Y2W8K4M6P9T0CD'
 META = {'pk': f'WS#default#RUN#{RUN}', 'sk': 'META'}
@@ -172,8 +172,7 @@ def test_the_coordinator_is_the_runs_first_agent_so_the_board_numbers_its_launch
 
 def _history(table: Any) -> list[tuple[str, str, str, str]]:
     """The run's status history (D4), oldest first: (status, actor, reason, at)."""
-    rows = table.query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                       ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
+    rows = history_rows(table, RUN, 'RUNLOG#')
     return [(str(row['status']), str(row['actor']), str(row.get('reason', '')), str(row['at'])) for row in rows]
 
 
@@ -211,8 +210,7 @@ def test_a_decision_point_keeps_what_sent_the_run_there_until_the_run_is_resumed
     runs.start(RUN, caps=RunCaps(max_tasks=5), now=0)
     why = 'The repository checkout failed (git clone, exit 128): fatal: detected dubious ownership in repository'
     TableRunControl(runs, clock=lambda: 60.0).needs_human(RUN, 'checkout_failed', why)
-    rows = aws[1].query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                        ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
+    rows = history_rows(aws[1], RUN, 'RUNLOG#')
     assert [(row['reason'], row['detail']) for row in rows if row['status'] == 'needs_human'] == [
         ('checkout_failed', why)]
     assert aws[1].get_item(Key=META)['Item']['needs_human_detail'] == why
@@ -230,8 +228,7 @@ def test_a_decision_points_detail_is_kept_without_an_email_address(aws: Any):
     runs.start(RUN, caps=RunCaps(max_tasks=5), now=0)
     why = 'The repository checkout failed (git clone, exit 128): remote: access denied for dev.one@example.com on 10.0.0.7'
     TableRunControl(runs, clock=lambda: 60.0).needs_human(RUN, 'checkout_failed', why)
-    rows = aws[1].query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                        ExpressionAttributeValues={':pk': META['pk'], ':log': 'RUNLOG#'})['Items']
+    rows = history_rows(aws[1], RUN, 'RUNLOG#')
     kept = why.replace('dev.one@example.com', '[EMAIL]')
     assert [row['detail'] for row in rows if row['status'] == 'needs_human'] == [kept]
     assert aws[1].get_item(Key=META)['Item']['needs_human_detail'] == kept

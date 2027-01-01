@@ -12,7 +12,6 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from boto3.dynamodb.conditions import Key
 
 from engineering.budget_holds import flow_month, hold_key, run_month
 from engineering.runtime import run_caps_raise
@@ -22,7 +21,7 @@ from engineering.runtime.run_caps_raise import parse, raise_caps
 from engineering.runtime.runs import RunCaps, RunStore, hard_capped, run_pk
 from engineering.runtime.test.conftest import RUN
 from engineering.spend import MICROVM, Usage, Where, ledger_updates
-from engineering.test.run_history_rows import history_key, note_of
+from engineering.test.run_history_rows import history_rows, note_of
 
 NOW = 1797066000   # 2026-12-12 09:00 UTC
 FLOW = 'wf_0123456789ab'
@@ -40,7 +39,7 @@ def _ask(**fields: Any) -> Any:
 
 
 def _logs(table: Any) -> list[dict[str, Any]]:
-    items = table.query(KeyConditionExpression=Key('pk').eq(history_key(RUN)) & Key('sk').begins_with('RUNLOG#'))['Items']
+    items = history_rows(table, RUN, 'RUNLOG#')
     return [item for item in items if item.get('kind') == 'caps_raised']
 
 

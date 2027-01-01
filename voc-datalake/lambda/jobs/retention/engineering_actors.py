@@ -12,8 +12,11 @@ as the caller's Cognito ``sub`` (engineering/runtime/runs.py ``_actor``) or, whe
 - in the run's partition, ``RUNLOG#…``: ``actor`` on every status change (its start, a decision point, a resume, its
   end) and on every signal a person sent (``kind`` ``signal``), for the rows written before 8.00.00; since then a run's
   ``RUNLOG#`` and ``TASKLOG#`` rows are audit rows in its audit partition (``WS#<scope>#AUDIT#engineering#run#<run>``,
-  engineering/run_history.py, 8.00.00 stream A5), naming a person by their sub alone: read to find whether they name
-  the person (``HISTORY_PREFIXES``), never written (no role may change an audit row);
+  engineering/run_history.py, 8.00.00 stream A5), which name nobody (stream R3A): who made each change is its actor
+  row in the run's partition, ``ACTOR#<the log row's sort key>`` / ``actor`` (a person's sub, the board's
+  ``human:<sub>``, an agent's id or the supervisor's label), which this walk reads and rewrites as any other row of the
+  run (``ACTOR_PREFIX``, a stage of its own); the audit rows are never read here (no role may change one, and nothing
+  on them names a person);
 - (stream A5, D1) what a person typed on the run's history: its ``NOTE#`` rows' ``note`` (the last stage) and, on a
   row of before 8.00.00, its inline ``note`` or ``reason`` (``ROW_TEXT``): the erased address becomes ``[removed]``
   (shared/erasure_redact.py, the free-text rule), the words around it kept, counted in ``free_text_redacted``; a run
@@ -187,17 +190,15 @@ ROW_TEXT: Final = ('note', 'reason')
 #: conversation (``MSG#``, engineering_messages.py: last, so a part carried from before keeps its stage).
 ROW_PREFIXES: Final = ('RUNLOG#', 'TASK', 'STEP#', 'GO#', 'DIRECTION#v', 'CHILD#', 'REACTIONS_ASK', 'REACTIONS#',
                        engineering_messages.PREFIX)
-#: (8.00.00, stream A5) The run's history rows written since 8.00.00, in its audit partition (``history_partition``,
-#: LOCKSTEP with engineering/run_history.py ``history_pk``): read, as the run's other prefixes are, to find whether they
-#: name the person (a run they name is reached, or counted under way), never written: they are audit rows, which no role
-#: may change, naming a person by their sub alone. Walked after ``ROW_PREFIXES``, so a part carried from before keeps
-#: its stage.
-HISTORY_PREFIXES: Final = ('RUNLOG#', 'TASKLOG#')
-#: Every stage past a run's META, in the order walked: each prefix and whether it is read in the audit partition.
+#: (8.00.00, stream R3A) The actor rows of a run's partition (engineering/run_history.py ``ACTOR_PREFIX``): who made
+#: each change of the history written since 8.00.00 in the run's audit partition, whose rows name nobody. Read and
+#: rewritten as the run's other rows (``actor``, one of ``ROW_FIELDS``). Walked after ``ROW_PREFIXES``, so a part
+#: carried from before keeps its stage.
+ACTOR_PREFIX: Final = 'ACTOR#'
 #: (Stream A5) The note rows of a run's partition (engineering/run_history.py ``NOTE_PREFIX``), walked last.
 NOTE_PREFIX: Final = 'NOTE#'
-_STAGES: Final = (*((prefix, False) for prefix in ROW_PREFIXES), *((prefix, True) for prefix in HISTORY_PREFIXES),
-                  (NOTE_PREFIX, False))
+#: Every stage past a run's META, in the order walked, each a sort-key prefix of the run's partition.
+_STAGES: Final = (*ROW_PREFIXES, ACTOR_PREFIX, NOTE_PREFIX)
 #: The rows one step reads of a runs list or of one prefix of a run.
 PAGE: Final = 100
 #: A runs list row's sort key (``RUN#<started_at>#<run>``, runtime/runs.py ``runlist_key``): the cursor carries the
@@ -240,11 +241,6 @@ class EngineeringBucketUnset(RuntimeError):
 
 
 _BAD_PART: Final = 'a carried engineering actors walk is not one'
-
-
-def history_partition(scope: str, run_id: str) -> str:
-    """(8.00.00, stream A5) A run's audit partition under ``scope``, where its history rows are written since 8.00.00."""
-    return f'WS#{scope}#AUDIT#engineering#run#{run_id}'
 
 
 def _read(paths: tuple[tuple[str, ...], ...]) -> dict[str, Any]:
@@ -372,12 +368,11 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
     stage, mode = part['stage'], part[_MODE]
     if stage == 0:
         return _meta_step(run, view, tables, walked, part, people, started)
-    prefix, audit = _STAGES[stage - 1]
+    prefix = _STAGES[stage - 1]
     conversation = prefix == engineering_messages.PREFIX
     reading = bool(part.get(LIVE)) or mode == DETECT
-    # (an audit partition is only read, to detect: a clear has nothing to write there)
-    rows, following = ([], None) if audit and not reading else query_page(
-        view, history_partition(walked, run_id) if audit else partition, part['at'], ConsistentRead=True, Limit=PAGE,
+    rows, following = query_page(
+        view, partition, part['at'], ConsistentRead=True, Limit=PAGE,
         **merged(sort_key(SK_BEGINS, {':sk': prefix}), engineering_messages.READ if conversation else _ROW_READ))
     if reading:
         if _page_names(rows, conversation, people, text):

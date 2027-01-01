@@ -275,6 +275,7 @@ class BoardStore:
         counts = [{'Update': {'TableName': self.table, 'Key': {'pk': {'S': pk}, 'sk': {'S': posts_sk(step)}},
                               'UpdateExpression': 'ADD posts :one',
                               'ExpressionAttributeValues': {':one': {'N': '1'}}}}] if step else []
+        log, *side = Move(task_id, OPEN, actor, at, 1, 'post').rows(ws, run_id)
         for _ in range(2):   # (a second try only after the marker's task had ended)
             try:
                 self.client.transact_write_items(TransactItems=[
@@ -286,8 +287,11 @@ class BoardStore:
                     {'Put': {'TableName': self.table, **marker, 'Item': {**spec_key, 'task_id': {'S': task_id}}}},
                     {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': item}},
                     {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)',
-                             'Item': Move(task_id, OPEN, actor, at, 1, 'post').item(ws, run_id)}},
+                             'Item': log}},
                     *slots, *checks, *counts,
+                    # (its actor row last: the indexes above are what a refusal is read by)
+                    *({'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)',
+                               'Item': row}} for row in side),
                 ])
             except ClientError as exc:
                 if is_key_collision(exc, put_index=1):
@@ -361,18 +365,18 @@ class BoardStore:
             moves.setdefault(move.task_id, []).append(move)
         return moves
 
-    def _write(self, ws: str, run_id: str, task_id: str, write: _Write, log: Mapping[str, Any],
-               absent: Sequence[str] = (), notes: Sequence[Mapping[str, Any]] = ()) -> Task:
-        """The task's conditional update and its history row, in one transaction (with ``absent``: the run's rows that
-        must not exist when it lands; ``notes``: the history row's note row, a person's typed reason, create-only); the
-        task as it is after."""
-        return self._write_change(ws, run_id, task_id, write, log, absent, notes)[0]
+    def _write(self, ws: str, run_id: str, task_id: str, write: _Write, move: Move,
+               absent: Sequence[str] = ()) -> Task:
+        """The task's conditional update and its ``move``'s rows, in one transaction (with ``absent``: the run's rows
+        that must not exist when it lands): the history row, then its actor row and, a person's typed reason, its note
+        row, each create-only (engineering/run_history.py); the task as it is after."""
+        return self._write_change(ws, run_id, task_id, write, move, absent)[0]
 
-    def _write_change(self, ws: str, run_id: str, task_id: str, write: _Write,
-                      log: Mapping[str, Any], absent: Sequence[str] = (),
-                      notes: Sequence[Mapping[str, Any]] = ()) -> tuple[Task, bool]:
+    def _write_change(self, ws: str, run_id: str, task_id: str, write: _Write, move: Move,
+                      absent: Sequence[str] = ()) -> tuple[Task, bool]:
         """``_write``, and whether this call made the change (False: ``write.already``, a retry answered as it is)."""
         pk = task_key(ws, run_id, task_id)['pk']
+        log, *notes = move.rows(ws, run_id)
         try:
             self.client.transact_write_items(TransactItems=[
                 {'Update': {'TableName': self.table, 'Key': task_key(ws, run_id, task_id),
@@ -383,7 +387,7 @@ class BoardStore:
                 {'Put': {'TableName': self.table, 'Item': dict(log), 'ConditionExpression': 'attribute_not_exists(pk)'}},
                 *({'ConditionCheck': {'TableName': self.table, 'Key': {'pk': pk, 'sk': {'S': sk}},
                                       'ConditionExpression': 'attribute_not_exists(pk)'}} for sk in absent),
-                # (last: the indexes above are what a refusal is read by)
+                # (the move's actor and note rows last: the indexes above are what a refusal is read by)
                 *({'Put': {'TableName': self.table, 'Item': dict(note), 'ConditionExpression': 'attribute_not_exists(pk)'}}
                   for note in notes),
             ])
@@ -448,7 +452,7 @@ class BoardStore:
             already=lambda t: (t.lease_agent == agent and t.lease_epoch == t.attempt and t.state not in FINAL
                                and t.state != OPEN),
             refusal='the task is not open'),
-            Move(task_id, CLAIMED, agent, at, current.attempt, 'claim').item(ws, run_id))
+            Move(task_id, CLAIMED, agent, at, current.attempt, 'claim'))
 
     @staticmethod
     def coordinate_items(ws: str, run_id: str, *, at: str, seed_key: str = '') -> list[dict[str, Any]]:
@@ -472,7 +476,7 @@ class BoardStore:
                 'launched_language': {'S': ''}}
         plain = TypeDeserializer()
         return [{name: plain.deserialize(value) for name, value in item.items()}
-                for item in (task, Move(COORDINATE_TASK, OPEN, 'run-start', at, 1, 'start').item(ws, run_id))]
+                for item in (task, *Move(COORDINATE_TASK, OPEN, 'run-start', at, 1, 'start').rows(ws, run_id))]
 
     def _next_agent(self, ws: str, run_id: str, role: str) -> str:
         """``<role>-<n>``: the run's next agent number (an atomic ``ADD`` on its META), 1 to ``MAX_AGENTS``."""
@@ -543,7 +547,7 @@ class BoardStore:
             # A launch racing this one recorded its agent at this attempt first: that one is the task's.
             already=lambda t: t.state == OPEN and bool(t.launched_agent) and t.launched_attempt == attempt,
             refusal='the task is no longer open at this attempt'),
-            Move(task_id, OPEN, actor, at, attempt, 'launch', reason=f'launched {agent}').item(ws, run_id), absent)
+            Move(task_id, OPEN, actor, at, attempt, 'launch', reason=f'launched {agent}'), absent)
 
     def clear_launch(self, ws: str, run_id: str, task: Task, *, actor: str, reason: str) -> Task:
         """Forget ``task``'s recorded launch (its agent, at its attempt) after the runtime refused it, so the
@@ -558,7 +562,7 @@ class BoardStore:
             already=lambda t: t.launched_agent != agent or t.attempt != attempt,
             refusal='the task is no longer open at this attempt'),
             Move(task.task_id, OPEN, actor, self.now().isoformat(), attempt, 'launch_refused',
-                 reason=redact(f'{agent}: {reason.strip()}')[:MAX_LINE]).item(ws, run_id))
+                 reason=redact(f'{agent}: {reason.strip()}')[:MAX_LINE]))
 
     def _holder(self, agent: str, epoch: int, now: datetime) -> tuple[str, dict[str, Any]]:
         """The lease holder, with the lease's epoch, before the lease runs out (the supervisor re-posts it then), or
@@ -673,7 +677,7 @@ class BoardStore:
             # Another re-post of the same attempt (or a release) landed between the read and the write.
             already=lambda t: t.state == OPEN and t.attempt == attempt + 1,
             refusal='the task moved on since it was read'),
-            Move(task_id, OPEN, actor, at, attempt + 1, REPOST_OP, reason=why).item(ws, run_id))
+            Move(task_id, OPEN, actor, at, attempt + 1, REPOST_OP, reason=why))
         return _reposted(task, actor, written=written)
 
     # ---- a person's board actions (the Agents API's, admins acting for themselves; plan v3 4.3) --------------------
@@ -704,9 +708,8 @@ class BoardStore:
         holder = {':held_was': {'S': current.lease_agent}} if pin_holder and current.lease_agent else {}
         held = ('' if not pin_holder else
                 ' AND lease_agent = :held_was' if current.lease_agent else ' AND attribute_not_exists(lease_agent)')
-        log, *notes = Move(current.task_id, to_state or current.state, actor, at,
-                           current.attempt if row_attempt is None else row_attempt, op, reason=reason,
-                           typed=typed).rows(ws, run_id)
+        move = Move(current.task_id, to_state or current.state, actor, at,
+                    current.attempt if row_attempt is None else row_attempt, op, reason=reason, typed=typed)
         return self._write(ws, run_id, current.task_id, _Write(
             set_expr=(f'SET {set_expr}, updated_by = :actor, updated_at = :at, updated_op = :op'
                       + (f' REMOVE {remove}' if remove else '')),
@@ -714,7 +717,7 @@ class BoardStore:
             values={**values, **holder, ':was': {'S': current.state}, ':actor': {'S': actor}, ':at': {'S': at},
                     ':attempt': {'N': str(current.attempt)}, ':op': {'S': op}},
             already=done, refusal='the task has ended or moved on since it was read: read the board again'),
-            log, notes=notes)
+            move)
 
     def reprioritise(self, ws: str, run_id: str, task_id: str, *, priority: int, actor: str) -> Task:
         """A person changes the priority of a task that has not ended (its state as it is)."""
@@ -823,7 +826,7 @@ class BoardStore:
                         ':at': {'S': at}, ':attempt': {'N': str(current.attempt)}, ':op': {'S': STOP_OP}},
                 already=lambda task: task.state == FAILED and task.updated_op == STOP_OP,
                 refusal='the task moved on while the run was being stopped'),
-                Move(current.task_id, FAILED, actor, at, current.attempt, STOP_OP, reason=reason).item(ws, run_id))
+                Move(current.task_id, FAILED, actor, at, current.attempt, STOP_OP, reason=reason))
         except BoardError as error:
             if error.kind != 'conflict':
                 raise
@@ -894,4 +897,4 @@ class BoardStore:
             already=lambda t: (t.state == to_state and t.lease_agent == agent and t.lease_epoch == epoch
                                and set(own) <= set(t.result_keys)),
             refusal='the lease is not yours, has run out, or the task cannot move from its state'),
-            Move(task_id, to_state, agent, at, epoch, 'move', tuple(own)).item(ws, run_id))
+            Move(task_id, to_state, agent, at, epoch, 'move', tuple(own)))

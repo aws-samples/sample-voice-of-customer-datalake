@@ -16,7 +16,7 @@ from engineering.runtime.runs import RunCaps, RunExists, RunNotActive, RunStore,
 from engineering.runtime.test.conftest import RUN
 from engineering.runtime.test.test_engineering_run_flow import UNDERSTAND, _start
 from engineering.runtime.test.test_engineering_runs import META, OTHER, _history, _through_a_person
-from engineering.test.run_history_rows import history_key
+from engineering.test.run_history_rows import history_rows
 
 PK = META['pk']
 COMMIT = 'b' * 40
@@ -92,8 +92,7 @@ def test_a_second_start_says_the_run_was_started_already(aws: Any) -> None:
 
 def test_a_history_row_is_a_run_status_row_keyed_by_time_status_and_eight_hex_digits(aws: Any) -> None:
     RunStore(aws[1]).start(RUN, caps=RunCaps(max_tasks=5), now=0)
-    (row,) = aws[1].query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                          ExpressionAttributeValues={':pk': history_key(RUN), ':log': 'RUNLOG#'})['Items']
+    (row,) = history_rows(aws[1], RUN, 'RUNLOG#')
     assert re.fullmatch(r'RUNLOG#1970-01-01T00:00:00Z#active#[0-9a-f]{8}', row['sk'])
     assert row['kind'] == 'run_status'
 

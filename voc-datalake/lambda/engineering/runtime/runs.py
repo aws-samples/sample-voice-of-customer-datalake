@@ -79,7 +79,7 @@ from engineering.flow.record import (
     started_on_pull_request,
     verdict_item,
 )
-from engineering.run_history import history_pk, plain_rows
+from engineering.run_history import plain_rows
 from engineering.run_links import issue_link, review_link
 from engineering.runtime.checkout import COMMIT_RE
 from engineering.runtime.egress import REGISTRY_HOSTS
@@ -337,14 +337,14 @@ def transaction_conflict(error: ClientError) -> bool:
 
 
 def _history(run_id: str, *, status: str, actor: str, now: int, reason: str = '',
-             via: Mapping[str, str] | None = None, detail: str = '') -> dict[str, Any]:
-    """The change's own row (D4): a random suffix keeps two changes in one second apart, so a history write never
-    fails the change it records. ``via``: an engineering agent's start, the agent, its run and its trigger.
-    ``detail``: what happened, in plain words, beside a decision point's ``reason`` (7.51.03)."""
+             via: Mapping[str, str] | None = None, detail: str = '') -> list[dict[str, Any]]:
+    """The change's own row (D4) and its actor row: a random suffix keeps two changes in one second apart, so a
+    history write never fails the change it records. ``via``: an engineering agent's start, the agent, its run and its
+    trigger. ``detail``: what happened, in plain words, beside a decision point's ``reason`` (7.51.03). (8.00.00,
+    streams A5 and R3A) The row in the run's audit partition, who made the change on an actor row of the run's own
+    partition (engineering/run_history.py ``plain_rows``)."""
     at = _iso(now)
-    # (8.00.00, stream A5: the run's audit partition, engineering/run_history.py)
-    item: dict[str, Any] = {'pk': history_pk(current_ws(), check_run_id(run_id)),
-                            'sk': f'RUNLOG#{at}#{status}#{secrets.token_hex(4)}',
+    item: dict[str, Any] = {'pk': run_pk(check_run_id(run_id)), 'sk': f'RUNLOG#{at}#{status}#{secrets.token_hex(4)}',
                             'kind': 'run_status', 'status': status, 'actor': _actor(actor), 'at': at}
     if reason:
         item['reason'] = reason
@@ -352,7 +352,7 @@ def _history(run_id: str, *, status: str, actor: str, now: int, reason: str = ''
         item['detail'] = detail
     if via:
         item['via'] = dict(via)
-    return item
+    return plain_rows(item, None, current_ws(), run_id)
 
 
 def pull_request_mode(definition: str) -> str:
@@ -627,18 +627,18 @@ class RunStore:
                 *_scope_rows(name, run_id, now),
                 *({'Put': {'TableName': name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}}
                   for item in (*coordinate, *copy, listed, *extra)),
-                {'Put': {'TableName': name, 'Item': _history(run_id, status='active', actor=actor, now=now,
-                                                             via=origin.via),
-                         'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
+                *({'Put': {'TableName': name, 'Item': row, 'ConditionExpression': 'attribute_not_exists(sk)'}}
+                  for row in _history(run_id, status='active', actor=actor, now=now, via=origin.via)),  # (D1)
             ])
         except ClientError as error:
             if is_key_collision(error, put_index=0):
                 raise RunExists(f'run {run_id} was started already') from error
             raise
 
-    def _update_status(self, run_id: str, history: dict[str, Any], expression: str, condition: str,
+    def _update_status(self, run_id: str, history: Sequence[dict[str, Any]], expression: str, condition: str,
                        values: dict[str, Any], also: tuple[dict[str, Any], ...] = ()) -> None:
-        """META's status change and its ``history`` row (and the create-only rows ``also``), together:
+        """META's status change and its ``history`` rows (``_history``: the log row and its actor row; and the
+        create-only rows ``also``), together:
         ``RunNotActive`` when META's condition fails, tried again (``STATUS_TRIES`` in all) when another write of META
         raced it."""
         name = self._table.name
@@ -653,7 +653,7 @@ class RunStore:
                 self._table.meta.client.transact_write_items(TransactItems=[
                     {'Update': update},
                     *({'Put': {'TableName': name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}}
-                      for item in (history, *also))])   # (D1)
+                      for item in (*history, *also))])   # (D1)
             except ClientError as error:
                 if is_key_collision(error, put_index=0):
                     raise RunNotActive(f'run {run_id} is not active') from error

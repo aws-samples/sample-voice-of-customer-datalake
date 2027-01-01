@@ -105,8 +105,8 @@ def _without(name: str) -> dict[str, Any]:
     'not a part', [], _without('at'), {**VALID, 'extra': 1},
     {**VALID, 'scope': True}, {**VALID, 'scope': -1}, {**VALID, 'scope': 1}, {**VALID, 'scope': '0'},
     {**VALID, 'stage': False}, {**VALID, 'stage': -1},
-    # (past the last stage: the run's own prefixes, its history's, its note rows')
-    {**VALID, 'stage': len(engineering_actors.ROW_PREFIXES) + len(engineering_actors.HISTORY_PREFIXES) + 2},
+    # (past the last stage: the run's own prefixes, its actor rows', its note rows')
+    {**VALID, 'stage': len(engineering_actors.ROW_PREFIXES) + 3},
     {**VALID, 'runs': 'RUN#x'}, {**VALID, 'runs': [RUNS[0]]}, {**VALID, 'runs': ['RUN#a#b']},
     {**VALID, 'runs': [VALID['runs'][0]] * (engineering_actors.PAGE + 1)},
     {**VALID, 'listed': 'yes'}, {**VALID, 'month': '2026-13'}, {**VALID, 'month': '2026-10'},

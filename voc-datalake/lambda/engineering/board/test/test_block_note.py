@@ -32,8 +32,11 @@ def test_a_block_s_reason_is_on_a_note_row_the_history_row_names() -> None:
         task_id = _blocked(board(client))
         (log,) = [row for row in _rows(client, history_pk(WS, RUN), f'TASKLOG#{task_id}#') if row['op']['S'] == 'block']
         (note,) = _rows(client, run_pk(WS, RUN), 'NOTE#')
-        assert ('reason' in log, log['actor']['S'], log[NOTE_SK]['S'], note['sk']['S'], note[NOTE]['S']) == (
-            False, PERSON, f'NOTE#{log["sk"]["S"]}', f'NOTE#{log["sk"]["S"]}', REASON)
+        actor = next(row for row in _rows(client, run_pk(WS, RUN), 'ACTOR#') if row['sk'] == log['actor_sk'])
+        assert ('reason' in log, 'actor' in log, log[NOTE_SK]['S'], note['sk']['S'], note[NOTE]['S']) == (
+            False, False, f'NOTE#{log["sk"]["S"]}', f'NOTE#{log["sk"]["S"]}', REASON)
+        # (R3A) who blocked it, on the actor row the history row names
+        assert (log['actor_sk']['S'], actor['actor']['S']) == (f'ACTOR#{log["sk"]["S"]}', PERSON)
 
 
 def test_the_board_history_reads_the_reason_back_and_a_redacted_note_as_it_is() -> None:

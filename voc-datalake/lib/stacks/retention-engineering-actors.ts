@@ -17,7 +17,7 @@ import { keyScopedWriteStatement } from '../utils/table-write-grants';
  *  who acted (`parent` for its nested `by`; since 8.00.00 a reactions read's `asked_by`) and (8.00.00, G70) a
  *  conversation row's `message` (engineering_messages.py: its sender's id and the erased address in its summary),
  *  and (stream A5, `ROW_TEXT`) a person's typed `note` or `reason` (a note row's, or inline on a row of before 8.00.00:
- *  the erased address out of it), never a run's status. */
+ *  the erased address out of it), never a run's status; an actor row's `actor` (stream R3A) is the same attribute. */
 const ENGINEERING_ACTOR_ATTRIBUTES = ['pk', 'sk', 'started_by', 'stop_requested_by', 'parent', 'actor', 'posted_by',
   'updated_by', 'lease_agent', 'by', 'asked_by', 'message', 'note', 'reason'];
 /** What it reads: those, META's `status` (a run under way is only read) and (7.589.00) META's `feedback`, its cited
@@ -27,21 +27,22 @@ const ENGINEERING_ACTOR_READ_ATTRIBUTES = ['pk', 'sk', 'status', 'started_by', '
 
 /**
  * The walk's two statements on voc-engineering, both on `partitions` (the runs lists' and the runs' partitions of every
- * erasure scope, retention-worker.ts `runReads`), the Query on `history` too (8.00.00, stream A5: the runs' audit
- * partitions, whose history rows it reads and never writes): a Query for those attributes only, `SPECIFIC_ATTRIBUTES`; an
+ * erasure scope, retention-worker.ts `runReads`; since 8.00.00 a run's history is written in its audit partition, which
+ * names nobody, and who made each change on an actor row of the run's own partition, `ACTOR#…`, which these cover: the
+ * walk never reads an audit partition, stream R3A): a Query for those attributes only, `SPECIFIC_ATTRIBUTES`; an
  * UpdateItem touching the actor attributes only (a child run's list row's `parent.by` among them), asking for nothing
  * back. IAM cannot pin the sort key or the value (TENETS.md tenet 6's gap): the update may set those attributes on any
  * row of those partitions; the code sets only a value that was the person's sub, to the marker, on an ended run.
  */
-export function engineeringActorStatements(engineeringTable: dynamodb.ITable, partitions: string[],
-  history: string[]): iam.PolicyStatement[] {
+export function engineeringActorStatements(engineeringTable: dynamodb.ITable,
+  partitions: string[]): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({
       sid: 'QueryEngineeringRunActors',
       actions: ['dynamodb:Query'],
       resources: [engineeringTable.tableArn],
       conditions: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions, ...history] },
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': ENGINEERING_ACTOR_READ_ATTRIBUTES },
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },

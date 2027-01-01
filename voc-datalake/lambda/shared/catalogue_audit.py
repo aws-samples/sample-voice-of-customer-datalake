@@ -87,7 +87,8 @@ ELSEWHERE: Final[dict[str, str]] = {
     'AUDIT#engineering#memory#REPO#{connection}': 'voc-engineering',
     'AUDIT#engineering#memory#ROLE#{connection}#{role}': 'voc-engineering',
     # (stream A5) a run's history rows since (engineering/run_history.py history_pk: its status changes, a person's
-    # signals and caps raises, its board's task moves; a person's typed note a row of the run's own partition)
+    # signals and caps raises, its board's task moves; who made each and a person's typed note are rows of the run's
+    # own partition, its actor and note rows, since stream R3A)
     'AUDIT#engineering#run#{run}': 'voc-engineering',
 }
 

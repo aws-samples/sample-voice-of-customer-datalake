@@ -155,9 +155,10 @@ class TestARunUnderWayNamingThePerson:
 
     def test_a_run_under_way_named_only_in_its_history_since_8_00_00_is_counted_there(self, aws, engineering,
                                                                                     worker_context):
-        """(8.00.00, stream A5) Named only by two signals, whose rows are in the run's audit partition: the walk reads
-        every prefix of the run's own partition, then its history's ``RUNLOG#``, counts it there, once, and reads no
-        further (its ``TASKLOG#`` is not read); nothing is written there."""
+        """(8.00.00, streams A5 and R3A) Named only by two signals, whose rows are in the run's audit partition and
+        name nobody: the walk reads every prefix of the run's own partition, finds the person on the signals' actor
+        rows (``ACTOR#``), counts it there, once, and reads no further (its notes are not read); the audit partition
+        is never read or written."""
         dana, oscar = dana_and_oscar(engineering)
         store = _theirs_under_way(engineering, RUN_LIVE, oscar)
         for n in range(2):
@@ -169,12 +170,13 @@ class TestARunUnderWayNamingThePerson:
             _erase(aws, worker_context)
 
         assert _counts(aws) == (1, False)
-        history = history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
+        live, history = engineering_runs.run_pk(RUN_LIVE), history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
         queried = [(op, _partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {})
                                                  .get('S', ''))) for op, request in [*raw, *resource]]
-        assert [prefix for op, part, prefix in queried if part == history and op == 'Query'][:1] == ['RUNLOG#']
-        assert ('TASKLOG#' in [prefix for _op, part, prefix in queried if part == history],
-                [op for op, part, _prefix in queried if part == history and op != 'Query']) == (False, [])
+        prefixes = [prefix for op, part, prefix in queried if part == live and op == 'Query']
+        # (counted on its actor rows, a page at a time: its note rows, after them, never read)
+        assert ('ACTOR#' in prefixes, 'NOTE#' in prefixes) == (True, False)
+        assert [op for op, part, _prefix in queried if part == history] == []
 
 
 def _step(table: Any, people: set[str]):

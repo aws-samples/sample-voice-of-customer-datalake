@@ -922,8 +922,10 @@ replaces a crashed coordinator, never one a person shut down. Each status change
 [source-policies.md](source-policies.md)). Since 8.00.00 a run's history rows (`RUNLOG#`, and its board's `TASKLOG#`)
 are audit rows in its own audit partition, `WS#<ws>#AUDIT#engineering#run#<run>`, sort keys as before: create-only,
 covered by the audit-row guard (the supervisor's, the start function's and the board's writes policies in VocCoreStack,
-`lib/stacks/engineering-core-writes.ts`, and the delivery function's role are their writers), the person by their sub
-alone; every reader reads the rows written before in the run's partition too. What a person typed on a history row (a signal's note, a caps raise's
+`lib/stacks/engineering-core-writes.ts`, and the delivery function's role are their writers), and they name nobody:
+who made each change is a row of its own in the run's partition, `ACTOR#<the history row's sort key>` (its `actor`),
+which the history row names by `actor_sk` and an erasure by email rewrites to the marker; every reader reads the rows
+written before in the run's partition too, and joins each newer row's actor back. What a person typed on a history row (a signal's note, a caps raise's
 reason, a block's reason on the board's `TASKLOG#` row) is, since 8.00.00, a row of its own in the run's partition,
 `NOTE#<the history row's sort key>`, which the history row names by `note_sk` (`lambda/engineering/run_history.py`):
 an erasure by email can redact it while the history row stays as written. Rows from before keep their note inline.

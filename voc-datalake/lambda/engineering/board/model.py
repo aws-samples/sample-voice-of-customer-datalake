@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from engineering.rows import string_attr as _s
-from engineering.run_history import history_pk, typed_rows
+from engineering.run_history import typed_rows
 from shared.engineering_people import PERSON_PREFIX as PERSON_PREFIX  # (re-exported for the board's readers)
 
 OPEN, CLAIMED, IN_PROGRESS, IN_REVIEW, DONE, FAILED, NEEDS_HUMAN = (
@@ -40,7 +40,8 @@ class Move:
     """One change of a task, kept as its own row (``TASKLOG#<task>#<at>#<state>``, D1), with who made it and how
     (D4: ``op`` is the board operation, the reason the board knows; ``reason`` why, when its maker gave one: the
     supervisor's for a re-post). ``typed``: the reason is what a person typed (a block's), kept on a note row of its
-    own beside the history row (8.00.00, stream A5: engineering/run_history.py ``typed_rows``, ``rows``)."""
+    own beside the history row (8.00.00, stream A5: engineering/run_history.py ``typed_rows``, ``rows``); who made
+    it, on an actor row of its own (stream R3A), so the history row names nobody."""
 
     task_id: str
     state: str
@@ -67,9 +68,10 @@ class Move:
         return view
 
     def item(self, ws: str, run_id: str) -> dict[str, Any]:
+        """The move as one row, its actor and reason inline (the form of a row of before 8.00.00); ``rows`` is what is
+        written."""
         row: dict[str, Any] = {
-            # (8.00.00, stream A5: the run's audit partition, engineering/run_history.py)
-            'pk': {'S': history_pk(ws, run_id)}, 'sk': {'S': f'TASKLOG#{self.task_id}#{self.at}#{self.state}'},
+            'pk': {'S': f'WS#{ws}#RUN#{run_id}'}, 'sk': {'S': f'TASKLOG#{self.task_id}#{self.at}#{self.state}'},
             'task_id': {'S': self.task_id}, 'state': {'S': self.state}, 'actor': {'S': self.actor},
             'at': {'S': self.at}, 'attempt': {'N': str(self.attempt)}, 'op': {'S': self.op}}
         if self.result_keys:
@@ -79,8 +81,9 @@ class Move:
         return row
 
     def rows(self, ws: str, run_id: str) -> list[dict[str, Any]]:
-        """The history row and, for a person's typed reason, its note row after it (engineering/run_history.py)."""
-        return typed_rows(self.item(ws, run_id), 'reason', ws, run_id) if self.typed else [self.item(ws, run_id)]
+        """What is written (8.00.00, streams A5 and R3A: engineering/run_history.py ``typed_rows``): the history row in
+        the run's audit partition, then its actor row and, for a person's typed reason, its note row."""
+        return typed_rows(self.item(ws, run_id), 'reason' if self.typed else None, ws, run_id)
 
 
 def _n(item: Mapping[str, Any], key: str) -> int:

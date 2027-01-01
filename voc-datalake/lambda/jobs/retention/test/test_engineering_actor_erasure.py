@@ -202,22 +202,29 @@ class TestAnEndedRunThePersonActedOn:
         assert _job(aws).get(CLEARED) == len(places) + len(child) + 2
         assert UNDER_WAY not in _job(aws)
 
-    def test_a_run_of_since_8_00_00_keeps_its_history_rows_as_written_and_its_own_rows_lose_them(
+    def test_a_run_of_since_8_00_00_keeps_its_history_rows_as_written_and_its_actor_rows_name_the_marker(
             self, aws, engineering, worker_context):
-        """(8.00.00, stream A5) Its ``RUNLOG#`` and ``TASKLOG#`` rows are audit rows in its audit partition, naming the
-        person by their sub alone: read, never written; every place of its own partition still loses them."""
+        """(8.00.00, streams A5 and R3A) Its ``RUNLOG#`` and ``TASKLOG#`` rows are audit rows in its audit partition
+        that name nobody (the owner's option C: the history says a person did each thing and when, never who): who
+        made each change is its ``ACTOR#`` row in the run's partition, which the walk rewrites to the marker; the
+        audit rows are never written, and no row anywhere still names the person."""
         dana = _account(engineering, ADDRESS, username='dana')
         _ended_by(engineering, RUN_ENDED, dana)
         history = {'pk': history_pk(ENGINEERING_WORKSPACE, RUN_ENDED)}
         kept = engineering['engineering'].query(KeyConditionExpression='pk = :pk',
                                                 ExpressionAttributeValues={':pk': history['pk']})['Items']
         assert {str(row['sk']).split('#', 1)[0] for row in kept} == {'RUNLOG', 'TASKLOG'}
+        assert all('actor' not in row and 'actor_sk' in row for row in kept)
+        named = [sk for sk, name in _naming(_rows(engineering, RUN_ENDED), dana) if sk.startswith('ACTOR#')]
+        assert {sk.split('#', 2)[1] for sk in named} == {'RUNLOG', 'TASKLOG'}
 
         assert _erase(aws, worker_context)['status'] == 'completed'
 
         assert engineering['engineering'].query(KeyConditionExpression='pk = :pk',
                                                 ExpressionAttributeValues={':pk': history['pk']})['Items'] == kept
-        assert _naming(_rows(engineering, RUN_ENDED), dana) == []
+        after = _rows(engineering, RUN_ENDED)
+        assert _naming(after, dana) == []
+        assert {after[sk]['actor'] for sk in named} <= {ERASED, ERASED_ON_THE_BOARD}
 
     def test_a_restart_s_child_names_the_marker_as_its_restarter_on_its_meta_and_its_list_row(
             self, aws, engineering, worker_context):
@@ -349,6 +356,9 @@ def test_the_walk_s_lists_are_the_grants_and_the_runtime_s():
     from engineering import run_history
     assert engineering_actors.NOTE_PREFIX == run_history.NOTE_PREFIX
     assert run_history.NOTE in engineering_actors.ROW_TEXT
+    # (stream R3A) and its actor rows, whose value is one of the fields the walk clears
+    assert (engineering_actors.ACTOR_PREFIX, run_history.ACTOR) == (run_history.ACTOR_PREFIX, 'actor')
+    assert run_history.ACTOR in engineering_actors.ROW_FIELDS
 
 
 def test_both_engineering_scopes_are_walked(aws, engineering, worker_context):

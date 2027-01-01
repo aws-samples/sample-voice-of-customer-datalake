@@ -568,7 +568,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.runUpdates,
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   // (7.499.00, TENETS.md D5) An erasure by email's marker on an ended run's actors: retention-engineering-actors.ts.
-  walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads, partitions.runHistory));
+  walks.addStatements(...engineeringActorStatements(engineeringTable, partitions.runReads));
   // (8.00.00, G70) The knowledge packs' people, in place: retention-engineering-knowledge.ts.
   grantKnowledgePacks(walks, engineeringTable, agentsTable, partitions);
   walks.addStatements(new iam.PolicyStatement({

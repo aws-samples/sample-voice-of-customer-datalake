@@ -1215,9 +1215,12 @@ How it works:
   run (`done`, `failed`, `stopped`), its `RUNLOG#`, `TASK…`, `STEP#`, `GO#`, `DIRECTION#v`, `CHILD#`, `REACTIONS_ASK`,
   (since 8.00.00) `REACTIONS#` and `MSG#` rows a page a step, for their keys and `actor`, `posted_by`, `updated_by`,
   `lease_agent`, `by`, `asked_by` and a conversation row's `message` only (never its records or spend rows), then
-  (since 8.00.00, stream A5) its `RUNLOG#` and `TASKLOG#` rows in its audit partition
-  (`WS#<scope>#AUDIT#engineering#run#<run>`, where a run's history is written since 8.00.00: audit rows naming a person
-  by their sub alone, read to find the person and never written) and its `NOTE#` rows. What a person typed on a run's
+  (since 8.00.00) its `ACTOR#` and `NOTE#` rows. A run's history is written since 8.00.00 in its audit partition
+  (`WS#<scope>#AUDIT#engineering#run#<run>`, `RUNLOG#` and `TASKLOG#` rows no role may change), and those rows name
+  nobody: who made each change is an `ACTOR#<the history row's sort key>` row of the run's own partition, its `actor`
+  the person's sub (or an agent's id, the supervisor's label), which the history row names by `actor_sk`. The walk
+  rewrites that row like any other and never reads the audit partition, so the owner's option C holds for the history
+  written since 8.00.00 too. What a person typed on a run's
   history (a signal's note, a caps raise's reason, a block's reason: a `NOTE#` row's `note` since 8.00.00, inline `note`
   or `reason` on a row of before; a go's `reason`) loses the erased address by the free-text rule (`[removed]`, the
   words around it kept), counted in `free_text_redacted`; so does a tenets decision's `reason`, on its version row
