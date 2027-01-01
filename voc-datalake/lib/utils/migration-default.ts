@@ -62,6 +62,9 @@ export function migrationDefaultEnvironment(scope: IConstruct, engineering: bool
   return migration === undefined || !engineering ? {} : { [MIGRATION_DEFAULT_ENV]: migration };
 }
 
+/** The deployment's setup guide's partition in voc-agents (lambda/shared/engineering_settings_rows.py
+ *  `setting_partition`); a workspace's is `WS#<ws>#` and it (8.00.00, stream R3D: the notes walk). */
+const SETUP_GUIDE_PARTITION = 'SETTINGS#engineering_setup';
 /** The partitions an erasure walks, under one engineering scope `workspace` (`default`, or any one workspace id:
  *  `erasureScopesOf`). */
 const engineeringErasurePartitions = (workspace: string) => ({
@@ -73,6 +76,11 @@ const engineeringErasurePartitions = (workspace: string) => ({
   // in voc-agents, then each connection's partition in voc-engineering.
   connections: [`CONNECTIONS#${workspace}`],
   repos: [`WS#${workspace}#REPO#*`],
+  // (8.00.00, stream R3D) The notes walk (lambda/jobs/retention/engineering_notes.py): a scope's skills in
+  // voc-engineering, and its setup guide's settings partition in voc-agents (the deployment's for `default`).
+  skills: [`WS#${workspace}#SKILL#*`],
+  setupGuide: [workspace === DEFAULT_ENGINEERING_SCOPE ? SETUP_GUIDE_PARTITION
+    : `WS#${workspace}#${SETUP_GUIDE_PARTITION}`],
 });
 /** The partitions an erasure walks under every scope it reads (D5; voc-retention's grants, lib/stacks/retention-worker.ts):
  *  `erasureScopesOf` (`default`, then any one workspace id), each list in that order. */
@@ -85,5 +93,7 @@ export function engineeringErasurePartitionsOf(): ReturnType<typeof engineeringE
     agentMemory: each.flatMap((partitions) => partitions.agentMemory),
     connections: each.flatMap((partitions) => partitions.connections),
     repos: each.flatMap((partitions) => partitions.repos),
+    skills: each.flatMap((partitions) => partitions.skills),
+    setupGuide: each.flatMap((partitions) => partitions.setupGuide),
   };
 }

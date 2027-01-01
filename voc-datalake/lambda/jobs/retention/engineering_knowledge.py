@@ -88,13 +88,14 @@ _PART: Final = frozenset({'scope', 'from', 'listed', 'connections', 'at'})
 _BAD_PART: Final = 'a carried knowledge packs walk is not one'
 
 
-def _projection(fields: tuple[str, ...]) -> dict[str, Any]:
+def projection(fields: tuple[str, ...]) -> dict[str, Any]:
+    """A Query's projection to the keys and ``fields`` (the engineering notes walk's too, engineering_notes.py)."""
     names = {'#pk': 'pk', '#sk': 'sk', **{f'#f{n}': field for n, field in enumerate(fields)}}
     return {'ProjectionExpression': ', '.join(names), 'ExpressionAttributeNames': names}
 
 
-_LIST_READ: Final = _projection(())
-_REPO_READ: Final = _projection((*REPO_FIELDS, *TEXT_FIELDS))
+_LIST_READ: Final = projection(())
+_REPO_READ: Final = projection((*REPO_FIELDS, *TEXT_FIELDS))
 
 
 def repo_partition(scope: str, connection: str) -> str:
@@ -106,10 +107,14 @@ def knowledge_start(run: Mapping[str, Any], tables: Mapping[str, Any],
                     scope: WorkspaceScope | None) -> dict[str, Any] | None:
     """The walk's first part in ``scope``: where the run walks engineering runs there (engineering_actors.py
     ``actor_scopes``), with voc-engineering and voc-agents; else None."""
-    if not engineering_actors.actor_scopes(run, scope) or tables.get(STORE_ENGINEERING) is None \
-            or tables.get(STORE_AGENTS) is None:
-        return None
-    return _scope_start(0)
+    return _scope_start(0) if walks_engineering(run, tables, scope) else None
+
+
+def walks_engineering(run: Mapping[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None) -> bool:
+    """Whether the run walks engineering runs in ``scope`` (engineering_actors.py ``actor_scopes``) with voc-engineering
+    and voc-agents: where this walk and (8.00.00, stream R3D) the skills' notes walk (engineering_notes.py) start."""
+    return bool(engineering_actors.actor_scopes(run, scope)) and tables.get(STORE_ENGINEERING) is not None \
+        and tables.get(STORE_AGENTS) is not None
 
 
 def _scope_start(index: int) -> dict[str, Any]:
@@ -123,26 +128,47 @@ def knowledge_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Worksp
     connections, or none (the next scope); the part for the next step, None once every scope is walked (at once with
     no sub to match). ``text``: the erased address's free-text rule, for a rejection's reason (none: no text changes).
     A part of the wrong shape, or one carried where the run walks no engineering scope, fails the job (ValueError)."""
-    scopes = engineering_actors.actor_scopes(run, scope)
-    if not scopes:
-        raise ValueError(_BAD_PART)
-    part = _checked(carried, len(scopes))
+    scopes, part = scoped_part(run, scope, lambda count: _checked(carried, count), _BAD_PART)
     if not people:
         return None   # (nothing here names anyone this walk looks for)
-    walked = scopes[part['scope']]
     if part['connections']:
-        return _connection_step(run, table_view(None, tables[STORE_ENGINEERING]), walked, part, people, started,
-                                text or LiteralRedactor(''))
+        return _connection_step(run, table_view(None, tables[STORE_ENGINEERING]), scopes[part['scope']], part, people,
+                                started, text or LiteralRedactor(''))
+    return listed_or_next(tables, scopes, part, _scope_start)
+
+
+def scoped_part(run: Mapping[str, Any], scope: WorkspaceScope | None, checked: Callable[[int], dict[str, Any]],
+                bad: str) -> tuple[tuple[str, ...], dict[str, Any]]:
+    """The engineering scopes the run walks in ``scope`` and the carried part ``checked`` reads against their count;
+    ValueError (``bad``) where the run walks none (a part carried there is no walk's)."""
+    scopes = engineering_actors.actor_scopes(run, scope)
+    if not scopes:
+        raise ValueError(bad)
+    return scopes, checked(len(scopes))
+
+
+def listed_or_next(tables: Mapping[str, Any], scopes: tuple[str, ...], part: dict[str, Any],
+                   start: Callable[[int], dict[str, Any]]) -> dict[str, Any] | None:
+    """A part with no connection left to walk: a page more of its scope's connections (``connection_page``), else the
+    next scope's first part (``start``), None past the last."""
     if not part['listed']:
-        rows, following = query_page(table_view(None, tables[STORE_AGENTS]), connections_pk(walked), part['from'],
-                                     Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': CONNECTION_ROW_PREFIX}),
-                                                          _LIST_READ))
-        ids = [str(row.get('sk') or '').removeprefix(CONNECTION_ROW_PREFIX) for row in rows]
-        return {**part, 'connections': [found for found in ids if CONNECTION_ID_RE.fullmatch(found)],
-                'from': following, 'listed': following is None}
+        ids, following = connection_page(tables, scopes[part['scope']], part['from'])
+        return {**part, 'connections': ids, 'from': following, 'listed': following is None}
     if part['scope'] + 1 >= len(scopes):
         return None
-    return _scope_start(part['scope'] + 1)
+    return start(part['scope'] + 1)
+
+
+def connection_page(tables: Mapping[str, Any], walked: str,
+                    start: Mapping[str, Any] | None) -> tuple[list[str], dict[str, Any] | None]:
+    """A page of the ids of scope ``walked``'s connections (every ``CONNECTION#<id>`` row of its ``CONNECTIONS#<scope>``
+    partition in voc-agents, a removed one's too, read for its keys alone; an id off the connection id's shape
+    skipped) from ``start``, and the key the next page starts from (None at the end). (8.00.00, stream R3D) The skills'
+    notes walk reads the same list (engineering_notes.py)."""
+    rows, following = query_page(table_view(None, tables[STORE_AGENTS]), connections_pk(walked), start,
+                                 Limit=PAGE, **merged(sort_key(SK_BEGINS, {':sk': CONNECTION_ROW_PREFIX}), _LIST_READ))
+    ids = [str(row.get('sk') or '').removeprefix(CONNECTION_ROW_PREFIX) for row in rows]
+    return [found for found in ids if CONNECTION_ID_RE.fullmatch(found)], following
 
 
 def _connection_step(run: dict[str, Any], view: Any, walked: str, part: dict[str, Any], people: Collection[str],
@@ -195,15 +221,23 @@ def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: Litera
 def _checked(carried: object, scopes: int) -> dict[str, Any]:
     """A carried part, checked (the module docstring's cursor; ``scope`` an index among ``scopes``); ValueError
     otherwise."""
-    if not isinstance(carried, Mapping) or frozenset(carried) != _PART:
-        raise ValueError(_BAD_PART)
+    return checked_listing(carried, scopes, _PART, _BAD_PART)
+
+
+def checked_listing(carried: object, scopes: int, keys: frozenset[str], bad: str, *, limit: int = PAGE,
+                    extra: Callable[[str], bool] = lambda _found: False) -> dict[str, Any]:
+    """A carried part of exactly ``keys``, its listing's fields checked: ``scope`` an index among ``scopes``,
+    ``listed`` a bool, ``connections`` at most ``limit`` connection ids (or ids ``extra`` admits), ``from`` and ``at``
+    Query keys; those fields answered, the others for the caller to check. ValueError (``bad``) otherwise."""
+    if not isinstance(carried, Mapping) or frozenset(carried) != keys:
+        raise ValueError(bad)
     index, connections = carried['scope'], carried['connections']
     if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < scopes:
-        raise ValueError(_BAD_PART)
+        raise ValueError(bad)
     if not isinstance(carried['listed'], bool):
-        raise ValueError(_BAD_PART)
-    if not isinstance(connections, list) or len(connections) > PAGE or not all(
-            isinstance(found, str) and CONNECTION_ID_RE.fullmatch(found) for found in connections):
-        raise ValueError(_BAD_PART)
+        raise ValueError(bad)
+    if not isinstance(connections, list) or len(connections) > limit or not all(
+            isinstance(found, str) and (CONNECTION_ID_RE.fullmatch(found) or extra(found)) for found in connections):
+        raise ValueError(bad)
     return {'scope': index, 'from': checked_key(carried['from']), 'listed': carried['listed'],
             'connections': list(connections), 'at': checked_key(carried['at'])}

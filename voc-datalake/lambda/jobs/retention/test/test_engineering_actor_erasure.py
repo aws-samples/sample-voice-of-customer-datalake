@@ -315,8 +315,9 @@ class TestWhereTheWalkGoes:
                 recorded(aws['aggregates'].meta.client, ENGINEERING_TABLE) as resource:
             _erase(aws, worker_context)
 
+        # (the notes walk's skill partitions are its own test's: test_engineering_notes_erasure.py)
         runs = [(op, request) for op, request in [*raw, *resource]
-                if op != 'DeleteItem' and '#AMEM#' not in _partition(request)]
+                if op != 'DeleteItem' and '#AMEM#' not in _partition(request) and '#SKILL#' not in _partition(request)]
         for op, request in runs:
             assert matches(_partition(request), partitions), request
             assert named(request) <= allowed[op] or named(request) <= lineage, named(request)

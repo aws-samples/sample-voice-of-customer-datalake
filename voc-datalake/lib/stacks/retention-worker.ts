@@ -184,7 +184,7 @@ import {
 import { otherWritersDenyStatements } from './engineering-runtime-grants';
 import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
-import { grantKnowledgePacks } from './retention-engineering-knowledge';
+import { grantKnowledgePacks, grantSetupGuideNames } from './retention-engineering-knowledge';
 import { grantEngineeringObjects } from './retention-engineering-objects';
 import { scheduleEngineeringTranscripts } from './retention-engineering-transcripts';
 import { createRetentionFunction } from './retention-function';
@@ -895,6 +895,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // 7.84.00 (projects 3g3-b), with the engineering agents only: the engineering runs' and claims' review ids and the
   // agents' memory (grantEngineeringAccess).
   const engineeringPolicy = props.engineering ? grantEngineeringAccess(worker, role, props.engineering) : undefined;
+  // (8.00.00, stream R3D) The setup guide's names of before 8.00.00, with the engineering agents, in the walks' policy
+  // (the engineering policy is near its quota): retention-engineering-knowledge.ts.
+  if (props.engineering) grantSetupGuideNames(walks, props.engineering.agentsTable, engineeringErasurePartitionsOf());
   kmsKey.grantEncryptDecrypt(role);
   // 7.43.00: an erasure by email reads a workspace's product documents (a text upload, its extracted text) to list
   // for review those that hold the address (lambda/jobs/retention/project_people.py); read only, nothing written.

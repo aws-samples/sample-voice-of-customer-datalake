@@ -7,7 +7,9 @@ deployment's scope only) the flag rows the person edited (``flags``: flag_editor
 conversations and personal memories, deleted (``own``: person_own_data.py), and (7.499.00, with voc-engineering) the ended
 engineering runs' starters and actors, set to the erased marker (``engineering``: engineering_actors.py, the owner's
 decision of 2026-12-08; a run still under way left and counted), then (8.00.00, G70, with voc-engineering and
-voc-agents) the knowledge packs' people, the same marker in place (``knowledge``: engineering_knowledge.py), where the
+voc-agents) the knowledge packs' people, the same marker in place (``knowledge``: engineering_knowledge.py), then
+(8.00.00, stream R3D) a skill decision's typed note and the setup guide's names of before 8.00.00 (``notes``:
+engineering_notes.py), where the
 job walks engineering runs (engineering_actors.py ``actor_scopes``: the job's own scope, and, 8.00.00 per workspace,
 for the deployment's job each listed workspace's own). The engineering walk is here, not in engineering_lineage.py's
 phase, because it needs the person's subs, which only this walk carries (resolved and saved
@@ -34,7 +36,8 @@ The audit trail is board_ballots.py's: ``started`` puts the job's record before 
 
 The cursor: a scope's part is ``{fields: …}``, ``{personas: {from, listed, ids, at, library}}``, ``{plans: …}``
 (plan_approvers.py's part), ``{flags: …}`` (flag_editors.py's), ``{own: …}`` or ``{engineering: …}``
-(engineering_actors.py's part) or ``{knowledge: …}`` (engineering_knowledge.py's); one of the wrong shape fails the
+(engineering_actors.py's part) or ``{knowledge: …}`` (engineering_knowledge.py's) or ``{notes: …}``
+(engineering_notes.py's); one of the wrong shape fails the
 job (ValueError).
 """
 from __future__ import annotations
@@ -46,6 +49,7 @@ from typing import Any, Final, TypeGuard, Unpack
 from jobs.retention import (
     engineering_actors,
     engineering_knowledge,
+    engineering_notes,
     flag_editors,
     person_fields,
     person_own_data,
@@ -75,7 +79,10 @@ OWN_PART: Final = 'own'
 ENGINEERING_PART: Final = 'engineering'
 #: (8.00.00, G70) the knowledge packs' people, last, so a part carried from before keeps its place
 KNOWLEDGE_PART: Final = 'knowledge'
-_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, FLAGS_PART, OWN_PART, ENGINEERING_PART, KNOWLEDGE_PART)
+#: (8.00.00, stream R3D) a skill decision's typed note and the setup guide's old names (engineering_notes.py), after it
+NOTES_PART: Final = 'notes'
+_ORDER: Final = (FIELDS_PART, PERSONAS_PART, PLANS_PART, FLAGS_PART, OWN_PART, ENGINEERING_PART, KNOWLEDGE_PART,
+                 NOTES_PART)
 #: voc-projects in the walk's tables (handler.py ``_tables``, which names it by this literal; project_people.py's
 #: ``STORE_PROJECTS`` is its phase's name, ``workspace_projects``, not this key).
 STORE_PROJECTS: Final = 'projects'
@@ -124,8 +131,10 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
         moved = person_own_data.own_step(run, tables, scope, part, people, started)
     elif name == ENGINEERING_PART:
         moved = engineering_actors.actors_step(run, tables, scope, part, people, started, **tools)
-    else:
+    elif name == KNOWLEDGE_PART:
         moved = engineering_knowledge.knowledge_step(run, tables, scope, part, people, started, tools.get('text'))
+    else:
+        moved = engineering_notes.notes_step(run, tables, scope, part, people, usernames, started, tools.get('text'))
     return ({name: moved} if moved is not None
             else _following(run, tables, scope, _ORDER.index(name), tools.get('clock', workspaces.utc_now)))
 
@@ -139,7 +148,8 @@ def _following(run: Mapping[str, Any], tables: Mapping[str, Any], scope: Workspa
               lambda: plan_approvers.plans_start(tables, scope), lambda: flag_editors.flags_start(tables, scope),
               lambda: person_own_data.own_start(tables),
               lambda: engineering_actors.actors_start(run, tables, scope, clock),
-              lambda: engineering_knowledge.knowledge_start(run, tables, scope))
+              lambda: engineering_knowledge.knowledge_start(run, tables, scope),
+              lambda: engineering_notes.notes_start(run, tables, scope))
     for index in range(after + 1, len(_ORDER)):
         start = starts[index]()
         if start is not None:

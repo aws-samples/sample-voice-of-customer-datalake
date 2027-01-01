@@ -876,12 +876,13 @@ describe('voc-retention with the engineering agents (projects 3g3-b)', () => {
   it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
     // (7.498.00: and the people fields' journal Query and two updates; 8.00.00: G68's and G69's plans by registry and
     // cap row, a Query, two GetItems and the cap row's delete, G70's Query of a scope's connections, keys alone, and
-    // G90's Query of a plan's rows for their text; review retention-04 #2's decline of a waiting step.)
+    // G90's Query of a plan's rows for their text; review retention-04 #2's decline of a waiting step; stream R3D's
+    // Query and update of the setup guide's names, retention-engineering-knowledge.test.ts.)
     expect(on('Agents').filter((s) => !LAYOUT_BACKFILL_ACTIONS.includes(s.actions.join()))
       .map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem',
       'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query',
-      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
-      'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem',
+      'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };

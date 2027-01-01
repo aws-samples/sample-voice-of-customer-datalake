@@ -39,7 +39,7 @@ from engineering.agent_memory.store import AgentMemoryStore
 from engineering.connectors.identity import DEFAULT_WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.knowledge.store import Actor
 from engineering.runtime import runs as engineering_runs
-from jobs.retention import agent_memory, engineering_lineage, engineering_objects, handler, runs
+from jobs.retention import agent_memory, engineering_lineage, engineering_notes, engineering_objects, handler, runs
 from jobs.retention.directory import Directory, cognito_directory
 from jobs.retention.participants import SAVED_PEOPLE
 from jobs.retention.test.conftest import erasure_job, erasure_rows, put_feedback
@@ -885,6 +885,20 @@ def _ts_partitions(key: str) -> list[str]:
             for value in re.findall(r'`([^`]+)`', found.group(1))]
 
 
+#: (8.00.00, stream R3D) The deployment's setup guide's partition, as lib/utils/migration-default.ts spells it.
+SETUP_GUIDE_PARTITION: Final = 'SETTINGS#engineering_setup'
+
+
+def setup_guide_partitions() -> list[str]:
+    """``engineeringErasurePartitions``' ``setupGuide``, under each of ``ERASURE_GRANT_SCOPES``: the deployment's
+    partition for ``default``, a workspace's own for any one workspace id (the TS's ternary, held here)."""
+    source = MIGRATION_DEFAULT_TS.read_text(encoding='utf-8')
+    assert f"const SETUP_GUIDE_PARTITION = '{SETUP_GUIDE_PARTITION}';" in source
+    assert 'setupGuide: [workspace === DEFAULT_ENGINEERING_SCOPE ? SETUP_GUIDE_PARTITION' in source
+    return [SETUP_GUIDE_PARTITION if scope == ENGINEERING_WORKSPACE else f'WS#{scope}#{SETUP_GUIDE_PARTITION}'
+            for scope in ERASURE_GRANT_SCOPES]
+
+
 def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     """``(table, action)`` → the LeadingKeys patterns retention-worker.ts grants (with engineeringAgents)."""
     source = RETENTION_WORKER.read_text(encoding='utf-8')
@@ -894,6 +908,8 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     # (8.00.00, G70) The knowledge packs' walk: the scopes' connections, then each connection's partition
     # (lib/stacks/retention-engineering-knowledge.ts).
     connections, repos = _ts_partitions('connections'), _ts_partitions('repos')
+    # (8.00.00, stream R3D) The notes walk: each scope's skills, and its setup guide's partition in voc-agents.
+    skills, setup = _ts_partitions('skills'), setup_guide_partitions()
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     # (8.00.00) The person's tombstones and their lifts, read by key for the tombstone's place in its chain
     # (shared/agent_memory_lifts.py next_tombstone_sk; GetAgentMemoryRefusals).
@@ -909,10 +925,11 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     plans = _ts_list(people_source, 'PLAN_APPROVER_PARTITIONS')
     # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
-    return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections, *plans], (AGENTS_TABLE, listing_query): listings,
-            (AGENTS_TABLE, 'UpdateItem'): [*claims, *people], (AGENTS_TABLE, 'GetItem'): plan_caps,
-            (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos],
-            (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos],
+    return {(AGENTS_TABLE, 'Query'): [*claims, *people, *connections, *plans, *setup],
+            (AGENTS_TABLE, listing_query): listings,
+            (AGENTS_TABLE, 'UpdateItem'): [*claims, *people, *setup], (AGENTS_TABLE, 'GetItem'): plan_caps,
+            (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory, *repos, *skills],
+            (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates, *memory, *repos, *skills],
             (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory,
             (ENGINEERING_TABLE, 'GetItem'): refusals}
 
@@ -924,6 +941,8 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
         return listing
     if 'CONNECTIONS#' in json.dumps(request.get('ExpressionAttributeValues') or {}):
         return {'pk', 'sk'}   # (8.00.00, G70: the knowledge packs' walk lists a scope's connections by their keys)
+    if SETUP_GUIDE_PARTITION in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues') or {}):
+        return {'pk', 'sk', *engineering_notes.SETUP_FIELDS}   # (8.00.00, stream R3D: the notes walk's setup guide)
     return claims if 'ISSUE_RUN#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues')) \
         else people
 
@@ -931,7 +950,10 @@ def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set
 def _or_the_actors_walk(request: Mapping[str, Any], allowed: set[str], run_partition: bool, reads: set[str],
                         writes: set[str]) -> set[str]:
     """(7.499.00) A run partition's request that names more than the lineage's attributes falls under the runs'
-    actors walk's own statement (retention-engineering-actors.ts): its Query's or its update's attributes."""
+    actors walk's own statement (retention-engineering-actors.ts): its Query's or its update's attributes. (8.00.00,
+    stream R3D) A skill partition's, under the notes walk's."""
+    if '#SKILL#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues') or {}):
+        return {'pk', 'sk', *engineering_notes.SKILL_FIELDS}
     names = {*(request.get('ExpressionAttributeNames') or {}).values(), *(request.get('Key') or {})}
     if not run_partition or names <= allowed:
         return allowed

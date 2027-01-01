@@ -1262,6 +1262,26 @@ How it works:
   row's whole size, plus one UpdateItem per value changed. Not reached, named: the learn records built from manifests
   hold no sub, so they are left; and a run started before the runs list existed (7.47.00 to 7.50.00) has no list row and
   is not reached, but those builds were pre-release and never published, so no public deployment has such a run.
+  **The skills' notes and the setup guide's names** (8.00.00, stream R3D, `lambda/jobs/retention/engineering_notes.py`,
+  after the knowledge packs in each scope). What an administrator typed on a skill's decision is a note row of the
+  scope's skill partition in voc-engineering (`WS#<scope>#SKILL#<connection>#<role>` / `NOTE#LOG#…`, `note`), beside
+  the decision's log row in its audit partition, which no role may change; a log row of before 8.00.00 is in the skill
+  partition itself, its `comment` inline and who by `by` (a sub). For the shared skill and every listed connection, each
+  of the 14 agent roles' partitions is read a page a step, its `LOG#` to `NOTE#` rows only, for those fields: a `note` or
+  old `comment` holding the erased address loses it (`[removed]`, counted in `free_text_redacted`), an old `by` that is
+  the person's sub becomes `erased:person` (counted in `engineering_actors_cleared`). The setup guide's partition in
+  voc-agents (`SETTINGS#engineering_setup`, a workspace's `WS#<ws>#SETTINGS#engineering_setup`): its row's `updated_by`
+  and its history rows of before 8.00.00 (`LOG#…`, `by`) hold the administrator's username (or sub): each that is the
+  person's becomes `erased:person`. Each change is one update held to the value read; nothing else moves. Cost: per
+  scope a few reads of the setup guide, one Query per 100 connections, and 14 Queries (most empty) per connection and
+  for the shared skill, plus one UpdateItem per value changed. **Not reached, named** (the owner's decision pending):
+  the repository connections' note rows (`CONNECTIONS#<scope>` / `NOTE#…`, a change's typed reason since 8.00.00, and
+  the `reason` and `by_name` inline on a connection's `LOG#` rows of before) and the hard cap's history of before
+  8.00.00 (`SETTINGS#engineering` / `LOG#…`, `by` a username): every role but the Agents API, the retention worker
+  included, is explicitly denied any write on those partitions (`lib/stacks/engineering-runtime-grants.ts`
+  `denyHardCapWrites`, so no other role can change a connection, turn the cap off or rewrite their history). Reaching
+  them needs either an exception in the retention worker's copy of that Deny for the text and name attributes alone, or
+  the connections' notes moved to a partition of their own.
   A run still under way is left as it is, every row of it, and counted in `engineering_runs_under_way` when it
   names the person (the runtime still reads its starter and its Stop's asker): its META and walked rows
   are read, never written, until one names them, so another person's live run is not counted. Since 8.00.00 each
