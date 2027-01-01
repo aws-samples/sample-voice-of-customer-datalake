@@ -4,8 +4,10 @@ model choice (``ROLE_MODELS_KEY``, below).
 One row in voc-agents, ``SETTINGS#engineering`` / ``HARD_CAP`` (the deployment's; a workspace's own,
 ``WS#{ws}#SETTINGS#engineering``, behind the projects seam since 3g3-c), beside the workflows whose budgets it caps:
 the Agents API writes it (an administrator's PUT /agents/engineering/settings) and the runtime reads it (start_run's
-GetItem of this one key, since 8.00.00 in the run's scope's partition: ``scope_settings``). Each change also writes a create-only history row in the same partition, ``LOG#<at>#<n>`` (D1, D4: who,
-when, what), in the same transaction, so the setting and its history never drift.
+GetItem of this one key, since 8.00.00 in the run's scope's partition: ``scope_settings``). Each change also writes a
+create-only history row, ``LOG#<at>#<n>`` (D1, D4: who, when, what), in the same transaction, so the setting and its
+history never drift; since 8.00.00 (stream A3) in the setting's audit partition (shared/engineering_settings_rows.py
+``history_put``), before it in the same partition.
 
 With the hard cap on, a run's first start with its flow's monthly budget gets a cost cap of what is left of the flow's
 month (``runtime/runs.py hard_capped``: the budget less the flow's month total and what its live hard-capped runs
@@ -16,14 +18,13 @@ price (spend.py). Off (the default), nothing changes.
 """
 from __future__ import annotations
 
-import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 
 from shared.dynamo_values import text_or_none as _text
 from shared.engineering_runs_scope import engineering_runs_workspace
-from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
+from shared.engineering_settings_rows import history_put, read_setting, setting_key, transact_setting
 from shared.ws_repo import WorkspaceScope
 
 #: The hard cap's one row (voc-agents).
@@ -79,14 +80,12 @@ def _when_and_who(at: datetime, by: str) -> tuple[str, str]:
 
 def _save_with_history(table: Any, key: dict[str, str], update: dict[str, Any], change: dict[str, Any], when: str,
                        name: str, *, workspace: WorkspaceScope | None) -> None:
-    """One settings row's update and its create-only history row (``LOG#<at>#<n>`` in the same partition: ``change``,
-    who and when; D1, D4) in one transaction, so the setting and its history never drift; in a workspace through its
-    view, with the partition's registry row."""
+    """One settings row's update and its create-only history row (``LOG#<at>#<n>`` in the setting's audit partition:
+    ``change``, who and when; D1, D4) in one transaction, so the setting and its history never drift; in a workspace
+    through its view, with the partition's registry row."""
     transact_setting(table, [
         {'Update': {'Key': key, **update}},
-        {'Put': {'Item': {'pk': key['pk'], 'sk': f'LOG#{when}#{secrets.token_hex(4)}', **change, 'by': name,
-                          'at': when},
-                 'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
+        history_put('engineering', workspace, when, {**change, 'by': name, 'at': when}),
     ], which='engineering', workspace=workspace, at=when)
 
 

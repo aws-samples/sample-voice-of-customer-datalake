@@ -63,7 +63,7 @@ def test_an_administrator_sets_a_roles_model_and_clears_it_with_its_history(lamb
     assert _card(lambda_context, 'fixer')['model_choice'] is None
     logs = store.get_agents_table().query(
         KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-        ExpressionAttributeValues={':pk': 'SETTINGS#engineering', ':log': 'LOG#'})['Items']
+        ExpressionAttributeValues={':pk': 'AUDIT#engineering#settings#engineering', ':log': 'LOG#'})['Items']
     assert sorted(log['role_model']['model'] for log in logs) == ['', 'opus']
 
 

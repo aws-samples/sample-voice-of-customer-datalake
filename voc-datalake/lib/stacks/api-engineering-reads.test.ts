@@ -18,7 +18,7 @@ import {
 import type { VocApiStack } from './api-stack';
 import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { engineeringRunCaps } from './engineering-start';
-import { AGENTS_ENGINEERING_POLICY_ID } from './api-assistant-lambdas';
+import { AGENTS_ENGINEERING_POLICY_ID, AGENTS_ENGINEERING_WRITES_POLICY_ID } from './api-assistant-lambdas';
 import { agentMemoryPartitions } from './api-engineering-curation';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { ENGINEERING_OFF } from '../test-support/engineering-template';
@@ -54,9 +54,11 @@ const on = (): Template => {
   cachedTemplate ??= apiStackTemplate(onStack());
   return cachedTemplate;
 };
-/** The Agents API role's inline grants and those of its policy in VocCoreStack that holds the run workspace's reads and
- *  the readiness checks (8.00.00, api-core-policies.ts), as the role's inline policy held them before. */
-const agentsGrants = (template: Template) => rolePermissionsOf(template, 'AgentsLambdaRole', [AGENTS_ENGINEERING_POLICY_ID]);
+/** The Agents API role's inline grants and those of its policies in VocCoreStack that hold the run workspace's reads and
+ *  the readiness checks and (stream A3) its writes of voc-engineering (8.00.00, api-core-policies.ts), as the role's
+ *  inline policy held them before. */
+const agentsGrants = (template: Template) => rolePermissionsOf(template, 'AgentsLambdaRole',
+  [AGENTS_ENGINEERING_POLICY_ID, AGENTS_ENGINEERING_WRITES_POLICY_ID]);
 /** `items` split by `test`: the matching ones, then the rest. */
 function partition<T>(items: readonly T[], test: (item: T) => boolean): [T[], T[]] {
   return [items.filter(test), items.filter((item) => !test(item))];
@@ -158,26 +160,34 @@ describe('the engineering run reads', { timeout: SYNTH_TIMEOUT_MS }, () => {
   const engineeringWrites = () => agentsGrants(on()).filter((statement) => /Engineering/.test(statement.resource)
     && statement.actions.some((action) => /^dynamodb:(Put|Update|ConditionCheck)/.test(action)));
 
-  it('write the engineering table with exactly the stores\' actions, in five statements', () => {
+  it('write the engineering table with exactly the stores\' actions, in six statements', () => {
     // (7.08.00: an administrator's accept, reject, rollback and benchmark, the skills store's transactions; 7.52.00: a
     // card made from a skill, its HEAD, create-only version and log rows and its listing row, nothing else; 7.53.00:
     // and the run requests' partition, below, in a statement of its own)
     const writes = engineeringWrites();
     // (7.52.00: and the repositories' partitions, the knowledge flows' decisions: below; 8.00.00: a connection's own
-    // benchmark cases, PutItem alone, below; 8.00.00, G204: and the agent memory's, a person's curation: below)
+    // benchmark cases, PutItem alone, below; 8.00.00, G204: and the agent memory's, a person's curation: below;
+    // stream A3: the skills' and cards' history rows, PutItem alone, below; all in VocCoreStack, the table's own ARN)
     expect(writes.map((statement) => [...statement.actions].sort(byCodeUnit))).toStrictEqual(
       [['dynamodb:ConditionCheckItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem'],
-        ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+        ['dynamodb:PutItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'], ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
         ['dynamodb:PutItem', 'dynamodb:UpdateItem']]);
     expect(writes.map((statement) => statement.resource)).toStrictEqual(
-      Array.from({ length: 5 }, () => expect.stringMatching(/^\{"Fn::ImportValue":"[^"]*Engineering/)));
+      Array.from({ length: 6 }, () => expect.stringMatching(/Engineering/)));
   });
 
   it('write the skills\' and the Registry cards\' partitions and the benchmark cases\' keyed by dynamodb:LeadingKeys', () => {
     const writes = engineeringWrites();
     // `default` and one workspace id per family, never `WS#*#…` (whose `*` crosses `#`: the PR #606 review)
-    expect(writes[1]?.condition).toStrictEqual({
+    expect(writes[2]?.condition).toStrictEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#BENCH#*', `WS#${ONE_WORKSPACE}#BENCH#*`] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    });
+    // (8.00.00, stream A3) their history rows, in their own audit partitions (the audit-row guard's writer of them)
+    expect(writes[1]?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#AUDIT#engineering#skill#*',
+        `WS#${ONE_WORKSPACE}#AUDIT#engineering#skill#*`, 'WS#default#AUDIT#engineering#card#*',
+        `WS#${ONE_WORKSPACE}#AUDIT#engineering#card#*`] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     });
     expect(writes[0]?.condition).toStrictEqual({

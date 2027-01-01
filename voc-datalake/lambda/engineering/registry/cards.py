@@ -20,8 +20,13 @@ Rows (voc-engineering, D1/D4 as for skills, ``engineering/skills/store.py``)::
 
     WS#<ws>#AGENTCARD#<id> / HEAD                    versions (the counter), current_version, base_role
     WS#<ws>#AGENTCARD#<id> / VER#<version:06d>       the card's record at that version (create-only)
-    WS#<ws>#AGENTCARD#<id> / LOG#<version:06d>#created   who and when (create-only)
     WS#<ws>#AGENTCARD#_list / CARD#<id>              the card's current record, for the Registry's one listing Query
+    WS#<ws>#AUDIT#engineering#card#<id>
+                           / LOG#<version:06d>#created   who and when (create-only)
+
+The log rows' partition is an audit partition of their own since 8.00.00 (stream A3; ``_log_pk``), which the audit-row
+guard covers (lib/utils/audit-row-guard.ts: only the Agents API may put a row there, no role may change or remove one);
+those written before it stay in the card's partition (no migration, D1), and ``events`` reads both.
 
 A card's next version names the version it was made from (``expected_version``): one that moved since is refused, so
 two administrators never overwrite each other unseen. Every write is one transaction; nothing is ever deleted.
@@ -188,6 +193,15 @@ def _pk(card: str) -> str:
     return f'WS#{current_ws()}#AGENTCARD#{card}'
 
 
+#: (8.00.00, stream A3) The cards' log rows' audit partitions, after ``WS#<ws>#``.
+CARD_AUDIT_FAMILY: Final = 'AUDIT#engineering#card#'
+
+
+def _log_pk(card: str) -> str:
+    """The card's log rows' audit partition, ``WS#<ws>#AUDIT#engineering#card#<id>``."""
+    return f'WS#{current_ws()}#{CARD_AUDIT_FAMILY}{card}'
+
+
 def _found(item: Mapping[str, Any] | None, missing: str) -> Mapping[str, Any]:
     """``item``, read; ``CardError`` not_found (``missing``: what it says) when there was none."""
     if item is None:
@@ -223,22 +237,26 @@ class AgentCardStore:
         return _record(_found(get_row(self.client, self.table, self._key(card, f'VER#{version:06d}')),
                               f'the Registry has no card {card} at v{version}'))
 
-    def _newest(self, card: str, prefix: str) -> list[dict[str, Any]]:
-        """The card's rows under ``prefix``, newest first: one Query of at most ``MAX_PAGE``."""
+    def _newest(self, card: str, prefix: str, partition: str | None = None) -> list[dict[str, Any]]:
+        """The card's rows under ``prefix`` (in ``partition``, else the card's own), newest first: one Query of at most
+        ``MAX_PAGE``."""
         return self.client.query(
             TableName=self.table, ConsistentRead=True, ScanIndexForward=False, Limit=MAX_PAGE,
             KeyConditionExpression='pk = :pk AND begins_with(sk, :p)',
-            ExpressionAttributeValues={':pk': {'S': _pk(card)}, ':p': {'S': prefix}}).get('Items', [])
+            ExpressionAttributeValues={':pk': {'S': partition or _pk(card)}, ':p': {'S': prefix}}).get('Items', [])
 
     def versions(self, card: str) -> list[dict[str, Any]]:
         """The card's records, newest first (at most ``MAX_PAGE``)."""
         return [_record(row) for row in self._newest(card, 'VER#')]
 
     def events(self, card: str) -> list[dict[str, Any]]:
-        """Who made each version and when, newest first (at most ``MAX_PAGE``)."""
+        """Who made each version and when, newest first (at most ``MAX_PAGE``): the log rows of the card's audit
+        partition and those written before 8.00.00 in its own, merged."""
+        rows = sorted((*self._newest(card, 'LOG#', _log_pk(card)), *self._newest(card, 'LOG#')),
+                      key=lambda row: string_attr(row, 'sk'), reverse=True)[:MAX_PAGE]
         return [{'version': int(row.get('version', {}).get('N', '0')), 'event': string_attr(row, 'event'),
                  'by': string_attr(row, 'username'), 'at': string_attr(row, 'at')}
-                for row in self._newest(card, 'LOG#')]
+                for row in rows]
 
     def listing(self) -> list[dict[str, Any]]:
         """Every card's current record, by id (at most ``MAX_CARDS``)."""
@@ -265,7 +283,8 @@ class AgentCardStore:
             head,
             create_only({**self._key(card, f'VER#{version:06d}'), 'version': {'N': str(version)},
                          'record': {'S': text}, 'created_at': {'S': at}, 'created_by': {'S': by}}, self.table),
-            create_only({**self._key(card, f'LOG#{version:06d}#created'), 'version': {'N': str(version)},
+            create_only({'pk': {'S': _log_pk(card)}, 'sk': {'S': f'LOG#{version:06d}#created'},
+                         'version': {'N': str(version)},
                          'event': {'S': 'created'}, 'by': {'S': by}, 'username': {'S': username}, 'at': {'S': at}},
                         self.table),
             {'Put': {'TableName': self.table, 'Item': {**self._key(LIST, f'CARD#{card}'), 'id': {'S': card},

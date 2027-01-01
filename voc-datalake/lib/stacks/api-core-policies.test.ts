@@ -17,7 +17,7 @@ import { MANAGED_POLICIES_PER_ROLE, managedPoliciesPerRole } from '../test-suppo
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { HISTORY_POLICY_ID_PREFIX } from '../utils/history-row-guard';
-import { AGENTS_ENGINEERING_POLICY_ID, AGENTS_WRITE_AUDIT_POLICY_ID } from './api-assistant-lambdas';
+import { AGENTS_ENGINEERING_POLICY_ID, AGENTS_ENGINEERING_WRITES_POLICY_ID, AGENTS_WRITE_AUDIT_POLICY_ID } from './api-assistant-lambdas';
 import { coreStackOf } from './api-core-policies';
 import { WORKSPACE_JOBS_POLICY_ID } from './api-workspace-export';
 
@@ -34,6 +34,11 @@ const AGENTS_CORE_SIDS = ['ApproverNames', 'BoardPersonActions', 'EngineeringRea
 // The board's, the start function's and the App tokens' invokes by name and the PRD check's read of VocCoreStack's
 // projects table too: the inline policy was past its 70% size check again with the K wave's engineering writes. And
 // the engineering bus's PutEvents, a deterministic name, once the review scoped the engineering writes to one workspace id.)
+/** (8.00.00, stream A3) The Agents API's writes of voc-engineering, in a VocCoreStack policy of their own (the
+ *  audit-row Denies the guard puts in it, as the writer of the skills' and cards' history partitions, are pinned over
+ *  the whole app by lib/utils/audit-row-guard.test.ts). */
+const ENGINEERING_WRITE_SIDS = ['AgentMemoryDecisions', 'BenchmarkCaseWrites', 'KnowledgeDecisions', 'RunRequests',
+  'SkillAndCardHistory', 'SkillDecisions'];
 const WORKSPACES_CORE_SIDS = ['QueryWorkspaceErasureLock', 'QueryWorkspaceExportJobs', 'SignWorkspaceExportDownloads',
   'StartWorkspaceDelete', 'StartWorkspaceExport'];
 
@@ -57,11 +62,23 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
       .toStrictEqual([]);
   });
 
-  it('attaches the Agents API role to its four VocCoreStack policies, by importing their ARNs', () => {
-    // (8.00.00, G139) AgentsApiWriteAuditPolicy: its write audit put (lib/utils/write-audit-grants.test.ts).
+  it('attaches the Agents API role to its five VocCoreStack policies, by importing their ARNs', () => {
+    // (8.00.00, G139) AgentsApiWriteAuditPolicy: its write audit put (lib/utils/write-audit-grants.test.ts); (stream
+    // A3) AgentsApiEngineeringWritesPolicy: every write of voc-engineering, below.
     expect(corePolicyIdsOf(apiTemplate(), 'AgentsLambdaRole').map((id) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit))
-      .toStrictEqual(['AgentsApiEngineeringPolicy', 'AgentsApiKiroKeyWrites', 'AgentsApiWriteAuditPolicy',
-        'DenyKiroListingWritesPolicy']);
+      .toStrictEqual(['AgentsApiEngineeringPolicy', 'AgentsApiEngineeringWritesPolicy', 'AgentsApiKiroKeyWrites',
+        'AgentsApiWriteAuditPolicy', 'DenyKiroListingWritesPolicy']);
+  });
+
+  it('holds every voc-engineering write of the Agents API in its engineering writes policy, none inline (8.00.00, '
+    + 'stream A3)', () => {
+    const writes = sidsOf(corePolicyStatementsOf(apiTemplate(), 'AgentsLambdaRole', [AGENTS_ENGINEERING_WRITES_POLICY_ID]));
+    expect(writes).toStrictEqual(ENGINEERING_WRITE_SIDS);
+    expect(inlineSids(apiTemplate(), 'AgentsLambdaRole').filter((sid) => ENGINEERING_WRITE_SIDS.includes(sid)))
+      .toStrictEqual([]);
+    const inline = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Policy'))
+      .filter(([id]) => id.startsWith('AgentsLambdaRoleDefaultPolicy')));
+    expect(inline).not.toMatch(/EngineeringTable/);
   });
 
   it('holds the run workspace\'s reads and the readiness checks in VocCoreStack, none of them inline', () => {
@@ -90,10 +107,10 @@ describe('VocApiStack roles\' policies in VocCoreStack', { timeout: SYNTH_TIMEOU
       .toStrictEqual([]);
   });
 
-  it('keeps every role of VocApiStack within IAM\'s quota of managed policies, the Agents API\'s at four', () => {
+  it('keeps every role of VocApiStack within IAM\'s quota of managed policies, the Agents API\'s at five', () => {
     const counts = managedPoliciesPerRole(apiTemplate());
     expect([...counts].filter(([, count]) => count > MANAGED_POLICIES_PER_ROLE)).toStrictEqual([]);
-    expect([...counts].filter(([id]) => id.startsWith('AgentsLambdaRole')).map(([, count]) => count)).toStrictEqual([4]);
+    expect([...counts].filter(([id]) => id.startsWith('AgentsLambdaRole')).map(([, count]) => count)).toStrictEqual([5]);
   });
 
   it('attaches the Agents API role to its write audit policy alone without the engineering agents, the workspaces API still to its own', () => {

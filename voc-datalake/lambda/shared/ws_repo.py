@@ -176,6 +176,7 @@ __all__ = [
     'conversants_pk',
     'date_pk',
     'delete_work_pk',
+    'engineering_settings_history_pk',
     'engineering_settings_pk',
     'erasure_job_pk',
     'event_scope',
@@ -706,6 +707,16 @@ def engineering_settings_pk(scope: WorkspaceScope, which: str) -> str:
     if which not in ENGINEERING_SETTINGS:
         raise ValueError('not an engineering settings partition')
     return settings_key(scope.ws, which)['pk']
+
+
+def engineering_settings_history_pk(scope: WorkspaceScope, which: str) -> str:
+    """(8.00.00, stream A3) The history rows (``LOG#``) of one engineering setting of the workspace in voc-agents, in
+    an audit partition of their own, ``WS#{ws}#AUDIT#engineering#settings#{which}``: create-only, covered by the
+    audit-row guard (lib/utils/audit-row-guard.ts), listed in no registry (the hard delete keeps it, the export reads
+    it). The history written before 8.00.00 stays in ``engineering_settings_pk``'s partition."""
+    if which not in ENGINEERING_SETTINGS:
+        raise ValueError('not an engineering settings partition')
+    return scope.key('AUDIT', 'engineering', 'settings', which)
 
 
 def plugin_config_pk(scope: WorkspaceScope) -> str:

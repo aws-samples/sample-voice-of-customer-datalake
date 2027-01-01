@@ -119,7 +119,9 @@ def history(store: SkillStore, connection: str) -> list[SkillVersion]:
 
 
 def _get(store: SkillStore, connection: str, sk: str) -> dict[str, Any]:
-    return store.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SKILL#{connection}#fixer'},
+    """A row of the scope; a log row (``LOG#``) in the scope's log audit partition (8.00.00, stream A3)."""
+    family = 'AUDIT#engineering#skill#' if sk.startswith('LOG#') else 'SKILL#'
+    return store.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#{family}{connection}#fixer'},
                                                        'sk': {'S': sk}})
 
 

@@ -29,7 +29,9 @@ workspace's own segment of each parameters' path (`…/engineering/ws/<ws>/<conn
 the deployment's own scope keeps the names of before; a run reads only its scope's, with no fallback to the
 deployment's. Since 8.00.00 a workspace's hard cap, Fable switch and roles' model choices are its own too
 (`WS#<ws>#SETTINGS#engineering`, read by its routes and its runs; one it never set reads the defaults, never the
-deployment's), and its connections follow its own GitHub Issues source
+deployment's; each change's history row in the setting's audit partition, `WS#<ws>#AUDIT#engineering#settings#<which>`,
+the deployment's in `AUDIT#engineering#settings#<which>`, covered by the audit-row guard, exported with the workspace and
+kept by its hard delete; history written before stays in the setting's partition), and its connections follow its own GitHub Issues source
 ([github-issues.md](github-issues.md#configured-by-your-github-connection-75002)). Every engineering route has its
 two-workspace case, the GitHub App, fork, public repository and token routes against a fake GitHub that gives each
 workspace its own Apps, keys and installation, and the MCP run request sent as the global MCP server sends it
@@ -1208,7 +1210,10 @@ reads it) holds the role, an allowlisted model, the `converse` harness, tool nam
 lines and examples; never a budget, cap, the dial, permissions or safety. Rows in `voc-engineering`:
 `WS#<ws>#SKILL#<connection>#<role>` (empty connection: the shared skill) with `HEAD`, one `VER#<version>` per version
 (record, base, rule-made diff from `skills/diff.py`, why, claimed rates, `expected_case`, status; at most 256 KB) and
-create-only `LOG#` rows. A connection reads its own current version, else the shared one. A proposal is used only once
+create-only `LOG#` rows, since 8.00.00 in an audit partition of their own, `WS#<ws>#AUDIT#engineering#skill#<connection>#<role>`
+(a Registry card's `LOG#…#created` in `WS#<ws>#AUDIT#engineering#card#<id>`), which the audit-row guard covers: only
+the Agents API's engineering writes policy may put a row there and no role may change or remove one; the log rows
+written before stay in the skill's or card's partition and are read with the new ones. A connection reads its own current version, else the shared one. A proposal is used only once
 an administrator accepts it, while its base is still current; a rollback is a new version restoring an earlier
 accepted one. A shared skill starts from its role's bundled template, adopted (Seeding, below:
 `…/skills/<role>/template/adopt`); 8.00.00 removed the unrouted seed from the harness's shipped record (G204).
@@ -1273,7 +1278,10 @@ replaced, from the Agents API's source as the person (its grant's detail types g
 `skill.rolled_back`); the answer's `announcement` says `published` and the run, or why not (a version no run made, a
 person's own, is said nowhere). The coach's `skill.proposed` is said by the runtime with the coach role's session,
 narrowed to `events:PutEvents`, from its run-scoped source (`runtime/coach_voice.py`). Grant `SkillDecisions`: Put, Update, ConditionCheck on
-`WS#<scope>#SKILL#*` and `WS#<scope>#AGENTCARD#*` (`default` and one workspace id per pattern), no delete.
+`WS#<scope>#SKILL#*` and `WS#<scope>#AGENTCARD#*` (`default` and one workspace id per pattern), no delete; and
+`SkillAndCardHistory`: PutItem alone on `WS#<scope>#AUDIT#engineering#skill#*` and `…#card#*`. Since 8.00.00 these,
+`BenchmarkCaseWrites`, `KnowledgeDecisions`, `RunRequests` and `AgentMemoryDecisions` are in the Agents API role's
+VocCoreStack policy `AgentsApiEngineeringWritesPolicy` (its inline policy holds no write of voc-engineering).
 
 **The coach.** On a failure (`error`, `timeout`, `no_go`, `repeated_finding`, `pr_rejected`, `heavy_edit`) it takes
 bounded, redacted evidence (`coach/failure.py`, 40,000 characters; over-long text refused), a prompt where every block

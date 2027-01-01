@@ -157,7 +157,9 @@ describe('the voc-workspace-export job', () => {
   it('only Queries one workspace\'s agents registry, agents, workflows and engineering settings of voc-agents, on the table (7.80.00, 3g3-c)', () => {
     expect(AGENT_TABLE_PARTITIONS).toStrictEqual([`WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#AGENT#*`,
       `WS#${ONE_WORKSPACE}#RUN#*`, `WS#${ONE_WORKSPACE}#WORKFLOW#*`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering`,
-      `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`]);
+      `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
+      // (8.00.00, stream A3) the settings' history since, in their audit partitions (never the engineering audit itself)
+      `WS#${ONE_WORKSPACE}#AUDIT#engineering#settings#*`]);
     // (W6c) its runs' journals too; never the deployment's agents, workflows or engineering rows, nor the listing
     // index; and (W6b)
     // the plans, PLAN#* and (8.00.00, review cdk-08 #2) one workspace id's WS#{id}#PLAN#*, read only (the code reads a

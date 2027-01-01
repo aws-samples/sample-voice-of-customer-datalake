@@ -118,7 +118,7 @@ def test_the_roles_choices_are_read_at_the_start_from_the_settings_row():
     _choose('hunter', 'auto')
     assert {role: model.choice for role, model in read_role_models(_table()).items()} == {'hunter': 'auto'}
     logs = _table().query(KeyConditionExpression='pk = :pk AND begins_with(sk, :log)',
-                          ExpressionAttributeValues={':pk': 'SETTINGS#engineering', ':log': 'LOG#'})['Items']
+                          ExpressionAttributeValues={':pk': 'AUDIT#engineering#settings#engineering', ':log': 'LOG#'})['Items']
     assert sorted(log['role_model']['model'] for log in logs) == ['', 'auto', 'opus']
 
 

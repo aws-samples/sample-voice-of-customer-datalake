@@ -1,8 +1,10 @@
 """voc-workspace-delete's ``agents`` sweep and the engineering agents' settings of a workspace (3g3-c, slice c1).
 
 A workspace's hard cap and setup guide (``WS#{ws}#SETTINGS#engineering``, ``#SETTINGS#engineering_setup``, each with
-its ``LOG#`` history) are listed in its agents registry by every save (shared/engineering_settings_rows.py), so the
-sweep deletes both partitions in full; another workspace's and the deployment's settings stay."""
+its ``LOG#`` history written before 8.00.00) are listed in its agents registry by every save
+(shared/engineering_settings_rows.py), so the sweep deletes both partitions in full; another workspace's and the
+deployment's settings stay. Since 8.00.00 (stream A3) a save's history row goes to the setting's audit partition
+(``WS#{ws}#AUDIT#engineering#settings#…``), listed nowhere and kept for good, as every audit partition of a workspace."""
 from __future__ import annotations
 
 import json
@@ -38,14 +40,17 @@ def test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_
     for scope in (WorkspaceScope(WS), WorkspaceScope(OTHER), None):
         _save_both(world, scope)
     ours = [row for row in world.agents.scan()['Items'] if str(row['pk']).startswith(f'WS#{WS}#')]
-    # (the two rows, three history rows and two registry rows)
+    # (the two rows and two registry rows; the three history rows in the settings' audit partitions)
+    audit = sorted(json.dumps(row, sort_keys=True, default=str) for row in ours if '#AUDIT#' in str(row['pk']))
     assert sorted(row['pk'].split('#', 2)[2] for row in ours) == sorted(
-        ['AGENT_REGISTRY', 'AGENT_REGISTRY', *['SETTINGS#engineering'] * 3, *['SETTINGS#engineering_setup'] * 2])
+        ['AGENT_REGISTRY', 'AGENT_REGISTRY', 'SETTINGS#engineering', 'SETTINGS#engineering_setup',
+         *['AUDIT#engineering#settings#engineering'] * 2, 'AUDIT#engineering#settings#engineering_setup'])
     others = _rows_outside_the_workspace(world)
 
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
 
-    assert not any(str(row['pk']).startswith(f'WS#{WS}#') for row in world.agents.scan()['Items'])
+    left = [row for row in world.agents.scan()['Items'] if str(row['pk']).startswith(f'WS#{WS}#')]
+    assert sorted(json.dumps(row, sort_keys=True, default=str) for row in left) == audit   # the history, kept
     assert _rows_outside_the_workspace(world) == others  # another workspace's and the deployment's, as they were
     assert read_setup(world.agents, workspace=WorkspaceScope(OTHER))['steps']['triage'] == 'done'
     assert read_hard_cap(world.agents).updated_by == 'admin'

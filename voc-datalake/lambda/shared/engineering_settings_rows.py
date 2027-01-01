@@ -1,8 +1,12 @@
 """The engineering agents' settings rows in voc-agents, the deployment's or a workspace's (docs/multi-workspace.md, the
 project plan 3g3-c; slice c1).
 
-Two settings, each one partition with its ``LOG#`` history rows: the hard cap's (``engineering``,
-engineering/settings.py) and the setup guide's (``engineering_setup``, shared/agents_engineering_setup_routes.py).
+Two settings, each one partition: the hard cap's (``engineering``, engineering/settings.py) and the setup guide's
+(``engineering_setup``, shared/agents_engineering_setup_routes.py). Each change's create-only history row (``LOG#``,
+``history_put``) goes since 8.00.00 (stream A3) to an audit partition of its own, ``AUDIT#engineering#settings#{which}``
+(a workspace's ``WS#{ws}#AUDIT#engineering#settings#{which}``), which the audit-row guard covers
+(lib/utils/audit-row-guard.ts: only the Agents API may put a row there, and no role may change or remove one); the
+history written before it stays in the setting's partition (no migration, D1) and the export reads both.
 Without a workspace, the deployment's ``SETTINGS#engineering`` and ``SETTINGS#engineering_setup``, every request as
 before. In a workspace, ``WS#{ws}#SETTINGS#engineering`` and ``WS#{ws}#SETTINGS#engineering_setup``
 (shared/ws_repo.py ``engineering_settings_pk``), every call through the workspace's view (a key outside it refused
@@ -15,17 +19,26 @@ either.
 """
 from __future__ import annotations
 
+import secrets
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from shared import agents_store
-from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_pk, ws_table
+from shared.ws_repo import (
+    WorkspaceScope,
+    agent_registry_pk,
+    engineering_settings_history_pk,
+    engineering_settings_pk,
+    ws_table,
+)
 
-__all__ = ['read_setting', 'setting_key', 'transact_setting']
+__all__ = ['history_put', 'read_setting', 'setting_key', 'transact_setting']
 
 #: The deployment's partition of each setting.
 _DEPLOYMENT_PARTITIONS: Final = {'engineering': 'SETTINGS#engineering',
                                  'engineering_setup': 'SETTINGS#engineering_setup'}
+#: (8.00.00, stream A3) The deployment's history partitions, before the setting's name (``history_partition``).
+HISTORY_PREFIX: Final = 'AUDIT#engineering#settings#'
 #: The registry row's kind, before the setting's name (``ENGINEERING#engineering``).
 REGISTRY_PREFIX: Final = 'ENGINEERING#'
 
@@ -38,6 +51,25 @@ def setting_partition(which: str, workspace: WorkspaceScope | None) -> str:
     if workspace is None:
         return _DEPLOYMENT_PARTITIONS[which]
     return engineering_settings_pk(workspace, which)
+
+
+def history_partition(which: str, workspace: WorkspaceScope | None) -> str:
+    """(8.00.00, stream A3) Where setting ``which``'s new history rows go: ``AUDIT#engineering#settings#{which}``
+    without a workspace, the workspace's ``WS#{ws}#AUDIT#engineering#settings#{which}`` in one; ValueError for any
+    other setting."""
+    if which not in _DEPLOYMENT_PARTITIONS:
+        raise ValueError('not an engineering settings partition')
+    if workspace is None:
+        return f'{HISTORY_PREFIX}{which}'
+    return engineering_settings_history_pk(workspace, which)
+
+
+def history_put(which: str, workspace: WorkspaceScope | None, when: str, fields: Mapping[str, Any]) -> dict[str, Any]:
+    """A change's history row of setting ``which`` as a transaction's create-only ``Put`` (D1, D4): ``LOG#<at>#<n>``
+    in ``history_partition``, with ``fields`` (what changed, who and when)."""
+    return {'Put': {'Item': {'pk': history_partition(which, workspace), 'sk': f'LOG#{when}#{secrets.token_hex(4)}',
+                             **fields},
+                    'ConditionExpression': 'attribute_not_exists(sk)'}}
 
 
 def setting_key(which: str, sort_key: str, workspace: WorkspaceScope | None) -> dict[str, str]:

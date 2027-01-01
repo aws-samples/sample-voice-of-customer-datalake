@@ -5,9 +5,14 @@ skill every connection's agents fall back to) and the agent role::
 
     WS#<ws>#SKILL#<connection>#<role> / HEAD                       versions (the counter), current_version
     WS#<ws>#SKILL#<connection>#<role> / VER#<version:06d>          a version: its record, diff, why, status, who
-    WS#<ws>#SKILL#<connection>#<role> / LOG#<version:06d>#<event>  accepted, rejected, rolled_back or promoted_from:
-                                                                   who and when (create-only)
     WS#<ws>#SKILL#<connection>#<role> / RUN#<run>#<failure>        the coach's one proposal for a run's failure
+    WS#<ws>#AUDIT#engineering#skill#<connection>#<role>
+                                      / LOG#<version:06d>#<event>  accepted, rejected, rolled_back, benchmarked or
+                                                                   promoted_from: who and when (create-only)
+
+The log rows' partition is an audit partition of their own since 8.00.00 (stream A3; ``_log_pk``), which the audit-row
+guard covers (lib/utils/audit-row-guard.ts: only the Agents API may put a row there, no role may change or remove one);
+those written before it stay in the scope's partition (no migration, D1), and the readers read both.
 
 - **Propose** (the coach after a failure, or a person): an atomic ``ADD`` on the counter gives the version, then
   its row (``attribute_not_exists``): status ``proposed``, the ``voc-skill/1`` record, its base (the version it was
@@ -424,14 +429,34 @@ class ProposalOptions(TypedDict, total=False):
     template_version: int
 
 
-def _pk(ws: str, connection: str, role: str) -> str:
+#: The skills' partitions and (8.00.00, stream A3) their log rows' audit partitions, after ``WS#<ws>#``.
+SKILL_FAMILY: Final = 'SKILL#'
+SKILL_AUDIT_FAMILY: Final = 'AUDIT#engineering#skill#'
+
+
+def _scoped(ws: str, connection: str, role: str, family: str) -> str:
+    """``WS#<ws>#<family><connection>#<role>``, the scope checked first."""
     if not WS.fullmatch(ws):
         raise SkillError('not a workspace id')
     if connection and not CONNECTION.fullmatch(connection):
         raise SkillError('not a connection id')
     if role not in AGENT_ROLES:
         raise SkillError('not an agent role')
-    return f'WS#{ws}#SKILL#{connection}#{role}'
+    return f'WS#{ws}#{family}{connection}#{role}'
+
+
+def _pk(ws: str, connection: str, role: str) -> str:
+    return _scoped(ws, connection, role, SKILL_FAMILY)
+
+
+def _log_pk(ws: str, connection: str, role: str) -> str:
+    """(8.00.00, stream A3) The scope's log rows' audit partition,
+    ``WS#<ws>#AUDIT#engineering#skill#<connection>#<role>``."""
+    return _scoped(ws, connection, role, SKILL_AUDIT_FAMILY)
+
+
+def _log_key(ws: str, connection: str, role: str, sk: str) -> dict[str, Any]:
+    return {'pk': {'S': _log_pk(ws, connection, role)}, 'sk': {'S': sk}}
 
 
 #: (8.00.00, G249) The platform's benchmark step, as a recorded benchmark names it (``by``; ``by_kind`` ``platform``).
@@ -595,24 +620,32 @@ class SkillStore(RoleStore):
     def events(self, ws: str, connection: str, role: str, low: int, high: int) -> list[LogEvent]:
         """The log rows of versions ``low`` to ``high`` (at most ``MAX_PAGE`` versions), oldest first: the
         ``READABLE_EVENTS`` only: filtered by DynamoDB before it answers, so a promoted version's source does not
-        reach this code, and dropped here again should any other row come back. One Query of the scope's partition (a page of versions' log rows fits one DynamoDB page;
-        a short one is followed), at most ``len(READABLE_EVENTS)`` rows a version."""
+        reach this code, and dropped here again should any other row come back. One Query of the scope's partition (a
+        page of versions' log rows fits one DynamoDB page; a short one is followed), at most ``len(READABLE_EVENTS)``
+        rows a version, and (8.00.00, stream A3) one of its log rows' audit partition, the rows written since; merged in
+        the sort key's order."""
         if not 0 < low <= high <= MAX_VERSION or high - low >= MAX_PAGE:
             raise SkillError(f'the events of 1-{MAX_PAGE} versions are read at once')
+        rows = sorted((*self._log_rows(_log_pk(ws, connection, role), low, high),
+                       *self._log_rows(_pk(ws, connection, role), low, high)),
+                      key=lambda item: _text(item.get('sk')))
+        return [LogEvent(_number(item.get('version')), _text(item.get('event')), _text(item.get('by')),
+                         _text(item.get('at')), _text(item.get('comment')))
+                for item in rows if _text(item.get('event')) in READABLE_EVENTS]
+
+    def _log_rows(self, partition: str, low: int, high: int) -> list[dict[str, Any]]:
+        """One partition's readable log rows of versions ``low`` to ``high`` (``events``)."""
         request: dict[str, Any] = {
             'TableName': self.table, 'ConsistentRead': True,
             'KeyConditionExpression': 'pk = :pk AND sk BETWEEN :first AND :last',
             'FilterExpression': '#e IN (' + ', '.join(f':e{index}' for index in range(len(READABLE_EVENTS))) + ')',
-            'ProjectionExpression': '#v, #e, #b, #t, #c',
-            'ExpressionAttributeNames': {'#v': 'version', '#e': 'event', '#b': 'by', '#t': 'at', '#c': 'comment'},
+            'ProjectionExpression': '#s, #v, #e, #b, #t, #c',
+            'ExpressionAttributeNames': {'#s': 'sk', '#v': 'version', '#e': 'event', '#b': 'by', '#t': 'at',
+                                         '#c': 'comment'},
             'ExpressionAttributeValues': {
-                ':pk': {'S': _pk(ws, connection, role)}, ':first': {'S': f'LOG#{low:06d}#'},
-                ':last': {'S': f'LOG#{high:06d}#~'},
+                ':pk': {'S': partition}, ':first': {'S': f'LOG#{low:06d}#'}, ':last': {'S': f'LOG#{high:06d}#~'},
                 **{f':e{index}': {'S': event} for index, event in enumerate(READABLE_EVENTS)}}}
-        rows = query_all(self.client, request, max_items=len(READABLE_EVENTS) * (high - low + 1))
-        return [LogEvent(_number(item.get('version')), _text(item.get('event')), _text(item.get('by')),
-                         _text(item.get('at')), _text(item.get('comment')))
-                for item in rows if _text(item.get('event')) in READABLE_EVENTS]
+        return query_all(self.client, request, max_items=len(READABLE_EVENTS) * (high - low + 1))
 
     def current(self, ws: str, connection: str, role: str) -> SkillVersion | None:
         """The skill the role's agents run for ``connection`` (``''``: the shared one), None when there is none."""
@@ -628,7 +661,9 @@ class SkillStore(RoleStore):
         """The connection's version a shared version was promoted from (None: it was not promoted), for an
         administrator only: no connection's reader learns another connection's name from the shared skill."""
         _admin(by, 'reads the source of')
-        item = get_row(self.client, self.table, self._key(ws, SHARED, role, f'LOG#{version:06d}#{PROMOTED_FROM}'))
+        sort_key = f'LOG#{version:06d}#{PROMOTED_FROM}'
+        item = (get_row(self.client, self.table, _log_key(ws, SHARED, role, sort_key))
+                or get_row(self.client, self.table, self._key(ws, SHARED, role, sort_key)))   # (written before 8.00.00)
         return _ref(item.get('source_connection'), item.get('source_version')) if item else None
 
     def _announce(self, ws: str, event: Event, row: SkillVersion, from_version: SkillRef | None) -> Announcement:
@@ -750,7 +785,7 @@ class SkillStore(RoleStore):
         if guard is not None:
             puts.append(_put({**guard, 'version': {'N': str(version)}}, self.table))
         if promoted_from is not None:
-            puts.append(_put({**self._key(ws, connection, role, f'LOG#{version:06d}#{PROMOTED_FROM}'),
+            puts.append(_put({**_log_key(ws, connection, role, f'LOG#{version:06d}#{PROMOTED_FROM}'),
                               'event': {'S': PROMOTED_FROM}, 'by': {'S': proposer.id}, 'at': {'S': self.now().isoformat()},
                               'version': {'N': str(version)}, 'source_connection': {'S': promoted_from.connection},
                               'source_version': {'N': str(promoted_from.version)}}, self.table))
@@ -808,10 +843,11 @@ class SkillStore(RoleStore):
 
     def _log(self, ws: str, connection: str, role: str, version: int, event: str, by: Actor | PlatformStep, at: str,
              comment: str = '', announcement: Announcement | None = None) -> dict[str, Any]:
-        """The create-only log row of ``event``; ``announcement``, the change's bus event, is kept on it (its id, type
+        """The create-only log row of ``event``, in the scope's log rows' audit partition (``_log_pk``);
+        ``announcement``, the change's bus event, is kept on it (its id, type
         and line: its record, D4; since 8.00.00 also said on the bus after the transaction, by the coach for a
         proposal, runtime/coach_voice.py, and by the Agents API for a decision, skills/announce.py)."""
-        item = {**self._key(ws, connection, role, f'LOG#{version:06d}#{event}'), 'by': {'S': by.id},
+        item = {**_log_key(ws, connection, role, f'LOG#{version:06d}#{event}'), 'by': {'S': by.id},
                 'at': {'S': at}, 'version': {'N': str(version)}, 'event': {'S': event}}
         if comment:
             item['comment'] = {'S': comment}

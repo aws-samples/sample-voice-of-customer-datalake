@@ -80,7 +80,7 @@ def test_an_administrator_accepts_a_proposal_with_its_event_and_announcement(lam
     status, answer = _post(lambda_context, '2/accept', {**ACCEPT, 'reason': 'Clearer tests.'})
     assert (status, answer['version']['status'], answer['event']['comment']) == (200, 'accepted', 'Clearer tests.')
     assert (answer['announcement']['type'], answer['announcement']['published']) == ('skill.accepted', False)
-    log = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SKILL##fixer'},
+    log = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#AUDIT#engineering#skill##fixer'},
                                                     'sk': {'S': 'LOG#000002#accepted'}})['Item']
     assert log['announcement_id']['S'] == answer['announcement']['id']   # (recorded on its log row)
 
@@ -289,7 +289,7 @@ def test_the_reason_is_redacted_before_it_is_stored(lambda_context: Any, env: En
     env.shared()
     _, answer = _post(lambda_context, '2/reject', {'expected_status': 'proposed', 'reason': f'key {SECRET} leaked'})
     assert SECRET not in answer['event']['comment']
-    stored = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SKILL##fixer'},
+    stored = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#AUDIT#engineering#skill##fixer'},
                                                        'sk': {'S': 'LOG#000002#rejected'}})['Item']
     assert SECRET not in stored['comment']['S']
 

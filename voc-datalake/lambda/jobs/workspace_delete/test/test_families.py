@@ -75,6 +75,7 @@ from shared.ws_repo import (
     control_partition,
     date_pk,
     delete_work_pk,
+    engineering_settings_history_pk,
     engineering_settings_pk,
     erasure_job_pk,
     export_job_pk,
@@ -517,6 +518,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'engineering_audit_pk': lambda w: _put(w, 'agents', {'pk': engineering_audit_pk(SCOPE),
                                                          'sk': '2026-11-28T09:00:00#fam#done', 'kind': 'skill.promote',
                                                          'status': 'done', 'actor': 'sub-fam'}),
+    # (stream A3) A setting's history row in the workspace, as a save puts it since 8.00.00: kept.
+    'engineering_settings_history_pk': lambda w: _put(w, 'agents', {
+        'pk': engineering_settings_history_pk(SCOPE, 'engineering'), 'sk': 'LOG#2026-11-28T09:00:00#fam',
+        'hard_cap': True, 'by': 'fam', 'at': '2026-11-28T09:00:00'}),
     # A member's assist outside a project (7.29.00): its row expires a day after it starts (TTL).
     'owner_pk': None,
     # A conversation owner's row, and a conversation and its Stop marker in that owner's partition, as the writers

@@ -143,7 +143,7 @@ def test_a_promoted_versions_source_connection_is_never_answered(lambda_context:
     env.skills.promote_version(WS, 'fixer', SkillRef(CONN, 1), content(INSTRUCTIONS + '\nCheck the tests.'),
                                by=PERSON, reason=Reason(comment='What a connection taught, in general terms.'),
                                base=SkillRef(SHARED, 1))
-    log = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#SKILL##fixer'},
+    log = env.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#{WS}#AUDIT#engineering#skill##fixer'},
                                                     'sk': {'S': 'LOG#000002#promoted_from'}})
     assert log['Item']['source_connection']['S'] == CONN   # (it is recorded, for an administrator's own read)
     answers = [_call(lambda_context, 'GET', path)[1] for path in (SKILLS, HISTORY, f'{HISTORY}/2')]

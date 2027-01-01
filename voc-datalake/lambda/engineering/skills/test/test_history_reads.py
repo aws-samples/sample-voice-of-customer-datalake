@@ -73,9 +73,12 @@ def test_the_events_of_a_range_off_its_bounds_are_refused(store: SkillStore, low
 
 @dataclass
 class Unfiltered:
-    """A table that ignores the FilterExpression and answers every log row, a promoted version's source included."""
+    """A table that ignores the FilterExpression and answers every log row, a promoted version's source included (in
+    the log rows' audit partition; the scope's own holds none)."""
 
-    def query(self, **_: Any) -> dict[str, Any]:
+    def query(self, **request: Any) -> dict[str, Any]:
+        if '#AUDIT#' not in request['ExpressionAttributeValues'][':pk']['S']:
+            return {'Items': []}
         row = {'version': {'N': '2'}, 'by': {'S': 'admin-sub-1'}, 'at': {'S': '2026-11-12T09:30:00+00:00'}}
         return {'Items': [{**row, 'event': {'S': 'accepted'}},
                           {**row, 'event': {'S': 'promoted_from'}, 'source_connection': {'S': 'conn-harbor'}},
@@ -92,5 +95,8 @@ def test_a_pages_events_are_followed_past_a_short_answer(store: SkillStore) -> N
     events = SkillStore(paging, TABLE).events(WS, SHARED, 'fixer', 1, 3)
     assert [(e.version, e.event, e.comment) for e in events] == [
         (1, 'accepted', ''), (2, 'rejected', 'Not rule 0.'), (3, 'rejected', 'Not rule 1.')]
-    # (one row a page, each next page asked from where the last one stopped, until DynamoDB has no more)
-    assert [len(paging.queries), 'ExclusiveStartKey' in paging.queries[1]] == [4, True]
+    # (one row a page, each next page asked from where the last one stopped, until DynamoDB has no more: the log
+    # rows' audit partition, then the scope's own, the log rows written before 8.00.00: none here)
+    partitions = [query['ExpressionAttributeValues'][':pk']['S'] for query in paging.queries]
+    assert partitions == [f'WS#{WS}#AUDIT#engineering#skill##fixer'] * 3 + [f'WS#{WS}#SKILL##fixer']
+    assert 'ExclusiveStartKey' in paging.queries[1]

@@ -1,6 +1,7 @@
 """voc-workspace-export's ``agents_workflows`` entity and the engineering agents' settings of a workspace (3g3-c,
 slice c1): its hard cap's row and the setup guide's progress, each with its history, with their listed fields only;
-never another workspace's or the deployment's."""
+never another workspace's or the deployment's. The history since 8.00.00 (stream A3) is in each setting's audit
+partition, ``WS#{ws}#AUDIT#engineering#settings#…``; the rows written before it in the setting's own, both exported."""
 from __future__ import annotations
 
 import json
@@ -14,7 +15,7 @@ from jobs.workspace_export import agents, handler
 from jobs.workspace_export.test.conftest import OTHER, WS, World, seed
 from jobs.workspace_export.test.test_agents import _rows
 from shared.agents_engineering_setup_routes import save_setup
-from shared.ws_repo import WorkspaceScope, engineering_settings_pk
+from shared.ws_repo import WorkspaceScope, engineering_settings_history_pk, engineering_settings_pk
 
 AT = datetime(2026, 12, 4, 15, tzinfo=UTC)
 
@@ -30,8 +31,9 @@ def test_the_workspaces_engineering_settings_are_exported_with_their_listed_fiel
                              ExpressionAttributeValues={':x': 'not listed'})
     rows, manifest = _rows(world)
     by_kind = sorted((row['pk'].split('#', 2)[2], row['sk'].split('#')[0]) for row in rows)
-    assert by_kind == [('SETTINGS#engineering', 'HARD_CAP'), ('SETTINGS#engineering', 'LOG'),
-                       ('SETTINGS#engineering_setup', 'LOG'), ('SETTINGS#engineering_setup', 'config')]
+    assert by_kind == [('AUDIT#engineering#settings#engineering', 'LOG'),
+                       ('AUDIT#engineering#settings#engineering_setup', 'LOG'), ('SETTINGS#engineering', 'HARD_CAP'),
+                       ('SETTINGS#engineering_setup', 'config')]
     cap = next(row for row in rows if row['sk'] == 'HARD_CAP')
     assert (cap['hard_cap'], cap['updated_by']) == (True, 'ours')
     assert set(cap) <= set(agents.HARD_CAP_FIELDS)
@@ -56,9 +58,26 @@ def test_a_hand_over_anywhere_exports_each_setting_row_once(world: World, checks
     save_setup(world.agents, revision=0, steps={'triage': 'done'}, intro=None, by='ours', at=AT, workspace=scope)
     rows, manifest = _rows(world, checks)
     cap, setup = engineering_settings_pk(scope, 'engineering'), engineering_settings_pk(scope, 'engineering_setup')
+    cap_log = engineering_settings_history_pk(scope, 'engineering')
+    setup_log = engineering_settings_history_pk(scope, 'engineering_setup')
     assert sorted((row['pk'], row['sk'].split('#')[0]) for row in rows) == sorted([
-        (cap, 'HARD_CAP'), (cap, 'LOG'), (cap, 'LOG'), (setup, 'config'), (setup, 'LOG')])
+        (cap, 'HARD_CAP'), (cap_log, 'LOG'), (cap_log, 'LOG'), (setup, 'config'), (setup_log, 'LOG')])
     assert manifest['entities']['agents_workflows']['count'] == 5
+
+
+def test_the_history_written_before_the_audit_partition_and_since_are_both_exported(world: World) -> None:
+    """(8.00.00, stream A3) A setting's history rows written before the release stay in its partition and are
+    exported as before; a save's since is in its audit partition, exported too, with the listed fields only."""
+    seed(world)
+    scope = WorkspaceScope(WS)
+    save_hard_cap(world.agents, on=True, by='ours', at=AT, workspace=scope)
+    old_pk = engineering_settings_pk(scope, 'engineering')
+    world.agents.put_item(Item={'pk': old_pk, 'sk': 'LOG#2026-11-01T09:00:00+00:00#0a0b0c0d', 'hard_cap': False,
+                                'by': 'earlier', 'at': '2026-11-01T09:00:00+00:00', 'later_field': 'not listed'})
+    rows, _manifest = _rows(world)
+    logs = sorted((row['pk'], row['by']) for row in rows if row['sk'].startswith('LOG#'))
+    assert logs == sorted([(old_pk, 'earlier'), (engineering_settings_history_pk(scope, 'engineering'), 'ours')])
+    assert all(set(row) <= set(agents.SETTINGS_LOG_FIELDS) for row in rows if row['sk'].startswith('LOG#'))
 
 
 def test_the_workspaces_kiro_key_rows_are_never_exported(world: World) -> None:
@@ -107,7 +126,7 @@ def test_the_roles_models_and_the_fable_switch_are_exported_for_the_catalogs_rol
 
 
 @pytest.mark.parametrize('cursor', [
-    {'todo': ['ENGINEERING#engineering'], 'part': 4}, {'todo': ['ENGINEERING#categories'], 'part': 0},
+    {'todo': ['ENGINEERING#engineering'], 'part': 5}, {'todo': ['ENGINEERING#categories'], 'part': 0},
 ], ids=['a-part-past-the-settings-kinds', 'another-setting'])
 def test_a_malformed_carried_cursor_on_a_setting_fails_the_job_as_malformed(cursor: dict) -> None:
     with pytest.raises(ValueError, match='agents'):

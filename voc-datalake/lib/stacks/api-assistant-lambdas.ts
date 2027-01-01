@@ -7,6 +7,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as path from 'path';
+import type { IConstruct } from 'constructs';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantClaudeModels, grantClaudeModelsToFunction } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
@@ -79,6 +80,14 @@ const CONVERSANTS_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#CONVERSANTS`;
 /** The Agents API role's customer-managed policy in VocCoreStack (8.00.00, api-core-policies.ts): the run workspace's
  *  reads and the readiness checks' grants. */
 export const AGENTS_ENGINEERING_POLICY_ID = 'AgentsApiEngineeringPolicy';
+/** (8.00.00, stream A3) The Agents API role's VocCoreStack policy holding its writes of voc-engineering (a person's
+ *  decisions on skills, cards, knowledge, the agents' memory, benchmark cases and run requests) and the skills' and
+ *  cards' history rows' put in their audit partitions: the audit-row guard names it a writer of those partitions and
+ *  puts its Denies in it, so the role's inline policy, at its 70% size check, holds no voc-engineering write. */
+export const AGENTS_ENGINEERING_WRITES_POLICY_ID = 'AgentsApiEngineeringWritesPolicy';
+/** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
+ *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`). */
+export const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card'] as const;
 /** (8.00.00, G139) The Agents API role's VocCoreStack policy holding its write audit put (lib/utils/write-audit-grants.ts),
  *  on every build. */
 export const AGENTS_WRITE_AUDIT_POLICY_ID = 'AgentsApiWriteAuditPolicy';
@@ -120,6 +129,11 @@ export interface AssistantLambdas {
   webSearch: { gatewayUrl: string; gatewayArn: string; toolName: string } | undefined;
 }
 
+/** (8.00.00, stream A3) The skills' and cards' history partitions under each scope an engineering grant names. */
+export function engineeringHistoryPartitions(scope: IConstruct): string[] {
+  return ENGINEERING_HISTORY_FAMILIES.flatMap((family) => engineeringFamilyPartitions(scope, family));
+}
+
 /**
  * With the engineering agents, the agents API's reads of an engineering run (`/agents/engineering/<run_id>/…`,
  * lambda/engineering/views.py): GetItem and Query on voc-engineering (a run's rows, and the spend ledger's month
@@ -146,6 +160,12 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   if (!engineeringTable || !engineeringWorkspaceBucket) {
     throw new Error('engineeringAgents needs VocCoreStack\'s voc-engineering table and voc-eng-workspace bucket');
   }
+  // (8.00.00, stream A3) Every write of voc-engineering below is in a VocCoreStack policy of its own (api-core-policies.ts):
+  // the audit-row guard names it the writer of the skills' and cards' history partitions, so its Denies are its own and
+  // the role's inline policy, at its 70% size check, writes no voc-engineering row.
+  const writes = corePolicyFor(ctx, role, AGENTS_ENGINEERING_WRITES_POLICY_ID,
+    'The Agents API\'s writes of the engineering table: a person\'s decisions on skills, cards, knowledge packs, '
+      + 'tenets, the agents\' memory, benchmark cases and run requests, and the skills\' and cards\' history rows');
   // An administrator's actions on a skill version (7.08.00, lambda/engineering/skills/actions.py through the skills
   // store): accept, reject, roll back, record a benchmark. Exactly what the store's writes use, on the skills'
   // partitions only: UpdateItem (a version's status, the HEAD's current version and its counter's ADD), PutItem (a
@@ -153,7 +173,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   // authorised by its items' own actions. No delete. The key through DynamoDB is AgentsTablesKey's. Since 7.52.00
   // also the Registry's cards made from a skill (lambda/engineering/registry/cards.py: a card's HEAD, its create-only
   // version and log rows and its listing row, `WS#<ws>#AGENTCARD#<id>` and `…#AGENTCARD#_list`), the same actions.
-  role.addToPolicy(new iam.PolicyStatement({
+  writes.addStatements(new iam.PolicyStatement({
     sid: 'SkillDecisions',
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:ConditionCheckItem'],
     resources: [engineeringTable.tableArn],
@@ -164,17 +184,26 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
+  // (8.00.00, stream A3) Their history rows (accepted, rejected, rolled back, benchmarked, promoted from; a card's
+  // created), create-only in their own audit partitions, in the decision's transaction: PutItem alone.
+  writes.addStatements(new iam.PolicyStatement({
+    sid: 'SkillAndCardHistory', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringHistoryPartitions(role) },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
   // (8.00.00, G251) A connection's own benchmark cases (lambda/engineering/benchmark/connection_cases.py): each new
   // version and its HEAD, create-only or held to the version the screen showed, in one transaction; PutItem alone, no
   // update or delete (a retirement is a version of its own).
-  role.addToPolicy(new iam.PolicyStatement({
+  writes.addStatements(new iam.PolicyStatement({
     sid: 'BenchmarkCaseWrites', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringFamilyPartitions(role, 'BENCH') },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
-  grantKnowledgeDecisions(ctx, role);
+  grantKnowledgeDecisions(ctx, writes);
   // A person's go on a run goes through the board's function (engineering/board/api.py person_request), invoked
   // directly: its own role writes it (7.58.00: the one board action a person takes; it publishes nothing). This role
   // writes no row of the table. The agent roles may invoke the board only through its function URL
@@ -183,7 +212,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   // The run requests (7.53.00, lambda/engineering/run_requests.py): a local assistant's request for a Run now over MCP
   // (a create-only PutItem) and an administrator's confirm or decline of it and what came of it (a conditional
   // UpdateItem), on their one partition only. No delete; the Query that lists them is the table read above.
-  role.addToPolicy(new iam.PolicyStatement({
+  writes.addStatements(new iam.PolicyStatement({
     sid: 'RunRequests',
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
@@ -247,7 +276,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   const approverNames = grantApproverNames(corePolicy, ctx.props.userPool);
   // A person's curation: the agents' memory, a knowledge pack's edit, the Learn pass's setting (8.00.00, G204,
   // api-engineering-curation.ts).
-  const curation = grantEngineeringCuration(role, corePolicy, engineeringTable, engineeringWorkspaceBucket);
+  const curation = grantEngineeringCuration(role, writes, corePolicy, engineeringTable, engineeringWorkspaceBucket);
   return {
     ...readiness,
     ...prdCheck,
@@ -278,17 +307,17 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
  * of a version's status and its counter), on the repositories' partitions only (`WS#<scope>#REPO#*` under each scope a
  * grant names, core-buckets.ts `engineeringGrantScopesOf`; never the agent memory's `WS#<scope>#AMEM#REPO#*`, by
  * `dynamodb:LeadingKeys`, as the skills' decisions are). No delete, no ConditionCheckItem (none is used). The key
- * through DynamoDB is AgentsTablesKey's. Inline: a write of voc-engineering, which the audit-row guard covers.
+ * through DynamoDB is AgentsTablesKey's. In the role's engineering writes' VocCoreStack policy (8.00.00, stream A3).
  */
-function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
+function grantKnowledgeDecisions(ctx: ApiStackContext, writes: iam.ManagedPolicy): void {
   const { engineeringTable } = ctx.props;
   if (!engineeringTable) return;
-  role.addToPolicy(new iam.PolicyStatement({
+  writes.addStatements(new iam.PolicyStatement({
     sid: 'KnowledgeDecisions',
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(role, (keys) => keys.repoPartitions) },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': engineeringKeysOf(writes, (keys) => keys.repoPartitions) },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));

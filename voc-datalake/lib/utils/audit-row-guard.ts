@@ -20,7 +20,9 @@
  * too, `WS#{ws}#AUDIT#…` (voc-projects' `WS#{ws}#AUDIT#product_context`, a product proposal accept's, written by the
  * projects API inside the accept's transaction). Since 8.00.00 voc-agents too (the engineering audit and the
  * repository connections' audit, written by the agents API: decision #14, stream A2), and voc-engineering's `WS#default#AUDIT#…` (the broker's host writes' audit under the
- * deployment's engineering scope: decision #9). Every role that can write in one of those tables gets, on it, an
+ * deployment's engineering scope: decision #9), and since stream A3 the engineering settings' history in voc-agents and
+ * the skills' and Registry cards' history in voc-engineering (`…#AUDIT#engineering#settings#…`, `#skill#…`, `#card#…`,
+ * written by the agents API). Every role that can write in one of those tables gets, on it, an
  * explicit Deny pinned by `dynamodb:LeadingKeys` to `AUDIT#*` and `WS#{one id}#AUDIT#*`:
  *
  *   - a table the role is that table's audit writer for: Deny DeleteItem, UpdateItem and BatchWriteItem (no audit
@@ -87,8 +89,16 @@ const ENGINEERING_SCOPE_AUDIT_PARTITION_PATTERN = `WS#${DEFAULT_ENGINEERING_SCOP
  *  connections' audit, `AUDIT#engineering#connections` and `WS#{ws}#AUDIT#engineering#connections`
  *  (lambda/engineering/connectors/connections.py `audit_partition`). A trailing `*` holds both in one pattern per scope
  *  (it also matches the bare partition): the Agents API's inline policy is at its 70% size check
- *  (api-stack-mcp.test.ts), where two more exact keys would not fit. No other audit partition of voc-agents starts so. */
+ *  (api-stack-mcp.test.ts), where two more exact keys would not fit. Since stream A3 the engineering settings' history
+ *  is under them too (`…#AUDIT#engineering#settings#<which>`, lambda/shared/engineering_settings_rows.py
+ *  `history_partition`): the agents API writes it, with no change here. No other audit partition of voc-agents starts
+ *  so. */
 const ENGINEERING_AUDIT_PARTITIONS = ['AUDIT#engineering*', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering*`];
+/** (8.00.00, stream A3) The skills' and the Registry cards' history partitions under each engineering scope
+ *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`; api-assistant-lambdas.ts
+ *  `SkillAndCardHistory`). */
+const ENGINEERING_HISTORY_PARTITIONS = ['skill', 'card'].flatMap((kind) => [
+  `WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#engineering#${kind}#*`, `WS#${WORKSPACE_ID_PATTERN}#AUDIT#engineering#${kind}#*`]);
 /** The broker's host writes' audit partitions under each engineering scope (engineering-broker.ts `HostWriteAudit`). */
 const HOSTWRITE_AUDIT_PARTITIONS = [`WS#${DEFAULT_ENGINEERING_SCOPE}#AUDIT#hostwrite#*`,
   `WS#${WORKSPACE_ID_PATTERN}#AUDIT#hostwrite#*`];
@@ -301,6 +311,14 @@ const AUDIT_WRITERS: readonly AuditWriterEntry[] = [
   // change's transaction: lambda/engineering/connectors/connections.py `audit_row`, github_apps.py, issues_sync.py);
   // those only.
   { table: 'agentsTable', rolePathSuffix: '/AgentsLambdaRole', partitionKey: ENGINEERING_AUDIT_PARTITIONS },
+  // (8.00.00, stream A3) The agents API's engineering writes' VocCoreStack policy (api-assistant-lambdas.ts
+  // `AGENTS_ENGINEERING_WRITES_POLICY_ID`, which holds every voc-engineering write of the role): a skill version's and a
+  // Registry card's history rows, each put only if new in the decision's transaction, in their own audit partitions
+  // (WS#<scope>#AUDIT#engineering#skill#<connection>#<role>, …#card#<id>), those only; and (the same stream) the
+  // engineering settings' history in voc-agents, AUDIT#engineering#settings#<which> and its workspace form, are under
+  // the agents API's ENGINEERING_AUDIT_PARTITIONS above.
+  { table: 'engineeringTable', rolePathSuffix: '/AgentsApiEngineeringWritesPolicy',
+    partitionKey: ENGINEERING_HISTORY_PARTITIONS },
 ];
 
 const TABLE_KEYS = ['aggregatesTable', 'projectsTable', 'participantsTable', 'featureRequestsTable',

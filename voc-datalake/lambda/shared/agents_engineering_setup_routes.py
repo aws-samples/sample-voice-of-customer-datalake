@@ -11,8 +11,9 @@ first visit's choice (``intro``: ``started`` for "Help me set up", ``skipped`` f
 
 One row per deployment (and, behind the projects seam, per workspace: below) in voc-agents, ``SETTINGS#engineering_setup`` / ``config``, beside the hard cap's
 ``SETTINGS#engineering`` (engineering/settings.py), written the same way: each change also writes a create-only
-history row in the same partition, ``LOG#<at>#<n>`` (D1, D4: who, when, what changed), in the same transaction, so
-the state and its history never drift. A PUT names the ``revision`` it was made from and changes only the steps it
+history row, ``LOG#<at>#<n>`` (D1, D4: who, when, what changed), in the same transaction, so the state and its history
+never drift; since 8.00.00 (stream A3) in the setting's audit partition (shared/engineering_settings_rows.py
+``history_put``), before it in the same partition. A PUT names the ``revision`` it was made from and changes only the steps it
 names; a revision that moved since answers 409, so two administrators never overwrite each other unseen.
 
 Administrators only, acting for themselves (403 for anyone else, a delegated credential included); 404 while the
@@ -26,7 +27,6 @@ Kept in ``shared/`` because an API bundle ships ``api/<handler>.py`` and ``share
 """
 from __future__ import annotations
 
-import secrets
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -40,7 +40,7 @@ from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.dynamo_values import text_or_none as _text
 from shared.engineering_agents import require_engineering_on as _engineering_on
 from shared.engineering_gate import require_engineering_admin
-from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
+from shared.engineering_settings_rows import history_put, read_setting, setting_key, transact_setting
 from shared.engineering_workspace import engineering_scope
 from shared.exceptions import (
     ConflictError,
@@ -158,9 +158,8 @@ def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: st
                                              'updated_at = :at, updated_by = :by'),
                         'ConditionExpression': condition['ConditionExpression'],
                         'ExpressionAttributeValues': values}},
-            {'Put': {'Item': {'pk': key['pk'], 'sk': f'LOG#{when}#{secrets.token_hex(4)}', **change,
-                              'revision': following, 'by': name, 'at': when},
-                     'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
+            history_put('engineering_setup', workspace, when, {**change, 'revision': following, 'by': name,
+                                                               'at': when}),
         ], which='engineering_setup', workspace=workspace, at=when)
     except ClientError as exc:
         if is_conditional_check_failure(exc) or cancelled_by_condition(exc):

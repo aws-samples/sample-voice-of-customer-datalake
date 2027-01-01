@@ -36,6 +36,10 @@ const ENGINEERING_AUDIT_CONDITION = { 'ForAnyValue:StringLike': { 'dynamodb:Lead
 /** (8.00.00, decision #14 and stream A2) What the Agents API may put in voc-agents: the engineering audit and the
  *  repository connections' audit under it, the deployment's and one workspace id's. */
 const AGENTS_API_AUDIT_PUTS = ['AUDIT#engineering*', `WS#ws_${'?'.repeat(26)}#AUDIT#engineering*`];
+/** (8.00.00, stream A3) What the Agents API's engineering writes policy may put in voc-engineering: the skills' and the
+ *  Registry cards' history, under the deployment's engineering scope and one workspace id's. */
+const ENGINEERING_HISTORY_PUTS = ['skill', 'card'].flatMap((kind) => [`WS#default#AUDIT#engineering#${kind}#*`,
+  `WS#ws_${'?'.repeat(26)}#AUDIT#engineering#${kind}#*`]);
 /** A put Deny's limit on `table`: every audit partition but the `keys` patterns the role writes. */
 function heldToPatterns(table: string, keys: string[]) {
   return { tables: [table], condition: { ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': keys } } };
@@ -86,6 +90,38 @@ describe('the repository connections\' audit partition (8.00.00, stream A2)', ()
     }
     expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
       .some((p) => globMatches(p, 'CONNECTIONS#default'))).toBe(false);
+  });
+});
+
+describe('the engineering settings\', skills\' and cards\' history partitions (8.00.00, stream A3)', () => {
+  // lambda/shared/engineering_settings_rows.py history_partition, engineering/skills/store.py and
+  // engineering/registry/cards.py _log_pk (pinned on the Python side by shared/test/
+  // test_engineering_settings_history_partition.py and engineering/skills/test/test_log_audit_partition.py).
+  const ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  const settings = ['AUDIT#engineering#settings#engineering', `WS#${ws}#AUDIT#engineering#settings#engineering_setup`];
+  const history = ['WS#default#AUDIT#engineering#skill##fixer', `WS#${ws}#AUDIT#engineering#skill#conn-1#fixer`,
+    'WS#default#AUDIT#engineering#card#fixer-python', `WS#${ws}#AUDIT#engineering#card#fixer-python`];
+
+  it('the settings\' history is an audit key of voc-agents the Agents API may put, as the engineering audit', () => {
+    for (const key of settings) {
+      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+    }
+    for (const other of ['SETTINGS#engineering', `WS#${ws}#SETTINGS#engineering_setup`]) {
+      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, other))).toBe(false);
+    }
+  });
+
+  it('the skills\' and cards\' history are audit keys of voc-engineering the Agents API\'s writes policy may put', () => {
+    for (const key of history) {
+      expect(ENGINEERING_AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+        .some((p) => globMatches(p, key))).toBe(true);
+      expect(ENGINEERING_HISTORY_PUTS.some((p) => globMatches(p, key))).toBe(true);
+    }
+    for (const other of ['WS#default#SKILL##fixer', `WS#${ws}#AGENTCARD#fixer-python`,
+      'WS#default#AUDIT#hostwrite#WRITES#x', `WS#${ws}#AUDIT#engineering`]) {
+      expect(ENGINEERING_HISTORY_PUTS.some((p) => globMatches(p, other))).toBe(false);
+    }
   });
 });
 
@@ -626,15 +662,17 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
   });
 
   it('only voc-retention (its role, with its engineering policy) may put an audit row there, only the erasure\'s two, '
-    + 'the settings API only a lift and the broker only a host write\'s (8.00.00)', () => {
+    + 'the settings API only a lift, the broker only a host write\'s and the Agents API\'s engineering writes policy '
+    + 'only a skill\'s or card\'s history (8.00.00)', () => {
     // Its engineering policy (which since 8.00.00, G70, holds the knowledge packs' updates too) updates voc-engineering:
     // named a writer of the role's two partitions, never a Deny of the role's own puts (a Deny in any policy of the role
     // would cancel them). The role's alone, it is judged with the role (its Denies are the role's).
     const SETTINGS = 'VocApiStack/SettingsLambdaRole';
     const BROKER = 'VocProcessingStack/EngineeringBrokerRole';
+    const AGENTS_WRITES = 'VocCoreStack/AgentsApiEngineeringWritesPolicy';
     const mayPut = holders.filter(([, statements]) => !statements.some((s) => s.Sid === AUDIT_DENY_WRITE_SID
       && onEngineering(s))).map(([role]) => role).sort(byCodeUnit);
-    expect(mayPut).toStrictEqual([BROKER, RETENTION, SETTINGS].sort(byCodeUnit));
+    expect(mayPut).toStrictEqual([AGENTS_WRITES, BROKER, RETENTION, SETTINGS].sort(byCodeUnit));
     const own = (holder: string) => (engineering.get(holder) ?? [])
       .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
     for (const holder of [RETENTION]) {
@@ -646,5 +684,15 @@ describe('audit rows in voc-engineering, with the engineering agents (the defaul
     // (8.00.00, the owner's decision #9) the broker: its host writes' audit partitions alone, under each scope
     expect(own(BROKER)?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
       'dynamodb:LeadingKeys': ['WS#default#AUDIT#hostwrite#*', `WS#ws_${'?'.repeat(26)}#AUDIT#hostwrite#*`] } });
+  });
+
+  it('holds the Agents API\'s engineering writes policy to the skills\' and cards\' history partitions, and its role\'s '
+    + 'inline policy writes no voc-engineering row (8.00.00, stream A3)', () => {
+    const own = (engineering.get('VocCoreStack/AgentsApiEngineeringWritesPolicy') ?? [])
+      .find((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID) && onEngineering(s));
+    expect(own?.Condition).toStrictEqual({ ...ENGINEERING_AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ENGINEERING_HISTORY_PUTS } });
+    // (so no Deny there cancels that policy's puts)
+    expect(writesEngineering(engineering.get('VocApiStack/AgentsLambdaRole') ?? [])).toBe(false);
   });
 }, SYNTH_TIMEOUT_MS);

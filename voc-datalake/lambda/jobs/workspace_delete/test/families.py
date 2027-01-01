@@ -175,6 +175,12 @@ FAMILIES: Final = {
     'engineering_audit_pk': ("KEPT: voc-agents WS#{ws}#AUDIT#engineering audit rows of the engineering writes hold "
                              "ids, the actor's id, the kind and the time only, for good, as the deployment's "
                              'AUDIT#engineering rows do (TENETS.md D4)'),
+    # (8.00.00, stream A3) Its engineering settings' history written since, in an audit partition of its own
+    # (WS#{ws}#AUDIT#engineering#settings#{which}, shared/ws_repo.py engineering_settings_history_pk), which the
+    # audit-row guard covers and no registry lists; the history written before it goes with the settings partition.
+    'engineering_settings_history_pk': ('KEPT: voc-agents WS#{ws}#AUDIT#engineering#settings#{which} history rows of '
+                                        'the engineering settings (what changed, who and when), for good, as every '
+                                        'audit partition of a workspace (TENETS.md D4)'),
     # A member's assists outside a project in voc-jobs (7.29.00, shared/assist_jobs.py owner_pk; no route writes one
     # yet): their rows hold the assist's input and answer for a day.
     'owner_pk': ('TTL: voc-jobs WS#{ws}#ASSIST#{sub} assist rows expire a day after they start (ASSIST_JOB_TTL); '

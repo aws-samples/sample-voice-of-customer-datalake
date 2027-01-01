@@ -193,10 +193,12 @@ KEPT: Final = {
                    'the slug guard: it routes nothing to a workspace that is not active',
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
     'engineering_audit': ("WS#{ws}#AUDIT#… in voc-engineering (its engineering agents' host writes' audit: the agent, "
-                          'the operation, its target and when, never a body), for good'),
+                          "the operation, its target and when, never a body; since 8.00.00 its skills' and Registry "
+                          "cards' history, WS#{ws}#AUDIT#engineering#skill#… and #card#…), for good"),
     'agents_audit': ("WS#{ws}#AUDIT#engineering in voc-agents (its engineering writes' audit) and, since 8.00.00, "
                      "WS#{ws}#AUDIT#engineering#connections (its repository connections' audit: who changed what and "
-                     'when, never a credential), for good'),
+                     'when, never a credential) and WS#{ws}#AUDIT#engineering#settings#… (its engineering settings\' '
+                     'history), for good'),
     'mcp_audit': 'MCPAUDIT#{{token id}} in voc-jobs, each deleted MCP token\'s or grant\'s audit trail (tool, time, '
                  'project, outcome; never an argument), for good',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',

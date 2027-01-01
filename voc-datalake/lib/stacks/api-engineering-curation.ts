@@ -2,7 +2,8 @@
  * The Agents API's grants for a person's curation of the engineering agents (8.00.00, G204), with the engineering
  * agents only, beside its other engineering grants (api-assistant-lambdas.ts `engineeringReads`):
  *
- * - `AgentMemoryDecisions` (inline: a write of voc-engineering, which the audit-row guard covers): PutItem and UpdateItem
+ * - `AgentMemoryDecisions` (in the role's engineering writes' VocCoreStack policy since 8.00.00, stream A3:
+ *   api-assistant-lambdas.ts `AGENTS_ENGINEERING_WRITES_POLICY_ID`): PutItem and UpdateItem
  *   on the agent memory's partitions only (`WS#<ws>#AMEM#*`, by `dynamodb:LeadingKeys`), what
  *   lambda/engineering/agent_memory/store.py's transactions use for an administrator's write, approval, edit, forget and
  *   restore (a create-only version or log row, the memory's row held to its revision) and the administrator's own
@@ -31,9 +32,9 @@ export function agentMemoryPartitions(scope: Construct): string[] {
   return engineeringKeysOf(scope, (keys) => `WS#${keys.workspace}#AMEM#*`);
 }
 
-export function grantEngineeringCuration(role: iam.Role, policy: iam.ManagedPolicy, table: dynamodb.ITable,
-  bucket: s3.IBucket): Record<string, string> {
-  role.addToPolicy(new iam.PolicyStatement({
+export function grantEngineeringCuration(role: iam.Role, writes: iam.ManagedPolicy, policy: iam.ManagedPolicy,
+  table: dynamodb.ITable, bucket: s3.IBucket): Record<string, string> {
+  writes.addStatements(new iam.PolicyStatement({
     sid: 'AgentMemoryDecisions',
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [table.tableArn],

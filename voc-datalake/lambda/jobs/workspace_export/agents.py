@@ -15,7 +15,10 @@
     (``REVISION_FIELDS``);
   - (3g3-c) the engineering agents' hard cap, ``WS#{ws}#SETTINGS#engineering``: its ``HARD_CAP`` row
     (``HARD_CAP_FIELDS``), and the setup guide's progress, ``WS#{ws}#SETTINGS#engineering_setup``: its ``config`` row
-    (``SETUP_FIELDS``), each with its history, ``LOG#`` (``SETTINGS_LOG_FIELDS``); since 8.00.00 (W7d) in the same
+    (``SETUP_FIELDS``), each with its history, ``LOG#`` (``SETTINGS_LOG_FIELDS``: the rows written before 8.00.00 in
+    that partition, and since stream A3's those in the setting's audit partition,
+    ``WS#{ws}#AUDIT#engineering#settings#{which}``, shared/ws_repo.py ``engineering_settings_history_pk``, read last:
+    the one kind read outside its listed partition); since 8.00.00 (W7d) in the same
     partition its roles' model choices, ``ROLE_MODELS`` (engineering/settings.py: an attribute per role that has one,
     ``model:<role>`` with ``at:<role>`` and ``by:<role>``, kept only for the catalog's roles, ``ROLE_MODEL_FIELDS``),
     and its judgement seats' Fable switch, ``JUDGEMENT_FABLE`` (``FABLE_FIELDS``). Never its Kiro key's state, its
@@ -61,6 +64,7 @@ from shared.ws_repo import (
     agent_pk,
     agent_registry_pk,
     agent_run_pk,
+    engineering_settings_history_pk,
     engineering_settings_pk,
     workflow_pk,
 )
@@ -128,6 +132,9 @@ _HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
 #: put by its own seeding or copied by the move into default from the deployment's ``AGENTSEED…``): whether a seed ran,
 #: nothing a person made, so each is skipped silently (never counted as a row of another shape).
 SEED_SK_PREFIX: Final = WORKSPACE_SEED_SK_PREFIX
+#: (8.00.00, stream A3) A setting's history written since, in its audit partition: its entry's last kind (after the
+#: others, so a cursor carried across the release keeps naming the kind it named), read there (``_partition``).
+_AUDIT_HISTORY: Final = (_HISTORY, SETTINGS_LOG_FIELDS)
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
 _KINDS: Final[Mapping[str, _Kinds]] = {
     'AGENT': ((sort_key('#sk = :sk', {':sk': 'META'}), AGENT_FIELDS),
@@ -142,9 +149,10 @@ _KINDS: Final[Mapping[str, _Kinds]] = {
     'ENGINEERING#engineering': ((sort_key('#sk = :sk', {':sk': 'HARD_CAP'}), HARD_CAP_FIELDS),
                              (_HISTORY, SETTINGS_LOG_FIELDS),
                              (sort_key('#sk = :sk', {':sk': 'ROLE_MODELS'}), ROLE_MODEL_FIELDS),
-                             (sort_key('#sk = :sk', {':sk': 'JUDGEMENT_FABLE'}), FABLE_FIELDS)),
+                             (sort_key('#sk = :sk', {':sk': 'JUDGEMENT_FABLE'}), FABLE_FIELDS),
+                             _AUDIT_HISTORY),
     'ENGINEERING#engineering_setup': ((sort_key('#sk = :sk', {':sk': 'config'}), SETUP_FIELDS),
-                                   (_HISTORY, SETTINGS_LOG_FIELDS)),
+                                   (_HISTORY, SETTINGS_LOG_FIELDS), _AUDIT_HISTORY),
 }
 #: A registry row this release lists (its ``sk``): an agent's, a workflow's or (W6c) a run's journal, by the ids' own
 #: shapes (shared/agent_ids.py, which the layer checks before it builds their keys), so the two cannot drift apart; or
@@ -167,8 +175,11 @@ def _row_kinds(kind: str, row_id: str) -> _Kinds:
     return _KINDS[f'{kind}#{row_id}' if kind == 'ENGINEERING' else kind]
 
 
-def _partition(scope: WorkspaceScope, kind: str, row_id: str) -> str:
-    """The partition a listed entry names, built by the workspace layer's own builders."""
+def _partition(scope: WorkspaceScope, kind: str, row_id: str, part: int) -> str:
+    """The partition a listed entry's row kind ``part`` is read in, built by the workspace layer's own builders: the
+    entry's own, but a setting's last kind, its audit partition (stream A3)."""
+    if kind == 'ENGINEERING' and part == len(_row_kinds(kind, row_id)) - 1:
+        return engineering_settings_history_pk(scope, row_id)
     if kind == 'AGENT':
         return agent_pk(scope, row_id)
     if kind == 'WORKFLOW':
@@ -206,9 +217,9 @@ class AgentsSource:
         if not todo:
             return self._registry_page(cursor)
         kind, row_id = _entry(todo[0])
-        partition = _partition(self.scope, kind, row_id)
         kinds = _row_kinds(kind, row_id)
         part = int(cursor.get('part') or 0)
+        partition = _partition(self.scope, kind, row_id, part)
         condition, fields = kinds[part]
         page = self._agents.query('pk', partition, ConsistentRead=True, **condition, **start(cursor.get('start')))
         return listed_kind_page(page, fields, here, todo, part, len(kinds))

@@ -36,7 +36,8 @@ env = pytest.fixture(engineering_agents, name='env')
 
 
 def _history(env: AgentsEnv) -> list[dict[str, Any]]:
-    found = env.agents.query(KeyConditionExpression=Key('pk').eq(setup.SETUP_KEY['pk']) & Key('sk').begins_with('LOG#'))
+    found = env.agents.query(KeyConditionExpression=Key('pk').eq('AUDIT#engineering#settings#engineering_setup')
+                              & Key('sk').begins_with('LOG#'))
     return found['Items']
 
 
