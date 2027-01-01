@@ -622,7 +622,9 @@ def _stop_from_start(run_id: str, actor: str, mode: str, *, note: str = '') -> r
     run, mode = _stopping_run(run_id, mode)
     if run is None:
         return _ended_as_it_is(run_id, mode)
-    if note and run.status not in ENDED:   # (a Stop retried on its stopped run has its note already)
+    # (a Stop retried on its stopped run, or while its agents save, REVIEW-3 engineering-01, has its note already; a
+    # Stop now after a Stop is a signal of its own, with its own note)
+    if note and run.status not in ENDED and not (run.stop_requested_at and run.stop_mode == mode):
         _record_stop_note(run_id, actor, mode, note)
     sessions = _session_store()
     saving = run_stop.saving_agents(sessions.of_run(run_id))

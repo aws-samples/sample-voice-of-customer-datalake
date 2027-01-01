@@ -283,6 +283,20 @@ def test_a_stop_with_a_note_records_why_on_a_runlog_row_of_its_own(wired: Any, m
         signal, ADMIN, False, 'The issue was closed')
 
 
+def test_a_stop_retried_while_its_agents_save_writes_its_note_once(wired: Any, monkeypatch: pytest.MonkeyPatch):
+    """(REVIEW-3 engineering-01) A Shut down is safe to send again while the run is ``stopping``: each retry added
+    another note row. A Stop now sent after it is a signal of its own and keeps its note."""
+    assert wired is not None
+    _working_fixer(monkeypatch)
+    _handed_on(monkeypatch)
+    event = {'action': 'stop_run', 'run_id': STUCK, 'actor': ADMIN, 'mode': 'stop', 'note': 'The issue was closed'}
+    assert handler.start_handler(event, None)['status'] == 'stopping'
+    assert handler.start_handler(event, None)['status'] == 'stopping'
+    handler.start_handler({**event, 'mode': 'stop_now', 'note': 'It did not save'}, None)
+    signals = [row['signal'] for row in _rows('RUNLOG#') if row.get('kind') == 'signal']
+    assert sorted(signals) == ['shutdown', 'stop_now']
+
+
 @pytest.mark.parametrize(('event', 'says'), [
     ({'actor': ADMIN, 'mode': 'stop', 'note': 7}, 'note is a string'),
     ({'mode': 'stop'}, 'names the person'),
