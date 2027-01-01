@@ -64,7 +64,7 @@ What each step type means here:
 - ``stop_at_pr``: the flow ends at the pull request, ready for review or a draft as the run's ``META`` says
   (``BoardState.draft_pr``, 7.71.04: its words were always "the draft pull request", which a run's coordinator
   repeated for one ready for review); the broker's dial still decides whether one is opened (and since 8.00.00
-  the run's own, before each committing step: ``dial_steps.py``);
+  the run's own, before each committing step, and a Human-driven run's end says it opened none: ``dial_steps.py``);
   ``end``: the flow ends, at a person when its status is ``needs_human``.
 
 A child run (7.51.00: a person's Resume of an ended run) takes the steps its parent had done as done
@@ -92,7 +92,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from engineering.board.store import COORDINATOR
-from engineering.flow.dial_steps import LEGACY, STOP, gate_commit_refusal, hold
+from engineering.flow.dial_steps import LEGACY, STOP, gate_commit_refusal, hold, pr_end
 from engineering.flow.ledger import FINAL_GO_ROLE
 from engineering.flow.ledger import GATE_RUNNER_ROLE as GATE_RUNNER
 from engineering.runtime.outputs import (
@@ -157,9 +157,6 @@ PLATFORM_READY: Final = {
 PASSED_BEFORE: Final = 'passed without being run by the release this run started on (its record says so)'
 #: (8.00.00) What the run coordinator does at a ready platform step.
 PLATFORM_NEXT: Final = 'post nothing: the platform runs it as you read the flow (read the flow again while it is ready)'
-#: Where a flow's ``stop_at_pr`` ends it, as the run's pull request opens (``BoardState.draft_pr``).
-PR_END: Final = {False: 'the flow ends at the pull request, ready for review',
-                 True: 'the flow ends at the draft pull request'}
 SELF_IMPROVEMENT_STOP: Final = ("the coach's self-improvement step is not run by a flow yet, and the flow has nothing "
                                 'to do without it: a person decides')
 #: What the run coordinator does at a live step of each kind (platform text, shown with the step's settings).
@@ -671,7 +668,7 @@ class _Conductor:
         kinds: dict[str, Callable[[Step], StepState]] = {
             'end': self._end, 'agent': self._agent, 'map': self._map, 'board': self._board, 'quality_gate': self._gate,
             'plan_check': self._plan_check,
-            NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=PR_END[self.board.draft_pr]),
+            NODE_STOP_AT_PR: lambda s: self._state(s, DONE, reason=pr_end(self.board.dial, self.board.draft_pr)),
             'reduce': lambda s: self._state(s, DONE),
             'self_improvement': lambda s: self._passed_or(s, SELF_IMPROVEMENT_STOP),
             **dict.fromkeys(PLATFORM_STEPS, self._platform),

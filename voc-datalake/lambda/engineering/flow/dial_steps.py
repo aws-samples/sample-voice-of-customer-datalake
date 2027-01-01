@@ -37,6 +37,12 @@ HUMAN_DRIVEN_STOP: Final = ('this run works Human-driven: its agents find and pr
 AI_ASSISTED_GO: Final = ("this run works AI-assisted: step {step} commits to the run's branch, so it waits for a "
                          "person's go on it (Give the go, or POST /agents/engineering/<run_id>/go with {{\"step\": "
                          '"{step}"}})')
+#: Where a flow's ``stop_at_pr`` ends it, as the run's pull request opens (``BoardState.draft_pr``).
+PR_END: Final = {False: 'the flow ends at the pull request, ready for review',
+                 True: 'the flow ends at the draft pull request'}
+#: Where it ends a Human-driven run: a person went on without each committing step, so no pull request was opened.
+HUMAN_DRIVEN_PR_END: Final = ('the flow ends without a pull request: this run works Human-driven, so it pushed nothing '
+                              'and opened none; make the change yourself from what the run proposed')
 
 
 def commits(kind: str, params: Mapping[str, Any]) -> bool:
@@ -79,6 +85,14 @@ def gate_commit_refusal(role: str, step: str, dial: str, gos: Collection[str]) -
         return None
     mode = 'Human-driven' if held[0] == STOP else 'AI-assisted'
     return GATE_COMMIT_REFUSED.format(mode=mode, step=step, when=_GATE_COMMIT_WHEN[held[0]])
+
+
+def pr_end(dial: str, draft_pr: bool) -> str:
+    """What a flow's stop at PR says as it ends the run: how its pull request opens (``draft_pr``), or, Human-driven
+    (and a dial the conductor does not know, failing closed as ``hold``), that the run opened none."""
+    if dial in (LEGACY, MODE_AI_DRIVEN, MODE_AI_ASSISTED):
+        return PR_END[draft_pr]
+    return HUMAN_DRIVEN_PR_END
 
 
 def run_dial(meta: Mapping[str, Any] | None) -> str:

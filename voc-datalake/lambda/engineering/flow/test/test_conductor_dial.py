@@ -26,12 +26,15 @@ from engineering.flow.dial_steps import (
     AI_ASSISTED_GO,
     GATE_COMMIT_REFUSED,
     GO,
+    HUMAN_DRIVEN_PR_END,
     HUMAN_DRIVEN_STOP,
     LEGACY,
+    PR_END,
     STOP,
     commits,
     gate_commit_refusal,
     hold,
+    pr_end,
     run_dial,
 )
 from engineering.flow.test.fixtures import TEMPLATES
@@ -111,6 +114,15 @@ def test_human_driven_stops_before_the_commit_and_never_posts_a_committing_task(
     plan = run.plan()
     assert (plan.steps['commit'].status, plan.steps['pr_author'].status) == (PASSED, PASSED)
     assert [task.role for task in run.tasks if task.role in {'committer', 'pr-author'}] == []
+    # ... and its end says no pull request was opened (it used to claim one, "ready for review")
+    assert plan.reason == plan.steps['pr'].reason == HUMAN_DRIVEN_PR_END
+
+
+@pytest.mark.parametrize(('dial', 'draft', 'said'), [
+    (MODE_AI_DRIVEN, False, PR_END[False]), (MODE_AI_ASSISTED, True, PR_END[True]), (LEGACY, False, PR_END[False]),
+    (MODE_HUMAN_DRIVEN, False, HUMAN_DRIVEN_PR_END), ('ai_mostly', True, HUMAN_DRIVEN_PR_END)])
+def test_the_stop_at_pr_names_a_pull_request_only_for_a_run_that_opens_one(dial: str, draft: bool, said: str):
+    assert pr_end(dial, draft) == said
 
 
 def test_ai_assisted_waits_for_one_go_on_each_committing_step_and_runs_each_once_given():
