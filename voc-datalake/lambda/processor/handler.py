@@ -65,9 +65,7 @@ from shared.aws import (
     consistent_item,
     get_bedrock_client,
     get_dynamodb_resource,
-    get_lambda_client,
     get_sqs_client,
-    invoke_lambda_async,
     is_conditional_check_failure,
 )
 from shared.batch import ConcurrentSqsBatchProcessor, batch_lambda_handler
@@ -153,7 +151,7 @@ from shared.pii_check import (
 from shared.pii_llm import ModelCall, enrichment_model_call, model_redacted_message, needs_model
 from shared.pii_recheck import RecheckDeps, marked_update, run_recheck, send_recheck
 from shared.pii_redaction import WITHHELD_TEXT, EntityModelFailed
-from shared.pii_silver_rewrite import SilverRewrite, rewrite_event
+from shared.pii_silver_rewrite import SilverRewrite, send_rewrite
 from shared.processing_logs import MODEL_REFUSED_MESSAGE, PROCESSING_FAILED_MESSAGE, THROTTLED_MESSAGE
 from shared.radar_brands import brand_key
 from shared.radar_routing import BrandLabels
@@ -249,11 +247,13 @@ radar_changed = BatchBump(bump_radar_version)
 PROCESSING_QUEUE_URL = os.environ.get('PROCESSING_QUEUE_URL', '')
 if PROCESSING_QUEUE_URL:
     get_sqs_client()
-# (8.00.00) voc-retention, by name: a recheck that redacts more asks it to redact the Silver versions other changes
-# kept while the item was marked (shared/pii_silver_rewrite.py); its client built here too. Unset (a test), none asked.
-RETENTION_FUNCTION = os.environ.get('RETENTION_FUNCTION', '')
-if RETENTION_FUNCTION:
-    get_lambda_client()
+# (8.00.00) The Silver rewrite queue: a recheck that redacts more asks voc-retention, through it, to redact the Silver
+# versions other changes kept while the item was marked (shared/pii_silver_rewrite.py). The processor sends there
+# alone and may not invoke voc-retention (the 8.00.00 review's cdk-iam-06). Its client is the one above. Unset (a
+# test), none asked.
+PII_SILVER_REWRITE_QUEUE_URL = os.environ.get('PII_SILVER_REWRITE_QUEUE_URL', '')
+if PII_SILVER_REWRITE_QUEUE_URL:
+    get_sqs_client()
 
 
 def _update_in(scope: WorkspaceScope | None, update_kwargs: dict) -> None:
@@ -339,11 +339,11 @@ def _pii_recheck(raw_record: dict, scope: WorkspaceScope | None) -> dict:
             send_recheck(get_sqs_client(), PROCESSING_QUEUE_URL, next_try, scope)
 
     def request_rewrite(rewrite: SilverRewrite) -> None:
-        # A failed invoke raises: this try fails before the update, and SQS retries it.
-        if not RETENTION_FUNCTION:
-            logger.warning('No retention worker configured: the pending window\'s Silver versions are not redacted')
+        # A failed send raises: this try fails before the update, and SQS retries it.
+        if not PII_SILVER_REWRITE_QUEUE_URL:
+            logger.warning('No Silver rewrite queue configured: the pending window\'s Silver versions are not redacted')
             return
-        invoke_lambda_async(RETENTION_FUNCTION, rewrite_event(rewrite, scope))
+        send_rewrite(get_sqs_client(), PII_SILVER_REWRITE_QUEUE_URL, rewrite, scope)
         count_metric('PiiSilverRewriteRequested')
 
     deps = RecheckDeps(ScopedUpdates(scope, feedback_table), keep_version, requeue, PRIMARY_LANGUAGE,

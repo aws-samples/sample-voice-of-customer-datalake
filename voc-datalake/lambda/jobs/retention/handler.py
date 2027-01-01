@@ -32,6 +32,8 @@ engineering agents' transcripts past their lifetime (365 days, ``-c engineeringT
 processor when an item's owed name and address check passes and redacts more: the Silver versions other changes kept
 while the item was marked ``pii_check: pending`` each redacted strictly from its own text (the recheck's strict path:
 Comprehend, and the model for a ``pii_llm`` source), each old version deleted, the record first (silver_redaction.py).
+The processor sends it on the Silver rewrite queue, never by an invoke, and from that queue's delivery (an event of
+``Records``) this worker runs that mode alone, refusing any other (rewrite_queue.py; the 8.00.00 review's cdk-iam-06).
 A run walks its PHASES in order, each paged and time-budgeted:
 
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
@@ -214,6 +216,7 @@ from jobs.retention import (
     radar_walk,
     registries,
     review_backfill,
+    rewrite_queue,
     room_ballots,
     saved_links,
     silver_history,
@@ -1804,14 +1807,22 @@ def _maintenance_alone(mode: object, event: dict[str, Any], context: Any) -> dic
         tables = _tables()
         return board_raw_gone.handle(event, tables, get_s3_client(), RAW_DATA_BUCKET,
                                      board_raw_gone.default_copy(tables.get(members.STORE_MEMBERS)))
-    if mode == silver_redaction.MODE:   # 8.00.00: a passed pii_check's window of Silver versions redacted
-        return silver_redaction.handle(event, get_s3_client(), RAW_DATA_BUCKET, _tables()['aggregates'],
-                                       lambda payload: invoke_lambda_async(context.function_name, payload))
+    if mode == silver_redaction.MODE:   # 8.00.00: a passed pii_check's window of Silver versions redacted (a retry)
+        return _silver_rewrite(event, context)
     return None
+
+
+def _silver_rewrite(event: Mapping[str, Any], context: Any) -> dict:
+    """One try of a Silver rewrite request (silver_redaction.py), its retry re-invoking this worker."""
+    return silver_redaction.handle(event, get_s3_client(), RAW_DATA_BUCKET, _tables()['aggregates'],
+                                   lambda payload: invoke_lambda_async(context.function_name, payload))
 
 
 def handle_event(event: dict[str, Any], context: Any) -> dict:
     """One invocation of either mode (see the module docstring)."""
+    # The Silver rewrite queue's delivery (the processor's requests): the rewrite mode alone, nothing else it names.
+    if rewrite_queue.is_queue_event(event):
+        return rewrite_queue.handle(event, lambda request: _silver_rewrite(request, context))
     mode = event.get('mode') or MODE_RETENTION
     alone = _maintenance_alone(mode, event, context)
     if alone is None:
