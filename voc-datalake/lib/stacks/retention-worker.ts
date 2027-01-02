@@ -307,7 +307,7 @@ const RETENTION_DEPLOYMENT_PARTITIONS = ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*
  * lambda/jobs/retention/test/test_deployment_project_erasure.py records each one against this list). The workspace
  * Query statement has no attribute limit: a workspace's walk reads its rows through the workspace layer.
  */
-const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
+export const DEPLOYMENT_QUERY_ATTRIBUTES = ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
   'created_by_name', 'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes', 's3_raw_key',
   'content_type',
   'status', 's3_extracted_key', 'filename', 'url', 'final_url', 'proposal_id', 'fields', 'questions', 'sources',

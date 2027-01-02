@@ -14,7 +14,7 @@
 import { z } from 'zod';
 import type { CallerClaims } from '../../types.js';
 import { AssistantToolError } from '../errors.js';
-import type { ApiInvoker } from '../internal-api.js';
+import type { ApiCall, ApiInvoker } from '../internal-api.js';
 import { NEW_QUOTE_CHECK_RESOURCE, QUOTE_CHECK_RESOURCE } from '../internal-api.js';
 import { seg } from './common.js';
 
@@ -23,18 +23,21 @@ const answerSchema = z.object({ content: z.string().min(1) }).loose();
 const newAnswerSchema = answerSchema.extend({ project_id: z.string() });
 const UNREADABLE = 'The Projects API returned an unreadable checked text.';
 
+/** One quote-check route (`route`: its path, resource and path parameters) asked about `content`, as `claims`. */
+function postQuoteCheck(invoke: ApiInvoker, claims: CallerClaims, content: string,
+  route: Pick<ApiCall, 'path' | 'resource' | 'pathParameters'>): Promise<unknown> {
+  return invoke({ fn: 'projects', method: 'POST', ...route, body: { content } }, claims);
+}
+
 /** The text `content` would be stored as over document `documentId` of project `projectId`, read as `claims`. */
 export async function checkedDocumentText(
   invoke: ApiInvoker, projectId: string, documentId: string, content: string, claims: CallerClaims,
 ): Promise<string> {
-  const body = await invoke({
-    fn: 'projects',
-    method: 'POST',
+  const body = await postQuoteCheck(invoke, claims, content, {
     path: `/projects/${seg(projectId)}/documents/${seg(documentId)}/quote-check`,
     resource: QUOTE_CHECK_RESOURCE,
     pathParameters: { project_id: projectId, document_id: documentId },
-    body: { content },
-  }, claims);
+  });
   const parsed = answerSchema.safeParse(body);
   if (!parsed.success) throw new AssistantToolError('unavailable', UNREADABLE);
   return parsed.data.content;
@@ -44,14 +47,11 @@ export async function checkedDocumentText(
 export async function checkedNewDocumentText(
   invoke: ApiInvoker, projectId: string, content: string, claims: CallerClaims,
 ): Promise<string> {
-  const body = await invoke({
-    fn: 'projects',
-    method: 'POST',
+  const body = await postQuoteCheck(invoke, claims, content, {
     path: `/projects/${seg(projectId)}/documents/quote-check`,
     resource: NEW_QUOTE_CHECK_RESOURCE,
     pathParameters: { project_id: projectId },
-    body: { content },
-  }, claims);
+  });
   const parsed = newAnswerSchema.safeParse(body);
   if (!parsed.success || parsed.data.project_id !== projectId) throw new AssistantToolError('unavailable', UNREADABLE);
   return parsed.data.content;

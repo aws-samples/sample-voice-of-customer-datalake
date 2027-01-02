@@ -9,7 +9,7 @@ import { IgnoreStrategy } from 'aws-cdk-lib';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { RETENTION_ENGINEERING_FILES } from './retention-worker';
+import { DEPLOYMENT_QUERY_ATTRIBUTES, RETENTION_ENGINEERING_FILES } from './retention-worker';
 import { RETENTION_OWN_EXCLUDES } from './retention-bundle';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
@@ -372,23 +372,29 @@ describe('voc-retention worker', () => {
       // names of who made and changed it).
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PROJECT#*', 'DCOMMENTS#*', 'DOCSHARE#*', 'PROJECT_IDS',
         'DOCSHARE_IDS', 'COMMENT_SERIES_IDS', 'LIBRARY', 'DOCUMENT_VERSIONS#PROJECT#*'] },
-      // (8.00.00, G90) and a thread's text, for the address in it (lambda/shared/erasure_redact.py)
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'author', 'replies', 'status_by', 'text', 'audience',
-        'created_by_name', 'revoked_by', 'revoked', 'project_id', 'owner_email', 'members', 'research_notes',
-        's3_raw_key', 'content_type', 'status', 's3_extracted_key', 'filename', ...PRODUCT_ERASURE_ATTRIBUTES,
-        'deleted_at', 'deletion_started_at',
-        'completed_at', 'release', 'links_found', 'series_found', 'projects_found', 'input_feedback_ids', 'evidence_feedback_ids',
-        'input_feature_request_ids', 'evidence_updates', 'erased_evidence', 'title', 'source', 'tags', 'created_by', 'updated_by',
-        // (8.00.00, G75) a document's derivation, for its board requests (lambda/jobs/retention/lineage.py)
-        'derivation',
-        // (8.00.00, Q5) a document's text, for the reviews it cites (lambda/jobs/retention/lineage_text.py), and (Q7)
-        // a persona's quotes and a persona revision's persona, for the reviews they name (lineage_personas.py)
-        'content', 'analysis', 'quotes', 'persona',
-        // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
-        'copied_from'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': DEPLOYMENT_QUERY_ATTRIBUTES },
       // A Query naming no attribute would pass ForAllValues and read whole rows: SPECIFIC_ATTRIBUTES is required.
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     }));
+    // Exactly these, by the walk that reads each (a new attribute is a wider grant: it is added here too, with why).
+    expect(new Set(DEPLOYMENT_QUERY_ATTRIBUTES)).toStrictEqual(new Set([
+      // (7.498.00) a copied persona's provenance, for its copier (lambda/jobs/retention/person_walks.py).
+      'copied_from',
+      // (8.00.00, Q5) a document's text, for the reviews it cites (lambda/jobs/retention/lineage_text.py), and (Q7)
+      // a persona's quotes and a persona revision's persona, for the reviews they name (lineage_personas.py)
+      'persona', 'quotes', 'analysis', 'content',
+      // (8.00.00, G75) a document's derivation, for its board requests (lambda/jobs/retention/lineage.py)
+      'derivation',
+      // The lineage marks' id lists and mark, and the registries walk's counts.
+      'erased_evidence', 'evidence_updates', 'input_feature_request_ids', 'evidence_feedback_ids', 'input_feedback_ids',
+      'projects_found', 'series_found', 'links_found', 'release', 'completed_at', 'deletion_started_at', 'deleted_at',
+      // (7.62.00) the Documents Library's items' metadata, and the product documents' (PRODUCT_ERASURE_ATTRIBUTES).
+      'updated_by', 'created_by', 'tags', 'source', 'title', ...PRODUCT_ERASURE_ATTRIBUTES, 'filename',
+      's3_extracted_key', 'status', 'content_type', 's3_raw_key',
+      // (8.00.00, G90) the people fields and a thread's text, for the address in them (lambda/shared/erasure_redact.py)
+      'research_notes', 'members', 'owner_email', 'project_id', 'revoked', 'revoked_by', 'created_by_name', 'audience',
+      'text', 'status_by', 'replies', 'author', 'sk', 'pk',
+    ]));
   });
 
   it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two, a workspace\'s Radar version and the Radar and agents person fields (VBF-2)', () => {

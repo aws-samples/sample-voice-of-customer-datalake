@@ -75,6 +75,14 @@ describe('the workspace audit partition (7.106.00)', () => {
   });
 });
 
+/** Whether the guard names `key` an audit key, and whether the Agents API may put it. */
+function guardedAndTheAgentsApis(key: string): { guarded: boolean; agentsApiPuts: boolean } {
+  return {
+    guarded: AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key)),
+    agentsApiPuts: AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key)),
+  };
+}
+
 describe('the repository connections\' audit partition (8.00.00, stream A2)', () => {
   // lambda/engineering/connectors/connections.py audit_partition, under the deployment's scope and a workspace's
   // (pinned on the Python side by lambda/engineering/connectors/test/test_connections_audit_partition.py).
@@ -82,8 +90,7 @@ describe('the repository connections\' audit partition (8.00.00, stream A2)', ()
 
   it('is an audit key the guard names, the Agents API\'s to put, beside the engineering audit', () => {
     for (const key of keys) {
-      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
-      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+      expect(guardedAndTheAgentsApis(key)).toStrictEqual({ guarded: true, agentsApiPuts: true });
     }
     for (const engineering of ['AUDIT#engineering', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#engineering']) {
       expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, engineering))).toBe(true);
@@ -109,8 +116,7 @@ describe('an agent\'s pause and resume history partition (8.00.00, stream A4)', 
 
   it('is an audit key of voc-agents the Agents API may put; the agent\'s own partition is not', () => {
     for (const key of ['AUDIT#agent#ag_0123456789ab', `WS#${ws}#AUDIT#agent#ag_0123456789ab`]) {
-      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
-      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+      expect(guardedAndTheAgentsApis(key)).toStrictEqual({ guarded: true, agentsApiPuts: true });
     }
     for (const other of ['AGENT#ag_0123456789ab', `WS#${ws}#AGENT#ag_0123456789ab`,
       `AUDIT#WS#${ws}`, 'AUDIT#delete']) {
@@ -130,8 +136,7 @@ describe('the engineering settings\', skills\' and cards\' history partitions (8
 
   it('the settings\' history is an audit key of voc-agents the Agents API may put, as the engineering audit', () => {
     for (const key of settings) {
-      expect(AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys'].some((p) => globMatches(p, key))).toBe(true);
-      expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, key))).toBe(true);
+      expect(guardedAndTheAgentsApis(key)).toStrictEqual({ guarded: true, agentsApiPuts: true });
     }
     for (const other of ['SETTINGS#engineering', `WS#${ws}#SETTINGS#engineering_setup`]) {
       expect(AGENTS_API_AUDIT_PUTS.some((p) => globMatches(p, other))).toBe(false);

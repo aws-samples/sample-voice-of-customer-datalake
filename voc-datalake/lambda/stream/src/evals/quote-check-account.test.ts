@@ -6,15 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import { clientToolLookup, fakeContext } from '../assistant/tools/test-fixtures.js';
 import type { EvalCase } from './case.js';
+import { bareCase } from './case-fixtures.js';
 import { evalToolDeps } from './runner.js';
 
-const CASE: EvalCase = {
-  id: 'quote-check', title: 'quote check', page: { kind: 'project', path: '/projects/proj_1' }, admin: true,
-  workspace: null, turns: ['go'],
-  fixtures: { routes: {}, reviews: [], sourceRuns: {}, executed: {} },
-  expect: { plan: false, autonomous: false, artifacts: [], quotes: 0, existing: false },
-  recorded: [{ text: 'x' }],
-};
+const CASE: EvalCase = bareCase({ id: 'quote-check', title: 'quote check', page: { kind: 'project', path: '/projects/proj_1' } });
 /** A case that holds its project (its own route names it). */
 const WITH_PROJECT: EvalCase = {
   ...CASE, fixtures: { ...CASE.fixtures, routes: { 'GET /projects/proj_1': { project: { project_id: 'proj_1' } } } },

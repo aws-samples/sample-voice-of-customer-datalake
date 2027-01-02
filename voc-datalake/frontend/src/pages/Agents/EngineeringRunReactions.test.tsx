@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { duplicateKeyWarnings } from '@test/duplicateKeyWarnings'
 import { renderWithQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
@@ -66,13 +67,12 @@ describe('the run monitor\'s reactions on the host', () => {
   })
 
   it('keeps two bodies one author left at the same second apart (no duplicate list key)', () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const same = { kind: 'comment', state: '', author: 'sam-collaborator', at: '2026-11-11T16:00:00Z' }
-    renderPanel(reactions({ items: [{ ...same, body: 'First.' }, { ...same, body: 'Second.' }] }))
-    const items = screen.getByRole('list', { name: 'Reactions, newest first' })
-    expect(within(items).getAllByRole('listitem')).toHaveLength(2)
-    const keyWarnings = errors.mock.calls.filter((call) => call.some((part) => String(part).includes('same key')))
-    errors.mockRestore()
+    const keyWarnings = duplicateKeyWarnings(() => {
+      renderPanel(reactions({ items: [{ ...same, body: 'First.' }, { ...same, body: 'Second.' }] }))
+      const items = screen.getByRole('list', { name: 'Reactions, newest first' })
+      expect(within(items).getAllByRole('listitem')).toHaveLength(2)
+    })
     expect(keyWarnings).toStrictEqual([])
   })
 

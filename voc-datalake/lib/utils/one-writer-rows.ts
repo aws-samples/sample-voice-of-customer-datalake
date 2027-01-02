@@ -53,7 +53,7 @@ const StatementSchema = PolicyStatementSchema.extend({
 const KeysSchema = z.looseObject({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) });
 
 /** IAM's StringLike on one key: `*` any run, `?` one character. */
-function iamLike(pattern: string, key: string): boolean {
+export function iamLike(pattern: string, key: string): boolean {
   const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp(`^${source}$`).test(key);
 }

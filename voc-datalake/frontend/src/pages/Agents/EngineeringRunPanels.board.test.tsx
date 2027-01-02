@@ -2,9 +2,10 @@
  * @fileoverview The board's task history (EngineeringRunPanels.tsx `BoardPanel`): a task that moves to one state twice
  * in the same second lists both moves, each with a key of its own.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { defined } from '@test/defined'
+import { duplicateKeyWarnings } from '@test/duplicateKeyWarnings'
 import { BoardPanel } from './EngineeringRunPanels'
 import type { EngineeringTask } from '../../api/engineeringRunsApi'
 
@@ -17,12 +18,11 @@ const TASK: EngineeringTask = {
 
 describe('BoardPanel: a task\'s history', () => {
   it('lists two moves to one state in the same second, with no duplicate list key', () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    render(<BoardPanel tasks={[TASK]} />)
-    const history = defined(screen.getByText('History (2)').closest('details') ?? undefined, 'the history')
-    expect(within(history).getAllByRole('listitem', { hidden: true })).toHaveLength(2)
-    const keyWarnings = errors.mock.calls.filter((call) => call.some((part) => String(part).includes('same key')))
-    errors.mockRestore()
+    const keyWarnings = duplicateKeyWarnings(() => {
+      render(<BoardPanel tasks={[TASK]} />)
+      const history = defined(screen.getByText('History (2)').closest('details') ?? undefined, 'the history')
+      expect(within(history).getAllByRole('listitem', { hidden: true })).toHaveLength(2)
+    })
     expect(keyWarnings).toStrictEqual([])
   })
 })

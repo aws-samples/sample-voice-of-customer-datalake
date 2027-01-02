@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { IamStatementSchema } from './iam-statements';
+import { iamLike } from '../utils/one-writer-rows';
 
 type Statement = z.infer<typeof IamStatementSchema>;
 
@@ -81,12 +82,6 @@ export function allStatementsOf(app: SynthedApp, id: string): Statement[] {
   return [...processingStatementsOf(app, id), ...[...corePoliciesOf(app, id).values()].flat()];
 }
 
-/** IAM's StringLike of one key. */
-function like(pattern: string, key: string): boolean {
-  const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  return new RegExp(`^${source}$`).test(key);
-}
-
 const actions = (statement: Statement): string[] => [statement.Action].flat();
 const onTable = (statement: Statement): boolean => TABLE.test(JSON.stringify(statement.Resource ?? ''));
 const KEY_OPERATORS: ReadonlySet<string> = new Set(['ForAllValues:StringLike', 'ForAnyValue:StringLike',
@@ -115,7 +110,7 @@ function keyConditions(statement: Statement): Map<string, string[]> {
  *  matches it; StringNotEquals compares as StringNotLike would for these exact keys). */
 function matches(statement: Statement, key: string): boolean {
   return [...keyConditions(statement)].every(([operator, patterns]) => {
-    const any = patterns.some((pattern) => like(pattern, key));
+    const any = patterns.some((pattern) => iamLike(pattern, key));
     return operator.includes('Not') ? !any : any;
   });
 }

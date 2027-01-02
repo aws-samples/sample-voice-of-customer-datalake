@@ -19,16 +19,12 @@ import type { AssistantToolDefinition } from '../assistant/types.js';
 import type { ConverseStreamParams } from '../bedrock/converse-stream.js';
 import { ACCOUNT, accountFor, routeMatches } from './account.js';
 import type { EvalCase } from './case.js';
+import { bareCase } from './case-fixtures.js';
 import { compare } from './compare.js';
 import { EvalError } from './eval-error.js';
 import { evalToolDeps, runCase } from './runner.js';
 
-const CASE: EvalCase = {
-  id: 'account', title: 'account', page: { kind: 'chat', path: '/chat' }, admin: true, workspace: null, turns: ['go'],
-  fixtures: { routes: {}, reviews: [], sourceRuns: {}, executed: {} },
-  expect: { plan: false, autonomous: false, artifacts: [], quotes: 0, existing: false },
-  recorded: [{ text: 'x' }],
-};
+const CASE: EvalCase = bareCase({ id: 'account', title: 'account', page: { kind: 'chat', path: '/chat' } });
 const HAIKU = 'global.anthropic.claude-haiku-5-5';
 
 /** A valid input for each server tool that takes ids or text (ids the account does not hold: it answers not found). */

@@ -7,6 +7,7 @@ import { CUSTOM_EVENTS, FOCUS_GROUP_TOOL_CALL_PREFIX, focusGroupEventSchema, typ
 import type { ToolDeps } from '../tools/deps.js';
 import { converseSystemText as systemText, converseAnswer, eventsOfType as ofType, fakeContext, fakeDeps } from '../tools/test-fixtures.js';
 import { MAX_RETRY_PERSONA_CHARS, storedPersonaResult } from '../session/persona-result.js';
+import { afterTheCap, cappedBatch, SETTLED } from './cap-batch-fixtures.js';
 import { createFocusGroupRunner, focusTopic } from './focus-group.js';
 
 const PAGE = { kind: 'project' as const, path: '/projects/proj_1', projectId: 'proj_1' };
@@ -248,28 +249,10 @@ describe('a focus group', () => {
 
   it('lets every persona call of the batch settle before the cap ends the run: nothing is emitted after it', async () => {
     // REVIEW-3 stream-01: as the persona round's (persona-round.test.ts).
-    const signals = new Map<string, AbortSignal | undefined>();
-    const converse: ToolDeps['converse'] = async (command, signal) => {
-      const name = /You are "([^"]+)"/.exec(systemText(command))?.[1] ?? 'moderator';
-      signals.set(name, signal);
-      await Promise.resolve();
-      if (name === 'Bea Kim') throw new WorkspaceTokenCapError();
-      if (name === 'Cy Osei') await new Promise((resolve) => { setTimeout(resolve, 20); });
-      return converseAnswer('Fine.');
-    };
-    const { run, ctx } = setup({}, { deps: { converse } });
+    const batch = cappedBatch('Bea Kim', 'Cy Osei', 'moderator', () => converseAnswer('Fine.'));
+    const { run, ctx } = setup({}, { deps: { converse: batch.converse } });
     await expect(run()).rejects.toThrow(WorkspaceTokenCapError);
-    const emitted = ctx.events.length;
-    await new Promise((resolve) => { setTimeout(resolve, 40); });
-
-    const starts = ofType(ctx.events, EventType.TOOL_CALL_START).map((start) => start.toolCallId);
-    const results = ofType(ctx.events, EventType.TOOL_CALL_RESULT).map((result) => result.toolCallId);
-    expect({
-      emittedAfter: ctx.events.length - emitted,
-      lateCallAborted: signals.get('Cy Osei')?.aborted,
-      resultsPerCall: starts.map((id) => results.filter((result) => result === id).length),
-      stepsOpen: ofType(ctx.events, EventType.STEP_STARTED).length - ofType(ctx.events, EventType.STEP_FINISHED).length,
-    }).toStrictEqual({ emittedAfter: 0, lateCallAborted: true, resultsPerCall: starts.map(() => 1), stepsOpen: 0 });
+    expect(await afterTheCap(ctx.events, batch, 'Cy Osei')).toStrictEqual(SETTLED);
   });
 
   it('names the personas the project no longer has, and with none left asks no one', async () => {
