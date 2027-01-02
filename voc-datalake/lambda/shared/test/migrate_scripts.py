@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+from shared.migration_writes import MIGRATED_AT
 from shared.test.repo_paths import load_module_from_path, repo_root
 
 #: The modules loading migrate_copy.py brings in by name (it loads migrate_default.py, which loads S0's script, its
@@ -176,6 +177,42 @@ DENIED_DRY_RUN: dict[str, Any] = {'status': 'error', 'checks': [], 'error_code':
 def migrate_copy_script() -> Iterator[ModuleType]:
     """migrate_copy.py loaded for one test module (a module-scoped fixture yields from it)."""
     yield from loaded_script('migrate_copy', MIGRATE_COPY_SCRIPT, LOADED_BY_MIGRATE_COPY)
+
+
+def migrate_copy_fixture() -> Any:
+    """A copy step's test module's ``script`` fixture (``script = migrate_copy_fixture()``): migrate_copy.py loaded
+    once for the module."""
+    import pytest
+
+    @pytest.fixture(scope='module', name='script')
+    def script_fixture() -> Iterator[ModuleType]:
+        yield from migrate_copy_script()
+
+    return script_fixture
+
+
+def changed_copies(copies: Mapping[tuple[str, str], Mapping[str, Any]], partition: str,
+                   rows: Iterable[Mapping[str, Any]]) -> list[str]:
+    """The sort keys of ``rows`` whose copy under ``partition`` (in ``copies``, ``copies_of``) is not the row as it is
+    but its ``pk``, or carries no ``migrated_at``: [] when every row was copied as it was."""
+    changed = []
+    for row in rows:
+        copied = copies[(partition, row['sk'])]
+        if {name: value for name, value in copied.items() if name in row and name != 'pk'} != {
+                name: value for name, value in row.items() if name != 'pk'} or MIGRATED_AT not in copied:
+            changed.append(row['sk'])
+    return changed
+
+
+def empty_copy_outcome(script: ModuleType, run: Callable[..., Mapping[str, Any]], table: str,
+                       rows: Iterable[Mapping[str, Any]]) -> tuple[tuple[Any, Any], dict[tuple[str, str], Any]]:
+    """A copy step (``run``, a ``step_runner``) on a deployment whose ``table`` holds only ``rows``, none of its family:
+    its report's (status, outcome) and the copies it wrote."""
+    outcomes = []
+    for empty in table_deployment(script, table, rows):   # (run to its end: out of moto)
+        report = run(script, empty.store)
+        outcomes.append(((report['status'], report['outcome']), copies_of(empty, empty.tables[table])))
+    return outcomes[0]
 
 
 def run_copy_step(script: ModuleType, step: str, store: Any, holder: str, *, apply: bool = True,

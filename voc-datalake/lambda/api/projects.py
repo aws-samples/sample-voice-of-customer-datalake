@@ -3791,6 +3791,17 @@ def _checked_text(document: Mapping[str, Any], content: str, saver: Saver | None
     return saved.content, saved
 
 
+def _text_to_check(body: dict) -> str:
+    """A quote check's ``body['content']``: a non-empty string of at most ``MAX_CHECKED_TEXT_CHARS`` (ValidationError
+    otherwise), once the projects table is configured (ConfigurationError)."""
+    if not projects_table:
+        raise ConfigurationError('Projects table not configured')
+    content = body.get('content')
+    if not isinstance(content, str) or not content or len(content) > MAX_CHECKED_TEXT_CHARS:
+        raise ValidationError(f'content must be a non-empty string of at most {MAX_CHECKED_TEXT_CHARS} characters')
+    return content
+
+
 @tracer.capture_method
 def check_document_text(project_id: str, document_id: str, body: dict, *, workspace: WorkspaceScope | None,
                         saver: Saver) -> dict:
@@ -3800,11 +3811,7 @@ def check_document_text(project_id: str, document_id: str, body: dict, *, worksp
     against its own reviews as the caller may see them. Writes nothing. The assistant's ``update_document`` card
     shows this text, so the person approves exactly what their save then stores (its checks leave it as it is).
     Refuses what the save refuses (a decision, a validation run, a prototype)."""
-    if not projects_table:
-        raise ConfigurationError('Projects table not configured')
-    content = body.get('content')
-    if not isinstance(content, str) or not content or len(content) > MAX_CHECKED_TEXT_CHARS:
-        raise ValidationError(f'content must be a non-empty string of at most {MAX_CHECKED_TEXT_CHARS} characters')
+    content = _text_to_check(body)
     document = _source_document_item(project_id, document_id, workspace)
     _refuse_decision_edit(document)
     if _is_prototype(document):
@@ -3824,11 +3831,7 @@ def check_new_document_text(project_id: str, body: dict, *, saver: Saver) -> dic
     exactly what their create then stores (its checks leave it as it is). ``project_id``: the project the route's
     access middleware gated (edit, as the create), named in the answer so the card's reader knows whose check it
     holds."""
-    if not projects_table:
-        raise ConfigurationError('Projects table not configured')
-    content = body.get('content')
-    if not isinstance(content, str) or not content or len(content) > MAX_CHECKED_TEXT_CHARS:
-        raise ValidationError(f'content must be a non-empty string of at most {MAX_CHECKED_TEXT_CHARS} characters')
+    content = _text_to_check(body)
     saved = checked_save({'document_type': CUSTOM_DOC_TYPE}, content, saver)
     return {'success': True, 'project_id': project_id, 'content': saved.content,
             'quotes': saved.counts.as_block() if saved.counts is not None else None}

@@ -69,6 +69,27 @@ def _counts(aws: Any) -> tuple[object, object]:
     return job.get(UNDER_WAY), job.get(COMPLETE)
 
 
+def _paused_twice_by_dana(eng: dict[str, Any]) -> str:
+    """Oscar's run under way that Dana paused twice (the signals' rows in its audit partition, naming nobody; her
+    actor rows in its own): Dana's sub."""
+    dana, oscar = dana_and_oscar(eng)
+    store = _theirs_under_way(eng, RUN_LIVE, oscar)
+    for n in range(2):
+        store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 120 + n)
+    return dana
+
+
+def _paged_erasure_calls(aws: Any, eng: dict[str, Any], worker_context: Any) -> list[tuple[str, str, str]]:
+    """The erasure run a row a page: each call it made on voc-engineering, as (operation, partition, the sort-key
+    prefix it asked for, '' for none)."""
+    with patch.object(engineering_actors, 'PAGE', 1), \
+            recorded(eng['client'], ENGINEERING_TABLE) as raw, \
+            recorded(aws['aggregates'].meta.client, ENGINEERING_TABLE) as resource:
+        _erase(aws, worker_context)
+    return [(op, _partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {}).get('S', '')))
+            for op, request in [*raw, *resource]]
+
+
 class TestAnotherPersonsRunUnderWay:
     def test_is_not_counted_and_the_job_is_complete(self, aws, engineering, worker_context):
         dana, oscar = dana_and_oscar(engineering)
@@ -133,22 +154,15 @@ class TestARunUnderWayNamingThePerson:
         """Named in a direction and on two pages of its status history (since 8.00.00 in the run's audit partition,
         read after its own prefixes): counted once, at the direction; neither the rest of its prefixes nor its
         history read."""
-        dana, oscar = dana_and_oscar(engineering)
-        store = _theirs_under_way(engineering, RUN_LIVE, oscar)
-        for n in range(2):
-            store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 120 + n)
+        dana = _paused_twice_by_dana(engineering)
         directions.write(engineering['client'], ENGINEERING_TABLE, ENGINEERING_WORKSPACE, RUN_LIVE, 'Keep it small',
                          by=f'human:{dana}', at='2026-11-21T09:01:00Z')
 
-        with patch.object(engineering_actors, 'PAGE', 1), \
-                recorded(engineering['client'], ENGINEERING_TABLE) as raw, \
-                recorded(aws['aggregates'].meta.client, ENGINEERING_TABLE) as resource:
-            _erase(aws, worker_context)
+        calls = _paged_erasure_calls(aws, engineering, worker_context)
 
         assert _counts(aws) == (1, False)
         live, history = engineering_runs.run_pk(RUN_LIVE), history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
-        queried = [(_partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {})
-                                             .get('S', ''))) for op, request in [*raw, *resource] if op == 'Query']
+        queried = [(partition, prefix) for op, partition, prefix in calls if op == 'Query']
         prefixes = [prefix for partition, prefix in queried if partition == live]
         assert ('DIRECTION#v' in prefixes, 'CHILD#' in prefixes, [p for part, p in queried if part == history]) == (
             True, False, [])
@@ -159,20 +173,12 @@ class TestARunUnderWayNamingThePerson:
         name nobody: the walk reads every prefix of the run's own partition, finds the person on the signals' actor
         rows (``ACTOR#``), counts it there, once, and reads no further (its notes are not read); the audit partition
         is never read or written."""
-        dana, oscar = dana_and_oscar(engineering)
-        store = _theirs_under_way(engineering, RUN_LIVE, oscar)
-        for n in range(2):
-            store.record_signal(RUN_LIVE, 'pause', actor=dana, now=NOVEMBER + 120 + n)
+        _paused_twice_by_dana(engineering)
 
-        with patch.object(engineering_actors, 'PAGE', 1), \
-                recorded(engineering['client'], ENGINEERING_TABLE) as raw, \
-                recorded(aws['aggregates'].meta.client, ENGINEERING_TABLE) as resource:
-            _erase(aws, worker_context)
+        queried = _paged_erasure_calls(aws, engineering, worker_context)
 
         assert _counts(aws) == (1, False)
         live, history = engineering_runs.run_pk(RUN_LIVE), history_pk(ENGINEERING_WORKSPACE, RUN_LIVE)
-        queried = [(op, _partition(request), str((request.get('ExpressionAttributeValues') or {}).get(':sk', {})
-                                                 .get('S', ''))) for op, request in [*raw, *resource]]
         prefixes = [prefix for op, part, prefix in queried if part == live and op == 'Query']
         # (counted on its actor rows, a page at a time: its note rows, after them, never read)
         assert ('ACTOR#' in prefixes, 'NOTE#' in prefixes) == (True, False)

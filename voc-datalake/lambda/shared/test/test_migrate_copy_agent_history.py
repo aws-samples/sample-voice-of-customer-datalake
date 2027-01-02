@@ -11,8 +11,15 @@ from __future__ import annotations
 import pytest
 
 from shared.agents_store import agent_history_partition
-from shared.migration_writes import MIGRATED_AT
-from shared.test.migrate_scripts import copies_of, counted_then_redone, rows_by_key, step_runner, table_deployment
+from shared.test.migrate_scripts import (
+    changed_copies,
+    copies_of,
+    counted_then_redone,
+    migrate_copy_fixture,
+    rows_by_key,
+    step_runner,
+    table_deployment,
+)
 from shared.ws_repo import WorkspaceScope, agent_history_pk
 
 AGENTS = 'voc-agents'
@@ -32,11 +39,7 @@ HOLDER = 'migration-m2-ah1234'
 _run = step_runner('engineering-audit', HOLDER)
 
 
-@pytest.fixture(scope='module')
-def script():
-    from shared.test.migrate_scripts import migrate_copy_script
-
-    yield from migrate_copy_script()
+script = migrate_copy_fixture()
 
 
 @pytest.fixture
@@ -61,11 +64,7 @@ def test_the_rows_land_in_defaults_history_partition_and_the_deployments_stay(sc
     copies = copies_of(deployment, deployment.tables[AGENTS])
     where = agent_history_pk(WorkspaceScope(deployment.ws), AGENT)
     assert set(copies) == {(where, row['sk']) for row in HISTORY}
-    for row in HISTORY:
-        copied = copies[(where, row['sk'])]
-        assert {name: value for name, value in copied.items() if name in row and name != 'pk'} == {
-            name: value for name, value in row.items() if name != 'pk'}
-        assert MIGRATED_AT in copied
+    assert changed_copies(copies, where, HISTORY) == []
     rows = rows_by_key(deployment.tables[AGENTS])
     for row in (*HISTORY, *LEFT):   # (the deployment's rows, every one, unchanged)
         assert rows[(row['pk'], row['sk'])] == row

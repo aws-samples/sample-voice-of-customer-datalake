@@ -8,21 +8,19 @@ from typing import Any, Final
 
 import pytest
 
-from jobs.retention import lineage, runs
+from jobs.retention import lineage
 from jobs.retention.test.test_lineage_fields import (
     JOB_KEY,
     JOBS_TABLE,
     PROJECT,
-    A,
     _deployment_step,
     _register,
     _to_the_end,
     _tombstone,
-    _workspace_step,
+    _workspaces_pass,
 )
 from jobs.retention.test.test_lineage_revisions import _sent_updates
 from jobs.retention.test.test_project_erasure import _run
-from jobs.retention.test.test_workspace_erasure import WS
 from shared.project_keys import project_pk
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
@@ -94,12 +92,7 @@ class TestAPersonasQuotes:
 
 class TestAWorkspacesPersona:
     def test_its_quotes_go_by_its_own_tombstones_and_the_deployments_persona_keeps_its_own(self, aws):
-        key = _persona(aws, A)
-        deployment = _persona(aws, None)
-        _tombstone(aws, 'web', 'f1', A)
-        run = {**_run(), 'erased_sources': ['web'], runs.LINEAGE_WORKSPACES: [WS]}
-
-        _to_the_end(aws, _workspace_step, run, None)
+        key, deployment = _workspaces_pass(aws, _persona)
 
         assert aws['projects'].get_item(Key=key)['Item']['quotes'] == [KEPT, HAND_MADE]
         assert aws['projects'].get_item(Key=deployment)['Item']['quotes'] == [ERASED, KEPT, HAND_MADE]

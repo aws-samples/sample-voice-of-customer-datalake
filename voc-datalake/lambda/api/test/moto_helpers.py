@@ -264,3 +264,14 @@ def mocked_projects_table(bucket: str) -> Generator[Table, None, None]:
     with mock_aws(), projects_module_world(bucket) as (projects_table, _jobs, _s3):
         yield projects_table
 
+
+
+@contextmanager
+def project_documents_table(name: str, project_id: str) -> Generator[Table, None, None]:
+    """Inside moto: a projects table ``name`` holding project ``project_id``'s META with no documents yet, patched in as
+    the projects module's table; yields it."""
+    with mock_aws():
+        table = pk_sk_table(name)
+        table.put_item(Item={'pk': f'PROJECT#{project_id}', 'sk': 'META', 'project_id': project_id, 'document_count': 0})
+        with patch('projects.projects_table', table):
+            yield table

@@ -21,6 +21,8 @@ from shared.migration_writes import MIGRATED_AT
 from shared.test.migrate_scripts import (
     copies_of,
     counted_then_redone,
+    empty_copy_outcome,
+    migrate_copy_fixture,
     rows_by_key,
     step_runner,
     table_deployment,
@@ -55,11 +57,7 @@ LEFT = [{'pk': 'AUDIT#delete', 'sk': f'{AT}#x', 'what': 'agent'},
 _run = step_runner(STEP, HOLDER)
 
 
-@pytest.fixture(scope='module')
-def script():
-    from shared.test.migrate_scripts import migrate_copy_script
-
-    yield from migrate_copy_script()
+script = migrate_copy_fixture()
 
 
 @pytest.fixture
@@ -127,10 +125,7 @@ def test_a_dry_run_counts_the_rows_and_a_rerun_writes_nothing_twice(script, depl
 
 
 def test_a_deployment_with_no_engineering_audit_copies_nothing(script):
-    for empty in table_deployment(script, AGENTS, LEFT):
-        report = _run(script, empty.store)
-        assert (report['status'], report['outcome']) == ('ready', 'copied')
-        assert copies_of(empty, empty.tables[AGENTS]) == {}
+    assert empty_copy_outcome(script, _run, AGENTS, LEFT) == (('ready', 'copied'), {})
 
 
 def test_a_copy_names_nobody_it_cannot_resolve_and_never_a_name(script):

@@ -13,7 +13,14 @@ import pytest
 
 from shared.agents_engineering_setup_routes import SETUP_KEY, read_setup
 from shared.engineering_settings_rows import history_partition
-from shared.test.migrate_scripts import copies_of, rows_by_key, step_runner, table_deployment, with_people
+from shared.test.migrate_scripts import (
+    copies_of,
+    migrate_copy_fixture,
+    rows_by_key,
+    step_runner,
+    table_deployment,
+    with_people,
+)
 from shared.ws_repo import WorkspaceScope
 
 AGENTS = 'voc-agents'
@@ -28,11 +35,7 @@ _settings = step_runner('engineering-settings', 'migration-m2-su1234')
 _audit = step_runner('engineering-audit', 'migration-m2-su5678')
 
 
-@pytest.fixture(scope='module')
-def script():
-    from shared.test.migrate_scripts import migrate_copy_script
-
-    yield from migrate_copy_script()
+script = migrate_copy_fixture()
 
 
 @pytest.fixture

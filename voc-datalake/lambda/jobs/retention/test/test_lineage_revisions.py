@@ -6,22 +6,21 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 import pytest
 
-from jobs.retention import lineage, lineage_personas, lineage_text, runs
+from jobs.retention import lineage, lineage_personas, lineage_text
 from jobs.retention.test.test_lineage_fields import (
     PROJECT,
-    A,
     _deployment_step,
     _register,
     _to_the_end,
     _tombstone,
-    _workspace_step,
+    _workspaces_pass,
 )
 from jobs.retention.test.test_project_erasure import _run
-from jobs.retention.test.test_workspace_erasure import WS
+from jobs.test.client_params import record_params, updated_names
 from shared.project_keys import document_revision_key, project_pk, version_counter_key
 from shared.ws_repo import WorkspaceScope
 
@@ -40,12 +39,8 @@ def _revision(aws, scope: WorkspaceScope | None, revision: int = 1, content: str
 
 
 def _sent_updates(aws) -> list[tuple[str, set[str]]]:
-    sent: list[tuple[str, set[str]]] = []
-
-    def record(params: dict[str, Any], **_kwargs: Any) -> None:
-        sent.append((str(params['Key']['pk']), {'pk', 'sk', *(params.get('ExpressionAttributeNames') or {}).values()}))
-
-    aws['projects'].meta.client.meta.events.register('provide-client-params.dynamodb.UpdateItem', record)
+    """From now on, each UpdateItem sent on the projects table's client: its partition and the attributes it names."""
+    sent, _stop = record_params(aws['projects'].meta.client, 'UpdateItem', None, updated_names)
     return sent
 
 
@@ -86,12 +81,7 @@ class TestTheDeploymentsPass:
 
 class TestAWorkspacesPass:
     def test_it_reaches_its_own_revisions_by_its_own_tombstones_only(self, aws):
-        key = _revision(aws, A)
-        deployment = _revision(aws, None)
-        _tombstone(aws, 'web', 'f1', A)
-        run = {**_run(), 'erased_sources': ['web'], runs.LINEAGE_WORKSPACES: [WS]}
-
-        _to_the_end(aws, _workspace_step, run, None)
+        key, deployment = _workspaces_pass(aws, _revision)
 
         assert aws['projects'].get_item(Key=key)['Item']['content'] == (
             f'An earlier draft: {PLACEHOLDER}, and slow pages [fb:f2].')

@@ -18,8 +18,16 @@ from engineering import judgement_fable
 from engineering.settings import ROLE_MODELS_KEY, SETTINGS_KEY, read_hard_cap, read_role_models, scope_settings
 from shared.engineering_scope import use_scope
 from shared.engineering_settings_rows import read_setting
-from shared.migration_writes import MIGRATED_AT
-from shared.test.migrate_scripts import copies_of, counted_then_redone, rows_by_key, step_runner, table_deployment
+from shared.test.migrate_scripts import (
+    changed_copies,
+    copies_of,
+    counted_then_redone,
+    empty_copy_outcome,
+    migrate_copy_fixture,
+    rows_by_key,
+    step_runner,
+    table_deployment,
+)
 
 HOLDER = 'migration-m2-es1234'
 AGENTS = 'voc-agents'
@@ -38,11 +46,7 @@ LEFT = [{'pk': 'SETTINGS#engineering', 'sk': f'LOG#{AT}#a1b2c3d4', 'hard_cap': T
 _run = step_runner(STEP, HOLDER)
 
 
-@pytest.fixture(scope='module')
-def script():
-    from shared.test.migrate_scripts import migrate_copy_script
-
-    yield from migrate_copy_script()
+script = migrate_copy_fixture()
 
 
 @pytest.fixture
@@ -74,11 +78,7 @@ def test_the_settings_land_in_defaults_partition_with_its_registry_row_and_the_d
     partition = f'WS#{deployment.ws}#SETTINGS#engineering'
     assert set(copies) == {*((partition, row['sk']) for row in SETTINGS),
                            (f'WS#{deployment.ws}#AGENT_REGISTRY', 'ENGINEERING#engineering')}
-    for row in SETTINGS:
-        copied = copies[(partition, row['sk'])]
-        assert {name: value for name, value in copied.items() if name in row and name != 'pk'} == {
-            name: value for name, value in row.items() if name != 'pk'}
-        assert MIGRATED_AT in copied
+    assert changed_copies(copies, partition, SETTINGS) == []
     registry = copies[(f'WS#{deployment.ws}#AGENT_REGISTRY', 'ENGINEERING#engineering')]
     assert 'created_at' in registry
     rows = rows_by_key(_agents(deployment))
@@ -106,7 +106,4 @@ def test_a_dry_run_counts_the_settings_and_a_rerun_writes_nothing_twice(script, 
 
 
 def test_a_deployment_that_never_saved_a_setting_copies_nothing(script):
-    for empty in table_deployment(script, AGENTS, LEFT):
-        report = _run(script, empty.store)
-        assert (report['status'], report['outcome']) == ('ready', 'copied')
-        assert copies_of(empty, _agents(empty)) == {}
+    assert empty_copy_outcome(script, _run, AGENTS, LEFT) == (('ready', 'copied'), {})

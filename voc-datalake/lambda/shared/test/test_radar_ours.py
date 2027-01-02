@@ -4,7 +4,7 @@ where it used to get no "us" side at all (moto-backed, the aggregates table with
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal
 from typing import Any, Final
@@ -143,25 +143,31 @@ def test_a_workspace_reads_its_own_rows_only(tables):
     assert own_sources(aggregates, DAY, DAY, workspace=None) == ['feedback_form', 'webscraper']
 
 
-def test_the_categories_of_a_sourced_side_are_read_at_the_same_time(monkeypatch):
-    """8.00.00 review (metrics-feedback-06): categories x sources x labels Queries one after another could pass the
-    route's 29 s. Two categories' first reads must meet: one after the other, the first waits alone and breaks."""
-    from shared import radar_ours
-
+def _meeting_counter(part_of: Callable[[str], str]) -> Callable[..., Decimal]:
+    """A ``sum_counter`` stand-in counting 1 whose first read of each part (``part_of`` its partition) waits for
+    another part's first read: two parts read one after the other break the barrier (5 s)."""
     meet = threading.Barrier(2, timeout=5)
     first_reads: set[str] = set()
     lock = threading.Lock()
 
     def counter(_table: Any, pk: str, _start: date, _end: date, **_scope: Any) -> Decimal:
-        category = pk.split('#')[3]
+        part = part_of(pk)
         with lock:
-            first = category not in first_reads
-            first_reads.add(category)
+            first = part not in first_reads
+            first_reads.add(part)
         if first:
             meet.wait()
         return Decimal(1)
 
-    monkeypatch.setattr(radar_ours, 'sum_counter', counter)
+    return counter
+
+
+def test_the_categories_of_a_sourced_side_are_read_at_the_same_time(monkeypatch):
+    """8.00.00 review (metrics-feedback-06): categories x sources x labels Queries one after another could pass the
+    route's 29 s. Two categories' first reads must meet: one after the other, the first waits alone and breaks."""
+    from shared import radar_ours
+
+    monkeypatch.setattr(radar_ours, 'sum_counter', _meeting_counter(lambda pk: pk.split('#')[3]))
     sides = radar_ours.sourced_category_sides(None, ['delivery', 'billing'], ['webscraper'], DAY, DAY, workspace=None)
     assert list(sides) == ['delivery', 'billing']
     assert sides['delivery'] == dict.fromkeys(radar_ours.SENTIMENT_LABELS, 1)
@@ -172,19 +178,9 @@ def test_the_sources_of_a_whole_side_are_read_at_the_same_time(monkeypatch):
     must meet: one after the other, the first waits alone and breaks."""
     from shared import radar_ours
 
-    meet = threading.Barrier(2, timeout=5)
-    first_reads: set[str] = set()
-    lock = threading.Lock()
+    def source_of(pk: str) -> str:
+        return pk.removeprefix(radar_ours.PROFILE_SENTIMENT_PREFIX).rsplit('#', 1)[0]
 
-    def counter(_table: Any, pk: str, _start: date, _end: date, **_scope: Any) -> Decimal:
-        source = pk.removeprefix(radar_ours.PROFILE_SENTIMENT_PREFIX).rsplit('#', 1)[0]
-        with lock:
-            first = source not in first_reads
-            first_reads.add(source)
-        if first:
-            meet.wait()
-        return Decimal(1)
-
-    monkeypatch.setattr(radar_ours, 'sum_counter', counter)
+    monkeypatch.setattr(radar_ours, 'sum_counter', _meeting_counter(source_of))
     whole = radar_ours.sourced_whole(None, ['webscraper', 'feedback_form'], DAY, DAY, workspace=None)
     assert whole == radar_ours.side_view(dict.fromkeys(radar_ours.SENTIMENT_LABELS, 2))

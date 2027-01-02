@@ -38,7 +38,7 @@ from jobs.retention.test.test_workspace_erasure import (
     _tombstones,
     put_workspace_feedback,
 )
-from jobs.test.client_params import record_params, table_name
+from jobs.test.client_params import record_params, table_name, updated_names
 from jobs.workspace_export import project_fields
 from jobs.workspace_export import projects as export_projects
 from shared import document_comments as comments
@@ -732,14 +732,7 @@ class TestTheWrites:
         put_feedback(aws, 'fd', metadata={'email': REVIEWER})
         deployment_project(aws, 'dep')
         aws['projects'].put_item(Item={'pk': 'PROJECT#dep', 'sk': 'PERSONA#a', 'input_feedback_ids': ['fd']})
-        sent: list[tuple[str, set[str]]] = []
-
-        def record(params: dict[str, Any], **_kwargs: Any) -> None:
-            if params.get('TableName') == PROJECTS_TABLE:
-                sent.append((str(params['Key']['pk']), {'pk', 'sk',
-                                                        *(params.get('ExpressionAttributeNames') or {}).values()}))
-
-        aws['projects'].meta.client.meta.events.register('provide-client-params.dynamodb.UpdateItem', record)
+        sent, _stop = record_params(aws['projects'].meta.client, 'UpdateItem', {PROJECTS_TABLE}, updated_names)
         result = _erase_by_email(aws, worker_context)
 
         assert (result[PROJECT_COUNTER] > 0, result['artifacts_marked'] > 0) == (True, True)

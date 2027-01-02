@@ -124,7 +124,7 @@ objects are not reached (once, across the deploy). (8.00.00, G71) ``since``, ``r
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final, TypedDict
 
@@ -385,7 +385,7 @@ def _run_step(run: dict[str, Any], view: Any, tables: Mapping[str, Any], walked:
                 _clear_message(run, view, row, people, text, started)
             else:
                 _clear(run, view, row, _ROW_PATHS, people, started)
-                _redact(run, view, row, text, started)
+                redact_text(run, view, row, ROW_TEXT, text, started)
     if following is not None:
         return {**part, 'at': following}
     # Past the last prefix: a run read to its end naming nobody is done (nothing to clear), as is one cleared; one under
@@ -580,12 +580,13 @@ def _page_names(rows: Sequence[Mapping[str, Any]], conversation: bool, people: C
                for row in rows)
 
 
-def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: LiteralRedactor,
-            started: Callable[[], None]) -> None:
-    """(8.00.00, stream A5) Each of ``ROW_TEXT`` of ``row`` that holds the erased address rewritten without it while it
-    still holds the text read (``started`` called first; each counted in ``free_text_redacted``)."""
+def redact_text(run: dict[str, Any], view: Any, row: Mapping[str, Any], fields: Iterable[str], text: LiteralRedactor,
+                started: Callable[[], None]) -> None:
+    """(8.00.00, stream A5) Each of ``fields`` of ``row`` that holds the erased address rewritten without it while it
+    still holds the text read (``started`` called first; each counted in ``free_text_redacted``): a run's
+    ``ROW_TEXT`` here, a knowledge row's typed texts in engineering_knowledge.py."""
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    for field in ROW_TEXT:
+    for field in fields:
         value = row.get(field)
         if not isinstance(value, str) or not text.holds(value):
             continue

@@ -7,20 +7,18 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from jobs.retention import lineage, runs
+from jobs.retention import lineage
 from jobs.retention.test.test_lineage_fields import (
     PROJECT,
-    A,
     _deployment_step,
     _register,
     _to_the_end,
     _tombstone,
-    _workspace_step,
+    _workspaces_pass,
 )
 from jobs.retention.test.test_lineage_persona_quotes import ERASED, KEPT
 from jobs.retention.test.test_lineage_revisions import _revision, _sent_updates
 from jobs.retention.test.test_project_erasure import _run
-from jobs.retention.test.test_workspace_erasure import WS
 from shared.persona_history import snapshot_of
 from shared.project_keys import project_pk
 from shared.ws_repo import WorkspaceScope
@@ -88,12 +86,7 @@ class TestTheDeploymentsPass:
 
 class TestAWorkspacesPass:
     def test_it_reaches_its_own_persona_revisions_by_its_own_tombstones_only(self, aws):
-        key = _persona_revision(aws, A)
-        deployment = _persona_revision(aws, None)
-        _tombstone(aws, 'web', 'f1', A)
-        run = {**_run(), 'erased_sources': ['web'], runs.LINEAGE_WORKSPACES: [WS]}
-
-        _to_the_end(aws, _workspace_step, run, None)
+        key, deployment = _workspaces_pass(aws, _persona_revision)
 
         assert aws['projects'].get_item(Key=key)['Item']['persona']['quotes'] == [KEPT]
         assert _kept_persona(aws, deployment) == AS_IT_WAS

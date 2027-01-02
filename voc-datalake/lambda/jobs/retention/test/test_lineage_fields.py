@@ -71,6 +71,19 @@ def _to_the_end(aws, step: Step, run: dict[str, Any], jobs_table: Any) -> dict[s
     raise AssertionError('the lineage pass did not end')
 
 
+#: A row's maker for ``_workspaces_pass``: (aws, scope) -> the row's key.
+RowMaker = Callable[[Any, WorkspaceScope | None], dict[str, str]]
+
+
+def _workspaces_pass(aws, made: RowMaker) -> tuple[dict[str, str], dict[str, str]]:
+    """A row ``made`` in workspace ``A`` and one in the deployment, ``A``'s tombstone of ``web``'s ``f1``, then the
+    workspaces' lineage pass of a run that erased ``web`` in ``WS``, to its end: the two rows' keys."""
+    key, deployment = made(aws, A), made(aws, None)
+    _tombstone(aws, 'web', 'f1', A)
+    _to_the_end(aws, _workspace_step, {**_run(), 'erased_sources': ['web'], runs.LINEAGE_WORKSPACES: [WS]}, None)
+    return key, deployment
+
+
 def _persona_job(scope: WorkspaceScope | None) -> dict[str, Any]:
     return {'pk': project_pk(PROJECT, workspace=scope), 'sk': 'JOB#job_1', 'status': 'completed',
             'result': {'success': True, 'analysis': {'research': 'Notes'}, 'personas': [

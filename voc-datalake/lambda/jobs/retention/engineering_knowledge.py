@@ -63,7 +63,7 @@ from shared.engineering_agents_partitions import connections_pk
 from shared.erasure_redact import LiteralRedactor
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, merged, query_page, sort_key
-from shared.retention import ENGINEERING_ACTORS_COUNTER, FREE_TEXT_COUNTER
+from shared.retention import ENGINEERING_ACTORS_COUNTER
 from shared.scoped_query import SK_BEGINS
 from shared.ws_repo import WorkspaceScope
 
@@ -206,16 +206,11 @@ def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: Litera
     it while it still holds the text read (``started`` called first; each counted in ``free_text_redacted``); a row's
     ``reason`` only where a person typed it: a rejection's log row, a tenets decision's version and (before 8.00.00) log
     rows."""
-    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    typed_reason = (key['sk'].startswith(_REJECTION_LOG_PREFIX) and key['sk'].endswith(_REJECTION_LOG_SUFFIX)) \
-        or key['sk'].startswith(_TENETS_PREFIXES)
-    for field in TEXT_FIELDS:
-        value = row.get(field)
-        if (field == 'reason' and not typed_reason) or not isinstance(value, str) or not text.holds(value):
-            continue
-        started()
-        if person_fields.cleared(view, key, (field,), value, text.text(value)[0]):
-            workspaces.count(run, FREE_TEXT_COUNTER)
+    sort_key_read = str(row['sk'])
+    typed_reason = (sort_key_read.startswith(_REJECTION_LOG_PREFIX) and sort_key_read.endswith(_REJECTION_LOG_SUFFIX)) \
+        or sort_key_read.startswith(_TENETS_PREFIXES)
+    fields = [field for field in TEXT_FIELDS if field != 'reason' or typed_reason]
+    engineering_actors.redact_text(run, view, row, fields, text, started)
 
 
 def _checked(carried: object, scopes: int) -> dict[str, Any]:

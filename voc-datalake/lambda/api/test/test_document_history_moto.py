@@ -19,8 +19,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from moto import mock_aws
-from moto_helpers import pk_sk_table
+from moto_helpers import project_documents_table
 
 from shared.document_versions import persist_versioned_document
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
@@ -31,12 +30,8 @@ NOW = '2026-05-01T00:00:00+00:00'
 
 @pytest.fixture
 def table() -> Iterator[Any]:
-    with mock_aws():
-        projects_table = pk_sk_table('history-projects')
-        projects_table.put_item(Item={'pk': f'PROJECT#{PROJECT}', 'sk': 'META', 'project_id': PROJECT,
-                                      'document_count': 0})
-        with patch('projects.projects_table', projects_table):
-            yield projects_table
+    with project_documents_table('history-projects', PROJECT) as projects_table:
+        yield projects_table
 
 
 def _generated_prd(table: Any, content: str = '# v1 text') -> dict:

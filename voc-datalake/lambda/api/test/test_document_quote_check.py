@@ -26,15 +26,24 @@ def _rows(table: Any) -> list[dict]:
     return sorted(table.scan()['Items'], key=lambda row: (row['pk'], row['sk']))
 
 
+#: A text with a real review's quotation, cited, and an invented one.
+TWO_QUOTES = f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".'
+
+
+def _assert_one_kept_one_marked(answer: dict) -> None:
+    """``TWO_QUOTES`` checked: the real quotation kept with its citation, the invented one marked, both counted."""
+    assert f'"{REAL}"[fb:fb_1].' in answer['content']
+    assert f'"{INVENTED}" {MARK}' in answer['content']
+    assert answer['quotes'] == {'checked': 2, 'verbatim': 1, 'illustrative': 1, 'carried': 0}
+
+
 def test_the_preview_checks_the_quotations_and_writes_nothing(tables):
     v1 = _prd(tables[0], 'Slow [fb:fb_1].', ['fb_1'])
     before = _rows(tables[0])
 
-    answer = _check(v1['document_id'], f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".')
+    answer = _check(v1['document_id'], TWO_QUOTES)
 
-    assert f'"{REAL}"[fb:fb_1].' in answer['content']
-    assert f'"{INVENTED}" {MARK}' in answer['content']
-    assert answer['quotes'] == {'checked': 2, 'verbatim': 1, 'illustrative': 1, 'carried': 0}
+    _assert_one_kept_one_marked(answer)
     assert _rows(tables[0]) == before
 
 
@@ -108,12 +117,10 @@ def _check_new(content: object) -> dict:
 def test_a_new_documents_text_is_checked_as_the_create_would_store_it_and_nothing_is_written(tables):
     before = _rows(tables[0])
 
-    answer = _check_new(f'Slow [fb:fb_1].\n\nOne said "{REAL}".\n\nAnother: "{INVENTED}".')
+    answer = _check_new(TWO_QUOTES)
 
     assert answer['project_id'] == PROJECT
-    assert f'"{REAL}"[fb:fb_1].' in answer['content']
-    assert f'"{INVENTED}" {MARK}' in answer['content']
-    assert answer['quotes'] == {'checked': 2, 'verbatim': 1, 'illustrative': 1, 'carried': 0}
+    _assert_one_kept_one_marked(answer)
     assert _rows(tables[0]) == before
 
 

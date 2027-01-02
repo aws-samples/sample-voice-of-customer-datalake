@@ -56,31 +56,25 @@ def test_an_edit_adding_a_review_erased_during_its_checks_is_refused_and_writes_
     assert projects.get_item(Key={'pk': before['pk'], 'sk': before['sk']})['Item'] == before
 
 
-def test_a_create_adding_a_review_erased_during_its_checks_is_refused(tables):
+def _refused_create(tables: Any, body: dict) -> tuple[str | None, list[str]]:
+    """``create_document(body)`` with ``fb_seen`` erased during its checks: the refusal's code, and the project's sort
+    keys after it (only its META: nothing was created)."""
     from projects import create_document
     projects, feedback = tables
-
     with pytest.raises(ConflictError) as refused:
-        create_document(PROJECT, {'title': 'Notes', 'content': ADDED}, workspace=None,
-                        saver=_erasing_saver(feedback, 'fb_seen'))
-
-    assert refused.value.code == REVIEW_ERASED
+        create_document(PROJECT, body, workspace=None, saver=_erasing_saver(feedback, 'fb_seen'))
     rows = projects.query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={':pk': f'PROJECT#{PROJECT}'})
-    assert [row['sk'] for row in rows['Items']] == ['META']
+    return refused.value.code, [row['sk'] for row in rows['Items']]
+
+
+def test_a_create_adding_a_review_erased_during_its_checks_is_refused(tables):
+    assert _refused_create(tables, {'title': 'Notes', 'content': ADDED}) == (REVIEW_ERASED, ['META'])
 
 
 def test_a_hand_written_prfaq_citing_a_review_erased_during_its_checks_is_refused(tables):
     # (an autonomous writer's PR/FAQ names the reviews it cites, cited_feedback_ids: each read again the same way)
-    from projects import create_document
-    projects, feedback = tables
     body = {'document_type': 'prfaq', 'title': 'Launch', 'content': ADDED, 'cited_feedback_ids': ['fb_1', 'fb_seen']}
-
-    with pytest.raises(ConflictError) as refused:
-        create_document(PROJECT, body, workspace=None, saver=_erasing_saver(feedback, 'fb_seen'))
-
-    assert refused.value.code == REVIEW_ERASED
-    rows = projects.query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={':pk': f'PROJECT#{PROJECT}'})
-    assert [row['sk'] for row in rows['Items']] == ['META']
+    assert _refused_create(tables, body) == (REVIEW_ERASED, ['META'])
 
 
 def test_a_review_the_document_already_listed_is_not_read_again(tables):

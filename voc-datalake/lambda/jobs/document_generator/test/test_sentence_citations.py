@@ -29,6 +29,14 @@ def test_the_feedback_sample_records_what_each_review_number_names():
     assert sample.review_ids == sample.input_ids == ('fb_a', 'fb_b', 'fb_c')
 
 
+def _generated_item(mock_dynamodb: dict, event: dict, context: object, reviews: list[dict]) -> dict:
+    """One invocation of the chain over ``reviews`` (the handler's run succeeded): the stored document's item."""
+    with patch.object(H, 'query_feedback_by_date', return_value=reviews):
+        result = H.lambda_handler(event, context)
+    assert result['success'] is True
+    return mock_dynamodb['table'].put_item.call_args.kwargs['Item']
+
+
 @pytest.mark.usefixtures('empty_deployment_tables', 'mock_jobs_table', 'mock_prompt_steps')
 def test_a_prd_generated_in_one_invocation_is_stored_with_its_sentence_citations(
         mock_dynamodb, mock_converse_chain, prd_generation_event, lambda_context):
@@ -37,10 +45,7 @@ def test_a_prd_generated_in_one_invocation_is_stored_with_its_sentence_citations
         'Checkout stalls. [Review 1]', 'Fix the queue. [Review 2]',
         'Checkout stalls for many. [Review 1, 3] Made up. [Review 9] Invented. [fb:zzz]',
     ]
-    with patch.object(H, 'query_feedback_by_date', return_value=REVIEWS):
-        result = H.lambda_handler(prd_generation_event, lambda_context)
-    assert result['success'] is True
-    item = mock_dynamodb['table'].put_item.call_args.kwargs['Item']
+    item = _generated_item(mock_dynamodb, prd_generation_event, lambda_context, REVIEWS)
     assert item['content'] == 'Checkout stalls for many. [fb:fb_a][fb:fb_c] Made up. Invented.'
     assert item['analysis'] == {'problem': 'Checkout stalls. [fb:fb_a]', 'solution': 'Fix the queue. [fb:fb_b]'}
     assert item['input_feedback_ids'] == ['fb_a', 'fb_b', 'fb_c']
@@ -62,6 +67,32 @@ class _Scratch:
         return self.objects[key]
 
 
+def _build_steps(scratch: _Scratch, spec: MagicMock, tables: MagicMock, gathered: object, body: dict,
+                 methodology: dict | None = None) -> None:
+    """The gather step of PRD ``JOB`` over ``gathered`` (its stashes in ``scratch``), ``methodology`` its final block."""
+    with patch.multiple(H, _put_text=scratch.put, _get_text=scratch.get, get_dynamodb_resource=tables,
+                        JobContext=MagicMock(), _chain_doc_type=MagicMock(return_value=spec),
+                        get_versioned_document_by_allocation=MagicMock(return_value=None),
+                        _chain_inputs=MagicMock(return_value=(gathered, 'PC', False, H.Grounding())),
+                        _derivation=MagicMock(return_value={}),
+                        _final_methodology=MagicMock(return_value=methodology or {}),
+                        payload_fields=MagicMock(return_value={})):
+        H._build_steps(PROJECT, JOB, body, workspace=None)
+
+
+def _assemble_and_save(scratch: _Scratch, spec: MagicMock, tables: MagicMock, s3: MagicMock | None = None) -> dict:
+    """The save step of PRD ``JOB`` from what ``scratch`` holds: the fields it stored (``s3`` the scratch bucket's
+    client, to read its clean-up)."""
+    saved = MagicMock(return_value={'document_id': 'prd_1', 'title': 'T'})
+    with patch.multiple(H, _get_text=scratch.get, get_dynamodb_resource=tables, JobContext=MagicMock(),
+                        _chain_doc_type=MagicMock(return_value=spec),
+                        get_versioned_document_by_allocation=MagicMock(return_value=None),
+                        persist_versioned_document=saved, _s3=MagicMock(return_value=s3 or MagicMock()),
+                        update_job_status=MagicMock(), logger=MagicMock()):
+        H._assemble_and_save(PROJECT, JOB, 'prd', 'T', 'idea', 1, workspace=None)
+    return saved.call_args.args[5]
+
+
 def test_the_step_functions_save_resolves_the_marks_with_the_numbers_the_gather_step_stashed():
     scratch = _Scratch()
     sample = H.FeedbackSample('### Review 1 ...', 3, False, ('fb_a', 'fb_c'), ('fb_a', '', 'fb_c'))
@@ -69,24 +100,12 @@ def test_the_step_functions_save_resolves_the_marks_with_the_numbers_the_gather_
     spec = MagicMock()
     spec.build_steps.return_value = [{'s': 1}]
     tables = MagicMock()
-    with patch.multiple(H, _put_text=scratch.put, _get_text=scratch.get, get_dynamodb_resource=tables,
-                        JobContext=MagicMock(), _chain_doc_type=MagicMock(return_value=spec),
-                        get_versioned_document_by_allocation=MagicMock(return_value=None),
-                        _chain_inputs=MagicMock(return_value=(gathered, 'PC', False, H.Grounding())),
-                        _derivation=MagicMock(return_value={}), _final_methodology=MagicMock(return_value={}),
-                        payload_fields=MagicMock(return_value={})):
-        H._build_steps(PROJECT, JOB, {'doc_type': 'prd', 'title': 'T'}, workspace=None)
+    _build_steps(scratch, spec, tables, gathered, {'doc_type': 'prd', 'title': 'T'})
     assert json.loads(scratch.objects[H._scratch_key(JOB, 'review_numbers')]) == {'reviews': ['fb_a', '', 'fb_c']}
 
     scratch.put(H._scratch_key(JOB, 'result_0'), 'Slow. [Review 1] Gone. [Review 2] Late. [Review 3]')
     spec.assemble.side_effect = lambda output: (output.results[0], {'problem': output.results[0]})
-    saved = MagicMock(return_value={'document_id': 'prd_1', 'title': 'T'})
-    with patch.multiple(H, _get_text=scratch.get, get_dynamodb_resource=tables, JobContext=MagicMock(),
-                        _chain_doc_type=MagicMock(return_value=spec),
-                        get_versioned_document_by_allocation=MagicMock(return_value=None),
-                        persist_versioned_document=saved, _s3=MagicMock(), update_job_status=MagicMock()):
-        H._assemble_and_save(PROJECT, JOB, 'prd', 'T', 'idea', 1, workspace=None)
-    fields = saved.call_args.args[5]
+    fields = _assemble_and_save(scratch, spec, tables)
     assert fields['content'] == 'Slow. [fb:fb_a] Gone. Late. [fb:fb_c]'
     assert fields['analysis'] == {'problem': 'Slow. [fb:fb_a] Gone. Late. [fb:fb_c]'}
 

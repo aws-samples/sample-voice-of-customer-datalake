@@ -93,6 +93,13 @@ def _delete(world: World, ws: str = WS, **options: Any) -> list[dict[str, Any]]:
     return run_to_the_end(world, seed_requested_delete(world, ws), **options)
 
 
+def _left_after_the_delete(world: World, engineering: Any) -> list[dict[str, Any]]:
+    """``WS``'s delete run to its end (it completes): the engineering rows of ``WS`` it left."""
+    outcomes = _delete(world)
+    assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
+    return [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')]
+
+
 def _checkpoints_to_the_end(world: World, event: dict[str, Any], checks: int, limit: int) -> list[dict[str, Any]]:
     """Invoke ``WS``'s job with ``checks`` clock checks an invocation, then every hand-over it invokes, until it stops
     (at most ``limit`` invocations); the job row's checkpoint after each hand-over, in order."""
@@ -122,10 +129,7 @@ class TestTheEngineeringScopesDelete:
                  'op': 'push_bundle', 'at': 1_700_000_000, 'actor': '{"role": "committer"}', 'target': '{}'}
         engineering.put_item(Item=audit)
 
-        outcomes = _delete(world)
-
-        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
-        assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == [audit]
+        assert _left_after_the_delete(world, engineering) == [audit]
         assert 'engineering_audit' in handler.KEPT
 
     def test_keeps_its_runs_history_rows_for_good(self, world, engineering):
@@ -138,10 +142,7 @@ class TestTheEngineeringScopesDelete:
         for item in (history, note):
             engineering.put_item(Item=item)
 
-        outcomes = _delete(world)
-
-        assert outcomes[-1] == {'status': 'completed', 'workspace_id': WS}
-        assert [row for row in _rows(engineering) if row['pk'].startswith(f'WS#{WS}#')] == [history]
+        assert _left_after_the_delete(world, engineering) == [history]
         assert 'AUDIT#engineering#run#' in handler.KEPT['engineering_audit']
 
     @pytest.mark.usefixtures('engineering')
