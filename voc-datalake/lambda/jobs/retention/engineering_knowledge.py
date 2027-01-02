@@ -55,7 +55,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
-from jobs.retention import engineering_actors, person_fields, workspaces
+from jobs.retention import engineering_actors
 from jobs.retention.engineering_lineage import STORE_AGENTS, STORE_ENGINEERING
 from shared.agents_store import CONNECTION_ID_RE
 from shared.engineering_agent_runs import CONNECTION_ROW_PREFIX
@@ -189,15 +189,10 @@ def _connection_step(run: dict[str, Any], view: Any, walked: str, part: dict[str
 def _clear(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
            started: Callable[[], None]) -> None:
     """Each of ``REPO_FIELDS`` of ``row`` that is one of the person's subs set to the marker while it still holds the
-    value read (``started`` called first: the job's record before its first change; each counted)."""
-    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    for field in REPO_FIELDS:
-        value = row.get(field)
-        if not isinstance(value, str) or value not in people:
-            continue
-        started()
-        if person_fields.cleared(view, key, (field,), value, engineering_actors.ERASED_ACTOR):
-            workspaces.count(run, ENGINEERING_ACTORS_COUNTER)
+    value read (engineering_actors.py ``rewrite_fields``; each counted)."""
+    engineering_actors.rewrite_fields(
+        run, view, row, REPO_FIELDS, started,
+        lambda value: engineering_actors.ERASED_ACTOR if value in people else None, ENGINEERING_ACTORS_COUNTER)
 
 
 def _redact(run: dict[str, Any], view: Any, row: Mapping[str, Any], text: LiteralRedactor,

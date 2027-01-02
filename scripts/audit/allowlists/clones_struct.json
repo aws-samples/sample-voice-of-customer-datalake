@@ -199,6 +199,15 @@
       ],
       "name": "is_ttl_removal",
       "reason": "(8.00.00) unrelated: a DynamoDB stream record's REMOVE made by TTL (its userIdentity is the service's) and an agent run's end step whose AI judge recommends accepting (agent_run_decisions.py _end_step_accept_recommended); they share only the one-field-then-nested-mapping-fields predicate shape"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/runtime/harness/skills.py",
+        "voc-datalake/lambda/shared/agents_store.py",
+        "voc-datalake/lambda/shared/forms_report_answers.py"
+      ],
+      "name": "skills_in",
+      "reason": "(8.00.00) unrelated reads that share only the list-of-mappings comprehension shape: a bundle's launchable roles' skills (harness/skills.py, shipped in the engineering images, which carry no lambda/shared module but those of test_engineering_images.py SHIPPED_SHARED, so it imports none), a categories-config entry's subcategory names (shared/agents_store.py) and a form's free-text question ids (shared/forms_report_answers.py, by its own is_free_text rule); three schemas whose rules move apart"
     }
   ]
 }

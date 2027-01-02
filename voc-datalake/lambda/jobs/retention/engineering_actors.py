@@ -580,19 +580,28 @@ def _page_names(rows: Sequence[Mapping[str, Any]], conversation: bool, people: C
                for row in rows)
 
 
-def redact_text(run: dict[str, Any], view: Any, row: Mapping[str, Any], fields: Iterable[str], text: LiteralRedactor,
-                started: Callable[[], None]) -> None:
-    """(8.00.00, stream A5) Each of ``fields`` of ``row`` that holds the erased address rewritten without it while it
-    still holds the text read (``started`` called first; each counted in ``free_text_redacted``): a run's
-    ``ROW_TEXT`` here, a knowledge row's typed texts in engineering_knowledge.py."""
+def rewrite_fields(run: dict[str, Any], view: Any, row: Mapping[str, Any], fields: Iterable[str],
+                   started: Callable[[], None], rewrite: Callable[[str], str | None], counter: str) -> None:
+    """Each of ``fields`` of ``row`` holding a string ``rewrite`` changes (it answers the new value, or None to leave
+    it) set to it while it still holds the value read (``started`` called first: the job's record before its first
+    change; each counted in ``counter``)."""
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
     for field in fields:
         value = row.get(field)
-        if not isinstance(value, str) or not text.holds(value):
+        if not isinstance(value, str) or (new := rewrite(value)) is None:
             continue
         started()
-        if person_fields.cleared(view, key, (field,), value, text.text(value)[0]):
-            workspaces.count(run, FREE_TEXT_COUNTER)
+        if person_fields.cleared(view, key, (field,), value, new):
+            workspaces.count(run, counter)
+
+
+def redact_text(run: dict[str, Any], view: Any, row: Mapping[str, Any], fields: Iterable[str], text: LiteralRedactor,
+                started: Callable[[], None]) -> None:
+    """(8.00.00, stream A5) Each of ``fields`` of ``row`` that holds the erased address rewritten without it
+    (``rewrite_fields``; each counted in ``free_text_redacted``): a run's ``ROW_TEXT`` here, a knowledge row's typed
+    texts in engineering_knowledge.py."""
+    rewrite_fields(run, view, row, fields, started,
+                   lambda value: text.text(value)[0] if text.holds(value) else None, FREE_TEXT_COUNTER)
 
 
 def _clear_message(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
